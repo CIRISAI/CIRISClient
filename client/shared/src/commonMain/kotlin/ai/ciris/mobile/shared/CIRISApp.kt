@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.probeFederationIdentity
@@ -58,9 +59,11 @@ import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.localization.createLocalizationResourceLoader
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.screens.*
 import ai.ciris.mobile.shared.viewmodels.AdaptersViewModel
 import ai.ciris.mobile.shared.viewmodels.AuditViewModel
@@ -113,6 +116,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -287,7 +291,13 @@ interface PurchaseLauncher {
     }
 
     /**
-     * Load available products from the store.
+     * Redeem again, with [authToken], every payment the store has taken whose credits were never added. Each one's
+     * outcome arrives as a purchase's does. iPhone only: Android redeems its own when the app comes back to the front.
+     */
+    fun redeemUnfinished(authToken: String) {}
+
+    /**
+     * Load available products from the store. An empty list with a [getErrorMessage] is a store that did not answer.
      * @param onResult Callback with list of available products
      */
     fun loadProducts(onResult: (List<ProductInfo>) -> Unit) {
@@ -313,32 +323,50 @@ interface PurchaseLauncher {
 }
 
 /**
- * Typed purchase errors for robust error handling and retry logic.
+ * What a purchase came to (CSD-056). Two parties answer one: the platform's store, before any money has moved, and the
+ * redeem, after the store has taken it. Each result says whose answer it is, because what a person must know is whether
+ * they were charged, and nobody may be led to pay twice.
  */
-sealed class PurchaseError {
-    data class AuthRequired(val message: String = "Sign in required") : PurchaseError()
-    data class TokenExpired(val message: String = "Session expired") : PurchaseError()
-    data class ServerError(val statusCode: Int, val message: String) : PurchaseError()
-    data class NetworkError(val message: String) : PurchaseError()
-    data class StoreError(val message: String) : PurchaseError()
-
-    fun toUserMessage(): String = when (this) {
-        is AuthRequired -> "Please sign in to make purchases"
-        is TokenExpired -> "Session expired. Please try your purchase again."
-        is ServerError -> "Server error ($statusCode). Please try again."
-        is NetworkError -> "Network error. Check your connection."
-        is StoreError -> message
-    }
+sealed class PurchaseResultType {
+    /** Paid, and the credits were added. */
+    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
+    /** The person closed the store's sheet. */
+    data object Cancelled : PurchaseResultType()
+    /** The store said no, or its sheet never opened: nothing was charged. */
+    data object NotTaken : PurchaseResultType()
+    /** There was no valid sign-in to redeem with, so the store was never opened: nothing was charged. */
+    data object SignInFirst : PurchaseResultType()
+    /** The store broke off without an answer: whether it took a payment is not known here. */
+    data object StoreSilent : PurchaseResultType()
+    /** The store holds the payment and has not taken it yet: a parent's approval, a slow payment. */
+    data object Pending : PurchaseResultType()
+    /**
+     * Paid, and the redeem answered no: the credits were not added. [credentialLapsed]: its no was about the provider's
+     * token, which a fresh sign-in renews.
+     */
+    data class NotCredited(val credentialLapsed: Boolean = false) : PurchaseResultType()
+    /** Paid, and the redeem gave no answer: the credits may or may not have been added. */
+    data object CreditUnknown : PurchaseResultType()
 }
 
 /**
- * Result of a purchase attempt
+ * A payment the store has taken and whose redeem did not succeed, by the HTTP [status] the redeem was answered with, 0 for
+ * no answer. An answer below 500 is a no; anything else says nothing about the credits.
  */
-sealed class PurchaseResultType {
-    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
-    data class Error(val message: String, val errorType: PurchaseError? = null) : PurchaseResultType()
-    object Cancelled : PurchaseResultType()
-}
+fun notRedeemed(status: Int, credentialLapsed: Boolean = false): PurchaseResultType =
+    if (status in 200..499) PurchaseResultType.NotCredited(credentialLapsed) else PurchaseResultType.CreditUnknown
+
+/** Redeem a payment the store has taken with [ask], through the AI assistant, and say what it came to. */
+suspend fun redeemed(ask: suspend () -> ai.ciris.mobile.shared.api.GooglePlayVerifyData): PurchaseResultType =
+    try {
+        val answer = ask()
+        if (answer.success) PurchaseResultType.Success(answer.creditsAdded, answer.newBalance) else PurchaseResultType.NotCredited()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val status = (e as? ai.ciris.mobile.shared.api.AnsweredError)?.status ?: 0
+        notRedeemed(status, credentialLapsed = ai.ciris.mobile.shared.viewmodels.isBillingCredentialRefusal(e))
+    }
 
 /**
  * Callback for purchase results
@@ -580,6 +608,8 @@ private fun CIRISAppSession(
             heldAtCreation = null
         }
     }
+    // Which page opened Interface, for its way back (CSD-026).
+    LaunchedEffect(currentScreen) { InterfaceDoor.shown(currentScreen) }
     // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
     val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
     LaunchedEffect(pastSignIn) {
@@ -636,7 +666,9 @@ private fun CIRISAppSession(
             // for the manual entry, Interact for the post-login auto-present.
             is Screen.AddFederationId -> addFederationIdReturnScreen
 
-            is Screen.VizSettings -> Screen.Settings
+            is Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false)
+
+            is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget())
 
             // Federation sub-screens (reached from Global Commons hub tiles) go
             // back to the Global Commons layer hub. Phase B (2026-05-31): retarget
@@ -650,8 +682,8 @@ private fun CIRISAppSession(
             is Screen.NetworkQueue,
             is Screen.NetworkDiagnostics,
             is Screen.NetworkContent -> Screen.LayerGlobalCommons
-            // Peer detail (parameterised) goes back to the peer list, not the hub
-            is Screen.NetworkPeerDetail -> Screen.NetworkPeers
+            // Peer detail (parameterised) goes back to where the peer was opened, the list or the graph, not the hub
+            is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
 
             // Contacts goes back to the picker source (Delegations) or home
             is Screen.Contacts -> {
@@ -1122,7 +1154,7 @@ private fun CIRISAppSession(
     // Google; iOS with Apple. Names the credential in the credits sentences.
     val billingProvider = if (isIOS()) "Apple" else "Google"
     val billingViewModel: BillingViewModel = viewModel {
-        BillingViewModel(apiClient, nodeRoutes.value, billingProvider)
+        BillingViewModel(apiClient)
     }
 
     // THE ANSWER NOBODY COLLECTED (CIRISClient#59). TokenManager reaches the
@@ -1294,7 +1326,7 @@ private fun CIRISAppSession(
         ServicesViewModel(apiClient)
     }
     val serverConnectionViewModel: ServerConnectionViewModel = viewModel {
-        ServerConnectionViewModel(apiClient, pythonRuntime, secureStorage)
+        ServerConnectionViewModel(apiClient, pythonRuntimeProtocol, secureStorage)
     }
     // Node switcher (change #1) + consent-objects (change #3a)
     val nodeSwitcherViewModel: NodeSwitcherViewModel = viewModel {
@@ -1756,9 +1788,6 @@ private fun CIRISAppSession(
     // The room whose card opened Moderation (CSD-102 → CSD-065); Moderation's
     // community picker hands it back once, so that room arrives filled in.
     var moderationCommunity by remember { mutableStateOf<String?>(null) }
-    // The group whose page is open (CSD-103 §1): set by its row on People under the destinations shell.
-    var groupPage by remember { mutableStateOf<String?>(null) }
-    var groupPageName by remember { mutableStateOf<String?>(null) }
     // The consent model is reset HERE and nowhere else: every way out of a
     // session — the three logout menus, InteractScreen.onSessionExpired,
     // Billing's onSignInAgain — clears the token, and a reset wired to some of
@@ -1827,7 +1856,7 @@ private fun CIRISAppSession(
         SkillImportViewModel(apiClient)
     }
     val skillStudioViewModel: SkillStudioViewModel = viewModel {
-        SkillStudioViewModel(apiClient)
+        SkillStudioViewModel(apiClient, readHeldAgain = { skillImportViewModel.fetchImportedSkills() })
     }
     val auditViewModel: AuditViewModel = viewModel {
         AuditViewModel(apiClient)
@@ -1858,9 +1887,8 @@ private fun CIRISAppSession(
     val consentViewModel: ConsentViewModel = viewModel {
         ConsentViewModel(apiClient)
     }
-    // The person's own consent record (CSD-054) is app-scoped, and its screen
-    // shows the record it holds while it reloads: without this the next
-    // signer-in read the previous owner's stream for the whole reload. Same
+    // The person's own consent record (CSD-054) is app-scoped: without this it
+    // held the previous owner's stream after they had signed out. Same
     // key and condition as the Manage Consent reset above (PR #116): under
     // Home Assistant ingress the token stays null by design and is a session.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
@@ -1906,12 +1934,12 @@ private fun CIRISAppSession(
         NetworkViewModel(apiClient)
     }
 
-    // Set up purchase result callback — routes through handlePurchaseResult for typed error handling
+    // What a purchase came to goes to the Billing page. After that, on an iPhone: a payment the store has taken and nobody
+    // credited is redeemed again whenever a valid sign-in is there (CSD-056; Android does its own on resume).
     LaunchedEffect(purchaseLauncher) {
-        purchaseLauncher?.setOnPurchaseResult { result ->
-            PlatformLogger.i(TAG, " Purchase result: $result")
-            billingViewModel.handlePurchaseResult(result)
-        }
+        val store = purchaseLauncher ?: return@LaunchedEffect
+        store.setOnPurchaseResult { result -> billingViewModel.handlePurchaseResult(result) }
+        ai.ciris.mobile.shared.viewmodels.redeemWhenSignedIn(tokenManager.currentToken, tokenManager::isTokenValid, store)
     }
 
     // Watch startup phase to check first-run when ready
@@ -1988,9 +2016,8 @@ private fun CIRISAppSession(
     /**
      * One attempt at the gate probe: read the node's `/v1/system/health`, derive
      * the three-state probe and COMMIT it. Throws when there is nothing to commit,
-     * and the message names what failed, for the log. An AI assistant that stays
-     * silent is [ai.ciris.mobile.shared.viewmodels.AssistantSilent]: the splash's
-     * error says that in the person's words (CSD-080 section 2.2).
+     * and the message names what failed. That message is what the splash's
+     * error shows (CIRISClient#149).
      */
     suspend fun probeGateOnce() {
         val nh = apiClient.getNodeHealth(CIRISApiClient.LOCAL_NODE_URL)
@@ -2018,7 +2045,7 @@ private fun CIRISAppSession(
             role = nh.role,
         )
         if (p.undetermined) {
-            throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(
+            throw IllegalStateException(
                 "the agent is folded into this node but not answering yet " +
                     "(folded=${nh.agentFolded}, reachable=${nh.agentReachable})",
             )
@@ -2035,7 +2062,7 @@ private fun CIRISAppSession(
      * one was retried for 60 s and then dropped. Both now go through
      * [StartupViewModel.awaitBrainProbe]. It uses the node bind's backoff and
      * deadline, puts a waiting line on the splash, and past the deadline shows
-     * an error with Retry.
+     * an error naming the failure, with Retry.
      *
      * It stays off the startup path, because nothing in routing needs the
      * answer (CIRISClient#48: 62 s of nothing to touch when it was inline). It
@@ -2731,7 +2758,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-                ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
                 return@CirisTheme
             }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
@@ -2745,11 +2772,12 @@ private fun CIRISAppSession(
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
-            // HealthReputationScreen renders the same StateFlow that drives
+            // HealthReputationScreen renders the same read that drives
             // the cell-viz dials. Anti-Goodhart constraint per FSD-002 §4.7:
             // operator-facing render only; never re-injected into the agent
             // context.
-            val capacityForCard by interactViewModel.cellVizState.collectAsState()
+            val capacityForCard by interactViewModel.capacity.collectAsState()
+            LaunchedEffect(clientMode, activeProfileId) { if (clientMode?.isAgent == true) interactViewModel.askCapacityUnlessHeld() }
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
             // Ringing (CSD-134; CIRISServer 0.5.255): while signed in to a node that serves
@@ -2818,23 +2846,24 @@ private fun CIRISAppSession(
                 val heldSkills by skillImportViewModel.importedSkills.collectAsState()
                 val pendingRemoval by skillImportViewModel.pendingRemoval.collectAsState()
                 val showPasteDoor by skillImportViewModel.showImportDialog.collectAsState()
-                val importPhase by skillImportViewModel.importPhase.collectAsState()
                 val skillMdContent by skillImportViewModel.skillMdContent.collectAsState()
                 val sourceUrl by skillImportViewModel.sourceUrl.collectAsState()
-                val skillPreview by skillImportViewModel.preview.collectAsState()
+                val skillScan by skillImportViewModel.scan.collectAsState()
+                val importingSkill by skillImportViewModel.importing.collectAsState()
                 val importResult by skillImportViewModel.importResult.collectAsState()
-                val isSkillLoading by skillImportViewModel.isLoading.collectAsState()
-                val skillError by skillImportViewModel.error.collectAsState()
-                LaunchedEffect(Unit) { skillImportViewModel.fetchImportedSkills() }
+                val importedSkill by skillImportViewModel.imported.collectAsState()
+                val removeResult by skillImportViewModel.removeResult.collectAsState()
+                LaunchedEffect(Unit) { skillImportViewModel.enter() }
+                // A door left open goes with the screen; Adapters opens it just before this one is drawn.
+                DisposableEffect(Unit) { onDispose { skillImportViewModel.closeImportDialog() } }
                 if (showPasteDoor) {
                     SkillImportDialog(
-                        phase = importPhase,
                         skillMdContent = skillMdContent,
                         sourceUrl = sourceUrl,
-                        preview = skillPreview,
+                        scan = skillScan,
+                        importing = importingSkill,
                         importResult = importResult,
-                        isLoading = isSkillLoading,
-                        error = skillError,
+                        imported = importedSkill,
                         onContentChanged = { skillImportViewModel.updateSkillMdContent(it) },
                         onSourceUrlChanged = { skillImportViewModel.updateSourceUrl(it) },
                         onPreview = { skillImportViewModel.previewSkill() },
@@ -2862,6 +2891,7 @@ private fun CIRISAppSession(
                     heldSkills = {
                         ai.ciris.mobile.shared.ui.screens.SkillsHeldSection(
                             state = heldSkills,
+                            removeResult = removeResult,
                             onPaste = { skillImportViewModel.openImportDialog() },
                             onRemove = { skillImportViewModel.requestRemoval(it) }
                         )
@@ -2912,50 +2942,46 @@ private fun CIRISAppSession(
             // Screen.Adapters: out of the screen switch for the same reason as the call's screen below.
             val adaptersScreenContent: @Composable () -> Unit = {
                 val adaptersList by adaptersViewModel.adapters.collectAsState()
-                val isAdaptersConnected by adaptersViewModel.isConnected.collectAsState()
                 val isAdaptersLoading by adaptersViewModel.isLoading.collectAsState()
-                val adaptersStatusMessage by adaptersViewModel.statusMessage.collectAsState()
                 val adaptersOperationInProgress by adaptersViewModel.operationInProgress.collectAsState()
                 val adaptersListFailure by adaptersViewModel.listFailure.collectAsState()
-                // Wizard state
-                val showWizardDialog by adaptersViewModel.showWizardDialog.collectAsState()
-                val loadableAdapters by adaptersViewModel.loadableAdapters.collectAsState()
-                val wizardSession by adaptersViewModel.wizardSession.collectAsState()
-                val wizardError by adaptersViewModel.wizardError.collectAsState()
-                val wizardLoading by adaptersViewModel.wizardLoading.collectAsState()
-                val discoveredItems by adaptersViewModel.discoveredItems.collectAsState()
-                val discoveryExecuted by adaptersViewModel.discoveryExecuted.collectAsState()
+                val adapterActNote by adaptersViewModel.actNote.collectAsState()
+                val adapterWizard by adaptersViewModel.wizard.collectAsState()
                 // Expansion state
                 val expandedAdapterIds by adaptersViewModel.expandedAdapterIds.collectAsState()
                 val adapterDetails by adaptersViewModel.adapterDetails.collectAsState()
+                // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
+                val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
+                    ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
+                        ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
+                    )
+                }
 
-                PlatformLogger.d("CIRISApp", "[Screen.Adapters] Rendering adapters screen: " +
-                        "adapters=${adaptersList.size}, connected=$isAdaptersConnected, " +
-                        "isLoading=$isAdaptersLoading, operationInProgress=$adaptersOperationInProgress")
-
-                // Fetch adapters immediately and start polling when screen is visible
+                // A visit of the page: it asks at once and then again and again, and starts with nothing of the last one.
                 DisposableEffect(Unit) {
                     PlatformLogger.i("CIRISApp", "[Screen.Adapters] Fetching adapters and starting polling")
-                    adaptersViewModel.fetchAdapters()  // Immediate fetch on screen entry
-                    adaptersViewModel.startPolling()   // Then poll for updates
+                    adaptersViewModel.startPolling()
+                    connectorsVm.startVisit()
                     onDispose {
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Stopping adapter polling")
                         adaptersViewModel.stopPolling()
+                        connectorsVm.startVisit()
                     }
                 }
-
-                // Log status messages
-                LaunchedEffect(adaptersStatusMessage) {
-                    if (adaptersStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Status: $adaptersStatusMessage")
-                    }
+                // The connectors stand under the list's answer, and are asked for when they are first drawn: not by the
+                // section itself, which leaves the screen and comes back whenever the list scrolls.
+                val connectorsShown = ai.ciris.mobile.shared.ui.screens.adaptersBody(adaptersList.size, isAdaptersLoading, adaptersListFailure) !=
+                    ai.ciris.mobile.shared.ui.screens.AdaptersBody.LOADING
+                LaunchedEffect(connectorsShown) {
+                    if (connectorsShown && !adaptersViewModel.isLoading.value) connectorsVm.loadOnce()
                 }
 
                 AdaptersScreen(
                     adapters = adaptersList,
                     listFailure = adaptersListFailure,
-                    isConnected = isAdaptersConnected,
-                    isLoading = isAdaptersLoading || adaptersOperationInProgress,
+                    isLoading = isAdaptersLoading,
+                    isActing = adaptersOperationInProgress,
+                    actNote = adapterActNote,
                     expandedAdapterIds = expandedAdapterIds,
                     adapterDetails = adapterDetails,
                     onToggleExpanded = { adapterId ->
@@ -2985,6 +3011,7 @@ private fun CIRISAppSession(
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] User triggered refresh")
                         adaptersViewModel.refresh()
+                        connectorsVm.refresh()
                     },
                     onImportSkill = {
                         // CSD-015: the paste door lives on the Skills card now
@@ -2997,14 +3024,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
                         currentScreen = Screen.SkillStudio
                     },
-                    // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
                     connectorsSection = {
-                        val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
-                            ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
-                                ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
-                            )
-                        }
-                        LaunchedEffect(Unit) { connectorsVm.load() }
                         ai.ciris.mobile.shared.ui.screens.AdapterConnectorsSection(
                             list = connectorsVm.list.collectAsState().value,
                             tests = connectorsVm.tests.collectAsState().value,
@@ -3015,63 +3035,24 @@ private fun CIRISAppSession(
                     },
                 )
 
-                // Adapter wizard dialog - show when dialog is open OR when there's an error to display
-                val currentOauthUrl by adaptersViewModel.oauthUrl.collectAsState()
-                val awaitingOAuthCallback by adaptersViewModel.awaitingOAuthCallback.collectAsState()
-                val selectOptions by adaptersViewModel.selectOptions.collectAsState()
-
-                if (showWizardDialog || wizardError != null) {
-                    AdapterWizardDialog(
-                        loadableAdapters = loadableAdapters,
-                        wizardSession = wizardSession,
-                        isLoading = wizardLoading,
-                        error = wizardError,
-                        discoveredItems = discoveredItems,
-                        discoveryExecuted = discoveryExecuted,
-                        oauthUrl = currentOauthUrl,
-                        awaitingOAuthCallback = awaitingOAuthCallback,
-                        selectOptions = selectOptions,
-                        onSelectType = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected type: $adapterType")
-                            adaptersViewModel.startWizard(adapterType)
-                        },
-                        onLoadDirectly = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Loading directly: $adapterType")
-                            adaptersViewModel.loadAdapterDirectly(adapterType)
-                        },
-                        onSubmitStep = { stepData ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting step with ${stepData.size} fields")
-                            adaptersViewModel.submitWizardStep(stepData)
-                        },
-                        onSelectDiscoveredItem = { item ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected discovered item: ${item.label}")
-                            adaptersViewModel.selectDiscoveredItem(item)
-                        },
-                        onSubmitManualUrl = { url ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting manual URL: $url")
-                            adaptersViewModel.submitManualUrl(url)
-                        },
-                        onRetryDiscovery = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Retrying discovery")
-                            adaptersViewModel.executeDiscoveryStep()
-                        },
-                        onInitiateOAuth = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Initiating OAuth")
-                            adaptersViewModel.initiateOAuthStep()
-                        },
-                        onCheckOAuthStatus = {
-                            adaptersViewModel.checkOAuthOnResume()
-                        },
-                        onBack = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Back pressed")
-                            adaptersViewModel.wizardBack()
-                        },
-                        onDismiss = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Dialog dismissed")
-                            adaptersViewModel.closeWizard()
-                        }
+                val wizardActions = remember(adaptersViewModel) {
+                    AdapterWizardActions(
+                        onSelectType = adaptersViewModel::startWizard,
+                        onLoadDirectly = adaptersViewModel::loadAdapterDirectly,
+                        onSubmitFields = adaptersViewModel::submitWizardStep,
+                        onSubmitSelection = adaptersViewModel::submitSelection,
+                        onConfirm = adaptersViewModel::confirmWizard,
+                        onApply = adaptersViewModel::applyConfiguration,
+                        onSelectDiscoveredItem = adaptersViewModel::selectDiscoveredItem,
+                        onSubmitManualUrl = adaptersViewModel::submitManualUrl,
+                        onRescan = adaptersViewModel::executeDiscoveryStep,
+                        onSignIn = adaptersViewModel::initiateOAuthStep,
+                        onCheckSignIn = adaptersViewModel::checkOAuthOnResume,
+                        onBack = adaptersViewModel::wizardBack,
+                        onDismiss = adaptersViewModel::closeWizard,
                     )
                 }
+                adapterWizard?.let { AdapterWizardDialog(it, wizardActions) }
             }
             // Screen.WiseAuthority: out of the screen switch for the same reason as the call's screen below.
             val wiseAuthorityScreenContent: @Composable () -> Unit = {
@@ -3079,8 +3060,7 @@ private fun CIRISAppSession(
                 val deferrals by wiseAuthorityViewModel.deferrals.collectAsState()
                 val isWALoading by wiseAuthorityViewModel.isLoading.collectAsState()
                 val isResolving by wiseAuthorityViewModel.isResolving.collectAsState()
-                val waError by wiseAuthorityViewModel.error.collectAsState()
-                val waSuccess by wiseAuthorityViewModel.successMessage.collectAsState()
+                val approvalsReads by wiseAuthorityViewModel.reads.collectAsState()
                 val approvals by wiseAuthorityViewModel.approvals.collectAsState()
                 val budgetCapability by wiseAuthorityViewModel.budgetCapability.collectAsState()
                 val selectedBudgetState by wiseAuthorityViewModel.selectedBudgetState.collectAsState()
@@ -3099,27 +3079,17 @@ private fun CIRISAppSession(
                         "status=${waStatus?.serviceHealthy}, deferrals=${deferrals.size}, " +
                         "isLoading=$isWALoading, isResolving=$isResolving")
 
-                // Log status/error messages
-                LaunchedEffect(waError) {
-                    if (waError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.WiseAuthority] Error: $waError")
-                    }
-                }
-                LaunchedEffect(waSuccess) {
-                    if (waSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Success: $waSuccess")
-                        wiseAuthorityViewModel.clearSuccess()
-                    }
-                }
-
                 val waAlertsBlocked by wiseAuthorityViewModel.notificationsBlocked.collectAsState()
                 val deferralMeta by wiseAuthorityViewModel.deferralMeta.collectAsState()
                 val identityOutcome by wiseAuthorityViewModel.identityOutcome.collectAsState()
+                val proposalDecision by wiseAuthorityViewModel.proposalDecision.collectAsState()
                 WiseAuthorityScreen(
                     waStatus = waStatus,
                     deferrals = deferrals,
+                    reads = approvalsReads,
                     deferralMeta = deferralMeta,
                     identityOutcome = identityOutcome,
+                    proposalDecision = proposalDecision,
                     onResolveIdentity = { deferralId, resolution, guidance, subject ->
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving identity deferral: $deferralId -> $resolution")
                         wiseAuthorityViewModel.resolveIdentityDeferral(deferralId, resolution, guidance, subject)
@@ -3135,10 +3105,6 @@ private fun CIRISAppSession(
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] User triggered refresh")
                         wiseAuthorityViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Navigating back to Interact")
-                        currentScreen = Screen.Interact
                     },
                     approvals = approvals,
                     budgetCapability = budgetCapability,
@@ -3580,9 +3546,8 @@ private fun CIRISAppSession(
                             founding = communityViewModel,
                             invitations = invitationsViewModel,
                             onOpenGroup = { room ->
-                                groupPage = room.communityId
-                                groupPageName = ai.ciris.mobile.shared.viewmodels.groupName(room)
-                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster else Screen.CommunityRoster
+                                val name = ai.ciris.mobile.shared.viewmodels.groupName(room)
+                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster(room.communityId, name) else Screen.CommunityRoster(room.communityId, name)
                             },
                         )
                     }
@@ -3674,16 +3639,24 @@ private fun CIRISAppSession(
                 invitations = invitationsViewModel,
             )
             // ── Communities and affiliations (CSD-103): People and Chats ──
-            // The page is one group's, the one whose row on People opened it (CSD-103 §1).
+            // The page is one group's, the one whose row on People opened it (CSD-103 §1); with none it is People.
             // The group itself (its rule, Leave, Moderation; CSD-102, CSD-065) is on the same page (CIRISClient#547).
-            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                communityViewModel, group = groupPage,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-            )
-            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                affiliationsViewModel, group = groupPage,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-            )
+            is Screen.CommunityRoster -> {
+                val opened = (currentScreen as Screen.CommunityRoster).group
+                if (opened == null) LaunchedEffect(Unit) { currentScreen = Screen.Contacts }
+                else ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                    communityViewModel, group = opened,
+                    onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                )
+            }
+            is Screen.AffiliationsRoster -> {
+                val opened = (currentScreen as Screen.AffiliationsRoster).group
+                if (opened == null) LaunchedEffect(Unit) { currentScreen = Screen.Contacts }
+                else ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                    affiliationsViewModel, group = opened,
+                    onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                )
+            }
             // Households (CSD-101): the roster on Family › People.
             Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
                 viewModel = householdsViewModel,
@@ -3796,101 +3769,21 @@ private fun CIRISAppSession(
             Screen.VizSettings -> {
                 VizSettingsScreen(
                     viewModel = settingsViewModel,
-                    onBack = {
-                        PlatformLogger.i(TAG, "[Screen.VizSettings] Navigating back to Settings")
-                        currentScreen = Screen.Settings
-                    }
+                    onBack = { currentScreen = interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false) },
                 )
             }
 
             Screen.Billing -> {
-                val currentBalance by billingViewModel.currentBalance.collectAsState()
-                val products by billingViewModel.products.collectAsState()
-                val isBillingLoading by billingViewModel.isLoading.collectAsState()
-                val billingError by billingViewModel.errorMessage.collectAsState()
-                val billingSessionExpired by billingViewModel.sessionExpired.collectAsState()
-                val billingCredentialStale by billingViewModel.billingCredentialStale.collectAsState()
-                val billingRefreshInProgress by billingViewModel.billingRefreshInProgress.collectAsState()
-                val billingSuccess by billingViewModel.successMessage.collectAsState()
-                val isByokMode by billingViewModel.isByokMode.collectAsState()
+                val billing by billingViewModel.state.collectAsState()
 
-                // Load balance when entering billing screen
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Billing] Loading balance on screen entry")
-                    billingViewModel.loadBalance()
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Billing] Rendering billing screen: " +
-                        "balance=$currentBalance, products=${products.size}, " +
-                        "isByok=$isByokMode, isLoading=$isBillingLoading")
-
-                // Display snackbar for error/success messages
-                LaunchedEffect(billingError) {
-                    if (billingError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Billing] Error: $billingError")
-                    }
-                }
-                LaunchedEffect(billingSuccess) {
-                    if (billingSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Success: $billingSuccess")
-                    }
-                }
+                // Each visit asks anew: nothing the last one read is drawn (CSD-056).
+                LaunchedEffect(purchaseLauncher) { billingViewModel.enter(purchaseLauncher) }
 
                 BillingScreen(
-                    currentBalance = currentBalance,
-                    products = products,
-                    isLoading = isBillingLoading,
-                    errorMessage = billingError,
-                    onProductClick = { product ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Product clicked: ${product.productId}")
-                        billingViewModel.onProductSelected(product) { selectedProduct ->
-                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Launching purchase for: ${selectedProduct.productId}")
-                            if (purchaseLauncher != null) {
-                                billingViewModel.onPurchaseStarted(selectedProduct.productId)
-                                coroutineScope.launch {
-                                    val maxRetries = 2
-                                    var attempt = 0
-
-                                    while (attempt < maxRetries) {
-                                        attempt++
-                                        val oauthToken = tokenManager.ensureValidToken()
-                                        if (oauthToken != null) {
-                                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Token valid, launching purchase (attempt $attempt)")
-                                            purchaseLauncher.launchPurchaseWithAuth(selectedProduct.productId, oauthToken)
-                                            return@launch
-                                        }
-
-                                        if (attempt < maxRetries) {
-                                            PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
-                                            // A purchase needs the BILLING credential: its staleness is
-                                            // a credits state, never a session sign-in (CIRISClient#171,
-                                            // #386). This was on401Error(), the SESSION door.
-                                            tokenManager.onBillingCredentialRejected()
-                                            delay(2000)
-                                        }
-                                    }
-
-                                    PlatformLogger.e("CIRISApp", "[Screen.Billing] All token attempts exhausted ($maxRetries)")
-                                    billingViewModel.onPurchaseError("Please sign in to make purchases")
-                                }
-                            } else {
-                                PlatformLogger.w("CIRISApp", "[Screen.Billing] No purchase launcher available")
-                                billingViewModel.onPurchaseError("In-app purchases not available on this platform")
-                            }
-                        }
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] User triggered refresh")
-                        billingViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    onDismissError = {
-                        billingViewModel.clearError()
-                    },
-                    sessionExpired = billingSessionExpired,
+                    state = billing,
+                    onBuy = billingViewModel::buy,
+                    onRefresh = billingViewModel::refresh,
+                    onNavigateBack = { currentScreen = Screen.Interact },
                     // The same door Interact's 401 path has always opened: drop
                     // the session and go to Login, where the browser sign-in
                     // that mints a fresh token starts (CIRISClient#59). For the
@@ -3905,8 +3798,6 @@ private fun CIRISAppSession(
                             currentScreen = Screen.Login
                         }
                     },
-                    billingCredentialStale = billingCredentialStale,
-                    billingRefreshInProgress = billingRefreshInProgress,
                     onRefreshBillingCredential = refreshBillingCredential,
                     billingProvider = billingProvider,
                 )
@@ -3915,9 +3806,8 @@ private fun CIRISAppSession(
             Screen.Consent -> {
                 val consentData by consentViewModel.consentData.collectAsState()
                 val isConsentLoading by consentViewModel.isLoading.collectAsState()
-                val consentError by consentViewModel.error.collectAsState()
 
-                // Start/stop polling based on screen visibility
+                // Each visit asks anew (CSD-054); leaving stops the poll.
                 DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
                     consentViewModel.startPolling()
@@ -3927,36 +3817,19 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(consentError) {
-                    consentError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
-                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
-
                 ConsentScreen(
                     consentData = consentData,
                     isLoading = isConsentLoading,
-                    onStreamSelect = { streamId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
-                        consentViewModel.changeStream(streamId)
-                    },
-                    onRequestPartnership = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
-                        consentViewModel.requestPartnership()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
-                        consentViewModel.refresh()
-                    },
+                    onStreamSelect = consentViewModel::changeStream,
+                    onRequestPartnership = consentViewModel::requestPartnership,
+                    onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
+                    writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
                     // The partnership queue (CSD-054 §7).
                     partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
                     partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
+                    onTogglePartnershipHistory = consentViewModel::togglePartnershipHistory,
                 )
             }
 
@@ -4012,6 +3885,7 @@ private fun CIRISAppSession(
                     // CSD-095's held changes are drawn on it.
                     approveDevice = approveDeviceViewModel,
                     selfRoster = selfRosterViewModel,
+                    onOpenThisDevice = { currentScreen = entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE) },
                 )
             }
             is Screen.RemoteNode -> {
@@ -4181,7 +4055,8 @@ private fun CIRISAppSession(
                     onNavigateBack = {
                         platformLog(TAG, "[Screen.Help] Navigating back to Interact")
                         currentScreen = Screen.Interact
-                    }
+                    },
+                    deviceVersion = nodeVersion,
                 )
             }
 
@@ -4193,6 +4068,10 @@ private fun CIRISAppSession(
                 val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
                 val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
                 val editingDestination by telemetryViewModel.editingDestination.collectAsState()
+                val destinationsLoading by telemetryViewModel.destinationsLoading.collectAsState()
+                val writingDestination by telemetryViewModel.writing.collectAsState()
+                val destinationWriteOutcome by telemetryViewModel.writeOutcome.collectAsState()
+                val testingDestination by telemetryViewModel.testing.collectAsState()
                 val testResult by telemetryViewModel.testResult.collectAsState()
 
                 // Start/stop polling and load destinations based on screen visibility
@@ -4225,8 +4104,12 @@ private fun CIRISAppSession(
                     },
                     // Export destinations
                     exportDestinations = exportDestinations,
+                    destinationsLoading = destinationsLoading,
+                    writing = writingDestination,
+                    writeOutcome = destinationWriteOutcome,
                     showDestinationDialog = showDestinationDialog,
                     editingDestination = editingDestination,
+                    testing = testingDestination,
                     testResult = testResult,
                     onAddDestination = {
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
@@ -4240,18 +4123,19 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
                         telemetryViewModel.deleteDestination(id)
                     },
-                    onToggleDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
-                        telemetryViewModel.toggleDestinationEnabled(id)
+                    onSetDestinationEnabled = { id, enabled ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Setting destination $id enabled=$enabled")
+                        telemetryViewModel.setDestinationEnabled(id, enabled)
                     },
                     onTestDestination = { id ->
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
                         telemetryViewModel.testDestination(id)
                     },
                     onSaveDestination = { dest ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving a destination")
                         telemetryViewModel.saveDestination(dest)
                     },
+                    onClearWriteOutcome = { telemetryViewModel.clearWriteOutcome() },
                     onDismissDialog = {
                         PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
                         telemetryViewModel.dismissDestinationDialog()
@@ -4266,8 +4150,7 @@ private fun CIRISAppSession(
                 val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
                 val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
                 val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
-                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
-                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
+                val sessionTransition by sessionsViewModel.transition.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4283,18 +4166,6 @@ private fun CIRISAppSession(
                         "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
                         "isTransitioning=$isTransitioning")
 
-                // Log status/error messages
-                LaunchedEffect(sessionStatusMessage) {
-                    if (sessionStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
-                    }
-                }
-                LaunchedEffect(sessionErrorMessage) {
-                    if (sessionErrorMessage != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
-                    }
-                }
-
                 SessionsScreen(
                     currentState = currentCognitiveState,
                     isLoading = isSessionsLoading || isTransitioning,
@@ -4306,10 +4177,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
                         sessionsViewModel.refresh()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
+                    transition = sessionTransition,
                 )
             }
 
@@ -4383,15 +4251,9 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(auditState.error) {
-                    auditState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Audit] Audit error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.Audit] Rendering audit screen: " +
                         "entries=${auditState.entries.size}, total=${auditState.totalEntries}, " +
-                        "isLoading=${auditState.isLoading}, error=${auditState.error}")
+                        "isLoading=${auditState.isLoading}, listed=${auditState.listed}")
 
                 AuditScreen(
                     auditState = auditState,
@@ -4404,10 +4266,9 @@ private fun CIRISAppSession(
                         auditViewModel.loadMore()
                     },
                     onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
+                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed")
                         auditViewModel.updateFilter(filter)
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Audit, clientMode?.isAgent ?: false) ?: homeTarget() }
+                    }
                 )
             }
 
@@ -4452,14 +4313,13 @@ private fun CIRISAppSession(
                         logsViewModel.updateFilter(filter)
                     },
                     onSearchChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed (${query.length} characters)")
                         logsViewModel.updateSearch(query)
                     },
                     onToggleAutoScroll = {
                         PlatformLogger.i("CIRISApp", "[Screen.Logs] Toggle auto-scroll")
                         logsViewModel.toggleAutoScroll()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Logs, clientMode?.isAgent ?: false) ?: homeTarget() },
                 )
             }
 
@@ -4509,26 +4369,13 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(memoryState.error) {
-                    memoryState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
-                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
-                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
-
                 MemoryScreen(
                     memoryState = memoryState,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
                         memoryViewModel.refresh()
                     },
-                    onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
-                        memoryViewModel.search(query)
-                    },
+                    onSearch = { query -> memoryViewModel.search(query) },
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
                         memoryViewModel.updateFilter(filter)
@@ -4541,7 +4388,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
                         memoryViewModel.clearSelection()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onSwitchToGraph = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
                         currentScreen = Screen.GraphMemory
@@ -4554,10 +4400,12 @@ private fun CIRISAppSession(
                 val graphFilter by graphMemoryViewModel.filter.collectAsState()
                 val graphStats by graphMemoryViewModel.stats.collectAsState()
 
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
                     graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
                     graphMemoryViewModel.loadGraphData()
+                    // The next visit asks again: it does not open on this one's picture.
+                    onDispose { graphMemoryViewModel.dropPicture() }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
@@ -4605,8 +4453,8 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
                         graphMemoryViewModel.stopSimulation()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
+                    onSwitchToList = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Switching to the memory list")
                         currentScreen = Screen.Memory
                     }
                 )
@@ -4614,11 +4462,9 @@ private fun CIRISAppSession(
 
             Screen.Config -> {
                 val configData by configViewModel.configData.collectAsState()
-                val isConfigLoading by configViewModel.isLoading.collectAsState()
                 val configSearchQuery by configViewModel.searchQuery.collectAsState()
                 val configSelectedCategory by configViewModel.selectedCategory.collectAsState()
                 val configExpandedSections by configViewModel.expandedSections.collectAsState()
-                val configError by configViewModel.error.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4630,23 +4476,13 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(configError) {
-                    configError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Config] Config error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Config] Rendering config screen: " +
-                        "sections=${configData.sections.size}, isLoading=$isConfigLoading")
-
                 ConfigScreen(
                     configData = configData,
-                    isLoading = isConfigLoading,
                     searchQuery = configSearchQuery,
                     selectedCategory = configSelectedCategory,
                     expandedSections = configExpandedSections,
                     onSearchQueryChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed (${query.length} characters)")
                         configViewModel.updateSearchQuery(query)
                     },
                     onCategorySelect = { category ->
@@ -4657,6 +4493,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] Toggle section: $section")
                         configViewModel.toggleSection(section)
                     },
+                    onAskChange = configViewModel::clearWriteNote,
                     onUpdateConfig = { key, value ->
                         PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key (value not logged)")
                         configViewModel.updateConfig(key, value)
@@ -4683,7 +4520,6 @@ private fun CIRISAppSession(
             Screen.System -> {
                 val systemData by systemViewModel.systemData.collectAsState()
                 val isSystemLoading by systemViewModel.isLoading.collectAsState()
-                val systemError by systemViewModel.error.collectAsState()
                 // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
                 val nodeStateReadout by systemViewModel.nodeState.collectAsState()
 
@@ -4707,12 +4543,6 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(systemError) {
-                    systemError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
                         "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
 
@@ -4725,6 +4555,7 @@ private fun CIRISAppSession(
                             )
                         }
                     } else null,
+                    noAssistant = clientMode?.isNode == true,
                     systemData = systemData,
                     isLoading = isSystemLoading,
                     // CSD-024/025: one runtime control, and it is Runtime's.
@@ -4888,10 +4719,6 @@ private fun CIRISAppSession(
 
             Screen.Runtime -> {
                 val runtimeData by runtimeViewModel.runtimeData.collectAsState()
-                val isRuntimeLoading by runtimeViewModel.isLoading.collectAsState()
-                val runtimeError by runtimeViewModel.error.collectAsState()
-                val isRuntimeAdmin by runtimeViewModel.isAdmin.collectAsState()
-                val runtimeAdminRefused by runtimeViewModel.adminRefused.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4903,20 +4730,8 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(runtimeError) {
-                    runtimeError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Runtime] Runtime error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Runtime] Rendering runtime screen: " +
-                        "processorState=${runtimeData.processorState}, cognitiveState=${runtimeData.cognitiveState}, isLoading=$isRuntimeLoading")
-
                 RuntimeScreen(
                     runtimeData = runtimeData,
-                    isLoading = isRuntimeLoading,
-                    isAdmin = isRuntimeAdmin,
-                    adminRefused = runtimeAdminRefused,
                     onPause = {
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] Pause runtime")
                         runtimeViewModel.pauseRuntime()
@@ -4929,6 +4744,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] Single step")
                         runtimeViewModel.singleStep()
                     },
+                    onAskStep = runtimeViewModel::clearActNote,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] User triggered refresh")
                         runtimeViewModel.refresh()
@@ -4942,13 +4758,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Users] Loading users on screen entry")
-                    usersViewModel.refresh()
-                }
-
-                LaunchedEffect(usersState.error) {
-                    usersState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Users] Users error: $error")
-                    }
+                    usersViewModel.enter()
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.Users] Rendering users screen: " +
@@ -4961,8 +4771,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Users] User triggered refresh")
                         usersViewModel.refresh()
                     },
+                    onQueryChange = { usersViewModel.editSearch(it) },
                     onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search (${query.length} characters)")
                         usersViewModel.updateSearch(query)
                     },
                     onFilterChange = { filter ->
@@ -4984,8 +4795,7 @@ private fun CIRISAppSession(
                     onPreviousPage = {
                         PlatformLogger.i("CIRISApp", "[Screen.Users] Previous page")
                         usersViewModel.previousPage()
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 
@@ -5017,7 +4827,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Ticket selected: ${ticket?.ticketId}")
                         ticketsViewModel.selectTicket(ticket)
                     },
-                    onNavigateBack = { currentScreen = Screen.Interact },
                     onShowCreateDialog = { sop ->
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Show create dialog for SOP: $sop")
                         ticketsViewModel.showCreateTicketDialog(sop)
@@ -5027,7 +4836,7 @@ private fun CIRISAppSession(
                         ticketsViewModel.hideCreateTicketDialog()
                     },
                     onCreateTicket = { sop, email, userIdentifier, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop, email=$email")
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop")
                         ticketsViewModel.createTicket(sop, email, userIdentifier, notes)
                     }
                 )
@@ -5053,7 +4862,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] User triggered refresh")
                         schedulerViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Scheduler, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onShowCreateDialog = {
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Show create dialog")
                         schedulerViewModel.showCreateTaskDialog()
@@ -5063,12 +4871,12 @@ private fun CIRISAppSession(
                         schedulerViewModel.hideCreateTaskDialog()
                     },
                     onCreateTask = { name, goalDescription, triggerPrompt, deferUntil, scheduleCron ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: recurring=${scheduleCron != null}")
                         schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
                     },
-                    onCancelTask = { taskId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: $taskId")
-                        schedulerViewModel.cancelTask(taskId)
+                    onCancelTask = { task ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: ${task.taskId}")
+                        schedulerViewModel.cancelTask(task)
                     }
                 )
             }
@@ -5104,8 +4912,7 @@ private fun CIRISAppSession(
                     },
                     onProviderFilter = { provider ->
                         toolsViewModel.filterByProvider(provider)
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 
@@ -5138,7 +4945,7 @@ private fun CIRISAppSession(
                         environmentInfoViewModel.showAddDialog(true)
                     },
                     onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating an item")
                         environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
                     },
                     onDeleteItem = { nodeId ->
@@ -5147,7 +4954,8 @@ private fun CIRISAppSession(
                     },
                     onDismissAddDialog = {
                         environmentInfoViewModel.showAddDialog(false)
-                    }
+                    },
+                    onRemoveAsked = { environmentInfoViewModel.removeAsked() },
                 )
             }
 
@@ -5167,7 +4975,8 @@ private fun CIRISAppSession(
             // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
             Screen.HealthReputation -> {
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
-                    state = capacityForCard,
+                    reading = capacityForCard,
+                    noAssistant = clientMode?.isNode == true,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }
@@ -5213,7 +5022,7 @@ private fun CIRISAppSession(
             // back-nav here.
             Screen.LayerGlobalCommons -> {
                 ai.ciris.mobile.shared.ui.screens.NetworkScreen(
-                    viewModel = networkViewModel,
+                    apiClient = apiClient,
                     // The agent's network mode is set in Settings, its one door
                     // (CSD-051 §3); a bare node has no mode, so no link.
                     hasAgent = clientMode?.isAgent == true,
@@ -5243,7 +5052,7 @@ private fun CIRISAppSession(
             // same peer list in the same three tiers (canonical / trusted / the rest).
             Screen.NetworkTrustGraph -> ai.ciris.mobile.shared.ui.screens.federation.NetworkTrustGraphScreen(
                 apiClient = apiClient,
-                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
+                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId, from = Screen.NetworkTrustGraph) },
                 onIssueClick = { url -> uriHandler.openUri(url) },
             )
             Screen.NetworkPeers -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeersScreen(
@@ -6112,11 +5921,7 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ServerConnection] Rendering server connection screen")
                 ServerConnectionScreen(
                     viewModel = serverConnectionViewModel,
-                    // CSD-084: back returns to where a person can act. Without
-                    // a session that is Login (the chip that opened this);
-                    // with one it is home, which is Contacts on a node-only
-                    // install, never the agent's Interact.
-                    onBack = { currentScreen = if (currentAccessToken != null) homeTarget() else Screen.Login }
+                    onBack = { currentScreen = serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget()) }
                 )
             }
 
@@ -6205,6 +6010,12 @@ private fun CIRISAppSession(
             // Pre-login screens have no shell and fill the window.
             val hasAgentNow = clientMode?.isAgent ?: false
             var showStop by remember { mutableStateOf(false) }
+            var sessionRole by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(currentAccessToken, hasAgentNow) {
+                sessionRole = null // what the session before could do says nothing about this one
+                val token = currentAccessToken
+                if (token != null && hasAgentNow) sessionRole = apiClient.getSessionRole(token = token)
+            }
             val stopOutcome by interactViewModel.stopOutcome.collectAsState()
             // The shell reads no circle (CSD-149 §2.10): `/state` says where it stands by destination
             // (nav_map.opening_destinations, CIRISClient#543).
@@ -6221,7 +6032,7 @@ private fun CIRISAppSession(
                     Screen.NetworkIdentity, Screen.NetworkTrustGraph, Screen.NetworkPeers,
                     Screen.NetworkInterfaces, Screen.NetworkPaths, Screen.NetworkAnnounces, Screen.NetworkQueue,
                     Screen.NetworkDiagnostics, Screen.NetworkContent -> Screen.LayerGlobalCommons
-                    is Screen.NetworkPeerDetail -> Screen.NetworkPeers
+                    is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
                     is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
                     is Screen.Call -> (currentScreen as Screen.Call).room
                     is Screen.RemoteNode -> Screen.MyDevices
@@ -6232,7 +6043,7 @@ private fun CIRISAppSession(
                     // longer in. Their placement answers it now.
                     Screen.GraphMemory -> Screen.Memory
                     Screen.SkillStudio -> Screen.Adapters
-                    Screen.VizSettings -> Screen.Settings
+                    Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgentNow)
                     Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
                     Screen.VerifyAgent -> Screen.ManageNodes
                     else -> null
@@ -6241,7 +6052,8 @@ private fun CIRISAppSession(
                 destinationsBack(currentScreen, hasAgentNow)
             }
             if (!showSidebar) {
-                mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
+                // Help opens over these pages: there is no More to find it under yet (CSD-042).
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize()) }
             } else {
                 // ─── The destinations shell (CSD-149, CIRISClient#543): the app's one shell (CIRISClient#547) ───
                 // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf).
@@ -6252,10 +6064,11 @@ private fun CIRISAppSession(
                     hostsComposer = screenHostsComposer(currentScreen),
                     onBack = shellBack?.let { target -> { currentScreen = target } },
                     onDestination = { d -> currentScreen = firstPage(d) },
-                    onStop = { interactViewModel.clearStopOutcome(); showStop = true },
+                    onStop = { interactViewModel.clearStopOutcome(); showStop = true }
+                        .takeIf { ai.ciris.mobile.shared.ui.shell.stopOffered(hasAgentNow, sessionRole) },
                     onOpen = { target -> currentScreen = target },
                     // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
-                    openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },
+                    openedName = (currentScreen as? Screen.CommunityRoster)?.name ?: (currentScreen as? Screen.AffiliationsRoster)?.name,
                     // CSD-146: the owner's stop, from the agent's conditions, with the owner's one-step resume.
                     notice = {
                         ai.ciris.mobile.shared.ui.shell.NoticePlace(
@@ -7029,8 +6842,9 @@ internal sealed class Screen {
      * Parameterised peer-detail route (2.9.4 T-E-UI Batch A). The only
      * federation sub-screen that takes runtime state; rendered via the
      * existing `is Screen.NetworkPeerDetail` arm in the `when` dispatch.
+     * [from] is the page the peer was opened on, the list or the trust graph: back returns to it.
      */
-    data class NetworkPeerDetail(val keyId: String) : Screen()
+    data class NetworkPeerDetail(val keyId: String, val from: Screen = NetworkPeers) : Screen()
 
     // 2.9.4 — 5 CEG 0.6 cohort-scope layer hubs (Identities · Trust · Policies).
     // Phase A: each renders LayerHubScreen with the appropriate CohortScope.
@@ -7044,8 +6858,9 @@ internal sealed class Screen {
     // Communities and affiliations (CSD-102, CSD-103): who is in each room
     // (People) and the rooms you talk in (Chats), one per tier. The community
     // itself renders on LayerLocalCommunity / LayerGlobalCommunities.
-    object CommunityRoster : Screen()
-    object AffiliationsRoster : Screen()
+    /** One group's page (CSD-103 §1): the group whose row on People opened it, and the name that row read. */
+    data class CommunityRoster(val group: String? = null, val name: String? = null) : Screen()
+    data class AffiliationsRoster(val group: String? = null, val name: String? = null) : Screen()
     object CommunityChats : Screen()
     object AffiliationsChats : Screen()
     object LayerGlobalCommons : Screen()
@@ -7175,8 +6990,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.LayerGlobalCommons -> ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons
     Screen.Commons -> ai.ciris.mobile.shared.ui.nav.NavSurface.Commons
     // Communities and affiliations (CSD-103)
-    Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster
-    Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
+    is Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster
+    is Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
     Screen.CommunityChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats
     Screen.AffiliationsChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats
     Screen.Help -> ai.ciris.mobile.shared.ui.nav.NavSurface.Help
@@ -7253,8 +7068,8 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommunities -> Screen.LayerGlobalCommunities
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerAffiliations -> Screen.LayerAffiliations
     // Communities and affiliations (CSD-103)
-    ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster -> Screen.CommunityRoster
-    ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster
+    ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster -> Screen.CommunityRoster()
+    ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster()
     ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats -> Screen.CommunityChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats -> Screen.AffiliationsChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons -> Screen.LayerGlobalCommons
@@ -7266,8 +7081,9 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
 /**
  * Theme picker dialog - accessible from top bar gear menu.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemePickerDialog(
+internal fun ThemePickerDialog(
     currentTheme: ColorTheme,
     currentBrightness: BrightnessPreference,
     onThemeSelected: (ColorTheme) -> Unit,
@@ -7279,7 +7095,7 @@ private fun ThemePickerDialog(
         title = { Text(localizedString("mobile.nav_app_theme")) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testableVerticalScroll("theme_picker"),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Brightness selection
@@ -7288,7 +7104,7 @@ private fun ThemePickerDialog(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -7296,7 +7112,7 @@ private fun ThemePickerDialog(
                         FilterChip(
                             selected = currentBrightness == pref,
                             onClick = { onBrightnessSelected(pref) },
-                            label = { Text(pref.displayName) }
+                            label = { Text(localizedString(pref.nameKey)) }
                         )
                     }
                 }
@@ -7309,7 +7125,7 @@ private fun ThemePickerDialog(
                 )
 
                 val themes = ColorTheme.entries.toList()
-                val chunkedThemes = themes.chunked(4)
+                val chunkedThemes = themes.chunked(3)
 
                 chunkedThemes.forEach { row ->
                     Row(
@@ -7325,7 +7141,7 @@ private fun ThemePickerDialog(
                             )
                         }
                         // Fill remaining space
-                        repeat(4 - row.size) {
+                        repeat(3 - row.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -7387,9 +7203,11 @@ private fun ThemeColorChip(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = theme.displayName,
+                text = localizedString(theme.nameKey),
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wholeWords()
             )
         }
     }

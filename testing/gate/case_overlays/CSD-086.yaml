@@ -1,0 +1,32 @@
+# Add a CIRIS ID. Manage nodes offers it only to an owner without a CIRIS ID, so `reach.yaml` has the proxy say that there is none. No run
+# makes an ID: what each of the three writes comes to is the proxy's word, never the node's. The status codes, the ids and the members of the
+# answers are ciris-server 0.7.8's (src/identity.rs, src/claim_remote.rs); the values in them are made up.
+leads_to: {finish: [ManageNodes]}                         # to where the page was opened from (CIRISApp.kt, `addFederationIdReturnScreen`)
+tags:
+  join: {"true": [toggle_announce_ownership]}               # one switch: pressed once, it is on
+merge:
+  inputs:
+    reads:
+      owned:
+        unseen: the page asks nothing itself, and Manage nodes offers it only where the app was told before that the owner has no CIRIS ID
+    writes:
+      mint:
+        never: it makes a key and puts it down as the owner's, on a home that has an owner
+        done:
+          status: 200
+          body: {key_id: csd-case-0a1b2c3d, fedcode: CIRIS-V2-CSD-CASE, identity_type: user, hardware_type: SoftwareOnly,
+                 pubkey_ed25519_base64: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", pubkey_ml_dsa_65_base64: "AAAA"}
+        refused: {status: 409, keyed_on: reason_id, reasons: [self_identity.alias_held]}
+      root:
+        after: mint
+        never: it signs another owner binding of the round's node
+        done: {status: 200, body: {owner: csd-case-0a1b2c3d, node_key_id: csd-case-node, owner_binding_attestation_id: csd-case-binding}}
+        refused: {status: 400, keyed_on: reason_id, reasons: [upgrade_owner.bad_request]}
+      promote:
+        after: root
+        never: it announces the round's node to the federation
+        done:
+          status: 200
+          body: {owner: csd-case-0a1b2c3d, node_key_id: csd-case-node, cohort_scope: federation, promoted_owner_binding_attestation_id: csd-case-promoted,
+                 announce_ownership: true, announce_takes_effect: next_boot, bundle: [], bundle_expected: 3, federation_discoverable: true}
+        refused: {status: 409, keyed_on: reason_id, reasons: [federation.announce_refused]}

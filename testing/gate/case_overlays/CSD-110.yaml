@@ -60,5 +60,4 @@ merge:
           they_invited: {real: chat_invite, carries: {found: not_told}}      # {state: invited_by_them, …}: 1171-1177
     writes:
       start: {needs: contact_new, refused: {status: 403, keyed_on: reason_id, reasons: [community.author_signer_unavailable]}}   # communities.rs:94
-      # Remove asks as every Leave does, where the card has one press (gap unfinished-remove-confirmed)
-      leave_unfinished: {refused: {status: 404, keyed_on: reason_id, reasons: [community.not_found]}, then_press: [btn_community_chats_leave_unfinished_confirm]}   # communities.rs:856
+      leave_unfinished: {refused: {status: 404, keyed_on: reason_id, reasons: [community.not_found]}}   # communities.rs:856

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.api.models.APIRole
 import ai.ciris.api.models.UserDetail
@@ -9,6 +10,8 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.UsersFilter
 import ai.ciris.mobile.shared.viewmodels.UsersPagination
@@ -35,7 +38,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -62,40 +64,23 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 fun UsersScreen(
     state: UsersScreenState,
     onRefresh: () -> Unit,
+    /** The text in the search box was edited, and not yet searched. */
+    onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
     onFilterChange: (UsersFilter) -> Unit,
     onSelectUser: (String) -> Unit,
     onClearSelection: () -> Unit,
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
-    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showFilters by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf(state.filter.search) }
+    var searchQuery by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_users")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — the global 3-state
-                    // overlay button in CIRISApp handles back navigation
-                    // there to avoid the prior "back arrow + signet stacked"
-                    // bug. Wider viewports (tablet/desktop) keep this arrow.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_users_back") { onNavigateBack() }
-                        ) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     IconButton(
                         onClick = { showFilters = !showFilters },
@@ -103,20 +88,14 @@ fun UsersScreen(
                     ) {
                         Icon(
                             CIRISIcons.search,
-                            contentDescription = localizedString("users_filters"),
+                            contentDescription = localizedString("mobile.users_filters"),
                             tint = if (hasActiveFilters(state.filter))
                                 MaterialTheme.colorScheme.primary
                             else
                                 MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_users_refresh", enabled = !state.isLoading) { onRefresh() }
-                    ) {
-                        Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
-                    }
+                    RefreshAction("btn_users_refresh", reading = state.isLoading, onRefresh = onRefresh, reason = localizedString("mobile.common_loading"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -135,7 +114,7 @@ fun UsersScreen(
             // Search bar
             SearchBar(
                 query = searchQuery,
-                onQueryChange = { searchQuery = it },
+                onQueryChange = { searchQuery = it; onQueryChange(it) },
                 onSearch = { onSearch(searchQuery) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,45 +139,25 @@ fun UsersScreen(
                 )
             }
 
-            // Error message
-            state.error?.let { error ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .testable("users_error", error),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Text(
-                        text = error,
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
-            }
-
-            // Stats row
-            if (state.pagination.totalItems > 0) {
-                Row(
+            // Stats row, of an answer that listed accounts
+            if (state.users.isNotEmpty()) {
+                // It wraps: with large text the two don't fit side by side.
+                @OptIn(ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val total = localizedString("users_count", mapOf("count" to state.pagination.totalItems.toString()))
+                    val total = if (state.pagination.totalItems == 1) localizedString("mobile.users_count_one")
+                    else localizedString("mobile.users_count", mapOf("count" to state.pagination.totalItems.toString()))
                     Text(
                         text = total,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("stat_users_total", total)
+                        modifier = Modifier.padding(end = 8.dp).testable("stat_users_total", total)
                     )
-                    val position = localizedString("users_page_count", mapOf(
-                        "page" to state.pagination.page.toString(),
-                        "total" to state.pagination.totalPages.toString()
-                    ))
+                    val position = pagePosition(state.pagination)
                     Text(
                         text = position,
                         style = MaterialTheme.typography.bodySmall,
@@ -208,9 +167,16 @@ fun UsersScreen(
                 }
             }
 
-            // User list
+            // User list: what its read came to, and rows of an answer only
             Box(modifier = Modifier.weight(1f)) {
-                if (state.asked && state.users.isEmpty() && !state.isLoading) {
+                if (state.failure != null) {
+                    ReadFailureBlock(
+                        state.failure,
+                        tagPrefix = "state_users_list_",
+                        refusedTag = "state_users_list__refused",
+                        modifier = Modifier.padding(16.dp)
+                    )
+                } else if (usersListState(state) == "empty") {
                     // Empty state
                     Column(
                         modifier = Modifier
@@ -228,13 +194,13 @@ fun UsersScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = if (hasActiveFilters(state.filter)) localizedString("users_no_filters")
-                            else localizedString("users_no_users"),
+                            text = if (hasActiveFilters(state.filter)) localizedString("mobile.users_no_filters")
+                            else localizedString("mobile.users_no_users"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
+                } else if (state.users.isNotEmpty()) {
                     LazyColumn(
                         // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                         state = rememberTestableLazyListState(name = "users_list"),
@@ -245,7 +211,7 @@ fun UsersScreen(
                         items(state.users, key = { it.userId }) { user ->
                             UserListItem(
                                 user = user,
-                                isSelected = state.selectedUser?.userId == user.userId,
+                                isSelected = state.openedId == user.userId,
                                 onClick = { onSelectUser(user.userId) }
                             )
                         }
@@ -254,7 +220,7 @@ fun UsersScreen(
             }
 
             // Pagination controls
-            if (state.pagination.totalPages > 1) {
+            if (state.users.isNotEmpty() && state.pagination.totalPages > 1) {
                 PaginationControls(
                     pagination = state.pagination,
                     onPrevious = onPreviousPage,
@@ -266,15 +232,15 @@ fun UsersScreen(
             }
         }
 
-        // User details bottom sheet
-        state.selectedUser?.let { user ->
+        // User details bottom sheet, from the press of a row on
+        if (state.openedId != null) {
             ModalBottomSheet(
                 onDismissRequest = onClearSelection,
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ) {
                 UserDetailsPanel(
-                    user = user,
-                    isLoading = state.isLoadingDetails,
+                    user = state.selectedUser,
+                    failure = state.detailFailure,
                     onClose = onClearSelection
                 )
             }
@@ -282,17 +248,59 @@ fun UsersScreen(
     }
 }
 
-/**
- * The state the list is in, as CSD-043 names it. A re-read is loading, though the rows held are still drawn. The one
- * error the view model holds is also a failed read of one account, and is drawn over the list either way.
- */
+/** The state the list is in, as CSD-043 names it. */
 private fun usersListState(state: UsersScreenState): String = when {
     state.isLoading -> "loading"
-    state.error != null -> "error"
+    state.failure != null -> state.failure.stateWord()
     !state.asked -> "idle"
     state.users.isEmpty() -> "empty"
     else -> "populated"
 }
+
+/** The state the sheet is in, as CSD-043 names it: a 404 for one account is an account that is gone. */
+private fun usersDetailState(user: UserDetail?, failure: ReadFailure?): String = when {
+    user != null -> "populated"
+    failure is ReadFailure.NotOnThisNode -> "gone"
+    failure != null -> failure.stateWord()
+    else -> "loading"
+}
+
+@Composable
+private fun pagePosition(pagination: UsersPagination): String = localizedString(
+    "mobile.users_page_count",
+    mapOf("page" to pagination.page.toString(), "total" to pagination.totalPages.toString())
+)
+
+/** How an account signs in, in words; one this app does not know stays as the AI assistant sent it. */
+@Composable
+private fun authTypeWord(authType: String): String = when (authType) {
+    "password" -> localizedString("mobile.login_password_label")
+    "oauth" -> localizedString("mobile.users_auth_linked")
+    "api_key" -> localizedString("mobile.settings_api_key")
+    "certificate" -> localizedString("mobile.users_auth_certificate")
+    else -> authType
+}
+
+/** An API role in words. OBSERVER is the zero state, not a grant (CC 4.1.3): no role. */
+@Composable
+private fun apiRoleWord(role: APIRole): String = localizedString(
+    when (role) {
+        APIRole.ADMIN -> "mobile.users_api_role_admin"
+        APIRole.AUTHORITY -> "mobile.users_api_role_authority"
+        APIRole.SYSTEM_ADMIN -> "mobile.users_api_role_system_admin"
+        APIRole.SERVICE_ACCOUNT -> "mobile.users_api_role_service_account"
+        APIRole.OBSERVER -> "mobile.users_api_role_none"
+    }
+)
+
+@Composable
+private fun waRoleWord(role: WARole): String = localizedString(
+    when (role) {
+        WARole.ROOT -> "mobile.users_wa_role_root"
+        WARole.AUTHORITY -> "mobile.users_api_role_authority"
+        WARole.OBSERVER -> "mobile.users_wa_role_observer"
+    }
+)
 
 @Composable
 private fun SearchBar(
@@ -305,10 +313,10 @@ private fun SearchBar(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(localizedString("users_search_placeholder")) },
+        placeholder = { Text(localizedString("mobile.users_search_placeholder")) },
         leadingIcon = {
             IconButton(onClick = onSearch, modifier = Modifier.testableWithHandler("btn_users_search_submit") { onSearch() }) {
-                Icon(CIRISIcons.search, contentDescription = localizedString("users_search_placeholder"))
+                Icon(CIRISIcons.search, contentDescription = localizedString("mobile.users_search_placeholder"))
             }
         },
         trailingIcon = {
@@ -317,7 +325,7 @@ private fun SearchBar(
                     onClick = { onQueryChange(""); onSearch() },
                     modifier = Modifier.testableClickable("btn_users_search_clear") { onQueryChange(""); onSearch() }
                 ) {
-                    Icon(CIRISIcons.clear, contentDescription = localizedString("users_search_clear"))
+                    Icon(CIRISIcons.clear, contentDescription = localizedString("mobile.users_search_clear"))
                 }
             }
         },
@@ -340,7 +348,7 @@ private fun FilterChipsRow(
     Column(modifier = modifier) {
         // API Role filter
         Text(
-            text = localizedString("users_api_role"),
+            text = localizedString("mobile.users_api_role"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)
@@ -353,14 +361,14 @@ private fun FilterChipsRow(
                 selected = filter.apiRole == null,
                 onClick = { onFilterChange(filter.copy(apiRole = null)) },
                 label = { Text(localizedString("mobile.common_all")) },
-                modifier = Modifier.testableClickable("chip_api_role_all") { onFilterChange(filter.copy(apiRole = null)) }
+                modifier = Modifier.testableClickable("opt_users_api_role_filter.all") { onFilterChange(filter.copy(apiRole = null)) }
             )
-            APIRole.entries.forEach { role ->
+            APIRole.entries.filter { it != APIRole.OBSERVER }.forEach { role ->
                 FilterChip(
                     selected = filter.apiRole == role,
                     onClick = { onFilterChange(filter.copy(apiRole = role)) },
-                    label = { Text(role.value) },
-                    modifier = Modifier.testableClickable("chip_api_role_${role.value.lowercase()}") { onFilterChange(filter.copy(apiRole = role)) }
+                    label = { Text(apiRoleWord(role)) },
+                    modifier = Modifier.testableClickable("opt_users_api_role_filter.${role.value.lowercase()}") { onFilterChange(filter.copy(apiRole = role)) }
                 )
             }
         }
@@ -369,7 +377,7 @@ private fun FilterChipsRow(
 
         // Auth type filter
         Text(
-            text = localizedString("users_auth_type"),
+            text = localizedString("mobile.users_auth_type"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)
@@ -382,14 +390,14 @@ private fun FilterChipsRow(
                 selected = filter.authType == null,
                 onClick = { onFilterChange(filter.copy(authType = null)) },
                 label = { Text(localizedString("mobile.common_all")) },
-                modifier = Modifier.testableClickable("chip_auth_type_all") { onFilterChange(filter.copy(authType = null)) }
+                modifier = Modifier.testableClickable("opt_users_auth_type_filter.all") { onFilterChange(filter.copy(authType = null)) }
             )
             listOf("password", "oauth", "api_key").forEach { authType ->
                 FilterChip(
                     selected = filter.authType == authType,
                     onClick = { onFilterChange(filter.copy(authType = authType)) },
-                    label = { Text(authType.replace("_", " ").replaceFirstChar { it.uppercase() }) },
-                    modifier = Modifier.testableClickable("chip_auth_type_$authType") { onFilterChange(filter.copy(authType = authType)) }
+                    label = { Text(authTypeWord(authType)) },
+                    modifier = Modifier.testableClickable("opt_users_auth_type_filter.$authType") { onFilterChange(filter.copy(authType = authType)) }
                 )
             }
         }
@@ -398,7 +406,7 @@ private fun FilterChipsRow(
 
         // Status filter
         Text(
-            text = localizedString("users_status"),
+            text = localizedString("mobile.users_status"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)
@@ -411,24 +419,25 @@ private fun FilterChipsRow(
                 selected = filter.isActive == null,
                 onClick = { onFilterChange(filter.copy(isActive = null)) },
                 label = { Text(localizedString("mobile.common_all")) },
-                modifier = Modifier.testableClickable("chip_status_all") { onFilterChange(filter.copy(isActive = null)) }
+                modifier = Modifier.testableClickable("opt_users_status_filter.all") { onFilterChange(filter.copy(isActive = null)) }
             )
             FilterChip(
                 selected = filter.isActive == true,
                 onClick = { onFilterChange(filter.copy(isActive = true)) },
-                label = { Text(localizedString("users_active")) },
-                modifier = Modifier.testableClickable("chip_status_active") { onFilterChange(filter.copy(isActive = true)) }
+                label = { Text(localizedString("mobile.users_active")) },
+                modifier = Modifier.testableClickable("opt_users_status_filter.active") { onFilterChange(filter.copy(isActive = true)) }
             )
             FilterChip(
                 selected = filter.isActive == false,
                 onClick = { onFilterChange(filter.copy(isActive = false)) },
-                label = { Text(localizedString("users_inactive")) },
-                modifier = Modifier.testableClickable("chip_status_inactive") { onFilterChange(filter.copy(isActive = false)) }
+                label = { Text(localizedString("mobile.users_inactive")) },
+                modifier = Modifier.testableClickable("opt_users_status_filter.inactive") { onFilterChange(filter.copy(isActive = false)) }
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserListItem(
     user: UserSummary,
@@ -439,7 +448,8 @@ private fun UserListItem(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testableClickable("item_user_${user.userId}") { onClick() },
+            .testableWithHandler("btn_users_open.${user.userId}") { onClick() }
+            .testable("row_users_user.${user.userId}"),
         onClick = onClick,
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected)
@@ -472,34 +482,30 @@ private fun UserListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                user.oauthEmail?.let { email ->
-                    Text(
-                        text = email,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
+                // They wrap: three chips in words are wider than a phone.
+                androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Auth type badge
+                    val signsInBy = authTypeWord(user.authType)
                     RoleBadge(
-                        text = user.authType,
+                        text = signsInBy,
                         color = getAuthTypeColor(user.authType),
-                        modifier = Modifier.testableResting("chip_users_user_auth_type.${user.userId}", user.authType.uppercase())
+                        modifier = Modifier.testableResting("chip_users_user_auth_type.${user.userId}", signsInBy.uppercase())
                     )
-                    // API Role badge
-                    RoleBadge(
-                        text = user.apiRole.value,
-                        color = getApiRoleColor(user.apiRole),
-                        modifier = Modifier.testableResting("chip_users_user_api_role.${user.userId}", user.apiRole.value.uppercase())
-                    )
+                    // API Role badge (OBSERVER is no role)
+                    if (user.apiRole != APIRole.OBSERVER) {
+                        val apiRoleText = apiRoleWord(user.apiRole)
+                        RoleBadge(
+                            text = apiRoleText,
+                            color = getApiRoleColor(user.apiRole),
+                            modifier = Modifier.testableResting("chip_users_user_api_role.${user.userId}", apiRoleText.uppercase())
+                        )
+                    }
                     // WA Role badge (if present)
                     user.waRole?.let { waRole ->
-                        val waRoleText = localizedString("users_wa_role", mapOf("role" to waRole.value))
+                        val waRoleText = localizedString("mobile.users_wa_role", mapOf("role" to waRoleWord(waRole)))
                         RoleBadge(
                             text = waRoleText,
                             color = getWaRoleColor(waRole),
@@ -574,8 +580,8 @@ private fun RoleBadge(
 
 @Composable
 private fun UserDetailsPanel(
-    user: UserDetail,
-    isLoading: Boolean,
+    user: UserDetail?,
+    failure: ReadFailure?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -583,7 +589,7 @@ private fun UserDetailsPanel(
         modifier = modifier
             .fillMaxWidth()
             .testable("card_users_details")
-            .testable("state_users_detail", if (isLoading) "loading" else "populated")
+            .testable("state_users_detail", usersDetailState(user, failure))
             .padding(16.dp)
     ) {
         // Header
@@ -593,19 +599,21 @@ private fun UserDetailsPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = localizedString("users_details"),
+                text = localizedString("mobile.users_details"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             IconButton(
                 onClick = onClose,
-                modifier = Modifier.testableClickable("btn_user_details_close") { onClose() }
+                modifier = Modifier.testableClickable("btn_users_details_close") { onClose() }
             ) {
-                Icon(CIRISIcons.close, contentDescription = localizedString("users_close"))
+                Icon(CIRISIcons.close, contentDescription = localizedString("mobile.users_close"))
             }
         }
 
-        if (isLoading) {
+        if (failure != null) {
+            UserDetailsFailure(failure)
+        } else if (user == null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -650,26 +658,26 @@ private fun UserDetailsPanel(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Details grid
-            DetailRow(tag = "txt_users_detail_id", label = localizedString("users_user_id"), value = user.userId)
-            DetailRow(tag = "txt_users_detail_auth_type", label = localizedString("users_auth_type"), value = user.authType)
-            DetailRow(tag = "txt_users_detail_api_role", label = localizedString("users_api_role"), value = user.apiRole.value)
+            DetailRow(tag = "txt_users_detail_id", label = localizedString("mobile.users_user_id"), value = user.userId)
+            DetailRow(tag = "txt_users_detail_auth_type", label = localizedString("mobile.users_auth_type"), value = authTypeWord(user.authType))
+            DetailRow(tag = "txt_users_detail_api_role", label = localizedString("mobile.users_api_role"), value = apiRoleWord(user.apiRole))
             user.waRole?.let {
-                DetailRow(tag = "txt_users_detail_wa_role", label = localizedString("users_api_role").replace("API", "WA"), value = it.value)
+                DetailRow(tag = "txt_users_detail_wa_role", label = localizedString("mobile.users_wa_role_label"), value = waRoleWord(it))
             }
             user.waId?.let {
-                DetailRow(tag = "txt_users_detail_wa_id", label = localizedString("users_api_role").replace("API Role", "WA ID"), value = it)
+                DetailRow(tag = "txt_users_detail_wa_id", label = localizedString("mobile.users_wa_id"), value = it)
             }
-            DetailRow(tag = "txt_users_detail_status", label = localizedString("users_status"), value = if (user.isActive == true) localizedString("users_active") else localizedString("users_inactive"))
-            DetailRow(tag = "txt_users_detail_created", label = localizedString("users_created"), value = formatTimestamp(user.createdAt.toString()))
+            DetailRow(tag = "txt_users_detail_status", label = localizedString("mobile.users_status"), value = if (user.isActive == true) localizedString("mobile.users_active") else localizedString("mobile.users_inactive"))
+            DetailRow(tag = "txt_users_detail_created", label = localizedString("mobile.users_created"), value = messageTime(user.createdAt.toString()))
             user.lastLogin?.let {
-                DetailRow(tag = "txt_users_detail_last_login", label = localizedString("users_last_login"), value = formatTimestamp(it.toString()))
+                DetailRow(tag = "txt_users_detail_last_login", label = localizedString("mobile.users_last_login"), value = messageTime(it.toString()))
             }
 
             // Permissions
             if (user.permissions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = localizedString("users_permissions"),
+                    text = localizedString("mobile.users_permissions"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -700,7 +708,7 @@ private fun UserDetailsPanel(
             user.customPermissions?.takeIf { it.isNotEmpty() }?.let { customPerms ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = localizedString("users_custom_permissions"),
+                    text = localizedString("mobile.users_custom_permissions"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -731,7 +739,7 @@ private fun UserDetailsPanel(
             user.linkedOauthAccounts?.takeIf { it.isNotEmpty() }?.let { accounts ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = localizedString("users_oauth_accounts"),
+                    text = localizedString("mobile.users_oauth_accounts"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -775,6 +783,24 @@ private fun UserDetailsPanel(
     }
 }
 
+/** Why the sheet has no account to show. Not the shared block: a 404 for one account is not a device without the route. */
+@Composable
+private fun UserDetailsFailure(failure: ReadFailure) {
+    val why = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
+    val block = failure.listState(
+        notOnThisNode = localizedString("mobile.users_gone"),
+        failedTitle = localizedString("mobile.state_read_failed"),
+        failedBody = localizedString("mobile.state_read_failed_body"),
+        said = why?.let { localizedString(it) }.orEmpty()
+    )
+    when (failure) {
+        is ReadFailure.NotOnThisNode -> StateBlock(block, tag = "state_users_detail__gone")
+        is ReadFailure.Refused -> StateBlock(block, tag = "state_users_detail__refused")
+        is ReadFailure.Failed -> StateBlock(block, tag = "state_users_detail__error")
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailRow(
     tag: String,
@@ -782,7 +808,8 @@ private fun DetailRow(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    // It wraps: a long value goes under its label, and is not squeezed into what that leaves of the line.
+    androidx.compose.foundation.layout.FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .testable(tag, value)
@@ -792,7 +819,8 @@ private fun DetailRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp)
         )
         Text(
             text = value,
@@ -809,6 +837,8 @@ private fun PaginationControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hasPrevious = pagination.page > 1
+    val hasNext = pagination.page < pagination.totalPages
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.Center,
@@ -816,22 +846,27 @@ private fun PaginationControls(
     ) {
         IconButton(
             onClick = onPrevious,
-            enabled = pagination.page > 1,
-            modifier = Modifier.testableClickable("btn_users_previous_page", enabled = pagination.page > 1) { onPrevious() }
+            enabled = hasPrevious,
+            modifier = Modifier.testableClickable("btn_users_previous_page", enabled = hasPrevious) { onPrevious() }
         ) {
             Icon(CIRISIcons.arrowLeft, contentDescription = localizedString("mobile.common_back"))
         }
 
+        // Which page this is of how many: at an end, also why that arrow is off
+        val position = pagePosition(pagination)
         Text(
-            text = "${pagination.page} / ${pagination.totalPages}",
+            text = position,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .then(if (hasPrevious) Modifier else Modifier.testable("btn_users_previous_page__reason", position))
+                .then(if (hasNext) Modifier else Modifier.testable("btn_users_next_page__reason", position))
         )
 
         IconButton(
             onClick = onNext,
-            enabled = pagination.page < pagination.totalPages,
-            modifier = Modifier.testableClickable("btn_users_next_page", enabled = pagination.page < pagination.totalPages) { onNext() }
+            enabled = hasNext,
+            modifier = Modifier.testableClickable("btn_users_next_page", enabled = hasNext) { onNext() }
         ) {
             Icon(CIRISIcons.arrowRight, contentDescription = localizedString("mobile.common_next"))
         }
@@ -872,16 +907,6 @@ private fun getWaRoleColor(role: WARole): Color {
         WARole.ROOT -> SemanticColors.Default.error // Red
         WARole.AUTHORITY -> Color(0xFF8B5CF6) // Purple - special role color
         WARole.OBSERVER -> SemanticColors.Default.success // Green
-    }
-}
-
-private fun formatTimestamp(timestamp: String): String {
-    return try {
-        val date = timestamp.substringBefore("T")
-        val time = timestamp.substringAfter("T").substringBefore(".").substringBefore("Z")
-        "$date $time"
-    } catch (e: Exception) {
-        timestamp
     }
 }
 

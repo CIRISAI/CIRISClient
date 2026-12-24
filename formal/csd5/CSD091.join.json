@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 7,
- "distinct_states": 14978,
+ "distinct_states": 15362,
  "context": [],
  "locals": {
   "draft": {
@@ -104,7 +104,7 @@
     "room.phase = open or (not room.any and not room.ops and not room.attach)",
     "room.any or not room.ops",
     "room.any or not room.extras",
-    "not room.invite_refused or (room.v62 and room.phase = open)",
+    "not room.invite_refused or (room.v62 and room.phase in [open, invited])",
     "not room.v62 or (room.phase != awaiting and not room.attach)"
    ],
    "via": {
@@ -141,7 +141,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "joining",
+     "present": "joining and not room.invite_refused",
      "enabled": null,
      "per": null
     }
@@ -335,8 +335,8 @@
     "idle": "room = idle",
     "loading": "room = pending",
     "error": "room = failed",
-    "refused": "room = ok and room.refused",
-    "waiting": "answered and room.phase != open",
+    "refused": "room = ok and (room.refused or (room.invite_refused and room.phase != open))",
+    "waiting": "answered and room.phase != open and not room.invite_refused",
     "empty": "open_room and not room.any",
     "populated": "open_room and room.any"
    }
@@ -387,6 +387,30 @@
    "present": "populated and room.extras",
    "tags": {
     "root": "note_chat_call_note.<message>"
+   }
+  },
+  {
+   "id": "inline_file",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_inline_file.<message>"
+   }
+  },
+  {
+   "id": "reply_to",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_reply_to.<message>"
    }
   },
   {

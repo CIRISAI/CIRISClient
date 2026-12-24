@@ -46,6 +46,8 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
     actual override fun isServerStarted(): Boolean = _serverStarted
 
     actual override val serverUrl: String = ""  // Empty = relative URLs for ingress
+
+    override val runsNode: Boolean = false
 }
 
 actual fun createPythonRuntime(): PythonRuntime = PythonRuntime()

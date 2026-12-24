@@ -2,10 +2,11 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ToolInfoData
-import ai.ciris.mobile.shared.api.ToolsMetadataData
+import ai.ciris.mobile.shared.api.ToolsResult
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,15 +17,14 @@ import kotlinx.coroutines.launch
  * State for the Tools screen.
  */
 data class ToolsScreenState(
-    val tools: List<ToolInfoData> = emptyList(),
-    val metadata: ToolsMetadataData? = null,
-    val isLoading: Boolean = false,
-    val isRefreshing: Boolean = false,
-    val error: String? = null,
+    val list: Reading<ToolsResult> = Reading.Idle,
     val selectedCategory: String? = null,
     val selectedProvider: String? = null,
     val searchQuery: String = ""
-)
+) {
+    /** The tools of the last answer: none while a read is out or after it failed (CSD-014). */
+    val tools: List<ToolInfoData> get() = list.answer()?.tools.orEmpty()
+}
 
 /**
  * ViewModel for the Tools screen.
@@ -56,20 +56,20 @@ class ToolsViewModel(
 
     private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
-    private fun logError(method: String, message: String) = log("ERROR", method, message)
 
     // State
     private val _state = MutableStateFlow(ToolsScreenState())
     val state: StateFlow<ToolsScreenState> = _state.asStateFlow()
 
     private var dataLoadStarted = false
+    private var listJob: Job? = null
 
     init {
         logInfo("init", "ToolsViewModel initialized")
     }
 
     /**
-     * Start loading tools data.
+     * Start loading tools data. A visit starts with nothing read, no search and both filters at All.
      */
     fun startPolling() {
         val method = "startPolling"
@@ -79,7 +79,7 @@ class ToolsViewModel(
         }
         dataLoadStarted = true
         logInfo(method, "Starting tools data loading")
-        _state.update { it.copy(isLoading = true) }
+        _state.value = ToolsScreenState()
         refresh()
     }
 
@@ -89,43 +89,23 @@ class ToolsViewModel(
     fun stopPolling() {
         logInfo("stopPolling", "Stopping tools polling")
         dataLoadStarted = false
+        listJob?.cancel()
+        _state.value = ToolsScreenState()
     }
 
     /**
-     * Refresh tools data.
+     * Refresh tools data. The last answer goes first: nothing of it is drawn while the read is out, or after it failed.
      */
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Refreshing tools data")
 
-        viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true, error = null) }
-
-            try {
-                val result = apiClient.getTools()
-
-                _state.update {
-                    it.copy(
-                        tools = result.tools,
-                        metadata = result.metadata,
-                        isLoading = false,
-                        isRefreshing = false,
-                        error = null
-                    )
-                }
-
-                logInfo(method, "Loaded ${result.tools.size} tools from ${result.metadata?.providerCount ?: 0} providers")
-
-            } catch (e: Exception) {
-                logError(method, "Failed to refresh: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        isRefreshing = false,
-                        error = "Failed to load tools: ${e.message}"
-                    )
-                }
-            }
+        listJob?.cancel()
+        _state.update { it.copy(list = Reading.Pending) }
+        listJob = viewModelScope.launch {
+            val read = readingOf { apiClient.getTools() }
+            logInfo(method, "Tools: ${read.stateWord { "${it.tools.size}" }}")
+            _state.update { it.copy(list = read) }
         }
     }
 
@@ -186,14 +166,14 @@ class ToolsViewModel(
      * Get unique categories from all tools.
      */
     fun getCategories(): List<String> {
-        return _state.value.tools.map { it.category }.distinct().sorted()
+        return _state.value.tools.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
     }
 
     /**
      * Get unique providers from all tools.
      */
     fun getProviders(): List<String> {
-        return _state.value.metadata?.providers ?: emptyList()
+        return _state.value.list.answer()?.providers.orEmpty()
     }
 
     override fun onCleared() {

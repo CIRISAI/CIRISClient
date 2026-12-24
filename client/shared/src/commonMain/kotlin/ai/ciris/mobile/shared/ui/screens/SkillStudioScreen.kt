@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.bundleHas
+import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
@@ -23,8 +26,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+/** The file the Studio writes: a name, the same in every language. */
+private const val SKILL_FILE_NAME = "SKILL.md"
 
 /**
  * Skill Studio - Visual editor for OpenClaw SKILL.md files.
@@ -62,7 +70,7 @@ fun SkillStudioScreen(
     onSaveTool: (ToolDefinition) -> Unit,
     onDeleteTool: (Int) -> Unit,
     // Parameters
-    onShowAddParameterDialog: (Int) -> Unit,
+    onShowAddParameterDialog: (ToolDefinition) -> Unit,
     onSaveParameter: (ToolParameter) -> Unit,
     onDeleteParameter: (Int, Int) -> Unit,
     // Env Vars
@@ -89,15 +97,15 @@ fun SkillStudioScreen(
             ToolEditDialog(
                 tool = dialogState.tool,
                 isNew = dialogState.isNew,
+                index = dialogState.index,
                 onSave = onSaveTool,
                 onDismiss = onDismissDialog,
-                onAddParameter = { onShowAddParameterDialog(dialogState.index) }
+                onAddParameter = onShowAddParameterDialog
             )
         }
         is SkillStudioDialogState.EditParameter -> {
             ParameterEditDialog(
                 parameter = dialogState.parameter,
-                isNew = dialogState.isNew,
                 onSave = onSaveParameter,
                 onDismiss = onDismissDialog
             )
@@ -117,30 +125,11 @@ fun SkillStudioScreen(
                 onDismiss = onDismissDialog
             )
         }
-        is SkillStudioDialogState.ConfirmDelete -> {
-            ConfirmDeleteDialog(
-                itemType = dialogState.itemType,
-                itemName = dialogState.itemName,
-                onConfirm = {
-                    dialogState.onConfirm()
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog
-            )
-        }
         SkillStudioDialogState.None -> { /* No dialog */ }
     }
 
     // Main content based on state
     when (state) {
-        is SkillStudioScreenState.Loading -> {
-            LoadingScreen(
-                message = "Loading...",
-                tag = "skill_loading",
-                modifier = Modifier.testable("state_skills_report", "loading")
-            )
-        }
-
         is SkillStudioScreenState.Editing -> {
             EditingScreen(
                 state = state,
@@ -175,6 +164,21 @@ fun SkillStudioScreen(
             )
         }
 
+        is SkillStudioScreenState.Checking -> {
+            LoadingScreen(
+                message = localizedString("mobile.skill_security_scanning"),
+                tag = "skill_loading",
+                modifier = Modifier.testable("state_skills_report", "loading")
+            )
+        }
+
+        is SkillStudioScreenState.CheckFailed -> {
+            CheckFailedScreen(
+                failure = state.failure,
+                onBack = onBackToEditing
+            )
+        }
+
         is SkillStudioScreenState.SecurityReview -> {
             SecurityReviewScreen(
                 state = state,
@@ -184,22 +188,27 @@ fun SkillStudioScreen(
         }
 
         is SkillStudioScreenState.Importing -> {
-            LoadingScreen(message = "Importing skill as adapter...")
+            LoadingScreen(message = localizedString("mobile.skill_building"))
         }
 
         is SkillStudioScreenState.ImportSuccess -> {
             ImportSuccessScreen(
                 moduleName = state.moduleName,
                 toolsCreated = state.toolsCreated,
+                autoLoaded = state.autoLoaded,
                 onDone = onNavigateBack
             )
         }
 
-        is SkillStudioScreenState.Error -> {
-            ErrorScreen(
-                message = state.message,
-                onBack = if (state.draft != null) onBackToEditing else onNavigateBack
-            )
+        is SkillStudioScreenState.ImportNotDone -> {
+            NotDoneScreen(onBack = onBackToEditing) {
+                when (val said = state.said) {
+                    is AssistantSaid.Declined ->
+                        SkillSaidLine(skillDeclinedText("mobile.skill_import_declined", said), tag = "txt_skills_studio_declined")
+                    AssistantSaid.Unknown ->
+                        SkillSaidLine(localizedString("mobile.skill_import_unknown"), tag = "txt_skills_studio_unknown")
+                }
+            }
         }
     }
 }
@@ -232,7 +241,7 @@ private fun EditingScreen(
         modifier = Modifier.testable("skill_editing"),
         topBar = {
             ScreenTopBar(
-                title = { Text("Skill Studio") },
+                title = { Text(localizedString("mobile.skill_studio")) },
                 navigationIcon = {
                     // Suppressed on compact viewports — the global 3-state
                     // overlay button in CIRISApp handles back navigation
@@ -243,7 +252,7 @@ private fun EditingScreen(
                             onClick = onNavigateBack,
                             modifier = Modifier.testableClickable("btn_skill_back") { onNavigateBack() }
                         ) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = "Back")
+                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
                         }
                     } else {
                         // Reserve the global signet/back overlay's footprint so the
@@ -256,7 +265,7 @@ private fun EditingScreen(
                         onClick = onShowPreview,
                         modifier = Modifier.testableClickable("btn_skill_preview") { onShowPreview() }
                     ) {
-                        Icon(CIRISMaterialIcons.Filled.Visibility, contentDescription = "Preview")
+                        Icon(CIRISMaterialIcons.Filled.Visibility, contentDescription = localizedString("mobile.skill_preview"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -272,7 +281,7 @@ private fun EditingScreen(
                 onClick = onShowAddToolDialog,
                 modifier = Modifier.testableWithHandler("fab_add_tool") { onShowAddToolDialog() }
             ) {
-                Icon(CIRISIcons.add, contentDescription = "Add Tool")
+                Icon(CIRISIcons.add, contentDescription = localizedString("mobile.skill_tool_add"))
             }
         }
     ) { paddingValues ->
@@ -290,10 +299,10 @@ private fun EditingScreen(
                 heldSkills()
             }
 
-            // Validation errors
-            if (state.validationErrors.isNotEmpty()) {
+            // What the draft still needs before its preview
+            if (state.problems.isNotEmpty()) {
                 item {
-                    ValidationErrorsCard(errors = state.validationErrors)
+                    DraftProblemsCard(problems = state.problems)
                 }
             }
 
@@ -373,10 +382,17 @@ private fun PreviewScreen(
     onImport: () -> Unit,
     onSetTab: (PreviewTab) -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(state.markdown) { mutableStateOf(false) }
+    val copy = {
+        clipboard.setText(AnnotatedString(state.markdown))
+        copied = true
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
-                title = { Text("Preview") },
+                title = { Text(localizedString("mobile.skill_preview")) },
                 flowNavigationIcon = {
                     // NOT compact-guarded: this is INTERNAL navigation (Preview →
                     // Editor via onBack), not the screen's top-level back. The
@@ -386,15 +402,16 @@ private fun PreviewScreen(
                         onClick = onBack,
                         modifier = Modifier.testableClickable("btn_preview_back") { onBack() }
                     ) {
-                        Icon(CIRISIcons.arrowBack, contentDescription = "Back")
+                        Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
                     }
                 },
                 actions = {
+                    val copyLabel = localizedString(if (copied) "mobile.contact_code_copied" else "mobile.common_copy")
                     IconButton(
-                        onClick = { /* Copy to clipboard */ },
-                        modifier = Modifier.testableClickable("btn_copy_md") { }
+                        onClick = copy,
+                        modifier = Modifier.testableWithHandler("btn_copy_md") { copy() }
                     ) {
-                        Icon(CIRISMaterialIcons.Filled.ContentCopy, contentDescription = "Copy")
+                        Icon(if (copied) CIRISIcons.check else CIRISMaterialIcons.Filled.ContentCopy, contentDescription = copyLabel)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -419,9 +436,9 @@ private fun PreviewScreen(
                         onClick = onImport,
                         modifier = Modifier.testableWithHandler("btn_import_now") { onImport() }
                     ) {
-                        Icon(CIRISMaterialIcons.Filled.Download, contentDescription = null)
+                        Icon(CIRISMaterialIcons.Filled.CIRISSearch, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Import as Adapter")
+                        Text(localizedString("mobile.skill_validate"))
                     }
                 }
             }
@@ -441,14 +458,14 @@ private fun PreviewScreen(
                     onClick = { onSetTab(PreviewTab.SKILL_MD) },
                     modifier = Modifier.testableWithHandler("tab_skill_md") { onSetTab(PreviewTab.SKILL_MD) }
                 ) {
-                    Text("SKILL.md", modifier = Modifier.padding(16.dp))
+                    Text(SKILL_FILE_NAME, modifier = Modifier.padding(16.dp))
                 }
                 Tab(
                     selected = state.activeTab == PreviewTab.SECURITY,
                     onClick = { onSetTab(PreviewTab.SECURITY) },
                     modifier = Modifier.testableWithHandler("tab_security") { onSetTab(PreviewTab.SECURITY) }
                 ) {
-                    Text("Security", modifier = Modifier.padding(16.dp))
+                    Text(localizedString("mobile.skill_security_title"), modifier = Modifier.padding(16.dp))
                 }
             }
 
@@ -478,7 +495,7 @@ private fun SecurityReviewScreen(
         modifier = Modifier.testable("state_skills_report", "populated"),
         topBar = {
             ScreenTopBar(
-                title = { Text("Security Report") },
+                title = { Text(localizedString("mobile.skill_security_title")) },
                 flowNavigationIcon = {
                     // NOT compact-guarded: INTERNAL navigation (Security → Editor
                     // via onBack), not the screen's top-level back. Must always
@@ -487,7 +504,7 @@ private fun SecurityReviewScreen(
                         onClick = onBack,
                         modifier = Modifier.testableClickable("btn_security_back") { onBack() }
                     ) {
-                        Icon(CIRISIcons.arrowBack, contentDescription = "Back")
+                        Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -509,14 +526,14 @@ private fun SecurityReviewScreen(
                         onClick = onBack,
                         modifier = Modifier.testableWithHandler("btn_cancel_import") { onBack() }
                     ) {
-                        Text("Cancel")
+                        Text(localizedString("mobile.common_cancel"))
                     }
                     Button(
                         onClick = onConfirmImport,
                         enabled = report.safeToImport,
                         modifier = Modifier.testableWithHandler("btn_confirm_import", enabled = report.safeToImport) { onConfirmImport() }
                     ) {
-                        Text(if (report.safeToImport) "Import" else "Blocked")
+                        Text(localizedString(if (report.safeToImport) "mobile.skill_import" else "mobile.skill_import_blocked"))
                     }
                 }
             }
@@ -536,9 +553,19 @@ private fun SecurityReviewScreen(
                 SecuritySummaryCard(report = report)
             }
 
+            // What it names as wrong with the draft, in its own words: a draft it can't read has no finding, only this
+            itemsIndexed(state.errors) { n, error ->
+                SkillSaidLine(error, tag = "row_skills_check_error.$n")
+            }
+
             // Findings
             items(report.findings) { finding ->
                 SecurityFindingCard(finding = finding)
+            }
+
+            // What Import sends (CSD/5 L12): the file that was checked
+            item {
+                SkillFileCard(state.markdown, tag = "txt_skills_checked_text")
             }
         }
     }
@@ -558,37 +585,35 @@ private fun LoadingScreen(message: String, tag: String? = null, modifier: Modifi
     }
 }
 
+/** The check gave no report: its block says why. */
 @Composable
-private fun ErrorScreen(
-    message: String,
-    onBack: () -> Unit
-) {
+private fun CheckFailedScreen(failure: ReadFailure, onBack: () -> Unit) {
+    NotDoneScreen(onBack = onBack, modifier = Modifier.testable("state_skills_report", failure.stateWord())) {
+        when (failure) {
+            is ReadFailure.Failed -> SkillScanFailed(failure, tag = "skill_error")
+            else -> ReadFailureBlock(failure, tagPrefix = "state_skills_report_", refusedTag = "state_skills_report__refused", inline = true)
+        }
+    }
+}
+
+/** The check or the import of the draft came to nothing: [what] says so, and the draft is a step back. */
+@Composable
+private fun NotDoneScreen(onBack: () -> Unit, modifier: Modifier = Modifier, what: @Composable () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize().testable("skill_error", message).testable("state_skills_report", "error"),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(32.dp)
         ) {
-            Icon(
-                CIRISMaterialIcons.Filled.Error,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(64.dp)
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.error
-            )
+            what()
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = onBack,
                 modifier = Modifier.testableWithHandler("btn_skills_error_back") { onBack() }
             ) {
-                Text("Go Back")
+                Text(localizedString("mobile.common_back"))
             }
         }
     }
@@ -598,6 +623,7 @@ private fun ErrorScreen(
 private fun ImportSuccessScreen(
     moduleName: String,
     toolsCreated: List<String>,
+    autoLoaded: Boolean,
     onDone: () -> Unit
 ) {
     Box(
@@ -608,44 +634,37 @@ private fun ImportSuccessScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(32.dp)
         ) {
-            Icon(
-                CIRISIcons.checkCircle,
-                contentDescription = null,
-                tint = SemanticColors.Default.success,
-                modifier = Modifier.size(64.dp)
-            )
+            if (autoLoaded) {
+                Icon(
+                    CIRISIcons.checkCircle,
+                    contentDescription = null,
+                    tint = SemanticColors.Default.success,
+                    modifier = Modifier.size(64.dp)
+                )
+                Spacer(Modifier.height(16.dp))
+                SkillMadeLine(loaded = true, tag = "txt_skills_studio_loaded")
+            } else {
+                SkillMadeLine(loaded = false, tag = "txt_skills_studio_not_loaded")
+            }
             Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Skill Imported Successfully!",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Module: $moduleName",
-                style = MaterialTheme.typography.bodyLarge
-            )
+            SimpleField(localizedString("mobile.skill_remove_fact_skill"), moduleName)
             if (toolsCreated.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Tools created: ${toolsCreated.joinToString(", ")}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                SimpleField(localizedString("mobile.skill_card_tools"), toolsCreated.joinToString(", "))
             }
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = onDone,
                 modifier = Modifier.testableWithHandler("btn_import_done") { onDone() }
             ) {
-                Text("Done")
+                Text(localizedString("mobile.common_done"))
             }
         }
     }
 }
 
 @Composable
-private fun ValidationErrorsCard(errors: List<String>) {
+private fun DraftProblemsCard(problems: List<DraftProblem>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -661,15 +680,15 @@ private fun ValidationErrorsCard(errors: List<String>) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Please fix these issues:",
+                    localizedString("mobile.skill_draft_finish"),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
             Spacer(Modifier.height(8.dp))
-            errors.forEach { error ->
+            problems.forEach { problem ->
                 Text(
-                    text = "- $error",
+                    text = "- ${localizedString(problem.textKey, problem.params)}",
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -706,7 +725,7 @@ private fun SecurityPreviewPlaceholder() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Text("Security scan will run before import")
+        Text(localizedString("mobile.skill_check_before_import"))
     }
 }
 
@@ -732,26 +751,44 @@ internal fun SecuritySummaryCard(report: SecurityReport) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = if (report.safeToImport) "SAFE TO IMPORT" else "ISSUES FOUND",
+                    text = localizedString(verdictKey(report)),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(report.summary, style = MaterialTheme.typography.bodyMedium)
+            if (report.findings.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    localizedString("mobile.skill_security_findings", "count", report.findings.size.toString()),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                SeverityCount("Critical", report.criticalCount, MaterialTheme.colorScheme.error)
-                SeverityCount("High", report.highCount, SemanticColors.Default.warning)
-                SeverityCount("Medium", report.mediumCount, SemanticColors.Default.info)
-                SeverityCount("Low", report.lowCount, MaterialTheme.colorScheme.outline)
+                SeverityCount(severityText("critical"), report.criticalCount, MaterialTheme.colorScheme.error)
+                SeverityCount(severityText("high"), report.highCount, SemanticColors.Default.warning)
+                SeverityCount(severityText("medium"), report.mediumCount, SemanticColors.Default.info)
+                SeverityCount(severityText("low"), report.lowCount, MaterialTheme.colorScheme.outline)
             }
         }
     }
 }
+
+/** What the scan came to, in the bundle's words. The AI assistant's own `summary` says the same in English. */
+internal fun verdictKey(report: SecurityReport): String = when {
+    report.safeToImport && report.findings.isEmpty() -> "mobile.skill_security_safe"
+    report.safeToImport -> "mobile.skill_security_caution"
+    report.criticalCount > 0 -> "mobile.skill_security_danger"
+    else -> "mobile.skill_security_blocked"
+}
+
+/** The scanner's word for how bad something is, in the bundle's words; one it doesn't know stays as it came. */
+@Composable
+private fun severityText(severity: String): String =
+    "mobile.skill_severity_${severity.lowercase()}".let { if (bundleHas(it)) localizedString(it) else severity }
 
 @Composable
 internal fun SeverityCount(label: String, count: Int, color: androidx.compose.ui.graphics.Color) {
@@ -779,23 +816,27 @@ internal fun SecurityFindingCard(finding: SecurityFinding) {
         else -> CIRISIcons.info to MaterialTheme.colorScheme.outline
     }
 
+    // The kind of trick has a sentence in the bundle; the scanner's own title, in English, then says which one of it.
+    val kind = "mobile.skill_finding_${finding.category.lowercase()}".takeIf { bundleHas(it) }?.let { localizedString(it) }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, contentDescription = null, tint = color)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "${finding.severity.uppercase()}: ${finding.title}",
+                    text = "${severityText(finding.severity)}: ${kind ?: finding.title}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
             }
             Spacer(Modifier.height(8.dp))
+            if (kind != null) Text(finding.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(finding.description, style = MaterialTheme.typography.bodyMedium)
             finding.evidence?.let { evidence ->
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Evidence: $evidence",
+                    text = "${localizedString("mobile.skill_security_evidence")} $evidence",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -803,7 +844,7 @@ internal fun SecurityFindingCard(finding: SecurityFinding) {
             if (finding.recommendation.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Recommendation: ${finding.recommendation}",
+                    text = "${localizedString("mobile.skill_security_recommendation")} ${finding.recommendation}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )

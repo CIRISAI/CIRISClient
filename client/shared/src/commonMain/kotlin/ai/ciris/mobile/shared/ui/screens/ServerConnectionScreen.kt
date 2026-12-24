@@ -3,14 +3,20 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
-import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.ConnectionStatus
+import ai.ciris.mobile.shared.viewmodels.NodeSaid
+import ai.ciris.mobile.shared.viewmodels.Remembered
+import ai.ciris.mobile.shared.viewmodels.ServerConnectionState
 import ai.ciris.mobile.shared.viewmodels.ServerConnectionViewModel
+import ai.ciris.mobile.shared.viewmodels.ServerOutcome
+import ai.ciris.mobile.shared.viewmodels.ServerPress
+import ai.ciris.mobile.shared.viewmodels.ServerTrouble
 import ai.ciris.mobile.shared.viewmodels.recentConnectionTagSuffix
-import ai.ciris.mobile.shared.viewmodels.serverStatusKey
+import ai.ciris.mobile.shared.viewmodels.sameAddress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
@@ -21,12 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
@@ -36,20 +36,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** What an address looks like, for a person who typed something else. */
+private const val EXAMPLE_ADDRESS = "http://192.168.1.20:4243"
+
 /**
- * Server Connection Manager screen.
+ * The connection screen (CSD-084): which node this device talks to, and whether it answers.
  *
- * Allows users to:
- * - View current connection status
- * - Restart local server (desktop only)
- * - Connect to remote agents
- * - Manage recent connections
+ * - the node's answer, drawn as it came, or that there was none;
+ * - Restart and Stop, where this app runs the node that is set;
+ * - another address to connect to, and the addresses this device remembers.
+ *
+ * One press at a time: while it is under way the others stay drawn, off, with the word for it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,26 +61,11 @@ fun ServerConnectionScreen(
     viewModel: ServerConnectionViewModel,
     onBack: () -> Unit
 ) {
-    val connectionStatus by viewModel.connectionStatus.collectAsState()
-    val currentUrl by viewModel.currentUrl.collectAsState()
-    val isLocalServer by viewModel.isLocalServer.collectAsState()
-    val recentConnections by viewModel.recentConnections.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val statusMessage by viewModel.statusMessage.collectAsState()
-    val isDesktop by viewModel.isDesktop.collectAsState()
+    val state by viewModel.state.collectAsState()
 
-    var remoteUrlInput by remember { mutableStateOf("") }
-
-    // Start polling when screen is visible
-    LaunchedEffect(Unit) {
-        viewModel.startPolling()
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            viewModel.stopPolling()
-        }
+    DisposableEffect(viewModel) {
+        viewModel.enter()
+        onDispose { viewModel.leave() }
     }
 
     Scaffold(
@@ -91,11 +80,11 @@ fun ServerConnectionScreen(
                     if (!LocalIsCompactWindow.current) {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.testableClickable("btn_server_back") { onBack() }
+                            modifier = Modifier.testableWithHandler("btn_server_back") { onBack() }
                         ) {
                             Icon(
                                 imageVector = CIRISIcons.arrowBack,
-                                contentDescription = "Back"
+                                contentDescription = localizedString("mobile.common_back")
                             )
                         }
                     } else {
@@ -104,6 +93,7 @@ fun ServerConnectionScreen(
                         Spacer(Modifier.width(56.dp))
                     }
                 },
+                actions = { HelpLink(color = MaterialTheme.colorScheme.onPrimary) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -121,151 +111,72 @@ fun ServerConnectionScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Status messages
+            // Why the last thing did not go through, and what the last press came to
             item {
                 Spacer(modifier = Modifier.height(8.dp))
-
-                if (errorMessage != null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.close,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = errorMessage ?: "",
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.weight(1f).testable("txt_server_error", errorMessage)
-                            )
-                            IconButton(
-                                onClick = { viewModel.clearError() },
-                                modifier = Modifier.testableWithHandler("btn_server_error_close") { viewModel.clearError() },
-                            ) {
-                                Icon(
-                                    imageVector = CIRISIcons.close,
-                                    contentDescription = "Dismiss",
-                                    tint = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (statusMessage != null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFFE8F5E9)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.checkCircle,
-                                contentDescription = null,
-                                tint = Color(0xFF388E3C)
-                            )
-                            Text(
-                                text = statusMessage ?: "",
-                                color = Color(0xFF388E3C),
-                                modifier = Modifier.weight(1f).testable("txt_server_outcome", statusMessage)
-                            )
-                            IconButton(
-                                onClick = { viewModel.clearStatus() },
-                                modifier = Modifier.testableWithHandler("btn_server_outcome_close") { viewModel.clearStatus() },
-                            ) {
-                                Icon(
-                                    imageVector = CIRISIcons.close,
-                                    contentDescription = "Dismiss",
-                                    tint = Color(0xFF388E3C)
-                                )
-                            }
-                        }
-                    }
-                }
+                state.trouble?.let { TroubleLine(it, onClose = viewModel::closeTrouble) }
+                state.outcome?.let { OutcomeLine(it, onClose = viewModel::closeOutcome) }
             }
 
-            // Section 1: Connection Status Card
-            item {
-                ConnectionStatusCard(
-                    connectionStatus = connectionStatus,
-                    currentUrl = currentUrl,
-                    isLocalServer = isLocalServer
-                )
+            item { ConnectionStatusCard(state) }
+
+            if (state.localNode) {
+                item { LocalNodeCard(state, onRestart = viewModel::restart, onStop = viewModel::stop) }
             }
 
-            // Section 2: Local Server Controls (desktop only)
-            if (isDesktop) {
-                item {
-                    LocalServerControlsCard(
-                        isLocalServer = isLocalServer,
-                        connectionStatus = connectionStatus,
-                        isLoading = isLoading,
-                        onRestart = { viewModel.restartLocalServer() },
-                        onStop = { viewModel.stopLocalServer() }
-                    )
-                }
-            }
-
-            // Section 3: Remote Connection
             item {
                 RemoteConnectionCard(
-                    urlInput = remoteUrlInput,
-                    onUrlChange = { remoteUrlInput = it },
-                    isLocalServer = isLocalServer,
-                    isLoading = isLoading,
-                    onConnect = {
-                        viewModel.connectToUrl(remoteUrlInput)
-                        remoteUrlInput = ""
-                    },
-                    onDisconnect = { viewModel.disconnectFromRemote() }
+                    state = state,
+                    onType = viewModel::type,
+                    onConnect = viewModel::connect,
+                    onDisconnect = viewModel::disconnect
                 )
             }
 
-            // Section 4: Recent Connections
-            if (recentConnections.isNotEmpty()) {
-                item {
-                    Text(
-                        text = localizedString("mobile.server_recent_connections"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+            when (val remembered = state.remembered) {
+                Remembered.Reading -> Unit
 
-                items(recentConnections) { url ->
-                    RecentConnectionItem(
-                        tagSuffix = recentConnectionTagSuffix(url),
-                        url = url,
-                        isCurrentUrl = url == currentUrl,
-                        onConnect = { viewModel.connectToUrl(url) },
-                        onRemove = { viewModel.removeRecentConnection(url) }
-                    )
-                }
-            }
-
-            if (recentConnections.isEmpty()) {
-                // Nothing to list is said, not implied by an absent section.
-                item {
+                Remembered.Unread -> item {
+                    val unread = localizedString("mobile.server_recent_unread")
                     Text(
-                        text = localizedString("mobile.server_no_recent"),
+                        text = unread,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp).testable("txt_server_no_recent"),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp).testable("txt_server_recent_unread", unread),
                     )
+                }
+
+                is Remembered.Read -> if (remembered.addresses.isEmpty()) {
+                    // Nothing to list is said, not implied by an absent section.
+                    item {
+                        val none = localizedString("mobile.server_no_recent")
+                        Text(
+                            text = none,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp).testable("txt_server_no_recent", none),
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            text = localizedString("mobile.server_recent_connections"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+
+                    items(remembered.addresses) { url ->
+                        RecentConnectionItem(
+                            tagSuffix = recentConnectionTagSuffix(url),
+                            url = url,
+                            isCurrentUrl = sameAddress(url, state.address),
+                            press = state.press,
+                            onConnect = { viewModel.connectTo(url) },
+                            onRemove = { viewModel.forget(url) }
+                        )
+                    }
                 }
             }
 
@@ -274,30 +185,91 @@ fun ServerConnectionScreen(
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
+    }
+}
 
-        // Loading overlay
-        if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.3f)),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+/** Why a control is off while [press] is under way. */
+@Composable
+private fun pressWord(press: ServerPress?): String = localizedString((press ?: ServerPress.CONNECTING).word)
+
+@Composable
+private fun TroubleLine(trouble: ServerTrouble, onClose: () -> Unit) {
+    val text = when (trouble) {
+        is ServerTrouble.NoAnswer -> localizedString("mobile.server_no_answer", "address", trouble.address)
+        ServerTrouble.NotAnAddress -> localizedString("mobile.server_not_an_address", "example", EXAMPLE_ADDRESS)
+        ServerTrouble.NotSaved -> localizedString("mobile.server_not_saved")
+        ServerTrouble.LeftRunning -> localizedString("mobile.server_left_running")
+        ServerTrouble.StillRunning -> localizedString("mobile.server_still_running")
+        ServerTrouble.NotStarted -> localizedString("mobile.server_start_failed")
+    }
+    ClosableLine(
+        text = text,
+        icon = CIRISIcons.close,
+        container = MaterialTheme.colorScheme.errorContainer,
+        ink = MaterialTheme.colorScheme.onErrorContainer,
+        line = Modifier.testable("txt_server_error", text),
+        close = Modifier.testableWithHandler("btn_server_error_close") { onClose() },
+        onClose = onClose,
+    )
+}
+
+@Composable
+private fun OutcomeLine(outcome: ServerOutcome, onClose: () -> Unit) {
+    val text = when (outcome) {
+        is ServerOutcome.Connected -> localizedString("mobile.server_connected_to", "address", outcome.address)
+        ServerOutcome.Restarted -> localizedString("mobile.server_restarted")
+        ServerOutcome.Stopped -> localizedString("mobile.server_stopped")
+    }
+    ClosableLine(
+        text = text,
+        icon = CIRISIcons.checkCircle,
+        container = Color(0xFFE8F5E9),
+        ink = Color(0xFF388E3C),
+        line = Modifier.testable("txt_server_outcome", text),
+        close = Modifier.testableWithHandler("btn_server_outcome_close") { onClose() },
+        onClose = onClose,
+    )
+}
+
+/** A line that stays until the person closes it. */
+@Composable
+private fun ClosableLine(
+    text: String,
+    icon: ImageVector,
+    container: Color,
+    ink: Color,
+    line: Modifier,
+    close: Modifier,
+    onClose: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = container)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = ink)
+            Text(text = text, color = ink, modifier = Modifier.weight(1f).then(line))
+            IconButton(onClick = onClose, modifier = close) {
+                Icon(
+                    imageVector = CIRISIcons.close,
+                    contentDescription = localizedString("mobile.common_dismiss"),
+                    tint = ink
+                )
             }
         }
     }
 }
 
 /**
- * Connection status card showing current connection state.
+ * The status in one word, what the node says of itself, and which node it is.
  */
 @Composable
-private fun ConnectionStatusCard(
-    connectionStatus: ConnectionStatus,
-    currentUrl: String,
-    isLocalServer: Boolean
-) {
+private fun ConnectionStatusCard(state: ServerConnectionState) {
+    val status = state.status
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -311,14 +283,14 @@ private fun ConnectionStatusCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = when (connectionStatus) {
+                    imageVector = when (status) {
                         ConnectionStatus.CONNECTED_LOCAL,
                         ConnectionStatus.CONNECTED_REMOTE -> CIRISIcons.checkCircle
                         ConnectionStatus.CONNECTING -> CIRISIcons.refresh
                         else -> CIRISIcons.close
                     },
                     contentDescription = null,
-                    tint = getStatusColor(connectionStatus),
+                    tint = getStatusColor(status),
                     modifier = Modifier.size(28.dp)
                 )
                 Text(
@@ -329,75 +301,118 @@ private fun ConnectionStatusCard(
                 )
             }
 
-            // Status indicator
+            // Status indicator: turning while a press or the first read is out
             Row(
+                modifier = Modifier.testable("state_server_status", state.statusState),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .background(getStatusColor(connectionStatus), CircleShape)
-                )
+                if (state.press != null || state.said == NodeSaid.Asked) {
+                    CircularProgressIndicator(
+                        color = getStatusColor(ConnectionStatus.CONNECTING),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(12.dp)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .background(getStatusColor(status), CircleShape)
+                    )
+                }
                 Text(
-                    text = getStatusText(connectionStatus),
-                    color = getStatusColor(connectionStatus),
+                    text = localizedString(state.statusWord),
+                    color = getStatusColor(status),
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.testable("txt_server_status", connectionStatus.name)
+                    modifier = Modifier.testable("txt_server_status", status.name)
                 )
             }
 
-            // Current URL
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = CIRISIcons.play,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = currentUrl,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_server_url", currentUrl)
-                )
+            // What it says of itself, and its AI assistant's state, as they came
+            (state.said as? NodeSaid.Answered)?.let { said ->
+                SaidChip("CIRIS", said.word, Modifier.testableResting("chip_server_health", said.word))
+                said.assistant?.let {
+                    SaidChip(localizedString("mobile.setup_review_assistant"), it, Modifier.testableResting("chip_server_assistant", it))
+                }
             }
 
-            // Connection type badge
-            val place = if (isLocalServer) localizedString("mobile.interact_local")
-                        else localizedString("mobile.interact_remote")
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = if (isLocalServer) Color(0xFF10B981).copy(alpha = 0.15f)
-                       else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                modifier = Modifier.testableResting("chip_server_place", place)
-            ) {
-                Text(
-                    text = place,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isLocalServer) Color(0xFF10B981) else MaterialTheme.colorScheme.primary
-                )
-            }
+            if (state.remembered is Remembered.Read) AddressAndPlace(state)
         }
     }
 }
 
+/** [said] in the words it came in, and who said it. */
+@Composable
+private fun SaidChip(who: String, said: String, chip: Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(text = who, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+            modifier = chip
+        ) {
+            Text(
+                text = said,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddressAndPlace(state: ServerConnectionState) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = CIRISIcons.play,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = state.address,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testable("txt_server_url", state.address)
+        )
+    }
+
+    // Connection type badge
+    val place = if (state.local) localizedString("mobile.interact_local")
+                else localizedString("mobile.interact_remote")
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = if (state.local) Color(0xFF10B981).copy(alpha = 0.15f)
+               else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+        modifier = Modifier.testableResting("chip_server_place", place)
+    ) {
+        Text(
+            text = place,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (state.local) Color(0xFF10B981) else MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
 /**
- * Local server controls card (desktop only).
+ * Restart and Stop, for the node this app runs on this device.
  */
 @Composable
-private fun LocalServerControlsCard(
-    isLocalServer: Boolean,
-    connectionStatus: ConnectionStatus,
-    isLoading: Boolean,
+private fun LocalNodeCard(
+    state: ServerConnectionState,
     onRestart: () -> Unit,
     onStop: () -> Unit
 ) {
+    val free = state.press == null
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -433,43 +448,47 @@ private fun LocalServerControlsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Restart button
-                Button(
-                    onClick = onRestart,
-                    enabled = !isLoading && isLocalServer,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testableClickable("btn_restart_server", enabled = !isLoading && isLocalServer) { onRestart() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(localizedString("mobile.server_restart_button"))
+                Column(modifier = Modifier.weight(1f)) {
+                    Button(
+                        onClick = onRestart,
+                        enabled = free,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testableWithHandler("btn_restart_server", enabled = free) { onRestart() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(localizedString("mobile.server_restart_button"))
+                    }
+                    OffReason("btn_restart_server", off = !free, reason = pressWord(state.press))
                 }
 
-                // Stop button
-                val canStop = !isLoading && isLocalServer &&
-                    connectionStatus != ConnectionStatus.DISCONNECTED
-                OutlinedButton(
-                    onClick = onStop,
-                    enabled = canStop,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testableClickable("btn_stop_server", enabled = canStop) { onStop() }
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.close,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(localizedString("mobile.server_stop_button"))
+                if (state.canBeStopped) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = onStop,
+                            enabled = free,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testableWithHandler("btn_stop_server", enabled = free) { onStop() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.close,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(localizedString("mobile.server_stop_button"))
+                        }
+                        OffReason("btn_stop_server", off = !free, reason = pressWord(state.press))
+                    }
                 }
             }
         }
@@ -477,17 +496,17 @@ private fun LocalServerControlsCard(
 }
 
 /**
- * Remote connection card.
+ * Another address to connect to, and the way back to this device's own.
  */
 @Composable
 private fun RemoteConnectionCard(
-    urlInput: String,
-    onUrlChange: (String) -> Unit,
-    isLocalServer: Boolean,
-    isLoading: Boolean,
+    state: ServerConnectionState,
+    onType: (String) -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit
 ) {
+    val free = state.press == null
+    val typed = state.typed.isNotBlank()
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -523,13 +542,13 @@ private fun RemoteConnectionCard(
             // The field's input sink: /input on input_server_url had nothing
             // listening, so no gate could type into the screen whose only job
             // is taking a URL (CSD-084 §5, CIRISClient#30's defect class).
-            rememberTextInputDriver("input_server_url", urlInput, enabled = !isLoading, onValueChange = onUrlChange)
+            rememberTextInputDriver("input_server_url", state.typed, onValueChange = onType)
             OutlinedTextField(
-                value = urlInput,
-                onValueChange = onUrlChange,
+                value = state.typed,
+                onValueChange = onType,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_server_url", urlInput),
+                    .testable("input_server_url", state.typed),
                 label = { Text(localizedString("mobile.server_url_label")) },
                 placeholder = { Text(localizedString("mobile.server_url_placeholder")) },
                 singleLine = true,
@@ -538,8 +557,8 @@ private fun RemoteConnectionCard(
                     imeAction = ImeAction.Go
                 ),
                 keyboardActions = KeyboardActions(
-                    // Enter does what Connect does, and nothing while Connect is greyed.
-                    onGo = { if (!isLoading && urlInput.isNotBlank()) onConnect() }
+                    // Enter does what Connect does, and nothing while Connect is off or not there.
+                    onGo = { if (free && typed) onConnect() }
                 ),
                 leadingIcon = {
                     Icon(CIRISIcons.play, contentDescription = null)
@@ -550,42 +569,49 @@ private fun RemoteConnectionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Connect button
-                Button(
-                    onClick = onConnect,
-                    enabled = !isLoading && urlInput.isNotBlank(),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testableClickable("btn_connect", enabled = !isLoading && urlInput.isNotBlank()) { onConnect() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.play,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(localizedString("mobile.server_connect_button"))
+                if (typed) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Button(
+                            onClick = onConnect,
+                            enabled = free,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testableWithHandler("btn_connect", enabled = free) { onConnect() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.play,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(localizedString("mobile.server_connect_button"))
+                        }
+                        OffReason("btn_connect", off = !free, reason = pressWord(state.press))
+                    }
                 }
 
-                // Disconnect button (only if connected to remote)
-                if (!isLocalServer) {
-                    OutlinedButton(
-                        onClick = onDisconnect,
-                        enabled = !isLoading,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testableClickable("btn_disconnect", enabled = !isLoading) { onDisconnect() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.close,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(localizedString("mobile.server_disconnect_button"))
+                // Another device's node is the one set
+                if (state.remembered is Remembered.Read && !state.local) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = onDisconnect,
+                            enabled = free,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testableWithHandler("btn_disconnect", enabled = free) { onDisconnect() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.close,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(localizedString("mobile.server_disconnect_button"))
+                        }
+                        OffReason("btn_disconnect", off = !free, reason = pressWord(state.press))
                     }
                 }
             }
@@ -601,6 +627,7 @@ private fun RecentConnectionItem(
     tagSuffix: String,
     url: String,
     isCurrentUrl: Boolean,
+    press: ServerPress?,
     onConnect: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -626,13 +653,15 @@ private fun RecentConnectionItem(
                        else MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Text(
-                text = url,
-                modifier = Modifier.weight(1f),
-                fontSize = 13.sp,
-                color = if (isCurrentUrl) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = url,
+                    fontSize = 13.sp,
+                    color = if (isCurrentUrl) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
+                )
+                if (!isCurrentUrl) OffReason("btn_connect_recent_$tagSuffix", off = press != null, reason = pressWord(press))
+            }
 
             if (isCurrentUrl) {
                 Surface(
@@ -650,23 +679,24 @@ private fun RecentConnectionItem(
             } else {
                 IconButton(
                     onClick = onConnect,
-                    modifier = Modifier.testableClickable("btn_connect_recent_$tagSuffix") { onConnect() }
+                    enabled = press == null,
+                    modifier = Modifier.testableWithHandler("btn_connect_recent_$tagSuffix", enabled = press == null) { onConnect() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.play,
-                        contentDescription = "Connect",
-                        tint = MaterialTheme.colorScheme.primary
+                        contentDescription = localizedString("mobile.server_connect_button"),
+                        tint = if (press == null) MaterialTheme.colorScheme.primary else LocalContentColor.current
                     )
                 }
             }
 
             IconButton(
                 onClick = onRemove,
-                modifier = Modifier.testableClickable("btn_remove_recent_$tagSuffix") { onRemove() }
+                modifier = Modifier.testableWithHandler("btn_remove_recent_$tagSuffix") { onRemove() }
             ) {
                 Icon(
                     imageVector = CIRISIcons.close,
-                    contentDescription = "Remove",
+                    contentDescription = localizedString("mobile.common_remove"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -687,10 +717,3 @@ private fun getStatusColor(status: ConnectionStatus): Color {
         ConnectionStatus.ERROR -> Color(0xFFEF4444) // Red
     }
 }
-
-/**
- * Get text for connection status.
- */
-@Composable
-private fun getStatusText(status: ConnectionStatus): String =
-    localizedString(serverStatusKey(status))

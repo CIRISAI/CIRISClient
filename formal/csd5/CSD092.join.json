@@ -141,7 +141,11 @@
    },
    "where": [
     "bound.kind = listed or not bound.has_this"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/people/{}/nodes"
+   }
   }
  },
  "previews": {},
@@ -235,7 +239,8 @@
        "enabled": "draft != blank",
        "per": null,
        "tags": {
-        "root": "btn_contacts_own_rename_save"
+        "root": "btn_contacts_own_rename_save",
+        "reason": "btn_contacts_own_rename_save__reason"
        }
       }
      ]
