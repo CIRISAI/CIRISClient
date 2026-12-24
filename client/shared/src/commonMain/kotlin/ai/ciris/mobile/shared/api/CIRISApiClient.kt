@@ -13179,10 +13179,7 @@ class CIRISApiClient internal constructor(
                     "services=${data.healthyServices}/${data.totalServices}, " +
                     "cpu=${data.cpuPercent}%, memory=${data.memoryMb}MB, disk=${data.diskUsedMb}MB")
 
-            UnifiedTelemetryData(
-                overview = data,
-                services = emptyMap() // Not available from overview
-            )
+            UnifiedTelemetryData(overview = data)
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -17184,18 +17181,19 @@ class CIRISApiClient internal constructor(
     //
     // One read that answers "how is this node?": persist's node-state fold, edge's
     // withhold ledger, the trace-plane liveness band (#369) and the ingest refusal
-    // rate (#370). `src/operator_surface.rs`. OWNER-gated.
+    // rate (#370) on a 0.5 node; six blocks over what 0.6 runs since then
+    // (CIRISServer#912). `src/operator_surface.rs`. OWNER-gated.
     //
     // WHY THIS ONE RETURNS A RESULT INSTEAD OF THROWING, unlike its neighbours:
     // the surface's entire purpose is that "could not ask" and "there is nothing"
     // must not render the same. An unreachable node and a `red` node are exactly
     // that pair one level up — `red` is a real reading FROM A REACHABLE NODE — and
     // an exception erases which one happened by the time the UI sees it. So the
-    // read outcome is modelled, not thrown: NodeStateReadout has five arms and the
-    // caller must handle each.
+    // read outcome is modelled, not thrown: NodeStateReadout has an arm for each and
+    // the caller must handle them all.
 
     /**
-     * Read the composed operator surface — `GET {nodeUrl}/v1/node/state`.
+     * Read what the node says of itself — `GET {nodeUrl}/v1/node/state`.
      *
      * Never throws for a reachable-but-unhappy node: a refusal (401/403/owner
      * unbound) is [NodeStateReadout.Refused], any other answer that is not the
@@ -17204,10 +17202,16 @@ class CIRISApiClient internal constructor(
      * [NodeStateReadout.Malformed], and no answer at all is
      * [NodeStateReadout.Unreachable]. Only [NodeStateReadout.Present] carries a
      * band, and only then does `green`/`yellow`/`red`/`unknown` mean anything.
+     *
+     * An answer in blocks is an edition-2 node's ([NodeStateReadout.Planes]), one
+     * that names a band is 0.5's. [edition]: what the node's conformance said; from a
+     * node known to be of edition 2 nothing is drawn as 0.5's.
      */
     suspend fun getNodeOperatorState(
         nodeUrl: String = baseUrl,
         token: String? = accessToken,
+        edition: ai.ciris.mobile.shared.models.capability.NodeEdition =
+            ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
     ): ai.ciris.mobile.shared.models.NodeStateReadout {
         val method = "getNodeOperatorState"
         val client = federationHttpClient()
@@ -17229,12 +17233,18 @@ class CIRISApiClient internal constructor(
                 raw.isBlank() ->
                     ai.ciris.mobile.shared.models.NodeStateReadout.Malformed("empty body")
                 else -> try {
-                    ai.ciris.mobile.shared.models.NodeStateReadout.Present(
-                        decodeFederationEnvelope(
-                            raw,
-                            ai.ciris.mobile.shared.models.NodeOperatorState.serializer(),
-                        ),
-                    )
+                    val planes = ai.ciris.mobile.shared.models.parseNodePlanes(raw)
+                    when {
+                        planes != null -> ai.ciris.mobile.shared.models.NodeStateReadout.Planes(planes)
+                        edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 ->
+                            ai.ciris.mobile.shared.models.NodeStateReadout.Malformed("an edition-2 node, and no block this app knows")
+                        else -> ai.ciris.mobile.shared.models.NodeStateReadout.Present(
+                            decodeFederationEnvelope(
+                                raw,
+                                ai.ciris.mobile.shared.models.NodeOperatorState.serializer(),
+                            ),
+                        )
+                    }
                 } catch (e: Exception) {
                     logException(method, e, "nodeUrl=$nodeUrl, decode")
                     ai.ciris.mobile.shared.models.NodeStateReadout.Malformed(
@@ -18613,18 +18623,10 @@ fun parseNodeHealth(body: String): NodeHealth {
 data class UnifiedTelemetryData(
     /** What the overview carried: a null in it was not sent. No verdict on the node's health is made from it. */
     val overview: ai.ciris.mobile.shared.models.TelemetryOverview,
-    val services: Map<String, ServiceInfoData>
 ) {
     /** The state as it was sent, "UNKNOWN" where none was. */
     val cognitiveState: String get() = overview.cognitiveState ?: "UNKNOWN"
 }
-
-data class ServiceInfoData(
-    val healthy: Boolean,
-    val available: Boolean,
-    val serviceType: String?,
-    val capabilities: List<String>
-)
 
 data class ChannelsData(
     val channels: List<ai.ciris.mobile.shared.models.AgentChannel>
