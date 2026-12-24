@@ -141,12 +141,13 @@ fun UsersScreen(
 
             // Stats row, of an answer that listed accounts
             if (state.users.isNotEmpty()) {
-                Row(
+                // It wraps: with large text the two don't fit side by side.
+                @OptIn(ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     val total = if (state.pagination.totalItems == 1) localizedString("mobile.users_count_one")
                     else localizedString("mobile.users_count", mapOf("count" to state.pagination.totalItems.toString()))
@@ -154,7 +155,7 @@ fun UsersScreen(
                         text = total,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("stat_users_total", total)
+                        modifier = Modifier.padding(end = 8.dp).testable("stat_users_total", total)
                     )
                     val position = pagePosition(state.pagination)
                     Text(
@@ -799,6 +800,7 @@ private fun UserDetailsFailure(failure: ReadFailure) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailRow(
     tag: String,
@@ -806,7 +808,8 @@ private fun DetailRow(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    // It wraps: a long value goes under its label, and is not squeezed into what that leaves of the line.
+    androidx.compose.foundation.layout.FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .testable(tag, value)
@@ -816,7 +819,8 @@ private fun DetailRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp)
         )
         Text(
             text = value,
