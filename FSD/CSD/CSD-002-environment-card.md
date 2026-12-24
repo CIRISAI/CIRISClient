@@ -116,7 +116,7 @@ configuration; this screen is about a community's things.
 populated: {tag: state_environment_graph_list, renders: "the chips with their counts, then one card per item. The block's own tag, on the page's scroll list, says it by its value, `populated`"}
 empty:     {tag: state_environment_graph_list__empty, renders: "'This device lists no items.' (mobile.env_none_listed): words that name no control, because a bare node draws no +"}
 loading:   {tag: state_environment_graph_list__loading, renders: "a spinner in place of the rows, and every number an em dash"}
-error:     {tag: environment_items_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, or a reply that cannot be read. Under them the exception's English, 'API error: HTTP 503 ...'"}
+error:     {tag: environment_items_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, or a reply that cannot be read, never the exception's text"}
 refused:   {tag: state_environment_graph_list__refused, renders: "the owner's stop (a 423 whose detail.kind says so, notice.stop.text), or, from the node, a session that is not the owner's (a 403, auth.not_the_owner)"}
 ```
 

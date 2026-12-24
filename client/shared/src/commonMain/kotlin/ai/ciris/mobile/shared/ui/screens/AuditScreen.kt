@@ -238,7 +238,7 @@ private fun auditNextPageState(state: AuditScreenState): String = when {
 private fun NextPageFailure(failure: ReadFailure) {
     val why = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
     // What the read threw stays in the log: the block has a sentence of its own.
-    val block = (if (failure is ReadFailure.Failed) failure.copy(detail = null) else failure).listState(
+    val block = failure.listState(
         notOnThisNode = localizedString("mobile.audit_not_on_this_node"),
         failedTitle = localizedString("audit_next_page_failed"),
         failedBody = null,

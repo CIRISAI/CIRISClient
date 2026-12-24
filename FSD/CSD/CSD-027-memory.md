@@ -92,7 +92,7 @@ fields:
 populated: {tag: memory_list}
 empty:     {tag: memory_empty, renders: "memory_no_memories + memory_no_memories_desc + memory_try_graph — 'Nothing here yet' and a nudge toward the graph view"}
 loading:   {tag: memory_loading, renders: "a spinner in place of the list, and the totals an em dash until they are counted"}
-error:     {tag: state_memory_recent__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock, in place of the list: no answer, or a reply that cannot be read. Under them the exception's English, 'API error: HTTP 500'"}
+error:     {tag: state_memory_recent__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock, in place of the list: no answer, or a reply that cannot be read, never the exception's text"}
 ```
 
 **The §2.2 failure this card was written for is closed**: a refused read is

@@ -478,7 +478,7 @@ private fun ErasureFailureBlock(failure: ErasureFailure, tagPrefix: String, notO
                 // Who may do it (401, 403) is this page's own sentence. Any other refusal the bundle has words for is
                 // said in them alone: no status, and not the device's English beside them.
                 if (said != null && failure.status !in listOf(401, 403)) ListState.Error(title = said)
-                else ListState.Error(title = refusalTitle(failure), body = said, detail = failure.detail),
+                else ListState.Error(title = refusalTitle(failure), body = said),
                 tag = "${tagPrefix}_refused",
                 inline = true,
             )
@@ -487,7 +487,6 @@ private fun ErasureFailureBlock(failure: ErasureFailure, tagPrefix: String, notO
             ListState.Error(
                 title = localizedString("mobile.state_read_failed"),
                 body = localizedString("mobile.data_erase_failed_body"),
-                detail = failure.detail,
             ),
             tag = "${tagPrefix}_error",
             inline = true,

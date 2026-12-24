@@ -351,12 +351,6 @@ does not offer (§7, question 2).
   `btn_sessions_entry` and `btn_sessions_poll`, exist in no Kotlin and are never
   drawn.
 
-Outside the model, and so not a gap of it: the error block's detail line is the
-exception's own English, outside the bundle ("Health check failed: 503 Service
-Unavailable", `CIRISApiClient.getSystemStatus`; `ui/screens/ReadFailure.kt:60`,
-drawn by `ui/primitives/StateBlock.kt:159-160`, shared by every screen that
-draws a read-failure block).
-
 The old tags, and what CSD/5 derives for them (`check_csd5.py --tags CSD-011`
 prints the same):
 

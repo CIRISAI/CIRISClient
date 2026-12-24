@@ -335,7 +335,6 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
                     // An id newer than this app has no sentence here: what is known is that the read failed.
                     else -> if (bundleHas(id)) localizedString(id) else s("community_read_failed")
                 },
-                detail = failure.detail,
             ),
             tag = errorTag,
             inline = true,

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
  * render it without its caller threading a second parameter through.
  */
 sealed interface ReadFailure {
+    /** What the system said, in its own words: for the log, and never drawn on a page (CSD-149 §2.2). */
     val detail: String?
 
     /** [because]: the sentence for the reason the device gave, when it gave one. */
@@ -91,13 +92,13 @@ fun ReadFailure.listState(notOnThisNode: String, failedTitle: String, failedBody
         is ReadFailure.NotOnThisNode -> ListState.Empty(notOnThisNode, glyph = GlyphName.INFO)
         is ReadFailure.Refused -> ListState.Empty(said, glyph = GlyphName.LOCK)
         is ReadFailure.Failed ->
-            if (because != null) ListState.Error(title = said, detail = detail)
-            else ListState.Error(title = failedTitle, body = failedBody, detail = detail)
+            if (because != null) ListState.Error(title = said)
+            else ListState.Error(title = failedTitle, body = failedBody)
     }
 
 /**
- * A read that gave nothing, in words only, for a page whose card has no place for the raw text of the failure: the
- * sentence for the reason the device gave, else that it couldn't be read. The page names the tag itself.
+ * A read that gave nothing, for a page that names the tag itself: the sentence for the reason the device gave, else that
+ * it couldn't be read.
  */
 @Composable
 fun ReadFailure.inWords(): ListState {

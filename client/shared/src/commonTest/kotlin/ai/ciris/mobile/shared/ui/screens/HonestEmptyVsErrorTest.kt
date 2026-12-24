@@ -44,6 +44,16 @@ class HonestEmptyVsErrorTest {
         assertEquals("no route here", absent.message, "the absent-route copy is the node's, not 'you have nothing'")
     }
 
+    /** "API error: HTTP 503" is for the log. A page says it in its own words, in the person's language (CSD-149 §2.2). */
+    @Test
+    fun what_the_system_said_is_never_drawn() {
+        for (failure in listOf(ReadFailure.Failed("API error: HTTP 503"), ReadFailure.Failed("API error: HTTP 503", because = "chat.store_unavailable"))) {
+            val drawn = assertIs<ListState.Error>(failure.listState("no route here", "Couldn't read this", "Try refreshing.", said = "The device's store is closed."))
+            assertNull(drawn.detail)
+            assertFalse("503" in drawn.title || "503" in drawn.body.orEmpty())
+        }
+    }
+
     // ── GraphMemory (CSD-028) ────────────────────────────────────────────────
 
     @Test

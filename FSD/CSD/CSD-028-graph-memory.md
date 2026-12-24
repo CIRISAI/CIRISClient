@@ -101,7 +101,7 @@ fields:
 populated: {tag: graph_canvas}
 empty:     {tag: graph_memory_empty, renders: "graph_no_data + graph_no_data_desc + graph_try_filter — 'No graph data' and a nudge to widen the filter"}
 loading:   {tag: graph_loading, renders: "a centred CircularProgressIndicator with no sentence (`graph_loading`)"}
-error:     {tag: state_graph_memory_memories__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock, with no picture and an em dash for each count: no answer, or a reply that cannot be read. Under them the exception's English, 'API error: HTTP 500'"}
+error:     {tag: state_graph_memory_memories__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock, with no picture and an em dash for each count: no answer, or a reply that cannot be read, never the exception's text"}
 ```
 
 **The failure this card was written for is closed**: a failed read is no longer

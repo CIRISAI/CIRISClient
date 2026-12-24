@@ -128,6 +128,7 @@ de	wa_status	German uses the same word ('Status' is written this way in German U
 es	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 es	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
 es	mobile.att_history_step_original	Spanish uses the same word ('Original' is written this way in Spanish UI)
+es	mobile.billing_plan	'Plan' is the Spanish word too, and the rest is the plan's own name
 es	mobile.call_chat	Spanish uses the same word ('Chat' is written this way in Spanish UI)
 es	mobile.common_no	Spanish uses the same word ('No' is written this way in Spanish UI)
 es	mobile.community_detail_roles	Spanish uses the same word ('Roles' is written this way in Spanish UI)
@@ -359,6 +360,7 @@ ta	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_
 te	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 tr	adapters.connector_test	Turkish uses the same word ('Test' is written this way in Turkish UI)
 tr	adapters.connector_test_result	Turkish uses the same word ('Test' is written this way in Turkish UI)
+tr	mobile.billing_plan	'Plan' is the Turkish word too, and the rest is the plan's own name
 tr	mobile.settings_mode_proxy	CIRIS Proxy, the name of the service
 tr	mobile.settings_model	Turkish uses the same word ('Model' is written this way in Turkish UI)
 tr	mobile.settings_platform	Turkish uses the same word ('Platform' is written this way in Turkish UI)
