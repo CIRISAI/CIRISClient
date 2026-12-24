@@ -534,18 +534,7 @@ data class WithdrawEffect(val message: String? = null, val file: String? = null)
         const val BODY_KEPT = "body_kept"
         const val WORDS_REMOVED = "words_removed_except_signer"
         const val BYTES_REMOVED = "bytes_removed_except_signer"
-
-        /**
-         * The bundle key of the sentence said after a FILE withdraw, from `withdraw_effect.file`.
-         * No effect read (0.5, or a 0.6 read that did not carry it): the sentence that says only
-         * who no longer sees it. An unknown value takes a sentence that claims nothing of the
-         * bytes. The node's copy is never said to be destroyed: the signer keeps its own.
-         */
-        fun fileSentenceKey(effect: WithdrawEffect?): String = when (effect?.file) {
-            null -> "mobile.files_act_withdrawn"
-            BYTES_REMOVED -> "mobile.files_act_withdrawn_bytes_removed"
-            else -> "mobile.files_act_withdrawn_unknown"
-        }
+        const val BYTES_CUT = "bytes_cut_at_author"
 
         /**
          * The bundle key of the sentence said after a message withdraw. [effect]
