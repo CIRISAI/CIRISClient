@@ -79,7 +79,7 @@ class OwnKeysReadTest {
     /** The three ways an act can end without the device having said anything. */
     private val noAnswers = listOf(LostAnswer(), NodeRefusal(null, null, 500), NodeRefusal(null, "a page of a proxy", 502))
 
-    // ── What is asked when the page opens (#681 no-read-on-entry) ───────────────────────────────────────────────
+    // ── What is asked when the page opens (#681) ───────────────────────────────────────────────
 
     // csd-case: CSD-037 roster=ok
     @Test
@@ -138,7 +138,7 @@ class OwnKeysReadTest {
         assertEquals(RevokeState.Idle, vm.revoke.value)
     }
 
-    // ── Whose keys (#681 node-key-fallback) ─────────────────────────────────────────────────────────────────────
+    // ── Whose keys (#681) ─────────────────────────────────────────────────────────────────────
 
     // csd-case: CSD-037 owned=failed
     @Test
