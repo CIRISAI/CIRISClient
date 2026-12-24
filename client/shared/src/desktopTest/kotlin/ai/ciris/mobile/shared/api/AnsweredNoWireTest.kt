@@ -50,6 +50,8 @@ class AnsweredNoWireTest {
     fun stop() {
         CIRISApiClient.setLocalNodeUrl(savedNodeUrl)
         server.stop(0)
+        // One 429 and the app holds back what it asks of any server on this computer, in later tests too.
+        runBlocking { AgentRateGovernor.resetForTests() }
     }
 
     /** Reads that ask in three different ways: the generated API, the config plane, and a request of the client's own. */

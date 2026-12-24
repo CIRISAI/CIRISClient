@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens.federation
 import ai.ciris.mobile.shared.models.federation.AccordReadDraw
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import ai.ciris.mobile.shared.ui.screens.rosterTimeText
 import ai.ciris.mobile.shared.viewmodels.AccordRead
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 
@@ -219,7 +220,7 @@ fun ConstitutionalScreen(
                                 } ?: localizedString("mobile.constitutional_halt_active")
                                 val tail = when (st) {
                                     is HaltStanding.Lone -> st.lapsesAt?.let {
-                                        localizedString("mobile.constitutional_halt_lone_lapses", "time", it)
+                                        localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
                                     } ?: localizedString("mobile.constitutional_halt_lone")
                                     else -> localizedString("mobile.constitutional_halt_confirmed")
                                 }
@@ -241,7 +242,7 @@ fun ConstitutionalScreen(
                                 fontFamily = if (standingTag == KillSwitchTags.HALTED) FontFamily.Default else FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable(standingTag),
+                                    .testable(standingTag, standingKey),
                             )
                         }
                         Text(
@@ -348,26 +349,27 @@ fun ConstitutionalScreen(
                         ) {
                             // The threshold is the node's (`GET /v1/accord-holders`
                             // `threshold`), printed only beside a real roster.
+                            val holdersLine = if (holders.isNotEmpty() && holderThreshold != null) {
+                                localizedString(
+                                    "mobile.constitutional_holders_count",
+                                    mapOf("m" to holderThreshold.toString(), "n" to holders.size.toString()),
+                                )
+                            } else if (holders.isNotEmpty()) {
+                                localizedString(
+                                    "mobile.constitutional_holders_count_m_unknown",
+                                    mapOf("n" to holders.size.toString()),
+                                )
+                            } else {
+                                localizedString(AccordReadDraw.holdersLineKey(rosterRead, nodeEdition))
+                            }
                             Text(
-                                text = if (holders.isNotEmpty() && holderThreshold != null) {
-                                    localizedString(
-                                        "mobile.constitutional_holders_count",
-                                        mapOf("m" to holderThreshold.toString(), "n" to holders.size.toString()),
-                                    )
-                                } else if (holders.isNotEmpty()) {
-                                    localizedString(
-                                        "mobile.constitutional_holders_count_m_unknown",
-                                        mapOf("n" to holders.size.toString()),
-                                    )
-                                } else {
-                                    localizedString(AccordReadDraw.holdersLineKey(rosterRead))
-                                },
+                                text = holdersLine,
                                 color = CIRISColors.TextPrimary,
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable("txt_constitutional_threshold")
+                                    .testable("txt_constitutional_threshold", holdersLine)
                                     .then(
                                         if (holders.isNotEmpty() && holderThreshold == null) Modifier.testable(
                                             "txt_constitutional_threshold_unknown",

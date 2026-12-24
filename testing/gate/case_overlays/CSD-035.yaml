@@ -1,13 +1,14 @@
-# The page asks nothing itself: the app asks for the devices when it starts and each time it lands on its home screen
-# (CIRISApp.kt:1512). Opening the page only makes the graph ask the same route once more, for the name in its middle (gap
-# graph-reads-owner-again), and the graph says no state of the read (gap read-state-list-view-only). So every case here is a
-# known gap's today; once that is mended, a case has to pass the home screen between arming the answer and opening the page.
+# The page asks nothing itself: the app asks for the devices as it starts and each time it lands on its home screen (the card's §2.1), and
+# the page draws what that came to. A case arms its answer and then opens the page, so the answer never got there: the page the run had left
+# to (Accord) asks the same route and took it, and the list from before was judged. None of the eight cases of `owned` can be played until a
+# run gives the answer first. `needs:` says so for each of them, and given.yaml says what that takes.
 given:
   node: device
 merge:
   inputs:
     reads:
       owned:
+        needs: answer_from_the_start
         answers:
           listed:     {real: device, carries: {answer: listed, owner: true, nodes: true}}
           unclaimed:  {status: 200, body: {owner: null, nodes: []}, carries: {answer: listed, owner: false, nodes: false}}    # auth/bootstrap.rs:1740: no owner, no list

@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.api.ClientContactsApi
 import ai.ciris.mobile.shared.api.ConsentWithdrawApi
 import ai.ciris.mobile.shared.api.ContactsApi
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.util.ContactCodeFormat
 import ai.ciris.mobile.shared.api.isRouteMissing
 import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
@@ -175,7 +174,8 @@ class ContactsViewModel(
     /**
      * People this node listed as contacts and lists no more: removed here or on another of the person's devices. Their
      * chat goes on without them being a contact (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`), so an open one is a room now
-     * and nothing asks for them again. Only a list that no longer names them says so, never one that is not read yet.
+     * and nothing asks for them again. Only a list that no longer names them says so, or the answer to a removal here,
+     * never a list that is not read yet.
      */
     val endedContacts: StateFlow<Set<String>> = _endedContacts.asStateFlow()
 
@@ -249,7 +249,7 @@ class ContactsViewModel(
      */
     private val _pairInvites = MutableStateFlow<Map<String, InboxInvite>>(emptyMap())
 
-    /** The invitations whose yes went out ([ContactOpens.saidYes]). The node goes on listing one for some seconds after it took the yes. */
+    /** The invitations whose yes went out ([ContactOpens.saidYes]), which [_pairInvites] names until the inbox is read again. */
     private val saidYes: StateFlow<Set<String>> = opens?.saidYes ?: MutableStateFlow(emptySet())
 
     /** [_pairInvites] as the rows offer them: one this person has said yes to offers neither Accept nor Decline, unless the yes failed. */
@@ -535,8 +535,12 @@ class ContactsViewModel(
         return contactsRead
     }
 
-    /** Pull a fresh contact list (browse mode). Returns the read, which ends once its answer is published. */
-    fun refreshContacts(): kotlinx.coroutines.Job {
+    /**
+     * Pull a fresh contact list (browse mode). Returns the read, which ends once its answer is published. [quiet] is the
+     * read after a removal or a new name: the rows, and the person's place among them, stay while it is out. One that
+     * fails is said, whoever asked it.
+     */
+    fun refreshContacts(quiet: Boolean = false): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val url = nodeUrl()
         val request = ++contactsRequest
@@ -551,7 +555,7 @@ class ContactsViewModel(
             fun mine() = current(epoch, url) && request == contactsRequest
             if (epoch != sessionEpoch) return@launch
             // [loading] and [error] are the peers picker's, and only the peers read writes them.
-            _contactsLoading.value = true
+            if (!quiet) _contactsLoading.value = true
             try {
                 val resp = readList()
                 // THE gate that matters: the await above is where a logout
@@ -605,7 +609,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!mine()) return@launch
                 _listRead.value = ContactsRead.Failed(null)
-                PlatformLogger.e(tag, "[listContacts] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[listContacts] ${e.message}", e)
             } finally {
                 // The new node's own read (nodeChanged → refresh) owns these
                 // flags once the node has moved; this read's completion says
@@ -652,7 +656,7 @@ class ContactsViewModel(
         // The add card holds the rows still, and its own line says where the request it just sent stands.
         if (sheetOpen) return opens?.let { o -> viewModelScope.launch { o.readKept(nodeUrl()) }.also { polling = it } }
         if (_listRead.value != ContactsRead.Answered) return null
-        if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return null
+        if (newestRead?.isActive == true || _addBusy.value || _declining.value != null || _removing.value != null) return null
         val epoch = sessionEpoch
         val url = nodeUrl()
         // A list from another node is the full refresh's to replace (nodeChanged), never a quiet read's.
@@ -666,6 +670,7 @@ class ContactsViewModel(
                 val byKey = list.associateBy { it.keyId }
                 // The inbox is part of the same quiet read: if it does not answer, neither half is published,
                 // so a row is never drawn without the invitation the node holds for it.
+                val inboxShown = opens?.askingInbox()
                 val invites = try {
                     api.pairRoomInvites(url).also { startedOver = it.startedOver() }.pairRooms.mapNotNull { invite ->
                         (byRoom[invite.groupId] ?: invite.chatWith?.let { byKey[it] })?.let { contact -> contact.keyId to invite }
@@ -685,6 +690,7 @@ class ContactsViewModel(
                     applySearch()
                 }
                 if (invites != _pairInvites.value) _pairInvites.value = invites
+                inboxShown?.invoke()
                 opens?.readKept(url)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -705,6 +711,7 @@ class ContactsViewModel(
     private suspend fun refreshPairInvites(epoch: Long, url: String) {
         val request = ++invitesRequest
         val byRoom = _allContacts.value.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
+        val inboxShown = opens?.askingInbox()
         val found = try {
             val byKey = _allContacts.value.associateBy { it.keyId }
             val inbox = api.pairRoomInvites(url)
@@ -719,11 +726,12 @@ class ContactsViewModel(
             }
             emptyMap()
         } catch (e: Exception) {
-            PlatformLogger.w(tag, "[pairRoomInvites] ${errorForLog(e)}")
+            PlatformLogger.w(tag, "[pairRoomInvites] ${e.message}")
             emptyMap()
         }
         if (!current(epoch, url) || request != invitesRequest) return
         _pairInvites.value = found
+        inboxShown?.invoke()
     }
 
     /**
@@ -765,7 +773,7 @@ class ContactsViewModel(
                 if (v == visit) _declineRefusal.value = NodeRefusal(null, null, 0)
                 publishOutcome(PeopleOutcome.DeclineFailed, v)
                 refreshPairInvites(epoch, url)
-                PlatformLogger.e(tag, "[declinePairInvite] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[declinePairInvite] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _declining.value = null
             }
@@ -799,7 +807,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!current(epoch, url)) return@launch
                 _error.value = READ_FAILED
-                PlatformLogger.e(tag, "[listFederationPeers] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[listFederationPeers] ${e.message}", e)
             } finally {
                 if (current(epoch, url)) _loading.value = false
             }
@@ -913,8 +921,9 @@ class ContactsViewModel(
         val epoch = sessionEpoch
         val url = nodeUrl()
         // CIRISClient#406: adding a person by federation ID who is ALREADY a contact is that contact, not a
-        // second, pending row that never resolves (Windows, 2026-12-11). Matched on the person key.
-        if (trimmed.startsWith("urn:")) {
+        // second, pending row that never resolves (Windows, 2026-12-11). Matched on the person key, in a list the
+        // node answered: rows from before a read that failed do not say who is a contact now, and the node does.
+        if (trimmed.startsWith("urn:") && _listRead.value == ContactsRead.Answered) {
             contactForPerson(_allContacts.value, trimmed, null)?.let { existing ->
                 PlatformLogger.i(tag, "[addContact] already a contact; no request, no pending row")
                 _addRefusalReasonId.value = null
@@ -1123,7 +1132,7 @@ class ContactsViewModel(
                 api.setContactName(url, r.target, r.draft.trim().takeIf { it.isNotEmpty() })
                 if (epoch != sessionEpoch) return@launch
                 if (v == visit) _rename.value = null
-                refreshContacts()
+                refreshContacts(quiet = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1247,7 +1256,7 @@ class ContactsViewModel(
                     return@launch
                 } catch (e: Exception) {
                     if (!current(epoch, url)) return@launch
-                    PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} ask failed: ${errorForLog(e)}; will ask again")
+                    PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} ask failed: ${e.message}; will ask again")
                     updatePending(code) { it.copy(attempts = it.attempts + 1) }
                     if (rereadOnce) { rereadOnce = false; refreshContacts() }
                 }
@@ -1340,13 +1349,18 @@ class ContactsViewModel(
                         "everywhere=${resp.withdrawnEverywhere ?: "not said"} signed_by=${resp.withdrawalSignedBy.joinToString(",").ifEmpty { "none" }}" +
                         (resp.withdrawalNotSignedReason?.let { " not signed: $it" } ?: ""),
                 )
-                refreshContacts()
+                // The answer took them off the list, whatever the read after it comes to: adding them again is an add.
+                if (did !is ContactRemoval.StillActive && listNodeUrl == url) {
+                    listed(_allContacts.value.filterNot { it.keyId == trimmed })
+                    applySearch()
+                }
+                refreshContacts(quiet = true)
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
                 // A bare 404 is not an answer either: every node serves this route,
                 // so it is read as "not known" and the list is read again.
                 val met = if (e.isNoAnswer() || e.isRouteMissing()) {
-                    refreshContacts()
+                    refreshContacts(quiet = true)
                     ContactRemoval.NotKnown(trimmed)
                 } else {
                     ContactRemoval.Refused(trimmed, e.reasonId, e.detail)
@@ -1364,8 +1378,8 @@ class ContactsViewModel(
                 if (epoch != sessionEpoch) return@launch
                 if (v == visit) _removal.value = ContactRemoval.NotKnown(trimmed)
                 publishOutcome(PeopleOutcome.RemoveFailed(trimmed, name), v)
-                refreshContacts()
-                PlatformLogger.e(tag, "[removeContact] ${errorForLog(e)}")
+                refreshContacts(quiet = true)
+                PlatformLogger.e(tag, "[removeContact] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _removing.value = null
             }
@@ -1455,7 +1469,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!isCurrent(epoch, request)) return@launch
                 _contactCode.value = ContactCodeState.Failed
-                PlatformLogger.e(tag, "[contactCode] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[contactCode] ${e.message}", e)
             }
         }
     }
@@ -1496,7 +1510,7 @@ class ContactsViewModel(
         } catch (e: Exception) {
             if (!isCurrent(epoch, request)) return
             _contactCode.value = codeNotRead(e)
-            PlatformLogger.w(tag, "[contactCode] the list was not read again: ${errorForLog(e)}")
+            PlatformLogger.w(tag, "[contactCode] the list was not read again: ${e.message}")
         }
     }
 
@@ -1626,7 +1640,7 @@ class ContactsViewModel(
         }
         PlatformLogger.d(
             tag,
-            "applySearch q=${q.length} characters → ${_peers.value.size}/${_allPeers.value.size} peers, " +
+            "applySearch q=${q.take(20)} → ${_peers.value.size}/${_allPeers.value.size} peers, " +
                 "${_contacts.value.size}/${_allContacts.value.size} contacts",
         )
     }

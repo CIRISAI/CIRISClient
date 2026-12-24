@@ -72,7 +72,7 @@ fields:
     use: display-only
     type: "enum[granted,revoked,expired]"
     example: "granted"
-    renders: "Your consent — granted, with when it was granted and when it expires"
+    renders: "Your consent — granted, with when it expires. No day it is so since: the one the AI assistant sends is the first consent's and stays through every change of stream; the history dates each change"
     tag: card_consent_status
   - ceg: "consent:{kind}"
     bind: {kind: stream}
@@ -183,7 +183,7 @@ The stage is `building` on the states and the contracts (every §3 row is live o
 names its blocker); `testable` waits on a release carrying the tags.
 
 ```yaml csd:states
-populated: {tag: card_consent_status, renders: "the current stream, its dates, and the stream rows"}
+populated: {tag: card_consent_status, renders: "the current stream, when it expires, and the stream rows"}
 empty:     {tag: consent_none, renders: "Consent Record Not Yet Created — a true empty, reached ONLY when the agent answers and hasConsent is false (mobile.consent_not_created)"}
 loading:   {tag: consent_loading, renders: "the frame with a progress affordance and NO sentence; drawn while the record is read, and while a stream change or a request is out, with nothing of the last answer"}
 error:     {tag: consent_not_on_this_node, renders: "This device doesn't hold consent records. Consent is kept by an AI assistant, and this device runs without one. (mobile.consent_not_on_this_node) — drawn ALONE, nothing below it; a failed read that is not an absent route is consent_error (ReadFailureBlock, tagPrefix consent). Neither is ever the empty sentence"}
@@ -261,7 +261,9 @@ reads:
   # bound.
   # GET /v1/consent/partnership/status is not a pure read: on `rejected`, `deferred` or `failed` it removes the pending
   # entry and says so once (partnership.py:164-187), so the next ask answers "none". The read that hears such an answer
-  # draws it (`said`), the one after the poll heard it and the one of the next visit too (ConsentViewModel.heard). On
+  # draws it (`said`), the one after the poll heard it and the one of the next visit too (ConsentViewModel.heard): a
+  # record that comes in after the page was left is drawn for nobody and doesn't use the answer up, and an ask that is on
+  # its way when the page is left, or when the record is asked again, is heard to its end. On
   # `accepted` it would write the PARTNERED record (services/governance/consent/service.py:682-745), and it never says
   # `accepted` today (section 7, delta 7).
   record:
@@ -418,7 +420,9 @@ instances:
       not_on_this_node: consent_not_on_this_node
       empty: consent_none
       populated: card_consent_status
-  # The current stream, when it was granted and when it expires (CurrentConsentBanner).
+  # The current stream and when it expires (CurrentConsentBanner). The answer's granted_at is not drawn: it is the day of
+  # the first consent and stays through a change of stream (services/governance/consent/service.py:359, :453 at v3.1.1),
+  # so it says nothing about the current one. The history below dates each change.
   - {id: status, primitive: CardShell, of: record, present: has_record, was: card_consent_status}
   # "Partnership Request Pending" (PartnershipPendingBanner, and the line in the banner).
   - {id: pending, primitive: FieldRow, of: record, present: "answered and (requested or record.pending)"}
@@ -523,9 +527,11 @@ acts:
   - id: refresh
     enabled: "record != pending"
     reason: mobile.state_loading
+    slots: [reason]
     effect: [{set: {write_result: none, requested: false}}, {ask: record}, {ask: options}, {ask: queue}]
-  # Not a press: while a request is pending the view model asks GET /v1/consent/partnership/status every 5 s
-  # (PARTNERSHIP_POLL_INTERVAL_MS) and reads the record again once the answer has moved (startPartnershipPolling).
+  # Not a press: while a request is pending and the page is open the view model asks GET /v1/consent/partnership/status
+  # every 5 s (PARTNERSHIP_POLL_INTERVAL_MS) and reads the record again once the answer has moved
+  # (startPartnershipPolling). With the page closed nothing asks: the answer is said once, and nobody would see it.
   - {id: poll, present: "answered and (requested or record.pending)", effect: [{set: {requested: false}}, {ask: record}]}
   # A stream card's button. The current stream's is disabled, and says so with its own label.
   - id: to_temporary
@@ -555,6 +561,8 @@ acts:
     present: answered
     enabled: "record.stream != partnered and options_read"
     reason: mobile.consent_partner_unread
+    slots: [reason]
+    was: {reason: btn_stream_partnered__reason}
     effect:
       - set: {write_result: none}
       - issue: request
@@ -664,9 +672,9 @@ the derived one or is recorded under `was:` (`python3 packaging/check_csd5.py
 `btn_stream_${stream.id}`, whose slot is a property the
 scan cannot fill, so `btn_stream_temporary`, `btn_stream_anonymous` and
 `btn_stream_partnered` cannot be the `was:` of `to_temporary`, `to_anonymous` and
-`partner` and the template is left unclaimed (with its `__reason`, the line that says
-why a request can't be made); the stream sheet's are the draft
-fence's (below). So the draft flow
+`partner` and the template is left unclaimed; the line that says why a request can't
+be made is `btn_stream_partnered__reason`, which `partner` claims; the stream sheet's are
+the draft fence's (below). So the draft flow
 `testing/flows/drafts/csd-054-partnership-queue.yaml` drives the same tags as
 before; its `btn_partnership_accept_0`/`reject_0`/`defer_0` are absences
 and stay absent. The stream sheet's tags (`sheet_stream`, `stream_fact_1..3`,

@@ -198,7 +198,7 @@ fun MemoryScreen(
                 }
             } else if (found !is MemoryRead.Idle) {
                 when {
-                    found is MemoryRead.Got && found.answer.isEmpty() -> {
+                    found is MemoryRead.Got && found.answer.memories.isEmpty() -> {
                         val none = localizedString("mobile.memory_none_match")
                         Box(rest.testable("state_memory_found__empty", none), contentAlignment = Alignment.Center) {
                             Text(
@@ -210,7 +210,9 @@ fun MemoryScreen(
                         }
                     }
                     found is MemoryRead.Got -> {
-                        MemoryListHeading(localizedString("mobile.memory_search_results", "count", found.answer.size.toString()))
+                        val count = found.answer.memories.size.toString()
+                        MemoryListHeading(localizedString("mobile.memory_search_results", "count", count))
+                        if (found.answer.cut) MemoryCutLine("txt_memory_found_cut", localizedString("mobile.memory_found_cut", "count", count))
                         // One column, so a list: a drivable lazy list, which a grid of one is not.
                         LazyColumn(
                             state = rememberTestableLazyListState(name = "memory_results"),
@@ -220,7 +222,7 @@ fun MemoryScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(8.dp)
                         ) {
-                            items(found.answer) { node ->
+                            items(found.answer.memories) { node ->
                                 MemoryNodeCard(
                                     node = node,
                                     found = true,
@@ -287,16 +289,7 @@ fun MemoryScreen(
                     }
                 } else {
                     MemoryListHeading(localizedString("memory_recent"))
-                    if (recent.answer.cut) {
-                        // A list that is not the whole of the range says so (CIRISClient#627).
-                        val said = localizedString("mobile.memory_cut", "count", recent.answer.memories.size.toString())
-                        Text(
-                            text = said,
-                            modifier = Modifier.padding(horizontal = 16.dp).testable("txt_memory_recent_cut", said),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    if (recent.answer.cut) MemoryCutLine("txt_memory_recent_cut", localizedString("mobile.memory_cut", "count", recent.answer.memories.size.toString()))
                     LazyColumn(
                         // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                         state = rememberTestableLazyListState(name = "memory_list"),
@@ -328,10 +321,19 @@ private fun MemoryListHeading(text: String) = Text(
     fontWeight = FontWeight.Bold
 )
 
+/** A list that is not the whole of what was asked says so (CIRISClient#627). */
+@Composable
+private fun MemoryCutLine(tag: String, said: String) = Text(
+    text = said,
+    modifier = Modifier.padding(horizontal = 16.dp).testable(tag, said),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
 /** The state of the block the page draws, as CSD-027 names it. */
 private fun memoryBlockState(state: MemoryScreenState): String = when {
     state.opened !is MemoryRead.Idle -> readWord(state.opened) { "populated" }
-    state.found !is MemoryRead.Idle -> readWord(state.found) { if (it.isEmpty()) "empty" else "populated" }
+    state.found !is MemoryRead.Idle -> readWord(state.found) { if (it.memories.isEmpty()) "empty" else "populated" }
     else -> readWord(state.recent) { if (it.memories.isEmpty()) "empty" else "populated" }
 }
 
@@ -789,7 +791,7 @@ sealed interface MemoryRead<out T> {
     data class No(val failure: ReadFailure) : MemoryRead<Nothing>
 }
 
-/** The memories of a range, newest first. [cut]: the device holds more of them than these. */
+/** The memories of a range, newest first, or those a search found. [cut]: the device holds more of them than these. */
 data class MemoryList(val memories: List<MemoryNodeData>, val cut: Boolean = false)
 
 /**
@@ -799,7 +801,7 @@ data class MemoryScreenState(
     val stats: MemoryRead<MemoryStatsData> = MemoryRead.Idle,
     val recent: MemoryRead<MemoryList> = MemoryRead.Idle,
     /** A search's answer, in place of the recent list. */
-    val found: MemoryRead<List<MemoryNodeData>> = MemoryRead.Idle,
+    val found: MemoryRead<MemoryList> = MemoryRead.Idle,
     /** The memory that was opened, in place of the lists. */
     val opened: MemoryRead<MemoryNodeData> = MemoryRead.Idle,
     val filter: MemoryFilter = MemoryFilter(),

@@ -4,11 +4,13 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,10 @@ class NetworkViewModel(
 
     // ─── State ───────────────────────────────────────────────────────────────
 
+    /** The reads that are out. Each is stopped by the next one of its kind, so an answer is always the last ask's. */
+    private var modeJob: Job? = null
+    private var identityJob: Job? = null
+
     private val _status = MutableStateFlow<AgentModeStatus?>(null)
     val status: StateFlow<AgentModeStatus?> = _status.asStateFlow()
 
@@ -52,7 +58,24 @@ class NetworkViewModel(
     private val _modeFailure = MutableStateFlow<ReadFailure?>(null)
     val modeFailure: StateFlow<ReadFailure?> = _modeFailure.asStateFlow()
 
-    /** Why the signer-key read produced no reading. */
+    /**
+     * The identity read as the Network page draws it (CSD-036): the key this device named, or an answer of null, which
+     * is the device saying that it can't read its own key yet.
+     */
+    private val _identityRead = MutableStateFlow<PageRead<String?>>(PageRead.Idle)
+    val identityRead: StateFlow<PageRead<String?>> = _identityRead.asStateFlow()
+
+    /**
+     * The Federation ID read as the Network page draws it (CSD-036): the aggregate, or an answer of null, which is the
+     * AI assistant saying that its identity isn't ready.
+     */
+    private val _aggregateRead = MutableStateFlow<PageRead<FederationIdentityResponse?>>(PageRead.Idle)
+    val aggregateRead: StateFlow<PageRead<FederationIdentityResponse?>> = _aggregateRead.asStateFlow()
+
+    /**
+     * Why the signer-key read produced no key, for the hub (CSD-051). It has no block of its own yet for a device that
+     * can't read its key, so there that answer stays a read that came to nothing.
+     */
     private val _identityFailure = MutableStateFlow<ReadFailure?>(null)
     val identityFailure: StateFlow<ReadFailure?> = _identityFailure.asStateFlow()
 
@@ -70,28 +93,26 @@ class NetworkViewModel(
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
     // ─── Actions ─────────────────────────────────────────────────────────────
 
-    /** Load the current agent-mode + disk facts. Idempotent + safe to retry. */
+    /** Asks for the current agent-mode and the disk facts. The last answer goes at once (CSD/5 L3). */
     fun loadAgentMode() {
-        viewModelScope.launch {
-            _loading.value = true
-            _error.value = null
-            try {
-                val s = apiClient.getAgentMode()
-                recordModeRead(s, null)
-                PlatformLogger.i(TAG, "loaded agent-mode: ${s.mode.wire}, server_eligible=${s.serverEligible}")
-            } catch (e: Exception) {
-                recordModeRead(null, e)
-                _error.value = e.message ?: e::class.simpleName ?: "unknown error"
-                PlatformLogger.e(TAG, "loadAgentMode failed: ${errorForLog(e)}")
-            } finally {
-                _loading.value = false
-            }
+        modeJob?.cancel()
+        beginModeRead()
+        modeJob = viewModelScope.launch {
+            val read = pageReadOf(TAG, "loadAgentMode") { apiClient.getAgentMode() }
+            read.answer?.let { PlatformLogger.i(TAG, "loaded agent-mode: ${it.mode.wire}, server_eligible=${it.serverEligible}") }
+            recordMode(read.answer, read.failure)
+            _loading.value = false
         }
+    }
+
+    /** No mode, no disk number and no failure stands under a read that is out. */
+    private fun beginModeRead() {
+        _status.value = null
+        _modeRead.value = null
+        _modeFailure.value = null
+        _loading.value = true
     }
 
     /**
@@ -100,7 +121,9 @@ class NetworkViewModel(
      * says why: a node without an agent has no such route, which is a fact
      * about the node, not a failed read.
      */
-    internal fun recordModeRead(status: AgentModeStatus?, failure: Throwable?) {
+    internal fun recordModeRead(status: AgentModeStatus?, failure: Throwable?) = recordMode(status, failure?.let { pageFailureOf(it) })
+
+    private fun recordMode(status: AgentModeStatus?, failure: ReadFailure?) {
         if (status != null) {
             _status.value = status
             _mode.value = status.mode
@@ -109,7 +132,7 @@ class NetworkViewModel(
         } else {
             _status.value = null
             _modeRead.value = null
-            _modeFailure.value = failure?.let { ReadFailure.of(it) } ?: ReadFailure.Failed(null)
+            _modeFailure.value = failure ?: ReadFailure.Failed(null)
         }
     }
 
@@ -117,35 +140,43 @@ class NetworkViewModel(
     // selector that used to call `PUT /v1/system/agent-mode` from here was the
     // second door, on a surface every build shows (CSD-051 §3).
 
-    /** Acknowledge a transient error after the user sees it. */
-    fun clearError() {
-        _error.value = null
-    }
-
-    /** Fetch the real local federation identity (signer_key_id) from Edge via
-     *  GET /v1/federation/identity. On degraded mode (Edge unavailable → 503 →
-     *  thrown) the address stays null and the identity card shows "—". Safe to
-     *  retry; never throws. */
+    /**
+     * Asks this device for its own identity (`GET /v1/federation/identity`), then the AI assistant for its Federation ID.
+     * The last answers go at once (CSD/5 L3). A device that doesn't answer leaves the address null: the card draws the
+     * not-read glyph, and the failure says why. Safe to repeat; never throws.
+     */
     fun loadFederationIdentity() {
-        viewModelScope.launch {
-            try {
-                val identity = apiClient.getFederationIdentity()
-                _federationAddress.value = identity.signerKeyId
-                _identityFailure.value = null
-                PlatformLogger.i(TAG, "federation identity: signer_key_id=${identity.signerKeyId.take(12)}…")
-            } catch (e: Exception) {
-                // Edge unavailable / degraded — leave address null (card → "—")
-                // and say why, so "—" is never the whole story.
-                _federationAddress.value = null
-                _identityFailure.value = ReadFailure.of(e)
-                PlatformLogger.d(TAG, "federation identity unavailable (Edge degraded?): ${errorForLog(e)}")
+        identityJob?.cancel()
+        beginIdentityRead()
+        identityJob = viewModelScope.launch {
+            val identity = pageReadOf(TAG, "loadFederationIdentity") {
+                apiClient.getFederationIdentity().signerKeyId?.takeIf { it.isNotBlank() }
             }
+            identity.answer?.let { PlatformLogger.i(TAG, "federation identity: signer_key_id=${it.take(12)}…") }
+            _identityRead.value = identity
+            _federationAddress.value = identity.answer
+            _identityFailure.value = identity.failure ?: if (identity.answer == null) ReadFailure.Failed(null) else null
+            _aggregateRead.value = PageRead.Loading
             // persist's full identity aggregate (null on 503 — initializing)
             runCatching { apiClient.getFederationIdentityAggregate() }
-                .onSuccess { _federationId.value = it }
+                .onSuccess {
+                    _aggregateRead.value = PageRead.Ok(it)
+                    _federationId.value = it
+                }
                 .onFailure { e ->
-                    PlatformLogger.d(TAG, "federation aggregate unavailable: ${errorForLog(e)}")
+                    currentCoroutineContext().ensureActive()
+                    _aggregateRead.value = PageRead.Failed(pageFailureOf(e))
+                    PlatformLogger.d(TAG, "federation aggregate unavailable: ${e.message}")
                 }
         }
+    }
+
+    /** No key, no aggregate and no failure stands under a read that is out. The aggregate is asked after the identity. */
+    private fun beginIdentityRead() {
+        _identityRead.value = PageRead.Loading
+        _aggregateRead.value = PageRead.Idle
+        _federationAddress.value = null
+        _identityFailure.value = null
+        _federationId.value = null
     }
 }

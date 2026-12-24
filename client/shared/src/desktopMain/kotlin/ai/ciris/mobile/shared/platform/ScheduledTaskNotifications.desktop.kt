@@ -159,7 +159,7 @@ actual object ScheduledTaskNotifications {
                 notificationId = notification.taskId.hashCode()
             )
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule notification: ${errorForLog(e)}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule notification: ${e.message}")
             ScheduleResult(success = false, error = e.message)
         }
     }

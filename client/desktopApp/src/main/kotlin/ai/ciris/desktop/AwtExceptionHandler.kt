@@ -1,8 +1,5 @@
 package ai.ciris.desktop
 
-import ai.ciris.mobile.shared.platform.errorForLog
-import ai.ciris.mobile.shared.platform.framesForLog
-
 /**
  * Fallback handler for exceptions that escape Swing/AWT event-dispatch
  * callbacks. Registered via `System.setProperty("sun.awt.exception.handler", ...)`
@@ -18,8 +15,8 @@ import ai.ciris.mobile.shared.platform.framesForLog
 class AwtExceptionHandler {
     fun handle(t: Throwable) {
         System.err.println(
-            "[AwtExceptionHandler] EDT threw ${errorForLog(t)}"
+            "[AwtExceptionHandler] EDT threw ${t::class.qualifiedName}: ${t.message}"
         )
-        System.err.println(framesForLog(t))
+        t.printStackTrace(System.err)
     }
 }

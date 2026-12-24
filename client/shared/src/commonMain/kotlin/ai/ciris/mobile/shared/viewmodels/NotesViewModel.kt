@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.drive.Note
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -110,7 +109,7 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
                 // nothing readable arrived: the read failed.
                 if (e.reasonId != null) NotesState.Refused(e) else NotesState.Failed(e.detail)
             } catch (e: Exception) {
-                PlatformLogger.w("NotesVM", "readNotes failed: ${errorForLog(e)}")
+                PlatformLogger.w("NotesVM", "readNotes failed: ${e.message}")
                 NotesState.Failed(e.message)
             }
         }
@@ -145,7 +144,7 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
                     _writeResult.value = NoteWrite.Refused(e)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w("NotesVM", "writeNote got no answer: ${errorForLog(e)}")
+                PlatformLogger.w("NotesVM", "writeNote got no answer: ${e.message}")
                 _writeResult.value = NoteWrite.NotKnown
                 refresh()
             } finally {

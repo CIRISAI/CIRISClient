@@ -238,7 +238,11 @@ original, then each replacement, withdrawal or recantation, with who signed it
 and when (`GET …/history`; on a node without the route, the row's own record,
 marked incomplete, never a one-row history). On 0.6 (edition 2) the route is
 retired, so the item is not drawn at all. Replace puts the text back in the
-composer (`chat_editing_banner`) and Send writes a supersede; Withdraw and
+composer (`chat_editing_banner`) and Send writes a supersede. One that was refused, or
+got no answer, while the person was in another chat, or was writing something else in
+this one, is no message and so no "Not sent" row: its words wait, and go back into this
+chat's box, with the message they change and what became of them, when the chat is next
+opened or refreshed with that box empty. Withdraw and
 Recant take one step, with no question first: the screen sends the act and then
 says, in a note the person dismisses (`txt_chat_revise_note`,
 `btn_chat_revise_note_dismiss`), what it did (the transcript's `withdraw_effect`,
@@ -321,7 +325,8 @@ are what the gate reads, and §5 has its lines):
 4. **Send and Refresh draw their reasons** (`txt_chat_send_reason`,
    `txt_chat_refresh_reason`). Send is on only in an open room whose read was answered, with
    something to send. Its reason says which of these it is: the room is being read
-   (`mobile.chat_refresh_reason_loading`); its read was refused, by that refusal's own sentence, or the
+   (`mobile.state_loading` on the first read of a visit, and `mobile.chat_refresh_reason_loading`, which says
+   "again", on a later one; Refresh says the same); its read was refused, by that refusal's own sentence, or the
    room isn't open (`mobile.chat_send_reason_room_not_open`); there is nothing to send
    (`mobile.chat_send_reason_empty`); the message is too long. A held message's Try again is off in the first
    two cases, and says the same. The edit's Send reason
@@ -660,7 +665,8 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
+  # 0.6: a public room has no call, and its header has no Call (`chatCallOffered`, CSD-134 §3). Which rooms are public
+  # is on the room's own row, not in this card's `room` read, so the model does not hold it.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
   - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
@@ -669,6 +675,7 @@ acts:
   # offered once, while the room has not been asked (as CSD-093's `probe`). A run does not press it: the journeys'
   # overlays list it under `auto:`.
   - {id: load, present: "room = idle", effect: [{ask: room}]}
+  # On the first read of a visit the reason reads `mobile.state_loading` (§2.3, point 4).
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
   # Try again, in the line that says the request did not leave or may not have, or that the room's read failed (CIRISClient#646).
   - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused or room.phase != open))", effect: [{ask: room}]}
@@ -1285,7 +1292,7 @@ and `UserChat` appears, both without an edit.
 
 **Pinned without a node** (`ChatVisitTest`, `ChatScreenDrawnTest`): a chat opened again is a new
 visit; which reads drop the rows and which keep them; an act that ends after the person went to another
-chat, or back, says nothing there and loses no words; Send and a held message's Try again say why they are off; a refused
+chat, or back, says nothing there and loses no words, those of a Replace included; Send and a held message's Try again say why they are off; a refused
 invitation is not waited for; a file, a reply and a reaction in the conversation.
 
 **Not tested here.** Delivery to the other member (two nodes); the MLS handshake

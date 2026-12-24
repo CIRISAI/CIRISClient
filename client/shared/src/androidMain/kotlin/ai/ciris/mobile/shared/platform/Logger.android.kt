@@ -10,39 +10,42 @@ import android.util.Log
 actual object PlatformLogger {
     actual fun d(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.DEBUG.priority) {
-            val line = lineForLog(message)
-            Log.d(tag, line)
-            DebugLogBuffer.add("DEBUG", tag, line)
-            KMPFileLogger.log("DEBUG", tag, line)
+            Log.d(tag, message)
+            DebugLogBuffer.add("DEBUG", tag, message)
+            KMPFileLogger.log("DEBUG", tag, message)
         }
     }
 
     actual fun i(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.INFO.priority) {
-            val line = lineForLog(message)
-            Log.i(tag, line)
-            DebugLogBuffer.add("INFO", tag, line)
-            KMPFileLogger.log("INFO", tag, line)
+            Log.i(tag, message)
+            DebugLogBuffer.add("INFO", tag, message)
+            KMPFileLogger.log("INFO", tag, message)
         }
     }
 
     actual fun w(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.WARN.priority) {
-            val line = lineForLog(message)
-            Log.w(tag, line)
-            DebugLogBuffer.add("WARN", tag, line)
-            KMPFileLogger.log("WARN", tag, line)
+            Log.w(tag, message)
+            DebugLogBuffer.add("WARN", tag, message)
+            KMPFileLogger.log("WARN", tag, message)
         }
     }
 
     actual fun e(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.ERROR.priority) {
-            val line = lineForLog(message)
-            Log.e(tag, line)
-            DebugLogBuffer.add("ERROR", tag, line)
-            KMPFileLogger.log("ERROR", tag, line)
+            Log.e(tag, message)
+            DebugLogBuffer.add("ERROR", tag, message)
+            KMPFileLogger.log("ERROR", tag, message)
         }
     }
 
-    actual fun e(tag: String, message: String, throwable: Throwable) = e(tag, "$message\n${framesForLog(throwable).take(500)}")
+    actual fun e(tag: String, message: String, throwable: Throwable) {
+        if (LogConfig.minLevel.priority <= LogLevel.ERROR.priority) {
+            Log.e(tag, message, throwable)
+            val stackTrace = throwable.stackTraceToString().take(500)
+            DebugLogBuffer.add("ERROR", tag, "$message\n$stackTrace")
+            KMPFileLogger.log("ERROR", tag, "$message\n$stackTrace")
+        }
+    }
 }

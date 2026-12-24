@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -118,7 +117,7 @@ fun TrustPage(
         try {
             fabricVersions = apiClient.getFabricVersions()
         } catch (e: Exception) {
-            PlatformLogger.d("TrustPage", "Fabric versions unavailable: ${errorForLog(e)}")
+            PlatformLogger.d("TrustPage", "Fabric versions unavailable: ${e.message}")
         }
     }
 
@@ -154,7 +153,7 @@ fun TrustPage(
                             onClick = onNavigateBack,
                             modifier = Modifier.testableClickable("btn_trust_back") { onNavigateBack() }
                         ) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = "Back")
+                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
                         }
                     } else {
                         // Reserve the global signet/back overlay's footprint so the
@@ -183,13 +182,11 @@ fun TrustPage(
                     LoadingCard()
                 }
                 verifyStatus?.loaded != true -> {
-                    ErrorCard(
-                        error = verifyStatus?.error ?: "Unknown error",
-                        onRetry = { ask(false) }
-                    )
+                    ErrorCard(onRetry = { ask(false) })
                 }
                 else -> {
                     val status = verifyStatus!!
+                    val noLog = localizedString("mobile.trust_not_reported")
 
                     TrustAnswer(
                         status = status,
@@ -197,7 +194,7 @@ fun TrustPage(
                         deviceAttestationResult = deviceAttestationResult,
                         deviceAttestationLoading = deviceAttestationLoading,
                         onCopyDiagnostics = {
-                            clipboardManager.setText(AnnotatedString(status.diagnosticInfo ?: "No diagnostics"))
+                            clipboardManager.setText(AnnotatedString(status.sentLog() ?: noLog))
                         }
                     )
 
@@ -240,14 +237,20 @@ internal fun ColumnScope.TrustAnswer(
             title = localizedString("nav.group.agent"),
             check = SoftwareCheck.ofAssistant(status),
         )
-        // WE declare the level from the answer's checks; its own max_level is shown in Level Debug only. The host's
-        // live device check is threaded in, so level 2 and its card say one thing.
-        val ladder = TrustLadder.of(status, deviceAttestationResult, deviceAttestationLoading)
-        TrustSummaryCard(status, ladder)
-        TierCardsSection(status, ladder, deviceAttestationResult, deviceAttestationLoading, onCopyDiagnostics)
+        // A level is read from the AI assistant's own answer. One before 3.1 gives none, and this device's makes none.
+        if (!status.deviceAnswer) {
+            // WE declare the level from the answer's checks; its own max_level is shown in Level Debug only. The host's
+            // live device check is threaded in, so level 2 and its card say one thing.
+            val ladder = TrustLadder.of(status, deviceAttestationResult, deviceAttestationLoading)
+            TrustSummaryCard(status, ladder)
+            TierCardsSection(status, ladder, deviceAttestationResult, deviceAttestationLoading, onCopyDiagnostics)
+        }
     }
     VersionBadges(status, isNode)
 }
+
+/** The log the answer carries, or null. An AI assistant that has none can send the word "null". */
+private fun VerifyStatusResponse.sentLog(): String? = diagnosticInfo?.takeIf { it.isNotEmpty() && it != "null" }
 
 /** The colour a verdict is drawn in. Only a failure is red, and only a pass is green. */
 private fun CheckVerdict.color(): Color = when (this) {
@@ -266,9 +269,9 @@ private fun CheckVerdict.mark(): String = when (this) {
 /** The word for a verdict that has no value of its own to draw. */
 @Composable
 private fun CheckVerdict.word(): String = when (this) {
-    CheckVerdict.PASSED -> "Verified"
-    CheckVerdict.FAILED -> "Failed"
-    CheckVerdict.UNSETTLED, CheckVerdict.NOT_THERE -> "Pending"
+    CheckVerdict.PASSED -> localizedString("mobile.trust_host_verified")
+    CheckVerdict.FAILED -> localizedString("status.failed")
+    CheckVerdict.UNSETTLED, CheckVerdict.NOT_THERE -> localizedString("status.pending")
     CheckVerdict.NOT_REPORTED -> localizedString("mobile.trust_not_reported")
     CheckVerdict.NOT_AVAILABLE -> localizedString("mobile.trust_not_available")
 }
@@ -372,7 +375,8 @@ private fun VersionBadges(status: VerifyStatusResponse, isNode: Boolean) {
 
 /** `version` is the device's own release, so it is never drawn as CIRISVerify's: with no `verify_version`, no badge. */
 internal fun trustVersionBadges(status: VerifyStatusResponse, isNode: Boolean): List<Pair<String, String>> = listOfNotNull(
-    status.agentVersion?.takeIf { !isNode }?.let { "mobile.trust_agent_ver" to it },
+    // In this device's own answer the member is this device's release, not an AI assistant's.
+    status.agentVersion?.takeIf { !isNode && !status.deviceAnswer }?.let { "mobile.trust_agent_ver" to it },
     status.verifyVersion?.let { "mobile.trust_verify_ver" to it },
 )
 
@@ -434,17 +438,15 @@ private fun LevelDebugExpansion(status: VerifyStatusResponse, ladder: TrustLadde
 
                     Divider(color = textColor.copy(alpha = 0.2f), modifier = Modifier.padding(bottom = 4.dp))
 
+                    // The answer's members, by their own names and as they were sent: a reading of the wire, no words of ours.
                     val hosts = VerifySources.of(status)
-                    val l3 = if (hosts.checked != null) {
-                        "${hosts.verified}/${hosts.checked} hosts verified, ${hosts.unreachable} unreachable" +
-                            if (hosts.disagree) ", DISAGREE" else ""
-                    } else "${hosts.verified}/3"
                     val details = listOf(
-                        "binary=${status.binarySelfCheck}, func=${status.functionSelfCheck}",
-                        "env=${status.envOk}, device=${status.playIntegrityOk}, hw=${status.hardwareBacked}, type=${status.hardwareType?.take(10)}",
-                        l3,
-                        "module=${status.moduleIntegrityOk}, file=${status.fileIntegrityOk}",
-                        "audit=${status.auditOk}, key=${status.registryKeyStatus?.take(10)}",
+                        "binary_self_check=${status.binarySelfCheck}, function_self_check=${status.functionSelfCheck}",
+                        "env_ok=${status.envOk}, play_integrity_ok=${status.playIntegrityOk}, hardware_backed=${status.hardwareBacked}, hardware_type=${status.hardwareType}",
+                        if (hosts.checked != null) status.sources.joinToString { "${trustHostName(it.endpoint)}: reachable=${it.reachable}, verified=${it.verified}" }
+                        else "sources_agreeing=${status.sourcesAgreeing}",
+                        "module_integrity_ok=${status.moduleIntegrityOk}, file_integrity_ok=${status.fileIntegrityOk}",
+                        "audit_ok=${status.auditOk}, registry_key_status=${status.registryKeyStatus}",
                     )
                     ladder.tiers.forEachIndexed { i, verdict -> LevelDebugRow("L${i + 1}", verdict, details[i]) }
 
@@ -533,55 +535,59 @@ private fun TierCardsSection(
             status.keyStorageMode?.contains("TPM", ignoreCase = true) == true
         )
         // Yellow for a software-held key, and for a failed function check the self-check outranks.
-        Tier(1, "Binary Loaded", buildL1ChecksInfo(status, ladder), partial = !hasHardwareStorage || ladder.functions == CheckVerdict.FAILED) {
+        Tier(1, localizedString("mobile.trust_tier_l1_title"), buildL1ChecksInfo(ladder), partial = !hasHardwareStorage || ladder.functions == CheckVerdict.FAILED) {
             L1Content(status, ladder)
         }
         val softwareKey = !status.hardwareBacked || status.hardwareType?.contains("Software", ignoreCase = true) == true
-        Tier(2, "Environment", buildL2ChecksInfo(status, ladder), partial = softwareKey) {
+        Tier(2, localizedString("mobile.trust_tier_l2_title"), buildL2ChecksInfo(status, ladder), partial = softwareKey) {
             L2Content(status, ladder, deviceAttestationResult, deviceAttestationLoading)
         }
-        Tier(3, "Registry Network", buildL3ChecksInfo(status, ladder)) { L3Content(status, ladder) }
+        Tier(3, localizedString("mobile.trust_tier_l3_title"), buildL3ChecksInfo(status, ladder)) { L3Content(status, ladder) }
         Tier(
             4,
             localizedString("mobile.trust_tier_l4_title"),
             if (ladder.code == CheckVerdict.UNSETTLED) localizedString("mobile.trust_check_incomplete") else buildL4ChecksInfo(status),
         ) { L4Content(status, ladder) }
-        Tier(5, "Registry & Audit", "Key: ${ladder.registryKey.mark()} Audit: ${ladder.audit.mark()}") {
+        val l5Info = localizedString("mobile.trust_line_l5", mapOf("key" to ladder.registryKey.mark(), "audit" to ladder.audit.mark()))
+        Tier(5, localizedString("mobile.trust_tier_l5_title"), l5Info) {
             L5Content(status, ladder, onCopyDiagnostics)
         }
 
         // Verify Log (expandable)
         DiagnosticsLogCard(
-            diagnostics = status.diagnosticInfo,
+            diagnostics = status.sentLog(),
             onCopy = onCopyDiagnostics
         )
     }
 }
 
-private fun buildL1ChecksInfo(status: VerifyStatusResponse, ladder: TrustLadder): String {
-    val binLabel = if (status.targetTriple?.contains("apple-ios") == true) "__TEXT" else "Binary"
-    return "$binLabel: ${ladder.binary.mark()} Func: ${ladder.functions.mark()}"
-}
+@Composable
+private fun buildL1ChecksInfo(ladder: TrustLadder): String =
+    localizedString("mobile.trust_line_l1", mapOf("program" to ladder.binary.mark(), "functions" to ladder.functions.mark()))
 
+@Composable
 private fun buildL2ChecksInfo(status: VerifyStatusResponse, ladder: TrustLadder): String {
-    val isIos = status.platformOs?.lowercase() in listOf("ios", "ipados") ||
-        status.hardwareType?.contains("Ios", ignoreCase = true) == true
-    val isAndroid = status.platformOs?.lowercase() == "android" ||
-        status.hardwareType?.contains("Android", ignoreCase = true) == true
     val hwOk = status.hardwareBacked && status.hardwareType?.contains("Software", ignoreCase = true) != true
-    val attestLabel = when {
-        isIos -> "Attest"
-        isAndroid -> "Play"
-        else -> "Device"
-    }
-    return "Env: ${ladder.environment.mark()} HW: ${if (hwOk) "✓" else "○"} $attestLabel: ${ladder.device.mark()}"
+    return localizedString(
+        "mobile.trust_line_l2",
+        mapOf("environment" to ladder.environment.mark(), "hardware" to if (hwOk) "✓" else "○", "device" to ladder.device.mark()),
+    )
 }
 
+@Composable
 private fun buildL3ChecksInfo(status: VerifyStatusResponse, ladder: TrustLadder): String {
     val hosts = VerifySources.of(status)
-    val of = if (hosts.checked != null) "${hosts.checked} hosts" else "3 sources"
-    return "${hosts.verified}/$of -${ladder.hosts.mark()}"
+    val said = if (hosts.checked != null) trustHostsLine(hosts) else trustSourcesLine(hosts.verified)
+    return "$said ${ladder.hosts.mark()}"
 }
+
+/** An older answer without a host list: how many of the three sources agree. */
+@Composable
+private fun trustSourcesLine(agreeing: Int): String =
+    localizedString("mobile.trust_sources_agree", mapOf("count" to agreeing.toString(), "total" to "3"))
+
+/** A trust-root host by its name alone. */
+private fun trustHostName(endpoint: String): String = endpoint.substringAfter("://").substringBefore('/')
 
 /** A check with no value of its own: its verdict is the value. */
 @Composable
@@ -668,10 +674,13 @@ private fun LoadingCard() {
     }
 }
 
+/** Nothing was read, so nothing is said about the attestation (CSD-052, CIRISClient#695). Why goes to the log. */
 @Composable
-private fun ErrorCard(error: String, onRetry: () -> Unit) {
+private fun ErrorCard(onRetry: () -> Unit) {
+    val title = localizedString("mobile.state_read_failed")
+    val body = localizedString("mobile.state_read_failed_body")
     Card(
-        modifier = Modifier.fillMaxWidth().testable("state_trust_ladder__error"),
+        modifier = Modifier.fillMaxWidth().testable("state_trust_ladder__error", "$title\n$body"),
         colors = CardDefaults.cardColors(containerColor = SemanticColors.Default.surfaceError)
     ) {
         Column(
@@ -679,12 +688,12 @@ private fun ErrorCard(error: String, onRetry: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = localizedString("mobile.trust_failed"),
+                text = title,
                 fontWeight = FontWeight.Bold,
                 color = SemanticColors.Default.error
             )
             Text(
-                text = error,
+                text = body,
                 fontSize = 14.sp,
                 color = SemanticColors.Default.onError
             )
@@ -782,6 +791,14 @@ private fun ExpandableTierCard(
     }
 }
 
+/** "812 of 900 files match", and how many differ when some do. */
+@Composable
+private fun filesLine(passed: Int, total: Int, failed: Int): String = localizedString(
+    if (failed > 0) "mobile.trust_files_line_failed" else "mobile.trust_files_line",
+    mapOf("passed" to passed.toString(), "total" to total.toString(), "failed" to failed.toString()),
+)
+
+@Composable
 private fun buildL4ChecksInfo(status: VerifyStatusResponse): String {
     // v0.9.7+: Use unified module_integrity summary when available
     val summary = status.moduleIntegritySummary
@@ -793,11 +810,7 @@ private fun buildL4ChecksInfo(status: VerifyStatusResponse): String {
         val mobileExcluded = status.mobileExcludedCount ?: 0
         val expected = totalManifest - mobileExcluded
 
-        return if (failed > 0) {
-            "$verified/$expected -$failed failed"
-        } else {
-            "$verified/$expected files"
-        }
+        return filesLine(verified, expected, failed)
     }
 
     // Legacy fallback
@@ -821,23 +834,14 @@ private fun buildL4ChecksInfo(status: VerifyStatusResponse): String {
     val totalVerified = filesystemVerified + chaquopyCovered
     val failed = status.filesFailed ?: 0
 
-    return if (failed > 0) {
-        "$totalVerified/$totalExpected -$failed failed"
-    } else {
-        "$totalVerified/$totalExpected files"
-    }
+    return filesLine(totalVerified, totalExpected, failed)
 }
 
 // L1 Content: Binary & Self-Verification
 @Composable
 private fun L1Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     // Explanation dropdown
-    ExplanationDropdown(
-        title = "What is Binary Verification?",
-        whatItDoes = "Checks that the CIRISVerify security library loaded correctly. Computes a hash of the native binary and validates that critical security functions exist.",
-        whyItMatters = "Helps detect tampering with the security library itself. If the verification code is modified, other checks may not be reliable.",
-        howItWorks = "The library computes a SHA-256 hash of its own binary at runtime and compares it against the expected hash from the CIRIS Registry. Also checks that exported functions like signing haven't been replaced."
-    )
+    ExplanationDropdown(level = 1)
 
     Spacer(modifier = Modifier.height(8.dp))
 
@@ -852,42 +856,36 @@ private fun L1Content(status: VerifyStatusResponse, ladder: TrustLadder) {
         else -> "[k]"  // Unknown/software
     }
     val keyIconVector = if (isSoftwareOnly) CIRISIcons.warning else null
-    val storageMode = status.keyStorageMode ?: (if (status.hardwareBacked) "Hardware-backed" else "Software")
-    val displayValue = if (isSoftwareOnly) {
-        "$storageMode (Software-Only)"
-    } else {
-        storageMode
-    }
     DetailRow(
         icon = keyIconText,
         iconVector = keyIconVector,
-        label = "Identity Key (Ed25519)",
-        value = displayValue,
+        label = localizedString("mobile.trust_row_key"),
+        value = localizedString(if (isSoftwareOnly) "mobile.trust_key_software" else "mobile.trust_key_hardware"),
         ok = !isSoftwareOnly,
         pending = isSoftwareOnly  // Yellow/warning for software-only
     )
-    if (hasHardwareStorage) {
-        DetailSubtext("✓ Ed25519 key wrapped by hardware-stored AES key")
-    } else if (isSoftwareOnly) {
-        DetailSubtext("[!] No hardware security module - keys protected by OS only")
-    }
+    if (isSoftwareOnly) DetailSubtext(localizedString("mobile.trust_key_software_note"))
     status.ed25519Fingerprint?.let {
-        DetailSubtext("Fingerprint: ${it.take(20)}...")
+        DetailSubtext(localizedString("mobile.trust_fingerprint", "fp", it.take(20)))
     }
 
     // Target
     val target = status.targetTriple ?: "${status.platformArch ?: "?"}-${status.platformOs?.lowercase() ?: "?"}"
-    DetailRow(icon = "[P]", label = "Registry Target", value = target, ok = true)
+    DetailRow(icon = "[P]", label = localizedString("mobile.trust_row_build"), value = target, ok = true)
 
     // Binary self-check (iOS: __TEXT segment hash; other platforms: full binary hash)
-    val isIosPlatform = status.targetTriple?.contains("apple-ios") == true
-    DetailRow(if (isIosPlatform) "__TEXT Segment" else "Binary Hash", ladder.binary)
-    status.binaryHash?.let { DetailSubtext("Hash: ${it.take(20)}...") }
+    DetailRow(localizedString("mobile.trust_row_program"), ladder.binary)
+    status.binaryHash?.let { DetailSubtext(localizedString("mobile.trust_hash", "hash", it.take(20))) }
 
     // Function Integrity (exported symbol verification)
-    DetailRow("Function Integrity", ladder.functions)
+    DetailRow(localizedString("mobile.trust_row_functions"), ladder.functions)
     if (status.functionsChecked != null && status.functionsChecked > 0) {
-        DetailSubtext("${status.functionsPassed ?: 0}/${status.functionsChecked} functions passed")
+        DetailSubtext(
+            localizedString(
+                "mobile.trust_functions_count",
+                mapOf("passed" to (status.functionsPassed ?: 0).toString(), "total" to status.functionsChecked.toString()),
+            )
+        )
     }
     // Show failed functions if available
     val failedFuncs = status.functionsFailedList ?: emptyList()
@@ -909,7 +907,7 @@ private fun L1Content(status: VerifyStatusResponse, ladder: TrustLadder) {
         }
         if (failedFuncs.size > 5) {
             Text(
-                text = "  ... and ${failedFuncs.size - 5} more",
+                text = "  " + localizedString("approval_and_more", "count", (failedFuncs.size - 5).toString()),
                 fontSize = 9.sp,
                 color = Color(0xFFEF4444),
                 modifier = Modifier.padding(start = 12.dp)
@@ -926,47 +924,23 @@ private fun L2Content(
     deviceResult: DeviceAttestationResult?,
     loading: Boolean
 ) {
-    val isIos = status.platformOs?.lowercase() in listOf("ios", "ipados")
     // Check for TPM platform (Linux/Windows desktop)
     val isTpm = status.hardwareType?.contains("TPM", ignoreCase = true) == true ||
         status.attestationProofHardwareType?.contains("TPM", ignoreCase = true) == true
 
-    // Explanation dropdown - platform-specific content
-    val (whatItDoes, whyItMatters, howItWorks) = when {
-        isTpm -> Triple(
-            "Verifies TPM 2.0 hardware security module presence and generates PCR quotes for platform state attestation.",
-            "TPM provides hardware-rooted trust. PCR quotes cryptographically prove the system boot state hasn't been tampered with.",
-            "The TPM generates signed quotes of Platform Configuration Registers (PCRs) using its Attestation Key. The Endorsement Key certificate chains to the manufacturer."
-        )
-        isIos -> Triple(
-            "Checks for iOS Secure Enclave and uses Apple App Attest to assess device and app integrity.",
-            "Secure Enclave makes key extraction harder. App Attest helps detect modified apps, jailbroken devices, or unofficial installs.",
-            "App Attest uses the Secure Enclave to generate attestations verified by Apple. Signing keys are stored in hardware-backed storage."
-        )
-        else -> Triple(
-            "Checks for Android StrongBox/TEE and uses Google Play Integrity to assess device and app integrity.",
-            "Hardware security modules make key extraction harder. Play Integrity helps detect modified apps, rooted devices, or unofficial installs.",
-            "Play Integrity contacts Google's servers to check device integrity and app authenticity. Signing keys are stored in hardware-backed storage when available."
-        )
-    }
-    ExplanationDropdown(
-        title = "What is Environment Verification?",
-        whatItDoes = whatItDoes,
-        whyItMatters = whyItMatters,
-        howItWorks = howItWorks
-    )
+    ExplanationDropdown(level = 2)
 
     Spacer(modifier = Modifier.height(8.dp))
 
     // Platform
     DetailRow(
         icon = if (isTpm) "[PC]" else "[M]",
-        label = "Platform",
+        label = localizedString("mobile.settings_platform"),
         value = "${status.platformOs ?: "?"} -${status.platformArch ?: "?"}",
         ok = true
     )
 
-    DetailRow("Environment", ladder.environment)
+    DetailRow(localizedString("memory_scope_environment"), ladder.environment)
 
     // Hardware Security Module - TPM, Secure Enclave, or Android Keystore
     val isIosPlatform = status.platformOs?.lowercase() in listOf("ios", "ipados") ||
@@ -984,18 +958,11 @@ private fun L2Content(
     val keystoreLabel = when {
         isTpm -> "TPM 2.0"
         isAppleSE -> "Secure Enclave"
-        else -> "Hardware Keystore"
-    }
-    val keystoreValue = when {
-        isTpm && status.hardwareBacked -> status.hardwareType?.replace("_", " ") ?: "TPM Hardware"
-        hasHwEncryption -> status.keyStorageMode ?: "Hardware-backed"
-        isAppleSE && status.hardwareBacked -> "Apple SE (ECIES)"
-        status.hardwareBacked -> "Hardware-backed (${status.keyStorageMode ?: "unknown"})"
-        else -> "Software fallback"
+        else -> localizedString("mobile.trust_row_keystore")
     }
     DetailRow(
         label = keystoreLabel,
-        value = keystoreValue,
+        value = localizedString(if (status.hardwareBacked) "mobile.trust_key_hardware" else "mobile.trust_key_software"),
         ok = status.hardwareBacked && (hasHwEncryption || isTpm || isAppleSE),
         pending = status.hardwareBacked && !hasHwEncryption && !isTpm && !isAppleSE
     )
@@ -1005,42 +972,40 @@ private fun L2Content(
         // TPM attestation - PCR quote generated, but NOT verified against manufacturer revocations
         // Full remote attestation would require checking EK cert against TPM manufacturer CRLs
         DetailRow(
-            label = "TPM Attestation",
-            value = if (status.hardwareBacked) "PCR Quote Available" else "Not available",
+            label = localizedString("mobile.trust_row_tpm"),
+            value = localizedString(if (status.hardwareBacked) "mobile.trust_tpm_unconfirmed" else "mobile.trust_not_available"),
             ok = status.hardwareBacked,
             pending = status.hardwareBacked  // Yellow: quote exists but not remotely verified
         )
-        if (status.hardwareBacked) {
-            DetailSubtext("-AK-signed PCR quote generated")
-            DetailSubtext("-EK certificate retrieved")
-            DetailSubtext("-Remote verification: not implemented")
-        }
     } else if (TrustPlatform.of(status) == TrustPlatform.DESKTOP) {
         // No platform check exists for a desktop, so there is nothing to have failed.
-        DetailRow("Device", ladder.device)
+        DetailRow(localizedString("mobile.trust_row_device"), ladder.device)
     } else {
         // Mobile attestation: App Attest (iOS) / Play Integrity (Android)
         val attestLabel = if (isIosPlatform) "App Attest" else "Play Integrity"
         if (loading) {
-            DetailRow(label = attestLabel, value = "Checking...", ok = false, pending = true)
+            DetailRow(label = attestLabel, value = localizedString("mobile.trust_checking"), ok = false, pending = true)
         } else {
             when (deviceResult) {
                 is DeviceAttestationResult.Success -> {
                     DetailRow(
                         label = attestLabel,
-                        value = if (deviceResult.verified) deviceResult.verdict else "Failed",
+                        value = localizedString(if (deviceResult.verified) "mobile.trust_host_verified" else "status.failed"),
                         ok = deviceResult.verified
                     )
-                    if (deviceResult.meetsStrongIntegrity) DetailSubtext("-Strong integrity")
-                    if (deviceResult.meetsDeviceIntegrity) DetailSubtext("-Device integrity")
-                    if (deviceResult.meetsBasicIntegrity) DetailSubtext("-Basic integrity")
+                    // Google's own names for what it confirms, as it names them.
+                    val met = listOfNotNull(
+                        "MEETS_STRONG_INTEGRITY".takeIf { deviceResult.meetsStrongIntegrity },
+                        "MEETS_DEVICE_INTEGRITY".takeIf { deviceResult.meetsDeviceIntegrity },
+                        "MEETS_BASIC_INTEGRITY".takeIf { deviceResult.meetsBasicIntegrity },
+                    )
+                    if (met.isNotEmpty()) DetailSubtext(localizedString("mobile.trust_passed", "count", met.joinToString()))
                 }
                 is DeviceAttestationResult.Error -> {
-                    DetailRow(label = attestLabel, value = "Error", ok = false)
-                    DetailSubtext(deviceResult.message.take(80))
+                    DetailRow(label = attestLabel, value = localizedString("mobile.state_error"), ok = false)
                 }
                 is DeviceAttestationResult.NotSupported -> {
-                    DetailRow(label = attestLabel, value = "Not supported", ok = false, pending = true)
+                    DetailRow(label = attestLabel, value = localizedString("mobile.trust_not_available"), ok = false, pending = true)
                 }
                 null -> {
                     DetailRow(attestLabel, ladder.device)
@@ -1054,22 +1019,17 @@ private fun L2Content(
 @Composable
 private fun L3Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     // Explanation dropdown
-    ExplanationDropdown(
-        title = "What is Registry Cross-Validation?",
-        whatItDoes = "Contacts the CIRIS Registry through 3 independent channels (DNS US, DNS EU, and direct HTTPS) to check that your Steward Key and file hashes are registered.",
-        whyItMatters = "Multiple sources reduce single points of failure. If one channel is compromised or unavailable, discrepancies may be detected. At least 2 of 3 sources must agree.",
-        howItWorks = "Your Ed25519 public key fingerprint is queried via DNS TXT records in US and EU regions, plus a direct HTTPS API call. Matching responses indicate consistent registry data."
-    )
+    ExplanationDropdown(level = 3)
 
     Spacer(modifier = Modifier.height(8.dp))
 
     val hosts = VerifySources.of(status)
     if (hosts.checked != null) {
         // Verify 21+: one row per trust-root host, as verify reports it.
-        DetailRow(label = "Cross-Validation", value = trustHostsLine(hosts), ok = hosts.rootAgreed)
+        DetailRow(label = localizedString("mobile.trust_row_hosts"), value = trustHostsLine(hosts), ok = hosts.rootAgreed)
         status.sources.forEach { host ->
             DetailRow(
-                label = host.endpoint.substringAfter("://").substringBefore('/'),
+                label = trustHostName(host.endpoint),
                 value = localizedString(
                     when {
                         host.verified -> "mobile.trust_host_verified"
@@ -1087,50 +1047,25 @@ private fun L3Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     }
 
     if (status.sourcesAgreeing == null || status.attestationNotRunYet) {
-        DetailRow("Cross-Validation", ladder.hosts)
+        DetailRow(localizedString("mobile.trust_row_hosts"), ladder.hosts)
         return
     }
 
     // Registry uses 3 sources: DNS US, DNS EU, HTTPS
-    val sources = 3
     val agreement = status.sourcesAgreeing ?: 0
     val isPartial = agreement == 2  // 2/3 is partial but passing
 
     DetailRow(
-        label = "Cross-Validation",
-        value = "$agreement/$sources sources agree",
+        label = localizedString("mobile.trust_row_hosts"),
+        value = trustSourcesLine(agreement),
         ok = agreement >= 2,  // 2/3 is passing threshold
         pending = isPartial
     )
 
     // Show individual source status
-    DetailRow(
-        label = "DNS (US)",
-        value = if (status.dnsUsOk == true) "✓ Reachable" else "✗ Timeout",
-        ok = status.dnsUsOk == true
-    )
-    DetailRow(
-        label = "DNS (EU)",
-        value = if (status.dnsEuOk == true) "✓ Reachable" else "✗ Timeout",
-        ok = status.dnsEuOk == true
-    )
-    DetailRow(
-        label = "HTTPS",
-        value = if (status.httpsUsOk == true) "✓ Reachable" else "✗ Failed",
-        ok = status.httpsUsOk == true
-    )
-
-    DetailRow(
-        label = "Registry Status",
-        value = when {
-            agreement >= 3 -> "All sources agree"
-            agreement >= 2 -> "Majority agree ($agreement/3)"
-            agreement >= 1 -> "Insufficient ($agreement/3)"
-            else -> "Validation pending"
-        },
-        ok = agreement >= 2,  // 2/3 is passing threshold
-        pending = isPartial
-    )
+    listOf("DNS (US)" to status.dnsUsOk, "DNS (EU)" to status.dnsEuOk, "HTTPS" to status.httpsUsOk).forEach { (source, ok) ->
+        DetailRow(source, when (ok) { true -> CheckVerdict.PASSED; false -> CheckVerdict.FAILED; null -> CheckVerdict.NOT_REPORTED })
+    }
 }
 
 // L4 Content: Code Integrity
@@ -1154,12 +1089,7 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     }
 
     // Explanation dropdown (legacy mode)
-    ExplanationDropdown(
-        title = "What is Code Integrity?",
-        whatItDoes = "Compares file hashes against the official CIRIS Registry manifest. Checks Python code, configuration files, and dependencies.",
-        whyItMatters = "Helps detect if files have been modified, added, or removed since the official release. Can reveal code injection, backdoors, or unauthorized modifications.",
-        howItWorks = "Files are verified through up to 3 sources: (1) Disk - files extracted to filesystem, (2) Agent Cache - Python files loaded by Chaquopy at startup but kept in memory, not on disk, (3) Registry manifest. A file passes if ANY local source matches the registry."
-    )
+    ExplanationDropdown(level = 4)
 
     Spacer(modifier = Modifier.height(8.dp))
 
@@ -1225,21 +1155,17 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
 
     // === DISPLAY ===
     // Summary header
-    DetailRow("Code Integrity", ladder.code)
+    DetailRow(localizedString("mobile.trust_tier_l4_title"), ladder.code)
 
     // Nothing was compared, so there is nothing to count.
     if (manifestTotal == 0) return
 
     // Main count: Verified / Expected
-    DetailSubtext("$totalVerified / $totalExpected verified")
+    DetailSubtext(filesLine(totalVerified, totalExpected, failedCount))
 
-    // Diagnostic breakdown
+    // Diagnostic breakdown; the lists below carry a count each.
     Spacer(modifier = Modifier.height(4.dp))
-    DetailSubtext("  Manifest: $manifestTotal | Excluded: $mobileExcludedCount | Expected: $totalExpected")
-    DetailSubtext("  Filesystem: $filesystemVerifiedCount | Chaquopy (manifest): $chaquopyCoveredFromManifest")
-    DetailSubtext("  Missing Python in manifest: ${pythonFilesInManifest.size}")
-    val nonPythonMissing = missingInManifest.filter { !it.endsWith(".py") && !it.endsWith(".pyi") }
-    DetailSubtext("  Missing non-Python: ${nonPythonMissing.size}")
+    DetailSubtext(filesCounts(manifestTotal, mobileExcludedCount, totalExpected))
 
     // Breakdown
     Spacer(modifier = Modifier.height(8.dp))
@@ -1255,7 +1181,8 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     // 1. Filesystem Verified (non-Python files on disk)
     if (filesystemVerifiedCount > 0) {
         CollapsibleFileSection(
-            title = "Filesystem Verified",
+            id = "match_disk",
+            title = localizedString("mobile.trust_files_match_disk"),
             count = filesystemVerifiedCount,
             files = filesystemVerified.take(50),
             expanded = filesystemExpanded,
@@ -1268,7 +1195,8 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     // 2. Chaquopy Hash Verified (Python files from manifest)
     if (chaquopyCoveredFromManifest > 0) {
         CollapsibleFileSection(
-            title = "Chaquopy Hash Verified",
+            id = "match_memory",
+            title = localizedString("mobile.trust_files_match_memory"),
             count = chaquopyCoveredFromManifest,
             files = pythonFilesInManifest.take(50),
             expanded = chaquopyExpanded,
@@ -1283,13 +1211,14 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     // (stdlib, dependencies, etc.)
     val extraChaquopyModules = chaquopyVerifiedCount - chaquopyCoveredFromManifest
     if (extraChaquopyModules > 0) {
-        DetailSubtext("  + $extraChaquopyModules extra modules (stdlib/deps, not in manifest)")
+        DetailSubtext(localizedString("mobile.trust_files_extra", "count", extraChaquopyModules.toString()))
     }
 
     // 3. Actually Unverified (not verified by either filesystem or Chaquopy)
     if (actuallyUnverifiedCount > 0) {
         CollapsibleFileSection(
-            title = "Unverified",
+            id = "unchecked",
+            title = localizedString("mobile.trust_files_unchecked"),
             count = actuallyUnverifiedCount,
             files = actuallyUnverifiedList.take(50),
             expanded = missingExpanded,
@@ -1302,7 +1231,8 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     // 4. Failed Checksums (file exists but hash mismatch)
     if (failedCount > 0) {
         CollapsibleFileSection(
-            title = "Checksum Mismatch",
+            id = "differ",
+            title = localizedString("mobile.trust_files_differ"),
             count = failedCount,
             files = failedFiles.take(50),
             expanded = failedExpanded,
@@ -1316,7 +1246,8 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     var unreadableExpanded by remember { mutableStateOf(false) }
     if (unreadableFiles.isNotEmpty()) {
         CollapsibleFileSection(
-            title = "Unreadable",
+            id = "unreadable",
+            title = localizedString("network.queue.standing.unreadable"),
             count = unreadableFiles.size,
             files = unreadableFiles.take(50),
             expanded = unreadableExpanded,
@@ -1330,7 +1261,8 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     val mobileExcluded = status.mobileExcludedList ?: emptyList()
     if (mobileExcludedCount > 0) {
         CollapsibleFileSection(
-            title = "Mobile Excluded",
+            id = "not_here",
+            title = localizedString("mobile.trust_files_not_here"),
             count = mobileExcludedCount,
             files = mobileExcluded.take(50),
             expanded = excludedExpanded,
@@ -1344,7 +1276,8 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
     val unexpectedFiles = status.filesUnexpectedList ?: emptyList()
     if (unexpectedFiles.isNotEmpty()) {
         CollapsibleFileSection(
-            title = "Unexpected Files",
+            id = "unexpected",
+            title = localizedString("mobile.trust_files_unexpected"),
             count = unexpectedFiles.size,
             files = unexpectedFiles.take(50),
             expanded = unexpectedExpanded,
@@ -1360,19 +1293,13 @@ private fun L4Content(status: VerifyStatusResponse, ladder: TrustLadder) {
 @Composable
 private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, Int>, ladder: TrustLadder) {
     // Explanation dropdown
-    ExplanationDropdown(
-        title = "What is Code Integrity?",
-        whatItDoes = "Compares file hashes against the official CIRIS Registry manifest. Checks Python code, configuration files, and dependencies.",
-        whyItMatters = "Helps detect if files have been modified, added, or removed since the official release. Can reveal code injection, backdoors, or unauthorized modifications.",
-        howItWorks = "Files are verified through up to 3 sources: (1) Disk - files extracted to filesystem, (2) Agent Cache - Python files loaded by Chaquopy at startup but kept in memory, not on disk, (3) Registry manifest. A file passes if ANY local source matches the registry."
-    )
+    ExplanationDropdown(level = 4)
 
     Spacer(modifier = Modifier.height(8.dp))
 
     val totalManifest = summary["total_manifest"] ?: 0
     val verified = summary["verified"] ?: 0
     val failed = summary["failed"] ?: 0
-    val missing = summary["missing"] ?: 0
     val excluded = summary["excluded"] ?: 0
     val crossValidated = summary["cross_validated"] ?: 0
 
@@ -1385,21 +1312,14 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val remainder = expected - verified - failed
 
     // Summary header
-    DetailRow("Code Integrity", ladder.code)
+    DetailRow(localizedString("mobile.trust_tier_l4_title"), ladder.code)
 
     // Main count: Verified / Expected (excluding mobile-excluded files)
-    DetailSubtext("$verified / $expected verified")
+    DetailSubtext(filesLine(verified, expected, failed))
 
-    // Diagnostic breakdown
+    // Diagnostic breakdown; the lists below carry a count each.
     Spacer(modifier = Modifier.height(4.dp))
-    DetailSubtext("  Manifest: $totalManifest | Mobile Excluded: $mobileExcluded | Expected: $expected")
-    DetailSubtext("  Cross-validated: $crossValidated (disk = agent = registry)")
-    if (failed > 0) {
-        DetailSubtext("  Failed: $failed (hash mismatch)")
-    }
-    if (remainder > 0) {
-        DetailSubtext("  Not found: $remainder (in manifest but not on device)")
-    }
+    DetailSubtext(filesCounts(totalManifest, mobileExcluded, expected))
 
     // Collapsible state
     var crossValidatedExpanded by remember { mutableStateOf(false) }
@@ -1417,7 +1337,8 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val crossValidatedFiles = status.crossValidatedFiles ?: emptyList()
     if (crossValidatedFiles.isNotEmpty() || crossValidated > 0) {
         CollapsibleFileSection(
-            title = "✓ Fully Verified (disk = agent = registry)",
+            id = "match_all",
+            title = localizedString("mobile.trust_files_match_all"),
             count = crossValidated,
             files = crossValidatedFiles.take(50),
             expanded = crossValidatedExpanded,
@@ -1432,7 +1353,8 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val filesystemVerifiedCount = verified - crossValidated
     if (filesystemVerifiedFiles.isNotEmpty() || filesystemVerifiedCount > 0) {
         CollapsibleFileSection(
-            title = "✓ Disk Matches Registry (no agent hash)",
+            id = "match_disk",
+            title = localizedString("mobile.trust_files_match_disk"),
             count = filesystemVerifiedCount,
             files = filesystemVerifiedFiles.take(50),
             expanded = filesystemExpanded,
@@ -1447,7 +1369,8 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val agentVerifiedCount = summary["agent_only_verified"] ?: agentVerifiedFiles.size
     if (agentVerifiedFiles.isNotEmpty() || agentVerifiedCount > 0) {
         CollapsibleFileSection(
-            title = "✓ Agent Hash Matches Registry (not on disk)",
+            id = "match_memory",
+            title = localizedString("mobile.trust_files_match_memory"),
             count = agentVerifiedCount,
             files = agentVerifiedFiles.take(50),
             expanded = agentExpanded,
@@ -1475,7 +1398,7 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "[!] TAMPERING: Disk != Agent Hash (${diskAgentMismatch.size}):",
+                    text = "[!] " + localizedString("mobile.trust_files_changed_running") + " (${diskAgentMismatch.size}):",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFDC2626)
@@ -1490,7 +1413,7 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
                         fontFamily = FontFamily.Monospace
                     )
                 }
-                DetailSubtext("    (File changed after startup - possible tampering)")
+                DetailSubtext(localizedString("mobile.trust_files_changed_running_note"))
             }
         }
     }
@@ -1513,7 +1436,7 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "✗ Hash ≠ Registry (modified files) (${registryMismatch.size}):",
+                    text = "✗ " + localizedString("mobile.trust_files_differ") + " (${registryMismatch.size}):",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFDC2626)
@@ -1536,7 +1459,8 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val filesMissingList = status.filesMissingList ?: emptyList()
     if (remainder > 0 || filesMissingList.isNotEmpty()) {
         CollapsibleFileSection(
-            title = "? In Manifest but Not on Device",
+            id = "missing",
+            title = localizedString("mobile.trust_files_missing"),
             count = remainder,
             files = filesMissingList.take(50),
             expanded = notOnDeviceExpanded,
@@ -1550,7 +1474,8 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val filesUnexpectedList = status.filesUnexpectedList ?: emptyList()
     if (filesUnexpectedList.isNotEmpty()) {
         CollapsibleFileSection(
-            title = "? On Device but Not in Manifest",
+            id = "unexpected",
+            title = localizedString("mobile.trust_files_unexpected"),
             count = filesUnexpectedList.size,
             files = filesUnexpectedList.take(50),
             expanded = unexpectedExpanded,
@@ -1565,7 +1490,8 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     val mobileExcludedList = status.mobileExcludedList ?: emptyList()
     if (mobileExcludedCount > 0) {
         CollapsibleFileSection(
-            title = "— Server-Only (not bundled in mobile)",
+            id = "not_here",
+            title = localizedString("mobile.trust_files_not_here"),
             count = mobileExcludedCount,
             files = mobileExcludedList.take(50),
             expanded = excludedExpanded,
@@ -1576,23 +1502,29 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
     }
 }
 
+/** What the published list holds, what of it this kind of device never carries, and what is left to look for. */
+@Composable
+private fun filesCounts(published: Int, excluded: Int, expected: Int): String = localizedString(
+    "mobile.trust_files_counts",
+    mapOf("published" to published.toString(), "excluded" to excluded.toString(), "expected" to expected.toString()),
+)
+
+/** [id] names the list for a driver: the title is in the person's language, the tag is not. */
 @Composable
 private fun CollapsibleFileSection(
+    id: String,
     title: String,
     count: Int,
     files: List<String>,
     expanded: Boolean,
     onToggle: () -> Unit,
     titleColor: Color,
-    fileColor: Color,
-    testTag: String? = null
+    fileColor: Color
 ) {
-    // Generate a test tag from title if not provided
-    val tag = testTag ?: "item_file_section_${title.lowercase().replace(Regex("[^a-z0-9]+"), "_").take(30)}"
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable(tag) { onToggle() }
+            .testableClickable("btn_trust_file_section.$id", text = title) { onToggle() }
             .padding(start = 8.dp, top = 6.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1621,7 +1553,7 @@ private fun CollapsibleFileSection(
         }
         if (count > files.size) {
             Text(
-                text = "  ... and ${count - files.size} more (not fetched)",
+                text = "  " + localizedString("approval_and_more", "count", (count - files.size).toString()),
                 fontSize = 9.sp,
                 color = fileColor.copy(alpha = 0.7f),
                 modifier = Modifier.padding(start = 20.dp)
@@ -1634,21 +1566,20 @@ private fun CollapsibleFileSection(
 @Composable
 private fun L5Content(status: VerifyStatusResponse, ladder: TrustLadder, onCopyDiagnostics: () -> Unit) {
     // Explanation dropdown
-    ExplanationDropdown(
-        title = "What is Registry & Audit?",
-        whatItDoes = "Checks that YOUR cryptographic identity (Steward Key) is registered and active in the CIRIS Registry, and that security events are being logged to an audit trail.",
-        whyItMatters = "The Steward Key identifies YOU as the human operator who purchased this agent through the Portal. This is your identity, not the agent's. The audit trail helps reveal tampering by logging attestation events.",
-        howItWorks = "Your Ed25519 Steward Key is registered at purchase. The registry checks if it's active and not revoked. Attestation events are signed with your Steward Key and logged."
-    )
+    ExplanationDropdown(level = 5)
 
     Spacer(modifier = Modifier.height(8.dp))
 
     // Registry Key
     val keyStatus = status.registryKeyStatus.orEmpty()
     DetailRow(
-        label = "Registry Key",
+        label = localizedString("mobile.trust_row_identity_key"),
         verdict = ladder.registryKey,
-        value = keyStatus.replaceFirstChar { it.uppercase() }.takeIf { it.isNotEmpty() }
+        value = when {
+            ladder.registryKey == CheckVerdict.NOT_THERE -> localizedString("mobile.common_none")
+            ladder.registryKey == CheckVerdict.FAILED && keyStatus.contains("revoked", ignoreCase = true) -> localizedString("mobile.verify_status_revoked")
+            else -> null
+        }
     )
 
     // Show full fingerprint when registry key check fails or for debugging
@@ -1661,7 +1592,7 @@ private fun L5Content(status: VerifyStatusResponse, ladder: TrustLadder, onCopyD
                 .padding(8.dp)
         ) {
             Text(
-                text = "Ed25519 Fingerprint (SHA-256):",
+                text = localizedString("mobile.trust_fingerprint_full"),
                 fontSize = 10.sp,
                 color = Color.Gray,
                 fontWeight = FontWeight.Medium
@@ -1676,7 +1607,7 @@ private fun L5Content(status: VerifyStatusResponse, ladder: TrustLadder, onCopyD
                 )
             }
             Text(
-                text = "This hash is checked against registry.ciris.ai",
+                text = localizedString("mobile.trust_fingerprint_note"),
                 fontSize = 8.sp,
                 color = Color.Gray,
                 fontStyle = FontStyle.Italic,
@@ -1698,7 +1629,7 @@ private fun L5Content(status: VerifyStatusResponse, ladder: TrustLadder, onCopyD
     }
 
     // Audit Trail
-    DetailRow("Audit Trail", ladder.audit)
+    DetailRow(localizedString("mobile.nav_audit_trail"), ladder.audit)
 
     // Copy diagnostics button
     Row(
@@ -1776,20 +1707,23 @@ private fun DetailSubtext(text: String) {
     )
 }
 
+/** What each level checks, why that matters, and how it is done, by level. */
+private val EXPLAINED = listOf(
+    Triple("mobile.trust_l1_what", "mobile.trust_l1_why", "mobile.trust_l1_how"),
+    Triple("mobile.trust_l2_what", "mobile.trust_l2_why", "mobile.trust_l2_how"),
+    Triple("mobile.trust_l3_what", "mobile.trust_l3_why", "mobile.trust_l3_how"),
+    Triple("mobile.trust_l4_what", "mobile.trust_l4_why", "mobile.trust_l4_how"),
+    Triple("mobile.trust_l5_what", "mobile.trust_l5_why", "mobile.trust_l5_how"),
+)
+
 /**
  * Expandable explanation dropdown for each attestation tier.
- * Shows "[i] What is this?" header that expands to show detailed explanation.
+ * Shows "[i] What is this?" header that expands to show what level [level] checks, why, and how.
  */
 @Composable
-private fun ExplanationDropdown(
-    title: String,
-    whatItDoes: String,
-    whyItMatters: String,
-    howItWorks: String
-) {
+private fun ExplanationDropdown(level: Int) {
     var expanded by remember { mutableStateOf(false) }
-    // Generate a test tag from title
-    val tag = "item_explanation_${title.lowercase().replace(Regex("[^a-z0-9]+"), "_").take(30)}"
+    val (what, why, how) = EXPLAINED[level - 1]
 
     Column(
         modifier = Modifier
@@ -1800,7 +1734,7 @@ private fun ExplanationDropdown(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable(tag) { expanded = !expanded }
+                .testableClickable("btn_trust_explain.$level") { expanded = !expanded }
                 .background(Color(0xFFF0F9FF), RoundedCornerShape(6.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1812,7 +1746,7 @@ private fun ExplanationDropdown(
             ) {
                 Icon(CIRISIcons.info, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color(0xFF0369A1))
                 Text(
-                    text = title,
+                    text = localizedString("mobile.trust_what_is_this"),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFF0369A1)
@@ -1843,7 +1777,7 @@ private fun ExplanationDropdown(
                         color = Color(0xFF1E40AF)
                     )
                     Text(
-                        text = whatItDoes,
+                        text = localizedString(what),
                         fontSize = 10.sp,
                         color = Color(0xFF374151),
                         lineHeight = 14.sp
@@ -1859,7 +1793,7 @@ private fun ExplanationDropdown(
                         color = Color(0xFF1E40AF)
                     )
                     Text(
-                        text = whyItMatters,
+                        text = localizedString(why),
                         fontSize = 10.sp,
                         color = Color(0xFF374151),
                         lineHeight = 14.sp
@@ -1875,7 +1809,7 @@ private fun ExplanationDropdown(
                         color = Color(0xFF1E40AF)
                     )
                     Text(
-                        text = howItWorks,
+                        text = localizedString(how),
                         fontSize = 10.sp,
                         color = Color(0xFF374151),
                         lineHeight = 14.sp
@@ -1886,6 +1820,7 @@ private fun ExplanationDropdown(
     }
 }
 
+/** [diagnostics] is the log the answer carries, or null for none: then Copy is off and says so. */
 @Composable
 private fun DiagnosticsLogCard(
     diagnostics: String?,
@@ -1908,16 +1843,27 @@ private fun DiagnosticsLogCard(
                 ) {
                     Icon(if (expanded) CIRISIcons.arrowDown else CIRISIcons.play, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
-                        text = "Verify Log",
+                        text = localizedString("mobile.trust_log_title"),
                         fontWeight = FontWeight.Medium
                     )
                 }
-                TextButton(
-                    onClick = onCopy,
-                    modifier = Modifier.testableClickable("btn_copy_diagnostics", enabled = !diagnostics.isNullOrEmpty()) { onCopy() },
-                    enabled = !diagnostics.isNullOrEmpty()
-                ) {
-                    Text(localizedString("mobile.common_copy"))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (diagnostics == null) {
+                        val reason = localizedString("mobile.trust_not_reported")
+                        Text(
+                            text = reason,
+                            fontSize = 11.sp,
+                            color = SemanticColors.Default.inactive,
+                            modifier = Modifier.testable("btn_copy_diagnostics__reason", reason)
+                        )
+                    }
+                    TextButton(
+                        onClick = onCopy,
+                        modifier = Modifier.testableClickable("btn_copy_diagnostics", enabled = diagnostics != null) { onCopy() },
+                        enabled = diagnostics != null
+                    ) {
+                        Text(localizedString("mobile.common_copy"))
+                    }
                 }
             }
 
@@ -1933,9 +1879,7 @@ private fun DiagnosticsLogCard(
                             .fillMaxWidth()
                             .padding(12.dp)
                     ) {
-                        // Check for null, empty, or literal "null" string
-                        val hasContent = !diagnostics.isNullOrEmpty() && diagnostics != "null"
-                        if (!hasContent) {
+                        if (diagnostics == null) {
                             Text(
                                 text = localizedString("mobile.trust_not_reported"),
                                 fontSize = 11.sp,
@@ -1944,7 +1888,7 @@ private fun DiagnosticsLogCard(
                             )
                         } else {
                             // Split into lines and display with proper formatting
-                            diagnostics!!.lines().forEach { line ->
+                            diagnostics.lines().forEach { line ->
                                 val color = when {
                                     line.startsWith("===") -> Color(0xFF60A5FA) // Section headers
                                     line.contains("PASS") || line.contains("✓") -> Color(0xFF34D399)

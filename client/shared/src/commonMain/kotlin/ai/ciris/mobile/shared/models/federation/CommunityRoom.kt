@@ -88,6 +88,9 @@ data class CommunityRoom(
      */
     @SerialName("duty_holders")
     val dutyHolders: Map<String, List<String>>? = null,
+    /** 0.6: false for a public room, which has no call (CSD-134). Null on a node that does not say. */
+    @SerialName("private")
+    val isPrivate: Boolean? = null,
     /** 0.6: true for a two-person chat room, whose roster is fixed. */
     @SerialName("is_pair_room")
     val isPairRoom: Boolean = false,

@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.calls.media
 
 import ai.ciris.mobile.shared.calls.Layer
-import ai.ciris.mobile.shared.platform.errorForLog
 import com.sun.jna.Function
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -43,7 +42,7 @@ internal class OpenH264Api private constructor(private val lib: NativeLibrary) {
         return try {
             OpenH264Encoder(this, width, height, fps, bitrate)
         } catch (e: IllegalStateException) {
-            System.err.println("[call] OpenH264 encoder ${width}x$height: ${errorForLog(e)}")
+            System.err.println("[call] OpenH264 encoder ${width}x$height: ${e.message}")
             null
         }
     }
@@ -53,7 +52,7 @@ internal class OpenH264Api private constructor(private val lib: NativeLibrary) {
         return try {
             OpenH264Decoder(this)
         } catch (e: IllegalStateException) {
-            System.err.println("[call] OpenH264 decoder: ${errorForLog(e)}")
+            System.err.println("[call] OpenH264 decoder: ${e.message}")
             null
         }
     }

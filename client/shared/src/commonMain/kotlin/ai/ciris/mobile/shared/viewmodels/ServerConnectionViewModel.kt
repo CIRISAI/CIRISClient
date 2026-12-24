@@ -5,14 +5,12 @@ import ai.ciris.mobile.shared.backend.BackendHold
 import ai.ciris.mobile.shared.backend.Ownership
 import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.capability.BackendOwnership
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.NodeRoutes
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.loopbackLiteral
-import ai.ciris.mobile.shared.platform.wordsForLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -118,6 +116,13 @@ sealed interface ServerTrouble {
 
     /** It stopped for a restart and did not start again. */
     data object NotStarted : ServerTrouble
+
+    /** What the node [said] now makes this line untrue: it is silent and was said to run, or it answers and was said not to. */
+    fun isOver(said: NodeSaid): Boolean = when (this) {
+        LeftRunning, StillRunning -> said == NodeSaid.Silent
+        is NoAnswer, NotStarted -> said is NodeSaid.Answered
+        NotAnAddress, NotSaved -> false
+    }
 }
 
 data class ServerConnectionState(
@@ -186,8 +191,7 @@ internal fun addressOf(typed: String): String? {
     val port = authority.removePrefix(host)
     if (port.isNotEmpty() && (port[0] != ':' || (port.drop(1).toIntOrNull() ?: 0) !in 1..65535)) return null
     val withPort = if (port.isEmpty()) authority + (if (scheme == "https") ":443" else ":8080") else authority
-    // A node's address has no query: what stands behind the ? of a pasted link is a code more often than not.
-    return NodeRoutes.baseFor("$scheme://$withPort${rest.removePrefix(authority).takeWhile { it != '?' && it != '#' }}")
+    return NodeRoutes.baseFor("$scheme://$withPort${rest.removePrefix(authority)}")
 }
 
 /**
@@ -328,19 +332,20 @@ class ServerConnectionViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError("readNode", "no answer from $asked: ${errorForLog(e)}")
+                logError("readNode", "no answer from $asked: ${e::class.simpleName}: ${e.message}")
                 NodeSaid.Silent
             }
             // Moved while it was out: ask the one that is set now.
             if (apiClient.baseUrl != asked) continue
             set {
+                val trouble = trouble?.takeUnless { it.isOver(said) }
                 when (said) {
                     // Drawn once for one silence: closed, it stays closed until the node has answered or another is asked.
                     NodeSaid.Silent -> copy(
                         said = said, outcome = null,
                         trouble = if (trouble == null && this.said != NodeSaid.Silent) ServerTrouble.NoAnswer(asked) else trouble,
                     )
-                    else -> copy(said = said, trouble = trouble.takeIf { it !is ServerTrouble.NoAnswer })
+                    else -> copy(said = said, trouble = trouble)
                 }
             }
             return
@@ -398,7 +403,7 @@ class ServerConnectionViewModel(
             set { copy(trouble = ServerTrouble.NotSaved) }
             return
         }
-        logInfo("moveTo", "the app asks ${wordsForLog(address)} from now on")
+        logInfo("moveTo", "the app asks $address from now on")
         // The session stays with the node that issued it: a typed address is not handed it (CSD-084).
         apiClient.keepSessionWithCurrentNode()
         apiClient.updateBaseUrl(address)
@@ -429,7 +434,7 @@ class ServerConnectionViewModel(
                             if (_state.value.said is NodeSaid.Answered) set { copy(outcome = ServerOutcome.Restarted) }
                         },
                         onFailure = { e ->
-                            logError("restart", "it did not start: ${errorForLog(e)}")
+                            logError("restart", "it did not start: ${e::class.simpleName}: ${e.message}")
                             set { copy(trouble = ServerTrouble.NotStarted) }
                             readNode()
                         },
@@ -476,7 +481,7 @@ class ServerConnectionViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError("stopNode", errorForLog(e))
+                logError("stopNode", "${e::class.simpleName}: ${e.message}")
             }
         }
         if (!apiClient.answersAt(base)) return true
@@ -514,11 +519,11 @@ class ServerConnectionViewModel(
 
     private suspend fun restoreSavedAddress() {
         val saved = secureStorage.get(KEY_CURRENT_SERVER_URL).getOrElse { e ->
-            logError("restoreSavedAddress", errorForLog(e))
+            logError("restoreSavedAddress", "${e::class.simpleName}: ${e.message}")
             null
         }
         if (!saved.isNullOrBlank() && !sameAddress(NodeRoutes.baseFor(saved), apiClient.baseUrl)) {
-            logInfo("restoreSavedAddress", "Restoring saved server URL: ${wordsForLog(saved)}")
+            logInfo("restoreSavedAddress", "Restoring saved server URL: $saved")
             apiClient.updateBaseUrl(saved)
         }
     }

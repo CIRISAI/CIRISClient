@@ -466,7 +466,7 @@ instances:
   - {id: private_location, primitive: Choice, var: location, present: "step = private and private_open", was: opt_setup_private_location}
   - {id: private_relay, primitive: Choice, var: relay, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_relay}
   - {id: private_traces, primitive: Choice, var: traces, present: "mode = node and step = private and private_open and trace_asked", was: opt_setup_private_traces}
-  - {id: private_scored, primitive: Choice, var: scored, present: "mode = node and step = private and private_open and trace_asked and traces = yes", was: opt_setup_private_scored}
+  # "Have them scored too?" is not asked here: scoring is the assistant's, and a device without one refuses the consent (CSD-147).
 
   # ── Your agent
   - {id: agent_want, primitive: Choice, var: want, present: "mode = agent and step = agent", was: opt_setup_agent_want}
@@ -755,13 +755,14 @@ session). Two checks stand on it:
 * the person's other device reads it before it sends the approval, and under 18 sends none and says
   why (CSD-094): this device is not bound;
 * an older app on that device approves all the same, so this device reads the band as soon as it has
-  the person's session. Under 18, Apply keeps no session, writes nothing more and sets up no AI
+  the person's session, and again each second for at most 20 s while it has none on record: the row
+  comes over the mesh a moment after the join. Under 18, Apply keeps no session, writes nothing more and sets up no AI
   assistant, and says that the person responsible for a device has to be an adult and that this one
   is to be removed in My devices on the other (CSD-147 §2.2).
 
-No age on record, and a read that got no answer, say nothing against the person (CC 3.2: an owner
-with no band on record counts). A device that gets no session at the join cannot ask, so there the
-first check is the only one. The server holds no such rule itself: 0.7.8 reads no age at the join
+No age on record in that time, and a read that got no answer, say nothing against the person (CC 3.2:
+an owner with no band on record counts). A device that gets no session at the join cannot ask, and one
+that the row reaches later doesn't ask again, so there the first check is the only one. The server holds no such rule itself: 0.7.8 reads no age at the join
 or at the claim.
 
 **What the refusal is.** `ownership_result = adult_required`, set by the app as the answer is given

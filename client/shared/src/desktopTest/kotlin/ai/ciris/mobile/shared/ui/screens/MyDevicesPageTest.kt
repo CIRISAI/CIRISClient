@@ -24,6 +24,7 @@ import ai.ciris.mobile.shared.models.federation.OpenAddDeviceResponse
 import ai.ciris.mobile.shared.models.federation.RosterAnswerResponse
 import ai.ciris.mobile.shared.models.federation.RosterProposalsResponse
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.ApproveDeviceUiState
 import ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel
 import ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel
@@ -36,9 +37,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -83,7 +83,10 @@ class MyDevicesPageTest {
         /** When set, [nodes] becomes this once the devices have been read [listedFromRead] times. */
         var later: List<OwnedNodeDto>? = null
         var listedFromRead = 0
+        /** When set, each read after the next one waits for it, however slow this computer is. */
+        var hold: CompletableDeferred<Unit>? = null
         override suspend fun ownedNodes(): OwnedNodesDto {
+            if (ownedReads >= listedFromRead - 1) hold?.await()
             ownedReads += 1
             ownedError?.let { throw it }
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
@@ -403,11 +406,13 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             devices.later = listOf(here, phone)
             devices.listedFromRead = before + 2
+            devices.hold = CompletableDeferred()
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
             settle(scene)
             assertEquals(before + 1, devices.ownedReads, "read at once")
             assertFalse("identity_node_row_node-phone" in registered, "the node does not list it yet")
+            devices.hold!!.complete(Unit)
             pass(scene, readAfterMs[1] + 400)
             assertEquals(before + 2, devices.ownedReads, "and again a few seconds later")
             assertTrue("identity_node_row_node-phone" in registered, "the new device is in the list: ${registered.keys}")

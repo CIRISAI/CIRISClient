@@ -48,6 +48,12 @@ Press_poll ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_capacity(st)}}
 
+Press_retry ==
+    /\ st.sheet = "none"
+    /\ ((st.r_capacity = "failed") \/ ((st.r_capacity = "ok") /\ (st.c_capacity_kind = "denied")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_capacity(st)}}
+
 Press_spec ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -58,6 +64,7 @@ Next ==
     \/ Answer_capacity
     \/ Press_entry
     \/ Press_poll
+    \/ Press_retry
     \/ Press_spec
 Spec == Init /\ [][Next]_st
 

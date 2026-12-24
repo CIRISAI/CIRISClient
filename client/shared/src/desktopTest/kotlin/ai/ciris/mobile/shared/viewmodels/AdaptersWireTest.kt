@@ -232,7 +232,7 @@ class AdaptersWireTest {
     }
 
     @Test
-    fun the_line_goes_with_the_next_press_and_with_a_refresh() = runBlocking {
+    fun the_line_goes_with_the_next_press_with_the_question_before_a_removal_and_with_a_refresh() = runBlocking {
         open()
         assistant.instead["reload"] = MAY_NOT
         for (next in listOf({ vm.refresh() }, { vm.removeAdapter("discord_2") })) {
@@ -244,6 +244,10 @@ class AdaptersWireTest {
             }
         }
         assertEquals(listOf("api_1"), listed)
+        pressed("the reload") { vm.reloadAdapter("api_1") }
+        assertIs<AdapterActNote>(vm.actNote.value)
+        vm.clearActNote()
+        assertNull(vm.actNote.value)
     }
 
     /** One that is out goes on when the page is left. What it came to is not said on the next visit, and none is sent beside it. */

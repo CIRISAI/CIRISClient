@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.calls.CallFrames
 import ai.ciris.mobile.shared.calls.CallSession
 import ai.ciris.mobile.shared.calls.Layer
 import ai.ciris.mobile.shared.calls.OutgoingFrame
-import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -460,7 +459,7 @@ class CallVideo(
                     keyframeDue = true
                     if (!encodeFailed) {
                         encodeFailed = true
-                        ai.ciris.mobile.shared.platform.PlatformLogger.w("CallVideo", "[video] a frame did not encode: ${errorForLog(e)}")
+                        ai.ciris.mobile.shared.platform.PlatformLogger.w("CallVideo", "[video] a frame did not encode: ${e::class.simpleName}: ${e.message}")
                     }
                 }
             }
@@ -493,6 +492,12 @@ class CallVideo(
      */
     internal fun receive(publisher: String, streamId: ByteArray, codecId: Int, layer: Layer, bytes: ByteArray, frameSeq: UInt? = null) {
         val key = streamKey(streamId)
+        // Not on screen: not decoded (CSD-134 §2.8). Its decoder goes too, so what comes back into view starts at a
+        // keyframe, as a late joiner does.
+        if (!drawn(publisher, key)) {
+            streams.remove(key)?.decoder?.close()
+            return
+        }
         var s = streams[key]
         if (s == null || s.codecId != codecId) {
             s?.decoder?.close()
@@ -526,6 +531,12 @@ class CallVideo(
     /** True when a frame on [other] may be built on this layer: no part of this one is higher. */
     private fun Layer.isAtOrBelow(other: Layer) =
         spatial <= other.spatial && temporal <= other.temporal && quality <= other.quality
+
+    @kotlin.concurrent.Volatile
+    private var drawn: (publisher: String, stream: String) -> Boolean = { _, _ -> true }
+
+    /** Which streams are on screen now: asked for each frame, so a change needs nothing else. */
+    fun setDrawn(which: (publisher: String, stream: String) -> Boolean) { drawn = which }
 
     fun stop() {
         source?.stop()

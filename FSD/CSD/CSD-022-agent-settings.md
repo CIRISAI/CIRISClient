@@ -48,7 +48,10 @@ question 1; the client lead decides).
 **Set up the AI assistant again** changes how the AI assistant is set up and keeps
 the person's data and key. It is neither of the two acts that clear this device,
 Start over and Erase everything (CSD-039 section 1.1), and its confirm says where
-those are. With no AI assistant it is not drawn.
+those are. With no AI assistant it is not drawn. It clears a file in this device's
+own home, so it is for this device's own AI assistant only: it is not drawn while
+another device's CIRIS is open, nor in a browser, which has no such file. On a
+device that has an owner it isn't offered yet (gap `setup-again-with-an-owner`).
 
 The screen gates the agent's plane — agent mode, AI
 configuration, the Interface entry, setting up the AI assistant again — and the ground search on the probed
@@ -220,7 +223,8 @@ writes:
     observed_by: place
   # Set up the AI assistant again (the code: rerun setup). Neither Start over nor Erase everything (CSD-039 section 1.1): it
   # keeps all data and the key. It deletes this device's .env (EnvFileUpdater.deleteEnvFile) and restarts the app into the wizard
-  # (AppRestarter.restartApp). No route. The configuration it deletes cannot be put back, so it is confirmed (L6).
+  # (AppRestarter.restartApp; gaps rerun-closes-on-desktop and setup-again-with-an-owner). No route. The configuration it
+  # deletes cannot be put back, so it is confirmed (L6).
   rerun_setup:
     via: local
     sends: []
@@ -331,11 +335,12 @@ acts:
   - {id: read_place, present: "mode = agent and place = idle", effect: [{ask: place}]}
   - {id: read_setup, present: "mode = node and setup = idle", effect: [{ask: setup}]}
   # Refresh reads the AI configuration again (SettingsViewModel.refresh), and nothing else; off while that read is out.
-  - {id: refresh, present: "mode = agent", enabled: "config != pending", reason: mobile.state_loading, effect: [{ask: config}], was: btn_refresh}
+  - {id: refresh, present: "mode = agent", enabled: "config != pending", reason: mobile.state_loading, effect: [{ask: config}], slots: [reason], was: {root: btn_refresh, reason: btn_refresh__reason}}
   # A failed read of the mode or of where you are is offered again, under its error.
   - {id: mode_retry, present: "mode = agent and agent_mode = failed", effect: [{ask: agent_mode}]}
   - {id: place_retry, present: "mode = agent and place = failed", effect: [{ask: place}]}
-  # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): straight to Setup (CSD-083).
+  # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): straight to Setup (CSD-083). On a
+  # device with an owner that wizard can't end in an assistant (gap setup-again-with-an-owner).
   - {id: set_up_agent, present: "mode = node and setup = ok and setup.unconfigured", effect: [{leave: true}], was: btn_set_up_agent}
   # The LLM settings (CSD-021).
   - {id: llm_settings, present: "mode = agent", effect: [{leave: true}], was: btn_llm_settings}
@@ -350,7 +355,8 @@ acts:
         on_ok: [{set: {mode_result: restart}}, {ask: agent_mode}]
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
-    was: btn_mode_client
+    slots: [reason]
+    was: {root: btn_mode_client, reason: btn_mode_client__reason}
   - id: to_proxy
     present: "mode_read and agent_mode.current != proxy"
     effect:
@@ -359,7 +365,8 @@ acts:
         on_ok: [{set: {mode_result: restart}}, {ask: agent_mode}]
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
-    was: btn_mode_proxy
+    slots: [reason]
+    was: {root: btn_mode_proxy, reason: btn_mode_proxy__reason}
   # Server needs the free space the read's answer names (server_minimum_disk_bytes) where the assistant keeps its
   # data, and the answer says whether it is there (server_eligible); below it the button is off, with the free and
   # the needed space drawn (network.mode_card.server_disk_gate), from the read's answer. The English value of that
@@ -375,7 +382,8 @@ acts:
         on_ok: [{set: {mode_result: restart}}, {ask: agent_mode}]
         on_refused: [{set: {mode_result: declined}}, {ask: agent_mode}]
         on_fail: [{set: {mode_result: unknown}}, {ask: agent_mode}]
-    was: {root: btn_mode_server, reason: tooltip_mode_disk_gate}
+    was: {root: btn_mode_server, reason: [tooltip_mode_disk_gate, btn_mode_server__reason]}
+    was_why: "two lines can say why it is off: too little free space, or a switch that is out"
   # Language: the field opens the menu of the bundles the app shipped with; a pick sets the app's language on this device.
   - {id: language, effect: [{toggle: language_open}], was: dropdown_language}
   - {id: pick_language, prefix: mi, per: language, present: language_open, effect: [{set: {language_open: false}}], was: "language_${language.code}"}
@@ -399,7 +407,9 @@ acts:
   - {id: viz_settings, present: "mode = agent", effect: [{leave: true}], was: btn_viz_settings}
   # Sign out hands to the shell's sign-out, as CSD-037's does (CSD-149; CSD-037 section 2.5).
   - {id: sign_out, effect: [{leave: true}], was: btn_logout}
-  # Set up the AI assistant again: with none, there is no configuration to delete.
+  # Set up the AI assistant again: with none, there is no configuration to delete. It deletes this device's own, so it is
+  # drawn neither with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUpAgain`); `mode` tells no
+  # such devices apart.
   - {id: rerun, present: "mode = agent", effect: [{set: {reset_failed: false}}, {open: rerun_confirm}], was: btn_rerun_setup}
   # Data management (CSD-039) and consent (CSD-053).
   - {id: data_management, effect: [{leave: true}], was: btn_data_management}
@@ -433,9 +443,12 @@ parts:
 
 The model above is the screen as it should be drawn. The code draws most of it, under its old tags (the
 the `was:` entries). Where it does something else, the difference is one entry below, and
-`packaging/check_csd_code_gaps.py` proves each entry against the tree. Three are left. Two wait for the
+`packaging/check_csd_code_gaps.py` proves each entry against the tree. Four are left. Two wait for the
 owner: a switch of the mode is confirmed, and the answer about local communities can't be taken back. The third:
-on a computer, setting up the AI assistant again closes the app and nothing starts it again.
+on a computer, setting up the AI assistant again closes the app and nothing starts it again. The fourth: on a device
+that has an owner the wizard sets up no AI assistant. After the settings were cleared there the person would sign in
+to an app without one, and only Start over, which clears the data, would bring one back. So setting it up again
+isn't offered there, and the door for an AI assistant that isn't set up yet leads to the owner's sign-in.
 
 ```yaml csd:code_gaps
 - id: mode-switch-confirmed
@@ -455,10 +468,16 @@ on a computer, setting up the AI assistant again closes the app and nothing star
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: rerun-closes-on-desktop
   card: 'once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone'
-  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again'
+  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again: the act is offered only where it does (setup-again-with-an-owner)'
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'settings_ai_setup_again_closes'
+- id: setup-again-with-an-owner
+  card: 'with an AI assistant a person can set it up again: `rerun` clears its settings and the wizard sets it up anew; and where it isn''t set up yet, `set_up_agent` opens the wizard that does it'
+  code: 'on a device that has an owner, in practice every device whose settings a person can open, setup doesn''t open at the next start (`checkFirstRunStatus`, CIRISApp.kt), and the wizard''s Apply ends on the owner''s sign-in without sending the AI assistant''s setup (`settleOnOwnedNode`, SetupApply.kt; CSD-147 `r_agent`). `rerun` would take the AI assistant away for good, so it isn''t offered there (`SettingsPlanes.offersSetUpAgain`); `set_up_agent` is, and ends on that sign-in. The assistant would take its setup there (section 2.3)'
+  issue: 'CIRISClient#743'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
+  open_while: 'setupOpensAtStart'
 ```
 
 The code's confirm before a switch, as the model would hold it if it were ruled for. It is not gated:
@@ -497,7 +516,13 @@ This screen draws no attestation: the unused `TrustSecurityCard` was deleted fro
 
 ### 2.3 What was seen on a node, and what was read
 
-Nothing on this card was seen on a node. No flow drives this screen (section 4 is unwritten), no answer was
+One run is behind this card, for the gap `setup-again-with-an-owner` (2026-12-24, a test device with an owner and
+assistant 3.1.1, no network). With the assistant's .env deleted and CIRIS started again, `GET /v1/setup/status` said
+`setup_required: false`, there was no claim PIN file, and `POST /v1/self/identity`, the wizard's first step, was
+refused (409 `self_identity.alias_held` under the owner's name, `self_identity.owner_held` under another).
+`POST /v1/setup/complete` on the assistant's own port was taken, and the assistant worked again.
+
+Nothing else on this card was seen on a node. No flow drives this screen (section 4 is unwritten), no answer was
 kept and no run was recorded. Every answer and refusal above was read in source: CIRISServer v0.7.5
 (`src/auth/bootstrap.rs` `setup_status`, `src/auth/session.rs` `logout`, `src/proxy.rs`, which forwards to
 the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/`

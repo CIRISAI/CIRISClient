@@ -92,9 +92,9 @@ edit a config key without showing which of those it is cannot warn them.
 
 ```yaml csd:states
 populated: {tag: state_config_settings__populated}
-empty:     {tag: state_config_settings__empty, renders: "'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
-loading:   {tag: state_config_settings__loading, renders: "a progress affordance in place of the whole body while the list is read, or a change or a delete is out; no sentence"}
-error:     {tag: state_config_settings__error, renders: "`ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
+empty:     {tag: config_empty, renders: "'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
+loading:   {tag: config_loading, renders: "a progress affordance in place of the whole body while the list is read, or a change or a delete is out; no sentence"}
+error:     {tag: config_error, renders: "`ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -363,7 +363,7 @@ acts:
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
-  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], slots: [reason], was: {root: btn_mesh_config_refresh, reason: btn_mesh_config_refresh__reason}}
   - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 
