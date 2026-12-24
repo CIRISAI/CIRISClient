@@ -15987,9 +15987,8 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status} - $errorBody")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: MyDataApiResponse = response.body()
@@ -16119,7 +16118,7 @@ class CIRISApiClient internal constructor(
                 if (response.status.value == 404) {
                     logWarn(method, "Accord adapter not found by API - may not be registered with RuntimeAdapterManager")
                 }
-                throw RuntimeException("API error: HTTP ${response.status} - $errorBody")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             // Log raw response for debugging
