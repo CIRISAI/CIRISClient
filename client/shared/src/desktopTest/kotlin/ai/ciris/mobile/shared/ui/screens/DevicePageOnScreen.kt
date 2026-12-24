@@ -7,47 +7,22 @@ import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Bitmap
 import java.util.concurrent.ConcurrentHashMap
-import javax.swing.SwingUtilities
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertTrue
 import kotlin.test.fail
-
-/**
- * The thread the pages of this kit are drawn on, and Main for their view models: Swing's, as in the desktop app. Compose
- * announces every change on that thread, whoever made it. A page that is drawn on another one now and then misses a change
- * for good, and a test that had nothing wrong fails: the recomposer throws away what is announced while it is still handing
- * out earlier changes (Compose 1.7.3, `Recomposer.recordComposerModifications`).
- */
-internal object PageThread : MainCoroutineDispatcher() {
-    override val immediate: MainCoroutineDispatcher = object : MainCoroutineDispatcher() {
-        override val immediate: MainCoroutineDispatcher get() = this
-        override fun isDispatchNeeded(context: CoroutineContext) = !SwingUtilities.isEventDispatchThread()
-        override fun dispatch(context: CoroutineContext, block: Runnable) = SwingUtilities.invokeLater(block)
-    }
-
-    override fun dispatch(context: CoroutineContext, block: Runnable) = SwingUtilities.invokeLater(block)
-
-    /** Does [block] there, after all that was sent there before it, and waits for it. */
-    fun <T> run(block: () -> T): T {
-        var done: Result<T>? = null
-        SwingUtilities.invokeAndWait { done = runCatching(block) }
-        return done!!.getOrThrow()
-    }
-}
 
 /**
  * A page of This device, drawn without a window by its own view model over a real socket, and read and pressed through
@@ -78,12 +53,10 @@ internal class DevicePageOnScreen(
             onClear = { drawn.clear() },
             isEnabled = { true },
         )
-        scene = PageThread.run {
-            ImageComposeScene(width = width, height = height, density = Density(1f, textScale), coroutineContext = PageThread) {
-                FirstRunKit.Themed {
-                    CompositionLocalProvider(LocalLocalization provides words, LocalViewModelStoreOwner provides this@DevicePageOnScreen) {
-                        if (open.value) content()
-                    }
+        scene = ImageComposeScene(width = width, height = height, density = Density(1f, textScale)) {
+            FirstRunKit.Themed {
+                CompositionLocalProvider(LocalLocalization provides words, LocalViewModelStoreOwner provides this@DevicePageOnScreen) {
+                    if (open.value) content()
                 }
             }
         }
@@ -91,7 +64,7 @@ internal class DevicePageOnScreen(
     }
 
     fun frames(n: Int = 5) = repeat(n) {
-        PageThread.run { scene.render(clock).close() }
+        scene.render(clock).close()
         clock += 100_000_000L
     }
 
@@ -150,7 +123,7 @@ internal class DevicePageOnScreen(
     /** The pixels of the left [part] of [tag]'s box: what its label looks like. For a word that has no tag of its own. */
     fun picture(tag: String, part: Double = 1.0, lines: Int = Int.MAX_VALUE): List<Int> {
         val box = box(tag)
-        val image = PageThread.run { scene.render(clock) }
+        val image = scene.render(clock)
         val bitmap = Bitmap()
         try {
             bitmap.allocN32Pixels(width, height)
@@ -165,10 +138,8 @@ internal class DevicePageOnScreen(
     }
 
     override fun close() {
-        PageThread.run {
-            scene.close()
-            viewModelStore.clear()
-        }
+        scene.close()
+        PageThread.run { viewModelStore.clear() }
         FirstRunKit.disarm()
     }
 

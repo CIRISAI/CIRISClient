@@ -371,6 +371,15 @@ jobs:
           python3 client/tools/check_test_rate_reset.py --self-test
           python3 client/tools/check_test_rate_reset.py
 
+      - name: A test draws a page on the thread the app draws it on
+        # Compose announces every change on Swing's thread. A page that a test
+        # drew on its own thread missed one now and then, for good: a typed
+        # word that never arrived, a page that said "loading" for ever. One or
+        # two of 5,000 tests failed for it in each whole run (2026-12-24).
+        run: |
+          python3 client/tools/check_test_page_thread.py --self-test
+          python3 client/tools/check_test_page_thread.py
+
       - name: No colour literal outside the theme file
         # The sixteen tokens are resolved per ground and read by name; a
         # component never names a hex (design handoff, "Design tokens"). The

@@ -3,9 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.OneThread
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -26,7 +24,6 @@ class TrustPageTest {
 
     private val registered: MutableMap<String, String> = ConcurrentHashMap()
     private val seen = CopyOnWriteArrayList<String>()
-    private val main = OneThread()
     @Volatile private var node = ""
     @Volatile private var assistant: String? = null
     /** What the AI assistant's route answers in place of a success. */
@@ -66,13 +63,12 @@ class TrustPageTest {
             onSetScreen = {}, onClear = { registered.clear() }, isEnabled = { true },
         )
         val client = CIRISApiClient("http://127.0.0.1:${server.address.port}", "sess:test").apply { setClientMode(mode) }
-        ImageComposeScene(width = 500, height = 3000, coroutineContext = main) { TrustPage(apiClient = client, onNavigateBack = {}) }.use { scene ->
+        ImageComposeScene(width = 500, height = 3000) { TrustPage(apiClient = client, onNavigateBack = {}) }.use { scene ->
             var frame = 0L
             fun until(ms: Long = 9_000, done: () -> Boolean): Boolean {
                 val end = System.currentTimeMillis() + ms
                 while (System.currentTimeMillis() < end) {
                     frame += 16_000_000L
-                    main.turn()
                     scene.render(frame).close()
                     if (done()) return true
                     Thread.sleep(16)

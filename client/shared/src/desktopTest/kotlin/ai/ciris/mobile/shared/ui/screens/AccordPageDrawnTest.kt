@@ -5,7 +5,7 @@ import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.OneThread
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.ui.screens.federation.ConstitutionalScreen
 import ai.ciris.mobile.shared.viewmodels.AccordRead
 import ai.ciris.mobile.shared.viewmodels.AccordViewModel
@@ -39,7 +39,6 @@ class AccordPageDrawnTest {
     private val answers = ConcurrentHashMap<String, Pair<Int, String>>()
     private val asked = CopyOnWriteArrayList<String>()
     private val made = mutableListOf<ViewModel>()
-    private val main = OneThread()
     private val threads = Executors.newCachedThreadPool()
     private val device = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = threads
@@ -76,7 +75,7 @@ class AccordPageDrawnTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        Dispatchers.setMain(PageThread)
         FirstRunKit.arm()
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:${device.address.port}")
@@ -90,7 +89,6 @@ class AccordPageDrawnTest {
     fun tearDown() {
         FirstRunKit.disarm()
         LocalizationHelper.setManager(wordsBefore)
-        main.letGo()
         stopViewModels(made)
         CIRISApiClient.setLocalNodeUrl(before)
         device.stop(0)
@@ -121,7 +119,7 @@ class AccordPageDrawnTest {
         val api = CIRISApiClient(CIRISApiClient.LOCAL_NODE_URL, "owner-token")
         val vm = AccordViewModel(api, edition = { edition }).also { made += it }
         val genesis = FinalGenesisViewModel(api).also { made += it }
-        FirstRunKit.Scene(1000, 2600, 1f, main = main) {
+        FirstRunKit.Scene(1000, 2600, 1f) {
             FirstRunKit.Themed { AccordScreen(vm, genesis, onBack = {}, nodeEdition = edition) }
         }.use { scene ->
             scene.until("the page still loads") { !vm.loading.value && text("state_accord_pending") !in listOf(null, "loading") }
@@ -276,7 +274,7 @@ class AccordPageDrawnTest {
             NodeEdition.EDITION_1 to "constitutional_holders_none",
         )) {
             FirstRunKit.registered.clear()
-            FirstRunKit.Scene(1000, 2600, 1f, main = main) {
+            FirstRunKit.Scene(1000, 2600, 1f) {
                 FirstRunKit.Themed { ConstitutionalScreen(rosterRead = AccordRead.ANSWERED, nodeEdition = edition) }
             }.use { scene ->
                 scene.frames(5)

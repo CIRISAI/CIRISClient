@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.ui.screens.federation.NetworkIdentityScreen
 import ai.ciris.mobile.shared.viewmodels.DevicePagesWire
 import ai.ciris.mobile.shared.viewmodels.NetworkIdentityViewModel

@@ -22,7 +22,7 @@ import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.models.safety.WatchlistResponse
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.OneThread
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.AdminLadderApi
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
 import ai.ciris.mobile.shared.viewmodels.SafetyApi
@@ -51,18 +51,16 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class SafetyPagesDrawnTest {
     private val made = mutableListOf<ViewModel>()
-    private val main = OneThread()
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        Dispatchers.setMain(PageThread)
         FirstRunKit.arm()
     }
 
     @AfterTest
     fun tearDown() {
         FirstRunKit.disarm()
-        main.letGo()
         stopViewModels(made)
         Dispatchers.resetMain()
     }
@@ -91,7 +89,7 @@ class SafetyPagesDrawnTest {
     private fun FirstRunKit.Scene.press(tag: String) = until("$tag takes no press") { TestAutomation.triggerClick(tag) }
 
     private fun draw(content: @Composable () -> Unit, then: FirstRunKit.Scene.() -> Unit) =
-        FirstRunKit.Scene(460, 2400, 1f, main = main) { FirstRunKit.Themed { content() } }.use { it.frames(5); it.then() }
+        FirstRunKit.Scene(460, 2400, 1f) { FirstRunKit.Themed { content() } }.use { it.frames(5); it.then() }
 
     /** The device, as far as these pages need it. A change waits for [answer], and [no] is what comes in its place. */
     private class Device(var band: String = "unknown") : SafetyApi {
@@ -315,11 +313,13 @@ class SafetyPagesDrawnTest {
         val ladder = AdminLadderViewModel(client(), NoAnswer(again)) { NodeEdition.EDITION_1 }.also { made += it }
         draw({ ModerationScreen(viewModel, ladder, NodeEdition.EDITION_1) }) {
             assertEquals("idle", text("state_moderation_held_rows_line"))
-            ladder.setAttestingKeyId("key-a")
-            ladder.runPreview()
-            ladder.setDelegationId("deleg-1")
-            ladder.setReason("because")
-            ladder.commit()
+            PageThread.run { // as presses do: each is over before the next begins
+                ladder.setAttestingKeyId("key-a")
+                ladder.runPreview()
+                ladder.setDelegationId("deleg-1")
+                ladder.setReason("because")
+                ladder.commit()
+            }
             until("asked again without a word") { text("state_moderation_held_rows_line") == "loading" }
             answer(again)
             until("how it stands isn't said") { text("state_moderation_held_rows_line") == state }
