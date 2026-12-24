@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.calls.media
 
 import ai.ciris.mobile.shared.calls.Layer
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.graphics.Rect
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -153,7 +154,7 @@ internal class AndroidVideoEncoder(
         release()
         for (layered in listOf(true, false)) {
             val c = runCatching { MediaCodec.createByCodecName(info.name) }.getOrElse {
-                Log.e(TAG, "encoder ${info.name} could not be created", it); return false
+                Log.e(TAG, "encoder ${info.name} could not be created: ${errorForLog(it)}"); return false
             }
             try {
                 c.setCallback(callback(c), handler)
@@ -169,7 +170,7 @@ internal class AndroidVideoEncoder(
                 temporalLayeringRequested = layered && Build.VERSION.SDK_INT >= 25
                 return true
             } catch (e: Exception) {
-                Log.w(TAG, "encoder ${info.name} refused ${w}x$h (temporal layers: $layered)", e)
+                Log.w(TAG, "encoder ${info.name} refused ${w}x$h (temporal layers: $layered): ${errorForLog(e)}")
                 c.release()
             }
         }
@@ -201,7 +202,7 @@ internal class AndroidVideoEncoder(
         }
 
         override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-            Log.e(TAG, "encoder error", e)
+            Log.e(TAG, "encoder error: ${errorForLog(e)}")
         }
 
         override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
@@ -265,7 +266,7 @@ internal class AndroidVideoEncoder(
                 val size = c.getInputBuffer(index)?.capacity() ?: (p.frame.width * p.frame.height * 3 / 2)
                 c.queueInputBuffer(index, 0, size, pts, 0)
             } catch (e: Exception) {
-                Log.e(TAG, "encoder input failed", e)
+                Log.e(TAG, "encoder input failed: ${errorForLog(e)}")
             }
         }
     }
@@ -332,7 +333,7 @@ internal class AndroidVideoDecoder(private val info: MediaCodecInfo, private val
                         val frame = if (info.size > 0 || info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0) readFrame(index, info) else null
                         if (frame != null && cb != null) frame to cb else null
                     } catch (e: Exception) {
-                        Log.e(TAG, "decoder output failed", e); null
+                        Log.e(TAG, "decoder output failed: ${errorForLog(e)}"); null
                     } finally {
                         runCatching { codec.releaseOutputBuffer(index, false) }
                     }
@@ -341,7 +342,7 @@ internal class AndroidVideoDecoder(private val info: MediaCodecInfo, private val
             }
 
             override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-                Log.e(TAG, "decoder error", e)
+                Log.e(TAG, "decoder error: ${errorForLog(e)}")
             }
 
             override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
@@ -396,7 +397,7 @@ internal class AndroidVideoDecoder(private val info: MediaCodecInfo, private val
                 if (callbacks.size > 64) callbacks.keys.minOrNull()?.let { callbacks.remove(it) }
                 codec.queueInputBuffer(index, 0, p.bytes.size, t, 0)
             } catch (e: Exception) {
-                Log.e(TAG, "decoder input failed", e)
+                Log.e(TAG, "decoder input failed: ${errorForLog(e)}")
             }
         }
     }
@@ -430,7 +431,7 @@ internal class AndroidVideoDecoder(private val info: MediaCodecInfo, private val
             val chosen = candidates.firstOrNull { isHardware(it) } ?: candidates.firstOrNull().takeUnless { hardwareOnly }
             chosen ?: return null.also { if (!hardwareOnly) Log.w(TAG, "no $mime decoder on this device") }
             return runCatching { AndroidVideoDecoder(chosen, mime) }.getOrElse {
-                Log.e(TAG, "decoder ${chosen.name} could not start", it)
+                Log.e(TAG, "decoder ${chosen.name} could not start: ${errorForLog(it)}")
                 // A hardware decoder that refuses is not the end: the software one stays.
                 if (hardwareOnly) return null
                 candidates.firstOrNull { it !== chosen && !isHardware(it) }

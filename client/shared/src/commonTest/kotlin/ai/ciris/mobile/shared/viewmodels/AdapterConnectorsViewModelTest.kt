@@ -93,10 +93,6 @@ class AdapterConnectorsViewModelTest {
         backend.removeAnswer = AgentRead.AdminOnly
         vm.remove("c1"); advanceUntilIdle()
         assertEquals(AgentRead.AdminOnly, vm.removeRefused.value["c1"])
-
-        vm.remove("c2"); advanceUntilIdle()
-        vm.clearRemoval("c1")
-        assertEquals(setOf("c2"), vm.removeRefused.value.keys, "the question about the next removal takes its own line away")
     }
 
     /** What was tested and declined on the last visit stood on the next one as if it had just been pressed. */

@@ -54,13 +54,6 @@ lang	key	reason
 *	network.federation_id.cap_reticulum	Reticulum, the name of a network stack
 *	network.identity_card.crate_version	Edge, the name of the CIRIS networking library, and its version
 *	network.stream.last_event_id	Last-Event-ID, the name of an HTTP header, and its value
-de	mobile.llm_order_standard	the German word is the same
-de	mobile.skill_type_text	the German word is the same
-es	mobile.skill_category_general	the Spanish word is the same
-fr	mobile.llm_order_standard	the French word is the same
-fr	mobile.skill_category_communication	the French word is the same
-fr	mobile.skill_category_secrets	the French word is the same
-it	mobile.llm_order_standard	the Italian word is the same
 # Added by hand after the only_untranslated run 50401201550 (CIRISClient#527): each value
 # below was returned unchanged by the ladder, and a person read it and agreed.
 de	adapters.connector_test_result	German uses the same word ('Test' is written this way in German UI)

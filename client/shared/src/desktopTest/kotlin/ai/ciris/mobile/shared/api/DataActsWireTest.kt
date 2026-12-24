@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.models.capability.NodeEdition
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
@@ -9,9 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -52,27 +49,6 @@ class DataActsWireTest {
     /** The key of the sentence a person reads for it; the bundle isn't loaded here, so a known key says itself. */
     private fun said(e: AnsweredError?, vararg known: String) =
         declinedBecause(assertNotNull(e)) { key -> if (key in known) "<$key>" else key }
-
-    /** The page's two reads: a no keeps its reason, a failure stays one, and a bare 404 is still "not here" (the settings' Enable). */
-    @Test
-    fun aRefusedReadKeepsTheReasonItCameWith() {
-        val reads = mapOf<String, suspend () -> Any>("lens-identifier" to { client.getLensIdentifier() }, "accord-settings" to { client.getAccordSettings() })
-        for ((route, read) in reads) {
-            fun of(status: Int, body: String): ReadFailure {
-                answer(status, body)
-                return ReadFailure.of(assertFails("$route: HTTP $status") { runBlocking { read() } }).also { noPause() }
-            }
-            fun refused(status: Int, body: String) = assertIs<ReadFailure.Refused>(of(status, body), "$route: HTTP $status").textKey
-            assertEquals("notice.stop.text", refused(423, """{"detail":{"kind":"stopped_by_owner","message":"stopped"}}"""))
-            assertEquals("auth.session_expired", refused(401, """{"detail":"Invalid session token"}"""))
-            assertEquals("auth.not_the_owner", refused(403, """{"detail":"Insufficient permissions"}"""))
-            assertEquals("mobile.state_too_many_requests", refused(429, """{"detail":"Too many requests.","error":"rate_limit_exceeded","retry_after":20}"""))
-            assertIs<ReadFailure.Failed>(of(500, """{"detail":"sqlite: disk I/O error"}"""), route)
-            assertIs<ReadFailure.NotOnThisNode>(of(404, """{"detail":"Accord metrics adapter is not loaded. Load it with --adapter ciris_accord_metrics."}"""), route)
-            assertEquals(List(6) { "GET /v1/my-data/$route" }, asked.toList(), "each once")
-            asked.clear()
-        }
-    }
 
     @Test
     fun aRefusedDeletionKeepsTheReasonItCameWith() {

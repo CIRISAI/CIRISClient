@@ -1,9 +1,9 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.MemoryFilter
-import ai.ciris.mobile.shared.ui.screens.MemoryList
 import ai.ciris.mobile.shared.ui.screens.MemoryRead
 import ai.ciris.mobile.shared.ui.screens.MemoryScreenState
 import ai.ciris.mobile.shared.ui.screens.MemoryStatsData
@@ -34,8 +34,6 @@ class MemoryViewModel(
 
     companion object {
         private const val TAG = "MemoryViewModel"
-        /** How many of a search's memories are drawn. */
-        private const val FOUND_DRAWN = 50
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -113,11 +111,7 @@ class MemoryViewModel(
             return
         }
         val filter = _state.value.filter
-        ask(Question.FOUND, {
-            // One more than is drawn: no answer says that it was cut, but where that one comes there are more.
-            val came = apiClient.queryMemory(query = query, scope = filter.scope, nodeType = filter.nodeType, limit = FOUND_DRAWN + 1)
-            MemoryList(came.take(FOUND_DRAWN), cut = came.size > FOUND_DRAWN)
-        }) { copy(found = it) }
+        ask(Question.FOUND, { apiClient.queryMemory(query = query, scope = filter.scope, nodeType = filter.nodeType, limit = 50) }) { copy(found = it) }
     }
 
     /**
@@ -157,7 +151,7 @@ class MemoryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError("ask", "$question was not read: ${e::class.simpleName}: ${e.message}")
+                logError("ask", "$question was not read: ${errorForLog(e)}")
                 MemoryRead.No(memoryFailure(e))
             }
             _state.update { it.put(came) }

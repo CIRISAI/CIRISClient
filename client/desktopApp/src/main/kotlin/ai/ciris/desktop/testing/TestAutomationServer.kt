@@ -1,6 +1,8 @@
 package ai.ciris.desktop.testing
 
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.platform.framesForLog
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -342,8 +344,8 @@ class TestAutomationServer(
             // Global exception handling
             install(io.ktor.server.plugins.statuspages.StatusPages) {
                 exception<Throwable> { call, cause ->
-                    println("[TestAutomation] Error: ${cause.message}")
-                    cause.printStackTrace()
+                    println("[TestAutomation] Error: ${errorForLog(cause)}")
+                    println(framesForLog(cause))
                     call.respondText(
                         text = """{"error": "${cause.message?.replace("\"", "'")}"}""",
                         contentType = io.ktor.http.ContentType.Application.Json,
