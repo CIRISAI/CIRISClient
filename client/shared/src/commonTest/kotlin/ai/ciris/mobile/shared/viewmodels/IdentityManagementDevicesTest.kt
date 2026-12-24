@@ -61,7 +61,6 @@ private class FakeDevices(
         firstReadGate?.let { firstReadGate = null; it.await() }
         return answer
     }
-    override suspend fun selfKeyId() = "node-signer"
     override suspend fun occurrences(identityKeyId: String) = SelfOccurrencesResponse(identityKeyId, rows)
     override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse {
         labels += occurrenceKeyId to label
@@ -179,11 +178,9 @@ class IdentityManagementDevicesTest {
     }
 
     @Test
-    fun anEmptyRosterIsAListThatCouldNotBeReadNotNoDevices() {
-        // An owner's roster holds at least the device asking; server 0.7.1 answers an
-        // unreadable one with 200 and no rows, and "No keys enrolled yet" was drawn under it.
-        assertTrue(vm(FakeDevices(rows = emptyList())).rosterUnreadable.value)
-        assertFalse(vm(FakeDevices(rows = listOf(row("a")))).rosterUnreadable.value)
+    fun anAnsweredRosterWithNoRowsIsTheDevicesStatementNotAFailedRead() {
+        assertEquals(RosterRead.Read(publicView = false), vm(FakeDevices(rows = emptyList())).rosterRead.value)
+        assertEquals(RosterRead.Read(publicView = false), vm(FakeDevices(rows = listOf(row("a")))).rosterRead.value)
     }
 
     // ── Naming a device ───────────────────────────────────────────────────

@@ -352,12 +352,6 @@ has ended.
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/DirectConnect.kt
   open_while: 'pace\.pause\(DirectConnect\.ASK_AGAIN_MS\)'
-- id: this-device-second-door
-  card: 'the row for this device under Me, My devices, opens the same page (CSD-149 section 2.2)'
-  code: 'This device is reached from More only, so the switch has one door'
-  issue: 'CIRISClient#713'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
-  open_until: 'MorePage\("device"\)'
 ```
 
 ### 6.2 Open

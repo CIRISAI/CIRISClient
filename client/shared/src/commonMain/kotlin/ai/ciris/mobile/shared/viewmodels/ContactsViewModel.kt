@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlin.coroutines.cancellation.CancellationException
@@ -1331,7 +1332,8 @@ class ContactsViewModel(
         codeRequest += 1
         _contactCode.value = ContactCodeState.Closed
         _contactCodeRefusal.value = null
-        _makeReachable.value = MakeReachableState.Idle
+        // An announce that is still out is not sent again by an opening that forgot it.
+        if (_makeReachable.value != MakeReachableState.Busy) _makeReachable.value = MakeReachableState.Idle
     }
 
     /** Choose all / a list / no devices. Each choice is a new code, read back from the node. */
@@ -1379,11 +1381,9 @@ class ContactsViewModel(
             } catch (e: NodeRefusal) {
                 if (!isCurrent(epoch, request)) return@launch
                 when {
-                    // A bare 404 is not a kind of node: every node serves this route, so
-                    // it falls to Failed with no id, drawn as "this node did not answer".
                     e.reasonId == NODE_NOT_ANNOUNCED -> recoverFromStalePicker(e, url, mode, epoch, request)
                     else -> {
-                        _contactCode.value = ContactCodeState.Failed(e.reasonId, e.detail)
+                        _contactCode.value = codeNotRead(e)
                         PlatformLogger.w(
                             tag,
                             "[contactCode] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
@@ -1392,13 +1392,17 @@ class ContactsViewModel(
                 }
             } catch (e: Exception) {
                 if (!isCurrent(epoch, request)) return@launch
-                _contactCode.value = ContactCodeState.Failed(null, null)
+                _contactCode.value = ContactCodeState.Failed
                 PlatformLogger.e(tag, "[contactCode] ${e.message}", e)
             }
         }
     }
 
     private fun isCurrent(epoch: Long, request: Long) = epoch == sessionEpoch && request == codeRequest
+
+    /** A no has an id. Without one (a bare 404 too: every node serves this route) the read failed. */
+    private fun codeNotRead(e: Exception): ContactCodeState =
+        (e as? NodeRefusal)?.reasonId?.let { ContactCodeState.Refused(it) } ?: ContactCodeState.Failed
 
     /**
      * `self.node_not_announced`: a ticked device is no longer announced. The
@@ -1429,8 +1433,7 @@ class ContactsViewModel(
             publishContactCode(code)
         } catch (e: Exception) {
             if (!isCurrent(epoch, request)) return
-            val r = e as? NodeRefusal
-            _contactCode.value = ContactCodeState.Failed(r?.reasonId, r?.detail)
+            _contactCode.value = codeNotRead(e)
             PlatformLogger.w(tag, "[contactCode] the list was not read again: ${e.message}")
         }
     }
@@ -1461,8 +1464,10 @@ class ContactsViewModel(
 
     /**
      * Make THIS device reachable (`POST /v1/federation/announce`), the way out
-     * of [ContactCodeState.Unreachable]. The binding widens at once; the
-     * network announce follows at the node's next boot, and the card says both.
+     * of [ContactCodeState.Unreachable]. Called by the confirm's yes and by
+     * nothing else (CIRISClient#682): the owner's binding of this device is
+     * stated to the whole federation. A no and no answer are told apart, and
+     * after no answer the node is asked what it holds; nothing is sent again.
      */
     fun makeThisDeviceReachable() {
         if (_makeReachable.value == MakeReachableState.Busy) return
@@ -1470,15 +1475,36 @@ class ContactsViewModel(
         val url = nodeUrl()
         _makeReachable.value = MakeReachableState.Busy
         viewModelScope.launch {
-            try {
-                val done = api.announceThisDevice(url)
-                if (epoch != sessionEpoch) return@launch
-                _makeReachable.value = MakeReachableState.Done(done.announceTakesEffect)
-                loadContactCode()
+            val ended = try {
+                MakeReachableState.Done(nextStartAnnounced = api.announceThisDevice(url).nextStartAnnounced == true)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (epoch != sessionEpoch) return@launch
-                _makeReachable.value = MakeReachableState.Failed((e as? NodeRefusal)?.detail)
-                PlatformLogger.e(tag, "[announce] ${e.message}", e)
+                val refusal = (e as? NodeRefusal)?.takeUnless { it.isNoAnswer() }
+                PlatformLogger.w(tag, "[announce] reason_id=${refusal?.reasonId ?: "<none>"} status=${refusal?.statusCode} ${e::class.simpleName}")
+                if (refusal != null) MakeReachableState.Refused(refusal.reasonId) else MakeReachableState.NotKnown()
+            }
+            if (epoch != sessionEpoch) return@launch
+            if (_contactCode.value == ContactCodeState.Closed) {
+                // Closed while the answer was out: it stays closed, and the next opening asks afresh.
+                _makeReachable.value = MakeReachableState.Idle
+                return@launch
+            }
+            _makeReachable.value = ended
+            when (ended) {
+                is MakeReachableState.Done -> loadContactCode()
+                is MakeReachableState.NotKnown -> {
+                    val listed = try {
+                        api.thisDeviceIsAnnounced(url)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                    // Only on the announce it is about: the card may have closed, or the person pressed again.
+                    _makeReachable.update { if (it === ended) MakeReachableState.NotKnown(listed) else it }
+                }
+                else -> Unit
             }
         }
     }

@@ -398,13 +398,13 @@ class Derivation(unittest.TestCase):
         self.assertTrue(any("close_details" in c for p in cf._to_rest(cf.load_card("CSD-027").model) for c in p))
 
     def test_a_press_comes_after_the_screen_opened(self) -> None:
-        # My keys keeps the key its first answer named (`list`, an act the app takes by itself): a Refresh that then gets no answer
-        # leaves the key, so the card draws nothing for it, and "no key" is not looked for.
+        # My keys has the key its first answer named (`list`, an act the app takes by itself) when Refresh is pressed. The press lets it
+        # go and asks who owns the device first: with no answer there is no key, and the line that says so is looked for.
         m = cf.load_card("CSD-037").model
         self.assertEqual((cf._base_env(m)["keyed"], cf._opened_env(m)["keyed"]), ("false", "true"))
         _, rows = cf.survey("CSD-037", {**HOPS, "IdentityManagement": ["destination_me"]})
         failed = next(r for c, r in rows if c.id == "CSD-037 owned=failed")
-        self.assertEqual((type(failed), failed.reason), (cf.Underivable, cf.R_VIEW))
+        self.assertEqual((failed.rest["keyed"], [c.what for c in failed.expect]), ("true", ["FieldRow load_error"]))
 
     def test_what_the_press_itself_changes_is_expected_too(self) -> None:
         # `new_chat` opens the picker and asks the contacts: when they don't come, the picker's own Try again is there.

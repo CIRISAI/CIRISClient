@@ -3880,6 +3880,7 @@ private fun CIRISAppSession(
                     // CSD-095's held changes are drawn on it.
                     approveDevice = approveDeviceViewModel,
                     selfRoster = selfRosterViewModel,
+                    onOpenThisDevice = { currentScreen = entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE) },
                 )
             }
             is Screen.RemoteNode -> {

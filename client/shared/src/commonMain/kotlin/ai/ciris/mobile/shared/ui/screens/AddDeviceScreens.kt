@@ -78,6 +78,8 @@ object AddDeviceTags {
     const val PASTE = "btn_add_this_device_paste"
     const val PASTE_EMPTY = "txt_add_this_device_paste_empty"
     const val SEND = "btn_add_device_send"
+    /** Why Send is off: no code yet. */
+    const val SEND_REASON = "btn_add_device_send__reason"
     const val MATCH_CODE = "text_add_device_match_code"
     const val STATUS = "text_add_device_status"
     const val OWNER = "text_add_device_owner"
@@ -86,6 +88,7 @@ object AddDeviceTags {
     const val FAILURE = "txt_add_device_failure"
     const val REFUSAL = "txt_add_this_device_refusal"
     const val NEW_REQUEST = "btn_add_device_new_request"
+    const val NEW_REQUEST_REASON = "btn_add_device_new_request__reason"
     const val CANCEL = "btn_add_device_cancel"
     const val CANCEL_OUTCOME = "text_add_device_cancel_outcome"
     const val CANCEL_ERROR = "add_device_cancel_error"
@@ -264,12 +267,15 @@ fun AddThisDeviceSection(
 
         Spacer(Modifier.height(12.dp))
         when {
-            phase == AddDevicePhase.IDLE || phase == AddDevicePhase.SENDING -> CirisButton(
-                label = localizedString(if (phase == AddDevicePhase.SENDING) "mobile.add_device_sending" else "mobile.add_device_send"),
-                tag = AddDeviceTags.SEND,
-                enabled = phase == AddDevicePhase.IDLE && state.contact.isNotBlank(),
-                onClick = onSend,
-            )
+            phase == AddDevicePhase.IDLE || phase == AddDevicePhase.SENDING -> {
+                CirisButton(
+                    label = localizedString(if (phase == AddDevicePhase.SENDING) "mobile.add_device_sending" else "mobile.add_device_send"),
+                    tag = AddDeviceTags.SEND,
+                    enabled = phase == AddDevicePhase.IDLE && state.contact.isNotBlank(),
+                    onClick = onSend,
+                )
+                NeedsCode(AddDeviceTags.SEND_REASON, state.contact)
+            }
             phase == AddDevicePhase.REFUSED -> {
                 RefusalBlock(
                     reasonId = state.refusalReasonId,
@@ -284,6 +290,7 @@ fun AddThisDeviceSection(
                     enabled = state.contact.isNotBlank(),
                     onClick = onSend,
                 )
+                NeedsCode(AddDeviceTags.SEND_REASON, state.contact)
             }
             else -> AddDeviceProgressBlock(state = state, onNewRequest = onSend)
         }
@@ -413,6 +420,7 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
             enabled = state.contact.isNotBlank(),
             onClick = onNewRequest,
         )
+        NeedsCode(AddDeviceTags.NEW_REQUEST_REASON, state.contact)
     }
     if (phase in ownerShownPhases && state.ownerKeyId != null) {
         // The identity is shown, never asked for: the server names it once the approval verifies.
@@ -435,7 +443,16 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
             enabled = state.contact.isNotBlank(),
             onClick = onNewRequest,
         )
+        NeedsCode(AddDeviceTags.NEW_REQUEST_REASON, state.contact)
     }
+}
+
+/** Why the button above is off: there is no code to send to. Drawn only while the field is blank (CSD/5 L5). */
+@Composable
+private fun NeedsCode(tag: String, contact: String) {
+    if (contact.isNotBlank()) return
+    val needs = localizedString("mobile.add_device_send_needs_code")
+    Text(needs, style = CirisTheme.type.label, color = CirisTheme.tokens.dim, modifier = Modifier.testable(tag, needs))
 }
 
 // ════════════════════════════ THE APPROVING DEVICE ════════════════════════════

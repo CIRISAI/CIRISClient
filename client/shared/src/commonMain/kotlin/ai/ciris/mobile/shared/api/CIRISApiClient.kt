@@ -4858,6 +4858,9 @@ class CIRISApiClient internal constructor(
      * PREREQ: a fed-ID must already be minted on the node ([mintUserIdentity]) and
      * [token] must be the EXISTING owner's session (password/OAuth login). Returns
      * `{ owner, node_key_id, owner_binding_attestation_id }`.
+     *
+     * Sent with NO body: the node signs with the key the mint made active. Any body, `{}` too, is read as a
+     * binding staged elsewhere and refused (CIRISClient#629).
      */
     suspend fun upgradeOwnerToFedId(
         localNodeUrl: String = LOCAL_NODE_URL,
@@ -4869,13 +4872,10 @@ class CIRISApiClient internal constructor(
         return try {
             val response = client.post("$localNodeUrl/v1/self/upgrade-owner") {
                 token?.let { header("Authorization", "Bearer $it") }
-                contentType(ContentType.Application.Json)
-                setBody("{}")
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} answer=${answerForLog(raw)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("upgrade-owner failed: ${response.status}: ${raw.take(200)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             raw
         } catch (e: Exception) {
@@ -5031,6 +5031,29 @@ class CIRISApiClient internal constructor(
             decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.AnnounceOwnershipResponse.serializer())
         } catch (e: Exception) {
             logException(method, e, "localNodeUrl=$localNodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The devices [fedId] made known to the federation, by key: `GET {nodeUrl}/v1/federation/people/{fed_id}/nodes`
+     * (public). A node that can't say answers `federation.people_nodes_not_in_62` or `federation.people_nodes_unavailable`,
+     * thrown as a [NodeRefusal]: that is "not known", never "none".
+     */
+    suspend fun getAnnouncedNodes(fedId: String, nodeUrl: String = LOCAL_NODE_URL): List<String> {
+        val method = "getAnnouncedNodes"
+        logDebug(method, "GET $nodeUrl/v1/federation/people/{fed_id}/nodes")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/federation/people/${fedId.encodeURLPathPart()}/nodes")
+            if (!response.status.isSuccess()) {
+                throw nodeRefusal(method, response.status, runCatching { response.bodyAsText() }.getOrDefault(""))
+            }
+            decodeFederationEnvelope(response.bodyAsText(), ai.ciris.mobile.shared.models.federation.AnnouncedNodesResponse.serializer()).nodes
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
             throw e
         } finally {
             client.close()
