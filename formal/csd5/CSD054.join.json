@@ -7,7 +7,7 @@
  "card": "CSD-054",
  "surface": "consent",
  "registry_draft": 7,
- "distinct_states": 123201,
+ "distinct_states": 388741,
  "context": [],
  "locals": {
   "write_result": {
@@ -57,18 +57,45 @@
      "type": "bool",
      "facet": "data"
     },
+    "said": {
+     "type": "enum",
+     "values": [
+      "none",
+      "accepted",
+      "declined",
+      "undecided"
+     ],
+     "facet": "data"
+    },
+    "pending_unread": {
+     "type": "bool",
+     "facet": "data"
+    },
     "impact": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "impact_unread": {
      "type": "bool",
      "facet": "data"
     },
     "audit": {
      "type": "bool",
      "facet": "data"
+    },
+    "audit_unread": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "record.answer = answered or (record.stream = none and not record.pending and not record.impact and not record.audit)",
-    "record.stream in [partnered, anonymous] or not record.impact"
+    "record.answer = answered or (record.stream = none and record.said = none and not record.pending and not record.impact and not record.audit)",
+    "record.answer = answered or (not record.pending_unread and not record.impact_unread and not record.audit_unread)",
+    "record.said = none or not record.pending",
+    "not record.pending_unread or (record.said = none and not record.pending)",
+    "not record.impact_unread or not record.impact",
+    "not record.audit_unread or not record.audit",
+    "record.stream in [partnered, anonymous] or (not record.impact and not record.impact_unread)"
    ],
    "via": {
     "verb": "GET",
@@ -227,12 +254,13 @@
      "id": "partner",
      "primitive": "Action",
      "tags": {
-      "root": "btn_consent_partner"
+      "root": "btn_consent_partner",
+      "reason": "btn_consent_partner__reason"
      },
      "shows": [],
      "sent_from": "action",
      "present": "answered",
-     "enabled": "record.stream != partnered",
+     "enabled": "record.stream != partnered and options_read",
      "per": null
     }
    ],
@@ -294,6 +322,30 @@
    "present": "answered and (requested or record.pending)",
    "tags": {
     "root": "txt_consent_pending"
+   }
+  },
+  {
+   "id": "partnership_answer",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "record"
+   },
+   "per": null,
+   "present": "answered and not requested and record.said != none",
+   "tags": {
+    "root": "txt_consent_partnership_answer"
+   }
+  },
+  {
+   "id": "partnership_unread",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "record"
+   },
+   "per": null,
+   "present": "answered and not requested and record.pending_unread",
+   "tags": {
+    "root": "txt_consent_partnership_unread"
    }
   },
   {
@@ -386,6 +438,30 @@
    "present": "answered and record.audit",
    "tags": {
     "root": "row_consent_audit.<audit_entry>"
+   }
+  },
+  {
+   "id": "impact_unread",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "record"
+   },
+   "per": null,
+   "present": "answered and record.impact_unread",
+   "tags": {
+    "root": "txt_consent_impact_unread"
+   }
+  },
+  {
+   "id": "audit_unread",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "record"
+   },
+   "per": null,
+   "present": "answered and record.audit_unread",
+   "tags": {
+    "root": "txt_consent_audit_unread"
    }
   },
   {

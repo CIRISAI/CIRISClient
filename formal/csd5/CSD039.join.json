@@ -7,7 +7,7 @@
  "card": "CSD-039",
  "surface": "data",
  "registry_draft": 7,
- "distinct_states": 746235,
+ "distinct_states": 713435,
  "context": [
   "mode"
  ],
@@ -28,7 +28,6 @@
    "type": "enum",
    "values": [
     "none",
-    "error",
     "refused",
     "capture",
     "no_answer"
@@ -402,16 +401,6 @@
    }
   },
   {
-   "id": "act_error",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "act_error = error",
-   "tags": {
-    "root": "txt_data_act_error"
-   }
-  },
-  {
    "id": "act_refused",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -566,7 +555,7 @@
     "read": "page"
    },
    "per": null,
-   "present": "agent_loaded",
+   "present": "agent_loaded and page.edition != two",
    "tags": {
     "root": "txt_data_community_peer"
    }
@@ -578,9 +567,19 @@
     "read": "page"
    },
    "per": null,
-   "present": "agent_loaded",
+   "present": "agent_loaded and page.edition != two",
    "tags": {
     "root": "txt_data_community_pending"
+   }
+  },
+  {
+   "id": "community_peer_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and page.edition != two",
+   "tags": {
+    "root": "txt_data_community_peer_unread"
    }
   },
   {

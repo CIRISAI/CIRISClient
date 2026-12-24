@@ -49,7 +49,7 @@ fields:
     use: display-only
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
     example: "family"
-    renders: "Who can see it: a ScopePill that names the circle the node sent (self, family, community, affiliations or federation). A row at species or biosphere has no circle of its own and is said in words (CIRISConstitution#292)"
+    renders: "Who can see it: a ScopePill that names the circle the node sent (self, family, community, affiliations or federation). A row at species or biosphere has no circle of its own and is said in words, without a pill (CIRISConstitution#292); any other word is drawn as it was sent"
     tag: receipt_scope
   - ceg: x_private:dimension
     use: display-only
@@ -70,8 +70,12 @@ fields:
 (`Fact.Wire`); the constitution FIXES it for this kind of record so it is true
 without being sent (`Fact.ByRule`, with the section named under the value); or
 the node did not send it (`Fact.NotSent`: "This was not provided.", en
-`ceg.envelope.not_sent`, in the error tone). Never a guess, never blank, never reduced: all five rows render on
-a phone as on a desktop.
+`ceg.envelope.not_sent`, in the error tone). Where the app has a line of its own about a
+record the node said nothing of, that line stands under "This was not provided."
+(`Fact.InOurWords`) and is never drawn as a value the node sent. Never a guess, never blank, never reduced: all five rows render on
+a phone as on a desktop. The notes others left keep the same rule: a node that sent no
+such member reads "This was not provided.", and "Nobody has left a note." is only what
+an empty list says.
 
 The five envelope members are `x_private:` because they are CC 2.1 envelope
 members, not registry families — the same convention CSD-004 established for
@@ -120,15 +124,15 @@ running node):
 when there is no grant: the node sent it. "Who sent it", "Who can see it" and "The rule
 it follows" are "This was not provided." "What it is" depends on the node's edition
 (`GET /v1/federation/conformance`, `edition`): on edition 1 a grant-less row names the
-consent rule `ByRule` (`consent:replication:v1`, CC 3.3.7); on any other edition the
-code draws a sentence of its own, "A contact kept on this device only. Nothing was
-signed." (`mobile.receipt_contact_local`). "Where the bytes are" is "This was not
-provided." (People hands the sheet no holders). The edition and the kind of each fact
+consent rule `ByRule` (`consent:replication:v1`, CC 3.3.7); on any other edition it is
+"This was not provided." with a sentence of the app's own under it, "A contact kept on this device only. Nothing was
+signed." (`mobile.receipt_contact_local`), except on a node with `contacts:remove-ends-contact` (§6, open
+question 3). "Where the bytes are" and "Notes others left"
+are "This was not provided." (People hands the sheet no holders, and the route sends no
+notes). The edition and the kind of each fact
 change what a row says, not whether it is drawn, so they are words and not inputs here
-(`CSD5.md` §6). Two rows are wrong today, in the code: "What it is" on a node that did
-not answer edition 1 (two gaps: how the sentence is drawn, and when), and the notes.
-They are the first three `csd:code_gaps` below; the fourth is the pill's, on a row that
-sends its scope (`scope-pill-folds-circles`). Whether the sentence's words are true of
+(`CSD5.md` §6). One row is wrong today, in the code: "What it is" on a node whose edition
+was not read (gap `local-sentence-on-unread-edition`). Whether the sentence's words are true of
 a contact a v0.7.5 node added is §6, open question 3.
 
 **What the model leaves out.** The sheet's acts. Open chat, Rename and Remove are
@@ -161,8 +165,8 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/ReceiptSheet.kt
 instances:
   # The five facts, in the order they are drawn. Each row is drawn every time, as sent, fixed by rule, or
-  # "This was not provided." (never blank, never left out). Who can see it is a ScopePill when a sent scope folds
-  # to a circle, and the same row otherwise.
+  # "This was not provided." (never blank, never left out). Who can see it is a ScopePill when a sent scope has a
+  # circle of its own, and the same row in words otherwise.
   - {id: receipt_subject, primitive: FieldRow, of: row, per: contact, present: "row = ok", was: receipt_subject}
   - {id: receipt_attester, primitive: FieldRow, of: row, per: contact, present: "row = ok", was: receipt_attester}
   - {id: receipt_scope, primitive: FieldRow, of: row, per: contact, present: "row = ok", was: receipt_scope}
@@ -173,7 +177,7 @@ instances:
   - {id: receipt_for_agent, primitive: FieldRow, of: row, per: contact, present: "row = ok and row.grant", was: receipt_for_agent}
   # Where the bytes are: People hands the sheet none, so it reads "This was not provided." in the error tone.
   - {id: receipt_holders, primitive: FieldRow, of: row, per: contact, present: "row = ok", was: receipt_holders}
-  # Notes others left (gap `notes-zero-not-sent`).
+  # Notes others left: no route sends any, so it reads "This was not provided." in the error tone.
   - {id: receipt_notes, primitive: FieldRow, of: row, per: contact, present: "row = ok", was: receipt_notes}
 ```
 
@@ -185,30 +189,12 @@ acts:
 ```
 
 ```yaml csd:code_gaps
-- id: local-sentence-drawn-as-sent
-  card: 'a fact is sent by the node, fixed by a rule the sheet names, or not sent, and the sheet says which. A sentence this client writes is none of those and is not drawn as a value the node sent'
-  code: 'contactReceipt draws `mobile.receipt_contact_local` ("A contact kept on this device only. Nothing was signed.") as `Fact.Wire`, so the sheet presents the client''s own sentence as a value the node sent, and `wireFacts` counts it'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleSupport.kt
-  open_while: 'Fact\.Wire\(localDimension\)'
 - id: local-sentence-on-unread-edition
   card: 'an edition that was never read is not taken for a 0.6 node: the sentence is said only when the node answered edition 2'
   code: 'contactReceipt draws the sentence on any edition other than 1, `NodeEdition.UNKNOWN` included (the conformance read not made yet, or not answered), so on a 0.5 node, where a contact is a signed consent grant, a grant-less row can say "Nothing was signed."'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/PeopleSupport.kt
   open_while: 'else if \(localDimension\.isNotBlank\(\)\)'
-- id: notes-zero-not-sent
-  card: 'a member the node did not send reads "This was not provided.": GET /v1/contacts sends no notes, so a contact''s notes row says they were not provided'
-  code: '`Receipt.notes` defaults to an empty list and contactReceipt sets none, so every contact''s sheet says "Nobody has left a note." (`mobile.receipt_notes_none`), a zero the node never sent'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/Receipt.kt
-  open_while: 'val notes: List<ReceiptNote> = emptyList\(\)'
-- id: scope-pill-folds-circles
-  card: 'the pill names the circle the node sent: community and affiliations are two circles, and a row at species or biosphere, which have no circle of their own, is said in words (CIRISConstitution#292)'
-  code: 'cohortScopeOf draws community and affiliations as one circle, and species, biosphere, planet and federation as another; it also reads planet as another word for biosphere, for which CC has no note (CIRISConstitution#294)'
-  issue: 'CIRISClient#725'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt
-  open_while: '"community", "affiliations" -> CohortScope\.GLOBAL_COMMUNITIES'
 ```
 
 ## 3. Contracts (who)
@@ -256,14 +242,14 @@ key open on this node, or through the person's other node on a device that holds
 of theirs, it signs the person's owner binding of this node and their device occurrence,
 both addressed to the contact (v0.7.5 `add_contact_for_owner`,
 `src/contacts_chat.rs:1167-1186`; `address_to_contact`, `src/rooms.rs:4464-4543`), and
-the list row says nothing of it. The code draws "What it is" as "A contact kept on this
-device only. Nothing was signed." (en `mobile.receipt_contact_local`,
-`receipt_dimension`), and the attester, the scope and the rule each `NotSent`: "This was
-not provided." The sheet names no consent and guesses no audience. That sentence is this
+the list row says nothing of it. "What it is" (`receipt_dimension`), the attester, the
+scope and the rule each read "This was not provided.", and under "What it is" stands "A
+contact kept on this device only. Nothing was signed." (en `mobile.receipt_contact_local`),
+except on a node with `contacts:remove-ends-contact` (0.7.7 on; §6, open question 3).
+The sheet names no consent and guesses no audience. That sentence is this
 client's, not the node's, so it is not drawn as a value the node sent, and it is said
-only when the node answered edition 2. The code breaks both rules today: it draws the
-sentence as a value the node sent (gap `local-sentence-drawn-as-sent`), and draws it on
-any edition but 1, an edition it never read included (gap
+only when the node answered edition 2. The code breaks the second rule today: it draws
+the sentence on any edition but 1, an edition it never read included (gap
 `local-sentence-on-unread-edition`). Whether its words are true of a contact added at
 v0.7.5 is §6, open question 3.
 
@@ -287,6 +273,10 @@ Bound per surface; CSD-005 §4 is the first instance.
 A card CSD that binds this template asserts `visible:` on all five `receipt_*`
 tags after clicking its `btn_receipt_<id>`; a card whose rows are furniture
 asserts `absent: [btn_receipt_*]` instead.
+
+**Tested by drawing.** `ReceiptSheetDrawnTest` reads the rows of the sheet in English:
+notes that were not sent and a list with none, each circle by its own name, and a
+contact's receipt with the app's sentence under "This was not provided."
 
 **The CSD/5 model** (§2.1) is 5 states (4 stored): the sheet before and after it holds
 its row, with and without a grant. `formal/csd5/CSD006.tla` is the same model for TLC.
@@ -328,7 +318,8 @@ Each stays open until the one named answers it.
    sends `author` alone (`file_json`, `:1278-1294`); no row says which rule it follows. Who
    decides: CIRISServer, which members a file row carries and where the rule is read from
    (CIRISServer#1026).
-3. **What a 0.6 contact's receipt says it is.** The sentence the code draws, "A
+3. **What a 0.6 contact's receipt says it is.** The sentence the code draws under
+   "This was not provided.", "A
    contact kept on this device only. Nothing was signed.", was written for an add that
    signs no row. An add by a person's code signs their owner binding of this node and
    their device occurrence, addressed to the contact, whenever the person's key is open
@@ -337,6 +328,12 @@ Each stays open until the one named answers it.
    fixes, or "This was not provided.") "What it is" on a 0.6 contact is not sent. The
    same rule (§1) says a row that carries no signed claim has no hamburger, and a 0.6
    contact row is drawn with one because the sheet holds the contact's acts (CSD-005).
+   From 0.7.7 on (`contacts:remove-ends-contact`) the sentence also contradicts the sheet
+   it stands on. A contact there is a signed row addressed to them, copied to all of this
+   person's devices (v0.7.8 `src/contacts_chat.rs`, above `adopt_contacts_of_owner`), and
+   the sheet says under Remove that they are taken off the contacts on all of those devices
+   and that theirs are told. So until this is answered the app says nothing of its own
+   there: "What it is" reads "This was not provided." alone. Older nodes keep the sentence.
    Whether the receipt says "not provided" there, or a sentence that claims only what
    this node keeps, and whether a 0.6 contact has a receipt at all: CIRISClient (Eric)
    decides. Whether the list row carries what was signed for the contact

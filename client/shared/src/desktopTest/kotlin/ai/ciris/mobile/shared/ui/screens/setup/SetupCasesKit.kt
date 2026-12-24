@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
 import ai.ciris.mobile.shared.viewmodels.ApplyItem
 import ai.ciris.mobile.shared.viewmodels.FakeCIRISApiClientForBilling
@@ -34,10 +35,12 @@ import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.scene.ComposeSceneContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.Json
@@ -92,17 +95,22 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
             override fun onLayoutChange(semanticsOwner: SemanticsOwner, semanticsNodeId: Int) = Unit
         }
     }
-    private val scene = CanvasLayersComposeScene(
-        density = Density(1f),
-        size = IntSize(width, height),
-        composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
-    ).also { it.setContent(content) }
+    private val scene = PageThread.run {
+        CanvasLayersComposeScene(
+            density = Density(1f),
+            size = IntSize(width, height),
+            coroutineContext = PageThread,
+            composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
+        ).also { it.setContent(content) }
+    }
     private var at = 0L
 
     /** Draw on, about 16 ms of the page's own clock a frame. */
     fun frames(n: Int) = repeat(n) {
-        surface.canvas.clear(0)
-        scene.render(surface.canvas.asComposeCanvas(), at)
+        PageThread.run {
+            surface.canvas.clear(0)
+            scene.render(surface.canvas.asComposeCanvas(), at)
+        }
         at += 16_000_000L
     }
 
@@ -116,6 +124,16 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
         owners.forEach { read(it.unmergedRootSemanticsNode, within = tag == null) }
     }
 
+    /** How each text inside [tag] was laid out, from top to bottom. */
+    fun layouts(tag: String): List<TextLayoutResult> = buildList {
+        fun read(node: SemanticsNode, within: Boolean) {
+            val here = within || node.config.getOrNull(SemanticsProperties.TestTag) == tag
+            if (here) node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(this)
+            node.children.forEach { read(it, here) }
+        }
+        owners.forEach { read(it.unmergedRootSemanticsNode, within = false) }
+    }
+
     /** The tags that start with [prefix], in the page's own order: a row scrolled out of sight has no place to sort it by. */
     fun tagged(prefix: String): List<String> = buildList {
         fun read(node: SemanticsNode) {
@@ -126,7 +144,7 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
     }
 
     override fun close() {
-        scene.close()
+        PageThread.run { scene.close() }
         surface.close()
     }
 }

@@ -19,6 +19,9 @@ import ai.ciris.mobile.shared.ui.screens.LogsAfterDownload
 import ai.ciris.mobile.shared.ui.screens.LogsFilter
 import ai.ciris.mobile.shared.ui.screens.logsAfterDownload
 import ai.ciris.mobile.shared.ui.screens.logsDownloadEnabled
+import ai.ciris.mobile.shared.ui.screens.logsReadState
+import ai.ciris.mobile.shared.ui.screens.logsShowsEmpty
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -69,16 +72,20 @@ class LogsOneStreamTest {
         val nodeNewestFirst: Boolean = true,
     ) : LogsReadApi {
         val asked = mutableListOf<String>()
-        private fun page(all: List<SystemLogApiData>, level: String?, limit: Int): List<SystemLogApiData> =
-            all.filter { level == null || it.level.equals(level, ignoreCase = true) }.takeLast(limit)
+        /** Set: the assistant's answer comes when this is completed. */
+        var brainWaits: CompletableDeferred<Unit>? = null
+        private fun page(all: List<SystemLogApiData>, level: String?, service: String?, limit: Int): List<SystemLogApiData> =
+            all.filter { level == null || it.level.equals(level, ignoreCase = true) }
+                .filter { service == null || service in it.service }.takeLast(limit)
         override suspend fun brainLogs(level: String?, service: String?, limit: Int): SystemLogsData {
             asked += "brain:${level ?: "*"}"
-            val got = page(brain ?: throw RuntimeException("API error: HTTP 502"), level, limit)
+            brainWaits?.await()
+            val got = page(brain ?: throw RuntimeException("API error: HTTP 502"), level, service, limit)
             return SystemLogsData(got, got.size, false)
         }
         override suspend fun nodeLogs(level: String?, service: String?, limit: Int): SystemLogsData {
             asked += "node:${level ?: "*"}"
-            val got = page(node ?: throw RuntimeException("API error: HTTP 401"), level, limit)
+            val got = page(node ?: throw RuntimeException("API error: HTTP 401"), level, service, limit)
             return SystemLogsData(if (nodeNewestFirst) got.reversed() else got, got.size, false)
         }
     }
@@ -171,6 +178,125 @@ class LogsOneStreamTest {
         assertEquals(2, vm.state.value.logs.size)
     }
 
+    /** What an AI assistant from 3.1.1 answers: its own lines and, under `ciris_node`, the node's. */
+    private val bothAtTheAssistant = listOf(
+        line("2026-12-14T08:00:01.000+00:00", "INFO", "ciris_server::http_log: node one", service = "ciris_node"),
+        line("2026-12-14T08:00:02+00:00", "INFO", "agent two"),
+    )
+
+    @Test fun the_devices_lines_in_the_assistants_answer_are_not_drawn_a_second_time() = stream {
+        val host = Host(node = listOf(line("2026-12-14T08:00:01.000100Z", "INFO", "node one")), brain = bothAtTheAssistant)
+        val vm = vm(host); open(vm)
+        assertEquals(listOf("node one", "agent two"), vm.state.value.logs.map { it.message })
+        assertEquals(listOf(LogOrigin.DEVICE, LogOrigin.AGENT), vm.state.value.logs.map { it.origin })
+        host.asked.clear()
+        vm.updateFilter(LogsFilter(origin = LogOrigin.AGENT)); runCurrent()
+        assertEquals(listOf("agent two"), vm.state.value.logs.map { it.message }, "the device's lines are not the assistant's")
+        assertEquals(listOf("brain:*"), host.asked)
+        host.asked.clear()
+        vm.updateFilter(LogsFilter(origin = LogOrigin.DEVICE)); runCurrent()
+        assertEquals(listOf("node one"), vm.state.value.logs.map { it.message })
+        assertEquals(listOf("node:*"), host.asked, "the device's own answer is enough")
+    }
+
+    @Test fun a_node_inside_the_assistants_process_has_its_lines_in_the_assistants_answer_and_they_are_the_devices() = stream {
+        val host = Host(node = emptyList(), brain = bothAtTheAssistant)
+        val vm = vm(host); open(vm)
+        assertEquals(listOf(LogOrigin.DEVICE, LogOrigin.AGENT), vm.state.value.logs.map { it.origin })
+        vm.updateFilter(LogsFilter(origin = LogOrigin.DEVICE)); runCurrent()
+        assertEquals(listOf(LogOrigin.DEVICE), vm.state.value.logs.map { it.origin })
+        assertNull(vm.state.value.error)
+        // The device's own route silent: its lines came all the same, and nothing is said to be missing.
+        host.node = null
+        vm.updateFilter(LogsFilter()); runCurrent()
+        assertEquals(2, vm.state.value.logs.size)
+        assertTrue(vm.state.value.unread.isEmpty())
+        // Nobody has a line of the device's, and its route does not answer: that is a failure, not an empty list.
+        host.brain = listOf(line("2026-12-14T08:00:02+00:00", "INFO", "agent two"))
+        vm.updateFilter(LogsFilter(origin = LogOrigin.DEVICE)); runCurrent()
+        assertTrue(vm.state.value.error != null)
+    }
+
+    @Test fun a_line_keeps_its_id_when_newer_ones_come_and_two_alike_do_not_share_one() = stream {
+        val twice = line("2026-12-14T08:00:01Z", "INFO", "same words")
+        val host = Host(node = listOf(twice, twice))
+        val vm = vm(host, hasAgent = false); open(vm)
+        val first = vm.state.value.logs.map { it.id }
+        assertEquals(2, first.toSet().size)
+        host.node = listOf(line("2026-12-14T08:00:00Z", "INFO", "late to arrive"), twice, twice, line("2026-12-14T08:00:02Z", "INFO", "newer"))
+        vm.refresh(); runCurrent()
+        assertEquals(first, vm.state.value.logs.filter { it.message == "same words" }.map { it.id })
+    }
+
+    @Test fun a_changed_filter_lets_go_of_the_lines_that_answered_the_last_one() = stream {
+        val host = Host(node = listOf(line("2026-12-14T08:00:01Z", "INFO", "only info")))
+        val vm = vm(host, hasAgent = false); open(vm)
+        assertEquals("populated", logsReadState(vm.state.value, LogOrigin.DEVICE))
+        vm.updateFilter(LogsFilter(level = "ERROR"))
+        assertTrue(vm.state.value.logs.isEmpty(), "INFO lines are not the answer to ERROR+")
+        host.node = null
+        runCurrent()
+        assertEquals("error", logsReadState(vm.state.value, LogOrigin.DEVICE))
+        assertTrue(vm.state.value.logs.isEmpty(), "and none stands under the failure")
+    }
+
+    @Test fun a_slow_assistant_does_not_hold_back_the_devices_lines() = stream {
+        val host = Host(node = listOf(line("2026-12-14T08:00:01Z", "INFO", "node one")), brain = listOf(line("2026-12-14T08:00:02Z", "INFO", "agent two")))
+        host.brainWaits = CompletableDeferred()
+        val vm = vm(host); open(vm)
+        assertEquals(listOf("node one"), vm.state.value.logs.map { it.message }, "shown while the assistant is awaited")
+        assertEquals("populated", logsReadState(vm.state.value, LogOrigin.DEVICE))
+        assertEquals("loading", logsReadState(vm.state.value, LogOrigin.AGENT))
+        assertTrue(vm.state.value.unread.isEmpty(), "still awaited is not missing")
+        host.brainWaits!!.complete(Unit); host.brainWaits = null; runCurrent()
+        assertEquals(listOf("node one", "agent two"), vm.state.value.logs.map { it.message })
+        assertFalse(vm.state.value.isLoading)
+    }
+
+    @Test fun the_screen_opens_afresh_and_not_on_the_last_visits_search_and_filter() = stream {
+        val host = Host(node = listOf(line("2026-12-14T08:00:01Z", "INFO", "one"), line("2026-12-14T08:00:02Z", "ERROR", "two")))
+        val vm = vm(host, hasAgent = false); open(vm)
+        vm.updateFilter(LogsFilter(level = "ERROR")); runCurrent()
+        vm.updateSearch("nothing has this")
+        assertTrue(logsShowsEmpty(vm.state.value))
+        vm.stopPolling()
+        assertTrue(vm.state.value.logs.isEmpty(), "nothing of the last visit is drawn before this one's answer")
+        open(vm)
+        assertEquals(listOf("one", "two"), vm.state.value.logs.map { it.message })
+        assertEquals(LogsFilter(), vm.state.value.filter)
+        assertEquals("", vm.state.value.searchQuery)
+    }
+
+    @Test fun a_picked_service_can_be_changed_and_taken_off_when_it_has_no_line() = stream {
+        val host = Host(node = listOf(line("2026-12-14T08:00:01Z", "INFO", "a", service = "ciris_server::http_log"), line("2026-12-14T08:00:02Z", "INFO", "b", service = "ciris_server::relay")))
+        val vm = vm(host, hasAgent = false); open(vm)
+        assertEquals(listOf("ciris_server::http_log", "ciris_server::relay"), vm.state.value.availableServices)
+        vm.updateFilter(LogsFilter(service = "ciris_server::relay", level = "ERROR")); runCurrent()
+        assertTrue(vm.state.value.logs.isEmpty())
+        assertEquals(listOf("ciris_server::http_log", "ciris_server::relay"), vm.state.value.availableServices)
+    }
+
+    // csd-case: CSD-029 device=ok
+    // csd-case: CSD-029 agent=ok
+    // csd-case: CSD-029 agent.answer=listed
+    @Test fun each_origins_read_says_its_own_state() = stream {
+        val host = Host(node = emptyList(), brain = null)
+        val vm = vm(host)
+        assertEquals("idle", logsReadState(vm.state.value, LogOrigin.DEVICE))
+        open(vm)
+        assertEquals("empty", logsReadState(vm.state.value, LogOrigin.DEVICE))
+        assertEquals("error", logsReadState(vm.state.value, LogOrigin.AGENT))
+        assertFalse(logsShowsEmpty(vm.state.value), "nothing here and one that did not answer is not an empty log")
+        host.brain = listOf(line("2026-12-14T08:00:02Z", "INFO", "agent two"))
+        vm.refresh(); runCurrent()
+        assertEquals("populated", logsReadState(vm.state.value, LogOrigin.AGENT))
+        vm.updateSearch("no such words")
+        assertTrue(logsShowsEmpty(vm.state.value))
+        assertEquals("populated", logsReadState(vm.state.value, LogOrigin.AGENT), "the search asks nothing and changes no read")
+        vm.updateFilter(LogsFilter(origin = LogOrigin.AGENT)); runCurrent()
+        assertNull(logsReadState(vm.state.value, LogOrigin.DEVICE), "not asked, not said")
+    }
+
     @Test fun when_the_agent_does_not_answer_the_devices_lines_still_show_and_the_screen_says_whose_are_missing() = stream {
         val host = Host(node = listOf(line("2026-12-14T08:00:01Z", "INFO", "node is fine")), brain = null)
         val vm = vm(host); open(vm)
@@ -179,6 +305,8 @@ class LogsOneStreamTest {
         assertNull(vm.state.value.error, "one origin answering is not a failed read")
     }
 
+    // csd-case: CSD-029 device=failed
+    // csd-case: CSD-029 agent=failed
     @Test fun when_nothing_answers_it_is_an_error_and_never_an_empty_list() = stream {
         val vm = vm(Host(node = null, brain = null)); open(vm)
         assertTrue(vm.state.value.error?.contains("401") == true, "${vm.state.value.error}")
@@ -328,18 +456,25 @@ class LogsOneStreamTest {
         assertEquals(listOf("brain:*"), host.asked)
     }
 
+    // csd-case: CSD-029 download=done
+    // csd-case: CSD-029 download_result=saved
     @Test fun with_an_agent_download_saves_its_zip() = stream {
         val vm = vm()
         vm.downloadLogs(); runCurrent()
         assertEquals(LogsDownloadState.Saved("Downloads/ciris-logs.zip", 3), vm.download.value)
     }
 
+    // csd-case: CSD-029 download=refused
+    // csd-case: CSD-029 download_result=own_only
+    // csd-case: CSD-029 download=failed
+    // csd-case: CSD-029 download_result=unanswered
     @Test fun every_answer_but_the_zip_still_ends_with_a_file_and_says_why_it_is_the_devices() = stream {
         val cases = listOf(
             LogsDownload.AgentNotAnswering to LocalCause.AGENT_SILENT,
             LogsDownload.AgentTooOld to LocalCause.AGENT_TOO_OLD,
             LogsDownload.NotOwner("Insufficient permissions.") to LocalCause.NOT_OWNER,
             LogsDownload.Failed(500, "disk") to LocalCause.AGENT_REFUSED,
+            LogsDownload.Failed(0, "Connection reset by peer") to LocalCause.AGENT_SILENT,
         )
         for ((answer, cause) in cases) {
             val vm = vm(agent = Agent(answer))

@@ -26,23 +26,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import ai.ciris.api.models.GraphScope
-import ai.ciris.api.models.NodeType
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
+import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
+import ai.ciris.mobile.shared.ui.screens.memoryFailureWord
+import ai.ciris.mobile.shared.ui.screens.memoryScopeWords
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /** What the graph area is showing. Error and empty are never both true (CSD/3 §2.2). */
-enum class GraphBody { LOADING, FAILED, EMPTY, POPULATED }
+enum class GraphBody { IDLE, LOADING, FAILED, EMPTY, POPULATED }
 
 /** Pure: which body [state] draws. The empty card needs a SUCCESSFUL read that found nothing. */
 fun graphBody(state: GraphDisplayState): GraphBody = when {
     state.isLoading -> GraphBody.LOADING
-    state.error != null -> GraphBody.FAILED
+    state.failure != null -> GraphBody.FAILED
+    !state.asked -> GraphBody.IDLE
     state.nodes.isEmpty() -> GraphBody.EMPTY
     else -> GraphBody.POPULATED
 }
@@ -53,16 +59,17 @@ fun graphBody(state: GraphDisplayState): GraphBody = when {
  * Features:
  * - Force-directed graph layout
  * - Pan/zoom with gestures
- * - Node filtering by scope and type
+ * - A range and the telemetry in or out
  * - Node selection with details panel
  * - Multiple layout options
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GraphMemoryScreen(
     state: GraphDisplayState,
     filter: GraphFilter,
-    stats: GraphStats,
+    /** Null until the device answered with a list. */
+    stats: GraphStats?,
     cylinderLayout: CylinderLayout,
     onRefresh: () -> Unit,
     onFilterChange: (GraphFilter) -> Unit,
@@ -74,17 +81,18 @@ fun GraphMemoryScreen(
     onNodeDragEnd: (String) -> Unit,
     onStartSimulation: () -> Unit,
     onStopSimulation: () -> Unit,
-    onNavigateBack: () -> Unit,
+    onSwitchToList: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var showLayoutPicker by remember { mutableStateOf(false) }
 
-    // The state of the picture, as CSD-028 names it: a read that is out or has failed, whatever is still drawn.
+    // The state of the picture, as CSD-028 names it.
     val body = graphBody(state)
     val memoriesState = when (body) {
+        GraphBody.IDLE -> "idle"
         GraphBody.LOADING -> "loading"
-        GraphBody.FAILED -> "error"
+        GraphBody.FAILED -> state.failure?.let { memoryFailureWord(it) } ?: "error"
         GraphBody.EMPTY -> "empty"
         GraphBody.POPULATED -> "populated"
     }
@@ -95,8 +103,10 @@ fun GraphMemoryScreen(
             .background(GraphColors.Background)
             .testable("state_graph_memory_memories", memoriesState)
     ) {
-        // Main graph canvas - switch based on layout type
-        if (state.layout == GraphLayout.CYLINDER) {
+        // The picture, once there is one: switch based on layout type
+        if (body != GraphBody.POPULATED) {
+            // Nothing of an earlier answer stays under what the read came to.
+        } else if (state.layout == GraphLayout.CYLINDER) {
             CylinderCanvas(
                 state = state,
                 cylinderLayout = cylinderLayout,
@@ -138,36 +148,24 @@ fun GraphMemoryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = CIRISIcons.arrowBack,
-                            contentDescription = localizedString("common_back"),
-                            tint = GraphColors.LabelColor
-                        )
-                    }
-
-                    // List view button
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testableWithHandler("btn_graph_memory_switch_list") { onNavigateBack() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.log,
-                            contentDescription = localizedString("graph_title"),
-                            tint = GraphColors.LabelColor
-                        )
-                    }
+                // The shell's header names the screen and holds the way back (CSD-149): here is the switch to the list.
+                IconButton(
+                    onClick = onSwitchToList,
+                    modifier = Modifier.testableWithHandler("btn_graph_memory_switch_list") { onSwitchToList() }
+                ) {
+                    Icon(
+                        imageVector = CIRISIcons.log,
+                        contentDescription = localizedString("mobile.memory_recent"),
+                        tint = GraphColors.LabelColor
+                    )
                 }
 
-                Text(
-                    text = localizedString("graph_title"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = GraphColors.LabelColor,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row {
+                // On a narrow phone the controls are wider than the bar: they scroll, from Refresh back.
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     // Filter button
                     TextButton(
                         onClick = { showFilters = !showFilters },
@@ -190,30 +188,32 @@ fun GraphMemoryScreen(
                         )
                     }
 
-                    val settle = {
-                        if (state.isSimulationRunning) onStopSimulation()
-                        else onStartSimulation()
-                    }
-                    // Play/pause simulation
-                    IconButton(
-                        onClick = settle,
-                        modifier = Modifier.testableWithHandler("btn_graph_memory_settle") { settle() }
-                    ) {
-                        Icon(
-                            imageVector = if (state.isSimulationRunning) CIRISIcons.close
-                            else CIRISIcons.play,
-                            contentDescription = if (state.isSimulationRunning) localizedString("interact_stop") else localizedString("runtime_resume"),
-                            tint = GraphColors.LabelColor
-                        )
+                    // Play/pause simulation: only the force-directed layout settles
+                    if (state.layout == GraphLayout.FORCE) {
+                        val settle = {
+                            if (state.isSimulationRunning) onStopSimulation()
+                            else onStartSimulation()
+                        }
+                        IconButton(
+                            onClick = settle,
+                            modifier = Modifier.testableWithHandler("btn_graph_memory_settle") { settle() }
+                        ) {
+                            Icon(
+                                imageVector = if (state.isSimulationRunning) CIRISIcons.close
+                                else CIRISIcons.play,
+                                contentDescription = if (state.isSimulationRunning) localizedString("interact_stop") else localizedString("runtime_resume"),
+                                tint = GraphColors.LabelColor
+                            )
+                        }
                     }
 
                     // Refresh
-                    IconButton(onClick = onRefresh, enabled = !state.isLoading, modifier = Modifier
-                        .testableWithHandler("btn_graph_memory_refresh", enabled = !state.isLoading) { onRefresh() }) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("common_refresh"),
-                            tint = GraphColors.LabelColor
+                    CompositionLocalProvider(LocalContentColor provides GraphColors.LabelColor) {
+                        RefreshAction(
+                            "btn_graph_memory_refresh",
+                            reading = state.isLoading,
+                            onRefresh = onRefresh,
+                            reason = localizedString("mobile.common_loading"),
                         )
                     }
                 }
@@ -249,20 +249,48 @@ fun GraphMemoryScreen(
             Column(
                 modifier = Modifier.padding(12.dp)
             ) {
-                val memoryCount = localizedString("graph_nodes").replace("{count}", stats.totalNodes.toString())
+                // A number only once the device answered with a list.
+                val memoryCount = localizedString("mobile.graph_nodes", "count", stats?.totalNodes?.toString() ?: NOT_READ)
                 Text(
                     text = memoryCount,
                     style = MaterialTheme.typography.labelMedium,
                     color = GraphColors.LabelColor,
                     modifier = Modifier.testable("stat_graph_memory_memory_count", memoryCount)
                 )
-                val linkCount = localizedString("graph_edges").replace("{count}", stats.totalEdges.toString())
+                val linkCount = localizedString("mobile.graph_edges", "count", stats?.totalEdges?.toString() ?: NOT_READ)
                 Text(
                     text = linkCount,
                     style = MaterialTheme.typography.labelMedium,
                     color = GraphColors.LabelColorMuted,
                     modifier = Modifier.testable("stat_graph_memory_link_count", linkCount)
                 )
+                // How many of them are filed under each scope, in the colour its points have.
+                if (stats != null && body == GraphBody.POPULATED) {
+                    FlowRow(
+                        modifier = Modifier.widthIn(max = 220.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (scope in GraphScope.entries) {
+                            val filed = "${memoryScopeWords(scope.value)}: ${stats.nodesByScope[scope] ?: 0}"
+                            Text(
+                                text = filed,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GraphColors.getScopeColor(scope),
+                                modifier = Modifier.testable("stat_graph_memory_by_scope.${scope.value}", filed)
+                            )
+                        }
+                    }
+                }
+                // A picture that is not the whole of the range says so (CIRISClient#627).
+                if (state.cut) {
+                    val said = localizedString("mobile.memory_cut", "count", state.nodes.size.toString())
+                    Text(
+                        text = said,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GraphColors.LabelColor,
+                        modifier = Modifier.widthIn(max = 220.dp).testable("txt_graph_memory_cut", said)
+                    )
+                }
                 if (state.isSimulationRunning) {
                     Text(
                         text = localizedString("graph_simulating"),
@@ -317,7 +345,7 @@ fun GraphMemoryScreen(
         // Empty state message when no nodes — ONLY when the read succeeded.
         // A failed read used to draw this card under the error banner, and
         // its advice ("try widening your filter") cannot fix a 500 (CSD-028).
-        if (graphBody(state) == GraphBody.EMPTY) {
+        if (body == GraphBody.EMPTY) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -353,22 +381,20 @@ fun GraphMemoryScreen(
             }
         }
 
-        // Error message
-        state.error?.let { error ->
+        // Why there is no picture
+        state.failure?.let { failure ->
             Surface(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 80.dp)
-                    .padding(horizontal = 16.dp)
-                    .testable("graph_memory_error", error),
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = RoundedCornerShape(8.dp)
+                    .align(Alignment.Center)
+                    .padding(32.dp),
+                color = CirisTheme.tokens.raised,
+                shape = RoundedCornerShape(16.dp)
             ) {
-                Text(
-                    text = error,
-                    modifier = Modifier.padding(12.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodySmall
+                ReadFailureBlock(
+                    failure = failure,
+                    tagPrefix = "state_graph_memory_memories_",
+                    refusedTag = "state_graph_memory_memories__refused",
+                    namedTag = "state_graph_memory_memories__unknown".takeIf { memoryFailureWord(failure) == "unknown" },
                 )
             }
         }
@@ -448,25 +474,6 @@ private fun GraphFiltersPanel(
                     imageVector = CIRISIcons.close,
                     contentDescription = localizedString("common_close"),
                     tint = GraphColors.LabelColorMuted
-                )
-            }
-        }
-
-        // Scope filter (one scope at a time - cross-scope edges not supported)
-        Text(
-            text = localizedString("graph_scope"),
-            style = MaterialTheme.typography.labelMedium,
-            color = GraphColors.LabelColorMuted
-        )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            GraphScope.entries.forEach { scope ->
-                FilterChip(
-                    selected = filter.scope == scope,
-                    onClick = { onFilterChange(filter.copy(scope = scope)) },
-                    label = { Text(scope.value.uppercase()) }
                 )
             }
         }
@@ -560,10 +567,10 @@ private fun NodeDetailsPanel(
                     )
                 }
                 Text(
-                    text = node.scope.value.uppercase(),
+                    text = memoryScopeWords(node.scope.value),
                     style = MaterialTheme.typography.labelSmall,
                     color = GraphColors.LabelColorMuted,
-                    modifier = Modifier.testableResting("chip_graph_memory_opened_scope", node.scope.value.uppercase())
+                    modifier = Modifier.testableResting("chip_graph_memory_opened_scope", memoryScopeWords(node.scope.value))
                 )
             }
             IconButton(
@@ -579,7 +586,7 @@ private fun NodeDetailsPanel(
         }
 
         // Node ID
-        val idLine = localizedString("graph_node_id").replace("{id}", node.id)
+        val idLine = localizedString("mobile.graph_node_id", "id", node.id)
         Text(
             text = idLine,
             style = MaterialTheme.typography.labelSmall,
@@ -611,7 +618,7 @@ private fun NodeDetailsPanel(
                 }
             }
             original.updatedAt?.let { time ->
-                val changedLine = localizedString("graph_updated").replace("{time}", formatTimestamp(time.toString()))
+                val changedLine = localizedString("mobile.graph_updated", "time", formatTimestamp(time.toString()))
                 Text(
                     text = changedLine,
                     style = MaterialTheme.typography.labelSmall,

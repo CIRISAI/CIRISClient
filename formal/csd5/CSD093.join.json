@@ -7,7 +7,7 @@
  "card": "CSD-093",
  "surface": "add_device",
  "registry_draft": 7,
- "distinct_states": 26392,
+ "distinct_states": 21188,
  "context": [],
  "locals": {
   "contact": {
@@ -149,24 +149,26 @@
      "id": "send",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_device_send"
+      "root": "btn_add_device_send",
+      "reason": "btn_add_device_send__reason"
      },
      "shows": [],
      "sent_from": "action",
      "present": "can_send",
-     "enabled": null,
+     "enabled": "contact != blank",
      "per": null
     },
     {
      "id": "new_request",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_device_new_request"
+      "root": "btn_add_device_new_request",
+      "reason": "btn_add_device_new_request__reason"
      },
      "shows": [],
      "sent_from": "action",
      "present": "shown and (over or interrupted)",
-     "enabled": null,
+     "enabled": "contact != blank",
      "per": null
     }
    ],

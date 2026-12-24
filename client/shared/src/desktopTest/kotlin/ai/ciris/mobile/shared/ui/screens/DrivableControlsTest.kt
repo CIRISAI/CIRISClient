@@ -7,12 +7,12 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.testing.TestAutomationHandler
 import ai.ciris.mobile.shared.ui.components.ToolEditDialog
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -22,10 +22,11 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.use
+import androidx.compose.ui.input.pointer.PointerType
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * What a finger can do on a control, the keyboard, a mouse on its rim and a test can do, and no more
@@ -99,10 +100,11 @@ class DrivableControlsTest {
             return after { key(Key.Enter) }
         }
 
-        /** A mouse on the few pixels between the drawn control and its 48 dp target. */
-        fun onRim(tag: String): List<String> = after {
+        /** A press on the few pixels between the drawn control and its 48 dp target. */
+        fun onRim(tag: String, by: PointerType = PointerType.Mouse): List<String> = after {
             val at = boxes.getValue(tag).let { Offset(it.center.x, it.top + 1f) }
-            for (type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) scene.sendPointerEvent(type, at)
+            if (by == PointerType.Mouse) scene.sendPointerEvent(PointerEventType.Move, at, type = by)
+            for (type in listOf(PointerEventType.Press, PointerEventType.Release)) scene.sendPointerEvent(type, at, type = by)
         }
 
         /** What `/input` types, taken by the field before the next word. */
@@ -116,38 +118,44 @@ class DrivableControlsTest {
     }
 
     @Test
-    fun the_runtime_pages_grey_buttons_start_nothing_and_the_others_run_once() {
-        val buttons = listOf("btn_runtime_refresh", "btn_pipeline_pause", "btn_pipeline_resume", "btn_pipeline_step")
+    fun the_runtime_page_draws_a_button_where_it_applies_and_its_grey_refresh_starts_nothing() {
+        val buttons = listOf("btn_runtime_refresh", "btn_runtime_pause", "btn_runtime_resume", "btn_runtime_step")
         val (refresh, pause, resume, step) = buttons
+        val running = RuntimeRead.Answered(paused = false, cognitiveState = "WORK", queueDepth = 0)
+        val paused = running.copy(paused = true)
+        val stepped = StepsTaken("PERFORM_DMAS", timeMs = 12, passed = setOf("PERFORM_DMAS"), next = NextStep.Thinking)
         val pages = listOf(
-            Triple("running", false, true) to setOf(refresh, pause),
-            Triple("paused", false, true) to setOf(refresh, resume, step),
-            Triple("running", true, true) to emptySet(),
-            Triple("paused", true, true) to emptySet(),
-            Triple("paused", false, false) to setOf(refresh),
+            RuntimeData(running) to setOf(refresh, pause),
+            RuntimeData(paused, stepped) to setOf(refresh, resume, step),
+            RuntimeData(running, pressing = true) to emptySet(),
+            RuntimeData(paused, stepped, pressing = true) to emptySet(),
+            RuntimeData(RuntimeRead.Forbidden) to setOf(refresh),
         )
         for ((page, on) in pages) {
-            val (state, loading, admin) = page
             draw({
                 RuntimeScreen(
-                    runtimeData = RuntimeData(processorState = state),
-                    isLoading = loading,
-                    isAdmin = admin,
+                    runtimeData = page,
                     onPause = { ran += pause },
                     onResume = { ran += resume },
                     onSingleStep = { ran += step },
+                    onAskStep = {},
                     onRefresh = { ran += refresh },
                     onNavigateBack = {},
                 )
             }) {
+                assertEquals(on + refresh, buttons.filter { it in boxes }.toSet(), "$page: what is drawn")
                 val enters = byKeyboard()
                 assertEquals(on, enters.flatten().toSet(), "$page: what Tab and Enter ran")
                 assertEquals(emptyList(), enters.filter { it.size > 1 }, "$page: one Enter, one act")
                 for (tag in buttons) {
                     val once = if (tag in on) listOf(tag) else emptyList()
-                    assertEquals(once, onRim(tag), "$page: a mouse on the rim of $tag")
+                    if (tag in boxes) {
+                        assertEquals(once, onRim(tag, PointerType.Touch), "$page: a finger on the rim of $tag")
+                        // An icon's button takes a mouse on its drawn circle only; what must never be is two acts, or one of a grey control.
+                        assertTrue(onRim(tag, PointerType.Mouse).size <= once.size, "$page: a mouse on the rim of $tag")
+                    }
                     assertEquals(once, byTest(tag), "$page: a test's press of $tag")
-                    assertEquals(tag !in on, DisabledControls.isDisabled(tag), "$page: /click says $tag is disabled")
+                    assertEquals(tag in boxes && tag !in on, DisabledControls.isDisabled(tag), "$page: /click says $tag is disabled")
                 }
                 assertEquals(emptyList(), boxes.keys.filter { TestAutomationHandler.isUndrivable(it) }, "$page: /undrivable")
             }
@@ -170,7 +178,6 @@ class DrivableControlsTest {
                 isResolving = out.value,
                 onResolveDeferral = { id, decision, why -> ran += "$id $decision: $why" },
                 onRefresh = {},
-                onNavigateBack = {},
             )
         }) {
             // Every way to press, in the open dialog with its reason written, while one decision is on its way or none is.
@@ -201,7 +208,7 @@ class DrivableControlsTest {
     fun a_test_fills_in_and_saves_a_tool_as_a_person_does() {
         var saved: ToolDefinition? = null
         draw({
-            ToolEditDialog(tool = ToolDefinition(name = ""), isNew = true, onSave = { saved = it }, onDismiss = {}, onAddParameter = {})
+            ToolEditDialog(tool = ToolDefinition(name = ""), isNew = true, index = 0, onSave = { saved = it }, onDismiss = {}, onAddParameter = {})
         }) {
             byTest("btn_save_tool")
             assertEquals(null, saved, "Save is off while the tool has no name")

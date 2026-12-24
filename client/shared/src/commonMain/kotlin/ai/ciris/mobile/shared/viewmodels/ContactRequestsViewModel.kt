@@ -32,7 +32,7 @@ enum class ContactRequestNotice {
     ACCEPT_PENDING,
     IGNORED,
     UNIGNORED,
-    /** An unproven invitation, answered behind its own confirm. */
+    /** An unproven invitation: accepted behind its own confirm, declined in one step. */
     UNPROVEN_ACCEPTED,
     UNPROVEN_DECLINED,
 }
@@ -45,6 +45,9 @@ enum class ContactRequestNotice {
  * The node has no push for requests; they arrive by replication 10–30 s after
  * the other person acts. So People reads on open, after each answer, and every
  * [pollMs] while it is on screen ([startPolling] / [stopPolling]).
+ *
+ * The model is the app's and what it holds is a visit's: each time People opens it has asked nothing yet, so no row, no
+ * open sheet and no outcome line of an earlier visit is drawn (CIRISClient#701).
  */
 class ContactRequestsViewModel(
     private val api: ContactRequestsApi,
@@ -68,6 +71,12 @@ class ContactRequestsViewModel(
     /** Advanced by [clearSessionState] and [nodeChanged]; a publish after an await re-checks it. */
     private var epoch: Long = 0L
 
+    /** Advanced each time People opens ([startPolling]): what an earlier visit asked, or was told, is not drawn in this one. */
+    private var visit: Long = 0L
+
+    /** Advanced per read, so an answer to an older ask, from before an answer the person gave, is dropped for the newer one. */
+    private var reads: Long = 0L
+
     private val _read = MutableStateFlow<ContactRequestsRead>(ContactRequestsRead.NotAsked)
     val read: StateFlow<ContactRequestsRead> = _read.asStateFlow()
 
@@ -79,25 +88,26 @@ class ContactRequestsViewModel(
      */
     val unproven: StateFlow<List<ai.ciris.mobile.shared.models.federation.InboxInvite>> = _unproven.asStateFlow()
 
-    private val _askingUnproven = MutableStateFlow<InviteAnswerAsk?>(null)
-    /** The answer to an unproven invitation that waits on its own confirm. */
-    val askingUnproven: StateFlow<InviteAnswerAsk?> = _askingUnproven.asStateFlow()
+    private val _askingUnproven = MutableStateFlow<ai.ciris.mobile.shared.models.federation.InboxInvite?>(null)
+    /** The unproven invitation whose yes waits on its own confirm. */
+    val askingUnproven: StateFlow<ai.ciris.mobile.shared.models.federation.InboxInvite?> = _askingUnproven.asStateFlow()
 
-    private suspend fun readUnproven(e: Long) {
-        val next = try { api.unproven(nodeUrl()) } catch (x: Exception) {
+    private suspend fun readUnproven(mine: () -> Boolean) {
+        val listed = try { api.unproven(nodeUrl()) } catch (x: Exception) {
             if (x is kotlinx.coroutines.CancellationException) throw x
             PlatformLogger.w(TAG, "[unproven] invitations not read: ${(x as? NodeRefusal)?.reasonId ?: x::class.simpleName}")
             return
         }
-        if (e != epoch) return
-        _unproven.value = next
+        if (!mine()) return
+        _unproven.value = listed
         // The sheet is about an invitation that waits. One that is gone, or has been proven since, closes it.
-        if (_askingUnproven.value?.invite?.let { a -> next.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
+        if (_askingUnproven.value?.let { a -> listed.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
     }
 
-    fun requestUnproven(invite: ai.ciris.mobile.shared.models.federation.InboxInvite, accept: Boolean) {
+    /** Ask to accept an unproven invitation; the confirm says that this device can't tell who sent it. */
+    fun requestUnproven(invite: ai.ciris.mobile.shared.models.federation.InboxInvite) {
         clearMessages()
-        _askingUnproven.value = InviteAnswerAsk(invite, accept)
+        _askingUnproven.value = invite
     }
 
     fun cancelUnproven() {
@@ -105,13 +115,20 @@ class ContactRequestsViewModel(
     }
 
     fun confirmUnproven() {
-        val ask = _askingUnproven.value ?: return
+        val invite = _askingUnproven.value ?: return
         _askingUnproven.value = null
-        answer(if (ask.accept) "acceptUnproven" else "declineUnproven") {
-            api.answerUnproven(nodeUrl(), ask.invite.proposalId, ask.accept)
-            if (ask.accept) ContactRequestNotice.UNPROVEN_ACCEPTED else ContactRequestNotice.UNPROVEN_DECLINED
-        }
+        answerUnproven(invite, accept = true)
     }
+
+    /** Say no to an unproven invitation: a way out, one step (CC 4.5.13). Its row says beforehand that whoever invited is told. */
+    fun declineUnproven(invite: ai.ciris.mobile.shared.models.federation.InboxInvite) = answerUnproven(invite, accept = false)
+
+    private fun answerUnproven(invite: ai.ciris.mobile.shared.models.federation.InboxInvite, accept: Boolean) =
+        answer(if (accept) "acceptUnproven" else "declineUnproven") {
+            api.answerUnproven(nodeUrl(), invite.proposalId, accept)
+            _unproven.value = _unproven.value.filterNot { it.proposalId == invite.proposalId }
+            if (accept) ContactRequestNotice.UNPROVEN_ACCEPTED else ContactRequestNotice.UNPROVEN_DECLINED
+        }
 
     private val _confirming = MutableStateFlow<ContactRequest?>(null)
     val confirming: StateFlow<ContactRequest?> = _confirming.asStateFlow()
@@ -137,21 +154,34 @@ class ContactRequestsViewModel(
     private var polling: Job? = null
 
     fun load() {
-        val e = epoch
-        viewModelScope.launch { reload(e) }
+        viewModelScope.launch { reload() }
     }
 
-    /** Read now, then every [pollMs] until [stopPolling]. One loop at a time. */
+    /**
+     * People opened: a visit of its own, which has asked nothing yet. Read now, then every [pollMs] until [stopPolling].
+     * One loop at a time.
+     */
     fun startPolling() {
         if (polling?.isActive == true) return
-        val e = epoch
+        beginVisit()
+        val v = visit
         polling = viewModelScope.launch {
             val pace = ai.ciris.mobile.shared.platform.PollPace()
-            while (e == epoch) {
-                reload(e)
+            while (v == visit) {
+                reload()
                 pace.pause(pollMs, wait)
             }
         }
+    }
+
+    /** The last visit's rows, sheets and outcome line go. An answer that is still out goes on, and is not said here. */
+    private fun beginVisit() {
+        visit += 1
+        _read.value = ContactRequestsRead.NotAsked
+        _unproven.value = emptyList()
+        _confirming.value = null
+        _askingUnproven.value = null
+        clearMessages()
     }
 
     fun stopPolling() {
@@ -159,10 +189,14 @@ class ContactRequestsViewModel(
         polling = null
     }
 
-    private suspend fun reload(e: Long) {
-        readUnproven(e)
+    private suspend fun reload() {
+        val v = visit
+        val read = ++reads
+        fun mine() = v == visit && read == reads
         val before = _read.value
         if (before !is ContactRequestsRead.Loaded) _read.value = ContactRequestsRead.Loading
+        readUnproven(::mine)
+        if (!mine()) return
         val next = try {
             val list = api.list(nodeUrl())
             ContactRequestsRead.Loaded(
@@ -186,8 +220,11 @@ class ContactRequestsViewModel(
                 else -> ContactRequestsRead.Failed(null, null)
             }
         }
-        if (e != epoch) return
+        if (!mine()) return
         _read.value = next
+        // The accept sheet stands over a list that holds its request: one that no longer lists it closes the sheet.
+        val asking = _confirming.value?.grantAttestationId ?: return
+        if ((next as? ContactRequestsRead.Loaded)?.requests.orEmpty().none { it.grantAttestationId == asking }) _confirming.value = null
     }
 
     /** Ask to accept; the confirm names who, what, and what it means. */
@@ -227,7 +264,6 @@ class ContactRequestsViewModel(
 
     /** One tap, no confirm: private, and undone from the Ignored section. */
     fun ignore(request: ContactRequest) {
-        clearMessages()
         answer("ignore") {
             api.ignore(nodeUrl(), request.grantAttestationId)
             ContactRequestNotice.IGNORED
@@ -235,7 +271,6 @@ class ContactRequestsViewModel(
     }
 
     fun unignore(request: ContactRequest) {
-        clearMessages()
         answer("unignore") {
             api.unignore(nodeUrl(), request.grantAttestationId)
             ContactRequestNotice.UNIGNORED
@@ -245,32 +280,36 @@ class ContactRequestsViewModel(
     private fun answer(what: String, act: suspend () -> ContactRequestNotice) {
         if (_busy.value) return
         _busy.value = true
+        clearMessages()
         val e = epoch
+        val v = visit
         viewModelScope.launch {
             try {
                 val outcome = act()
                 if (e != epoch) return@launch
-                _notice.value = outcome
-                reload(e)
+                // People was left meanwhile, and opened again: the line would be about a press of the visit before.
+                if (v == visit) _notice.value = outcome
+                reload()
             } catch (x: NodeRefusal) {
                 if (e != epoch) return@launch
                 PlatformLogger.w(TAG, "[$what] refused reason_id=${x.reasonId ?: "<none>"} status=${x.statusCode}")
-                if (x.isNoAnswer()) _notKnown.value = true else _refusal.value = x
+                if (v == visit) { if (x.isNoAnswer()) _notKnown.value = true else _refusal.value = x }
                 // Answered elsewhere, withdrawn, or not ignored after all: the
                 // re-read stops the row offering what the node just refused.
-                reload(e)
+                reload()
             } catch (x: Exception) {
                 if (x is kotlinx.coroutines.CancellationException) throw x
                 if (e != epoch) return@launch
                 PlatformLogger.w(TAG, "[$what] failed: ${x.message}")
-                _notKnown.value = true
-                reload(e)
+                if (v == visit) _notKnown.value = true
+                reload()
             } finally {
                 if (e == epoch) _busy.value = false
             }
         }
     }
 
+    /** The outcome line's one Close (CSD-109 `request_result_close`): it puts the line away and changes nothing else. */
     fun clearMessages() {
         _refusal.value = null
         _notKnown.value = false
@@ -292,11 +331,7 @@ class ContactRequestsViewModel(
     private fun reset() {
         epoch += 1
         stopPolling()
-        _read.value = ContactRequestsRead.NotAsked
-        _confirming.value = null
-        _unproven.value = emptyList()
-        _askingUnproven.value = null
+        beginVisit()
         _busy.value = false
-        clearMessages()
     }
 }

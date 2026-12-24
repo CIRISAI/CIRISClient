@@ -29,9 +29,10 @@ object InviteTags {
     fun accept(proposalId: String) = "btn_invitation_accept_${slug(proposalId)}"
     fun decline(proposalId: String) = "btn_invitation_decline_${slug(proposalId)}"
     fun expires(proposalId: String) = "invitation_expires_${slug(proposalId)}"
+    /** What declining means, beside the one press it takes. */
+    const val DECLINE_MEANS = "txt_layer_family_decline_means"
     /** ConfirmSheet prefixes: `sheet_invitation_answer_accept`, `btn_invitation_answer_accept_confirm`, … */
     const val CONFIRM_ACCEPT = "invitation_answer_accept"
-    const val CONFIRM_DECLINE = "invitation_answer_decline"
     const val CONFIRM_SEAT = "invitation_seat_approve"
 
     // ── The pending rows, on a roster ──
@@ -48,6 +49,9 @@ object InviteTags {
     fun seatApproved(proposalId: String) = "txt_invitation_seat_approved_${slug(proposalId)}"
     fun seatWaiting(proposalId: String) = "txt_invitation_seat_waiting_${slug(proposalId)}"
     const val ROSTER_INVITES_ERROR = "invitations_roster_error"
+    const val ROSTER_LOADING = "state_layer_family_roster__loading"
+    const val ROSTER_EMPTY = "state_layer_family_roster__empty"
+    const val ROSTER_NOT_ON_THIS_NODE = "state_layer_family_roster__not_on_this_node"
     /** CSD-103's room sections: one confirm for an invitation sent from a room, one for withdrawing it. */
     const val COMMUNITY_CONFIRM_INVITE = "community_invite"
     const val COMMUNITY_CONFIRM_WITHDRAW = "community_invite_withdraw"

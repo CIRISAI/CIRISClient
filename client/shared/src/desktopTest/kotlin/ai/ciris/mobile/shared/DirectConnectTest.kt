@@ -5,12 +5,11 @@ import ai.ciris.mobile.shared.api.FakeSessionNode
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.PortMapping
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.ui.shell.DestinationPage
 import ai.ciris.mobile.shared.ui.shell.DirectConnect
 import ai.ciris.mobile.shared.ui.shell.DirectConnectResult
 import ai.ciris.mobile.shared.ui.shell.DirectConnectSection
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher

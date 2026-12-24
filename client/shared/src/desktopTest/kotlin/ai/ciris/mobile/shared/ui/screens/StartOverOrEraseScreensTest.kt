@@ -4,6 +4,9 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LensIdentifierData
 import ai.ciris.mobile.shared.api.ResetAccountResult
 import ai.ciris.mobile.shared.api.WipeSigningKeyResult
+import ai.ciris.mobile.shared.auth.LoginOutcome
+import ai.ciris.mobile.shared.auth.NO_LOCAL_IDENTITY
+import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
@@ -217,7 +220,10 @@ class StartOverOrEraseScreensTest {
     private fun <T> login(w: Int, h: Int, blocked: Boolean = false, onErase: () -> Unit = {}, check: (FirstRunKit.Scene) -> T): T =
         FirstRunKit.Scene(w, h, 1f) {
             FirstRunKit.Themed {
-                LoginScreen(onGoogleSignIn = {}, onLocalLogin = {}, onResetSetup = onErase, observerBlocked = blocked, isFirstRun = false)
+                LoginScreen(
+                    onGoogleSignIn = {}, onLocalLogin = {}, onResetSetup = onErase, isFirstRun = false,
+                    outcome = if (blocked) LoginOutcome.Refused(Words(NO_LOCAL_IDENTITY), NO_LOCAL_IDENTITY) else null,
+                )
             }
         }.use { s -> s.frames(30); check(s) }
 
@@ -256,13 +262,14 @@ class StartOverOrEraseScreensTest {
 
     // ── Settings: neither of the two ─────────────────────────────────────────
 
+    /** This device's own page, where setup opens at the next start. */
     private fun <T> settings(hasAgent: Boolean, check: (FirstRunKit.Scene) -> T): T {
-        val api = noNode("tok")
+        val api = noNode("tok").also { it.updateBaseUrl("http://127.0.0.1:1") }
         val storage = SecureStorage()
         val vm = SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it }
         return FirstRunKit.Scene(411, 3000, 1f) {
             FirstRunKit.Themed {
-                SettingsScreen(vm, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = {}, hasAgent = hasAgent)
+                SettingsScreen(vm, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = {}, hasAgent = hasAgent, setupOpensAtStart = true)
             }
         }.use { s -> s.frames(30); check(s) }
     }
@@ -294,6 +301,8 @@ class StartOverOrEraseScreensTest {
         "mobile.services_reset_type",
         // Counters and routing tables of a running process, on the operator's screens.
         "network.paths.no_static_table_note", "operator.volatility.process_local",
+        // How the picture behind the chat moves and looks, on the interface page.
+        "mobile.viz_settings_reset", "mobile.viz_settings_reset_title",
     )
 
     @Test

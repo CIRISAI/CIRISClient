@@ -6,6 +6,8 @@ import ai.ciris.mobile.shared.api.AttachmentPolicyRead
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.asAgentBackground
 import ai.ciris.mobile.shared.models.MessageType
+import ai.ciris.mobile.shared.ui.screens.graph.CellBus
+import ai.ciris.mobile.shared.ui.screens.graph.SelectionKind
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -87,6 +89,47 @@ class AgentRateBudgetTest {
             "worst 60 s window sent $worst agent requests (budget ${AgentRateGovernor.BACKGROUND_BUDGET_PER_MINUTE}); first minute: $firstMinute",
         )
         assertTrue(agent.counted().none { it.status == 429 }, "no request should ever be refused: ${agent.counted().filter { it.status == 429 }}")
+    }
+
+    /**
+     * A sign-out ended the messages and left the two health polls and the trust chip's reader: they went on asking on
+     * Login, and every further sign-in started one more of each poll (453 health reads in 199 s on one computer).
+     */
+    @Test
+    fun aSignOutEndsEveryPollAndTheNextSignInStartsOneOfEach() = runTest {
+        AgentRateGovernor.resetForTests()
+        val (agent, vm) = chat()
+        fun healthReads(from: Long) = agent.hits.count { it.path == "/v1/system/health" && it.atMs >= from && it.atMs < from + 60_000 }
+        vm.startPolling()
+        advanceTimeBy(60_000)
+        vm.setSelection(SelectionKind.BusArc(CellBus.LLM)) // A detail of the graph is open too, and read again and again.
+        runCurrent()
+        vm.resetState()
+        val signedIn = agent.hits.size
+        advanceTimeBy(180_000)
+        val signedInAgain = testScheduler.currentTime
+        val signedOut = agent.hits.drop(signedIn)
+        vm.startPolling()
+        advanceTimeBy(60_000)
+        val (first, second) = healthReads(0) to healthReads(signedInAgain)
+        stop(vm)
+        assertTrue(signedOut.isEmpty(), "asked with nobody signed in: ${signedOut.groupingBy { it.path }.eachCount()}")
+        assertTrue(second in 1..first, "$second health reads in the minute after the second sign-in, $first after the first")
+    }
+
+    /** What the sign-out cut off is no answer: the next chat does not open on a "Disconnected" nobody found out. */
+    @Test
+    fun theReadASignOutCutsOffSaysNothing() = runTest {
+        AgentRateGovernor.resetForTests()
+        val (agent, vm) = chat()
+        agent.override = { _, path -> if (path == "/v1/system/health") FakeRateLimitedAgent.Reply(200, "", stream = true) else null }
+        vm.startPolling()
+        advanceTimeBy(1_000) // The answer has begun and does not end.
+        vm.resetState()
+        runCurrent()
+        val said = vm.agentStatus.value
+        stop(vm)
+        assertEquals("Initializing...", said)
     }
 
     /**

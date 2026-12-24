@@ -1,17 +1,28 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
-import ai.ciris.mobile.shared.api.SOPMetadataData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.TicketStatsData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
+import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
+import ai.ciris.mobile.shared.viewmodels.NotDone
+import ai.ciris.mobile.shared.viewmodels.Reading
+import ai.ciris.mobile.shared.viewmodels.TicketProcess
 import ai.ciris.mobile.shared.viewmodels.TicketsFilter
 import ai.ciris.mobile.shared.viewmodels.TicketsScreenState
+import ai.ciris.mobile.shared.viewmodels.answer
+import ai.ciris.mobile.shared.viewmodels.failure
+import ai.ciris.mobile.shared.viewmodels.stateWord
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
@@ -23,13 +34,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,25 +68,22 @@ fun TicketsScreen(
     onRefresh: () -> Unit,
     onFilterChange: (TicketsFilter) -> Unit,
     onSelectTicket: (TicketData?) -> Unit,
-    onNavigateBack: () -> Unit,
     onShowCreateDialog: (String) -> Unit = {},
     onHideCreateDialog: () -> Unit = {},
     onCreateTicket: (sop: String, email: String, userIdentifier: String?, notes: String?) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var showFilters by remember { mutableStateOf(false) }
-    var expandedTicketId by remember { mutableStateOf<String?>(null) }
 
-    // Create ticket dialog
-    if (state.showCreateDialog && state.selectedSopForCreate != null) {
-        val sopMetadata = state.sopMetadata[state.selectedSopForCreate]
-        CreateTicketDialog(
-            sop = state.selectedSopForCreate,
-            sopMetadata = sopMetadata,
+    // The create form, and the sheet that asks before the request is sent
+    state.createFor?.let { process ->
+        CreateTicketForm(
+            process = process,
             isCreating = state.isCreatingTicket,
+            declined = state.createResult as? NotDone.Declined,
             onDismiss = onHideCreateDialog,
             onConfirm = { email, userIdentifier, notes ->
-                onCreateTicket(state.selectedSopForCreate, email, userIdentifier, notes)
+                onCreateTicket(process.sop, email, userIdentifier, notes)
             }
         )
     }
@@ -87,27 +92,6 @@ fun TicketsScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_tickets")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — the global 3-state
-                    // overlay button in CIRISApp handles back navigation
-                    // there to avoid the prior "back arrow + signet stacked"
-                    // bug. Wider viewports (tablet/desktop) keep this arrow.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_tickets_back") { onNavigateBack() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back")
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     TextButton(
                         onClick = { showFilters = !showFilters },
@@ -117,16 +101,12 @@ fun TicketsScreen(
                             if (showFilters) localizedString("mobile.tickets_hide_filters") else localizedString("mobile.tickets_filters")
                         )
                     }
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_tickets_refresh", enabled = !state.isLoading) { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
+                    RefreshAction(
+                        "btn_tickets_refresh",
+                        reading = state.list == Reading.Pending,
+                        onRefresh = onRefresh,
+                        reason = localizedString("mobile.common_loading")
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -140,30 +120,16 @@ fun TicketsScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .testable("state_tickets_list", ticketsListState(state))
+                .testable("state_tickets_list", state.list.stateWord { if (it.isEmpty()) "empty" else "populated" })
         ) {
             // Stats cards
-            state.stats?.let { stats ->
+            state.counts.answer()?.let { stats ->
                 TicketStatsRow(stats = stats)
             }
 
-            // Error message
-            state.error?.let { error ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .testable("tickets_error", error),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Text(
-                        text = error,
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
+            // What the last request came to, where no form is open to say it in
+            if (state.createFor == null) {
+                state.createResult?.let { NotDoneLine(it, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             }
 
             // Tickets list
@@ -172,32 +138,35 @@ fun TicketsScreen(
                 state = rememberTestableLazyListState(name = "tickets_list"),
                 modifier = Modifier.fillMaxSize()
                     .testable("tickets_list")
-                    .testable("state_tickets_request_types", requestTypesState(state)),
+                    .testable("state_tickets_request_types", state.processes.stateWord { if (it.isEmpty()) "empty" else "populated" }),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // The SOP profiles (one row per SOP the node supports) and the filters
+                // The processes (one card per process a request can be made under) and the filters
                 // are the list's first items, not blocks above it: above a list that
                 // takes what is left they left a phone's list no height, with nothing
                 // to scroll (the #427 pattern; check_scroll_reach.py).
-                if (state.sopMetadata.isNotEmpty()) {
-                    item(key = "sop_profiles") {
-                        SOPProfilesSection(
-                            sopMetadata = state.sopMetadata,
-                            onCreateTicket = onShowCreateDialog
-                        )
-                    }
+                item(key = "sop_profiles") {
+                    SOPProfilesSection(
+                        processes = state.processes,
+                        onCreateTicket = onShowCreateDialog
+                    )
                 }
                 if (showFilters) {
                     item(key = "filters") {
                         TicketFiltersSection(
                             filter = state.filter,
-                            supportedSops = state.supportedSops,
+                            types = state.ticketTypes,
                             onFilterChange = onFilterChange
                         )
                     }
                 }
-                if (state.isLoading && state.tickets.isEmpty()) {
+                state.list.failure()?.let { failure ->
+                    item {
+                        ReadFailureBlock(failure, tagPrefix = "tickets", refusedTag = "state_tickets_list__refused")
+                    }
+                }
+                if (state.list == Reading.Pending) {
                     item {
                         Box(
                             modifier = Modifier
@@ -209,7 +178,8 @@ fun TicketsScreen(
                             CircularProgressIndicator()
                         }
                     }
-                } else if (state.showsEmpty()) {
+                }
+                if (state.showsEmpty()) {
                     item {
                         Box(
                             modifier = Modifier
@@ -225,56 +195,41 @@ fun TicketsScreen(
                             )
                         }
                     }
-                } else {
-                    items(state.tickets, key = { it.ticketId }) { ticket ->
-                        TicketCard(
-                            ticket = ticket,
-                            isExpanded = expandedTicketId == ticket.ticketId,
-                            onToggleExpand = {
-                                val opening = expandedTicketId != ticket.ticketId
-                                expandedTicketId = if (opening) ticket.ticketId else null
-                                onSelectTicket(if (opening) ticket else null)
-                            }
-                        )
-                    }
                 }
-
-                // Loading indicator at bottom
-                if (state.isLoading && state.tickets.isNotEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                                .testable("tickets_loading"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
-                    }
+                items(state.tickets, key = { it.ticketId }) { ticket ->
+                    val isOpen = state.selectedTicket?.ticketId == ticket.ticketId
+                    TicketCard(
+                        ticket = ticket,
+                        isExpanded = isOpen,
+                        onToggleExpand = { onSelectTicket(if (isOpen) null else ticket) }
+                    )
                 }
             }
         }
     }
 }
 
-/** Which state the ticket list is in (CSD-013), by the conditions it is drawn by. A read that is out is loading, whatever rows are still drawn. */
-private fun ticketsListState(state: TicketsScreenState): String = when {
-    state.isLoading || state.isRefreshing -> "loading"
-    state.error != null -> "error"
-    state.showsEmpty() -> "empty"
-    else -> "populated"
-}
-
 /**
- * Which state the processes are in (CSD-013). Their reads are out for as long as `isRefreshing` is set. The view model keeps nothing
- * of one that failed, so once the page has asked and holds no process this says `error`, whatever the answer was.
+ * What a request came to that the AI assistant did not confirm: that it said no, with its reason where the bundle has one,
+ * or that it is not known whether the request was made. Never its own English, and never a status.
  */
-private fun requestTypesState(state: TicketsScreenState): String = when {
-    state.isRefreshing -> "loading"
-    state.sopMetadata.isNotEmpty() -> "populated"
-    state.isLoading || state.error != null || state.stats != null || state.tickets.isNotEmpty() || state.supportedSops.isNotEmpty() -> "error"
-    else -> "idle"
+@Composable
+private fun NotDoneLine(result: NotDone, modifier: Modifier = Modifier) {
+    val (tag, text) = when (result) {
+        is NotDone.Declined -> "txt_tickets_create_declined" to
+            listOfNotNull(localizedString("mobile.tickets_create_declined"), result.because?.let { localizedString(it) }).joinToString(" ")
+        NotDone.NotKnown -> "txt_tickets_create_unknown" to localizedString("mobile.tickets_create_unknown")
+    }
+    Card(
+        modifier = modifier.fillMaxWidth().testable(tag, text),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(16.dp),
+            color = MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
 }
 
 @Composable
@@ -353,7 +308,7 @@ private fun StatCard(
 @Composable
 private fun TicketFiltersSection(
     filter: TicketsFilter,
-    supportedSops: List<String>,
+    types: List<String>,
     onFilterChange: (TicketsFilter) -> Unit
 ) {
     var statusExpanded by remember { mutableStateOf(false) }
@@ -376,7 +331,7 @@ private fun TicketFiltersSection(
                 modifier = Modifier.weight(1f)
             ) {
                 OutlinedTextField(
-                    value = filter.status?.replaceFirstChar { it.uppercase() } ?: localizedString("mobile.tickets_all_status"),
+                    value = filter.status?.let { statusWord(it) } ?: localizedString("mobile.tickets_all_status"),
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(localizedString("mobile.filter_status")) },
@@ -400,9 +355,9 @@ private fun TicketFiltersSection(
                             statusExpanded = false
                         }
                     )
-                    listOf("pending", "in_progress", "completed", "failed", "cancelled").forEach { status ->
+                    TICKET_STATUSES.forEach { status ->
                         DropdownMenuItem(
-                            text = { Text(status.replace("_", " ").replaceFirstChar { it.uppercase() }) },
+                            text = { Text(statusWord(status)) },
                             onClick = {
                                 onFilterChange(filter.copy(status = status))
                                 statusExpanded = false
@@ -423,7 +378,7 @@ private fun TicketFiltersSection(
                 modifier = Modifier.weight(1f)
             ) {
                 OutlinedTextField(
-                    value = filter.ticketType?.uppercase() ?: localizedString("mobile.tickets_all_types"),
+                    value = filter.ticketType ?: localizedString("mobile.tickets_all_types"),
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(localizedString("mobile.filter_type")) },
@@ -447,9 +402,9 @@ private fun TicketFiltersSection(
                             typeExpanded = false
                         }
                     )
-                    listOf("dsar", "access", "delete", "export", "correct").forEach { type ->
+                    types.forEach { type ->
                         DropdownMenuItem(
-                            text = { Text(type.uppercase()) },
+                            text = { Text(type) },
                             onClick = {
                                 onFilterChange(filter.copy(ticketType = type))
                                 typeExpanded = false
@@ -529,10 +484,10 @@ private fun TicketCard(
                 // Type badge
                 Badge(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.testableResting("chip_tickets_ticket_type.$id", ticket.displayType)
+                    modifier = Modifier.testableResting("chip_tickets_ticket_type.$id", ticket.ticketType)
                 ) {
                     Text(
-                        text = ticket.displayType,
+                        text = ticket.ticketType,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         fontSize = 12.sp
                     )
@@ -646,17 +601,34 @@ private fun TicketCard(
     }
 }
 
+/** The statuses the AI assistant writes: the list of its own `update_ticket` tool. */
+private val TICKET_STATUSES = listOf("pending", "assigned", "in_progress", "blocked", "deferred", "completed", "cancelled", "failed")
+
+/** A status in the person's language. One the app does not know is drawn as it was sent. */
+@Composable
+private fun statusWord(status: String): String = when (status) {
+    "pending" -> localizedString("mobile.tickets_status_pending")
+    "assigned" -> localizedString("mobile.tickets_status_assigned")
+    "in_progress" -> localizedString("mobile.tickets_status_progress")
+    "blocked" -> localizedString("mobile.tickets_status_blocked")
+    "deferred" -> localizedString("mobile.tickets_status_deferred")
+    "completed" -> localizedString("mobile.tickets_status_completed")
+    "cancelled" -> localizedString("mobile.tickets_status_cancelled")
+    "failed" -> localizedString("mobile.tickets_status_failed")
+    else -> status
+}
+
 @Composable
 private fun StatusBadge(status: String, tag: String) {
     val semantic = SemanticColors.Default
-    val (color, text) = when (status) {
-        "pending" -> Pair(semantic.pending, localizedString("mobile.tickets_status_pending"))
-        "in_progress" -> Pair(semantic.info, localizedString("mobile.tickets_status_progress"))
-        "completed" -> Pair(semantic.success, localizedString("mobile.tickets_status_completed"))
-        "failed" -> Pair(semantic.error, localizedString("mobile.tickets_status_failed"))
-        "cancelled" -> Pair(semantic.inactive, localizedString("mobile.tickets_status_cancelled"))
-        else -> Pair(semantic.inactive, status.replaceFirstChar { it.uppercase() })
+    val color = when (status) {
+        "pending" -> semantic.pending
+        "in_progress" -> semantic.info
+        "completed" -> semantic.success
+        "failed" -> semantic.error
+        else -> semantic.inactive
     }
+    val text = statusWord(status)
 
     Badge(containerColor = color, modifier = Modifier.testableResting(tag, text)) {
         Text(text = text, fontSize = 12.sp)
@@ -702,16 +674,39 @@ private fun formatTimestamp(timestamp: String): String {
 
 // ===== SOP Profiles Section =====
 
+/** A process's name in the person's language; one the app has no words for is drawn by the AI assistant's id. */
+@Composable
+private fun processName(sop: String): String = when (sop) {
+    "DSAR_ACCESS" -> localizedString("mobile.tickets_process_access")
+    "DSAR_DELETE" -> localizedString("mobile.tickets_process_delete")
+    "DSAR_EXPORT" -> localizedString("mobile.tickets_process_export")
+    "DSAR_RECTIFY" -> localizedString("mobile.tickets_process_correct")
+    else -> sop
+}
+
+/** The article of the GDPR a process answers; null for one the app does not know. */
+@Composable
+private fun processArticle(sop: String): String? {
+    val number = when (sop) {
+        "DSAR_ACCESS" -> "15"
+        "DSAR_RECTIFY" -> "16"
+        "DSAR_DELETE" -> "17"
+        "DSAR_EXPORT" -> "20"
+        else -> return null
+    }
+    return localizedString("mobile.tickets_gdpr_article").replace("{number}", number)
+}
+
+/** The processes a request can be made under, or why there are none to choose from: no card and no word would say neither. */
 @Composable
 private fun SOPProfilesSection(
-    sopMetadata: Map<String, SOPMetadataData>,
+    processes: Reading<List<TicketProcess>>,
     onCreateTicket: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testable("state_tickets_request_types__populated")
     ) {
         Text(
             text = localizedString("mobile.tickets_types_title"),
@@ -721,15 +716,30 @@ private fun SOPProfilesSection(
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(end = 8.dp)
-        ) {
-            items(sopMetadata.values.toList(), key = { it.sop }) { metadata ->
-                SOPCard(
-                    metadata = metadata,
-                    onCreateTicket = { onCreateTicket(metadata.sop) }
-                )
+        when (processes) {
+            Reading.Idle -> Unit
+            Reading.Pending -> StateBlock(ListState.Loading, tag = "state_tickets_request_types__loading", inline = true)
+            is Reading.NotAnswered -> ReadFailureBlock(
+                processes.failure,
+                tagPrefix = "state_tickets_request_types_",
+                refusedTag = "state_tickets_request_types__refused",
+                inline = true
+            )
+            is Reading.Answered -> if (processes.value.isEmpty()) {
+                StateBlock(ListState.Empty(localizedString("mobile.common_none")), tag = "state_tickets_request_types__empty", inline = true)
+            } else {
+                LazyRow(
+                    modifier = Modifier.testable("state_tickets_request_types__populated"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(end = 8.dp)
+                ) {
+                    items(processes.value, key = { it.sop }) { process ->
+                        SOPCard(
+                            process = process,
+                            onCreateTicket = { onCreateTicket(process.sop) }
+                        )
+                    }
+                }
             }
         }
     }
@@ -737,13 +747,14 @@ private fun SOPProfilesSection(
 
 @Composable
 private fun SOPCard(
-    metadata: SOPMetadataData,
+    process: TicketProcess,
     onCreateTicket: () -> Unit
 ) {
+    val name = processName(process.sop)
     Card(
         modifier = Modifier
             .width(200.dp)
-            .testable("row_tickets_request_type.${metadata.sop}", metadata.displayName),
+            .testable("row_tickets_request_type.${process.sop}", name),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
@@ -758,7 +769,7 @@ private fun SOPCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = metadata.displayName,
+                    text = name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -768,7 +779,7 @@ private fun SOPCard(
             }
 
             // GDPR Article badge
-            metadata.gdprArticle?.let { article ->
+            processArticle(process.sop)?.let { article ->
                 Badge(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.padding(top = 4.dp)
@@ -783,44 +794,47 @@ private fun SOPCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Description
-            Text(
-                text = metadata.description.ifEmpty { localizedString("mobile.tickets_process_type").replace("{type}", metadata.ticketType) },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            // What the process says of itself: nothing where its own read failed
+            process.about?.let { metadata ->
+                // Description
+                Text(
+                    text = metadata.description.ifEmpty { localizedString("mobile.tickets_process_type").replace("{type}", metadata.ticketType) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-            // Info row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Deadline
-                metadata.deadlineDays?.let { days ->
+                // Info row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Deadline
+                    metadata.deadlineDays?.let { days ->
+                        Text(
+                            text = localizedString("mobile.tickets_days_deadline").replace("{days}", days.toString()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                    // Stages
                     Text(
-                        text = localizedString("mobile.tickets_days_deadline").replace("{days}", days.toString()),
+                        text = localizedString("mobile.tickets_stages_count").replace("{count}", metadata.stageCount.toString()),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                // Stages
-                Text(
-                    text = localizedString("mobile.tickets_stages_count").replace("{count}", metadata.stageCount.toString()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
-            Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             // Create button
             Button(
                 onClick = onCreateTicket,
-                modifier = Modifier.fillMaxWidth().testableWithHandler("btn_tickets_create.${metadata.sop}") { onCreateTicket() },
+                modifier = Modifier.fillMaxWidth().testableWithHandler("btn_tickets_create.${process.sop}") { onCreateTicket() },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Icon(
@@ -837,12 +851,17 @@ private fun SOPCard(
 
 // ===== Create Ticket Dialog =====
 
+/**
+ * The create form, and the sheet that asks before the request is sent. The AI assistant starts on a request by itself and
+ * this screen offers no way back, so it is sent only from the sheet, which shows what is sent. The sheet stands in place of
+ * the form while it asks (a sheet inside a dialog can take the presses of both); going back finds the form as it was typed.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CreateTicketDialog(
-    sop: String,
-    sopMetadata: SOPMetadataData?,
+private fun CreateTicketForm(
+    process: TicketProcess,
     isCreating: Boolean,
+    declined: NotDone.Declined?,
     onDismiss: () -> Unit,
     onConfirm: (email: String, userIdentifier: String?, notes: String?) -> Unit
 ) {
@@ -850,6 +869,38 @@ private fun CreateTicketDialog(
     var userIdentifier by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var emailError by remember { mutableStateOf<String?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    // What the last try came to goes when the next one starts, and may be said again once that one is sent. Not when
+    // `declined` changes: a second no that comes within a frame equals the first, and no change of it is ever seen here.
+    var saysDeclined by remember { mutableStateOf(true) }
+    val title = localizedString("mobile.tickets_create").replace("{type}", processName(process.sop))
+
+    if (asking) {
+        // Drawn as they are sent.
+        val sentEmail = email.trim()
+        val sentUserIdentifier = userIdentifier.trim().ifEmpty { null }
+        val sentNotes = notes.trim().ifEmpty { null }
+        val none = localizedString("mobile.common_none")
+        ConfirmSheet(
+            title = title,
+            facts = listOf(
+                // The field's own label, without the mark that says it must be filled in.
+                ConfirmFact(localizedString("mobile.tickets_email").removeSuffix("*").trim(), sentEmail),
+                ConfirmFact(localizedString("mobile.tickets_user_id"), sentUserIdentifier ?: none),
+                ConfirmFact(localizedString("mobile.tickets_notes"), sentNotes ?: none),
+            ),
+            confirmLabel = localizedString("mobile.tickets_create_request"),
+            onConfirm = {
+                asking = false
+                saysDeclined = true
+                onConfirm(sentEmail, sentUserIdentifier, sentNotes)
+            },
+            onDismiss = { asking = false },
+            tagPrefix = "tickets_create_sheet",
+            note = localizedString("mobile.tickets_create_note"),
+        )
+        return
+    }
 
     Dialog(onDismissRequest = { if (!isCreating) onDismiss() }) {
         Card(
@@ -860,21 +911,26 @@ private fun CreateTicketDialog(
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp)
+                modifier = Modifier.testableVerticalScroll(name = "card_tickets_create_form").padding(20.dp)
             ) {
                 // Header
                 Text(
-                    text = localizedString("mobile.tickets_create").replace("{type}", sopMetadata?.displayName ?: sop),
+                    text = title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
 
-                sopMetadata?.gdprArticle?.let { article ->
+                processArticle(process.sop)?.let { article ->
                     Text(
                         text = article,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+
+                // The AI assistant said no to the last try. Up here: a form that comes back from the sheet shows its top.
+                if (declined != null && saysDeclined) {
+                    NotDoneLine(declined, modifier = Modifier.padding(top = 12.dp))
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -931,7 +987,7 @@ private fun CreateTicketDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Info about deadline
-                sopMetadata?.deadlineDays?.let { days ->
+                process.about?.deadlineDays?.let { days ->
                     Text(
                         text = localizedString("mobile.tickets_deadline").replace("{days}", days.toString()),
                         style = MaterialTheme.typography.bodySmall,
@@ -942,23 +998,15 @@ private fun CreateTicketDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Pre-capture localized strings for onClick lambda
-                val errorEmailRequired = localizedString("mobile.tickets_email_required")
                 val errorEmailInvalid = localizedString("mobile.tickets_email_invalid")
+                val hasEmail = email.isNotBlank()
                 val submit: () -> Unit = submit@{
-                    // Validate email
-                    if (email.isBlank()) {
-                        emailError = errorEmailRequired
-                        return@submit
-                    }
                     if (!email.contains("@") || !email.contains(".")) {
                         emailError = errorEmailInvalid
                         return@submit
                     }
-                    onConfirm(
-                        email.trim(),
-                        userIdentifier.trim().ifEmpty { null },
-                        notes.trim().ifEmpty { null }
-                    )
+                    saysDeclined = false
+                    asking = true
                 }
 
                 // Buttons
@@ -976,8 +1024,8 @@ private fun CreateTicketDialog(
 
                     Button(
                         onClick = submit,
-                        enabled = !isCreating,
-                        modifier = Modifier.testableWithHandler("btn_tickets_submit", enabled = !isCreating) { submit() }
+                        enabled = hasEmail && !isCreating,
+                        modifier = Modifier.testableWithHandler("btn_tickets_submit", enabled = hasEmail && !isCreating) { submit() }
                     ) {
                         if (isCreating) {
                             CircularProgressIndicator(
@@ -988,6 +1036,15 @@ private fun CreateTicketDialog(
                         }
                         Text(localizedString("mobile.tickets_create_request"))
                     }
+                }
+                if (!hasEmail) {
+                    val reason = localizedString("mobile.tickets_email_required")
+                    Text(
+                        text = reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.End).padding(top = 4.dp).testable("btn_tickets_submit__reason", reason)
+                    )
                 }
             }
         }

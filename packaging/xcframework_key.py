@@ -6,9 +6,9 @@
 
 WHY THIS EXISTS AND `hashFiles()` DOES NOT SUFFICE.
 
-`publish.yml` already knows how to not spend four hours: its `XCFramework cache`
-step keys `actions/cache` on the sources the framework is built from, and the
-`Build` step is skipped outright on a hit. That mechanism is correct and this
+`publish.yml` already knows how to not spend the hours of a release link: its
+`XCFramework cache` step (one per link, in `ios-link`) keys `actions/cache` on the
+sources the framework is built from, and the `Link` step is skipped outright on a hit. That mechanism is correct and this
 script does not replace it. What it cannot do is be primed from outside the
 runner — `hashFiles()` is a GitHub Actions expression function with no local
 equivalent, so a framework built on a developer's Mac has no way to name itself
