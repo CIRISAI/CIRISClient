@@ -575,10 +575,10 @@ instances:
   - {id: waiting, primitive: FieldRow, of: authorize, present: "in_wizard and authorize = pending"}
   # A device sign-in, while it is out: the code to type and where to type it (the answer's user_code and address).
   - {id: user_code, primitive: FieldRow, of: authorize, present: "in_wizard and at = device_auth and authorize = pending"}
-  # A select step's options: the list, and one checkbox per option, which has no tag today
+  # A select step's options: the list, and one row with a checkbox per option
   # (AdapterWizardDialog.kt:1041-1053). Then a confirm step's summary of what will be applied, an input step's fields.
   - {id: options, primitive: FieldRow, present: "in_wizard and at = select"}
-  - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select"}
+  - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select", was: {as_served: "opt_adapters_option.${option.id}", changed: "opt_adapters_option.${option.id}"}}
   - {id: collected, primitive: FieldRow, present: "in_wizard and at = confirm"}
   - {id: config_field, primitive: Field, per: field, untracked: true, present: "in_wizard and at = input", was: "input_config_${field.name}"}
   # The sign-in moved the session past its last step: nothing is applied yet.
@@ -1022,9 +1022,9 @@ prints the same):
 | `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>` (`:694`), `input_manual_url` (`:664`) |
 | `btn_adapters_sign_in` | `btn_oauth_sign_in` (`:967`) |
 | `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | the same names: the frame's X carries the first while the sign-in waits (it closes the wizard and stops it), and `btn_wizard_dismiss` otherwise |
-| `btn_adapters_open_browser` | none: the button "Open Browser" under the waiting line is drawn without a tag (`:964`) |
+| `btn_adapters_open_browser` | the same name |
 | `txt_adapters_user_code` | none: a device sign-in's code is never drawn (gap `device-auth-drawn-as-oauth`) |
-| `opt_adapters_option.<option>` (the model's `as_served` and `changed` stand for any option) | none: a select step's checkboxes are drawn without a tag (`:1041-1053`) |
+| `opt_adapters_option.<option>` (the model's `as_served` and `changed` stand for any option) | the same name: a select step's row, whose press ticks and unticks it |
 | `btn_adapters_choose_next` | `btn_wizard_next`, or `btn_wizard_complete` on the session's last step (`:1058`), merged |
 | `btn_adapters_apply` | `btn_wizard_confirm` (`:514`) |
 | `input_adapters_config_field.<field>` | `input_config_<name>` (`:763`, `:785`, `:831`, `:845`) |
@@ -1032,28 +1032,9 @@ prints the same):
 | `btn_adapters_finish`, `txt_adapters_signed_in`, `txt_adapters_wizard_declined`, `txt_adapters_wizard_unknown` | none (the error line is untagged; Apply after a sign-in is not built; gap `wizard-tags-not-drawn`) |
 | `btn_adapters_entry`, `btn_adapters_poll`, `btn_adapters_detail_entry`, `btn_adapters_connectors_entry`, `btn_adapters_types_entry` | none, and none is drawn: they are the screen asking |
 
-`btn_adapters_back` is the Kotlin's name and is drafted (below); `btn_submit_manual_url` is the one tag of these files that no block claims (the draft, below).
+`btn_submit_manual_url` is the one tag of these files that no block claims (the draft, below).
 
-**The back arrow is a draft.** The fence below is not checked by the gate,
-which reads only the `id:` it names. `AdaptersScreen` passes its arrow,
-`btn_adapters_back`, as `ScreenTopBar`'s `navigationIcon`, and `ScreenTopBar`
-drops `navigationIcon` inside the shell (`ui/shell/ScreenTopBar.kt:84-106`):
-"two arrows meaning different things in the same corner". The shell wraps every
-signed-in screen, this one included (CIRISApp.kt `showSidebar`, `:2590-2594`;
-`LocalInsideShell provides true`, `:6503-6507`, `:6556-6560`), and its own
-arrow leaves. So the Kotlin's arrow is never drawn, and its width guard
-(`LocalIsCompactWindow`, which nothing provides) never matters. The fence names
-the act so that its tag is accounted for. Deleting the arrow closes gap
-`back-never-drawn`; then delete the fence too.
-
-```yaml csd5-draft
-acts:
-  # AdaptersScreen.kt:91-112. Never drawn: ScreenTopBar drops navigationIcon inside the shell, and the shell wraps
-  # this screen. The shell's own back leaves.
-  - {id: back, effect: [{leave: true}]}
-```
-
-**Two presses are a draft.** The fence below is not checked by the gate either.
+**Two presses are a draft.** The fence below is not checked by the gate.
 It holds two presses inside the wizard, with the text each sends.
 
 *Why it is a draft.* Each is off until something is typed, and a disabled
@@ -1217,12 +1198,6 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun (?:reload|remove)Adapter\(adapterId: String\) \{(?:(?!\n    \}\n).)*?// Refresh the list\s*\n\s*fetchAdaptersInternal\(\)\s*\n\s*\} catch \(e: Exception\) \{(?:(?!fetchAdaptersInternal)(?!\n    \}\n).)*\n    \}\n'
-- id: refresh-off-without-reason
-  card: 'Refresh is off while a read of the list is out, and the sentence that says why is drawn with it (mobile.state_loading, L5)'
-  code: 'the IconButton is enabled = !isLoading and draws only its icon; isLoading is also true while a reload or a removal is out (CIRISApp.kt), which no sentence says either'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: 'mobile\.state_loading'
 - id: test-off-without-reason
   card: 'a connector''s Test is off while its test is out, and the sentence that says why is drawn with it (mobile.setup_testing, L5)'
   code: 'the Test button is enabled = !testing, and while the test is out the row draws a glyph with no words where the result goes'
@@ -1331,12 +1306,6 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_until: '(?s)\A(?=.*mobile\.adapter_url_reason)(?=.*mobile\.adapter_step_required_reason)'
-- id: back-never-drawn
-  card: 'the screen draws no back arrow of its own; the shell''s arrow leaves it'
-  code: 'AdaptersScreen passes a back IconButton tagged btn_adapters_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: 'testableClickable\("btn_adapters_back"\)'
 - id: wizard-step-sent-twice
   card: 'a step of the adapter wizard is sent once, and only when its required fields are filled'
   code: 'AdaptersViewModel.submitWizardStep and initiateOAuthStep ask nothing before they send: two presses before the screen has redrawn, with the button still on, send the step twice'

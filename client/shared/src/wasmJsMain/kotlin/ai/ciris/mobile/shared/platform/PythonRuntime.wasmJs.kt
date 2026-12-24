@@ -32,9 +32,10 @@ actual class PythonRuntime actual constructor() : PythonRuntimeProtocol {
 
     actual override suspend fun checkHealth(): Result<Boolean> = Result.success(true)
 
-    actual override suspend fun getServicesStatus(): Result<Pair<Int, Int>> = Result.success(22 to 22)
+    // The web starts nothing and counts nothing: 0 of 0.
+    actual override suspend fun getServicesStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
 
-    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(2 to 2)
+    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
 
     actual override fun shutdown() {
         _serverStarted = false

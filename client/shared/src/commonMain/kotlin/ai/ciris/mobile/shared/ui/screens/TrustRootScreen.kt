@@ -31,6 +31,7 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
@@ -130,11 +131,7 @@ fun TrustRootScreen(
                 },
                 actions = {
                     val busy = read is TrustRootRead.Loading
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !busy,
-                        modifier = Modifier.testableWithHandler("btn_trust_root_refresh", enabled = !busy) { if (!busy) viewModel.refresh() },
-                    ) {
+                    RefreshAction("btn_trust_root_refresh", reading = busy, onRefresh = { viewModel.refresh() }) {
                         Glyph(GlyphName.REFRESH, tint = if (busy) t.mute else t.dim, contentDescription = localizedString("common_refresh"))
                     }
                 },

@@ -773,17 +773,31 @@ class SetupApplyRunner(
         }
     }
 
+    /**
+     * A device that joined its person seconds ago cannot keep a setting of its own yet: its ownership is still being
+     * proven, and until then the announce answers a 5xx (server 0.7.8: up to 14 s after the join). That is "not yet",
+     * so it is asked again, [ANNOUNCE_TRIES] times in all, before the item counts as failed. A refusal is final at
+     * once, and so is no answer at all: whether that one landed is not known.
+     */
     private suspend fun runVisibility() {
-        try {
-            node.announce()
-            PlatformLogger.i(TAG, "[ORDER] announced to federation")
-            set(ApplyItem.VISIBILITY, ItemOutcome.Done())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val o = outcomeOf(e)
-            PlatformLogger.w(TAG, "[ORDER] announce $o (non-fatal)")
-            set(ApplyItem.VISIBILITY, o)
+        var tries = 0
+        while (true) {
+            val outcome = try {
+                node.announce()
+                PlatformLogger.i(TAG, "[ORDER] announced to federation")
+                ItemOutcome.Done()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is NodeRefusal && e.statusCode >= 500 && e.statusCode != 501 && ++tries < ANNOUNCE_TRIES) {
+                    PlatformLogger.i(TAG, "[ORDER] announce answered ${e.statusCode}, asking again ($tries)")
+                    delay(ownerStandingAskMs)
+                    continue
+                }
+                outcomeOf(e).also { PlatformLogger.w(TAG, "[ORDER] announce $it (non-fatal)") }
+            }
+            set(ApplyItem.VISIBILITY, outcome)
+            return
         }
     }
 
@@ -1125,6 +1139,9 @@ class SetupApplyRunner(
 
         /** Claim refusals another try cannot change (CSD-147 §3.2). */
         val CLAIM_FINAL_REFUSALS = setOf("auth.claim.pin_invalid", "auth.claim.already_claimed", "auth.claim.wrong_node")
+
+        /** How often the announce is asked while the node answers 5xx: with 2 s between, half a minute. */
+        const val ANNOUNCE_TRIES = 15
 
         // The client's own ids, for outcomes it determined. Ids, never sentences.
         const val IDENTITY_LOADED = "identity.loaded_from_storage"

@@ -1,24 +1,9 @@
 {
- "state": "p03",
+ "state": "p13a",
  "tests": [
-  "*LlmSettingsPageTest*",
-  "*LlmSettingsWordsTest*",
-  "*SkillsPageTest*",
-  "*SkillStudioWordsTest*",
-  "*SkillFileTextTest*",
-  "*ProviderCheckTimeoutTest*",
-  "*LlmConfigCheckTest*",
-  "*LocalLlmDiscoveryStateTest*",
-  "*AssistantSaidTest*",
-  "*CloudProviderFormTest*",
-  "*LlmSettingsReadStateTest*",
-  "*SkillImportWireTest*",
-  "*DrivableControlsTest*",
-  "*HostedAiOfferTest*",
-  "*CirisServicesToggleTest*",
-  "*OnDeviceNotYetTest*",
-  "*TypedSecretsStayPutTest*",
-  "*SetupLlmCheckTest*",
-  "*InteractTimeoutTest*"
+  "*AgentRateBudgetTest*",
+  "*LaunchWiringTest*",
+  "*NodeWaitBlockTest*",
+  "*StartupBrainProbeWaitTest*"
  ]
 }

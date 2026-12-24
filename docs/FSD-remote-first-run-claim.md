@@ -96,8 +96,8 @@ ownership posture to anyone who can reach it.
 ### 3.2 Consequences, stated plainly
 
 1. **This client cannot ask a remote node whether it is set up, or whether it has
-   an owner.** `getSetupStatus()` and the `owned-nodes` probe behind
-   `nodeHasOwner()` both 403 off-host. Anything the UI wants to say about a
+   an owner.** `getSetupStatus()` and `getOwnedNodes()`, the two reads behind
+   `askOwnerOnce()`, both 403 off-host. Anything the UI wants to say about a
    remote node's claim state must come from the operator or from a route outside
    `/v1/setup/*`.
 

@@ -3,10 +3,12 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 
 import ai.ciris.mobile.shared.DeviceAttestationCallback
 import ai.ciris.mobile.shared.DeviceAttestationResult
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.viewmodels.CheckVerdict
 import ai.ciris.mobile.shared.viewmodels.SoftwareCheck
 import ai.ciris.mobile.shared.viewmodels.TrustHeading
@@ -160,13 +162,7 @@ fun TrustPage(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { ask(true) },
-                        modifier = Modifier.testableClickable("btn_trust_refresh", enabled = !loading) { ask(true) },
-                        enabled = !loading
-                    ) {
-                        Icon(CIRISIcons.refresh, contentDescription = "Refresh")
-                    }
+                    RefreshAction("btn_trust_refresh", reading = loading, onRefresh = { ask(true) })
                 }
             )
         }
@@ -743,7 +739,7 @@ private fun ExpandableTierCard(
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         modifier = Modifier
-                            .testable("chip_trust_tier_verdict.$level", verdict.name.lowercase())
+                            .testableResting("chip_trust_tier_verdict.$level", verdict.name.lowercase())
                             .background(levelColor, RoundedCornerShape(4.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )

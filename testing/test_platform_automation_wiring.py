@@ -335,22 +335,91 @@ def test_no_click_handler_silently_ignores_a_click_while_disabled():
     )
 
 
+# ── A light is a line of THIS launch (CSD-080 section 2.2) ───────────────────
+#
+# Both phones kept the last launch's count where the next one looks for its own:
+# Android's log holds the lines of the process before, and nobody removed the
+# file in which the AI assistant counts its services for the iPhone. A start drew
+# lights before its runtime had printed anything, and an iPhone without an AI
+# assistant drew ten of twenty-two at every launch. Neither host runs here, so
+# the lines that keep two launches apart are held at the source.
+
+ANDROID_HOST = SHARED.parents[1] / "androidApp" / "src" / "main" / "kotlin" / "ai" / "ciris" / "mobile" / "MainActivity.kt"
+IOS_HOST = SHARED.parents[1] / "iosApp" / "iosApp" / "PythonBridge.swift"
+IOS_COUNT = "ciris/service_status.json"
+
+
+def test_android_counts_only_the_lines_of_its_own_process():
+    src = ANDROID_HOST.read_text(encoding="utf-8")
+    readers = re.findall(r'exec\(arrayOf\("logcat", ([^)]*)\)\)', src)
+    assert readers, "MainActivity no longer reads the log (did the reader move?)"
+    assert 'val own = "--pid=${android.os.Process.myPid()}"' in src
+    assert all(args.startswith("own, ") for args in readers), f"a reader takes every process's lines: {readers}"
+
+
+def test_the_iphones_runtime_starts_without_the_last_launchs_count():
+    reader = (SHARED / "iosMain" / "kotlin" / "ai" / "ciris" / "mobile" / "shared" / "platform" / "PythonRuntime.ios.kt")
+    assert f"/Documents/{IOS_COUNT}" in reader.read_text(encoding="utf-8"), "the count is read from another file now"
+    src = IOS_HOST.read_text(encoding="utf-8")
+    start = src[src.index("static func startRuntime()"):]
+    removed = re.search(r'removeItem\(at: \w+\.appendingPathComponent\("' + re.escape(IOS_COUNT) + r'"\)\)', start)
+    assert removed and removed.start() < start.index("runtimeThread?.start()"), (
+        "the runtime starts beside the count of the launch before, and the start draws it as its own"
+    )
+
+
+# ── A start that has ended is over (CSD-080 sections 2.2 and 2.3) ────────────
+#
+# Android's service calls main() and learns that it returned. It left `serverStarted` set, so the next start command, the
+# supervisor's or a person's Retry, found the runtime "already started": it started nothing and said that nothing had
+# ended. And the counts of the ended start, which are the process's, came back as the next start's lights.
+
+ANDROID_SERVICE = ANDROID_HOST.with_name("PythonRuntimeService.kt")
+
+
+def _start_command() -> str:
+    src = ANDROID_SERVICE.read_text(encoding="utf-8")
+    assert re.search(r"if \(serverStarted\) \{\s*Log[^\n]*\s*return\s*\}", src), "startServer has no such guard any more: reread these tests"
+    return _block(src, src.index("{", src.index("override fun onStartCommand(")))
+
+
+def test_a_start_command_starts_a_runtime_that_has_ended():
+    start = _start_command()
+    again = start.find("if (mainEnded) serverStarted = false")
+    assert 0 <= again < start.index("mainEnded = false"), "the next start command takes a runtime that has ended for a started one"
+
+
+def test_what_a_start_counted_ends_with_it():
+    start = _start_command()
+    over = _block(start, start.index("{", start.index("finally")))
+    ended = _block(over, over.index("{", over.index("if (mainEnded)"))) if "if (mainEnded)" in over else ""
+    for let_go in ("PythonRuntime.resetPrepCount()", "PythonRuntime.resetServiceCount()"):
+        assert let_go in ended, f"{let_go}: a Retry draws the lights of the start that has ended"
+    assert over.index(ended) < over.index("startUnderWay.set(false)"), "the end can be heard of before the counts are gone"
+    # The log is read a moment later than it is written: the last lines of the ended start count for nobody.
+    reader = ANDROID_HOST.read_text(encoding="utf-8")
+    late = reader.find("if (PythonRuntimeService.endedWhy() != null) continue")
+    assert reader.index("PythonRuntime.forwardLogLine(line)") < late < reader.index("PythonRuntime.updateServiceCount("), (
+        "a line of the ended start is counted after its counts were let go"
+    )
+
+
 # ── A node that ANSWERS is not a node that is OWNED (Android leg) ────────────
 #
 # Run 36600766576: the Android leg's node was fresh (the desktop leg's seeded
-# node had been stopped, as the workflow intends), the client's
-# `checkFirstRunStatus` took its NODE-only branch, and that branch returned
-# "setup complete" the moment the node answered `/health` — the #48 shortcut,
-# written for the run-without-AI hand-off, where the node HAD been claimed.
-# Login rendered with isFirstRun=false, "Local login" opened a password form
-# for an owner that did not exist, and the session fixture called it "did not
-# reach Setup". Desktop never saw it because its ActiveBackend was still the
-# agent pin at that point, so it took the /v1/setup/status path and got FRESH.
+# node had been stopped, as the workflow intends), and the client's first-run
+# check answered "setup complete" the moment the node answered `/health` — the
+# #48 shortcut, written for the run-without-AI hand-off, where the node HAD been
+# claimed. Login rendered with isFirstRun=false, "Local login" opened a password
+# form for an owner that did not exist, and the session fixture called it "did
+# not reach Setup".
 #
-# Pinned at the source: the NODE-only branch must ask the node whether it has
-# an owner (`probeNodeOwnership` / `nodeHasOwner`) before it may answer false.
+# The check is one question with four answers now (`FirstRunCheck.kt`), proved
+# where it runs (`FirstRunCheckTest`, `SignInWireTest`). Pinned at the source: it
+# decides on the node's two stores and never on the node answering, and the
+# launch has no check of its own beside it.
 
-CIRISAPP = SHARED / "commonMain" / "kotlin" / "ai" / "ciris" / "mobile" / "shared" / "CIRISApp.kt"
+FIRST_RUN_CHECK = CIRISAPP.parent / "viewmodels" / "FirstRunCheck.kt"
 
 
 def _block(src: str, open_brace: int) -> str:
@@ -365,28 +434,17 @@ def _block(src: str, open_brace: int) -> str:
     return src[open_brace:]
 
 
-def _node_only_branch_of_first_run_check() -> str:
+def test_the_first_run_check_asks_both_stores_of_the_node_before_it_says_first_run():
+    src = FIRST_RUN_CHECK.read_text(encoding="utf-8")
+    body = _block(src, src.index("{", src.index("suspend fun askOwnerOnce(")))
+    first_run = body.index("OwnerAnswer.FirstRun")
+    for store in ("reads.setupRequired()", "reads.owner()"):
+        assert 0 <= body.find(store) < first_run, f"a first run is said before {store} was asked"
+    for shortcut in ("isNodeReachable(", "getNodeHealth(", "/health"):
+        assert shortcut not in src, f"{shortcut}: a node that answers was once taken for one that has an owner"
+
+
+def test_the_launch_asks_that_check_and_nothing_of_its_own():
     src = CIRISAPP.read_text(encoding="utf-8")
-    start = src.index("private suspend fun checkFirstRunStatus(")
-    body = _block(src, src.index("{", src.index(")", start)))
-    # The function opens with `val nodeUrl = if (ActiveBackend.endpoint == …)`,
-    # which is the same test on a different question; the branch wanted is the
-    # one that decides on the node answering.
-    blocks = [_block(body, m.end() - 1)
-              for m in re.finditer(r"if \(ActiveBackend\.endpoint == NODE_ONLY_ENDPOINT\) \{", body)]
-    deciding = [b for b in blocks if "isNodeReachable(" in b]
-    assert deciding, "checkFirstRunStatus has no NODE-only branch that decides on the node answering (did it move?)"
-    return deciding[0]
-
-
-def test_the_node_only_first_run_check_asks_the_node_whether_it_is_owned():
-    branch = _node_only_branch_of_first_run_check()
-    asks = re.search(r"probeNodeOwnership\(|nodeHasOwner\(", branch)
-    first_false = re.search(r"return false", branch)
-    assert asks, "the NODE-only branch never asks whether the node has an owner: a fresh node is called configured"
-    assert first_false and asks.start() < first_false.start(), (
-        "the NODE-only branch answers 'configured' before asking whether the node has an owner"
-    )
-    assert re.search(r"NodeOwnership\.FRESH[^\n]*\n[^\n]*\n?[^\n]*return true|FRESH.*?return true", branch, re.S), (
-        "a FRESH node must be a first run (return true) on the NODE-only branch"
-    )
+    assert re.search(r"= askOwner\(NodeOwnerReads\(", src), "the launch does not ask FirstRunCheck.kt whether this device has an owner"
+    assert ".getOwnedNodes(" not in src, "the launch reads who owns the node itself, beside FirstRunCheck.kt"

@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
 import kotlinx.coroutines.Dispatchers
@@ -102,11 +103,11 @@ class StartupLineTest {
     @Test
     fun a_phase_change_re_stamps_the_line() = runTest(dispatcher) {
         val vm = StartupViewModel(Starting(), FakeCIRISApiClient())
-        vm.setStatus("Checking setup")
+        vm.setStatusKey("mobile.status_checking_setup")
         vm.setPhase(StartupPhase.AUTHENTICATING)
-        assertEquals(StartupLine(StartupPhase.AUTHENTICATING, StartupPhase.AUTHENTICATING.displayName), vm.line.value)
-        vm.setStatus("Token loaded")
-        assertEquals(StartupLine(StartupPhase.AUTHENTICATING, "Token loaded"), vm.line.value)
+        assertEquals(StartupLine(StartupPhase.AUTHENTICATING, Words(StartupPhase.AUTHENTICATING.wordKey)), vm.line.value)
+        vm.setStatusKey("mobile.status_token_loaded")
+        assertEquals(StartupLine(StartupPhase.AUTHENTICATING, Words("mobile.status_token_loaded")), vm.line.value)
         assertEquals(vm.line.value.text, vm.statusMessage.value, "the status line and the debug bundle's copy agree")
     }
 }

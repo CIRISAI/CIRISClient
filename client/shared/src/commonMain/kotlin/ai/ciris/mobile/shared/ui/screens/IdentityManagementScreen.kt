@@ -6,12 +6,12 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.QrCode
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -54,7 +54,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -148,19 +147,6 @@ fun IdentityManagementScreen(
         mutableStateOf(occurrences.firstOrNull { it.occurrenceKeyId == labelling }?.label.orEmpty())
     }
 
-    // Test automation: /input reaches the device-name field through this sink.
-    val textInputRequest by TestAutomation.textInputRequests.collectAsState()
-    rememberInputSinks("input_identity_device_label")
-    LaunchedEffect(textInputRequest) {
-        textInputRequest?.let { request ->
-            when (request.testTag) {
-                "input_identity_device_label" -> {
-                    labelDraft = if (request.clearFirst) request.text else labelDraft + request.text
-                    TestAutomation.clearTextInputRequest()
-                }
-            }
-        }
-    }
     // Portable software identity occurrence + associate-existing-fedID state.
     var portableDir by remember { mutableStateOf("") }
     var showPortablePicker by remember { mutableStateOf(false) }
@@ -388,7 +374,7 @@ fun IdentityManagementScreen(
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
                                                 color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                modifier = Modifier.testable("chip_identity_management_key_encryption.${occ.occurrenceKeyId}", encryption),
+                                                modifier = Modifier.testableResting("chip_identity_management_key_encryption.${occ.occurrenceKeyId}", encryption),
                                             ) {
                                                 Text(
                                                     encryption,
@@ -411,7 +397,7 @@ fun IdentityManagementScreen(
                                 TextButton(
                                     onClick = { viewModel.startLabel(occ.occurrenceKeyId) },
                                     enabled = !busy,
-                                    modifier = Modifier.testableClickable("btn_identity_label_${occ.occurrenceKeyId}") {
+                                    modifier = Modifier.testableClickable("btn_identity_label_${occ.occurrenceKeyId}", enabled = !busy) {
                                         viewModel.startLabel(occ.occurrenceKeyId)
                                     },
                                 ) {
@@ -498,6 +484,7 @@ fun IdentityManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_identity_device_code", deviceCode) { deviceCode = it }
                     OutlinedTextField(
                         value = deviceCode,
                         onValueChange = { deviceCode = it },
@@ -515,7 +502,7 @@ fun IdentityManagementScreen(
                                 deviceCode = ""
                             },
                             enabled = !busy && deviceCode.isNotBlank(),
-                            modifier = Modifier.testableClickable("btn_identity_add_device") {
+                            modifier = Modifier.testableClickable("btn_identity_add_device", enabled = !busy && deviceCode.isNotBlank()) {
                                 viewModel.addDevice(deviceCode)
                                 deviceCode = ""
                             },
@@ -528,7 +515,7 @@ fun IdentityManagementScreen(
                         OutlinedButton(
                             onClick = { /* TODO: platform QR capture; paste fallback above. */ },
                             enabled = false,
-                            modifier = Modifier.testable("btn_identity_scan_qr"),
+                            modifier = Modifier.testableWithHandler("btn_identity_scan_qr", enabled = false) {},
                         ) {
                             Text(localizedString("mobile.identity_scan_qr"))
                         }
@@ -565,7 +552,7 @@ fun IdentityManagementScreen(
                         Button(
                             onClick = { viewModel.enrollThisDevice() },
                             enabled = !busy,
-                            modifier = Modifier.testableClickable("btn_identity_enroll_this_device") {
+                            modifier = Modifier.testableClickable("btn_identity_enroll_this_device", enabled = !busy) {
                                 viewModel.enrollThisDevice()
                             },
                         ) {
@@ -646,6 +633,7 @@ fun IdentityManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_identity_portable_dir", portableDir, enabled = !busy) { portableDir = it }
                     OutlinedTextField(
                         value = portableDir,
                         onValueChange = { portableDir = it },
@@ -657,8 +645,8 @@ fun IdentityManagementScreen(
                             TextButton(
                                 onClick = { if (!busy) showPortablePicker = true },
                                 enabled = !busy,
-                                modifier = Modifier.testableClickable("btn_identity_portable_browse") {
-                                    if (!busy) showPortablePicker = true
+                                modifier = Modifier.testableClickable("btn_identity_portable_browse", enabled = !busy) {
+                                    showPortablePicker = true
                                 },
                             ) {
                                 Text(localizedString("mobile.identity_browse"))
@@ -679,7 +667,7 @@ fun IdentityManagementScreen(
                     Button(
                         onClick = { viewModel.createPortableOccurrence(portableDir) },
                         enabled = !busy && portableDir.isNotBlank(),
-                        modifier = Modifier.testableClickable("btn_identity_portable_create") {
+                        modifier = Modifier.testableClickable("btn_identity_portable_create", enabled = !busy && portableDir.isNotBlank()) {
                             viewModel.createPortableOccurrence(portableDir)
                         },
                     ) {
@@ -708,6 +696,7 @@ fun IdentityManagementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_identity_associate_dir", associateDir, enabled = !busy) { associateDir = it }
                     OutlinedTextField(
                         value = associateDir,
                         onValueChange = { associateDir = it },
@@ -719,8 +708,8 @@ fun IdentityManagementScreen(
                             TextButton(
                                 onClick = { if (!busy) showAssociatePicker = true },
                                 enabled = !busy,
-                                modifier = Modifier.testableClickable("btn_identity_associate_browse") {
-                                    if (!busy) showAssociatePicker = true
+                                modifier = Modifier.testableClickable("btn_identity_associate_browse", enabled = !busy) {
+                                    showAssociatePicker = true
                                 },
                             ) {
                                 Text(localizedString("mobile.identity_browse"))
@@ -752,7 +741,7 @@ fun IdentityManagementScreen(
                             checked = sealInHardware,
                             onCheckedChange = { viewModel.setSealInHardware(it) },
                             enabled = !busy,
-                            modifier = Modifier.testableClickable("switch_identity_associate_hardware") {
+                            modifier = Modifier.testableClickable("switch_identity_associate_hardware", enabled = !busy) {
                                 viewModel.setSealInHardware(!sealInHardware)
                             },
                         )
@@ -770,7 +759,7 @@ fun IdentityManagementScreen(
                             OutlinedButton(
                                 onClick = { viewModel.associateFedId(associateDir, softwareCustody = true) },
                                 enabled = !busy && associateDir.isNotBlank(),
-                                modifier = Modifier.testableClickable("btn_identity_associate_software") {
+                                modifier = Modifier.testableClickable("btn_identity_associate_software", enabled = !busy && associateDir.isNotBlank()) {
                                     viewModel.associateFedId(associateDir, softwareCustody = true)
                                 },
                             ) {
@@ -783,7 +772,7 @@ fun IdentityManagementScreen(
                         Button(
                             onClick = { viewModel.associateFedId(sourceDir = associateDir) },
                             enabled = !busy && associateDir.isNotBlank(),
-                            modifier = Modifier.testableClickable("btn_identity_associate_dir") {
+                            modifier = Modifier.testableClickable("btn_identity_associate_dir", enabled = !busy && associateDir.isNotBlank()) {
                                 viewModel.associateFedId(sourceDir = associateDir)
                             },
                         ) {
@@ -795,7 +784,7 @@ fun IdentityManagementScreen(
                         OutlinedButton(
                             onClick = { /* gated — see mobile.identity_associate_yubikey */ },
                             enabled = false,
-                            modifier = Modifier.testable("btn_identity_associate_yubikey"),
+                            modifier = Modifier.testableWithHandler("btn_identity_associate_yubikey", enabled = false) {},
                         ) {
                             Text(localizedString("mobile.identity_associate_yubikey"))
                         }
@@ -874,6 +863,7 @@ private fun DeviceLabelEditor(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testable("identity_label_editor"),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            rememberTextInputDriver("input_identity_device_label", draft, enabled = !busy, onValueChange = onDraft)
             OutlinedTextField(
                 value = draft,
                 onValueChange = onDraft,
@@ -881,10 +871,9 @@ private fun DeviceLabelEditor(
                 enabled = !busy,
                 label = { Text(localizedString("mobile.identity_label_field")) },
                 supportingText = { Text(localizedString("mobile.identity_label_hint")) },
-                // Clicking focuses it; /input reaches it through the sink the
-                // screen declares (rememberInputSinks).
+                // Clicking focuses it; /input reaches it through its driver above.
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
-                    .testableWithHandler("input_identity_device_label") { focus.requestFocus() },
+                    .testableWithHandler("input_identity_device_label", enabled = !busy) { focus.requestFocus() },
             )
             refusal?.let {
                 Text(
@@ -898,8 +887,8 @@ private fun DeviceLabelEditor(
                 Button(
                     onClick = onSave,
                     enabled = !busy && draft.isNotBlank(),
-                    modifier = Modifier.testableClickable("btn_identity_label_save") {
-                        if (!busy && draft.isNotBlank()) onSave()
+                    modifier = Modifier.testableClickable("btn_identity_label_save", enabled = !busy && draft.isNotBlank()) {
+                        onSave()
                     },
                 ) {
                     Text(localizedString("mobile.identity_label_save"))

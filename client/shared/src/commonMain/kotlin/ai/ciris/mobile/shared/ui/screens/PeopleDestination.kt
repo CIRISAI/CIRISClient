@@ -248,7 +248,7 @@ internal fun PeopleDestinationBody(
         }
         catchingUp?.let { getting ->
             item(key = "catching_up") {
-                val text = localizedString(lookKey(ai.ciris.mobile.shared.api.ChatWithPerson.GETTING_CHATS, getting.reachable))
+                val text = localizedString(gettingKey(getting.reachable))
                 Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(PeopleTags.CATCHING_UP, text))
             }
         }

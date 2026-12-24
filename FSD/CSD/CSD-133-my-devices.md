@@ -293,12 +293,6 @@ leaves out that the offer to force is drawn by the code only after `self.release
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
   open_while: 'DevicesPagePart\.ADD_LINK in parts'
   blocked_on: 'CIRISClient#385'
-- id: release-runs-while-greyed
-  card: 'while a release is on its way no other release can be started'
-  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_identity_release_<id> then opens the confirm sheet over the release that is still out, and confirming it sends a second one'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
-  open_while: 'testableClickable\("btn_identity_release_\$\{node\.keyId\}"\) \{'
 ```
 
 ## 3. Contracts (who)

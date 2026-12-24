@@ -330,8 +330,8 @@ internal fun isOwnRow(room: CommunityRoom, member: CommunityRoomMember, ownerKey
 /**
  * The refusal's title. An id with no English is never drawn raw: the id's own sentence, then the generic
  * line (`mobile.community_act_failed`), with the node's detail beneath it either way. That fallback is
- * what a 0.6+ node's add refusal draws until it sends `community.not_a_contact` and
- * `community.already_member` (0.7.7: pending (CIRISServer), CSD-103 §3, CSD-106 R3).
+ * what the add refusal of a node before CIRISServer 0.7.7 draws, which sends neither
+ * `community.not_a_contact` nor `community.already_member` (CSD-103 §3, CSD-106 R3).
  */
 internal fun refusalTitle(refusal: CommunityActRefusal, idText: String?, notServed: String, actFailed: String): String =
     refusal.reasonId?.let { id -> idText?.takeIf { it != id && it.isNotBlank() } }

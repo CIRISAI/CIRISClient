@@ -1,9 +1,6 @@
 # The accord page on a home of today: its node is 0.7.x, edition 2 (GET /v1/federation/conformance), and the app was handed that
 # before the page opened. So the page starts on `other`, not on the card's first value `one`. What is asked of an edition 1 node
 # only (`lists`, `drill`, `announce`, `concur`) waits for a home with such a node; there the page starts on `one`.
-# roster: one read in the card, two requests here, and the holders' is not the read's `via:` but the one the card's §3 table names for
-# this edition (AccordViewModel.kt:266). So "ok", "failed" and "loading" of roster say "did not request" until the card's `via:` is
-# split. The two are answered apart, so what the card makes one state of both (`not_mounted`, `not_judged`) can't be brought about.
 # family, populated: drawn as card_accordfamily_<id> by the shared card (ui/components/Attestation.kt:424), which no state can name.
 tags:
   holder: ["card_holder_$ref"]              # ui/components/Attestation.kt:424, the card every attestation is drawn as
@@ -35,12 +32,18 @@ merge:
           store_unread: {status: 503, body: {error: "store: database is locked"}, carries: {kind: refused}}    # accord.rs:1072 there: no reason id
       roster:
         asked: [open]
-        also: ["GET /v1/accord/holders", "GET /v1/accord/invocations"]
         answers:
-          listed: {route: "GET /v1/accord/holders", real: device, carries: {kind: listed, holders: true, pending: false}}      # three, from the shipped root
-          nobody: {route: "GET /v1/accord/holders", status: 200, body: {holders: []}, carries: {kind: listed, holders: false, pending: false}}     # a node before its genesis: persist ask/accord_root.rs:443
+          listed: {real: device, carries: {kind: listed, holders: true}}                             # three, from the shipped root
+          nobody: {status: 200, body: {holders: []}, carries: {kind: listed, holders: false}}        # a node before its genesis: persist ask/accord_root.rs:443
+          not_served: {status: 404, carries: {kind: not_mounted, holders: false}}
+          not_judged: {status: 503, keyed_on: reason_id, reasons: [accord.holders_not_judged], carries: {kind: not_judged, holders: false}}     # accord_invoke.rs:191
+      invocations:
+        asked: [open]
+        answers:
+          none: {real: device, carries: {kind: listed, pending: false}}
+          not_served: {status: 404, carries: {kind: not_mounted, pending: false}}                    # a 0.6 or 0.7 node up to 0.7.6
+          waits: {status: 409, keyed_on: reason_id, reasons: [accord.history_waiting], carries: {kind: refused, pending: false}}
           one_waiting:                      # accord_waiting.rs:396-434, 147: an announcement one holder signed
-            route: "GET /v1/accord/invocations"
             status: 200
             body:
               invocations:
@@ -48,7 +51,7 @@ merge:
                    quorum_threshold: 1, roster_member_ids: [*one, "urn:ietf:params:oauth:ckt:sha-256:mkABfy3E4WaNxm51g02c43ZODhR3EAxaPxpnZGSpMt0", "urn:ietf:params:oauth:ckt:sha-256:t22YNA-ICKYKWyyYJ8clnnufqynYg1KFoW0IVsTruAo"],
                    row_id: *row, kind: notify, signer: *one, signer_holder: true, asserted_at_ms: 1797836400000, asserted_at: "2026-12-21T07:00:00+00:00", accord_root: humanity-accord, withdrawn: false}
               halt_standing: "Whether a halt is in force is this node's own reading: its fuse runs on this node's own elapsed time, so another node may read the same halt differently (CC 3.3.4)."
-            carries: {kind: listed, holders: true, pending: true}
+            carries: {kind: listed, pending: true}
       lists: {needs: edition_one, asked: [open]}
       halt:
         asked: [open]

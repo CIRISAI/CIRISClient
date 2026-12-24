@@ -1,7 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
-import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
 import androidx.lifecycle.ViewModel
@@ -26,7 +26,9 @@ import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
 class StartupViewModel(
     private val pythonRuntime: PythonRuntimeProtocol,
     private val apiClient: CIRISApiClientProtocol,
-    private val pythonHomePath: String = "/default/python/path"
+    private val pythonHomePath: String = "/default/python/path",
+    /** The clock the services' wait is measured by; a test gives its own. */
+    private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
 
     private val _phase = MutableStateFlow(StartupPhase.INITIALIZING)
@@ -35,7 +37,7 @@ class StartupViewModel(
     private val _servicesOnline = MutableStateFlow(0)
     val servicesOnline: StateFlow<Int> = _servicesOnline.asStateFlow()
 
-    private val _totalServices = MutableStateFlow(22)
+    private val _totalServices = MutableStateFlow(SERVICES_OF_AN_ASSISTANT)
     val totalServices: StateFlow<Int> = _totalServices.asStateFlow()
 
     // The ONE node-vs-agent gate (set once from the /v1/system/health probe). NODE has
@@ -45,7 +47,8 @@ class StartupViewModel(
         MutableStateFlow<ai.ciris.mobile.shared.models.ClientMode?>(null)
     val clientMode: StateFlow<ai.ciris.mobile.shared.models.ClientMode?> = _clientMode.asStateFlow()
 
-    private val _statusMessage = MutableStateFlow("Initializing...")
+    /** [line]'s words as they read when they were said, for a log. The screen draws [line], in the language of the moment. */
+    private val _statusMessage = MutableStateFlow("")
     val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
 
     /**
@@ -55,17 +58,24 @@ class StartupViewModel(
      * above the other: a first run on Windows, macOS and Android ended on
      * "LOADING SERVICES" above "CIRIS is ready", because [showReadyAndComplete]
      * wrote the ready line 1.2 s before it moved the phase. Every line is now
-     * written with the phase it belongs to ([say]), and every phase change
+     * written with the phase it belongs to ([sayKey]), and every phase change
      * re-stamps the line ([enter]), so the heading and the line read one state.
      * [phase] still drives routing; this drives only what the screen says.
+     *
+     * The line is the bundle's key and its values, never a finished sentence: the
+     * screen turns through the languages while the start runs, and a sentence
+     * resolved here stayed in the language of the moment it was said.
      */
-    private val _line = MutableStateFlow(StartupLine(StartupPhase.INITIALIZING, "Initializing..."))
+    private val _line = MutableStateFlow(StartupLine(StartupPhase.INITIALIZING, Words("mobile.status_initializing")))
     val line: StateFlow<StartupLine> = _line.asStateFlow()
 
-    /** Write the status line, under the phase it belongs to (by default the current one). */
-    private fun say(text: String, phase: StartupPhase = _phase.value) {
-        _line.value = StartupLine(phase, text)
-        _statusMessage.value = text
+    /** Write the status line as words of the bundle, under the phase it belongs to (by default the current one). */
+    private fun sayKey(key: String, params: Map<String, String> = emptyMap(), phase: StartupPhase = _phase.value) =
+        say(Words(key, params), phase)
+
+    private fun say(words: Words, phase: StartupPhase = _phase.value) {
+        _line.value = StartupLine(phase, words)
+        _statusMessage.value = _line.value.text
     }
 
     /** Move the phase; the line keeps its words and takes the new phase, so the two never disagree. */
@@ -135,6 +145,11 @@ class StartupViewModel(
         /** A start is said to be waited for from here on, and once the line has stood still this long. */
         private const val WAITING_LINE_AFTER_S = 5
         private const val WAITING_LINE_UNCHANGED_S = 3
+        /** The services' wait: sixty seconds, in reads 200 ms apart. */
+        private const val SERVICES_WAIT_MS = 60_000L
+        private const val SERVICES_WAIT_READS = 300
+        /** What an AI assistant has, until its own lines say how many it starts. */
+        private const val SERVICES_OF_AN_ASSISTANT = 22
         const val TOTAL_PREP_STEPS = 8  // pydantic/native lib setup (1-6) + code integrity (7-8)
         const val TOTAL_VERIFY_STEPS = 11  // CIRISVerify attestation: Phase 1 (5) + Phase 2 (6)
 
@@ -167,7 +182,7 @@ class StartupViewModel(
         PlatformLogger.w(TAG, "[STARTUP][0ms] TOTAL_PREP_STEPS=$TOTAL_PREP_STEPS, TOTAL_VERIFY_STEPS=$TOTAL_VERIFY_STEPS, TOTAL_SERVICES=${_totalServices.value}")
         PlatformLogger.w(TAG, "[STARTUP][0ms] Initial state: prep=${_prepStepsCompleted.value}, verify=${_verifyStepsCompleted.value}, services=${_servicesOnline.value}, slots=${_startedServiceSlots.value}")
 
-        viewModelScope.launch {
+        startJob = viewModelScope.launch {
             // Start elapsed time timer
             startElapsedTimer()
 
@@ -186,18 +201,24 @@ class StartupViewModel(
                     waitForServices()
                 }
                 PlatformLogger.i(TAG, "[STARTUP] === Startup sequence complete ===")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[STARTUP] === Startup sequence FAILED: ${e.message} ===")
                 // A known cause the agent already reported wins over the
                 // exception it produced.
                 if (!_hasError.value) {
-                    _startupError.value = StartupError.Raw(e.message ?: "Unknown error during startup")
-                    _errorMessage.value = _startupError.value?.detail
+                    val error = afterReset(StartupError.ofStart(e, _servicesOnline.value, _totalServices.value))
+                    _startupError.value = error
+                    _errorMessage.value = error.detail
                 }
                 enter(StartupPhase.ERROR)
             }
         }
     }
+
+    /** The start that is running. */
+    private var startJob: kotlinx.coroutines.Job? = null
 
     private var timerJob: kotlinx.coroutines.Job? = null
 
@@ -253,9 +274,10 @@ class StartupViewModel(
      * @param answers one read of the node: true when it answered, false when it
      *   refused or was unreachable. A throw counts as a refusal.
      * @param deadlineSeconds how long it may take ([nodeDeadlineSeconds]).
-     * @param ended why the node's host has ended, or null: the wait stops there, with the error.
+     * @param ended why the node's host has ended, or null: the wait stops there, with the start's own error
+     *   ([StartupError.Ended]).
      * @param nowMs a monotonic clock in ms, injected so a test runs on virtual time.
-     * @return true once the node answered, false when the deadline passed.
+     * @return true once the node answered, false when the deadline passed or its host has ended.
      */
     suspend fun awaitNodeBound(
         nodeUrl: String,
@@ -288,12 +310,23 @@ class StartupViewModel(
                 return true
             }
             refused++
-            val why = ended()
-            if (elapsed >= deadlineMs || why != null) {
+            // ITS HOST HAS ENDED: a start that failed, and is said as one (CSD-080 section 2.2, `runtime`), with its last
+            // words in the logs and a Retry that starts it again. The node's own error drew those words as they came, in
+            // English, and its Retry waited for what nobody had started.
+            ended()?.let { why ->
+                PlatformLogger.e(TAG, "[NODE] the host of $nodeUrl has ended ($refused reads refused): $why — error with Retry")
+                _nodeWait.value = NodeWait.Idle
+                setKeepTimerAlive(false)
+                // The supervisor may start it again before the person does: what answers then ends this error too.
+                startUnanswered = true
+                onErrorDetected(afterReset(StartupError.Ended(why)))
+                return false
+            }
+            if (elapsed >= deadlineMs) {
                 val seconds = (elapsed / 1000).toInt()
-                PlatformLogger.e(TAG, "[NODE] $nodeUrl did not answer in ${seconds}s ($refused reads refused)${why?.let { ": $it" } ?: ""} — error with Retry")
+                PlatformLogger.e(TAG, "[NODE] $nodeUrl did not answer in ${seconds}s ($refused reads refused) — error with Retry")
                 unansweredRead = answers
-                _nodeWait.value = NodeWait.TimedOut(nodeUrl, seconds, detail = why)
+                _nodeWait.value = NodeWait.TimedOut(nodeUrl, seconds)
                 setKeepTimerAlive(false)
                 return false
             }
@@ -303,7 +336,7 @@ class StartupViewModel(
             }
             val seconds = (elapsed / 1000).toInt()
             _nodeWait.value = NodeWait.Waiting(elapsedSeconds = seconds, attempt = refused)
-            setStatus(LocalizationHelper.getString("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString())))
+            setStatusKey("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString()))
             delay(NodeBindWait.delayFor(refused - 1).coerceAtMost(deadlineMs - elapsed).coerceAtLeast(1L))
         }
     }
@@ -353,15 +386,17 @@ class StartupViewModel(
      *
      * While it waits, [brainWait] is [NodeWait.Waiting], which the splash
      * shows as a line on `/tree`. Past the deadline, [brainWait] is
-     * [NodeWait.TimedOut] carrying the last failure, which the splash shows
-     * as an error with Retry.
+     * [NodeWait.TimedOut], which the splash shows as an error with Retry. The
+     * last failure is the app's own English: it is in the log, and only that
+     * the AI assistant stayed silent ([AssistantSilent]) is said.
      *
      * This does NOT touch the startup timer or the status line. It runs in
      * the background, beside the first-run check, which owns both.
      *
      * @param target the address probed, for the log and the error's body.
      * @param probe one attempt. Returns once the gate is resolved and
-     *   committed. Throws on failure, and the message names what failed.
+     *   committed. Throws on failure, and the message names what failed for
+     *   the log.
      * @return true once resolved, false when the deadline passed.
      */
     suspend fun awaitBrainProbe(
@@ -388,12 +423,14 @@ class StartupViewModel(
         val deadlineMs = deadlineSeconds * 1000L
         var failed = 0
         while (true) {
+            var assistantSilent = false
             val failure: String? = try {
                 probe()
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                assistantSilent = e is AssistantSilent
                 e.message?.take(200) ?: e::class.simpleName ?: "unknown failure"
             }
             val elapsed = nowMs() - start
@@ -432,7 +469,7 @@ class StartupViewModel(
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.w(TAG, "[STARTUP][PYTHON][${ts}ms] === Step 1: initializePython() ===")
         enter(StartupPhase.LOADING_RUNTIME)
-        say(LocalizationHelper.getString("mobile.status_starting_python"))
+        sayKey("mobile.status_starting_python")
 
         val result = pythonRuntime.initialize(pythonHomePath)
         val ts2 = Clock.System.now().toEpochMilliseconds() - startTime
@@ -442,7 +479,6 @@ class StartupViewModel(
         }
 
         PlatformLogger.w(TAG, "[STARTUP][PYTHON][${ts2}ms] Step 1 complete: Python initialized (took ${ts2-ts}ms)")
-        say("Python ready")
     }
 
     /**
@@ -460,7 +496,7 @@ class StartupViewModel(
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts}ms] === Step 2: startFastAPIServer() ===")
         enter(StartupPhase.STARTING_SERVER)
-        say(LocalizationHelper.getString("mobile.status_connecting_ciris"))
+        sayKey("mobile.status_connecting_ciris")
 
         // Wire output callback to parse service startup lines
         PlatformLogger.w(TAG, "[STARTUP][CALLBACK][${ts}ms] === WIRING OUTPUT CALLBACK ===")
@@ -521,49 +557,20 @@ class StartupViewModel(
                 val status = match.groupValues[1].trim()
                 PlatformLogger.i(TAG, "[STARTUP][SERVER] $status")
                 _serverStartupStatus.value = status
-                // Map to localized status messages (handle both API snake_case and stdout text)
-                val localizedStatus = when {
-                    // API snake_case status values
-                    status == "creating_api" -> LocalizationHelper.getString("mobile.startup_creating_api")
-                    status == "configuring_middleware" -> LocalizationHelper.getString("mobile.startup_configuring")
-                    status == "initializing_runtime" -> LocalizationHelper.getString("mobile.startup_initializing_runtime")
-                    status == "registering_routes" -> LocalizationHelper.getString("mobile.startup_registering_routes")
-                    status == "routes_registered" -> LocalizationHelper.getString("mobile.startup_routes_ready")
-                    status == "api_ready" -> LocalizationHelper.getString("mobile.startup_api_ready")
-                    status == "checking_port" -> LocalizationHelper.getString("mobile.startup_checking_port")
-                    status == "binding_port" -> LocalizationHelper.getString("mobile.startup_binding_port")
-                    status == "starting_server" -> LocalizationHelper.getString("mobile.startup_starting_server")
-                    status == "server_listening" -> LocalizationHelper.getString("mobile.startup_server_listening")
-                    status == "server_ready" -> LocalizationHelper.getString("mobile.startup_server_ready")
-                    // Stdout text patterns (fallback)
-                    status.contains("Creating API") -> LocalizationHelper.getString("mobile.startup_creating_api")
-                    status.contains("Configuring middleware") -> LocalizationHelper.getString("mobile.startup_configuring")
-                    status.contains("Initializing runtime") -> LocalizationHelper.getString("mobile.startup_initializing_runtime")
-                    status.contains("Registering API routes") -> LocalizationHelper.getString("mobile.startup_registering_routes")
-                    status.contains("Routes registered") -> LocalizationHelper.getString("mobile.startup_routes_ready")
-                    status.contains("API application ready") -> LocalizationHelper.getString("mobile.startup_api_ready")
-                    status.contains("Checking port") -> LocalizationHelper.getString("mobile.startup_checking_port")
-                    status.contains("Binding to port") -> LocalizationHelper.getString("mobile.startup_binding_port")
-                    status.contains("Starting server") -> LocalizationHelper.getString("mobile.startup_starting_server")
-                    status.contains("listening on port") -> LocalizationHelper.getString("mobile.startup_server_listening")
-                    status.contains("ready for connections") -> LocalizationHelper.getString("mobile.startup_server_ready")
-                    else -> status
-                }
-                say(localizedStatus)
+                // A step the bundle has no words for is in the log above, and is not drawn: it is the backend's English.
+                startupStepKey(status)?.let { sayKey(it) }
             }
         }
 
         // Start polling for prep status in background (Android)
         viewModelScope.launch {
             while (_prepStepsCompleted.value < TOTAL_PREP_STEPS && _phase.value == StartupPhase.STARTING_SERVER) {
-                val prepResult = pythonRuntime.getPrepStatus()
-                if (prepResult.isSuccess) {
-                    val (completed, total) = prepResult.getOrNull() ?: (0 to 8)
-                    if (completed > _prepStepsCompleted.value) {
-                        _prepStepsCompleted.value = completed
-                        say("Preparing... $completed/$total")
-                        PlatformLogger.d(TAG, "[STARTUP][PREP] Polled: $completed/$total")
-                    }
+                val (completed, total) = pythonRuntime.getPrepStatus().getOrNull() ?: (0 to TOTAL_PREP_STEPS)
+                if (total <= 0) break // This platform's runtime counts no steps.
+                if (completed > _prepStepsCompleted.value) {
+                    _prepStepsCompleted.value = completed
+                    sayKey("mobile.startup_preparing_progress", mapOf("current" to completed.toString(), "total" to total.toString()))
+                    PlatformLogger.d(TAG, "[STARTUP][PREP] Polled: $completed/$total")
                 }
                 delay(100)  // Fast polling for snappy UI updates
             }
@@ -592,8 +599,6 @@ class StartupViewModel(
         }
         PlatformLogger.i(TAG, "[STARTUP] Step 2 complete: server healthy at ${result.getOrNull()}")
 
-        // Decided BEFORE the fallbacks below fill the prep and verify lights in:
-        // "no lights counted" is the condition they fire under.
         val healthyOnFirstCheck = pythonRuntime.answeredFirstHealthCheck
         backendAlreadyServing = healthyOnFirstCheck
         val skipLights = skipsStartupLights(
@@ -611,25 +616,12 @@ class StartupViewModel(
                 "verify=${_verifyStepsCompleted.value}, services=${_servicesOnline.value})",
         )
 
-        // Server is healthy — verify/prep completed before server was available
-        // Mark them done only if they weren't already driven by console output
-        val ts2 = Clock.System.now().toEpochMilliseconds() - startTime
-        PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts2}ms] Server healthy, checking fallback states...")
-        PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts2}ms] verify=${_verifyStepsCompleted.value}, prep=${_prepStepsCompleted.value}, services=${_servicesOnline.value}, slots=${_startedServiceSlots.value.size}")
-        if (_verifyStepsCompleted.value == 0) {
-            PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts2}ms] !!! FALLBACK: verify was 0, setting to $TOTAL_VERIFY_STEPS !!!")
-            _verifyStepsCompleted.value = TOTAL_VERIFY_STEPS
-        }
-        if (_prepStepsCompleted.value == 0) {
-            PlatformLogger.w(TAG, "[STARTUP][SERVER][${ts2}ms] !!! FALLBACK: prep was 0, setting to $TOTAL_PREP_STEPS !!!")
-            _prepStepsCompleted.value = TOTAL_PREP_STEPS
-        }
-        PlatformLogger.i(TAG, "[STARTUP][SERVER][${ts2}ms] Final state - verify=${_verifyStepsCompleted.value}, prep=${_prepStepsCompleted.value}, services=${_servicesOnline.value}")
-        say("Connected to CIRIS")
+        // EACH LIGHT IS A LINE THE RUNTIME PRINTED (CSD-080 section 2.2). A count still at zero stays there and draws no
+        // row: filled in here, a start that printed nothing ended on "8/8" and a green "Platform Attestation Complete".
         return skipLights
     }
 
-    /** The error on screen is a start that never answered, so an answer now ends it. */
+    /** The error on screen is a start that never answered, or whose host has ended since: an answer now ends it. */
     private var startUnanswered = false
 
     /** The read behind [NodeWait.TimedOut], asked again while that error is drawn. */
@@ -642,10 +634,21 @@ class StartupViewModel(
      */
     suspend fun retryIfAnswering(): Boolean {
         val read = unansweredRead
+        val owner = unansweredOwner
         return when {
             _phase.value == StartupPhase.ERROR && startUnanswered -> {
                 val answers = pythonRuntime.checkHealth().getOrNull() == true
                 (answers && _phase.value == StartupPhase.ERROR && startUnanswered).also { if (it) retry() }
+            }
+            _phase.value == StartupPhase.ERROR && owner != null -> {
+                val answers = try {
+                    owner()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                (answers && _phase.value == StartupPhase.ERROR && unansweredOwner === owner).also { if (it) retry() }
             }
             _nodeWait.value is NodeWait.TimedOut && read != null -> {
                 val answers = try {
@@ -669,17 +672,17 @@ class StartupViewModel(
     private suspend fun sayWaitingForNode() {
         var seconds = 0
         var unchanged = 0
-        var last = _line.value.text
+        var last = _line.value.words
         while (true) {
             delay(1_000)
             seconds++
-            val shown = _line.value.text
+            val shown = _line.value.words
             unchanged = if (shown == last) unchanged + 1 else 0
             last = shown
             if (seconds < WAITING_LINE_AFTER_S || unchanged < WAITING_LINE_UNCHANGED_S) continue
             if (seconds % 10 == 0) PlatformLogger.i(TAG, "[NODE] no answer since the start began, ${seconds}s — waiting")
-            last = LocalizationHelper.getString("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString()))
-            say(last)
+            sayKey("mobile.startup_waiting_node", mapOf("seconds" to seconds.toString()))
+            last = _line.value.words
         }
     }
 
@@ -695,6 +698,7 @@ class StartupViewModel(
     private fun readyWithoutLights() {
         _consolidatorStatus.value = null
         enter(StartupPhase.READY)
+        sayKey("mobile.startup_runtime_ready")
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms] Phase set to READY over a backend that was already serving")
     }
@@ -735,35 +739,36 @@ class StartupViewModel(
         }
 
         enter(StartupPhase.LOADING_SERVICES)
-        say(LocalizationHelper.getString("mobile.status_loading_services"))
+        sayKey("mobile.status_loading_services")
 
         var attempts = 0
-        val maxAttempts = 300 // 60 seconds max (300 * 200ms)
         var healthyCount = 0
         var lastOnline = 0
+        var counted = true
+        // SIXTY SECONDS, WHATEVER THE CONSOLE SAYS (CSD-080 section 2.2). An open `[CONSOLIDATOR]` line used to hold the
+        // limit off: a runtime that stopped in the middle of its consolidation kept this screen counting for good. One
+        // that is only slow ends this error by itself, once it answers ([retryIfAnswering]). Time awake, as elsewhere.
+        var awake = 0L
+        var last = nowMs()
 
-        // Don't time out while consolidator is running
-        while ((attempts < maxAttempts || _consolidatorStatus.value != null) && currentCoroutineContext().isActive) {
+        while (attempts < SERVICES_WAIT_READS && awake < SERVICES_WAIT_MS && currentCoroutineContext().isActive) {
             // Fast polling (200ms) to catch rapid service startup
             delay(200)
 
             // Get service count - on Android this reads from logcat-updated PythonRuntime.servicesOnline
-            val statusResult = pythonRuntime.getServicesStatus()
-            if (statusResult.isSuccess) {
-                val (online, total) = statusResult.getOrNull() ?: (0 to 22)
-
+            val (online, total) = pythonRuntime.getServicesStatus().getOrNull() ?: (0 to _totalServices.value.coerceAtLeast(1))
+            // A runtime that counts no services says 0 of 0 (a desktop, the web): its answer to health is all there is.
+            counted = total > 0
+            if (counted) {
                 // Only log when count changes
                 if (online != lastOnline) {
                     PlatformLogger.i(TAG, "[STARTUP][SERVICE] Service $online/$total started")
                     lastOnline = online
                 }
-
-                _servicesOnline.value = online
-                _totalServices.value = total
-                say("$online / $total services")
+                countServices(online, total)
 
                 // All services online - we're done!
-                if (online == total && online > 0) {
+                if (online == total) {
                     PlatformLogger.i(TAG, "[STARTUP][SERVICE] All $total services started")
                     showReadyAndComplete()
                     return
@@ -779,19 +784,22 @@ class StartupViewModel(
                 }
             }
 
-            // Check health every 10 polls (2 seconds)
-            if (attempts % 10 == 0) {
+            // Check health every 10 polls (2 seconds), and at every one where nothing else can say it is up
+            if (attempts % 10 == 0 || !counted) {
                 val healthResult = pythonRuntime.checkHealth()
                 if (healthResult.isSuccess && healthResult.getOrNull() == true) {
                     healthyCount++
 
-                    val (online, total) = statusResult.getOrNull() ?: (0 to 22)
+                    if (!counted) {
+                        showReadyAndComplete()
+                        return
+                    }
 
                     // First-run mode - 10 minimal services ready
                     if (online >= 10 && healthyCount >= 3) {
                         _consolidatorStatus.value = null  // Clear before completing
                         enter(StartupPhase.READY)
-                        say("Setup required")
+                        sayKey("mobile.startup_runtime_ready")
                         return
                     }
 
@@ -804,6 +812,9 @@ class StartupViewModel(
             }
 
             attempts++
+            val now = nowMs()
+            awake += ai.ciris.mobile.shared.backend.FirstStart.counted(now - last)
+            last = now
         }
 
         // Timeout - but if server was healthy, proceed anyway
@@ -825,31 +836,41 @@ class StartupViewModel(
         // startup wait that can kill the app depending on WHICH caller ran it
         // is one refactor away from being fatal again. The failure is reported
         // the same way every other startup failure is.
-        onErrorDetected(StartupError.ServicesTimeout(_servicesOnline.value, _totalServices.value))
+        //
+        // Nothing said it was up in all that time, so an answer ends this error as it ends the first start's.
+        startUnanswered = true
+        onErrorDetected(
+            if (counted) {
+                StartupError.ServicesTimeout(_servicesOnline.value, _totalServices.value)
+            } else {
+                val seconds = (SERVICES_WAIT_MS / 1000).toInt()
+                val url = pythonRuntime.serverUrl
+                afterReset(StartupError.NothingAnswered(url, seconds, "Nothing answered at $url for $seconds seconds after it had started"))
+            },
+        )
     }
 
     /**
-     * Show "Agent Runtime Ready!" briefly before completing startup
-     * Populates all lights to show successful connection
+     * What the runtime counted: [online] of [total]. Never less than the lines this launch has heard itself (the iPhone's
+     * count is 0 of 22 wherever it has none), and one light for each: the count said "18/22 services online" over the
+     * ten lights whose lines had come before the backend answered.
+     */
+    private fun countServices(online: Int, total: Int) {
+        if (online > 0 || _servicesOnline.value == 0) _totalServices.value = total
+        if (online <= _servicesOnline.value) return
+        _servicesOnline.value = online
+        val lit = _startedServiceSlots.value
+        _startedServiceSlots.value = lit + (1..total).filter { it !in lit }.take(online - lit.size)
+    }
+
+    /**
+     * Show "CIRIS is ready" briefly before completing startup. The counts stay as the runtime reported them: a start
+     * that counted none draws none (CSD-080 section 2.2, L4).
      */
     private suspend fun showReadyAndComplete() {
         val ts = Clock.System.now().toEpochMilliseconds() - startTime
         PlatformLogger.w(TAG, "[STARTUP][READY][${ts}ms] === showReadyAndComplete() CALLED ===")
-        PlatformLogger.w(TAG, "[STARTUP][READY][${ts}ms] BEFORE: prep=${_prepStepsCompleted.value}/$TOTAL_PREP_STEPS, verify=${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS, services=${_servicesOnline.value}/${_totalServices.value}")
-        PlatformLogger.w(TAG, "[STARTUP][READY][${ts}ms] BEFORE: startedSlots=${_startedServiceSlots.value}")
-
-        // Ensure all lights are populated for visual feedback
-        _prepStepsCompleted.value = TOTAL_PREP_STEPS
-        _verifyStepsCompleted.value = TOTAL_VERIFY_STEPS
-        if (_servicesOnline.value == 0) {
-            // If telemetry not available (requires auth), show all services as ready
-            PlatformLogger.w(TAG, "[STARTUP][READY][${ts}ms] !!! FALLBACK: servicesOnline was 0, setting to $_totalServices.value (ALL LIGHTS AT ONCE) !!!")
-            _servicesOnline.value = _totalServices.value
-            // Also populate the slots set for consistency
-            _startedServiceSlots.value = (1.._totalServices.value).toSet()
-        }
-
-        PlatformLogger.w(TAG, "[STARTUP][READY][${ts}ms] AFTER: services=${_servicesOnline.value}, slots=${_startedServiceSlots.value.size}")
+        PlatformLogger.w(TAG, "[STARTUP][READY][${ts}ms] prep=${_prepStepsCompleted.value}/$TOTAL_PREP_STEPS, verify=${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS, services=${_servicesOnline.value}/${_totalServices.value}, slots=${_startedServiceSlots.value.size}")
 
         // Clear consolidator status - startup is complete regardless of consolidation result
         if (_consolidatorStatus.value != null) {
@@ -858,7 +879,7 @@ class StartupViewModel(
         }
 
         // Said under READY: the heading reads READY for the pause too, not the phase the wait was in.
-        say(LocalizationHelper.getString("mobile.startup_runtime_ready"), StartupPhase.READY)
+        sayKey("mobile.startup_runtime_ready", phase = StartupPhase.READY)
         PlatformLogger.i(TAG, "[STARTUP][READY][${ts}ms] Displaying 'Agent Runtime Ready!' for 1.2s")
         delay(1200) // Brief pause to show ready state BEFORE transitioning
         enter(StartupPhase.READY)
@@ -887,18 +908,17 @@ class StartupViewModel(
     fun setPhase(phase: StartupPhase) {
         val oldPhase = _phase.value
         enter(phase)
-        say(phase.displayName)
+        sayKey(phase.wordKey)
         PlatformLogger.i(TAG, "[STARTUP][PHASE] $oldPhase -> $phase (${phase.displayName})")
     }
 
-    /**
-     * Update status message for debugging (visible on startup screen).
-     * Use this to show token validation/exchange progress.
-     */
-    fun setStatus(message: String) {
-        PlatformLogger.i(TAG, "[STARTUP][STATUS] $message")
-        say(message)
+    /** Write the status line from outside the start (the launch's own steps), as words of the bundle. */
+    fun setStatus(words: Words) {
+        PlatformLogger.i(TAG, "[STARTUP][STATUS] ${words.key} ${words.params + words.named}")
+        say(words)
     }
+
+    fun setStatusKey(key: String, params: Map<String, String> = emptyMap()) = setStatus(Words(key, params))
 
     /**
      * Keep the timer running even after phase becomes READY.
@@ -924,14 +944,14 @@ class StartupViewModel(
         }
 
         _prepStepsCompleted.value = step
-        say("Preparing environment... $step/$TOTAL_PREP_STEPS")
+        sayKey("mobile.startup_preparing_progress", mapOf("current" to step.toString(), "total" to TOTAL_PREP_STEPS.toString()))
         PlatformLogger.i(TAG, "[STARTUP][PREP] Step $step/$TOTAL_PREP_STEPS complete")
 
         // When all prep steps complete
         if (step >= TOTAL_PREP_STEPS) {
             PlatformLogger.i(TAG, "[STARTUP][PREP] All prep steps complete, transitioning to STARTING_SERVER")
             setPhase(StartupPhase.STARTING_SERVER)
-            say("Environment ready")
+            sayKey("mobile.startup_environment_ready")
         }
     }
 
@@ -958,15 +978,20 @@ class StartupViewModel(
         }
 
         _verifyStepsCompleted.value = step
-        say("Verifying integrity... $step/$TOTAL_VERIFY_STEPS")
+        sayVerifyProgress()
         PlatformLogger.i(TAG, "[STARTUP][VERIFY] Step $step/$TOTAL_VERIFY_STEPS complete")
 
         // When all verify steps complete
         if (step >= TOTAL_VERIFY_STEPS) {
             PlatformLogger.i(TAG, "[STARTUP][VERIFY] All verify steps complete - integrity verified")
-            say("Platform Attestation Complete")
+            sayKey("mobile.startup_attestation_complete")
         }
     }
+
+    private fun sayVerifyProgress() = sayKey(
+        "mobile.startup_attestation_progress",
+        mapOf("current" to _verifyStepsCompleted.value.toString(), "total" to TOTAL_VERIFY_STEPS.toString()),
+    )
 
     /**
      * Parse VERIFY log messages from ciris-verify v1.1.5+
@@ -1001,7 +1026,7 @@ class StartupViewModel(
                     _verifyStepsCompleted.value = 5 + _phase2StepsCompleted
                 }
 
-                say("Verifying... ${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS")
+                sayVerifyProgress()
                 PlatformLogger.d(TAG, "Verify step: ${_verifyStepsCompleted.value}/$TOTAL_VERIFY_STEPS")
             } else if (status == "STARTING" && _verifyStepsCompleted.value == 0) {
                 // First step starting - enter VERIFYING phase
@@ -1024,7 +1049,8 @@ class StartupViewModel(
         VERIFY_COMPLETE_PATTERN.find(message)?.let { match ->
             val (level, valid, passed, total) = match.destructured
             _verifyStepsCompleted.value = TOTAL_VERIFY_STEPS
-            say("Attestation: Level $level ($passed/$total checks)")
+            // Only that it is done: what the attestation found is the trust shield's to say (CSD-080 section 2).
+            sayKey("mobile.startup_attestation_complete")
             PlatformLogger.i(TAG, "Attestation complete: level=$level, valid=$valid, checks=$passed/$total")
             return
         }
@@ -1033,7 +1059,8 @@ class StartupViewModel(
         UNIFIED_ATTESTATION_PATTERN.find(message)?.let { match ->
             val (valid, level, levelPending, passed, total) = match.destructured
             _verifyStepsCompleted.value = TOTAL_VERIFY_STEPS
-            say("Attestation: Level $level ($passed/$total checks)")
+            // Only that it is done: what the attestation found is the trust shield's to say (CSD-080 section 2).
+            sayKey("mobile.startup_attestation_complete")
             PlatformLogger.i(TAG, "Unified attestation complete: level=$level, valid=$valid, level_pending=$levelPending, checks=$passed/$total")
         }
     }
@@ -1063,14 +1090,13 @@ class StartupViewModel(
         _startedServiceSlots.value = oldSlots + serviceNum
         _servicesOnline.value = _startedServiceSlots.value.size
 
-        say("Starting services... ${_servicesOnline.value}/${_totalServices.value}")
+        sayKey("mobile.status_loading_services") // the count is a line of its own, under this one
         PlatformLogger.i(TAG, "[STARTUP][SERVICE][${ts}ms] Slot $serviceNum started, total=${_servicesOnline.value}/${_totalServices.value}, slots=${_startedServiceSlots.value}")
 
         // When all services are ready, update status but don't set READY phase directly.
         // waitForServices() handles the READY transition with proper delay.
         if (_servicesOnline.value >= _totalServices.value) {
             PlatformLogger.i(TAG, "[STARTUP][SERVICE][${ts}ms] === ALL ${_totalServices.value} SERVICES STARTED ===")
-            say("All ${_totalServices.value} services ready")
         }
     }
 
@@ -1094,11 +1120,17 @@ class StartupViewModel(
         PlatformLogger.e(TAG, "[STARTUP][FATAL] $errorMsg")
         // Through onErrorDetected, so the services wait's later timeout cannot
         // replace the cause with "0/22 online".
-        onErrorDetected(pendingFatalCode?.let { StartupError.Fatal(it, errorMsg) } ?: StartupError.Raw(errorMsg))
+        val error = pendingFatalCode?.let { StartupError.Fatal(it, errorMsg) } ?: StartupError.Ended(errorMsg)
+        onErrorDetected(error)
+        if (_startupError.value === error && error.silent && notBack != null) {
+            // A console line is no place to wait in: the check a reset left is read beside it.
+            viewModelScope.launch {
+                val said = afterReset(error)
+                if (_startupError.value === error) _startupError.value = said
+            }
+        }
         return true
     }
-
-    fun onErrorDetected(error: String) = onErrorDetected(StartupError.Raw(error))
 
     fun onErrorDetected(error: StartupError) {
         if (_hasError.value) return // Already in error state
@@ -1108,6 +1140,72 @@ class StartupViewModel(
         _startupError.value = error
         _errorMessage.value = error.detail
         setPhase(StartupPhase.ERROR)
+    }
+
+    // ─── Does this device have an owner? (CSD-080 section 2.2, `setup`) ─────
+    private val _askingOwner = MutableStateFlow(false)
+
+    /** Whether the launch is asking this device's node whether it has an owner. */
+    val askingOwner: StateFlow<Boolean> = _askingOwner.asStateFlow()
+
+    /** The question is out. [onOwnerRead] or [onOwnerUnread] ends it. */
+    fun onOwnerAsked() {
+        _askingOwner.value = true
+    }
+
+    /** The question was answered: this device has an owner, or it has none. */
+    fun onOwnerRead() {
+        _askingOwner.value = false
+    }
+
+    /**
+     * The question got no usable answer, or a no ([StartupError.ofSetup]). THE START ITSELF IS UP: the lights stay as they
+     * were counted and the phase word goes on reading READY, over an error with a title of its own. It used to be drawn as
+     * "Engine Failed to Start" with the lights in red, or read as a new device, which opened the wizard.
+     *
+     * [phase] is ERROR all the same, for the router alone. Retry runs the start again, and one that is READY again within
+     * a frame would be no change of the phase, so the launch's checks would not run.
+     *
+     * An error that says nothing answered at [url] ends when [reads] has an answer, as Retry ends it
+     * ([retryIfAnswering]); a no stays.
+     */
+    suspend fun onOwnerUnread(url: String, said: OwnerAnswer, reads: OwnerReads) {
+        val error = when (said) {
+            OwnerAnswer.FirstRun, OwnerAnswer.Owned -> return onOwnerRead()
+            is OwnerAnswer.Refused -> StartupError.OwnerRefused(said.textKey, said.detail)
+            is OwnerAnswer.NotKnown -> StartupError.OwnerUnread(url, said.seconds, said.detail)
+        }
+        setKeepTimerAlive(false)
+        if (_startupError.value != null) return onOwnerRead()
+        val drawn = afterReset(error)
+        PlatformLogger.e(TAG, "[STARTUP][SETUP] whether this device has an owner is not known: ${drawn.detail}")
+        unansweredOwner = if (error is StartupError.OwnerUnread) ({ askOwnerOnce(reads) !is OwnerAnswer.NotKnown }) else null
+        _askingOwner.value = false
+        _startupError.value = drawn
+        _errorMessage.value = drawn.detail
+        _phase.value = StartupPhase.ERROR
+    }
+
+    /** The question behind an [onOwnerUnread] error, asked again while that error is drawn. */
+    private var unansweredOwner: (suspend () -> Boolean)? = null
+
+    /**
+     * What to say of a CIRIS that ended or does not answer while a reset or an erase is still to be checked: that it did
+     * not come back (CSD-039). Null where no check is due. The app gives this; the start knows nothing of a reset.
+     */
+    var notBack: (suspend () -> NotBack?)? = null
+
+    private suspend fun afterReset(error: StartupError): StartupError {
+        if (!error.silent) return error
+        val said = try {
+            notBack?.invoke()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[STARTUP] whether a reset is still to be checked could not be read: ${e.message}")
+            null
+        }
+        return said?.let { StartupError.NotBackAfterReset(it, error) } ?: error
     }
 
     /**
@@ -1124,15 +1222,29 @@ class StartupViewModel(
         // Timer stops automatically when phase becomes READY or ERROR
     }
 
+    private val _launches = MutableStateFlow(0)
+
+    /** Bumped by [retry]: the app lets go of what the last launch had been told, before this one asks again. */
+    val launches: StateFlow<Int> = _launches.asStateFlow()
+
     /**
-     * Retry startup after error
+     * Retry startup after error: the whole launch again, so every answer after the start is let go, what kind of node
+     * this is included (CSD-080 section 2.2, `retry`). Kept, a NODE answer hid the service lights of the new start.
      */
     fun retry() {
         PlatformLogger.w(TAG, "[STARTUP] === RETRY CALLED - Resetting all state ===")
+        // A start that ended with a line of the console may still be waited for: its own time-out would be drawn over this one.
+        startJob?.cancel()
+        _clientMode.value = null
+        _totalServices.value = SERVICES_OF_AN_ASSISTANT
+        _launches.value = _launches.value + 1
         _errorMessage.value = null
         _startupError.value = null
         pendingFatalCode = null
         startUnanswered = false
+        unansweredOwner = null
+        _askingOwner.value = false
+        _consolidatorStatus.value = null
         _servicesOnline.value = 0
         _startedServiceSlots.value = emptySet()
         _elapsedSeconds.value = 0
@@ -1157,7 +1269,7 @@ class StartupViewModel(
      */
     fun resetForResume() {
         enter(StartupPhase.LOADING_SERVICES)
-        say(LocalizationHelper.getString("mobile.status_resuming_services"))
+        sayKey("mobile.status_resuming_services")
         _errorMessage.value = null
         _startupError.value = null
         _hasError.value = false
@@ -1198,26 +1310,64 @@ internal fun skipsStartupLights(
 ): Boolean = healthyOnFirstCheck && prepCounted == 0 && verifyCounted == 0 && servicesCounted == 0
 
 /**
+ * The bundle's sentence for a `[STARTUP] …` step of the backend's console, or null for a step it has no words for. The
+ * AI assistant names its steps two ways: as snake_case values, and as the text of its log.
+ */
+internal fun startupStepKey(status: String): String? = when {
+    // API snake_case status values
+    status == "creating_api" -> "mobile.startup_creating_api"
+    status == "configuring_middleware" -> "mobile.startup_configuring"
+    status == "initializing_runtime" -> "mobile.startup_initializing_runtime"
+    status == "registering_routes" -> "mobile.startup_registering_routes"
+    status == "routes_registered" -> "mobile.startup_routes_ready"
+    status == "api_ready" -> "mobile.startup_api_ready"
+    status == "checking_port" -> "mobile.startup_checking_port"
+    status == "binding_port" -> "mobile.startup_binding_port"
+    status == "starting_server" -> "mobile.startup_starting_server"
+    status == "server_listening" -> "mobile.startup_server_listening"
+    status == "server_ready" -> "mobile.startup_server_ready"
+    // Stdout text patterns (fallback)
+    status.contains("Creating API") -> "mobile.startup_creating_api"
+    status.contains("Configuring middleware") -> "mobile.startup_configuring"
+    status.contains("Initializing runtime") -> "mobile.startup_initializing_runtime"
+    status.contains("Registering API routes") -> "mobile.startup_registering_routes"
+    status.contains("Routes registered") -> "mobile.startup_routes_ready"
+    status.contains("API application ready") -> "mobile.startup_api_ready"
+    status.contains("Checking port") -> "mobile.startup_checking_port"
+    status.contains("Binding to port") -> "mobile.startup_binding_port"
+    status.contains("Starting server") -> "mobile.startup_starting_server"
+    status.contains("listening on port") -> "mobile.startup_server_listening"
+    status.contains("ready for connections") -> "mobile.startup_server_ready"
+    else -> null
+}
+
+/** What the startup screen says: the phase word above, and the line under it, from one value ([StartupViewModel.line]). */
+data class StartupLine(val phase: StartupPhase, val words: Words) {
+    /** [words] in the language the app speaks now. */
+    val text: String get() = words.now()
+}
+
+/**
  * Startup phases for UI display
  * Matches android/app/.../MainActivity.kt StartupPhase enum
+ *
+ * [wordKey] is the phase word the screen draws, in the language it is drawn in; [displayName] is for the log. The five
+ * phases nothing sets (CSD-080 section 2) have the words the launch says at that step.
  */
-/** What the startup screen says: the phase word above, and the line under it, from one value ([StartupViewModel.line]). */
-data class StartupLine(val phase: StartupPhase, val text: String)
-
-enum class StartupPhase(val displayName: String) {
-    INITIALIZING("INITIALIZING"),
-    LOADING_RUNTIME("LOADING RUNTIME"),
-    PREPARING("PREPARING ENVIRONMENT"),
-    VERIFYING("VERIFYING INTEGRITY"),
-    STARTING_SERVER("STARTING BACKEND"),
-    WAITING_SERVER("WAITING FOR BACKEND"),
-    LOADING_SERVICES("LOADING SERVICES"),
-    CHECKING_CONFIG("CHECKING CONFIG"),
-    FIRST_RUN_SETUP("FIRST-TIME SETUP"),
-    AUTHENTICATING("AUTHENTICATING"),
-    WAITING_FOR_AGENT("WAITING FOR AGENT"),
-    READY("READY"),
-    ERROR("ERROR");
+enum class StartupPhase(val displayName: String, val wordKey: String) {
+    INITIALIZING("INITIALIZING", "startup.initializing"),
+    LOADING_RUNTIME("LOADING RUNTIME", "mobile.startup_initializing_runtime"),
+    PREPARING("PREPARING ENVIRONMENT", "mobile.startup_preparing"),
+    VERIFYING("VERIFYING INTEGRITY", "mobile.startup_attestation"),
+    STARTING_SERVER("STARTING BACKEND", "mobile.startup_phase_starting"),
+    WAITING_SERVER("WAITING FOR BACKEND", "mobile.startup_phase_starting"),
+    LOADING_SERVICES("LOADING SERVICES", "mobile.startup_phase_loading_services"),
+    CHECKING_CONFIG("CHECKING CONFIG", "mobile.status_checking_setup"),
+    FIRST_RUN_SETUP("FIRST-TIME SETUP", "setup.welcome_title"),
+    AUTHENTICATING("AUTHENTICATING", "mobile.status_authenticating"),
+    WAITING_FOR_AGENT("WAITING FOR AGENT", "mobile.status_waiting_agent"),
+    READY("READY", "startup.ready"),
+    ERROR("ERROR", "mobile.filter_error");
 
     /**
      * Startup has stopped here, so the screen shows the user's own language and

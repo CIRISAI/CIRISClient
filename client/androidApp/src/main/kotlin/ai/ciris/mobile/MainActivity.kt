@@ -545,7 +545,10 @@ class MainActivity : ComponentActivity() {
             // screen recreated over it would then wait on lights that cannot
             // finish counting.
             val tail = if (alreadyRunning) "1" else "100"
-            val process = Runtime.getRuntime().exec(arrayOf("logcat", "-v", "raw", "-T", tail, "python.stdout:I", "python.stderr:W", "CIRISVerify:I", "*:S"))
+            // And only what this process wrote: the log keeps the lines of the launch before, and a new one drew them as
+            // its own lights, before its runtime had printed anything (CSD-080 section 2.2).
+            val own = "--pid=${android.os.Process.myPid()}"
+            val process = Runtime.getRuntime().exec(arrayOf("logcat", own, "-v", "raw", "-T", tail, "python.stdout:I", "python.stderr:W", "CIRISVerify:I", "*:S"))
 
             // Register process and check if still valid
             if (!PythonRuntime.registerLogcatProcess(process, generation)) {
@@ -575,6 +578,9 @@ class MainActivity : ComponentActivity() {
                     // Forward raw line through callback for ViewModel processing
                     // This enables slot-based UI tracking in StartupViewModel
                     PythonRuntime.forwardLogLine(line)
+
+                    // Read after the end of the start that printed it, it lights nothing: the next start would draw it.
+                    if (PythonRuntimeService.endedWhy() != null) continue
 
                     // Check for service startup
                     servicePattern.find(line)?.let { match ->

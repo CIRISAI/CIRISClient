@@ -388,24 +388,6 @@ entry in the same commit.
   issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeersViewModel.kt
   open_while: '_peers\.value = sortPeers\(applyInfraToggle\(resp\.peers\)\)'
-- id: refresh-pressable-while-disabled
-  card: 'Refresh is disabled while the read is out, and disabled means it cannot be pressed'
-  code: 'the IconButton is enabled = !loading but its testableClickable gets no enabled, so the clickable it adds and the /click handler stay live (TestAutomation.kt:340-345): a press while loading starts a second read'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
-  open_while: 'enabled = !loading,\s*modifier = Modifier\.testableClickable\("btn_federation_peers_refresh"\) \{'
-- id: refresh-reason
-  card: 'Refresh, disabled while the read is out, says why (mobile.state_loading)'
-  code: 'the refresh glyph is greyed with no words, and while rows are held no spinner says a read is out either'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
-  open_until: 'mobile\.state_loading'
-- id: submit-pressable-while-disabled
-  card: 'Add is disabled until a code is pasted and while a request is out, and disabled means it cannot be pressed'
-  code: 'the Button is enabled = input.isNotBlank() && !inFlight but its testableClickable gets no enabled, so the clickable it adds and the /click handler stay live (TestAutomation.kt:340-345): a press with nothing pasted draws the English "Empty code", and a press while a request is out sends the code a second time'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
-  open_while: 'enabled = input\.isNotBlank\(\) && !inFlight,\s*modifier = Modifier\s*\.weight\(1f\)\s*\.testableClickable\("btn_add_peer_submit"\) \{'
 - id: add-error-raw-english
   card: 'a refused add is drawn by its reason id, the AI assistant''s `error`: INVALID_NODE_CODE (by subtype), PUBKEY_CONFLICT, BOOTSTRAP_SEEDER_UNAVAILABLE, the owner''s stop (detail.kind), and a 401 or 403; on a device with no AI assistant the line says this device cannot add a peer from a code without one; each from the bundle'
   code: 'addPeerFromNodeCode throws "NodeCode add failed: <status>" without reading the body, and the sheet draws the exception message as it is: English, a status code, never the reason; with no AI assistant it draws RouteNotOnThisHost''s "…is not served by this node (it runs without an agent)"'

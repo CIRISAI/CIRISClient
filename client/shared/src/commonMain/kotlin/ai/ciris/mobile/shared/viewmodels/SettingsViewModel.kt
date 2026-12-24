@@ -11,27 +11,23 @@ import ai.ciris.mobile.shared.api.LlmConfigData
 import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfigStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Settings ViewModel
  * Manages app settings with context-awareness for CIRIS Proxy vs BYOK mode.
  *
- * Mode detection is the AI assistant's answer (its configuration and its hosted AI status), never the .env file: an
- * assistant that didn't answer has no mode to show ([configFailure]).
+ * Mode detection is done by reading the .env file directly (not via API),
+ * which is more reliable for mobile since the API requires authentication.
  *
  * - CIRIS Proxy: llmBaseUrl contains CIRIS proxy hostnames
  * - BYOK: User's own API key with custom provider
@@ -79,11 +75,6 @@ class SettingsViewModel(
     // LLM configuration from backend
     private val _llmConfig = MutableStateFlow<LlmConfigData?>(null)
     val llmConfig: StateFlow<LlmConfigData?> = _llmConfig.asStateFlow()
-
-    /** Why the last read of the AI configuration gave none; null while it is out, and once it answered. */
-    private val _configFailure = MutableStateFlow<ReadFailure?>(null)
-    val configFailure: StateFlow<ReadFailure?> = _configFailure.asStateFlow()
-    private var askingConfig: Job? = null
 
     // Is using CIRIS Proxy (vs BYOK)
     private val _isCirisProxy = MutableStateFlow(false)
@@ -311,54 +302,66 @@ class SettingsViewModel(
 
     /**
      * Load LLM configuration from the API (same endpoint as InteractScreen badge).
+     * Falls back to .env file if the API call fails.
      *
      * Uses apiClient.getLlmConfig() to ensure the badge and settings page
      * always show the same provider, model, and proxy status.
-     *
-     * Asking starts with nothing read, and no answer stays no answer ([configFailure]): the values of the .env file, or of
-     * what was stored here once, are not what the AI assistant uses now (CSD-021, CSD-022).
      */
     private fun loadLlmConfig() {
         val method = "loadLlmConfig"
         logInfo(method, "Loading LLM configuration")
 
-        askingConfig?.cancel()
-        _isLoading.value = true
-        _errorMessage.value = null
-        _configFailure.value = null
-        _llmConfig.value = null
-        _isCirisProxy.value = false
-        askingConfig = viewModelScope.launch {
-            _configFailure.value = try {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
+
+            try {
+                // Primary: use the same API endpoint as the InteractScreen badge
                 val config = apiClient.getLlmConfig()
-                if (config.proxyKnown) {
-                    applyConfig(config, method)
-                    null
-                } else {
-                    // The address is CIRIS's own, and whether its AI is in use was not answered: no mode to show.
-                    ReadFailure.Failed(null)
-                }
-            } catch (e: CancellationException) {
-                // Let go by the next question. A time limit inside the call is a cancellation too, and is no answer.
-                if (!currentCoroutineContext().isActive) throw e
-                ReadFailure.Failed(null)
+                applyConfig(config, method, "API")
             } catch (e: Exception) {
-                logWarn(method, "The configuration was not answered: ${e::class.simpleName}: ${e.message}")
-                ReadFailure.of(e)
+                logWarn(method, "API config fetch failed: ${e.message}, falling back to .env")
+
+                // Fallback: read .env file directly
+                try {
+                    val envConfig = envFileUpdater.readLlmConfig()
+                    if (envConfig != null) {
+                        val config = LlmConfigData(
+                            provider = envConfig.provider,
+                            baseUrl = envConfig.baseUrl,
+                            model = envConfig.model ?: "default",
+                            apiKeySet = envConfig.apiKeySet,
+                            isCirisProxy = envConfig.isCirisProxy,
+                            backupBaseUrl = null,
+                            backupModel = null,
+                            backupApiKeySet = false
+                        )
+                        applyConfig(config, method, ".env")
+                    } else {
+                        logWarn(method, ".env file not found, using secure storage fallback")
+                        loadFallbackConfig()
+                    }
+                } catch (envErr: Exception) {
+                    logError(method, "All config sources failed: ${envErr.message}")
+                    _errorMessage.value = "Failed to load configuration: ${e.message}"
+                    loadFallbackConfig()
+                }
+            } finally {
+                _isLoading.value = false
             }
-            _isLoading.value = false
         }
     }
 
     /**
      * Apply a loaded LlmConfigData to the view model state.
+     * Shared by both API and .env loading paths.
      */
-    private suspend fun applyConfig(config: LlmConfigData, method: String) {
+    private suspend fun applyConfig(config: LlmConfigData, method: String, source: String) {
         _llmConfig.value = config
         _isCirisProxy.value = config.isCirisProxy
         hasLoadedConfig = true
 
-        logInfo(method, "LLM config loaded: provider=${config.provider}, " +
+        logInfo(method, "LLM config loaded from $source: provider=${config.provider}, " +
                 "isCirisProxy=${config.isCirisProxy}, model=${config.model}")
 
         if (!config.isCirisProxy) {
@@ -373,7 +376,7 @@ class SettingsViewModel(
             loadApiKeyFromStorage(config.provider)
         }
 
-        logInfo(method, "Configuration loaded successfully")
+        logInfo(method, "Configuration loaded successfully from $source")
     }
 
     /**
@@ -395,6 +398,35 @@ class SettingsViewModel(
             }
         } catch (e: Exception) {
             logWarn(method, "Failed to load API key: ${e.message}")
+        }
+    }
+
+    /**
+     * Fallback config loading if backend call fails.
+     */
+    private suspend fun loadFallbackConfig() {
+        val method = "loadFallbackConfig"
+        logInfo(method, "Loading fallback config from secure storage")
+
+        try {
+            secureStorage.get("llm_provider").onSuccess { provider ->
+                if (provider != null) {
+                    _llmProvider.value = provider
+                    _availableModels.value = modelsByProvider[provider] ?: emptyList()
+                    _isCirisProxy.value = false // Assume BYOK if we have stored provider
+                    logDebug(method, "Fallback provider: $provider")
+                }
+            }
+
+            secureStorage.get("llm_model").onSuccess { model ->
+                _llmModel.value = model ?: ""
+            }
+
+            secureStorage.get("llm_base_url").onSuccess { url ->
+                _llmBaseUrl.value = url ?: ""
+            }
+        } catch (e: Exception) {
+            logError(method, "Fallback config load failed: ${e.message}")
         }
     }
 
@@ -549,7 +581,7 @@ class SettingsViewModel(
             // (CIRISAgent#1062). Auto-selecting from it is how a Groq user ends
             // up on an OpenAI model name that fails every request.
             if (!result.isLive) {
-                logWarn(method, "Model list is ${result.source}, not live")
+                logWarn(method, "Model list is ${result.source}, not live: ${result.error ?: "no reason given"}")
                 _modelListWarning.value = result.error
             } else {
                 _modelListWarning.value = null

@@ -475,8 +475,9 @@ def _option(m, choice: dict, option: str) -> list[str]:
     return own + _old_option(choice, option) if own else []
 
 
-def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = None):
-    """(expect, one_of, forbid, indistinct) for the instances whose guards name something in `touched`."""
+def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = None, new: frozenset | set = frozenset()):
+    """(expect, one_of, forbid, indistinct) for the instances whose guards name something in `touched`. `new`: reads the outcome
+    asks for the first time. What waits for one of their answers is not awaited: the device answers as it likes."""
     m = card.model
     expect, one_of, forbid, indistinct = [], [], [], []
     for inst in m.instances:
@@ -510,7 +511,7 @@ def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = No
         chk = _inst_check(card, inst)
         if not chk.patterns:
             continue
-        if after is True or (after is None and prior is False):
+        if after is True or (after is None and prior is False and not csd5.guard_names(g) & new):
             expect.append(chk)
         elif after is False:
             forbid.append(chk)
@@ -601,6 +602,15 @@ def _opened_env(m) -> dict:
         if any(e.get("ask") in m.reads and _on_opening(m, act, e["ask"]) for e in effects):
             env.update({k: _val(v) for e in effects for k, v in (e.get("set") or {}).items()})
     return env
+
+
+def _asked_before(m, way: list) -> set[str]:
+    """The reads a page can have asked when the control is pressed: some act asks them on the page as it opens (its opening, its
+    Refresh, its poll), or a press that led there did. A read only an outcome asks (whether anything happened after all) is not one."""
+    acts, rest = [a for a in m.instances if a["primitive"] == "Action"], _base_env(m)
+    led = {id(s[1]) for s in way if s[0] == "press"}
+    return {e["ask"] for a in acts for e in a.get("effect") or [] if isinstance(e, dict) and e.get("ask") in m.reads
+            and (id(a) in led or ev(a["_present"], rest) is not False)}
 
 
 def _pressed(m, act_id: str | None, rest: dict) -> dict:
@@ -1123,7 +1133,8 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         if not {n.split(".")[0] for n in csd5.guard_names(m.locals[name]["_lives"])} & again:
             plan.keeps[name] = env.get(name) != "blank"       # else its part of the page goes while the read is asked again: not said
     # the write's own values are in play too: what was typed is `filled` before and after unless the branch blanks it
-    plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched, rest) if touched else ([], [], [], [])
+    new = {e["ask"] for e in pre + list(then or []) if e.get("ask") in m.reads} - _asked_before(m, plan.way or [])
+    plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched, rest, new) if touched else ([], [], [], [])
     if not plan.expect and not plan.forbid and not plan.asks and not plan.keeps:
         return Underivable(case, R_VIEW, f"csd:acts: `{write}` {branch} changes nothing the card draws (effects: {then or []}): the outcome is drawn nowhere")
     if outcome == "refused" and not plan.expect:

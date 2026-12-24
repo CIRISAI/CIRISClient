@@ -73,9 +73,12 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 println("[PythonRuntime.iOS] Server is healthy after ${answer.attempt} attempts")
                 Result.success(serverUrl)
             }
-            is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Result.failure(Exception(answer.why))
-            ai.ciris.mobile.shared.backend.FirstAnswer.Silent ->
-                Result.failure(Exception("Server not responding at $serverUrl after ${ai.ciris.mobile.shared.backend.FirstStart.LIMIT_SECONDS}s"))
+            // An API that answered and was never ready has not ended: its services did not come up.
+            is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Result.failure(
+                if (hostEnded() == null) ai.ciris.mobile.shared.backend.StartFailure.NeverReady(answer.why)
+                else ai.ciris.mobile.shared.backend.StartFailure.Ended(answer.why),
+            )
+            ai.ciris.mobile.shared.backend.FirstAnswer.Silent -> Result.failure(ai.ciris.mobile.shared.backend.silent(serverUrl))
         }
     }
 
@@ -305,10 +308,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         }
     }
 
-    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> {
-        // iOS doesn't track prep steps separately - assume complete when server starts
-        return Result.success(Pair(8, 8))
-    }
+    /** None: Swift starts Python, and no step of it is reported here. */
+    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
 
     override fun setOutputLineCallback(callback: ((String) -> Unit)?) {
         _outputLineCallback = callback

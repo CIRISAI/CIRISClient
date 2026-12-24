@@ -1,8 +1,8 @@
 package ai.ciris.mobile.shared.ui.components
 
-import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -45,8 +45,7 @@ fun ExpandableCardHeader(
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             icon()
             Text(
@@ -57,7 +56,7 @@ fun ExpandableCardHeader(
         }
         Icon(
             imageVector = if (isExpanded) CIRISIcons.arrowUp else CIRISIcons.arrowDown,
-            contentDescription = localizedString(if (isExpanded) "mobile.common_collapse" else "mobile.common_expand")
+            contentDescription = if (isExpanded) "Collapse" else "Expand"
         )
     }
 }
@@ -78,6 +77,8 @@ fun MetadataCard(
     onRemoveTag: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showCategoryMenu by remember { mutableStateOf(false) }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -86,7 +87,7 @@ fun MetadataCard(
         Column {
             ExpandableCardHeader(
                 icon = { Icon(CIRISIcons.info, contentDescription = null) },
-                title = localizedString("mobile.skill_card_identity"),
+                title = "Metadata",
                 isExpanded = isExpanded,
                 onToggle = onToggle
             )
@@ -103,12 +104,13 @@ fun MetadataCard(
                     OutlinedTextField(
                         value = draft.name,
                         onValueChange = onUpdateName,
-                        label = { Text(localizedString("mobile.skill_field_name")) },
+                        label = { Text("Skill Name") },
+                        placeholder = { Text("my-skill-name") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testable("input_skill_name", draft.name),
-                        supportingText = { Text(localizedString("mobile.skill_field_name_hint")) }
+                        supportingText = { Text("Lowercase, hyphens only") }
                     )
 
                     // Description
@@ -116,8 +118,8 @@ fun MetadataCard(
                     OutlinedTextField(
                         value = draft.description,
                         onValueChange = onUpdateDescription,
-                        label = { Text(localizedString("mobile.skill_field_desc")) },
-                        placeholder = { Text(localizedString("mobile.skill_field_desc_hint")) },
+                        label = { Text("Description") },
+                        placeholder = { Text("What does this skill do?") },
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier
@@ -125,32 +127,63 @@ fun MetadataCard(
                             .testable("input_skill_description", draft.description)
                     )
 
-                    // Version
-                    rememberTextInputDriver("input_skill_version", draft.version, onValueChange = onUpdateVersion)
-                    OutlinedTextField(
-                        value = draft.version,
-                        onValueChange = onUpdateVersion,
-                        label = { Text(localizedString("mobile.skill_field_version")) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testable("input_skill_version", draft.version)
-                    )
+                    // Version and Category Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Version
+                        rememberTextInputDriver("input_skill_version", draft.version, onValueChange = onUpdateVersion)
+                        OutlinedTextField(
+                            value = draft.version,
+                            onValueChange = onUpdateVersion,
+                            label = { Text("Version") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testable("input_skill_version", draft.version)
+                        )
 
-                    // Category, in a row of its own: beside the version a phone cuts its word off
-                    SkillMenuField(
-                        label = localizedString("mobile.skill_tool_category"),
-                        tag = "chip_category",
-                        selected = draft.category.value,
-                        options = SkillCategory.entries.map { it.value to localizedString(it.textKey) },
-                        onPick = { picked -> SkillCategory.entries.find { it.value == picked }?.let(onUpdateCategory) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        // Category dropdown
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = draft.category.displayName,
+                                onValueChange = {},
+                                label = { Text("Category") },
+                                readOnly = true,
+                                singleLine = true,
+                                trailingIcon = {
+                                    Icon(
+                                        if (showCategoryMenu) CIRISIcons.arrowUp
+                                        else CIRISIcons.arrowDown,
+                                        contentDescription = null
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testableClickable("chip_category") { showCategoryMenu = true }
+                            )
+                            DropdownMenu(
+                                expanded = showCategoryMenu,
+                                onDismissRequest = { showCategoryMenu = false }
+                            ) {
+                                SkillCategory.entries.forEach { category ->
+                                    DropdownMenuItem(
+                                        text = { Text(category.displayName) },
+                                        onClick = {
+                                            onUpdateCategory(category)
+                                            showCategoryMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // Tags
                     Column {
                         Text(
-                            localizedString("mobile.skill_tags"),
+                            "Tags",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -171,7 +204,7 @@ fun MetadataCard(
                                         ) {
                                             Icon(
                                                 CIRISIcons.close,
-                                                contentDescription = localizedString("mobile.common_remove"),
+                                                contentDescription = "Remove tag",
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         }
@@ -181,8 +214,7 @@ fun MetadataCard(
                             item {
                                 AssistChip(
                                     onClick = onShowAddTagDialog,
-                                    label = { Text(localizedString("mobile.skill_tag_add")) },
-                                    leadingIcon = { Icon(CIRISIcons.add, contentDescription = null) },
+                                    label = { Text("+ Add Tag") },
                                     modifier = Modifier.testableWithHandler("btn_skills_tag_open") { onShowAddTagDialog() }
                                 )
                             }
@@ -217,7 +249,7 @@ fun ToolsCard(
         Column {
             ExpandableCardHeader(
                 icon = { Icon(CIRISIcons.build, contentDescription = null) },
-                title = localizedString("mobile.skill_card_tools"),
+                title = "Tools",
                 count = tools.size,
                 isExpanded = isExpanded,
                 onToggle = onToggle
@@ -232,7 +264,7 @@ fun ToolsCard(
 
                     if (tools.isEmpty()) {
                         Text(
-                            localizedString("mobile.skill_nothing_added"),
+                            "No tools defined yet",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -254,7 +286,7 @@ fun ToolsCard(
                     ) {
                         Icon(CIRISIcons.add, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(localizedString("mobile.skill_tool_add"))
+                        Text("Add Tool")
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -285,7 +317,7 @@ private fun ToolListItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tool.name.ifBlank { localizedString("mobile.owned_agents_unnamed") },
+                    text = tool.name.ifBlank { "(unnamed)" },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -298,7 +330,7 @@ private fun ToolListItem(
                 }
                 if (tool.parameters.isNotEmpty()) {
                     Text(
-                        text = "${localizedString("mobile.skill_tool_params")}: ${tool.parameters.joinToString(", ") { it.name }}",
+                        text = "Params: ${tool.parameters.joinToString(", ") { it.name }}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -309,13 +341,13 @@ private fun ToolListItem(
                     onClick = onEdit,
                     modifier = Modifier.testableWithHandler("btn_edit_tool_$index") { onEdit() }
                 ) {
-                    Icon(CIRISIcons.edit, contentDescription = localizedString("mobile.common_edit"))
+                    Icon(CIRISIcons.edit, contentDescription = "Edit")
                 }
                 IconButton(
                     onClick = onDelete,
                     modifier = Modifier.testableWithHandler("btn_delete_tool_$index") { onDelete() }
                 ) {
-                    Icon(CIRISIcons.delete, contentDescription = localizedString("mobile.common_delete"))
+                    Icon(CIRISIcons.delete, contentDescription = "Delete")
                 }
             }
         }
@@ -343,7 +375,7 @@ fun EnvVarsCard(
         Column {
             ExpandableCardHeader(
                 icon = { Icon(CIRISIcons.settings, contentDescription = null) },
-                title = localizedString("mobile.skill_req_env"),
+                title = "Environment Variables",
                 count = envVars.size,
                 isExpanded = isExpanded,
                 onToggle = onToggle
@@ -358,7 +390,7 @@ fun EnvVarsCard(
 
                     if (envVars.isEmpty()) {
                         Text(
-                            localizedString("mobile.skill_nothing_added"),
+                            "No environment variables required",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -380,7 +412,7 @@ fun EnvVarsCard(
                     ) {
                         Icon(CIRISIcons.add, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(localizedString("mobile.skill_req_env_add"))
+                        Text("Add Variable")
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -419,7 +451,7 @@ private fun EnvVarListItem(
                     if (envVar.required) {
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = localizedString("mobile.common_required"),
+                            text = "*required",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -435,10 +467,10 @@ private fun EnvVarListItem(
             }
             Row {
                 IconButton(onClick = onEdit) {
-                    Icon(CIRISIcons.edit, contentDescription = localizedString("mobile.common_edit"))
+                    Icon(CIRISIcons.edit, contentDescription = "Edit")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(CIRISIcons.delete, contentDescription = localizedString("mobile.common_delete"))
+                    Icon(CIRISIcons.delete, contentDescription = "Delete")
                 }
             }
         }
@@ -467,7 +499,7 @@ fun BinariesCard(
         Column {
             ExpandableCardHeader(
                 icon = { Icon(CIRISMaterialIcons.Filled.Terminal, contentDescription = null) },
-                title = localizedString("mobile.skill_req_bins"),
+                title = "Required Binaries",
                 count = binaries.size,
                 isExpanded = isExpanded,
                 onToggle = onToggle
@@ -482,7 +514,7 @@ fun BinariesCard(
 
                     if (binaries.isEmpty()) {
                         Text(
-                            localizedString("mobile.skill_nothing_added"),
+                            "No CLI binaries required",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -503,7 +535,7 @@ fun BinariesCard(
                                         ) {
                                             Icon(
                                                 CIRISIcons.close,
-                                                contentDescription = localizedString("mobile.common_remove"),
+                                                contentDescription = "Remove",
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         }
@@ -520,8 +552,8 @@ fun BinariesCard(
                         OutlinedTextField(
                             value = newBinary,
                             onValueChange = { newBinary = it },
-                            label = { Text(localizedString("mobile.skill_req_bins_add")) },
-                            supportingText = { Text(localizedString("mobile.skill_req_bins_hint")) },
+                            label = { Text("Binary name") },
+                            placeholder = { Text("curl, jq, etc.") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -533,7 +565,7 @@ fun BinariesCard(
                                 }
                             }
                         ) {
-                            Icon(CIRISIcons.add, contentDescription = localizedString("mobile.env_add"))
+                            Icon(CIRISIcons.add, contentDescription = "Add")
                         }
                     }
 
@@ -563,7 +595,7 @@ fun InstructionsCard(
         Column {
             ExpandableCardHeader(
                 icon = { Icon(CIRISMaterialIcons.Filled.Description, contentDescription = null) },
-                title = localizedString("mobile.skill_card_instruct"),
+                title = "Instructions",
                 isExpanded = isExpanded,
                 onToggle = onToggle
             )
@@ -576,7 +608,7 @@ fun InstructionsCard(
                     Spacer(Modifier.height(8.dp))
 
                     Text(
-                        localizedString("mobile.skill_instruct_label"),
+                        "Write the AI instructions in Markdown format:",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -586,7 +618,7 @@ fun InstructionsCard(
                     OutlinedTextField(
                         value = instructions,
                         onValueChange = onUpdateInstructions,
-                        placeholder = { Text(localizedString("mobile.skill_instruct_hint")) },
+                        placeholder = { Text("# My Skill\n\nDescribe how the agent should use this skill...") },
                         minLines = 10,
                         maxLines = 20,
                         modifier = Modifier

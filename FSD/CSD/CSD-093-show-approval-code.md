@@ -437,7 +437,7 @@ row either and stops this device's side only, so the model has it as one step. T
   match code and the owner through a poll that is pending or fails, and `pathLocked`
   depends on the phase, not on the last read. That is the code's right behaviour; the
   model's blanking would be a model limit, not behaviour to build, and is why `poll`
-  is left out. Raised with CIRISConstitution (§6): a re-read that keeps the answer drawn.
+  is left out. Asked in CIRISConstitution#284 (§6): a re-read that keeps the answer drawn.
 * **A refused send replaces the progress** (the code's phase becomes REFUSED): the
   status, the match code, the owner line and Cancel go, and Try again (the same
   `btn_add_device_send`) is drawn with the refusal, the model's `shown` guard.

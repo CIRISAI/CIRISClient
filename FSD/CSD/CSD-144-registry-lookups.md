@@ -3,7 +3,7 @@
 **CSD**: CSD-144 · **Standard**: CSD/3 (`CSD.md`); a CSD5 draft in §2.1, walked by `check_csd5_drafts.py` · **Origin**: the owner's request (2026-11-10) to fill the card set with the NodeCore and Registry screens
 **Reads with**: CSD-087 (Verify an agent build: the build-by-hash lookup, which this card does not repeat), CSD-105 (Trust root: `/v1/trust-root/bundle`, live on CIRISServer), CSD-122 and CSD-123 (licences and partners, the write side), CSD-071 (Audit: whether an entry is in the log), CSD-149 (the shell, which places this page)
 **Sources read**: first written against CIRISRegistry `origin/main` @ `f04b149` (`rust-registry/ciris-registry-core/src/api/http.rs`) and CIRISServer `origin/main` @ `7af5d4eb` (2026-11-09). Re-read on 2026-12-22 against CIRISServer v0.7.5 (`d8beb4f`; `src/registry_builds.rs`, `src/registry_legacy.rs`, `src/compose.rs`, `src/proxy.rs`, `python/ciris_server/routes.tsv`), CIRISAgent 3.0.13 (`ciris_engine/logic/adapters/api/`), CIRISRegistry `main` @ `1327273` (2026-12-08; every `http.rs` line cited below reads the same there as at `f04b149`), CIRISConstitution at this repo's pin (`6fb9dae`) and this repo's `client/`
-**Flow**: unwritten. No screen draws this card and the client makes none of its four calls; at v0.7.5 no released node serves any of them (§3)
+**Flow**: unwritten. No screen draws this card and the client makes none of its four calls. Since server 0.7.7 a released node serves the build by version, and answers the revocation look-up with "not revoked" whatever is asked; the other two are on no node (§3)
 
 ```yaml csd:stage
 stage: sketched
@@ -20,7 +20,7 @@ could not ask, never "no".**
 
 **What is already covered, and so not here.** Build lookup **by hash** is
 CSD-087's, against the missing `/v1/registry/lookup` (CIRISServer#669); the
-node's flagged `GET /v1/builds/hash/{hash}` is the same question and CSD-087
+node's `GET /v1/builds/hash/{hash}` (served since 0.7.7) is the same question and CSD-087
 §3 names it. The trust root's bundle is CSD-105's, and CIRISServer serves it
 (v0.7.5 `src/trust_root_api.rs:375`, `routes.tsv:236`). The steward key
 (`/v1/steward-key`) is the same handler as the bundle (`serve_v4_body`,
@@ -148,8 +148,8 @@ fences when a screen is built and its Kotlin file is named in the view.
 its instances and asks none of its reads.
 
 **What was read, and what was not.** Everything here was read from source, at
-the versions in the header. Nothing was observed on a running node: no released
-node serves any of the four reads (section 3).
+the versions in the header, and the two reads the node serves since 0.7.7 again at 0.7.8.
+Nothing was observed on a running node.
 
 **Reading the blocks.** The screen is four lookups, one under the other, each
 with its own question, its own Look up control and its own answer; none
@@ -184,12 +184,11 @@ per question.
   witnesses" as `empty`. The card rules no load, so the draft asks on a press
   like the other three (section 2.2).
 * **Answers each read can give.** Each read's answers are what the routes'
-  owners send (section 3): an answer, and `not_served`, which is every answer
-  a released node gives today. The build and revocation reads also have the
-  node registry limiter's refusal by its reason id; the partner and witness
-  reads have no refusal, because no node serves them (section 2.2). Each
-  `not_served` is backed by its code gap and leaves the model when a node
-  serves the route.
+  owners send (section 3): an answer, and `not_served`, which is what every
+  released node says of the partner and the witnesses, and a node before 0.7.7
+  of the build. The build and revocation reads also have the node registry
+  limiter's refusal by its reason id; the partner and witness reads have no
+  refusal, because no node serves them (section 2.2).
 * **The `where:` lines are the reads' own consistency** (a value of an answer
   is at rest where there is no answer to have it); none is a claim about a
   server.
@@ -197,11 +196,11 @@ per question.
 ```yaml csd:code_gaps
 - id: registry-build-lookup-not-built
   card: 'a lookup of a build by version, with an optional project and target, drawing the build record, no build, the registry''s could-not-read, its rate limit, or this device not serving it (the draft''s read `build`)'
-  code: 'no screen draws this card and the client makes no call for it (CIRISApiClient.kt has no /v1/builds path). CIRISServer v0.7.5 carries GET /v1/builds/{version} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:864-873, :897; src/compose.rs:1149-1155), and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `build` is `via: none` and carries `answer = not_served`'
+  code: 'no screen draws this card and the client makes no call for it. Every node serves GET /v1/builds/{version} since server 0.7.7 (src/registry_legacy.rs, build_by_version) and, for the registry rows themselves, GET /v1/builds/{project}/{version}'
   issue: 'CIRISClient#738'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_registry_lookup_build_result'
-  blocked_on: 'CIRISServer: the build registry mounted in a release (CIRIS_REGISTRY_BUILDS); then a screen here'
+  blocked_on: 'the owner: a page of its own, or a part of the build check (CIRISClient#738)'
 - id: registry-partner-lookup-not-served
   card: 'a lookup of a key''s partner standing: its role, its licences, its bond and whether a revocation is active (the draft''s read `partner`)'
   code: 'no screen draws this card, the client makes no call for it, and no host the client reaches serves GET /v1/partner/{key_id}: CIRISServer v0.7.5 mounts no such route (none in routes.tsv or src/*.rs) and CIRISAgent 3.0.13 has none, so a bare node answers a 404 with no body and a node with an AI assistant hands it on and answers the plain-text 404 of src/proxy.rs:127-128. Only CIRISRegistry''s own service serves it (http.rs:2884, handler :444). So the read `partner` is `via: none` and carries `answer = not_served`'
@@ -211,11 +210,11 @@ per question.
   blocked_on: 'CIRISServer: the partner read folded in from CIRISRegistry; then a screen here'
 - id: registry-revocation-lookup-not-built
   card: 'a lookup of whether a target is revoked, "not revoked" drawn only as the registry''s report (the draft''s read `revocation`)'
-  code: 'no screen draws this card and the client makes no call for it. CIRISServer v0.7.5 carries GET /v1/revocation/{id} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:903) and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `revocation` is `via: none` and carries `answer = not_served`'
+  code: 'no screen draws this card and the client makes no call for it, and none should yet: since server 0.7.7 every node answers GET /v1/revocation/{id} with "revoked: false" for any id and reads nothing for it (src/registry_legacy.rs, revocation; the mesh holds no entity revocations), so a page would tell a person that anything they ask about is not revoked. So the read stays `via: none`'
   issue: 'CIRISClient#738'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_registry_lookup_revocation_result'
-  blocked_on: 'CIRISServer: the revocation read mounted in a release (and a signer rule for entity revocations, CIRISConstitution); then a screen here'
+  blocked_on: 'CIRISConstitution: a signer rule for entity revocations; then CIRISServer: an answer that is read from them; then a screen here'
 - id: registry-witnesses-not-served
   card: 'the list of the transparency log''s witnesses, each with its key id, fingerprint, hardware class and since when (the draft''s read `witnesses`)'
   code: 'no screen draws this card, the client makes no call for it, and no host the client reaches serves GET /v1/transparency/witnesses: CIRISServer v0.7.5 mounts none, and CIRISAgent 3.0.13''s /v1/transparency router has only /feed, /policy, /status, /traces and /traces/latest (routes/transparency.py:153-479). A bare node answers a 404 with no body; a node with an AI assistant hands it on, and the AI assistant''s catch-all does not send a /v1/transparency path back (it is one of its own prefixes, runtime/brain_adapter.py:83) but answers its own JSON 404 {"detail": "Not Found"} (routes/node_proxy.py:225-236), with no reason id. Only CIRISRegistry''s own service serves it (http.rs:2890, handler :832). So the read `witnesses` is `via: none` and carries `answer = not_served`'
@@ -237,19 +236,15 @@ local:
   # The revocation lookup's question: the id of what may be revoked.
   target_id: {type: text}
 reads:
-  # GET /v1/builds/{version}?project=&target=. CIRISRegistry's service serves it (http.rs:2905, handler :1663,
-  # BuildRecordResponse :1351-1374). CIRISServer v0.7.5 carries the same path only where CIRIS_REGISTRY_BUILDS=1
-  # (src/registry_builds.rs:864-873, :897), not in routes.tsv. Where it is switched on (src/registry_legacy.rs):
-  #   found:      200, a BuildRecord (:227-243).
-  #   missing:    404 {error: not_found, detail} (:53-55, :241): no standing build of that project and version.
-  #   unreadable: 503 {error: unavailable, detail} (:57-59, :212): the node could not read its build rows.
+  # GET /v1/builds/{version}?project=&target=. Every node since server 0.7.7 (src/registry_builds.rs:1064, build_by_version in
+  # src/registry_legacy.rs); before it, CIRISRegistry's own service only (http.rs:2905, handler :1663):
+  #   found:      200, a BuildRecord. With no target named, the Python source tree, or the newest standing one.
+  #   missing:    404 {error: not_found, detail}: no standing build of that project and version on this mesh.
+  #   unreadable: 503 {error: unavailable, detail}: the node could not read its build rows.
   #   refused:    429 {error, reason_id: builds.rate_limited, refusal} with Retry-After 60, the registry's limiter
-  #               in front of every registry route, the old read paths included (src/registry_builds.rs:338-356,
-  #               :911-912).
-  # A released node does not mount it, so its only answer is not_served: a 404 with no body on a node with no AI
-  # assistant (no fallback, src/compose.rs:1626), the plain-text 404 of src/proxy.rs:127-128 on one with an AI
-  # assistant (handed on, src/compose.rs:1612-1624, and back by the AI assistant's catch-all). Gap
-  # registry-build-lookup-not-built.
+  #               in front of every registry route, the old read paths included.
+  #   not_served: a 404 with no body or a plain-text one, from a node before 0.7.7.
+  # The client makes no call yet, so the read has no `via:` (gap registry-build-lookup-not-built).
   build:
     via: none
     gap: registry-build-lookup-not-built
@@ -283,8 +278,9 @@ reads:
   #   answered: 200 {license_id, revoked, revoked_at, reason, checked_at}.
   #   refused:  by its reason id, the registry limiter's 429 where the node serves it (src/registry_builds.rs:338-356,
   #             :911-912).
-  # CIRISServer v0.7.5 carries the path only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:903), not in
-  # routes.tsv. A released node: not_served (gap registry-revocation-lookup-not-built).
+  # CIRISServer answers the path since 0.7.7 with `revoked: false` for every id and reads nothing for it
+  # (src/registry_legacy.rs, revocation), which is no answer to a person's question: `via: none` stays until
+  # it is read from revocation rows (gap registry-revocation-lookup-not-built).
   revocation:
     via: none
     gap: registry-revocation-lookup-not-built
@@ -438,55 +434,48 @@ acts:
 
 ## 3. Contracts (who)
 
-**At CIRISServer v0.7.5 (`d8beb4f`).** The client talks to its own node, and no
-released node serves any of the four. Two of them are carried by the node's
-build registry, mounted only where `CIRIS_REGISTRY_BUILDS=1`
-(`src/registry_builds.rs:864-873`, `:892-904`; `src/compose.rs:1149-1155`),
-which is "not part of a release until it is complete" and is not in
-`routes.tsv`. The other two are on no node and on no AI assistant. A path the
-node does not serve is a 404 with no body on a node with no AI assistant, and
-on a node with one it is handed to the AI assistant and back, and answered with
-the plain-text 404 "no such route on this node or its brain"
-(`src/compose.rs:1612-1626`, `src/proxy.rs:127-128`). The witness path is the
-exception: `/v1/transparency` is one of the AI assistant's own prefixes, so
-its catch-all answers its own JSON 404 `{"detail": "Not Found"}` and does not
-hand the request back (CIRISAgent 3.0.13 `routes/node_proxy.py:225-236`,
-`runtime/brain_adapter.py:83`). None of these carries a reason id, so the
-draft reads all of them as `not_served`.
+**At CIRISServer v0.7.8 (`04c66e84`).** The client talks to its own node. Since 0.7.7 every node mounts the build
+registry (`src/registry_builds.rs:1064-1070`; until 0.7.6 only where `CIRIS_REGISTRY_BUILDS=1`), and with it two of the
+four: the build by version, read from the registry's rows, and the revocation path, which answers `revoked: false`
+whatever is asked, because old versions of CIRISVerify stop on anything else and the mesh holds no entity revocations
+yet. The other two are on no node and on no AI assistant. A path the node does not serve is a 404 with no body on a node
+with no AI assistant, and on a node with one it is handed to the AI assistant and back, and answered with the plain-text
+404 "no such route on this node or its brain" (`src/proxy.rs`). The witness path is the exception: `/v1/transparency` is
+one of the AI assistant's own prefixes, so its catch-all answers its own JSON 404 `{"detail": "Not Found"}` and does not
+hand the request back (CIRISAgent 3.0.13 `routes/node_proxy.py:225-236`, `runtime/brain_adapter.py:83`). None of these
+carries a reason id, so the draft reads them as `not_served`.
 
 **The routes as CIRISRegistry's own service serves them.** CIRISRegistry is
 folding into CIRISServer (CSD-087 §1); a v0.7.x node takes over the registry
 hostnames and answers the old read paths from edition-2 rows
 (`src/registry_legacy.rs:1-26`). The fold has so far moved
-`/v1/steward-key` and `/v1/trust-root/bundle` into a release, and two of this
-card's four behind the flag. The CIRISRegistry cites are `main` @ `1327273`.
+`/v1/steward-key`, `/v1/trust-root/bundle` and two of this card's four into a release. The CIRISRegistry cites are `main` @ `1327273`.
 
 | value | endpoint | owner | state at the pins |
 |---|---|---|---|
-| a build by version | `GET /v1/builds/{version}?project=&target=` | CIRISRegistry (`http.rs:2905`, handler `:1663`); CIRISServer v0.7.5 `src/registry_legacy.rs:227-243`, mounted at `src/registry_builds.rs:897` | **not served by a released node**: on CIRISServer only where `CIRIS_REGISTRY_BUILDS=1`, not in `routes.tsv`. Answers there: 200 record, 404 `{error: not_found}`, 503 `{error: unavailable}`, 429 `{reason_id: builds.rate_limited}`. The client makes no call. Gap `registry-build-lookup-not-built` |
+| a build by version | `GET /v1/builds/{version}?project=&target=`; the registry's rows for it: `GET /v1/builds/{project}/{version}` | CIRISServer `src/registry_legacy.rs` (`build_by_version`), `src/registry_builds.rs` (`read_back`); before the fold CIRISRegistry (`http.rs:2905`, handler `:1663`) | **served since 0.7.7**, on every node, without a session. 200 record, 404 `{error: not_found}`, 503 `{error: unavailable}`, 429 `{reason_id: builds.rate_limited}`. The client makes no call. Gap `registry-build-lookup-not-built` |
 | a key's partner standing | `GET /v1/partner/{key_id}` → `{key_id, partner_role, bond_posted, licensure[], revocation_active, revocation_reason, timestamp}` | CIRISRegistry (`http.rs:2884`, handler `:444`) | **served by the Registry's own service only**; not on CIRISServer v0.7.5, not on CIRISAgent 3.0.13. Gap `registry-partner-lookup-not-served` |
-| whether something is revoked | `GET /v1/revocation/{target_id}` → `{license_id, revoked, revoked_at, reason, checked_at}` | CIRISRegistry (`http.rs:2895`, handler `:1053`); CIRISServer v0.7.5 mounts the path at `src/registry_builds.rs:903` | **not served by a released node**: on CIRISServer only where `CIRIS_REGISTRY_BUILDS=1`, not in `routes.tsv`; the client makes no call. On the Registry the field is `license_id` whatever the target is. Gap `registry-revocation-lookup-not-built` |
+| whether something is revoked | `GET /v1/revocation/{target_id}` → `{license_id, revoked, revoked_at, reason, checked_at}` | CIRISServer `src/registry_legacy.rs` (`revocation`); before the fold CIRISRegistry (`http.rs:2895`, handler `:1053`) | **answered since 0.7.7, and with the same answer to every question**: `revoked: false`, read from nothing. Not to be shown to a person. The client makes no call. Gap `registry-revocation-lookup-not-built` |
 | the transparency witnesses | `GET /v1/transparency/witnesses` → `{witnesses[], timestamp, note}` | CIRISRegistry (`http.rs:2890`, handler `:832`) | **served by the Registry's own service only**; not on CIRISServer v0.7.5; CIRISAgent 3.0.13's `/v1/transparency` has no `/witnesses` (`routes/transparency.py`). Gap `registry-witnesses-not-served` |
-| build by hash | `GET /v1/registry/lookup`; the flagged `GET /v1/builds/hash/{hash}` | CIRISServer | **missing**, CIRISServer#669; CSD-087's (§3 there names the flagged path) |
+| build by hash | `GET /v1/registry/lookup`; `GET /v1/builds/hash/{hash}` | CIRISServer | the first **missing**, CIRISServer#669; the second served since 0.7.7. CSD-087's (§3 there) |
 | the trust-root bundle | `GET /v1/trust-root/bundle` | CIRISServer (v0.7.5 `src/trust_root_api.rs:375`, `routes.tsv:236`) | **live**; CSD-105's |
 
 ## 4. Flow (how)
 
 Every tag is `proposed:`, derived from §2.1 (surface `registry_lookup`). Ask
-whether a target is revoked on a node that does not serve the lookup, which is
-every released node at v0.7.5:
+for a key's partner standing, which no released node serves:
 
 ```yaml
 expect:
-  visible: ["proposed:state_registry_lookup_revocation_result__not_on_this_node"]
-  absent:  ["proposed:card_registry_lookup_revocation"]
+  visible: ["proposed:state_registry_lookup_partner_result__not_on_this_node"]
+  absent:  ["proposed:card_registry_lookup_partner"]
 ```
 
 ## 5. QA plan
 
 Not drivable: no screen. Once one is built it can be driven against any
-released node for the four `not_on_this_node` states. The answered states need
-a node that serves the routes; there, a lookup that gets no answer must be
+released node for the partner's and the witnesses' `not_on_this_node` states and
+for the build's answers. There, a lookup that gets no answer must be
 drawn as the error state, never as "not found" or "not revoked" (§2,
 `error`). Everything in §2.1
 is **read from source**; nothing was observed on a node.
@@ -498,10 +487,9 @@ Sketched, with a CSD5 draft (§2.1).
 Open questions, each with who decides:
 
 1. **Which build-by-version read the screen asks** (CIRISServer). The node
-   carries the flagged `GET /v1/builds/{version}` (§3) and an edition-2 read,
-   `GET /v1/builds/{project}/{version}?target=` (`src/registry_builds.rs:30-33`,
-   `:908`), which answers rows, not a build record. Until CIRISServer says which one a
-   person's lookup is, the draft keeps the card's Registry contract.
+   serves the old registry's `GET /v1/builds/{version}` (§3) and an edition-2 read,
+   `GET /v1/builds/{project}/{version}?target=`, which answers rows, not a build record.
+   Until CIRISServer says which one a person's lookup is, the draft keeps the first.
 2. **Whether the witness list survives** (CIRISRegistry, and CIRISServer as
    the host the fold moves to). CC retired `transparency_log:*` and did not
    replace it (§2). Until it is ruled, the draft keeps the read.

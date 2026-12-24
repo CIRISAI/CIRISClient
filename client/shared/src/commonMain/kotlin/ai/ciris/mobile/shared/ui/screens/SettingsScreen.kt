@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeChangeResult
 import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
-import ai.ciris.mobile.shared.ui.components.NotAnsweredBlock
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ui.theme.BrightnessPreference
@@ -93,7 +92,6 @@ fun SettingsScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val isCirisProxy by viewModel.isCirisProxy.collectAsState()
     val llmConfig by viewModel.llmConfig.collectAsState()
-    val configFailure by viewModel.configFailure.collectAsState()
 
     // Operation state
     val saveSuccess by viewModel.saveSuccess.collectAsState()
@@ -323,8 +321,8 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                                // Mode badge, once the AI assistant said which
-                                if (llmConfig != null) Surface(
+                                // Mode badge
+                                Surface(
                                     shape = RoundedCornerShape(4.dp),
                                     color = if (isCirisProxy)
                                         MaterialTheme.colorScheme.primary
@@ -342,9 +340,9 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            if (llmConfig != null) Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             val aiRoute = aiRouteLine(isCirisProxy, llmConfig)
-                            if (llmConfig != null) Text(
+                            Text(
                                 text = aiRoute,
                                 modifier = Modifier.testable("txt_agent_settings_ai_route", aiRoute),
                                 style = MaterialTheme.typography.bodySmall,
@@ -358,8 +356,6 @@ fun SettingsScreen(
                         )
                     }
                 }
-                // Not answered is said as that, in its own section, and no value stands in for it (CSD-022).
-                configFailure?.let { NotAnsweredBlock(it, tag = "state_agent_settings_ai_config__error") }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
                 } // end of the agent's plane

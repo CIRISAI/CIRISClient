@@ -61,7 +61,7 @@ class ChatLeaveRefusedWhileWaitingTest {
         val none = "http://127.0.0.1:1"
         val vm = UserChatViewModel(CIRISApiClient(none), { none }, StillWaiting(), edition = { NodeEdition.EDITION_2 }).also { made += it }
         FirstRunKit.Scene(420, 900, 1f) {
-            FirstRunKit.Themed { ChatScreen(viewModel = vm, contactKeyId = "peer-1", communityId = "", contactLabel = "Bo", onBack = {}) }
+            FirstRunKit.Themed { ChatScreen(viewModel = vm, contactKeyId = "peer-1", communityId = "", contactLabel = "Bo") }
         }.use { s ->
             var n = 0
             while ("chat_pair_waiting" !in seen) { check(n++ < 300) { "never waited; drawn: ${seen.keys.sorted()}" }; s.frames(4); Thread.sleep(10) }

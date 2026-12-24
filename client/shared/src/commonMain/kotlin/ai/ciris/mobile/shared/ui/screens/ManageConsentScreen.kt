@@ -201,7 +201,7 @@ fun ManageConsentScreen(
                             Button(
                                 onClick = onSetup,
                                 enabled = state.canRun,
-                                modifier = Modifier.testableClickable("btn_consent_setup_peering") { onSetup() },
+                                modifier = Modifier.testableClickable("btn_consent_setup_peering", enabled = state.canRun) { onSetup() },
                             ) {
                                 if (state.isRunning) {
                                     CircularProgressIndicator(
@@ -223,7 +223,7 @@ fun ManageConsentScreen(
                             OutlinedButton(
                                 onClick = onRevoke,
                                 enabled = state.canRevoke,
-                                modifier = Modifier.testableClickable("btn_consent_revoke_peering") { onRevoke() },
+                                modifier = Modifier.testableClickable("btn_consent_revoke_peering", enabled = state.canRevoke) { onRevoke() },
                             ) {
                                 if (state.isRevoking) {
                                     CircularProgressIndicator(

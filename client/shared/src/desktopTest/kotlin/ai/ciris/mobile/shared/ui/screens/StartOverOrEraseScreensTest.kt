@@ -4,6 +4,9 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LensIdentifierData
 import ai.ciris.mobile.shared.api.ResetAccountResult
 import ai.ciris.mobile.shared.api.WipeSigningKeyResult
+import ai.ciris.mobile.shared.auth.LoginOutcome
+import ai.ciris.mobile.shared.auth.NO_LOCAL_IDENTITY
+import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
@@ -217,7 +220,10 @@ class StartOverOrEraseScreensTest {
     private fun <T> login(w: Int, h: Int, blocked: Boolean = false, onErase: () -> Unit = {}, check: (FirstRunKit.Scene) -> T): T =
         FirstRunKit.Scene(w, h, 1f) {
             FirstRunKit.Themed {
-                LoginScreen(onGoogleSignIn = {}, onLocalLogin = {}, onResetSetup = onErase, observerBlocked = blocked, isFirstRun = false)
+                LoginScreen(
+                    onGoogleSignIn = {}, onLocalLogin = {}, onResetSetup = onErase, isFirstRun = false,
+                    outcome = if (blocked) LoginOutcome.Refused(Words(NO_LOCAL_IDENTITY), NO_LOCAL_IDENTITY) else null,
+                )
             }
         }.use { s -> s.frames(30); check(s) }
 

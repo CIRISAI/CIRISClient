@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.localization.drawn
 import ai.ciris.mobile.shared.localization.currentLanguageInfo
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
@@ -13,6 +14,7 @@ import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.viewmodels.NodeWait
 import ai.ciris.mobile.shared.viewmodels.StartupError
+import ai.ciris.mobile.shared.viewmodels.StartupErrorText
 import ai.ciris.mobile.shared.viewmodels.StartupPhase
 import ai.ciris.mobile.shared.viewmodels.StartupViewModel
 import ai.ciris.mobile.shared.viewmodels.localizedText
@@ -84,6 +86,7 @@ fun StartupScreen(
     // A cold start is drawn on navy whatever the ground is, so the bars' icons are light while it is up.
     ai.ciris.mobile.shared.platform.SystemBarIcons(darkGround = true)
     val phase by viewModel.phase.collectAsState()
+    val askingOwner by viewModel.askingOwner.collectAsState()
     val servicesOnline by viewModel.servicesOnline.collectAsState()
     val totalServices by viewModel.totalServices.collectAsState()
     val startedServiceSlots by viewModel.startedServiceSlots.collectAsState()
@@ -206,9 +209,12 @@ fun StartupScreen(
                 tintColor = CIRISColors.SignetTeal
             )
 
+            SetupState(askingOwner, startupError)
+
             // Phase indicator: the phase the status line below was said under, never a second source.
+            val phaseWord = localizedString(line.phase.wordKey)
             Text(
-                text = line.phase.displayName,
+                text = phaseWord,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
                 color = when (line.phase) {
@@ -218,7 +224,7 @@ fun StartupScreen(
                     else -> CIRISColors.SignetTeal
                 },
                 letterSpacing = 0.15.sp,
-                modifier = Modifier.padding(bottom = 8.dp).testable("txt_startup_phase", line.phase.displayName)
+                modifier = Modifier.padding(bottom = 8.dp).testable("txt_startup_phase", phaseWord)
             )
 
             // Elapsed time (positioned right after phase like Android)
@@ -229,37 +235,28 @@ fun StartupScreen(
                 modifier = Modifier.padding(bottom = 24.dp).testable("txt_startup_elapsed", "${elapsedSeconds}.0s")
             )
 
+            // Each lights row is there once the runtime has reported a step of it: a platform that reports none, or a
+            // start that printed none, has no row, and a count nobody made is never drawn (CSD-080 section 2.2, L4).
             // Prep lights row (6 lights for pydantic/native lib setup)
-            if (showLights) {
+            if (showLights && prepStepsCompleted > 0) {
                 PrepLightsRow(
                     prepStepsCompleted = prepStepsCompleted,
                     hasError = hasError,
                     modifier = Modifier.padding(bottom = 8.dp)
                         .testable("stat_startup_prep", "$prepStepsCompleted/${StartupViewModel.TOTAL_PREP_STEPS}")
                 )
-            }
-
-            // Prep label (above prep lights like Android)
-            // Shows rotating languages if no explicit selection
-            if (showLights) Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(bottom = 16.dp)
-            ) {
-                val prepText = if (prepStepsCompleted >= StartupViewModel.TOTAL_PREP_STEPS) {
-                    localizedString("mobile.startup_environment_ready")
-                } else if (prepStepsCompleted > 0) {
-                    localizedString(
-                        "mobile.startup_preparing_progress",
-                        mapOf(
-                            "current" to prepStepsCompleted.toString(),
-                            "total" to StartupViewModel.TOTAL_PREP_STEPS.toString()
-                        )
-                    )
-                } else {
-                    localizedString("mobile.startup_preparing")
-                }
                 Text(
-                    text = prepText,
+                    text = if (prepStepsCompleted >= StartupViewModel.TOTAL_PREP_STEPS) {
+                        localizedString("mobile.startup_environment_ready")
+                    } else {
+                        localizedString(
+                            "mobile.startup_preparing_progress",
+                            mapOf(
+                                "current" to prepStepsCompleted.toString(),
+                                "total" to StartupViewModel.TOTAL_PREP_STEPS.toString()
+                            )
+                        )
+                    },
                     fontSize = 10.sp,
                     color = if (prepStepsCompleted >= StartupViewModel.TOTAL_PREP_STEPS) {
                         CIRISColors.SuccessGreen
@@ -268,21 +265,22 @@ fun StartupScreen(
                     },
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
+            }
 
-                // Show current language indicator during startup (always rotating)
-                if (!phase.settled) {
-                    Text(
-                        text = currentLangInfo.nativeName,
-                        fontSize = 9.sp,
-                        color = CIRISColors.SignetTeal.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(top = 2.dp).testable("txt_startup_language", currentLangInfo.nativeName)
-                    )
-                }
+            // Show current language indicator during startup (always rotating)
+            if (!phase.settled) {
+                Text(
+                    text = currentLangInfo.nativeName,
+                    fontSize = 9.sp,
+                    color = CIRISColors.SignetTeal.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
+                        .testable("txt_startup_language", currentLangInfo.nativeName)
+                )
             }
 
             // Verify lights row (11 steps: Phase 1 = 5, Phase 2 = 6)
-            // Shown after prep completes, before services
-            if (showLights && prepStepsCompleted >= StartupViewModel.TOTAL_PREP_STEPS) {
+            // Shown between the prep steps and the services
+            if (showLights && verifyStepsCompleted > 0) {
                 VerifyLightsRow(
                     verifyStepsCompleted = verifyStepsCompleted,
                     hasError = hasError,
@@ -294,7 +292,7 @@ fun StartupScreen(
                 val verifyText = when {
                     verifyStepsCompleted >= StartupViewModel.TOTAL_VERIFY_STEPS ->
                         localizedString("mobile.startup_attestation_complete")
-                    verifyStepsCompleted > 0 ->
+                    else ->
                         localizedString(
                             "mobile.startup_attestation_progress",
                             mapOf(
@@ -302,7 +300,6 @@ fun StartupScreen(
                                 "total" to StartupViewModel.TOTAL_VERIFY_STEPS.toString()
                             )
                         )
-                    else -> localizedString("mobile.startup_attestation")
                 }
                 Text(
                     text = verifyText,
@@ -318,18 +315,16 @@ fun StartupScreen(
             // Service lights apply ONLY to an AGENT (the 22 cognitive services). A
             // bare NODE has no cognitive brain, so the label + grid are omitted in
             // NODE mode — the verify/prep/boot steps above still apply to a node.
-            if (showServiceLights) {
-                // Services label (shown after verify completes or starts, above service lights)
-                if (verifyStepsCompleted > 0 || servicesOnline > 0) {
-                    Text(
-                        text = localizedString("mobile.startup_services"),
-                        fontSize = 10.sp,
-                        color = CIRISColors.TextDim,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
+            if (showServiceLights && servicesOnline > 0) {
+                // Services label (above the service lights)
+                Text(
+                    text = localizedString("mobile.startup_services"),
+                    fontSize = 10.sp,
+                    color = CIRISColors.TextDim,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
 
-                // Service lights grid (22 lights) - each light = specific service slot
+                // Service lights grid (one light for each service) - each light = specific service slot
                 ServiceLightsGrid(
                     startedServiceSlots = startedServiceSlots,
                     totalServices = totalServices,
@@ -340,14 +335,15 @@ fun StartupScreen(
             }
 
             // Status message (main status text like Android) - selectable for debugging
+            val statusLine = line.words.drawn()
             SelectionContainer {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = line.text,
+                        text = statusLine,
                         fontSize = 14.sp,
                         color = CIRISColors.TextTertiary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = 8.dp).testable("txt_startup_status", line.text)
+                        modifier = Modifier.padding(bottom = 8.dp).testable("txt_startup_status", statusLine)
                     )
 
                     // Current service name (shown during startup, cyan colored).
@@ -385,28 +381,35 @@ fun StartupScreen(
             errorMessage?.let { error ->
                 Spacer(Modifier.height(16.dp))
 
-                // Error title and retry button - always visible above the fold
-                Text(
-                    text = localizedString("mobile.startup_engine_failed"),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CIRISColors.ErrorRed,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+                // Why, in the user's language. What the runtime or the device said itself ([error]) is in the logs below.
+                val failure = startupError ?: StartupError.Raw(error)
+                val explained = failure.localizedText()
+                val reason = reasonText(failure, explained)
 
-                // Why, in the user's language where the cause is known; the
-                // raw text only where nothing better exists.
-                val explained = startupError?.localizedText()
-                Text(
-                    text = explained?.let { localizedString(it.key, it.params) } ?: error,
-                    fontSize = 12.sp,
-                    color = CIRISColors.TextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(bottom = if (explained?.hintKey != null) 8.dp else 16.dp)
-                        .testable("txt_startup_error_reason"),
-                )
-                explained?.hintKey?.let { hint ->
+                // Error title and retry button - always visible above the fold
+                explained.titleKey?.let { title ->
+                    Text(
+                        text = localizedString(title),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CIRISColors.ErrorRed,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+
+                SelectionContainer {
+                    Text(
+                        text = reason,
+                        fontSize = 12.sp,
+                        color = CIRISColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(bottom = if (explained.hintKey != null) 8.dp else 16.dp)
+                            .testable("txt_startup_error_reason", reason),
+                    )
+                }
+                explained.hintKey?.let { hint ->
                     Text(
                         text = localizedString(hint),
                         fontSize = 12.sp,
@@ -460,7 +463,7 @@ fun StartupScreen(
                             extra = buildMap {
                                 put("screen", "startup")
                                 put("error (full)", error)
-                                (startupError as? ai.ciris.mobile.shared.viewmodels.StartupError.Fatal)?.let {
+                                (failure as? StartupError.Fatal)?.let {
                                     put("fatal code", it.code.code + " " + it.code.params.entries.joinToString(" ") { (k, v) -> "$k=$v" })
                                 }
                             },
@@ -492,12 +495,13 @@ fun StartupScreen(
  *
  * It is drawn on the person's ground, as the wizard before it and the shell after it are. The navy, the phase word,
  * the elapsed time and the lights are a cold start's: the navy continues the platform's launch window, and the
- * lights count a start this pass is not (they would be the fill-in of `startup-lights-filled-in`). The language is
- * the person's: the launch's rotation through the languages is not run here.
+ * lights count a start this pass is not. The language is the person's: the launch's rotation through the languages is
+ * not run here.
  */
 @Composable
 private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
-    val statusMessage by viewModel.statusMessage.collectAsState()
+    val line by viewModel.line.collectAsState()
+    val askingOwner by viewModel.askingOwner.collectAsState()
     val nodeWait by viewModel.nodeWait.collectAsState()
     val brainWait by viewModel.brainWait.collectAsState()
     val phase by viewModel.phase.collectAsState()
@@ -517,6 +521,7 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
             .testableVerticalScroll(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        SetupState(askingOwner, startupError)
         SchoolBand()
         // The step's reading column, at the place StepFlow puts a step's title under the band.
         Column(
@@ -537,7 +542,8 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
             Spacer(Modifier.height(32.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(color = t.brand, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                if (slow) Text(statusMessage, style = type.body, color = t.mute, modifier = Modifier.testable("txt_startup_status", statusMessage))
+                val status = line.words.drawn()
+                if (slow) Text(status, style = type.body, color = t.mute, modifier = Modifier.testable("txt_startup_status", status))
             }
             NodeWaitBlock(nodeWait = nodeWait, onRetry = viewModel::retryNodeWait)
             BrainWaitBlock(brainWait = brainWait, onRetry = viewModel::retryBrainProbe)
@@ -546,10 +552,11 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
 }
 
 /**
- * The start as the `state_startup_runtime` tag says it. A cause the AI assistant named is its own refusal. What stops
- * the launch after the start is drawn as the start's failure, and is said as it is drawn.
+ * The start as the `state_startup_runtime` tag says it. A cause the AI assistant named is its own refusal. A launch
+ * that stops at the question after the start ([SetupState]) has a runtime that is up.
  */
 private fun runtimeState(phase: StartupPhase, error: StartupError?): String = when {
+    error?.ofSetup == true -> "populated"
     phase == StartupPhase.ERROR -> if (error is StartupError.Fatal) "refused" else "error"
     phase.settled -> "populated"
     phase == StartupPhase.INITIALIZING -> "idle"
@@ -558,6 +565,47 @@ private fun runtimeState(phase: StartupPhase, error: StartupError?): String = wh
 
 /** How long the pass after the wizard runs before its status line is drawn ([AfterSetupHold]). */
 private const val HOLD_LINE_AFTER_MS = 4_000L
+
+/**
+ * Whether this device has an owner, as the launch asks it (CSD-080 section 2.2, `setup`): out, unanswered or refused.
+ * The words are the status line while it is out and the error block after; like the waits' markers this draws nothing.
+ */
+@Composable
+private fun SetupState(asking: Boolean, error: StartupError?) {
+    val stopped = error?.takeIf { it.ofSetup }
+    val word = when {
+        stopped is StartupError.OwnerRefused -> "refused"
+        stopped != null -> "error"
+        asking -> "loading"
+        else -> return
+    }
+    Box(Modifier.testable(StartupSetupTags.STATE, word))
+    if (word == "refused") Box(Modifier.testable(StartupSetupTags.REFUSED, localizedString(stopped!!.localizedText().key)))
+}
+
+/**
+ * The reason in the error block, in the language of the moment. A CIRIS that did not come back after a reset is said
+ * with the last lines the app kept of it, as they are, or with what to do (CSD-039).
+ */
+@Composable
+private fun reasonText(error: StartupError, words: StartupErrorText): String {
+    val reason = localizedString(words.key, words.params)
+    val said = (error as? StartupError.NotBackAfterReset)?.said ?: return reason
+    return listOfNotNull(
+        reason,
+        said.tail.takeIf { it.isNotEmpty() }?.let { localizedString("mobile.data_check_not_back_output") + "\n" + it.joinToString("\n") },
+        said.hint?.let { localizedString(it) },
+        said.detail,
+    ).joinToString("\n\n")
+}
+
+/** Test tags for the question whether this device has an owner. */
+object StartupSetupTags {
+    /** Its state, `loading`, `error` or `refused`: there while it is asked and while an error it left is drawn. */
+    const val STATE = "state_startup_setup"
+    /** There where the device's node refused it, with the reason as its text. */
+    const val REFUSED = "state_startup_setup__refused"
+}
 
 /** Test tags for the node wait (CIRISClient#149). */
 object StartupNodeTags {
@@ -577,7 +625,7 @@ object StartupBrainTags {
     const val STATE = "state_startup_brain"
     /** While waiting: the visible "checking whether this node has an agent" line. */
     const val WAITING = "startup_waiting_brain"
-    /** Past the deadline: the error StateBlock, naming the failure. */
+    /** Past the deadline: the error StateBlock. */
     const val UNREACHABLE = "startup_brain_unreachable"
     /** Its Retry. */
     const val RETRY = "btn_startup_brain_retry"
@@ -822,7 +870,8 @@ private fun PrepLight(
 }
 
 /**
- * Grid of 22 service lights (2 rows of 11)
+ * Grid of service lights, eleven to a row: one for each of the services the runtime said it starts (22 for an AI
+ * assistant today)
  * Each light represents a specific service SLOT (1-22)
  * Lights turn on based on which slots have started, not sequentially
  */
@@ -838,29 +887,16 @@ private fun ServiceLightsGrid(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Row 1: Service slots 1-11
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            repeat(11) { index ->
-                val slot = index + 1  // Slots are 1-indexed
-                ServiceLight(
-                    isOn = slot in startedServiceSlots,
-                    hasError = hasError && slot in startedServiceSlots
-                )
-            }
-        }
-
-        // Row 2: Service slots 12-22
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            repeat(11) { index ->
-                val slot = index + 12  // Slots 12-22
-                ServiceLight(
-                    isOn = slot in startedServiceSlots,
-                    hasError = hasError && slot in startedServiceSlots
-                )
+        (1..totalServices).chunked(11).forEach { row ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { slot ->
+                    ServiceLight(
+                        isOn = slot in startedServiceSlots,
+                        hasError = hasError && slot in startedServiceSlots
+                    )
+                }
             }
         }
     }

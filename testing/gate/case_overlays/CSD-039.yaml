@@ -8,9 +8,11 @@ merge:
       page:
         answers:
           # The assistant answers GET /v1/my-data/accord-settings; traces.capture is not set yet, and "not set" is off, a known state.
-          with_assistant: {real: assistant, carries: {accord: settings, capture: known}}
+          with_assistant: {real: assistant, carries: {accord: settings, capture: known, edition: two}}
           # accord=failed needs another request of the same read to fail (GET /v1/my-data/accord-settings).
-          without_assistant: {absent: assistant, carries: {accord: not_loaded, capture: unknown}}
+          without_assistant: {absent: assistant, carries: {accord: not_loaded, capture: unknown, edition: unread}}
+      after_act:                                # after a wipe the app reads the node's own key id, after a reset whether it asks for setup
+        also: ["GET /v1/federation/node-code"]
       rkey:                                     # the section is drawn only where the home has an assistant
         answers:
           key: {real: assistant, carries: {kind: loaded}}

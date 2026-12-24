@@ -156,6 +156,17 @@ data class LlmBusStatus(
     val timestamp: String? = null
 ) {
     /**
+     * Human-readable uptime string.
+     */
+    val uptimeDisplay: String
+        get() {
+            val seconds = uptimeSeconds.toLong()
+            val hours = seconds / 3600
+            val minutes = (seconds % 3600) / 60
+            return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+        }
+
+    /**
      * User-friendly distribution strategy label.
      */
     val distributionStrategyLabel: String

@@ -43,12 +43,6 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
   open_while: 'val canProvision = fipsAck && keyId\.isNotBlank\(\) && usbPath\.isNotBlank\(\) && !busy'
-- id: fips-toggle-while-busy
-  card: 'the step-1 acknowledgement cannot be changed while the call is running'
-  code: 'the Checkbox has enabled = !busy, but its Row''s testableClickable is a clickable with no enabled, so a tap on the row toggles the acknowledgement during the call'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
-  open_while: 'testableClickable\("chk_provision_holder_fips"\) \{'
 - id: token-banner-english
   card: 'the token banner on this screen says its state, the tries left and Re-check in the person''s language, from the locale bundle'
   code: 'YubiKeyStatusBanner (CSD-069''s file, drawn here too) writes English literals: "CHECKING YUBIKEY…", "NO YUBIKEY DETECTED", "YUBI DETECTED — FIPS COMPLIANT — …", "PIN tries: … PUK tries: …", "⚠ STALE HOST LIBRARY — UPGRADE REQUIRED" and the "Re-check" label; only its two failure lines are localized'
