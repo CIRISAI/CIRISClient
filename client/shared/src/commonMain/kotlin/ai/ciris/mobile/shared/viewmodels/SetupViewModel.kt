@@ -471,10 +471,10 @@ class SetupViewModel(
     fun back() {
         val s = _state.value
         if (s.apply.phase == ApplyPhase.RUNNING) return
-        // From a stopped Apply only to the name, and only where another name is the answer. Every answer stays; the next
+        // From a stopped Apply only to the name, and only where the CIRIS ID was refused. Every answer stays; the next
         // Apply is a first one, because this one did nothing on the node.
-        if (s.apply.nameTaken) {
-            PlatformLogger.i(TAG, "the name is taken on this device; back to step 1")
+        if (s.apply.identityRefused) {
+            PlatformLogger.i(TAG, "the CIRIS ID was refused on this device; back to step 1")
             update { it.copy(step = WizardStep.YOU, markMissing = false, apply = ApplyState()) }
             return
         }
@@ -742,9 +742,9 @@ class SetupViewModel(
     )
 
     /**
-     * `POST /v1/setup/validate-llm` for the answers as they stand. The agent bounds it (10 s hosted, 30 s for a server
-     * the person runs); the client waits [LLM_CHECK_MARGIN_S] more before it says no answer came. On-device inference
-     * has no endpoint and passes (gap `on-device-test-sends-nothing`).
+     * `POST /v1/setup/validate-llm` for the answers as they stand, the model on this device included: what it says is the
+     * agent's answer, never ours. The agent bounds it (10 s hosted, 30 s for a server the person runs); the client waits
+     * [LLM_CHECK_MARGIN_S] more before it says no answer came.
      */
     private fun startLlmCheck(
         validate: suspend (ValidateLlmRequest) -> LlmValidationResult,
@@ -752,10 +752,6 @@ class SetupViewModel(
     ) {
         llmCheckJob?.cancel()
         val llm = _state.value.changes.agent.llm
-        if (llm.provider.lowercase() == LOCAL_ON_DEVICE_PROVIDER_ID || llm.provider.lowercase().startsWith("mobile local")) {
-            onLlmChecked(LlmValidationResult(valid = true, message = "On-device inference — no remote endpoint to validate"), llm, null)
-            return
-        }
         // The agent says its own bound (`bound_s`, CIRISClient#600) on every answer: the last one it gave for this kind
         // of provider is drawn; before any, the agreed 10 s or 30 s.
         val bound = agentBoundS[ownServerCheck(llm)] ?: llmCheckBoundSeconds(llm)
@@ -768,7 +764,8 @@ class SetupViewModel(
             } ?: LlmValidationResult(valid = false, message = "no answer in ${bound + LLM_CHECK_MARGIN_S} s", answered = false)
             // The answers changed while it ran: this answer is about answers no longer on the step.
             if (_state.value.changes.agent.llm != llm) return@launch
-            onLlmChecked(result, llm, listModels)
+            // The model on this device has no list to pick from: the step draws no model field for it.
+            onLlmChecked(result, llm, listModels.takeIf { llm.needsModel })
         }
     }
 
@@ -1020,8 +1017,6 @@ class SetupViewModel(
     companion object {
         /** POST /v1/self/identity: this home already holds a key under that name (0.6 rev 17). */
         const val ALIAS_HELD = "self_identity.alias_held"
-        /** POST /v1/self/age on a 0.6 node before its producer lands: 501, not recorded yet (CIRISPersist#1307). */
-        const val AGE_AWAITS_PERSIST = "self.age_awaits_persist"
         /** A held sign-in was asked for where none is offered (the client's own reason id; no browser was opened). */
         const val HELD_NOT_OFFERED = "auth.browser_signin.not_offered"
         /** Where the device name is kept on this device. */

@@ -49,8 +49,8 @@ import kotlin.test.assertTrue
  * out of what was sent. The card stands twice on the setup page (CSD-083), on a device that runs no assistant and on
  * one that does, so each test runs on both unless the step exists on one only.
  *
- * A write's own "no answer" is performed here; what the node says when it is asked afterwards is not, where the app
- * doesn't ask yet (the card's `…-no-reread` entries). Nothing here holds that it doesn't.
+ * A write's own "no answer" is performed here; what the node says when it is asked afterwards is performed for the grant
+ * here and for the other steps in `SetupReadBackTest`.
  */
 class SetupCompletionCasesTest {
 
@@ -370,12 +370,13 @@ class SetupCompletionCasesTest {
         node.login = { noAnswer() }
         newId(traces = true)
         apply()
+        until("the run ends") { drawn(OPEN) }
         val answers = listOf(AGE, VISIBILITY, PRIVACY, SCORING, TRACES)
         says("no answer", OWNER_SESSION, "failed", "mobile.setup_apply_no_answer", again = true)
         answers.forEach { says("no session", it, "failed", "mobile.setup_step_reason_no_session") }
         assertEquals(
-            listOf("mint", "claim", "login") + (if (mode.hasAgent) listOf("complete") else emptyList()), sent,
-            "$mode: no answer goes out without the owner's session; the assistant is still set up",
+            listOf("mint", "claim", "login", "login") + (if (mode.hasAgent) listOf("complete") else emptyList()), sent,
+            "$mode: asked once more by itself; no answer goes out without the owner's session; the assistant is still set up",
         )
         assertFalse(ANCHOR.key in lines(), "$mode: the base link can't be approved without it, and its line is gone")
         waitsForOpen("no answer")
@@ -385,7 +386,7 @@ class SetupCompletionCasesTest {
         landed("after Try again", steps(traces = true) - ANCHOR)
         assertEquals(
             listOf("login", "age:adult", "announce", "options", "grant") + (if (mode.hasAgent) listOf("capture") else emptyList()),
-            sent.drop(if (mode.hasAgent) 4 else 3), "$mode: the sign-in and the answers it held back; no second claim, no second setup of the assistant",
+            sent.drop(if (mode.hasAgent) 5 else 4), "$mode: the sign-in and the answers it held back; no second claim, no second setup of the assistant",
         )
         if (mode.hasAgent) opensByItself("after Try again", session = "tok-password") else waitsForOpen("the traces were passed over")
     }
@@ -401,7 +402,7 @@ class SetupCompletionCasesTest {
         says("no answer", JOIN, "done")
         says("no answer", OWNER_SESSION, "failed", "mobile.setup_apply_no_answer", again = true)
         listOf(VISIBILITY, PRIVACY).forEach { says("no session", it, "failed", "mobile.setup_step_reason_no_session") }
-        val before = listOf("join", "join-session") + (if (mode.hasAgent) listOf("complete") else emptyList())
+        val before = listOf("join", "join-session", "join-session") + (if (mode.hasAgent) listOf("complete") else emptyList())
         assertEquals(before, sent, "$mode: no answer goes out without the owner's session")
         waitsForOpen("no answer")
 
@@ -568,18 +569,18 @@ class SetupCompletionCasesTest {
             says("refused, after Try again", SCORING, "done")
             assertEquals(listOf("grant"), sent.drop(before), "$mode: Try again sends the grant alone")
         }
-        // No answer: the one read decides. Granted is done; anything else, and no answer to the read either, is not.
-        for ((case, read, done) in listOf<Triple<String, () -> CapacityAnswer, Boolean>>(
-            Triple("no answer, and it stands", { CapacityAnswer.Done("granted", null) }, true),
-            Triple("no answer, and it doesn't stand", { CapacityAnswer.Done("unspecified", null) }, false),
-            Triple("no answer, nor to the read", { CapacityAnswer.NoAnswer }, false),
-            Triple("no answer, and the read broke", { noAnswer() }, false),
+        // No answer: the one read decides. Granted is done; anything else didn't happen; no answer to the read either is not known.
+        for ((case, read, sentence) in listOf<Triple<String, () -> CapacityAnswer, String?>>(
+            Triple("no answer, and it stands", { CapacityAnswer.Done("granted", null) }, null),
+            Triple("no answer, and it doesn't stand", { CapacityAnswer.Done("unspecified", null) }, "mobile.setup_apply_did_not_happen"),
+            Triple("no answer, nor to the read", { CapacityAnswer.NoAnswer }, "mobile.setup_apply_no_answer"),
+            Triple("no answer, and the read broke", { noAnswer() }, "mobile.setup_apply_no_answer"),
         )) onBoth {
             node.grant = { CapacityAnswer.NoAnswer }
             node.readGrant = read
             newId()
             apply()
-            if (done) says(case, SCORING, "done") else says(case, SCORING, "failed", "mobile.setup_apply_no_answer")
+            if (sentence == null) says(case, SCORING, "done") else says(case, SCORING, "failed", sentence)
             landed(case, steps(traces = true) - SCORING)
             assertEquals(1 to 1, count("grant") to count("read-grant"), "$mode, $case: read once, and never sent again")
         }

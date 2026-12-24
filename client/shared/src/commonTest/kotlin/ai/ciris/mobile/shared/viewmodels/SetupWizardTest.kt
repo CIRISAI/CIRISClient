@@ -440,7 +440,7 @@ class SetupWizardTest {
             a.items,
         )
         assertEquals(
-            listOf("mint", "node-code", "claim", "age:adult", "announce", "edition", "grant", "edition", "capture", "complete", "anchor"),
+            listOf("mint", "node-code", "claim", "age:adult", "announce", "edition", "grant", "capture", "complete", "anchor"),
             r.node.calls,
         )
         assertEquals(1, r.options.writes.size, "the privacy options go once, after the claim")
@@ -611,7 +611,7 @@ class SetupWizardTest {
         // Another refusal, a bare 404, and no answer.
         for ((thrown, expected) in listOf(
             RecordingSetupNode.refusal(403, "self_identity.owner_gated") to ItemOutcome.Refused("self_identity.owner_gated", 403),
-            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.NotServed(status = 404),
+            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.Refused("http.404", 404),
             RuntimeException("socket closed") to ItemOutcome.Failed(),
         )) rig(hasAgent = false).let { r ->
             r.node.mint = { _, _, _ -> throw thrown }
@@ -758,8 +758,8 @@ class SetupWizardTest {
     @Test
     fun ageVisibilityAndPrivacyOutcomes() = runBlocking {
         for ((thrown, expected) in listOf(
-            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.NotServed(status = 404),
-            RecordingSetupNode.refusal(501, SetupViewModel.AGE_AWAITS_PERSIST) to ItemOutcome.NotServed(SetupViewModel.AGE_AWAITS_PERSIST, 501),
+            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.Refused("http.404", 404),
+            RecordingSetupNode.refusal(501, "self.age_awaits_persist") to ItemOutcome.Refused("self.age_awaits_persist", 501),
             RecordingSetupNode.refusal(400, "self.age_band_invalid") to ItemOutcome.Refused("self.age_band_invalid", 400),
             RuntimeException("reset") to ItemOutcome.Failed(),
         )) rig(hasAgent = false).let { r ->
@@ -830,7 +830,7 @@ class SetupWizardTest {
         }
         assertEquals(ItemOutcome.Failed(ANALYSIS_EDITION_UNKNOWN, retryable = true), applyWith { editionAnswer = { NodeEdition.UNKNOWN } }.first.outcome(ApplyItem.SCORING))
         assertEquals(ItemOutcome.Refused("consent.single_key_node", 409), applyWith { grant = { CapacityAnswer.Refused(409, "consent.single_key_node") } }.first.outcome(ApplyItem.SCORING))
-        assertEquals(ItemOutcome.NotServed(status = 404), applyWith { grant = { CapacityAnswer.NotServed } }.first.outcome(ApplyItem.SCORING))
+        assertEquals(ItemOutcome.Refused("http.404", 404), applyWith { grant = { CapacityAnswer.NotServed } }.first.outcome(ApplyItem.SCORING))
         applyWith { grant = { CapacityAnswer.NoAnswer } }.let { (a, calls) ->
             assertEquals(ItemOutcome.Done(), a.outcome(ApplyItem.SCORING), "the one re-read said granted")
             assertEquals(1, calls.count { it == "grant" }, "never re-sent")
@@ -839,16 +839,16 @@ class SetupWizardTest {
             ItemOutcome.Failed(ANALYSIS_NOT_GRANTED, retryable = false),
             applyWith { grant = { CapacityAnswer.NoAnswer }; readGrant = { CapacityAnswer.Done("unspecified", null) } }.first.outcome(ApplyItem.SCORING),
         )
-        assertEquals(ItemOutcome.NotServed(status = 404), applyWith { capture = { CaptureWrite.NotServed } }.first.outcome(ApplyItem.TRACES))
+        assertEquals(ItemOutcome.Refused("http.404", 404), applyWith { capture = { CaptureWrite.NotServed } }.first.outcome(ApplyItem.TRACES))
         assertEquals(ItemOutcome.Refused("config.denied", 403), applyWith { capture = { CaptureWrite.Refused(403, "config.denied") } }.first.outcome(ApplyItem.TRACES))
         assertEquals(ItemOutcome.Failed(retryable = false), applyWith { capture = { CaptureWrite.NoAnswer } }.first.outcome(ApplyItem.TRACES))
         // The capture goes before the agent's setup (CIRISClient#366).
         applyWith {}.second.let { assertTrue(it.indexOf("capture") < it.indexOf("complete")) }
-        // Edition 1: the one consent carries both answers.
+        // There is no edition 1 (retired 2026-12-05): what a Yes sends is the capture and the one grant, whatever is read there.
         applyWith { editionAnswer = { NodeEdition.EDITION_1 } }.let { (a, calls) ->
-            assertEquals(listOf("consent:true"), calls.filter { it.startsWith("consent") })
+            assertEquals(listOf("capture"), calls.filter { it in setOf("grant", "capture") || "consent" in it })
             assertEquals(ItemOutcome.Done(), a.outcome(ApplyItem.TRACES))
-            assertEquals(ItemOutcome.Done(), a.outcome(ApplyItem.SCORING))
+            assertEquals(ItemOutcome.Failed(ANALYSIS_EDITION_UNKNOWN, retryable = true), a.outcome(ApplyItem.SCORING))
         }
         // A build with no agent has no traces of its own to capture.
         assertEquals(ItemOutcome.Skipped(SetupApplyRunner.TRACES_NO_AGENT), applyWith(hasAgent = false) {}.first.outcome(ApplyItem.TRACES))

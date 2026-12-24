@@ -126,6 +126,13 @@ object SetupTags {
     const val FINISH_UNCLAIMED = "btn_setup_review_finish_unclaimed"
     const val OWNER_SIGN_IN = "btn_setup_review_owner_sign_in"
     const val APPLY_NOTE = "txt_setup_review_apply_note"
+    /** What making the CIRIS ID signs, before Apply (CSD-147 `review_mint_impact`). */
+    const val MINT_IMPACT = "txt_setup_review_mint_impact"
+    /** The template the base link is approved for, and its full digest one tap away. */
+    const val ANCHOR_TEMPLATE = "txt_setup_review_anchor_template"
+    const val ANCHOR_DIGEST = "txt_setup_review_anchor_digest"
+    const val ANCHOR_DIGEST_SHOW = "btn_setup_review_anchor_digest_show"
+    const val ANCHOR_DIGEST_COPY = "btn_setup_review_anchor_digest_copy"
 
     fun step(step: WizardStep): String = when (step) {
         WizardStep.YOU -> STEP_YOU

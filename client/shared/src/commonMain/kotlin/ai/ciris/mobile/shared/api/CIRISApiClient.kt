@@ -8520,10 +8520,8 @@ class CIRISApiClient internal constructor(
                 )
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("node login failed: ${response.status}: ${raw.take(200)}")
-            }
+            // Kept whole: a wrong password is the node's no, by its reason id, and not a missing answer (CIRISClient#724).
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, response.headers["Retry-After"])
             val obj = Json.parseToJsonElement(raw).jsonObject
             val tokenValue = obj["access_token"]?.jsonPrimitive?.content
             if (tokenValue.isNullOrBlank()) {
