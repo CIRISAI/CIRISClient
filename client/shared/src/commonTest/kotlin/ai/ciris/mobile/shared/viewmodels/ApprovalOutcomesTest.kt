@@ -180,13 +180,30 @@ class ApprovalOutcomesTest {
         assertEquals(3, vm.pendingApprovalCount.value)
     }
 
+    // csd-case: CSD-041 proposals=failed
     // csd-case: CSD-041 proposals.answer=refused
     @Test
-    fun proposalsThatAreRefusedAreAnsweredAndNoneIsDrawn() = runTest {
-        val api = Api().apply { tickets = { throw stopped } }
+    fun proposalsThatGaveNoneSayWhyAndTheBadgeKeepsWhatItKnew() = runTest {
+        val api = Api()
         val vm = page(api)
         vm.refresh(); advanceUntilIdle()
-        assertEquals(ApprovalsReads(listRead = true, proposalsRead = true, proposalsRefused = true), vm.reads.value)
+        for ((thrown, came) in listOf(
+            stopped to ApprovalsReads(listRead = true, proposalsRead = true, proposalsFailure = ReadFailure.Refused(RefusedText.STOPPED, stopped.message)),
+            noAnswer to ApprovalsReads(listRead = true, proposalsFailure = ReadFailure.Failed(noAnswer.message)),
+        )) {
+            api.tickets = { throw thrown }
+            vm.refresh(); advanceUntilIdle()
+            assertEquals(came, vm.reads.value, "a no is an answer, and silence is none")
+            assertEquals(2, vm.pendingApprovalCount.value, "the request for money still waits")
+        }
+
+        val out = CompletableDeferred<List<TicketData>>()
+        api.tickets = { out.await() }
+        vm.refresh(); runCurrent()
+        assertEquals(ApprovalsReads(listRead = true), vm.reads.value, "asked anew, nothing is said of the read before it")
+        out.complete(emptyList()); advanceUntilIdle()
+        assertEquals(ApprovalsReads(listRead = true, proposalsRead = true), vm.reads.value)
+        assertEquals(1, vm.pendingApprovalCount.value)
     }
 
     @Test

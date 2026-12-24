@@ -433,20 +433,20 @@ class WiseAuthorityViewModel(
 
     private fun askProposals(anew: Boolean): Job {
         proposalsJob?.takeIf { it.isActive }?.let { out -> if (anew) out.cancel() else return out }
-        if (anew) _reads.update { it.copy(proposalsRead = false, proposalsRefused = false) }
+        if (anew) _reads.update { it.copy(proposalsRead = false, proposalsFailure = null) }
         return viewModelScope.launch {
             try {
                 // No agent, no tickets: nothing is asked.
                 proposals = if (agentPresent == false) emptyList()
                 else api.fetchProposals().mapNotNull { it.toPendingApprovalOrNull() }
                 fold()
-                _reads.update { it.copy(proposalsRead = true, proposalsRefused = false) }
+                _reads.update { it.copy(proposalsRead = true, proposalsFailure = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logUnread("proposals", e)
-                val refused = ReadFailure.of(e) is ReadFailure.Refused
-                _reads.update { it.copy(proposalsRead = refused, proposalsRefused = refused) }
+                val failure = ReadFailure.of(e)
+                _reads.update { it.copy(proposalsRead = failure is ReadFailure.Refused, proposalsFailure = failure) }
             }
         }.also { proposalsJob = it }
     }
@@ -938,10 +938,10 @@ data class ApprovalsReads(
     val listRead: Boolean = false,
     /** Why the last read of it gave none; null once it answers, and while it is asked anew. */
     val listFailure: ReadFailure? = null,
-    /** The proposals answered, or are not asked for: there is no AI assistant here. */
+    /** The proposals answered, with a list or a no, or are not asked for: there is no AI assistant here. */
     val proposalsRead: Boolean = false,
-    /** Their answer was no, so none of them can be drawn. */
-    val proposalsRefused: Boolean = false,
+    /** Why the last read of them gave none, so none is drawn; null once they are listed, and while they are asked anew. */
+    val proposalsFailure: ReadFailure? = null,
 )
 
 /** What a decision on a proposal came to, when it did not land. One that landed says nothing: the list shows it. */
@@ -990,11 +990,17 @@ sealed interface IdentityResolveOutcome {
     ) : IdentityResolveOutcome {
         /**
          * The bundle's sentence for it, or null where only the AI assistant's own words say why: a 403 without an id is
-         * about this account's role or field, not about who owns this device.
+         * about this account's role or field, and one with an id the bundle has no words for can be the owner's own
+         * (`deferral.refused`), so neither is told as "not as this device's owner".
          */
         val textKey: String? get() {
             val key = refusedBecause(refusal, heldKind, carriedSession) ?: brokeBecause(refusal)
-            return key.takeUnless { it == RefusedText.NOT_THE_OWNER && refusal.reasonId == null }
+            return key.takeUnless { it == RefusedText.NOT_THE_OWNER && refusal.reasonId !in NOT_THE_OWNER_IDS }
+        }
+
+        private companion object {
+            /** The ids of a 403 that do say it: the session is a delegate's, or not the owner's. */
+            val NOT_THE_OWNER_IDS = setOf(RefusedText.NOT_THE_OWNER, "deferral.delegated", "deferral.resolver_has_no_key")
         }
     }
     /** No answer: it may have been recorded. */

@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.approvals.baseLinkDeferral
 import ai.ciris.mobile.shared.approvals.identityChangeOf
 import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.ApprovalsReads
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
@@ -53,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -202,7 +204,7 @@ fun WiseAuthorityScreen(
             item {
                 PendingApprovalsCard(
                     approvals = approvals.filter {
-                        reads.listRead && reads.proposalsRead && (it.kind == ApprovalKind.DEFERRAL || !reads.proposalsRefused)
+                        reads.listRead && reads.proposalsRead && (it.kind == ApprovalKind.DEFERRAL || reads.proposalsFailure == null)
                     },
                     onApprovalClick = { approval ->
                         when (approval.kind) {
@@ -219,6 +221,12 @@ fun WiseAuthorityScreen(
                         }
                     },
                 )
+            }
+
+            // Why no proposal is listed, where the requests among them would stand: without it a request for money
+            // that waits is gone without a word, and the badge still counts it.
+            reads.proposalsFailure?.let { failure ->
+                item { ProposalsFailure(failure.servedEverywhere()) }
             }
 
             // The agent's identity is not anchored to its template (or does not
@@ -244,9 +252,10 @@ fun WiseAuthorityScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = localizedString("wa_pending"),
+                        text = localizedString("mobile.wa_pending"),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
                     )
                     if (isLoading) {
                         CircularProgressIndicator(
@@ -270,8 +279,9 @@ fun WiseAuthorityScreen(
                 }
             } else if (deferrals.isEmpty()) {
                 item {
+                    val none = localizedString("mobile.wa_no_pending")
                     Card(
-                        modifier = Modifier.fillMaxWidth().testable("wa_deferrals_empty"),
+                        modifier = Modifier.fillMaxWidth().testable("wa_deferrals_empty", none),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
@@ -283,7 +293,7 @@ fun WiseAuthorityScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = localizedString("wa_no_pending"),
+                                text = none,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -395,6 +405,34 @@ private fun deferralListState(isLoading: Boolean, reads: ApprovalsReads, deferra
     else -> "populated"
 }
 
+/**
+ * The AI assistant's proposals gave no list (CSD-041): what could not be read, and why. Not the shared block: a device
+ * without their route has none (`CIRISApprovalsApi.fetchProposals`), so "not on this device" is never said of them.
+ */
+@Composable
+private fun ProposalsFailure(failure: ReadFailure) {
+    val why = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
+    Column(
+        modifier = Modifier.fillMaxWidth().testable("state_wise_authority_proposals", failure.stateWord()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = localizedString("mobile.wa_proposals"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        StateBlock(
+            failure.listState(
+                notOnThisNode = "",
+                failedTitle = localizedString("mobile.state_read_failed"),
+                failedBody = localizedString("mobile.state_read_failed_body"),
+                said = why?.let { localizedString(it) }.orEmpty()
+            ),
+            tag = if (failure is ReadFailure.Refused) "state_wise_authority_proposals__refused" else "state_wise_authority_proposals__error"
+        )
+    }
+}
+
 /** What a decision on a proposal came to, when it did not land: said on the page, because its dialog is gone (#688). */
 @Composable
 private fun ProposalDecisionNotice(decision: ProposalDecision) {
@@ -438,7 +476,8 @@ private fun WAStatusCard(
                     text = localizedString("wa_service_status"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f)
                 )
                 val health = if (waStatus.serviceHealthy) localizedString("telemetry_online") else localizedString("status_offline")
                 Row(
@@ -468,15 +507,16 @@ private fun WAStatusCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Stats Grid. No "last 24 hours": the agent sends its pending count under that name (CIRISAgent#1206).
+            // Each number has half the width: on a phone the first one's words left the second none.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatItem(
                     label = localizedString("mobile.wa_active"),
                     value = waStatus.activeWAs.toString(),
                     color = SemanticColors.Default.info,
-                    modifier = Modifier.testable("stat_wise_authority_active_was", waStatus.activeWAs.toString())
+                    modifier = Modifier.weight(1f).testable("stat_wise_authority_active_was", waStatus.activeWAs.toString())
                 )
                 StatItem(
                     label = localizedString("status_pending"),
@@ -485,7 +525,7 @@ private fun WAStatusCard(
                         SemanticColors.Default.warning
                     else
                         SemanticColors.Default.success,
-                    modifier = Modifier.testable("stat_wise_authority_pending", waStatus.pendingDeferrals.toString())
+                    modifier = Modifier.weight(1f).testable("stat_wise_authority_pending", waStatus.pendingDeferrals.toString())
                 )
             }
 
@@ -559,7 +599,8 @@ private fun StatItem(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -633,15 +674,17 @@ private fun DeferralCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Metadata row
-            Row(
+            // Metadata row. It wraps: with large text the two don't fit side by side.
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = from,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
                 Text(
                     text = at,

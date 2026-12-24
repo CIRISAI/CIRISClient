@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.api.WAStatusData
 import ai.ciris.mobile.shared.approvals.ApprovalKind
 import ai.ciris.mobile.shared.approvals.PendingApproval
 import ai.ciris.mobile.shared.approvals.RequestedBudget
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
@@ -14,6 +15,7 @@ import ai.ciris.mobile.shared.viewmodels.ApprovalsReads
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import ai.ciris.mobile.shared.viewmodels.ProposalDecision
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,10 +30,15 @@ import kotlin.test.assertTrue
 class ApprovalsDrawnTest {
 
     private val zone = java.util.TimeZone.getDefault()
+    private val savedWords = LocalizationHelper.getManager()
 
-    @BeforeTest fun arm() { FirstRunKit.arm(); java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo")) }
+    @BeforeTest fun arm() {
+        FirstRunKit.arm(); java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo")); LocalizationHelper.setManager(FirstRunKit.english)
+    }
 
-    @AfterTest fun disarm() { java.util.TimeZone.setDefault(zone); FirstRunKit.disarm() }
+    @AfterTest fun disarm() {
+        LocalizationHelper.setManager(savedWords); FirstRunKit.english.setTemporaryLanguage("en"); java.util.TimeZone.setDefault(zone); FirstRunKit.disarm()
+    }
 
     private val sent = mutableListOf<String>()
 
@@ -59,8 +66,10 @@ class ApprovalsDrawnTest {
         status: WAStatusData? = null,
         outcome: IdentityResolveOutcome? = null,
         decision: ProposalDecision? = null,
+        width: Int = 500,
+        fontScale: Float = 1f,
         act: FirstRunKit.Scene.() -> Unit = {},
-    ): Map<String, String?> = FirstRunKit.Scene(500, 1400, 1f) {
+    ): Map<String, String?> = FirstRunKit.Scene(width, 1400, 1f, fontScale) {
         FirstRunKit.Themed {
             WiseAuthorityScreen(
                 waStatus = status, deferrals = deferrals, isLoading = isLoading, isResolving = false,
@@ -78,8 +87,6 @@ class ApprovalsDrawnTest {
     }
 
     // csd-case: CSD-041 deferrals.answer=listed
-    // csd-case: CSD-041 deferrals.answer=declined
-    // csd-case: CSD-041 deferrals.answer=limited
     @Test
     fun theListSaysWhatItsReadCameToAndDrawsRowsOfAnAnswerOnly() {
         val none = ApprovalsReads(proposalsRead = true)
@@ -111,6 +118,32 @@ class ApprovalsDrawnTest {
         assertFalse("card_pending_approvals" in halfRead, "how many wait is known when both lists have answered")
     }
 
+    /** "No Pending Requests" stood under a request for money that waited. */
+    @Test
+    fun noDeferralIsNotNoRequest() {
+        val drawn = draw(deferrals = emptyList(), approvals = listOf(money))
+        assertTrue("row_wise_authority_approval.t1" in drawn)
+        assertEquals("No pending deferrals", drawn["wa_deferrals_empty"])
+        assertFalse("state_wise_authority_proposals" in drawn, "their read gave a list")
+    }
+
+    // csd-case: CSD-041 proposals=failed
+    // csd-case: CSD-041 proposals.answer=refused
+    @Test
+    fun aRequestThatIsNotDrawnBecauseTheProposalsGaveNoListIsNotMissingWithoutAWord() {
+        val en = FirstRunKit.english
+        for ((word, reads, says) in listOf(
+            Triple("error", ApprovalsReads(listRead = true, proposalsFailure = ReadFailure.Failed("Connection refused")), "mobile.state_read_failed"),
+            Triple("refused", ApprovalsReads(listRead = true, proposalsRead = true, proposalsFailure = ReadFailure.Refused(RefusedText.STOPPED)), RefusedText.STOPPED),
+        )) for (waiting in listOf(emptyList(), listOf(asked))) {
+            val drawn = draw(reads, waiting, if (waiting.isEmpty()) listOf(money) else listOf(askedToo, money))
+            assertEquals(word, drawn["state_wise_authority_proposals"])
+            assertTrue(drawn["state_wise_authority_proposals__$word"].orEmpty().startsWith(en.getString(says)), "$drawn")
+            assertFalse("row_wise_authority_approval.t1" in drawn, word)
+            assertEquals(if (waiting.isEmpty()) "empty" else "populated", drawn["state_wise_authority_deferrals"], "the list speaks for itself")
+        }
+    }
+
     // csd-case: CSD-041 status.answer=loaded
     @Test
     fun theStatusCardCountsWhatTheAssistantSaidAndNothingItMadeUp() {
@@ -118,6 +151,24 @@ class ApprovalsDrawnTest {
         assertEquals("2", drawn["stat_wise_authority_active_was"])
         assertEquals("1", drawn["stat_wise_authority_pending"])
         assertFalse(drawn.keys.any { "24h" in it })
+    }
+
+    /** The first of two took all the width it wanted. The second stood in what was left: touching it, letter by letter, or not at all. */
+    @Test
+    fun onAPhoneTheSecondOfTwoSideBySideKeepsItsRoom() {
+        runBlocking { FirstRunKit.english.preloadLanguages(listOf("de", "es", "ta", "te")) }
+        for ((language, scale) in listOf("de" to 1.6f, "es" to 1.6f, "ta" to 1f, "te" to 1f)) {
+            FirstRunKit.english.setTemporaryLanguage(language)
+            draw(status = WAStatusData(true, 2, 1, 9, 0.0, null), isLoading = true, width = 360, fontScale = scale) {
+                fun box(tag: String) = FirstRunKit.registered.getValue(tag)
+                val first = box("stat_wise_authority_active_was")
+                val second = box("stat_wise_authority_pending")
+                assertEquals(first.w, second.w, language)
+                assertTrue(first.x + first.w < second.x, "$language: $first touches $second")
+                assertTrue(box("chip_wise_authority_health").let { it.w > it.h }, "$language: ${box("chip_wise_authority_health")}")
+                assertEquals(20, box("wa_loading").w, "$language: the spinner beside the heading")
+            }
+        }
     }
 
     @Test
@@ -132,6 +183,8 @@ class ApprovalsDrawnTest {
             refused(null, null, 423, "stopped_by_owner") to en.getString(RefusedText.STOPPED),
             refused(null, "It may have already been resolved.", 400) to "It may have already been resolved.",
             refused(null, null, 400) to en.getString("mobile.wa_update_failed"),
+            refused("deferral.no_identity", "The resolution was not recorded", 403) to en.getString("deferral.no_identity"),
+            refused("deferral.refused", "The resolution was not recorded", 403) to "The resolution was not recorded",
         )) assertEquals(says, draw(outcome = outcome)["note_identity_outcome"])
 
         for ((decision, tag, says) in listOf(
