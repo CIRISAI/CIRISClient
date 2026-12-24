@@ -794,8 +794,14 @@ against CIRISAgent v3.0.13 and CIRISServer v0.7.5 for §2.1 and §3. Tests:
 3. *Should a quarantined row offer a way to clear it?* The DELETE clears one, and
    the screen draws Cancel only on PENDING and ACTIVE rows. **The owner decides.**
 4. *Should this device remind a person of a task it created, and offer the
-   choice?* Create plans nothing here today (§3, "On this device"). **The owner
-   decides.**
+   choice?* It did, without saying so (§3, "On this device"). Create plans
+   nothing now, because the notice said that the task ran, and for a task that
+   repeats it came at a guessed time. The owner was not asked before that
+   change. Without the notice a person hears nothing when a task they created
+   falls due, since the agent does not run it either (question 2). A reminder
+   that says no more than this device knows is one for a task that is due once,
+   at the time that was sent, in words that do not say the task runs, and named
+   in the form before Create is pressed. **The owner decides.**
 5. *Should Create and Cancel be absent for a sign-in below ADMIN, and how does
    the client learn the role?* Both are drawn to every sign-in and a 403 is the
    answer. **The owner decides** the drawing; **CIRISAgent** says where the role

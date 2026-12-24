@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,11 +14,21 @@ import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/** A page that stays up while a test reads it, types into it and presses it, by the tags a driver has; in English unless [words] are others. */
-internal class DrawnPage(words: LocalizationManager = FirstRunKit.english, content: @Composable () -> Unit) : AutoCloseable {
+/**
+ * A page that stays up while a test reads it, types into it and presses it, by the tags a driver has; in English unless [words]
+ * are others. High enough to draw every row, unless the test is about a phone: [width] and [height] are in dp.
+ */
+internal class DrawnPage(
+    words: LocalizationManager = FirstRunKit.english,
+    width: Int = 900,
+    height: Int = 2400,
+    fontScale: Float = 1f,
+    content: @Composable () -> Unit,
+) : AutoCloseable {
     /** What is drawn now: each tag with the text it carries. */
     val drawn = mutableMapOf<String, String?>()
     private val places = mutableMapOf<String, FirstRunKit.Box>()
@@ -35,7 +46,7 @@ internal class DrawnPage(words: LocalizationManager = FirstRunKit.english, conte
             onClear = { drawn.clear() },
             isEnabled = { true },
         )
-        scene = ImageComposeScene(width = 900, height = 2400, density = Density(1f)) {
+        scene = ImageComposeScene(width = width, height = height, density = Density(1f, fontScale)) {
             FirstRunKit.Themed { CompositionLocalProvider(LocalLocalization provides words, content = content) }
         }
         frames()
@@ -50,6 +61,9 @@ internal class DrawnPage(words: LocalizationManager = FirstRunKit.english, conte
     fun has(tag: String): Boolean = tag in drawn
 
     fun text(tag: String): String = drawn[tag] ?: fail("$tag is not drawn, or says nothing: ${drawn.keys.sorted()}")
+
+    /** The part of [tag] that is in sight: of a line that is scrolled away, nothing. */
+    fun place(tag: String): FirstRunKit.Box = if (has(tag)) places.getValue(tag) else fail("$tag is not drawn: ${drawn.keys.sorted()}")
 
     /** Whether [tag] is drawn within [outer]: a line behind an open form carries the same tag as one in it. */
     fun isInside(tag: String, outer: String): Boolean {
@@ -68,6 +82,12 @@ internal class DrawnPage(words: LocalizationManager = FirstRunKit.english, conte
     fun type(tag: String, text: String) {
         assertTrue(TestAutomation.hasInputSink(tag), "$tag cannot be typed into; drawn: ${drawn.keys.sorted()}")
         TestAutomation.requestTextInput(tag, text, clearFirst = true)
+        frames()
+    }
+
+    /** Scrolls the area called [name] down by [dp], or up where that is negative, the way a driver does. */
+    fun scroll(name: String, dp: Int) {
+        TestAutomationState.requestScroll(testTag = "", direction = if (dp < 0) "up" else "down", amount = abs(dp), container = name)
         frames()
     }
 
