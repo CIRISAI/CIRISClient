@@ -1910,7 +1910,7 @@ mobile.call_incoming_notification_text	client	client	literal	-	-	-	-
 mobile.call_incoming_video	client	client	literal	-	-	-	-
 mobile.call_incoming_voice	client	client	literal	-	-	-	-
 mobile.call_joining	client	client	literal	-	-	-	-
-mobile.call_layout_everyone	client	client	literal	-	165	differs:28	-
+mobile.call_layout_everyone	client	client	literal	-	165	differs:4	-
 mobile.call_layout_focus	client	client	literal	-	-	-	-
 mobile.call_leave	client	client	literal	-	92	differs:13	-
 mobile.call_left_unconfirmed	client	client	literal	-	-	-	-
@@ -1973,9 +1973,9 @@ mobile.call_path_restored	client	client	literal	-	-	-	-
 mobile.call_path_restored_lan	client	client	literal	-	-	-	-
 mobile.call_path_restored_relay	client	client	literal	-	-	-	-
 mobile.call_path_try_again	client	client	literal	-	150	differs:13	-
-mobile.call_path_unnamed	client	client	dynamic	-	166	differs:11	-
+mobile.call_path_unnamed	client	client	dynamic	-	166	differs:13	-
 mobile.call_people_find	client	client	literal	-	-	-	-
-mobile.call_pinned	client	client	literal	-	167	differs:28	-
+mobile.call_pinned	client	client	literal	-	167	differs:4	-
 mobile.call_reach_heard_days	client	client	literal	-	-	-	-
 mobile.call_reach_heard_hours	client	client	literal	-	-	-	-
 mobile.call_reach_heard_just_now	client	client	literal	-	-	-	-
@@ -2019,7 +2019,7 @@ mobile.call_share_stop_unconfirmed	client	client	literal	-	-	-	-
 mobile.call_share_unavailable_here	client	client	literal	-	-	-	-
 mobile.call_sharing_screen	client	client	literal	-	-	-	-
 mobile.call_sharing_window	client	client	literal	-	-	-	-
-mobile.call_someone	client	client	literal	-	166	differs:11	-
+mobile.call_someone	client	client	literal	-	166	differs:13	-
 mobile.call_someones_screen	client	client	literal	-	-	-	-
 mobile.call_talking_muted	client	client	literal	-	-	-	-
 mobile.call_tile_audio	client	client	literal	-	-	-	-
@@ -2394,7 +2394,7 @@ mobile.community_protocol_majority_node_body	client	client	dynamic	-	-	-	-
 mobile.community_protocol_other_body	client	client	dynamic	-	-	-	-
 mobile.community_protocol_quorum	client	client	dynamic	-	-	-	-
 mobile.community_protocol_quorum_body	client	client	dynamic	-	-	-	-
-mobile.community_protocol_unanimous	client	client	dynamic	-	165	differs:28	-
+mobile.community_protocol_unanimous	client	client	dynamic	-	165	differs:4	-
 mobile.community_protocol_unanimous_body	client	client	dynamic	-	-	-	-
 mobile.community_read_failed	client	client	dynamic	-	-	-	-
 mobile.community_read_failed_body	client	client	literal	-	-	-	-
@@ -3883,7 +3883,7 @@ mobile.manage_nodes_no_session	client	client	literal	-	-	-	-
 mobile.manage_nodes_node_code	client	client	literal	-	-	-	-
 mobile.manage_nodes_node_url	client	client	literal	-	-	-	-
 mobile.manage_nodes_owned_not_on_this_node	client	client	literal	-	-	-	-
-mobile.manage_nodes_pinned	client	client	literal	-	167	differs:28	-
+mobile.manage_nodes_pinned	client	client	literal	-	167	differs:4	-
 mobile.manage_nodes_pinned_ok	client	client	literal	-	-	-	-
 mobile.manage_nodes_remove	client	client	literal	-	95	differs:13	-
 mobile.manage_nodes_rename	client	client	literal	-	286	differs:7	-
@@ -5627,7 +5627,7 @@ names.store_unavailable	server	server	-	-	-	-	-
 nav.back	client	client	literal	-	45	differs:7	-
 nav.circle.agent	client	client	literal	-	-	-	-
 nav.circle.family	client	client	literal	-	52	same	-
-nav.circle.global_commons	client	client	literal	-	165	differs:28	-
+nav.circle.global_commons	client	client	literal	-	165	differs:4	-
 nav.circle.global_communities	client	client	literal	-	53	same	-
 nav.circle.local_community	client	client	literal	-	54	same	-
 nav.destination.me	client	client	literal	-	-	-	-
