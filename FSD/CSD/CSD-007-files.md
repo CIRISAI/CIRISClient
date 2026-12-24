@@ -325,11 +325,11 @@ dim chip that says why when tapped (`receipt_act_unavailable`); it never acts.
 **One room's files.** The same card, in room mode, is the files panel of a chat
 room: it lists exactly that room (`cohort=community&room_id`) and adds into it.
 
-**A held file (server 0.7.7: pending, CIRISServer).** The row stays and says why it is held, in CSD-065
-§2.4's words (`files_withheld_{id}`), with no name, type, size or preview, and nothing about where its
-bytes are. It is opened by the viewer's own choice where `moderation.may_reveal` is not false, and not at
-all otherwise. A file held since the list was read says the same in place of opening: its read answers
-200 with `data_base64: null`. On edition 2 the receipt draws no flag, clear, appeal or ruling.
+**A held file (since server 0.7.7).** The row stays and says why it is held, in CSD-065 §2.4's words
+(`files_withheld_{id}`), with no name, type, size or preview, and nothing about where its bytes are. It
+is opened by the viewer's own choice where `moderation.may_reveal` is not false, and not at all
+otherwise. A file held since the list was read says the same in place of opening: its read answers 200
+with `data_base64: null`. On edition 2 the receipt draws no flag, clear, appeal or ruling.
 
 **In a room (server 0.5.243).** A row a moderator of the room flagged carries
 `moderation`. While `withheld` it shows "Withheld by a moderator" (`files_withheld_{id}`);
@@ -638,7 +638,7 @@ instances:
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
-  # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and 0.7.7 (pending, CIRISServer).
+  # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and on 0.6 since 0.7.7.
   - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld", was: "files_withheld_$attestationId"}
   - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_bytes.$attestationId"}
   # "This file may not open on other devices yet.", only where the node said both things.

@@ -504,7 +504,7 @@ release route, not these. `mobile.roster_not_on_v62` and `mobile.roster_already_
 |---|---|---|
 | `POST …/assent` | `objection:{state}` attest: roles `registered`, policy `selfAct`, widens by scope, confirm if it widens (true at federation, entered on the person's own screen) | one `scores` row, score +1, `cohort_scope: federation`, about the fedID, `objects_to_attestation_id` the proposal id, signed by this device's pen as the fedID (`:1498-1507`, `src/gone/retired.rs:281-298`). Dimension `objection:assent:v1` (persist v62.0.4 `self_roster.rs:205`) |
 | `POST …/object` | the same cell | the same row, score -1, dimension `objection:raised:v1` |
-| `POST /v1/self/occurrence/revoke` (CSD-037) | `identity:occurrence` withdraw: roles author or subject, policy `selfAct`, confirm false; and `identity:occurrence_revocation` attest at stage `user_self`: policy `two_path self_roster_evict`, confirm true | a signed `withdraws` of the device's `identity:occurrence` row, which the roster's door holds for the two-path decision (`withdraw_occurrence`, `:289-330`) |
+| `POST /v1/self/occurrence/revoke` (CSD-037) | `identity:occurrence` withdraw: roles author or subject, policy `selfAct`, confirm false; and `identity:occurrence_revocation` attest at stage `user_self`: policy `two_path self_roster_evict`, confirm true, no way back; an eviction is this row (CC 3.3.6, 3.3.6.4) | a signed `withdraws` of the device's `identity:occurrence` row, which the roster's door holds for the two-path decision (`withdraw_occurrence`, `:289-330`) |
 
 The family is `objection:{state}`: `STATE_TABLE.tsv:160-162` is the roster vote itself
 (`assent`, a +1 on an open proposal; `raised`, a -1; voter "any voter of the standing

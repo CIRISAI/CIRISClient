@@ -345,7 +345,11 @@ reads:
   # no light counted this launch (section 2.1). `refused` is the AI assistant ending its own start with a stable code on its
   # console, `[FATAL_CODE] <code> key=value` (CIRISAgent 3.0.13 `ciris_engine/logic/utils/directory_setup.py:207-217`, the one
   # code it prints), followed by the `[FATAL_EXIT]` that ends the wait. Only Android's shell prints that line
-  # (`apps/android/src/main/python/mobile_main.py:1336-1337`); elsewhere the same failure ends as `failed`, by the runtime's time.
+  # (`apps/android/src/main/python/mobile_main.py:1336-1337`). On a computer this read is over when the node answers GET
+  # /v1/identity (`PythonRuntime.desktop.kt:737-748`), so an assistant that fails never ends it: its silence is `gate`'s. On an
+  # iPhone Swift draws its own error before this screen exists (`ContentView.swift:281-316`, `initError`); once the node has
+  # answered, an assistant that reaches neither WORK nor SETUP in 60 reads ends this read as `failed`
+  # (`PythonRuntime.ios.kt:51-81`).
   # `prep`, `verify`, `services`: the runtime reported that count this launch. Over a backend that was already serving none was
   # (`skipsStartupLights`, `StartupViewModel.kt:1081-1086`), which is the `where:`.
   runtime:
@@ -644,7 +648,7 @@ the app says who has the home open and starts nothing. It is never ended.
 
 Tests: `FirstStartTest`, `BackendSupervisorTest`, `StartupFirstAnswerTest`,
 `OneNodePerHomeTest`, `HomeHolderTest`. Not yet observed on a node that changes
-its store: pending (CIRISServer 0.7.7).
+its store (CIRISServer 0.7.7).
 
 ## 3. Contracts (who)
 
@@ -805,7 +809,7 @@ drives it, because the runner has no step that destroys the Activity and keeps
 the process. The probe that step needs is "after foreground, `/screen` is what
 it was before background, and never Startup for longer than the session
 check": a process identity alone passed in the reported case while the person
-saw a restart. **Ask (CIRISHarness)**: that step, on Android.
+saw a restart. **Ask (CIRISHarness#96)**: that step, on Android.
 
 **Open, and this card's owner decides (the client lead, CIRISClient).**
 

@@ -244,7 +244,7 @@ writes:
   # pair (or the password) onto the owner's account. Its answer has two kinds: linked, or not served (the line goes).
   link:     {via: {verb: POST, path: /v1/auth/oauth/link}, sends: [], row: null, confirm: false, in_flight: true, observed_by: link_seen,
              answers: [linked, not_served]}
-  # POST /v1/self/age, at `self`, for an adult on the new-ID path. 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 (gap `age-not-served`).
+  # POST /v1/self/age, at `self`, for an adult on the new-ID path. Every released 0.6 node takes it (`src/self_age.rs`, since 0.6.0); the code still has an outcome for one that doesn't (gap `age-not-served`).
   record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
   # POST /v1/federation/announce: the owner signs a NEW owner binding (`delegates_to`) at `federation` and the `self` one stays
   # (src/claim_remote.rs:1821 -> src/auth/ownership.rs:1584-1598, :1706-1725): an authorize, deliberately not a supersede.
@@ -491,7 +491,7 @@ acts:
   open_until: 'txt_setup_review_mint_impact'
 - id: age-not-served
   card: 'POST /v1/self/age is served on a 0.6 node; a 501 `self.age_awaits_persist` is a refusal by id and a bare 404 is a defect, so the model has no not-served outcome for the age (`age_result`)'
-  code: 'ItemOutcome.NotServed for a bare 404 or 501 self.age_awaits_persist, drawn as skipped ("not on this node yet")'
+  code: 'ItemOutcome.NotServed for a bare 404 or 501 self.age_awaits_persist, drawn as skipped ("not on this node yet"). Every released 0.6 node has the route and answers neither'
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'AGE_AWAITS_PERSIST -> ItemOutcome\.NotServed'
@@ -525,7 +525,6 @@ acts:
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_until: 'readBackAge'
-  blocked_on: 'CIRISPersist#1307'
 - id: link-no-reread
   card: 'a link that got no answer is read back before the line says it did not land'
   code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
@@ -762,7 +761,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
 | the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
 | the sign-in reaches the owner | `POST /v1/auth/oauth/link` `{provider, hold \| id_token}`; `POST /v1/auth/owner/password` `{password, username?}`; gated on `GET /v1/auth/signin-state` `owner_signin` | CIRISServer#992 | 0.6: pending (CIRISServer#992, the next release, not 0.6.10); loopback only |
-| the age answer | `POST /v1/self/age` | CIRISServer | 0.6: 501 `self.age_awaits_persist` until CIRISPersist#1307 |
+| the age answer | `POST /v1/self/age` | CIRISServer | live since 0.6.0 (`src/self_age.rs`; 0.7.7 `:177`), with the owner's session. `GET /v1/self/age` reads the band back (since 0.6.10 `adult` for an adult, before that `unknown`); the app has that call (`CIRISApiClient.kt:4886`) and Apply doesn't make it (gap `age-no-reread`) |
 | visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}` |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
 | the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |

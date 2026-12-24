@@ -471,7 +471,7 @@ these rows was observed on a node for the CSD/5 pass.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| is it answering, and what is it | `GET /v1/system/health`, unauthenticated: 200 whatever the node's state, `status` `ok` or `degraded`, `degraded_mode`, `warnings`, and `cognitive_state` when an assistant is folded in and answers | CIRISServer (`src/health.rs`: `folded_health`, `fold_brain_degradation`, `for_caller`) / CIRISAgent (`routes/system/health.py`, folded in) | **called** — `CIRISApiClient.getSystemStatus` from `ServerConnectionViewModel.checkConnectionStatus`: every five seconds from the app's start until the screen is first left, then while it is up, and once after each press. It sends the session's bearer token, to the node that issued it only (`health-sends-session`). A pair whose assistant is well answers `degraded` today (below) |
+| is it answering, and what is it | `GET /v1/system/health`, unauthenticated: 200 whatever the node's state, `status` `ok` or `degraded`, `degraded_mode`, `warnings`, and `cognitive_state` when an assistant is folded in and answers | CIRISServer (`src/health.rs`: `folded_health`, `fold_brain_degradation`, `for_caller`) / CIRISAgent (`routes/system/health.py`, folded in) | **called** — `CIRISApiClient.getSystemStatus` from `ServerConnectionViewModel.checkConnectionStatus`: every five seconds from the app's start until the screen is first left, then while it is up, and once after each press. It sends the session's bearer token, to the node that issued it only (`health-sends-session`). Up to 0.7.5 a pair whose assistant is well answers `degraded` (below) |
 | node-only liveness | `GET :4243/health` | CIRISServer (`src/health.rs`, `plain_health`) | not called by this screen; the endpoint probe asks it (`platform/BackendEndpoint.kt`, `NODE_ONLY_ENDPOINT`) |
 | is a node's read API up | `GET /v1/identity` — unauthenticated | CIRISServer `src/compose.rs:2582`; CIRISAgent `routes/node_identity.py:52` proxies the folded node's, so the client has one address | not called by this screen; **live** elsewhere — `CIRISApiClient.isLocalNodeUp` (from `NodeSwitcherViewModel`), and the desktop runtime's probes (`PythonRuntime.desktop.kt`, which asks `/v1/identity`, then `/v1/system/health`) |
 | attach this install to a Portal-registered record | `POST /v1/setup/connect-node` · `GET /v1/setup/connect-node/status` · `POST /v1/setup/reset-device-auth` | CIRISServer `src/auth/device_auth.rs:371-377` | **not this card's, and no screen calls them today.** Their client methods, `CIRISApiClient.connectToNode`, `pollNodeAuthStatus` and `resetDeviceAuthOnServer`, have no caller; the setup card that named them (CSD-082) was folded into CSD-083 on 2026-12-10. What they return — the template, adapters and stewardship tier an organisation approved — configures the agent at completion; they do not change which node this client talks to |
@@ -485,15 +485,16 @@ assistant's port (`:8080`) is taken as that assistant's node on the same host, `
 routes. The `:8080` examples above are what a person may type, not where the app connects. The
 screen still draws the typed form (`drawn-address-is-typed`).
 
-**A pair with a well assistant answers `degraded` (CIRISServer; read in source, not run).**
-`fold_brain_degradation` marks the pair degraded whenever the assistant's `status` is present and
-is not `ok` (`brain_status_bad`). CIRISAgent 3.0.13 says `healthy` for a well assistant
-(`determine_overall_status` in `routes/system/helpers.py`: `initializing`, `critical`, `healthy`
-or `degraded`, never `ok`), and the fold's tests feed an assistant that says `ok`
-(`tests/folded_health.rs`). So every node with a well assistant folded in should answer
-`status: degraded` and `degraded_mode: true`, and the node's word this card draws would say
-degraded for a well pair. This is an ask of CIRISServer (or of CIRISAgent, whose word it is); the
-card draws the word as it comes and does not read it again for the node.
+**A pair with a well assistant answered `degraded` up to 0.7.5 (CIRISServer#1057; read in source,
+not run).** From 0.7.6 `ok` and `healthy` both count as well (`src/health.rs:584-589` at 0.7.8).
+Before, `fold_brain_degradation` marked the pair degraded whenever the assistant's `status` was
+present and was not `ok` (`brain_status_bad`). CIRISAgent 3.0.13 says `healthy` for a well
+assistant (`determine_overall_status` in `routes/system/helpers.py`: `initializing`, `critical`,
+`healthy` or `degraded`, never `ok`), and the fold's tests at 0.7.5 feed an assistant that says
+`ok` (`tests/folded_health.rs`). So a node up to 0.7.5 with a well assistant folded in should
+answer `status: degraded` and `degraded_mode: true`, and the node's word this card draws says
+degraded for a well pair. The card draws the word as it comes and does not read it again for the
+node.
 
 **The card-vs-CC delta.** The Locked Spec has no "server connection" concept:
 which node is answering is a property of the attachment, and

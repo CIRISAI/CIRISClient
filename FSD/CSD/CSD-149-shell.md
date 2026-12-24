@@ -859,7 +859,6 @@ each list reads (the cards in §2.7).
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'ai\.ciris\.mobile\.shared\.ui\.screens\.files\.FilesCohortSwitch\('
-  blocked_on: 'CIRISClient#547'
 - id: shell-moderation-everyone
   card: 'Moderation''s Everyone form is under More, rules (section 2.7); its group form is on the group''s page'
   code: 'More''s rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'

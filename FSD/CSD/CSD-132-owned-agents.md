@@ -349,13 +349,13 @@ CSD-133 draws. The reason it is not walked is CSD-133 §2.3's: `POST
 /v1/self/nodes/{node_key_id}/release` (`release_node`, `src/self_devices.rs:759`) puts a
 **withdraw** of the owner binding (and the node's occurrence of the owner), CC's cell gives a
 withdraw `confirm: false`, L6 refuses a confirm in front of one, and the screen confirms it.
-That is CSD-133's open question 2 (Eric rules; CIRISConstitution answers whether the cell
-needs a stage), not repeated here. The block below is this door's press and the model of
-what it opens, the same as CSD-133's; the confirms' and outcome's tags are not named here,
-because they are CSD-133's and CSD-037's. The Release button is greyed while a release is
-out and says nothing; the block names `mobile.common_loading`, the words of the working line
-the outcome draws then. The greying is the button's only: its test hook calls `askRelease`
-unguarded, so a driver can press it while a release is working (gap
+That is CSD-133's open question 2 (Eric rules; for the device's occurrence CC answers it,
+CSD-133 §2.3), not repeated here. The block below is this door's press and the model of what it
+opens, the same as CSD-133's; the confirms' and outcome's tags are not named here, because they
+are CSD-133's and CSD-037's. The Release button is greyed while a release is out and says
+nothing; the block names `mobile.common_loading`, the words of the working line the outcome
+draws then. The greying is the button's only: its test hook calls `askRelease` unguarded, so a
+driver can press it while a release is working (gap
 `owned-agent-release-pressable-while-working`).
 
 ```yaml csd5-draft

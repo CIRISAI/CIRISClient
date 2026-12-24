@@ -237,8 +237,8 @@ reads:
       offered: {type: bool, facet: data}
   # GET /v1/auth/owner-hint on the node (`getOwnerHint`, `CIRISApp.kt:5220-5240`). 0.7.5 `src/auth/session.rs:1273`
   # answers 200 `{owner_hint: null | {masked_email, first_name, auth_type, oauth_provider}}` from the earliest owner
-  # certificate, and 503 `{error}` with no reason id when its store cannot be read, which is `failed`. Who is named, or that
-  # nobody is, is the words of one line.
+  # certificate, and 503 when its store cannot be read, which is `failed` (`auth.owner_hint.store_unavailable` from 0.7.7,
+  # no reason id before; CIRISServer#1063). Who is named, or that nobody is, is the words of one line.
   hint:
     via: {verb: GET, path: /v1/auth/owner-hint}
     of: []
@@ -342,8 +342,8 @@ acts:
   # (`ui/components/LanguageSelector.kt`, whose tags are that file's); a pick changes the words, which the model does not follow.
   - {id: language, effect: [], was: login_language_selector}
   # The status badge: Connected, Connecting or Disconnected, and a press opens Server connection (CSD-084). Drawn on a computer
-  # only (`isDesktopMode`, `LoginScreen.kt:660-668`); the registry has no context for the platform, so the model draws it on
-  # every one (section 2.1, what the model leaves out).
+  # only (`isDesktopMode`, `LoginScreen.kt:660-668`); the registry has no context for the kind of device
+  # (CIRISConstitution#291), so the model draws it on every one (section 2.1, what the model leaves out).
   - {id: server, effect: [{leave: true}], was: btn_server_status}
   # "This device has no federation identity", and Create: the catch-up (CSD-086) on a device with an owner. Over the form and
   # the chooser, never under a sign-in in flight.
@@ -410,9 +410,9 @@ acts:
   branch for a sign-in the node holds until an owner exists (0.7.5
   `owner_pending_held`, `src/auth/oauth.rs:2653`); the code's held branches are
   in §2.2.
-* *The platform.* The registry has no context for it, so the status badge (a
-  computer's only) is drawn everywhere, and the provider's button is one
-  control whichever provider it opens.
+* *The platform.* The registry has no context for it (CIRISConstitution#291), so
+  the status badge (a computer's only) is drawn everywhere, and the provider's
+  button is one control whichever provider it opens.
 * *Refusals told apart.* A write has one refused outcome in the standard, so
   the model cannot draw the recovery card for `auth.oauth.no_local_identity`
   alone: it draws it over every refused provider sign-in. The ruling is the
@@ -587,7 +587,7 @@ The two at the end are §4's.
   open_while: '"login_owner_hint": "Last signed in'
 - id: signin-link-settings
   card: 'once signed in as the owner, Settings lists the sign-ins that reach the owner and adds or removes one (an account may have several, Eric 2026-12-13)'
-  code: 'no Settings control: the server''s list and unlink routes are not designed yet (CIRISServer#992); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
+  code: 'no Settings control: the server has no route that lists or removes a linked sign-in (CIRISServer#1064); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
   issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'btn_settings_link_signin'
@@ -603,12 +603,12 @@ The two at the end are §4's.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| owner hint | `GET /v1/auth/owner-hint` | CIRISServer 0.7.5 (`src/auth/session.rs:1273`, route `:1328`) | live — `getOwnerHint` (`CIRISApiClient.kt:9294`), asked when the screen is drawn (`CIRISApp.kt:5220-5240`). 200 `{owner_hint: null \| {masked_email, first_name, auth_type, oauth_provider}}` from the earliest owner certificate; 503 `{error}`, with no reason id, when the store cannot be read. The client reads a refusal and no answer as null, the same as a node that names nobody (§2.2 `owner-unsent-drawn-blank`) |
+| owner hint | `GET /v1/auth/owner-hint` | CIRISServer 0.7.5 (`src/auth/session.rs:1273`, route `:1328`) | live — `getOwnerHint` (`CIRISApiClient.kt:9294`), asked when the screen is drawn (`CIRISApp.kt:5220-5240`). 200 `{owner_hint: null \| {masked_email, first_name, auth_type, oauth_provider}}` from the earliest owner certificate; 503 when the store cannot be read: `auth.owner_hint.store_unavailable` from 0.7.7, `{error}` with no reason id before (CIRISServer#1063). The client reads a refusal and no answer as null, the same as a node that names nobody (§2.2 `owner-unsent-drawn-blank`) |
 | sign in | `POST /v1/auth/login` | CIRISServer 0.7.5 (`src/auth/session.rs:939`, route `:1324`); CIRISAgent 3.0.13 forwards `/v1/auth/*` to the node (`routes/auth_proxy.py`) | live — refusals `auth.login.{invalid_credentials, ambiguous_name, store_unavailable, account_inactive, no_password_set}`, all in en.json; a body the node cannot read is 400 `{error}` with no id (`:942`). `login` (`CIRISApiClient.kt:9254`) throws the node's refusal typed (`NodeRefusal`), drawn from its id (`loginRefusalText`, `CIRISApp.kt:7690`), with no look at the status, so a 503 with an id is drawn as a refusal and a 400 with none as the node's English (§2.2 `failed-signin-not-said`) |
 | Google / Apple handoff | platform OAuth + the node's OAuth routes (`src/auth/oauth.rs`, `src/auth/oauth_link.rs`) | CIRISServer | live — the concrete legs are the rows below |
 | which providers to offer (drives `txt_google_unavailable`) | `GET /v1/auth/oauth/providers` | CIRISServer 0.7.5 `src/auth/oauth.rs:3786-3789` (handler `:1877`) | **live** — `getOAuthProviders` (`CIRISApiClient.kt:3977`), asked when the screen is drawn (`CIRISApp.kt:5196-5207`). Every failure reads as an empty list, so a node that did not answer greys the button (§2.2 `providers-failed-as-not-offered`) |
 | configure a provider | `POST /v1/auth/oauth/providers` | CIRISServer 0.7.5 `src/auth/oauth.rs:3788` (handler `configure_provider`, `:1957`) | live, **not called** — operator configuration, not a sign-in act; no card owns it |
-| desktop: open the browser leg | `GET /v1/auth/oauth/{provider}/login?app_nonce=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:3790-3793` (handler `:2002`; callback `:3794-3797`, handler `:2301`) | **live** — the client builds the URL (`oauthBrowserLoginUrl`, `CIRISApiClient.kt:3914`) and hands it to the system browser; the callback is the provider's, never ours. A refusal at this door (an unknown provider, or one with no usable client id: `browser_refusal`, `:2011-2018`, `:2066-2073`) is a page in the browser and parks nothing for the nonce, so the app's wait ends as "your browser never reached the sign-in page" though it did (asked of CIRISServer, §5) |
+| desktop: open the browser leg | `GET /v1/auth/oauth/{provider}/login?app_nonce=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:3790-3793` (handler `:2002`; callback `:3794-3797`, handler `:2301`) | **live** — the client builds the URL (`oauthBrowserLoginUrl`, `CIRISApiClient.kt:3914`) and hands it to the system browser; the callback is the provider's, never ours. A refusal at this door (an unknown provider, or one with no usable client id: `browser_refusal`, `:2011-2018`, `:2066-2073`) is a page in the browser. From 0.7.7 it is also parked for the nonce as `{status: "failed", reason_id}`, so the app's wait ends at once with the real reason (CIRISServer#1062); before, the wait ended as "your browser never reached the sign-in page" though it did |
 | desktop: collect the session | `GET /v1/auth/oauth/handoff?app_nonce=…&allow_unbound=…` | CIRISServer 0.7.5 `src/auth/oauth.rs:3837` (handler `:3285`) — **LOOPBACK-ONLY**, a layer not a comment (`:3838`) | **live** — `CIRISApiClient.pollOAuthHandoff` (`:3872`), polled by `collectBrowserSignIn` (`auth/BrowserSignIn.kt:79`) for about three minutes; 204 = pending. The whole desktop login rests on this row. The node parks a FAILED flow as a **200** `{status: "failed", reason_id, …}` and hands it over once; `OAuthHandoffPoll.classify` branches on `status`, so the person sees the real reason, never a later 410 `auth.oauth.flow_expired` (`OAuthHandoffPollTest`). The node answers 204 for a nonce it has not seen for 120 s from its first poll (`UNSEEN_NONCE_GRACE`, `:445`; CIRISServer#868) and then `410 {status: "unknown", reason_id: "auth.oauth.flow_unknown"}`, which ends the sign-in as `BrowserNeverArrived` at once (`auth.browser_signin.never_arrived`). Until the node has answered 204 for this nonce, a 410 `{status: "expired"}` means not yet, for up to ~60 s: the node learns the nonce only when the browser loads `/login`, and a cold browser start outlasts one poll (CIRISClient#284). After a 204 an expiry stops at once. An unreadable answer keeps waiting without counting as a 204 (`OAuthHandoffPoll.Unclear`). A flow parked as failed stops at once. Every poll is logged at INFO. If no browser accepts the URL (`openUrlInBrowser` returns false; desktop falls back to `xdg-open`/`open`), the screen shows the address (`auth.browser_signin.no_browser`) and keeps polling. There is no `handoff/begin` route, and none is planned |
 | Android: native Google token exchange | `POST /v1/auth/native/google` | CIRISServer 0.7.5 `src/auth/oauth.rs:3819` (handler `:3407`, then `native_login` `:2589`) | **live** — `googleAuth` (`CIRISApiClient.kt:9339`), and `AuthManager.android.kt:226`; a refusal's id is not read (§2.2 `provider-refusal-reason-dropped`) |
 | iOS: native Apple token exchange | `POST /v1/auth/native/apple` | CIRISServer 0.7.5 `src/auth/oauth.rs:3820` (handler `:3414`, then `native_login`) | **live** — `appleAuth` (`CIRISApiClient.kt:9413`, the post at `:9437`), and `AuthManager.ios.kt:138`; a refusal is thrown as its status alone, its id unread (§2.2 `provider-refusal-reason-dropped`) |
@@ -844,8 +844,8 @@ only part a run presses, on every run that signs in; no run drives a state of
   standard's owner (CIRISConstitution) decides.
 * Should Login offer product updates at all, and where would the choice go
   (`marketing-checkbox-unsent`)? The owner (CIRISClient) decides.
-* The browser door's refusals park nothing for the app's nonce (§3), so the
-  app says the browser never arrived: asked of CIRISServer.
+* The browser door's refusals: closed by 0.7.7 (CIRISServer#1062, §3). On an
+  older node the app still says the browser never arrived.
 * Should Login offer Create at all? The catch-up it opens (CSD-086) upgrades
   the owner on the owner's session, which Login by definition does not hold,
   and the catch-up that follows a sign-in (CSD-086, entry 2) offers the same

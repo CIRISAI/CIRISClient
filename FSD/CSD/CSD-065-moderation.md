@@ -796,7 +796,7 @@ real**. The `why` column is why a flow cannot go without it.
 
 ### 2.4 Flags, and moderation from an item's menu
 
-Everything this section describes is the 0.5.x contract. On a 0.6 node the flag, clear, rule and reconsider routes, `POST /v1/safety/flag` and `POST /v1/safety/moderation` are **0.6: pending (CIRISServer)** (§3.1).
+Everything this section describes is the 0.5.x contract, but for what a held item says and Reveal, which a 0.6 node serves since 0.7.7. It serves flag and clear on an item since then too, and this client draws neither there (CIRISClient#512). The rule and reconsider routes, `POST /v1/safety/flag` and `POST /v1/safety/moderation` are **0.6: pending (CIRISServer)** (§3.1).
 
 **The Flag card** (`POST /v1/safety/flag`, CC 4.5.13): a moderator records that
 a subject key's content was `reported` or is an `infohazard` in this community,
@@ -859,10 +859,10 @@ hiding it) **does not work yet**: no route lets a moderator withdraw a file they
 did not author, and no read consults moderation events (§3).
 
 
-**What a held item says (server 0.7.7: pending, CIRISServer).** A held message or file keeps its row and
-loses its content for everyone, the author and the moderator included. Its `unopened_reason` is
-`withheld_by_moderation`, or `moderation_undecided` while the node still checks a flag. The row says why
-(`models/chat/HeldItem.kt` `heldWords`, one reading for the transcript, a file's line and the files panel):
+**What a held item says (since server 0.7.7).** A held message or file keeps its row and loses its content
+for everyone, the author and the moderator included. Its `unopened_reason` is `withheld_by_moderation`, or
+`moderation_undecided` while the node still checks a flag. The row says why (`models/chat/HeldItem.kt`
+`heldWords`, one reading for the transcript, a file's line and the files panel):
 
 | `held_reason` | what it says |
 |---|---|
@@ -1035,7 +1035,8 @@ today on such a node.
 | `GET /v1/federation/self-key-record` | **served, body `null`**: "not ported" until the peering door is (`src/compose.rs`). **0.6: pending (CIRISServer).** | read as a device with no identity |
 | `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | not asked: the ladder is not offered on edition 2. The section draws `txt_ladder_not_on_this_node` ("Moderation actions aren't available on this device yet."), no rung, no preview and no commit (CIRISServer#914) |
 | `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | not asked on edition 2. On an edition one node that refuses it: the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
-| `POST /v1/chat/{room}/items/{id}/{flag, clear, rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
+| `POST /v1/chat/{room}/items/{id}/{flag, clear, reveal}` | **served since 0.7.7** (`src/room_moderation.rs:473-475` there). A flag holds an item only where its signer holds `moderate` in the room | not reached from this screen. A chat and Files draw what a held item says, and Reveal (§2.4); neither draws flag or clear (CIRISClient#512) |
+| `POST /v1/chat/{room}/items/{id}/{rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
 | `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | not read from this screen on edition 2: a catalogue that lists routes the node does not serve is not taken as an offer. When a node serves the ladder again, it names the member that says so (CIRISServer#914) and the gate reads that member |
 | `GET /v1/vocabulary` | **served, same shape**: `delegation_scope.{all, infra, agency, moderation}` (`src/vocabulary_surface.rs`) | the duty scopes a delegation may carry |
 | `GET /v1/communities/{community_id}` | **served**: a room carries `duty_holders`, a map from a duty to the key ids that hold it | not drawn on this screen |

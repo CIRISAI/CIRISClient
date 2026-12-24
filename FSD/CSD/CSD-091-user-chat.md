@@ -221,7 +221,7 @@ registry family.
 populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scrolled to the newest row — that is what a reader entering a conversation wants under their thumb"}
 empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY when no refusal is up, so an unstarted conversation and a refused read are two observations"}
 loading:   {tag: chat_loading, renders: "a bare progress affordance; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
-error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. `chat.not_a_member` is 0.7.7: pending (CIRISServer): until a node sends it, the node's own detail is drawn under the generic line. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
+error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
 waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer, no retry button — every waiting phase clears when the OTHER side's row arrives — and the screen asks the node again 15 s after its last answer (`recheck`, POST /v1/chat, idempotent); the top bar's refresh asks now"}
 ```
 
@@ -347,12 +347,12 @@ another room: the entry that asked is checked before anything is published
 (`UserChatViewModel.entryEpoch`). `request_retry` is Try again: under a
 request that did not go it sends it again, and under a room's read that failed or was
 refused it reads the room again. It is not offered once the node said the person is out of
-the room. **Where the node keeps the request** (`contacts:connect-request`,
-0.7.7: pending (CIRISServer); CSD-005 §2.1) the open says `connect_request: true` and can answer
-202 with `community_id: null` and the `request`: there is no room yet. The waiting block then says
-the request's own line, with Try again and "Cancel this request" where the node still can, no
-composer, and the 15 s look that a waiting room already has. An answer that can't be read, or one
-with neither a room nor a request, is "may not have reached".
+the room. **Where the node keeps the request** (`contacts:connect-request`, since server 0.7.7;
+CSD-005 §2.1) the open says `connect_request: true` and can answer 202 with `community_id: null`
+and the `request`: there is no room yet. The waiting block then says the request's own line, with
+Try again and "Cancel this request" where the node still can, no composer, and the 15 s look that
+a waiting room already has. An answer that can't be read, or one with neither a room nor a
+request, is "may not have reached".
 
 **A room can become a contact's chat while it is open.** A room from an invitation that was not
 proven (CSD-109) is an ordinary room with no name of theirs, until the node proves who invited;
@@ -750,8 +750,8 @@ acts:
         on_ok: [{leave: true}]
         on_refused: [{set: {write_refused: true}}]
         on_fail: [{set: {revise_note: true}}, {ask: room}]
-  # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; on 0.6 from 0.7.7: pending (CIRISServer).
-  # Drawn only where the node says this viewer may see it (`moderation.may_reveal`, absent on an older node).
+  # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; on 0.6 since 0.7.7. Drawn only where the
+  # node says this viewer may see it (`moderation.may_reveal`, absent on an older node).
   - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
@@ -822,22 +822,22 @@ below.
 * **An invitation names its person.** A pair invite carries
   `is_pair_room: true` and `chat_with: <the opener's PERSON key>`; its
   `proposer_key_id` is the opener's ROOM key. So an invitation is matched to a
-  contact by `chat_with`. Today People matches by `group_id` equal to the
-  contact's derived `chat_community_id` (CSD-005's view model).
+  contact by `chat_with`; on 0.5 by `group_id` equal to the contact's derived
+  `chat_community_id`. People does both (`ContactsViewModel.kt:634`, `:677`).
+  Since 0.7.7 `chat_with` is null until the node has proven who invites
+  (`inviter_proven`, CSD-106 R1).
 * **Accepting has its own route** (§2.3.1). On older clients, when the joiner sent `POST /v1/chat` with
   `key_id` equal to `chat_with`, the node accepted and answered
   `{state: "accepted", community_id, freshly_created: false, reply_id,
   awaiting}`. The client already reads `accepted` as joining.
-* **An invitation needs an introduction for now (CIRISServer#921).** Until
-  persist 62.0.3 ships `person_rows`, the opener's `POST /v1/chat` must carry
-  `{key_id, introduction}`, where the introduction is the invitee's own
-  `GET /v1/self/device-rows`. Without it the node answers
-  `membership.invitee_has_no_binding_key`, en "That person has no device that
-  can receive an invitation yet." (the string is in `en.json`). The screen must
-  show that refusal, and now does: it rides `invitation_refused` on a 2xx and
-  is drawn in the notice above. The client still sends no introduction (the gap
-  `invite-needs-introduction`), so a node that needs one answers with that
-  refusal and the notice is what the opener sees.
+* **An invitation is sealed to the invitee's devices (CIRISServer#921).** A node that
+  holds no key of a device of theirs asks the nodes it knows for their device rows
+  and waits for them (`src/rooms.rs`, `fetch_invitee_rows`, since 0.6.0; since 0.7.4
+  for 30 seconds at most). So the client sends `key_id` and no `introduction`, which
+  the route still takes. When no key comes, the node answers
+  `membership.invitee_has_no_binding_key`, en "That person has no device that can
+  receive an invitation yet." (the string is in `en.json`). It rides
+  `invitation_refused` on a 2xx and is drawn in the notice above.
 * **Both people open first (read from the 0.6 source at `eb88049b`,
   `communities.rs` `settle_pair_races`, not run here).** If neither node holds the
   other's invitation when each person presses, both found a room. On every mail
@@ -883,9 +883,10 @@ below.
   * **No `viewer_duties`.** The moderator's items fall back to `author_duties` on the
     viewer's own messages, which 0.6 fills from the room's duty holders. The flag,
     clear, appeal and rule items are not drawn on edition 2 and nothing of them is called (§3.1).
-    **Reveal is** (server 0.7.7: pending, CIRISServer), on a held message and on a held file's line, only
-    where `moderation.may_reveal` is not false. What a held row says is CSD-065 §2.4's; a held file's line
-    names no file (the person's own reads "You" and why it is held), and a held message's own file or attachment opens only where the message does.
+    **Reveal is** (since server 0.7.7), on a held message and on a held file's line, only where
+    `moderation.may_reveal` is not false. What a held row says is CSD-065 §2.4's; a held file's line names
+    no file (the person's own reads "You" and why it is held), and a held message's own file or attachment
+    opens only where the message does.
   * **History is not drawn on edition 2:** the route is retired, so the control is
     hidden rather than answering with a one-row record.
   * **A withdraw or recant takes no reason.** The node reads `{body}` for a supersede
@@ -927,12 +928,13 @@ below.
   says `room = ok`; the difference is small and is not a gap the gate can hold.
 * **After the joiner's accept** the chat says it is joining until a look finds both in it.
   Not driven on a node yet.
-* **Where the person is not in the room,** 0.6 answers 404 `community.not_found` for a
-  room it does not hold and for one it holds without this person seated; it has no
-  `chat.not_a_member` yet: that id is **0.7.7: pending (CIRISServer)**, and the card
-  keeps it. Until a node sends it, the refusal is drawn with the node's own detail
-  (`refusalDetail`) under the id it did send. The sentence for `community.not_found`
-  is in the bundle.
+* **Where the person is not in the room,** a node up to 0.7.6 answers 404
+  `community.not_found` for a room it does not hold and for one it holds without this
+  person seated. Since 0.7.7 a chat read or write of the second is 403 `chat.not_a_member`
+  (`src/communities.rs:189-204, 244`); a room it does not hold, and the room's own row
+  (`GET /v1/communities/{id}`), stay 404 `community.not_found`. Someone who left or was
+  removed is told that instead (`gone`). Both sentences are in the bundle, with the node's
+  own detail (`refusalDetail`) under them.
 * **There is no contact test on 0.6.** `POST /v1/chat` does not refuse
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
@@ -955,10 +957,10 @@ pair-room invitation is a way out. What stays open:
 4. **CIRISConstitution, after the cut:** an answer carrying members the screen
    branches on. The first open's dry run carries a `state` that decides the
    sheet (§2.3.1).
-5. **Eric / CIRISServer:** do the chat items routes (flag, clear, reconsider, rule,
-   reveal) return for 0.6.0? "Not day one" and removed; the server owner does not
-   say. Until it does, the row is `0.6: pending (CIRISServer)`. **The invitation
-   withdraw is answered** (CIRISServer, 2026-12-05): not in 0.6.0, no withdraw verb.
+5. **Eric / CIRISServer:** do the two chat items routes that are still not mounted
+   (reconsider, rule) return? Flag, clear and reveal have, with 0.7.7. Until they
+   do, their row is `0.6: pending (CIRISServer)`. **The invitation withdraw is
+   answered** (CIRISServer, 2026-12-05): not in 0.6.0, no withdraw verb.
 6. **To be observed on the candidate:** the `chat:call:v1` entry in `GET /v1/chat/{id}/messages` (the server owner says it appears; the `messages()` source I read does not read that dimension), and that `file:v1` rows are filtered out (§2.4).
 7. **CIRISServer:** will a 0.6 opener's answer carry `state` (`invited`, and the
    rest), so the screen can say whom the room waits on? At `eb88049b` it has none and
@@ -1034,19 +1036,6 @@ formal model (pinned in `packaging/model/`) and held to it by
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'joining && \(leaveRefused \|\| \(refusalReasonId == null && refusalDetail == null\)\) ->'
-- id: invite-needs-introduction
-  card: '0.6 until persist 62.0.3 person_rows (CIRISServer#921): the opener sends {key_id, introduction}, the introduction being the invitee''s GET /v1/self/device-rows; without it the node answers membership.invitee_has_no_binding_key, which the screen shows'
-  code: 'StartChatRequest carries key_id only, and nothing reads /v1/self/device-rows'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
-  open_until: 'introduction'
-  blocked_on: 'CIRISServer#921 (falls away at persist 62.0.3)'
-- id: pair-invite-matched-by-room-id
-  card: '0.6: a pair invitation names the opener by chat_with (their PERSON key); proposer_key_id is their ROOM key. An invitation is matched to a contact by chat_with'
-  code: 'People matches an invitation to the contact whose chat_community_id equals its group_id'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
-  open_while: 'byRoom\[invite\.groupId\]'
 - id: send-enabled-before-open
   card: 'Send is enabled only in an open room the node has answered for'
   code: 'canSend ignores the room; before the open answers, the press reaches send(), which returns without a word'
@@ -1099,7 +1088,7 @@ formal model (pinned in `packaging/model/`) and held to it by
 |---|---|---|---|
 | open / resolve a PAIR room | `POST /v1/chat` at the node URL | CIRISServer (`src/contacts_chat.rs:3787`) | live — idempotent; returns BEFORE any write when the community exists, so for an open room this is a read, and it is the only read that answers with the authoritative roster the header needs. **Pair-only**: `start_chat` builds "the two-member community for (owner, contact)"; a room of more than two is never asked of it |
 | **the pair room by invitation** (0.5.218) | `POST /v1/chat` → `state` (`open` / `invited` / `accepted` / `awaiting_invitation`) + `proposal_id`; `member_key_ids` is the ACTIVE roster | CIRISServer (CIRISServer#706; `src/contacts_chat.rs::start_chat` and `pair_room_response`) | **0.5.218, called** — persist v52 admits a founding record only for its signers, so only the CREATOR (the lexicographically smaller fed-ID, edge's `PairRole`) founds the room and proposes the other person; the joiner's own `POST /v1/chat` accepts a held invitation from that contact (step 1) or answers `awaiting_invitation` and keeps the request on disk (`pair_intents`) until it lands. The client reads it into `PairPhase` (§2) and re-asks while waiting. **Server finding, not worked around beyond the roster check:** the joiner branch answers `awaiting_invitation` even after the joiner is seated (it returns before reading the room), so the client treats two active members as open and remembers an `accepted` answer for the session |
-| the request a node keeps | `GET /v1/contacts/connect-requests` (CSD-005 §2, one open read per node, shared with People) and, for Try again and Cancel, `POST …/{request_id}/try`, `DELETE …/{request_id}` | CIRISServer | 0.7.7: pending (CIRISServer), only where the node names `contacts:connect-request`. `ContactOpens.readKept`; the chat asks for it after a press and otherwise draws what People's read brought |
+| the request a node keeps | `GET /v1/contacts/connect-requests` (CSD-005 §2, one open read per node, shared with People) and, for Try again and Cancel, `POST …/{request_id}/try`, `DELETE …/{request_id}` | CIRISServer | served since 0.7.7, only where the node names `contacts:connect-request`. `ContactOpens.readKept`; the chat asks for it after a press and otherwise draws what People's read brought |
 | the invitee's side | `GET /v1/self/invites` (`is_pair_room`), shown on the contact's People row (CSD-005); accept = `POST /v1/self/invites/{proposal_id}/accept`, sent by this screen behind CSD-005's ConfirmSheet; decline = `POST /v1/self/invites/{proposal_id}/decline` | CIRISServer (`src/membership_invites.rs::inbox` / `answer`) | **0.5.218, called** — the hubs' inbox (CSD-106) leaves pair rooms out by design; People is where a person looks for someone to talk to, and `GET /v1/contacts` already carries the join key (`chat_community_id` = the invitation's `group_id`). The proposal's `proposer_key_id` is the other person's NODE (the room is founded with the node signer), so it is never used to name them |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | CIRISServer (`src/communities.rs::withdraw_invite` → `membership_invites::withdraw`) | **not offered, by the server's rule**: the pair proposal is attested by the opener's NODE signer, and `withdraw` requires the caller's PERSON pen to be the proposer, so it refuses `membership.not_the_proposer` (403). The waiting state says the invitation stays open until they answer or it lapses (pair proposals carry `DEFAULT_INVITE_DAYS`, 14 days). **Ask (CIRISServer):** a pair-room withdraw the node signer may author, or a person-signed pair proposal |
 | enter a room of more than two | `GET /v1/chat/{community_id}/messages` BY ID, no open call | CIRISServer | live — `list_room_messages` (CIRISServer#594; `main` 0.5.217 `:3592`, `integ/0.5.218` `:4051`): persist's admission is the membership gate, and a non-member is refused `chat.not_a_member`. The client's `enterRoom`. What CIRISServer#594 still lists as open — create/invite/revoke by chat routes, per-member reporting — is CSD-102's surface (`/v1/communities`), not a blocker here |
@@ -1140,13 +1129,13 @@ on a read and `community.delegate_may_not_author` on a write.
 
 | value | 0.5 (the table above) | 0.6 |
 |---|---|---|
-| open a pair room | `POST /v1/chat {key_id}` → `state`, `proposal_id`, `member_key_ids` | **served, a different shape.** `POST /v1/chat {key_id, introduction?: [hex string], dry_run?: bool}`. Founder or re-invite → `{community_id, community_name, member_key_ids: [this person's room key], cohort_scope: "community", freshly_created, already_member, invitation_refused: null \| {reason_id, error}, invitation_id}`; no `state`, no `proposal_id`. Accept (the other person's invitation is held) → `{state: "accepted", community_id, community_name, cohort_scope, freshly_created: false, already_member: false, reply_id, invitation_id: null, invitation_refused: null, awaiting}`. Dry run → `{dry_run: true, state: would_found \| would_invite \| would_accept \| already_member, would_found, would_invite, would_accept, already_member, community_id \| null}`, nothing written. Refusals: 400 `chat.with_self` (this person's key, or the node's), 400 `community.malformed`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (an accept returns its `membership.*` refusals as they are; founding can refuse 503 `community.undecided` or `chat.room_keys_unavailable`). A refused invitation is a 200 with `invitation_refused.reason_id` (`membership.invitee_has_no_binding_key`, 409 inside, until persist 62.0.3's `person_rows`, CIRISServer#921). **No `chat.not_a_contact`:** there is no contact test |
+| open a pair room | `POST /v1/chat {key_id}` → `state`, `proposal_id`, `member_key_ids` | **served, a different shape.** `POST /v1/chat {key_id, introduction?: [hex string], dry_run?: bool}`. Founder or re-invite → `{community_id, community_name, member_key_ids: [this person's room key], cohort_scope: "community", freshly_created, already_member, invitation_refused: null \| {reason_id, error}, invitation_id}`; no `state`, no `proposal_id`. Accept (the other person's invitation is held) → `{state: "accepted", community_id, community_name, cohort_scope, freshly_created: false, already_member: false, reply_id, invitation_id: null, invitation_refused: null, awaiting}`. Dry run → `{dry_run: true, state: would_found \| would_invite \| would_accept \| already_member, would_found, would_invite, would_accept, already_member, community_id \| null}`, nothing written. Refusals: 400 `chat.with_self` (this person's key, or the node's), 400 `community.malformed`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (an accept returns its `membership.*` refusals as they are; founding can refuse 503 `community.undecided` or `chat.room_keys_unavailable`). A refused invitation is a 200 with `invitation_refused.reason_id` (`membership.invitee_has_no_binding_key`, 409 inside, when no key of a device of theirs comes, §2.4). **No `chat.not_a_contact`:** there is no contact test |
 | the transcript | `GET /v1/chat/{id}/messages` → `messages`, `total`, `ready`, `handshake`, `viewer_duties`, `accepts_attachments`, `converges_on_its_own` | **served, a different shape.** `{community_id, cohort_scope: "community", kind: "room", messages, total, ready: true, epoch, withdraw_effect: {message, file}}`. No `handshake`, `viewer_duties`, `accepts_attachments` or `converges_on_its_own`. Each entry: `attestation_id`, `attesting_key_id` (= `attested_key_id`), `author`, `attestation_type` (`scores`, or `supersedes` on an edited head), `status` (`live`, `withdrawn`, `recanted`; never `superseded`: an edit is its head, with `edits` naming the row it replaces), `status_attestation_id`, `viewer_ops` (`supersede`, `withdraw`, `recant` on this person's own live row, `[]` otherwise), `body` (null for a reaction, a withdrawn or recanted row, and a row that did not open; `""` for a message that carries a file), `unopened_reason` (`no_body`, `malformed_body`, `key_not_held`, `open_failed`; only on a live row), `content_type: "text/plain"`, `asserted_at`, `mine`, `kind` (always `"message"`), `author_kind` (`voice` in a private room, `person` in a public one), `relation` (`self` or `other`), `author_duties`, `reply_to`, `reaction` (the emoji), `file` (`{name, mime, size, sha256}`), and **`dimension`** on every entry (`chat:message:v1` here). Oldest first by the row's signed instant. Refusals: 404 `community.not_found` (no such room, or this person is not seated in it) |
 | send | `POST /v1/chat/{id}/messages {body, content_type?, attachment_attestation_id?}` | **served, a different shape.** `{body?, content_type?: "text/plain", reply_to?: row id (64 hex), reaction?: emoji, file?: {name, mime?, format?, data_base64}}`; `attachment_attestation_id` is not read. Answer `{attestation_id, community_id, cohort_scope, message: <an entry above> \| null, fully_readable, excluded_key_ids}`. Refusals: 400 `chat.message_size` (empty, or over 16 KiB: the same ceiling as 0.5, `MAX_TEXT_BYTES`; **there is no `chat.empty_message` or `chat.message_too_large`**), 415 `chat.unsupported_content_type`, 400 `community.malformed` (a reaction without `reply_to`, or a `reply_to` that is not 64 hex), 503 `community.undecided`, 503 `chat.room_keys_unavailable`, 413 `chat.file_too_large_inline` (a file in a message is at most 48 KiB), 400 `community.malformed`, 404 `community.not_found`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (`chat.write_failed` 502, `chat.store_unavailable` 503, `chat.epoch_closed` 409). A message's `attestation_id` after an edit is its head's |
 | leave | `POST /v1/communities/{id}/leave` | **served** (CSD-102 §3): 200 `{community_id, op: "leave", attestation_id}`. No last-founder and no pair-room check: a person can always leave a room (the owner's ruling, CIRISServer#1071), and the client keys no `community.last_founder`. After it, the room's reads answer 404 `community.left` |
 | replace, withdraw, recant | `POST …/messages/{id}/{supersede\|withdraw\|recant}` with `{body}` or `{reason}` | **served, a different shape.** `{body}` for `supersede` (a non-empty body, else 400 `community.malformed`; no 16 KiB check on this route; 400 `community.malformed` too when the id is not a row id); `withdraw` and `recant` read no member: **a `reason` is dropped.** Answer `{attestation_id, community_id, op, supersedes \| withdraws \| recants: <the row id sent>}`. Refusals: 404 `chat.message_not_found`, 403 `chat.not_the_author`, 404 `chat.unknown_revision_op`, 404 `community.not_found`. There is no `chat.message_not_live`, `chat.not_author`, `chat.reason_invalid` or `chat.message_too_large` on this route. |
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |
-| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal is 0.7.7: pending (CIRISServer)**, and is drawn where a row says so (§2.4). The rest: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04); whether it returns for 0.6.0 is not stated (open question 5). The screen does not draw the moderation items on edition 2: a control for a route that is not mounted is hidden, not shown greyed |
+| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal, flag and clear: served since 0.7.7** (`src/room_moderation.rs:473-475`). Reveal is drawn where a row says so (§2.4); flag and clear are not drawn on edition 2 (CIRISClient#512). Reconsider and rule: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04; open question 5): a control for a route that is not mounted is hidden, not shown greyed |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | **0.6: not in 0.6.0** (CIRISServer, 2026-12-05): no withdraw verb; a sent invitation lapses or is declined; the next wheel answers 501 `community.invite_withdraw_not_in_0_6`.
 | the room's row, for who is in it | `GET /v1/chat/{room}/messages` carries no roster | `GET /v1/communities/{id}` (`UserChatViewModel.loadRoster`, edition 2 only): the room row, the node's word for who is in a pair room; a failed read is `RoomRosterRead.Failed`, never a roster (open question 10 asks whether the messages read could carry it) |
 | a room's files: list, add, open | `GET /v1/drive?cohort=community&room_id=`, `POST /v1/files {cohort, room_id}`, `GET /v1/files/{id}` | **served, a different shape,** and CSD-007's: `GET /v1/chat/{id}/files` → `{community_id, files: [{attestation_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}]}`; `POST /v1/chat/{id}/files {name, format?, data_base64}` → 201 `{attestation_id, community_id, size, inline: false}`; `POST /v1/files {community_id?, …}` is the same write with the room in the body; `GET /v1/chat/{id}/files/{row}` and `GET /v1/files/{row}` answer `{attestation_id, community_id, name, format, size, sha256, data_base64}` (404 `files.not_found`, 409 `files.bytes_not_held`, 410 `files.withdrawn`). The client calls the first three through `ClientDrive` on edition 2; **it does not call `GET /v1/chat/{id}/files/{row}`**, it reads `GET /v1/files/{row}` |

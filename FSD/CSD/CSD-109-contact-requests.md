@@ -28,7 +28,7 @@ answer.
 **On 0.6** (read from CIRISServer v0.7.5, §3) a request is the owner binding the
 other person addressed to you when they added you, and accepting adds them
 back: this device records how to reach them, and your own owner binding of this
-device and your device occurrence are signed and addressed to them, so their
+node and your device occurrence are signed and addressed to them, so their
 device can invite you. A 0.6 node keeps no ignore: the route answers a refusal
 every time (§3). There the one answer is Accept, until the node keeps an ignore
 (§6, open question 1).
@@ -77,7 +77,7 @@ never built: §6, open question 3.) A request has no expiry of its own: it lasts
 as long as the row that makes it, so no date is drawn.
 
 **An invitation nobody could prove stands here, and never on a contact's row (CIRISClient#646).**
-Anybody can write another person's name into an invitation. From 0.7.7 (pending, CIRISServer) a
+Anybody can write another person's name into an invitation. Since 0.7.7 (CIRISServer) a
 node says on each row of `GET /v1/self/invites` whether it proved who sent it (`inviter_proven`).
 `true`, and a row without the member, is as before: the invitation is on that contact's row
 (CSD-005). `null` and `false` are one answer, "not proven", and the node does not say why it is
@@ -155,7 +155,7 @@ fields:
     use: display-only
     type: string
     example: "Someone who says they are Anna"
-    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone wants to connect' where no name is known for it), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept and Decline, each behind its own sheet. Never the contact's row, key, picture or name alone. 0.7.7: pending (CIRISServer)"
+    renders: "one row per two-person invitation whose `inviter_proven` is null or false: 'Someone who says they are {who}' from `claims_to_be` ('Someone wants to connect' where no name is known for it), 'Wants to talk with you', 'This device can't tell whether it's really them.', with Accept and Decline, each behind its own sheet. Never the contact's row, key, picture or name alone. A node sends both members since 0.7.7"
     tag: "row_contacts_unproven.*"
   - ceg: x_private:contact_request_accept
     use: emit
@@ -625,16 +625,12 @@ is served, and only the ignore still answers that way.
    disabled with a reason is CIRISClient's; no string in the bundle says that
    reason today.
 2. **Which cell rules a row addressed to one person.** On 0.6 the accept signs
-   the person's owner binding of this device and their device occurrence, both
-   at `self`, both addressed to the new contact. The pinned table has no cell
-   for an addressee: read by scope, `ownership:*` authorize at `self` takes one
+   the person's owner binding of this node and their device occurrence, both at
+   `self`, both addressed to the new contact. The pinned table has no cell for
+   an addressee: read by scope, `ownership:*` authorize at `self` takes one
    step and `identity:occurrence` attest always confirms. This card holds the
-   write to the stricter cell. CSD-005 models the same route (its Add) as a
-   write that signs no row and takes one step, read from an earlier 0.6 source
-   (its §3.1 names the commit); the v0.7.5 source addresses the rows
-   (`ADDRESSED_ROWS_AWAIT_PERSIST = false`, `src/contacts_chat.rs:992`). The
-   two cards disagree until CIRISConstitution says which cell an addressed row
-   is read by, and CSD-005 is re-read against v0.7.5.
+   write to the stricter cell. CSD-005 holds its Add, the same route, to the
+   same cell. Decides: CIRISConstitution (CIRISConstitution#290).
 3. **The row's receipt.** This card said a request's row opens the grant's
    receipt (CSD-006). It was never built (the row has no press), and a 0.6
    entry carries no envelope to draw one from: such a receipt would name the

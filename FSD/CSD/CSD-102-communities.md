@@ -956,9 +956,9 @@ CSD-070's commons brake.
   re-reads the room's invitations (`GET /v1/communities/{community_id}/invites`).
 
 Unaffected: role changes, leave, dissolve, re-adding someone already active
-(still `community.already_member`; 0.7.7: pending (CIRISServer), and until
-then the generic refusal line `mobile.community_act_failed` with the node's
-detail is the fallback), and pair rooms (the contact grant each side authors).
+(still `community.already_member`; on 0.6 a node says it since 0.7.7, and an
+older one sends the invitation all the same), and pair rooms (the contact
+grant each side authors).
 
 ## 4. Flow (how)
 

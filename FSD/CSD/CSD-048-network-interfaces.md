@@ -266,7 +266,7 @@ card's.
 | `transport_bytes_out_total` | keyed by medium | `{}`, or `{"mesh_row_served_bytes": n}`: body bytes of rows served (`:82`) |
 | `peer_reachability_ratio` | keyed `"{peer_key_id}:{medium}"` (`src/federation_surface.rs:222` at 0.5.217) | always `{}` and named in `unsourced` (`:83`, `:90-95`, `:204`). "47 keeps no per-peer ratio" (the server's FSD, §3) |
 | what says which shape this is | neither member on the right: the client's model of the answer, written against 0.5, has no field for them (`models/federation/FederationMetrics.kt`) | `unsourced` (`:204`) and `metrics_totals` (`:214`). `plane_note` is on both lines, with different words |
-| a figure per medium | live | **0.6: pending (CIRISServer)**. Edge 47 keeps its counters by node, link and peer (`src/mesh_runtime.rs:1288-1306`), not by medium |
+| a figure per medium | live | **0.6: pending (CIRISServer#1054)**. Edge 47 keeps its counters by node, link and peer (`src/mesh_runtime.rs:1288-1306`), not by medium |
 
 The screen is to tell the two apart by what the node says of itself, never by
 its version string: the answer's own `metrics_totals` member, or the `edition`
@@ -488,7 +488,7 @@ deleted in the commit that closes it.
   open_while: 'fun refreshNow\(\) \{\s+viewModelScope\.launch \{\s+runRead\("getFederationMetrics"\)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
-  code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, raised with CIRISConstitution for CSD-094''s 3 s read). Build the code''s behaviour, not the flicker. What a timed read that fails leaves on screen is the gap failed-reread-keeps-rows'
+  code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. What a timed read that fails leaves on screen is the gap failed-reread-keeps-rows'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
   open_while: 'runRead\("getFederationMetrics:auto"\)'
@@ -563,21 +563,20 @@ not added by this card.
 3. **What a timed read leaves on screen.** The grammar drops an answer when it
    asks again, so a card with a timed read draws `loading` between two answers
    or leaves the read out of its model. CSD-005, CSD-091 and CSD-094 carry the
-   same gap and record it as raised with CIRISConstitution for CSD-094's 3 s
-   read. This card follows them for a read that is out: the rows stay. Still
-   open for this screen is a timed read that fails. As modelled it draws the
-   error state and no row. The other answer is the last rows under a line that
-   says when they were read and that the last read failed; the registry names
-   a `freshness` slot on StateBlock and gives it no meaning, and this answer
-   carries no time to put in it. A third answer is already written down for
-   other screens: CSD-005 and CSD-091 record that a failed quiet read changes
-   nothing on screen, which leaves the last rows with no sign that they are
-   old. Decides: CIRISConstitution for the grammar and the slot; the client
-   lead for what this screen draws meanwhile.
+   same gap (CIRISConstitution#284). This card follows them for a read that is
+   out: the rows stay. Still open for this screen is a timed read that fails.
+   As modelled it draws the error state and no row. The other answer is the
+   last rows under a line that says when they were read and that the last read
+   failed; the registry names a `freshness` slot on StateBlock and gives it no
+   meaning, and this answer carries no time to put in it. A third answer is
+   already written down for other screens: CSD-005 and CSD-091 record that a
+   failed quiet read changes nothing on screen, which leaves the last rows
+   with no sign that they are old. Decides: CIRISConstitution for the grammar
+   and the slot; the client lead for what this screen draws meanwhile.
 
 ### 6.4 Asks to other repositories
 
-1. **CIRISServer: the operator gate's refusals carry no reason id.**
+1. **CIRISServer#1053: the operator gate's refusals carry no reason id.**
    `require_owner_session` answers `{"error": …}` through `err`
    (`src/federation_peers.rs:114-116`, `:181-199`), and the operator gate
    returns that answer for this read (`src/auth/operator_gate.rs:43-46`). Its
@@ -594,7 +593,7 @@ not added by this card.
    `src/operator_surface.rs:50` and `src/memory_api.rs:593`), so the ids would
    reach every screen that reads one of those. With the ids, `denied` becomes a
    refusal keyed on `reason_id`.
-2. **CIRISServer, with CIRISEdge: nothing is counted per medium on 0.6.** The
+2. **CIRISServer#1054, with CIRISEdge: nothing is counted per medium on 0.6.** The
    byte families hold one edge counter each and reachability has no source
    (`src/federation_surface.rs:81-83`, `:90-95`). What this card needs is
    either a count of bytes in and out per medium, and what stands for
@@ -607,8 +606,8 @@ not added by this card.
    metrics reads to the 47 tokens … or keep summing the families"), so the
    counter names drawn as transports are a client defect (§6.1,
    `tokens-drawn-as-transports`), not the server's.
-3. **CIRISConstitution: the `freshness` slot of StateBlock has no meaning in
-   the registry** (`manifests/ui_primitives.json`, the StateBlock entry's
-   `slots`), and no card can say "the last answer stands while the next is
-   asked" (§6.3, question 3). The second half is the question CSD-094 records
-   as raised; the slot is what this card adds to it.
+3. **CIRISConstitution#284: the `freshness` slot of StateBlock has no meaning in
+   the registry** (`manifests/ui_primitives.json`, the StateBlock entry's `slots`),
+   and no card can say "the last answer stands while the next is asked" (§6.3,
+   question 3). The second half is the question CSD-094 records as raised; the slot
+   is what this card adds to it.

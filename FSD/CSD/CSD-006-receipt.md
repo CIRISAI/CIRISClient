@@ -47,9 +47,9 @@ fields:
     tag: receipt_attester
   - ceg: x_private:cohort_scope
     use: display-only
-    type: "enum[self,family,community,affiliations,species,planet,federation]"
+    type: "enum[self,family,community,affiliations,species,biosphere,federation]"
     example: "family"
-    renders: "Who can see it — a ScopePill: Just me / Family / Local community / Communities and affiliations / Everyone (the 7→5 fold on CohortScope)"
+    renders: "Who can see it: a ScopePill that names the circle the node sent (self, family, community, affiliations or federation). A row at species or biosphere has no circle of its own and is said in words (CIRISConstitution#292)"
     tag: receipt_scope
   - ceg: x_private:dimension
     use: display-only
@@ -127,8 +127,9 @@ provided." (People hands the sheet no holders). The edition and the kind of each
 change what a row says, not whether it is drawn, so they are words and not inputs here
 (`CSD5.md` §6). Two rows are wrong today, in the code: "What it is" on a node that did
 not answer edition 1 (two gaps: how the sentence is drawn, and when), and the notes.
-They are the three `csd:code_gaps` below. Whether the sentence's words are true of a
-contact a v0.7.5 node added is §6, open question 3.
+They are the first three `csd:code_gaps` below; the fourth is the pill's, on a row that
+sends its scope (`scope-pill-folds-circles`). Whether the sentence's words are true of
+a contact a v0.7.5 node added is §6, open question 3.
 
 **What the model leaves out.** The sheet's acts. Open chat, Rename and Remove are
 drawn by this file, and each is People's: CSD-005 opens the chat, holds the rename and
@@ -202,6 +203,12 @@ acts:
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/primitives/Receipt.kt
   open_while: 'val notes: List<ReceiptNote> = emptyList\(\)'
+- id: scope-pill-folds-circles
+  card: 'the pill names the circle the node sent: community and affiliations are two circles, and a row at species or biosphere, which have no circle of their own, is said in words (CIRISConstitution#292)'
+  code: 'cohortScopeOf draws community and affiliations as one circle, and species, biosphere, planet and federation as another; it also reads planet as another word for biosphere, for which CC has no note (CIRISConstitution#294)'
+  issue: 'CIRISClient#725'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt
+  open_while: '"community", "affiliations" -> CohortScope\.GLOBAL_COMMUNITIES'
 ```
 
 ## 3. Contracts (who)
@@ -244,21 +251,21 @@ that wants a `ByRule` fact names the section that fixes it.
 
 **A contact on 0.6, and what its row does not say.** A contact is an entry kept
 on this node, not a consent grant (CSD-005 §3.1), and `GET /v1/contacts`
-sends no `grant`. CSD-005 §3.1, read from an earlier 0.6 source, says the add signs no
-row. At v0.7.5 the add does more: with the person's key open on this node, or through
-the person's other node on a device that holds no key of theirs, it signs the person's
-owner binding of this node and their device occurrence, both addressed to the contact
-(`add_contact_for_owner`, `src/contacts_chat.rs:1167-1186`; `address_to_contact`,
-`src/rooms.rs:4464-4543`), and the list row says nothing of it. The code draws
-"What it is" as "A contact kept on this device only. Nothing was signed." (en
-`mobile.receipt_contact_local`, `receipt_dimension`), and the attester, the scope and
-the rule each `NotSent`: "This was not provided." The sheet names no consent and
-guesses no audience. That sentence is this client's, not the node's, so it is not drawn
-as a value the node sent, and it is said only when the node answered edition 2. The code
-breaks both rules today: it draws the sentence as a value the node sent (gap
-`local-sentence-drawn-as-sent`), and draws it on any edition but 1, an edition it never
-read included (gap `local-sentence-on-unread-edition`). Whether its words are true of a
-contact added at v0.7.5 is §6, open question 3.
+sends no `grant`. The add can sign rows all the same (CSD-005 §2.1): with the person's
+key open on this node, or through the person's other node on a device that holds no key
+of theirs, it signs the person's owner binding of this node and their device occurrence,
+both addressed to the contact (v0.7.5 `add_contact_for_owner`,
+`src/contacts_chat.rs:1167-1186`; `address_to_contact`, `src/rooms.rs:4464-4543`), and
+the list row says nothing of it. The code draws "What it is" as "A contact kept on this
+device only. Nothing was signed." (en `mobile.receipt_contact_local`,
+`receipt_dimension`), and the attester, the scope and the rule each `NotSent`: "This was
+not provided." The sheet names no consent and guesses no audience. That sentence is this
+client's, not the node's, so it is not drawn as a value the node sent, and it is said
+only when the node answered edition 2. The code breaks both rules today: it draws the
+sentence as a value the node sent (gap `local-sentence-drawn-as-sent`), and draws it on
+any edition but 1, an edition it never read included (gap
+`local-sentence-on-unread-edition`). Whether its words are true of a contact added at
+v0.7.5 is §6, open question 3.
 
 **Where this template does NOT apply, and says so.** The Moderation card
 (CSD-065) files a `ModerationEvent` and gets back `{attestation_id, duty}`
@@ -313,23 +320,25 @@ Each stays open until the one named answers it.
    `packaging/csd5/baseline.json`) holds none of the three, and the whole gate fails on
    them until it does or CSD-005 claims the sheet and its Close with `was:` rows. Who
    decides: CIRISClient (Eric), with CSD-005's open question 3 (four cards on one surface).
-2. **What a 0.6 receipt says for a signed item.** At v0.7.5 nothing builds the
-   envelope the 0.5 routes attached: `grant_receipt` has no caller and `envelope_of` is
-   gone from `src/drive.rs` (§3). Whether a 0.6 file or chat message row carries the
-   five facts under other members was not read here; if it does not, every binding's
-   receipt on a 0.6 node reads "This was not provided." for the attester, the scope and
-   the rule. Who decides: CIRISServer, which members a 0.6 list row carries.
+2. **What a 0.6 receipt says for a signed item.** At v0.7.5 nothing builds the envelope the
+   0.5 routes attached: `grant_receipt` has no caller and `envelope_of` is gone from
+   `src/drive.rs` (§3). What the rows send instead, the same at 0.7.8: a message or a note
+   row sends `attesting_key_id`, `subject_key_ids` (always empty), `cohort_scope` (always
+   `community`) and `dimension` (`message_json`, `src/communities.rs:919-991`); a file row
+   sends `author` alone (`file_json`, `:1278-1294`); no row says which rule it follows. Who
+   decides: CIRISServer, which members a file row carries and where the rule is read from
+   (CIRISServer#1026).
 3. **What a 0.6 contact's receipt says it is.** The sentence the code draws, "A
    contact kept on this device only. Nothing was signed.", was written for an add that
-   signs no row (CSD-005 §3.1, an earlier 0.6 source). At v0.7.5 an add by a person's
-   code signs their owner binding of this node and their device occurrence, addressed
-   to the contact, whenever the person's key is open on this node or their other node
-   addresses them (§3), and the list row does not say whether it did. By this card's
-   rule (the sheet draws what the node sent, what a rule fixes, or "This was not
-   provided.") "What it is" on a 0.6 contact is not sent. The same rule (§1) says a row
-   that carries no signed claim has no hamburger, and a 0.6 contact row is drawn with one
-   because the sheet holds the contact's acts (CSD-005). Whether the receipt says "not
-   provided" there, or a sentence that claims only what this node keeps, and whether a
-   0.6 contact has a receipt at all: CIRISClient (Eric) decides. Whether the list row
-   carries what was signed for the contact (`device_rows_addressed`, or the rows
-   themselves): CIRISServer decides.
+   signs no row. An add by a person's code signs their owner binding of this node and
+   their device occurrence, addressed to the contact, whenever the person's key is open
+   on this node or their other node addresses them (§3), and the list row does not say
+   whether it did. By this card's rule (the sheet draws what the node sent, what a rule
+   fixes, or "This was not provided.") "What it is" on a 0.6 contact is not sent. The
+   same rule (§1) says a row that carries no signed claim has no hamburger, and a 0.6
+   contact row is drawn with one because the sheet holds the contact's acts (CSD-005).
+   Whether the receipt says "not provided" there, or a sentence that claims only what
+   this node keeps, and whether a 0.6 contact has a receipt at all: CIRISClient (Eric)
+   decides. Whether the list row carries what was signed for the contact
+   (`device_rows_addressed`, or the rows themselves): CIRISServer decides
+   (CIRISServer#1061).

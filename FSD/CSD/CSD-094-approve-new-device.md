@@ -302,7 +302,7 @@ instances:
 acts:
   # The card's own 3 s read (awaited, never overlapping); it is not a control and no tag is drawn for it. NOTE: the model's
   # `ask` drops the old answer, so as modelled a read empties the list and closes the sheet. The code keeps the rows and the
-  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6).
+  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6, CIRISConstitution#284).
   - {id: device_poll, effect: [{ask: requests}]}
   # Try again: a list that got no answer, or none with a reason id, is read again by hand.
   - {id: device_retry, present: "requests = failed or (requests = ok and requests.kind = refused)", effect: [{ask: requests}]}
@@ -374,7 +374,7 @@ the source cited beside them.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'a re-read drops the old answer first (CSD/5 L3, and the model''s `ask`); the model therefore draws loading and closes the sheet on every read'
-  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; raised with CIRISConstitution (CSD5 §6)'
+  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; CIRISConstitution#284 (CSD5 §6)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ApproveDeviceViewModel.kt
   open_while: '_state.value = _state.value.copy\(loading = true\)'

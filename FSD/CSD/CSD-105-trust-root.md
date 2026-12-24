@@ -44,12 +44,11 @@ owner: CIRISClient
   model: root.standing.Stalled
   blocked_on: 'O1'
 - id: lineage-head-unread
-  card: 'the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.5'
+  card: 'the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.0'
   code: 'no client method reads GET /v1/trust-root/lineage-head; the import attaches with no head'
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'v1/trust-root/lineage-head'
-  blocked_on: 'CIRISServer#693'
 - id: listing-wire-shape
   card: 'the listing is read in the shape CIRISServer v0.7.5 sends: {owner, roots[{root, bundle, owner_accepts}], entrenched, banner, held, valid, has_head, forks, other_roots, statements} (src/trust_root_api.rs:63-101); a root is named by `root` and its acceptance is `owner_accepts`'
   code: 'TrustRootListingDto reads posture and roots[{root_key_id, root_kind, accepted, verdict}] (the 0.5 shape), so on v0.7.5 the posture reads as a state this app does not know, every root is drawn with a blank id and every line of it as not said, Un-trust is offered on every root, and it sends DELETE /v1/trust-root/ with an empty id, which no route of the node matches: the node passes it to the AI assistant or answers a bare 404 (src/compose.rs:1612-1626), drawn as trust_root_untrust_not_on_this_node, and nothing is withdrawn'
@@ -311,7 +310,7 @@ fields:
     type: unconfirmed
     blocked_by: CIRISServer#693
     example: "head 9f3a… · no transparency services at genesis — the genesis charter is witnessed-off; a later bundle, at a strict majority of the standing roster, may add them (O5)"
-    renders: "the root's current lineage head and the witness quorum over it — what CC 3.2 T4a says a consumer MUST hold before attaching; no route serves it"
+    renders: "the root's current lineage head and the witness quorum over it — what CC 3.2 T4a says a consumer MUST hold before attaching. The head is served since 0.7.0 and not read (gap `lineage-head-unread`); no node serves cosignatures over it"
     tag: "proposed:row_trust_root_head_${root}"
   - ceg: x_private:seed_fingerprint
     use: display-only
@@ -788,7 +787,7 @@ shapes the code was written against.
 | un-trust a root | `DELETE /v1/trust-root/{root_key_id}` | `src/trust_root_api.rs:417-420` (handler `:360`) | **live on this node's own machine, called** — `untrustRoot` behind the destructive ConfirmSheet (the card's rule is one step, §2.2; gap `untrust-behind-confirm`). Response `{root_key_id, withdrawn, records_retained, entrenched, banner}` (`:388-396`) → `txt_trust_root_untrust_{withdrawn,records_retained,entrenched}`; refusals `trust_root.no_root`, `.withdraw_failed` by id. From CIRISServer#726 the delete withdraws EVERY live acceptance of the root (an upgraded node held its pre-v53 edge and the labelled one; on v62 there is one acceptance edge, §1.1); "Acceptance withdrawn" is exactly true, and the copy claims nothing about the owner's acceptance. **Remote reach** `blocked_by: CIRISServer#652` |
 | this node's own acceptance, as the wire states it | `roots[].accepted` | CIRISServer | **wrong on the wire, deliberately unread** — `list_roots` fills it from `verdict.user_accepts` (`:106-109`), a field `TrustRootVerdict` does not have; it is `false` for every root including the one the node is entrenched under. CIRISServer#681. The screen reads `verdict.edge_exists` (`TrustRootTest.acceptanceIsReadFromEdgeExistsNotTheBrokenAcceptedField`) |
 | the root's kind | `roots[].root_kind` | CIRISServer / CIRISPersist | `Family` / `Key` on the wire (the enum has no `rename_all`), lowercase in the handler's doc (`:71-72`) — compared case-insensitively, shown verbatim when unknown. CIRISServer#681 |
-| the lineage head and its witness quorum | `GET /v1/trust-root/lineage-head` `?since=<digest>` → the head chain since genesis, each bundle by `prev` with its Receipts (empty on 0.7.5: no charter names transparency services yet); 404 `trust_root.head_unknown`, 409 `trust_root.bundle_not_in_force` | CIRISServer 0.7.5 `src/trust_root_api.rs:371` (handler `:255`) | **served from 0.7.5, not called** (`csd:code_gaps` `lineage-head-unread`): the client reads no head before attaching, and the cosignatures over a head are still not served, so this still `row_trust_root_head_<root>`: CC 3.2 T4a / T6 make holding a witnessed, fresh head a MUST *before attaching*, and the acceptance edge MUST carry `attached_head_digest`; `import_root` writes the edge with neither. `blocked_by: CIRISServer#693` (the lineage-head cosign route, rc6) |
+| the lineage head and its witness quorum | `GET /v1/trust-root/lineage-head` `?since=<digest>` → the head chain since genesis, each bundle by `prev` with its Receipts (empty on 0.7.5: no charter names transparency services yet); 404 `trust_root.head_unknown`, 409 `trust_root.bundle_not_in_force` | CIRISServer 0.7.5 `src/trust_root_api.rs:371` (handler `:255`) | **served from 0.7.0, not called** (`csd:code_gaps` `lineage-head-unread`): the client reads no head before attaching, and the cosignatures over a head are still not served, so this still `row_trust_root_head_<root>`: CC 3.2 T4a / T6 make holding a witnessed, fresh head a MUST *before attaching*, and the acceptance edge MUST carry `attached_head_digest`; `import_root` writes the edge with neither. `blocked_by: CIRISServer#693` (the lineage-head cosign route, rc6) |
 | a seed's fingerprint before it is installed | **missing** — `import_root` installs and accepts in one call; `ImportResponse` carries no `root_key_id` or `fingerprint` | CIRISServer | **blocks** the T5 out-of-band step here; the sheet's `trust_root_import_note` states the limit. `blocked_by: CIRISServer#404` (the comment on that issue is this ask) |
 | who may call these | `require_loopback` and nothing else (`:422-424`) | CIRISServer | **weaker than `/v1/self/identity`** for "the most consequential local act there is" (the module's own words, `:26-29`): no owner session, no Origin check. CIRISServer#404's fix. The client already sends the owner bearer (`token`), so an owner gate lands without a client change |
 
@@ -801,12 +800,12 @@ refusal to `Refused(reasonId, detail)`, and a 404 with no id to
 
 **What CC 3.2 says this screen still cannot do.** T4a: *"A consumer that
 attaches a root … MUST hold that root's current lineage head together with a
-witness quorum of cosignatures over it"* — nothing on the wire carries a head,
-so adopting here is attaching on the bundle's self-verification alone, which
-T5 scopes to *tamper-evident, never authentic*. Without CIRISServer#693
-and #404, the confirm's note is the whole of the mitigation, and this CSD says so
-rather than moving the field to `proposed:` where it would read as a client
-gap.
+witness quorum of cosignatures over it"* — a node serves the head since 0.7.0 and
+no cosignatures over it, and this client reads neither, so adopting here is
+attaching on the bundle's self-verification alone, which T5 scopes to
+*tamper-evident, never authentic*. Without CIRISServer#693 and #404, the
+confirm's note is the whole of the mitigation, and this CSD says so rather than
+moving the field to `proposed:` where it would read as a client gap.
 
 ## 4. Flow (how)
 

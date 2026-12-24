@@ -153,10 +153,12 @@ local:
   # Setting up the AI assistant again could not delete its configuration.
   reset_failed:    {type: bool}
 reads:
-  # GET /v1/setup/status on the node, no session (CIRISServer src/auth/bootstrap.rs `setup_status`, loopback only).
-  # `unconfigured`: setup_required and not config_exists. The shell asks it at its gate (CIRISApp.kt
-  # `brainUnconfigured`) and hands the answer to this screen, which draws false for a read that failed. The node
-  # answers it about its own first run, not the assistant's (section 2.2, gap `set-up-door-reads-the-node`).
+  # Whether this device's assistant still needs setup. The shell asks at its gate (CIRISApp.kt `brainUnconfigured`)
+  # and hands the answer to this screen, which draws false for a read that failed. On a node that names
+  # `node:forwards-agent-routes` (server 0.7.4 and later, with an assistant) the assistant's own `cognitive_state`
+  # in GET /v1/system/health says it: SETUP is `unconfigured` (`brainUnconfiguredFrom`, ClientMode.kt). Elsewhere
+  # it is GET /v1/setup/status, no session (CIRISServer src/auth/bootstrap.rs `setup_status`, loopback only),
+  # setup_required and not has_env_file, which the node answers about its own first run.
   setup:
     via: {verb: GET, path: /v1/setup/status}
     of: []
@@ -429,8 +431,8 @@ The model above is the screen as it should be drawn. The code draws most of it, 
 the `was:` entries). Where it does something else, the difference is one entry below, and
 `packaging/check_csd_code_gaps.py` proves each entry against the tree. The largest are: the whole page waits
 for the AI configuration; a failed read is drawn as values (the .env file's for the configuration, Proxy and
-0 GB for the mode, no place for where you are); a switch of the mode is confirmed and its outcome is not
-said; and the one door to set up an assistant later is keyed on an answer that is never true on a claimed node.
+0 GB for the mode, no place for where you are); and a switch of the mode is confirmed and its outcome is not
+said.
 
 ```yaml csd:code_gaps
 - id: page-waits-for-config
@@ -519,14 +521,6 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'actions = \{\s*IconButton\(\s*onClick = \{ viewModel\.refresh\(\) \}'
-- id: set-up-door-reads-the-node
-  card: 'Set up your assistant (set_up_agent) is offered when this device''s node has no configured assistant (setup.unconfigured)'
-  code: 'the shell computes brainUnconfigured from GET /v1/setup/status as setup_required and not config_exists (CIRISApp.kt); the node answers that route itself and never forwards it (CIRISServer src/auth/bootstrap.rs setup_status: setup_required is the node''s own first run and config_exists its negation), so the value is true only before the node is claimed and btn_set_up_agent is never drawn to a signed-in person. The other ways into Setup in CIRISApp.kt are on sign-in and first run, so a person who chose no assistant has no door to add one later'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 's\.setup_required && !s\.has_env_file'
-  blocked_on: 'CIRISServer: no route says whether the node''s folded assistant still needs setup (section 7, question 3)'
-  owner: CIRISServer
 - id: communities-no-unanswer
   card: 'the answer is a Choice over its three values (opt_agent_settings_communities): unanswered, yes and no, so an answer can be taken back'
   code: 'LocalCommunitiesSection offers yes and no only; once answered, the question cannot be put back to unanswered on this screen'
@@ -596,7 +590,7 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns every country it knows, with its currency code. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
 | the agent's mode (client / proxy / server) | `GET` · `PUT /v1/system/agent-mode` | **CIRISAgent** (`routes/system/agent_mode.py`: `get_agent_mode` is OBSERVER, `put_agent_mode` SYSTEM_ADMIN) | live — `AgentModeSection`, agent builds only. GET answers `{data: AgentModeStatus}`. PUT answers 200 `{data, requires_restart: true}` (always true: it stores the mode and restarts nothing), 400 `{"error": "INSUFFICIENT_DISK", available_bytes, required_bytes}`, a 401 or 403 that is a sentence with no id (`dependencies/auth.py`), and a 500 that is a sentence. One step on this card (L6); the code confirms first and drops `requires_restart` (gaps `mode-switch-confirmed`, `mode-outcome-unsaid`). **This card owns it** (route map duplicate pair 9): it is the agent's configuration, like the AI configuration beside it, and nothing a node serves. The Network hub's `ModeCard` (LayerGlobalCommons, CSD-051) is the duplicate: a cohort surface calling an agent-only route, which 404s on a node build |
 | the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`), whose failure is read as enabled. A failed read is drawn from .env today (gap `config-failure-drawn-as-config`) |
-| the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen (`CIRISApp.kt` `brainUnconfigured`); it keys `btn_set_up_agent` (gap `set-up-door-reads-the-node`) |
+| the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen, and only from a node that does not name `node:forwards-agent-routes`; from one that does, `btn_set_up_agent` is keyed by the assistant's own `cognitive_state` in `GET /v1/system/health` (`CIRISApp.kt:1996-2005`, `brainUnconfiguredFrom`) |
 | language / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
 | self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route. **Not called from this screen**; the ladder is CSD-052's |
 | this build's locale manifest | — **nothing emits it** | **CIRISClient** | **missing, and ours.** CIRISVerify verifies `provenance:build_manifest:{target}:locale:{lang_code}` from v3.8.0 — `ciris-verify-core/src/federation_provenance.rs:56`, constructor `:160`, longest-prefix dispatch `:432`. What is absent is the PRODUCER: nothing in this repo outside `FSD/CSD/` names `build_manifest` — no workflow, no packaging script, no pinned `ciris-verify`. We ship the locale bundles (AGENTS.md: "`localization/` — the OTHER thing this repo owns"), so only we can sign them. **CIRISClient#102** |
@@ -714,14 +708,15 @@ the verified rung is a device test.
    Restart Edge) and nothing performs it. The card draws the truth, that the
    mode takes effect when the assistant restarts (`mode_restart`); who
    restarts it is section 7's second question.
-7. **The door to set up an assistant later reads the node.** The shell asks
-   `GET /v1/setup/status` whether the assistant needs setup, and the node
-   answers it about itself (CIRISServer `src/auth/bootstrap.rs`
-   `setup_status`; the proxy test in `src/proxy.rs` asserts the assistant's
-   answer is never reached). On a claimed node the answer is always no, so
-   `btn_set_up_agent` is never drawn. **Ask (CIRISServer): a route, or a
-   member of the node's own answer, that says whether the folded assistant
-   still needs setup** (section 7, question 3).
+7. **The door to set up an assistant later asks the assistant.** On a node that
+   names `node:forwards-agent-routes` (server 0.7.4 and later, with an assistant)
+   the assistant's own state in the node's `GET /v1/system/health`,
+   `cognitive_state: SETUP`, says that it still needs setup, and `btn_set_up_agent`
+   is drawn (`brainUnconfiguredFrom`, `models/ClientMode.kt:142-146`;
+   CIRISClient#605). `GET /v1/setup/status` is about the node itself (CIRISServer
+   `src/auth/bootstrap.rs` `setup_status`) and says no once the node is claimed; it
+   is asked only where that name is missing, and an app with an assistant on such a
+   node is refused before anything is drawn (`NodeTooOldForAppScreen`).
 
 ## 7. Open questions (who decides)
 
@@ -737,10 +732,9 @@ the verified rung is a device test.
    always answers `requires_restart: true` and restarts nothing. The card
    draws the second (`txt_agent_settings_mode_restart`).
 3. **Which route says whether this device's assistant still needs setup?**
-   CIRISServer: the node answers `GET /v1/setup/status` about its own first
-   run and never forwards it, so the client cannot ask the assistant's
-   `routes/setup/status.py`. Until it is answered, the one door to add an
-   assistant later is never drawn (gap `set-up-door-reads-the-node`).
+   *Settled* (kept here so the number still points somewhere): the assistant's
+   own `cognitive_state` in the node's `GET /v1/system/health`, since server
+   0.7.4 (section 6, number 7).
 4. **Is the sign-out confirm ruled?** This screen hands sign-out to the
    shell's, which confirms it. The question is CSD-037's section 7, question 3:
    Eric for the screen, CIRISConstitution for the rule, and whether its gated

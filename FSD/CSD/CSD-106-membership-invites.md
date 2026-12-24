@@ -96,7 +96,7 @@ fact because a ConfirmSheet has three fact slots, and it is said for every room,
 rooms excepted (a pair has no invite).
 
 **An inviter nobody proved is not named as a contact** (CIRISClient#646; `inviter_proven` null or
-false, 0.7.7: pending (CIRISServer)). The row and the sheet say "Someone who says they are {who}",
+false, which a node says since 0.7.7). The row and the sheet say "Someone who says they are {who}",
 {who} from `claims_to_be` alone, with "This device can't tell whether it's really them." on both,
 and no key is looked up for it. Where this device knows no name for the claim the row and the sheet
 say "Someone wants to connect", never "Someone you haven't named yet". **A decline is told to whoever invited**, and the decline sheet
@@ -682,10 +682,10 @@ node.** The exact shapes are §3.2.
   invitation, the nodes keep one room, the lower id, and the other is hidden
   from `GET /v1/communities`; its row says `superseded: true` in the inbox.
   `invitation_refused` in a 200 answer is how the opener learns the invitation
-  did not leave. An invitee whose device the inviter's node has no key for is
-  refused `membership.invitee_has_no_binding_key` until the invitee's device rows
-  (R6) reach the inviter as `introduction`. The client sends no `introduction`
-  today (open question 4).
+  did not leave. An inviter's node that holds no key of a device of the invitee's
+  asks the nodes it knows for their device rows itself, and refuses
+  `membership.invitee_has_no_binding_key` only when none brings one. The client
+  sends no `introduction` (open question 4).
 
 ```yaml csd:code_gaps
 - id: decline-confirmed
@@ -825,9 +825,9 @@ marked) answers: 401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.inva
 `community.author_signer_unavailable`.
 
 * **R1 `GET /v1/self/invites`.** No request. 200 `{invitee_key_id, invites: [{proposal_id, group_kind, group_id, group_name, is_pair_room, chat_with, superseded, private, role, proposer_key_id, proposed_at, expires_at}], contact_requests}`.
-  `proposal_id` and `group_id` are both the room's id; `group_kind` is always `"community"`; `role` is always null; `proposer_key_id` is the inviting voice (a room key in a private room, the person in a public one); `chat_with` (the opener's person key) is set on a pair room's row only; `superseded` is true on a pair invitation that lost a both-opened race; `proposed_at` is the arrival time, `expires_at` that plus 14 days; there is no `tier`. `contact_requests` is `[]`. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 `chat.store_unavailable` ("The inbox is not readable.").
+  `proposal_id` and `group_id` are both the room's id; `group_kind` is always `"community"`; `role` is always null; `proposer_key_id` is the inviting voice (a room key in a private room, the person in a public one); `chat_with` (the opener's person key) is set on a pair room's row only; `superseded` is true on a pair invitation that lost a both-opened race; since 0.7.7 a row also has `claims_to_be` (the person a pair invitation names) and `inviter_proven` (true, false, or null while that isn't known), and `chat_with` and `superseded` are set only where it is true (`src/membership_invites.rs:147-161`); `proposed_at` is the arrival time, `expires_at` that plus 14 days; there is no `tier`. `contact_requests` is `[]`. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 `chat.store_unavailable` ("The inbox is not readable.").
 * **R2 `POST /v1/self/invites/{proposal_id}/accept` and `…/decline`.** `{proposal_id}` is the room id. No body. 200 `{state: "accepted"|"declined", proposal_id, reply_id, group_kind: "community", group_id, awaiting}`; `awaiting` is `"the group's widening"` on accept and null on decline. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 404 `membership.invite_not_found`, 409 `rooms.person_record_not_held`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`.
-* **R3 `POST /v1/communities/{id}/invites`** (and `…/members`). Request `{key_id, role?, introduction?: [hex]}`; `introduction` is the invitee's `rows_hex` from R6. 202 `{state: "invited", proposal_id, group_kind: "community", group_id, invitee_key_id, role, expires_at}`: `proposal_id` is the envelope's id, `role` is echoed, `expires_at` is two hours out. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 400 `community.malformed`, 404 `community.not_found`, 400 `membership.invitee_malformed`, 409 `membership.invitee_has_no_binding_key`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 409 `rooms.person_record_not_held`, 502 `chat.write_failed`, 503 `chat.store_unavailable`. Not yet sent: 403 `community.not_a_contact` and 409 `community.already_member` are 0.7.7: pending (CIRISServer); the client keeps their sentences, and until a node sends them the refusal draws the generic line (`mobile.community_act_failed`) with the node's detail (`RefusalLine`, `CommunitiesScreens.kt`).
+* **R3 `POST /v1/communities/{id}/invites`** (and `…/members`). Request `{key_id, role?, introduction?: [hex]}`; `introduction` is the invitee's `rows_hex` from R6. 202 `{state: "invited", proposal_id, group_kind: "community", group_id, invitee_key_id, role, expires_at}`: `proposal_id` is the envelope's id, `role` is echoed, `expires_at` is two hours out. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 400 `community.malformed`, 404 `community.not_found`, 400 `membership.invitee_malformed`, 409 `membership.invitee_has_no_binding_key`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 409 `rooms.person_record_not_held`, 502 `chat.write_failed`, 503 `chat.store_unavailable`. Since 0.7.7 also 409 `community.already_member` and 403 `community.not_a_contact` (`src/communities.rs:577-595`); an older 0.6 node tests neither. An id the bundle has no sentence for draws the generic line (`mobile.community_act_failed`) with the node's detail (`RefusalLine`, `CommunitiesScreens.kt`).
 * **R4 `GET /v1/communities/{id}/invites`.** 200 `{community_id, invites: []}`, always empty: an invitation is an envelope the inviter's node does not keep. Refusals: the owner gate, 403 `community.delegation_denied`, 404 `community.not_found`.
 * **R5 `GET /v1/families/{id}/invites`** (at `eb88049b`; v0.7.5 answers 501 `families.not_in_0_6`, CIRISServer#908). 200 `{family_id, invites: [{proposal_id, voices}], total}`: the household's held widenings, each with the keys that have voiced it. No `state`, `invitee_key_id`, `proposer_key_id`, `expires_at`, `seated_now`, `viewer_key_id`. Refusals: 503 `family.store_unavailable`, 404 `family.not_found` for a non-member; the household routes' own gate (CSD-100). `POST …/invites`, `POST …/members`, `DELETE …/invites/{id}`, `POST …/changes/cosign`, `POST …/changes/assemble`: 501 `families.awaits_persist_family_scope`.
 * **R6 `GET /v1/self/device-rows`.** 200 `{key_id, rows_hex: [hex]}`: the signed rows that introduce this person's device to another node. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 with the rooms layer's reason id ("No device rows.").
@@ -926,9 +926,8 @@ cannot observe.
   `community.two_people_only` `{max_people: 2, members: 1, open_invitations: 1}`.
   Those answers are a test fixture (`CommunitiesLogicTest`). The refusal on
   `…/changes/envelope` was not reached: the probe's key was refused first as
-  `community.not_a_contact` (a 0.5 answer; on 0.6 and later the id is
-  0.7.7: pending (CIRISServer), and until a node sends it the refusal draws the
-  generic line, `mobile.community_act_failed`, with the node's detail).
+  `community.not_a_contact` (a 0.5 answer; a 0.6 node sends that id since 0.7.7,
+  R3).
 * **A quorum ROOM cannot seat an accepted invitee from this client.** The
   server seats them through `…/changes/envelope {op: add}` → cosign →
   assemble; this client does not call the community envelope route. The
@@ -969,7 +968,7 @@ cannot observe.
    0.6.0 (next wheel: 501 `community.changes_not_in_0_6`). Households:
    501 `families.not_in_0_6`, and their port is CIRISServer#908. Whether any comes into 0.6.0 is Eric's scope call;
    the server lists them to him as not in the cut. The client draws none of those doors on edition 2 and says so (`community_governed_pending`).
-4. **An invitee whose device the inviter's node has no key for.** Tracked as
-   CIRISServer#921 (fix: persist 62.0.3, an edge roll and a server re-pin). It
-   is not a client question: the client sends nothing extra for it, and
-   `introduction` stays as R3 and R9 describe it.
+4. **An invitee whose device the inviter's node has no key for.** Settled
+   (CIRISServer#921): since 0.6.0 that node asks the nodes it knows for the invitee's
+   device rows itself (`src/rooms.rs`, `fetch_invitee_rows`). The client sends nothing
+   extra for it, and `introduction` stays as R3 and R9 describe it.

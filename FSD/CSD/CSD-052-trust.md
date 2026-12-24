@@ -61,7 +61,7 @@ fields:
     use: display-only
     type: string
     example: verified
-    renders: "This device's own software check, on every install: the sentence for its state and reason (section 2.2), when it was checked, and the files that differ when the answer names them. 0.7.7: pending (CIRISServer)"
+    renders: "This device's own software check, on every install: the sentence for its state and reason (section 2.2), when it was checked, and the files that differ when the answer names them. The answer carries it since CIRISServer 0.7.7"
     tag: "txt_trust_check_state.device"
   - ceg: attestation:self_verify
     use: display-only
@@ -136,8 +136,9 @@ asks at the trust chip's pace. It also asks
 card from it if, and only if, the AI assistant listed them. The comments in
 `csd:inputs` cite CIRISServer v0.7.5 (`d8beb4f`; v0.7.6's answer is the same,
 `src/health.rs`), CIRISAgent v3.0.13 and CIRISAgent 3.1 (`release/3.1.0` at
-`847c694`, released as v3.1.0-stable on 2026-12-22). CIRISServer 0.7.7 is not
-released: what it adds is marked pending.
+`847c694`, released as v3.1.0-stable on 2026-12-22). What CIRISServer 0.7.7 adds
+is read from its source (`src/health.rs:657-747`,
+`src/self_manifest.rs:595-641`).
 
 **Whose answer the page reads (since CIRISClient#618).** One call,
 `getVerifyStatus` (`CIRISApiClient.kt:10283`), asks one of two routes, both on
@@ -239,7 +240,7 @@ reads:
   #     Found" (routes/node_proxy.py:183-188, :225-235). On a 404 the client reads the node's route above and does not
   #     ask this one again until the mode or the address changes (CIRISApiClient.kt:287-291, :320, :10332-10336).
   #     Before the mode is probed, any answer but a 200 sends it to the node's route too (:10338).
-  #   0.7.7: pending (CIRISServer), names agreed 2026-12-22 (CIRISClient#638): the node's data also carries `manifest`
+  #   since 0.7.7 (CIRISClient#638): the node's data also carries `manifest`
   #     {project, version, target, state, reason_id, checked_at, row_id, standing, approval, files, files_failed_count,
   #     files_failed} and `verify_version`, and `?refresh=true` starts a check, at most one a minute. CIRISAgent 3.1.0 has
   #     no field of either name, so its answer passes both through (`merge`). `agent_manifest`, the same members for the
@@ -448,8 +449,8 @@ not read; both are part of `tier_detail`.
 `SoftwareCheckCard`, given a title: "This device" for `manifest`, "AI assistant" for
 `agent_manifest`. The check's `state` decides what is drawn and its `reason_id`
 which sentence says it (`self_manifest.*`, in every bundle). It is read by the
-member and never by a version. 0.7.7: pending (CIRISServer); `agent_manifest`:
-pending (CIRISAgent).
+member and never by a version. A node sends `manifest` since 0.7.7;
+`agent_manifest`: pending (CIRISAgent).
 
 | `state` | colour | the line when the reason has no sentence |
 |---|---|---|
@@ -467,8 +468,10 @@ pending (CIRISAgent).
 * Under the sentence, each only when the answer carries it: how many files were
   checked, passed, not checked and failed (each its own count; "not checked" is never
   added to the failures), when it was checked, and the paths that differ.
-* `files`' members may still change. `checked`, `passed`, `not_checked` and `caches`
-  are read as counts; any other member, and one that is not a count, is left out.
+* `files` is null until the files were compared. 0.7.7 sends `checked`, `passed`,
+  `failed`, `missing`, `unexpected`, `caches`, `not_files`, `unreadable` and `reason`
+  in it. `checked`, `passed`, `not_checked` and `caches` are read as counts; any
+  other member, and one that is not a count, is left out.
 * `row_id`, `standing` and `approval` are not drawn.
 
 **The AI assistant's, until it sends `agent_manifest`**, from the same component:
@@ -495,7 +498,7 @@ last one, and no sentence promises more.
 | install | this device | AI assistant | level |
 |---|---|---|---|
 | node-only, to 0.7.6 | "Not reported" | not drawn | none |
-| node-only, 0.7.7 (pending) | its state | not drawn | none |
+| node-only, 0.7.7 and later | its state | not drawn | none |
 | AI assistant before 3.1 (its 404, then the node's answer), to 0.7.6 | "Not reported" | "Not reported" | 1: the self-check passed, L2 to L4 not reported. "Nothing was found wrong." (gap `level-beside-an-older-assistant`) |
 | AI assistant before 3.1, 0.7.7 and later | its state | "Not reported" | 0, read from this device's answer, whose `binary_ok` is false because it ran no self-check (gap `level-beside-an-older-assistant`) |
 | 3.1.0 on a desktop, version registered, no identity key | as the node above | files match | 4, "AI assistant validated - Awaiting identity confirmation"; L1 not checked |
@@ -637,7 +640,7 @@ and Refresh's reason.
 |---|---|---|---|
 | the ladder, with an AI assistant | `GET /v1/agent/verify-status` | **CIRISAgent** 3.1 (v3.1.0-stable; `routes/verify_status.py:203-212`): the node's `data` with the AI assistant's attestation over it, the same shape (`merge`, `:185-200`); a v0.7.5 node passes the path to its AI assistant (brain fallback, `src/compose.rs:1612-1626`) | read by `getVerifyStatus` (`CIRISApiClient.kt:10283`, the choice at `:10326-10341`) whenever the probed mode is AGENT (never by a version string), and before the mode is probed; `VerifyStatusSourceTest`. CIRISAgent v3.0.13 has no such route: a brain path it does not serve is its 404 (`routes/node_proxy.py:225-235`), and the app then reads the node's row below and does not ask again until the mode or the address changes (`CIRISApiClient.kt:287-291, 320`) |
 | the ladder, node-only (and the fallback) | `GET /v1/system/verify-status` | CIRISServer | live, the node's own, no gate (v0.7.5 `src/health.rs:637-714`, merged `src/compose.rs:1165-1174`). The node answers it **itself**, and cannot pass it on: the AI assistant's handler of the same path asks the node for it (a loop, 3.1 `routes/verify_status.py:42-47`). Read node-only, after the AI assistant's 404, and, before the mode is probed, when the AI assistant's answer is not a 200 (`CIRISApiClient.kt:10328-10338`). Read with an AI assistant (CIRISClient 0.6.16 to #618), it hid the AI assistant's level and its pending device check (the owner's phone on 3.0.13: 1 of 5 where 3.0.11 read 4). CIRISAgent v3.0.13 serves this path on its own port too (`routes/verify_status.py:196-200`), which the app does not reach |
-| this device's own software check | `manifest` and `verify_version` on `GET /v1/system/verify-status`; `?refresh=true` starts one, at most one a minute | CIRISServer | **0.7.7: pending (CIRISServer)**; names agreed 2026-12-22 (CIRISClient#638). Read by the member. The members inside `files` may still change. Today the read carries no session, so `files_failed` is there only when the app runs on the device it asks (loopback) |
+| this device's own software check | `manifest` and `verify_version` on `GET /v1/system/verify-status`; `?refresh=true` starts one, at most one a minute | CIRISServer | **live since 0.7.7** (`src/health.rs:657-747`; CIRISClient#638). Read by the member. Today the read carries no session, so `files_failed` is there only when the app runs on the device it asks (loopback) |
 | the AI assistant's own software check | `agent_manifest` on `GET /v1/agent/verify-status`, the same members | CIRISAgent | **pending (CIRISAgent)**, its name proposed. Until then `module_integrity_ok`, its summary and its lists (§2.2) |
 | substrate fabric versions | `GET /v1/system/fabric` (best-effort, never gates the page) | **CIRISAgent** (v3.0.13 `routes/system/fabric.py:74`) | live, **agent-only** — CIRISServer v0.7.5 does not serve it (`routes.tsv` has no `system/fabric`), so it reaches the AI assistant through the node's brain fallback and is a bare 404 on a node with none; the card then quietly does not appear |
 | the mobile device attestation (Play Integrity / App Attest) | `GET /v1/setup/verify-status` | **CIRISAgent** (v3.0.13 `routes/setup/attestation.py:297`) | live, and agent-only — correctly gated off on a node. It starts from this page only when the answer says `level_pending: true` and the host gave the page a device-attestation callback. The node's answer does not say true, so with an AI assistant before 3.1 it never starts; the AI assistant's 3.1 answer says true while its device check waits (3.1 `routes/verify_status.py:8-14, 173-182`), and then it does (§2.1) |
@@ -705,12 +708,11 @@ expect:
 ```
 
 `txt_trust_check_state.device` reads `not_reported` there and the check's state from
-0.7.7 (pending). With an AI assistant, `card_trust_check.assistant`,
-`card_trust_summary`, `txt_trust_level`, `trust_tiers`, five `item_tier_<n>` and
-`item_diagnostics_log` are drawn too, and `trust_fabric_card` with five
-`fabric_row_<name>` rows. Pressing `item_tier_5` draws `btn_l5_copy_diagnostics`.
-What each install reads is §2.2's last table; `TrustPageTest` holds it against a
-stub, not a node.
+0.7.7 on. With an AI assistant, `card_trust_check.assistant`, `card_trust_summary`,
+`txt_trust_level`, `trust_tiers`, five `item_tier_<n>` and `item_diagnostics_log`
+are drawn too, and `trust_fabric_card` with five `fabric_row_<name>` rows. Pressing
+`item_tier_5` draws `btn_l5_copy_diagnostics`. What each install reads is §2.2's
+last table; `TrustPageTest` holds it against a stub, not a node.
 
 ## 5. QA plan
 
@@ -776,7 +778,7 @@ different things on one destination, and neither is the one about people (gap
 3. **What the page draws node-only.** *Settled* (kept here so the number still
    points somewhere). No level: this device's own software check in its place
    (§2.2). *Decided by:* the owner (CIRISClient#638), with CIRISServer for the
-   answer's shape (0.7.7: pending).
+   answer's shape (sent since 0.7.7).
 4. **Which answer the page reads with an AI assistant.** *Settled* (kept here
    so the number still points somewhere). CIRISAgent serves its merged answer
    at a path the node does not serve and so passes on,

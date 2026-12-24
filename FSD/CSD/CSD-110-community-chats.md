@@ -120,11 +120,11 @@ A chat whose contact was removed is one person's too, by `chat_with`.
 
 **A chat that never came to anything is offered for removal, and never removed by itself**
 (CIRISClient#646). A node marks the rooms left over from lost attempts to start a chat
-`unfinished_chat: true` (0.7.7: pending (CIRISServer)). Such a row says "This chat was never
-finished. You can remove it." and has Remove: `POST /v1/communities/{id}/leave`. The code asks first, in the
-sheet every room's Leave has (gap `unfinished-remove-confirmed`). It does not open, because its contact's chat is another room; New chat does not take it for
-that chat, and it is no group on People. A refusal is said by its id above the rows, no answer says
-it isn't known, and the rooms are read again either way.
+`unfinished_chat: true` (since server 0.7.7). Such a row says "This chat was never finished. You can remove
+it." and has Remove: `POST /v1/communities/{id}/leave`. The code asks first, in the sheet every room's Leave
+has (gap `unfinished-remove-confirmed`). It does not open, because its contact's chat is another room; New
+chat does not take it for that chat, and it is no group on People. A refusal is said by its id above the
+rows, no answer says it isn't known, and the rooms are read again either way.
 
 **On this list a chat between two people is a row like any other** (the rule
 since client 0.6.15, #515). It sits in the one order, newest first, with no
@@ -266,8 +266,8 @@ what is typed there is entered on that conversation (CSD-091).
   (`ContactOpens`, CSD-005 §2.1; CIRISClient#646). After no answer the list says "Your
   request may not have reached {who} yet.", reads the rooms again, and the person's row on
   People has Try again. A row here does not draw where a request stands. A node that keeps
-  requests (0.7.7: pending (CIRISServer); CSD-005 §2.1) can answer before there is a room: the
-  chat opens all the same and says where the request is;
+  requests (since server 0.7.7; CSD-005 §2.1) can answer before there is a room: the chat
+  opens all the same and says where the request is;
 * whether a conversation exists is known only from an answer: until the rooms read
   answered the person's row says so and offers neither.
 
@@ -318,7 +318,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "on a room the node marks `unfinished_chat: true`: 'This chat was never finished. You can remove it.', with Remove. The row does not open. 0.7.7: pending (CIRISServer)"
+    renders: "on a room the node marks `unfinished_chat: true`: 'This chat was never finished. You can remove it.', with Remove. The row does not open. A node marks a room so since 0.7.7"
     tag: "txt_community_chats_unfinished.*"
   - ceg: x_private:room_open_by_id
     use: display-only
@@ -529,7 +529,7 @@ reads:
       # the room is a chat between two people (`CommunityRoom.isTwoPersonChat`, client 0.6.15, #515): the node calls it
       # a pair, or counts exactly two people in it (`member_count`, or `members` when longer). Never the room's name.
       two:     {type: bool, facet: data}
-      # `unfinished_chat: true`: left over from a lost attempt to start a chat (0.7.7: pending (CIRISServer)).
+      # `unfinished_chat: true`: left over from a lost attempt to start a chat (since server 0.7.7).
       unfinished: {type: bool, facet: data}
       # the room is this person's notes-to-self room: its id is one the notes answer names in `self_rooms` (CSD-008 §3).
       # The client can tell it only while the notes read is answered (`room_row`); a room of one otherwise.
@@ -935,7 +935,7 @@ agent's.
 | what waits: a device asking to join | `GET /v1/self/add-device` | CIRISServer `src/add_device.rs:1378` (CSD-094) | a row in phase `held` waits for the owner's answer |
 | the people New chat picks from | `GET /v1/contacts` | `list_contacts`, `src/contacts_chat.rs` (CSD-005) | whether a conversation with them exists comes from the rooms read (`chat_with`), never from this one on 0.6 |
 | found a chat with a new person | `POST /v1/chat` `{key_id}` | `start_chat` (`src/communities.rs` on 0.6; `contacts_chat.rs` on 0.5) | founds the pair room and invites the other person: a `group:roster` attest and a `membership:{stage}` attest at stage proposal, both confirmed always (CC's cell). Sent by the presses CSD-091 §2.3.1 lists and by nothing else |
-| remove a chat that never came to anything | `POST /v1/communities/{id}/leave` | `src/communities.rs`; the row's `unfinished_chat` is **0.7.7: pending (CIRISServer)** | `ChatsViewModel.removeUnfinished`, on the press of Remove and only for a row so marked (§2.0) |
+| remove a chat that never came to anything | `POST /v1/communities/{id}/leave` | `src/communities.rs`; the row's `unfinished_chat` is sent since 0.7.7 (`src/communities.rs:338`) | `ChatsViewModel.removeUnfinished`, on the press of Remove and only for a row so marked (§2.0) |
 | the node's edition | `GET /v1/federation/conformance` | CIRISServer (CSD-102 §3) | `CommunitiesViewModel.refresh` reads `edition` (`2` is 0.6, no member is 0.5.x) once, for the founding card; the list itself is drawn the same on both and reads no edition, so it is context, not an input |
 | found a room | `POST /v1/communities` | `create_community` | CSD-102's write; sends `tier` and nothing else of place; `cohort_subkind` is **0.6: pending (CIRISServer#852)** |
 | the room just selected | `GET /v1/communities/{id}` | `CommunitiesViewModel.select` | after founding, the list opens the new room |

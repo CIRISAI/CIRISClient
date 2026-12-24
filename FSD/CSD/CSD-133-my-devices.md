@@ -196,23 +196,26 @@ Read against CIRISServer `e06b8e71` (`src/auth/bootstrap.rs` `owned_nodes_of`,
 ### 2.3 Release, under a draft fence
 
 Release is the act this card exists for, and the gate does not walk it, for one
-reason that is CC's and Eric's to settle. `POST /v1/self/nodes/{node_key_id}/release`
-puts a **withdraw**: the owner's signed withdrawal of the owner-binding the claim
-wrote and, since 0.5.218, of the node's occurrence of the owner (`evict_device`,
+reason that is Eric's to settle. `POST /v1/self/nodes/{node_key_id}/release` puts a
+**withdraw**: the owner's signed withdrawal of the owner-binding the claim wrote and,
+since 0.5.218, of the node's occurrence of the owner (`evict_device`,
 `src/self_devices.rs`). CC's table gives a withdraw `confirm: false` (one step,
-`undo` true by an authorize), and L6 refuses a confirm in front of one. The screen
-puts a confirm in front of Release (three facts: the device, what changes, who
-signs) and a second one in front of releasing the device being used (its third
-fact: this session ends), and Try again re-sends the act after an incomplete
-release with no confirm at all. The table does not know that the node reverts to
-unowned and, once the roster's quorum lands it, erases itself (CSD-037), and CC's
-own caution is that "has a way back" is about the row, not the world. So the
-pinned cell cannot hold what the screen does, and the gate cannot hold a
-`confirm: true` against it. The write stays confirmed in the model, as CSD-007's
-file withdraw does (`FSD/CSD5.md` §4, "not yet held by the gate"); **open question
-2** is whether Release is one step, as the table says, or confirmed, as the screen
-is (Eric rules; CIRISConstitution answers whether the cell needs a stage for it).
-No ruling covers it: the message-withdraw ruling (2026-12-02) is a message's.
+`undo` true by an authorize), and L6 refuses a confirm in front of one. The half that
+evicts the device is another row: an eviction is `identity:occurrence_revocation`
+attest at stage `user_self`, `confirm: true` with no way back, by the roster's
+two-path `self_roster_evict` (CC 3.3.6, 3.3.6.4). The node writes a `withdraws` of
+the `identity:occurrence` row instead (CSD-037 §2.2, CSD-095 §3). The screen puts a
+confirm in front of Release (three facts: the device, what changes, who signs) and a
+second one in front of releasing the device being used (its third fact: this session
+ends), and Try again re-sends the act after an incomplete release with no confirm at
+all. The table does not know that the node reverts to unowned and, once the roster's
+quorum lands it, erases itself (CSD-037), and CC's own caution is that "has a way
+back" is about the row, not the world. So the pinned cell cannot hold what the screen
+does, and the gate cannot hold a `confirm: true` against it. The write stays
+confirmed in the model, as CSD-007's file withdraw does (`FSD/CSD5.md` §4, "not yet
+held by the gate"); **open question 2** is whether the withdraw of the owner binding
+is one step, as the table says, or confirmed, as the screen is (Eric rules). No
+ruling covers it: the message-withdraw ruling (2026-12-02) is a message's.
 
 **A release that got no answer is its own state, not a refusal.** The node signs
 before it answers, so a lost answer can follow a release that happened. The outcome
@@ -363,10 +366,10 @@ row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 40
    `GET /v1/setup/owned-nodes` (a row linking the device's key to its node, CIRISPersist#1158)? If
    not, My devices never lists it. Also: does Release of that node withdraw the device's own
    `identity:occurrence` (`evict_device` takes the keys `occurrence_keys_of_node` finds for the node)?
-2. **Release's confirm** against CC's cell (§2.3): Eric rules whether it is one step or confirmed;
-   CIRISConstitution answers whether the cell needs a stage for it. CC's cell for the release
-   withdraws reads `selfAct` while the server holds the occurrence withdraw for the self roster's
-   quorum: which policy is right.
+2. **Release's confirm** against CC's cell (§2.3). For the device's occurrence CC answers it: the
+   eviction row is confirmed, has no way back and follows the roster's two-path policy (CC 3.3.6,
+   3.3.6.4), so the server is right to hold it for the roster's quorum. For the withdraw of the owner
+   binding alone it is open whether it is one step or confirmed: Eric rules.
 3. **View** is absent on 0.6; whether the relay or another read of a second owned node returns
    for 0.6.0 (Eric, CIRISServer). `GET /v1/self/sessions` says which of the person's devices answers
    each exchange (`this_device`, `handler_label`) and could mark "This device" in the roster; not drawn.

@@ -197,11 +197,12 @@ agent's, unless no agent is there.
 `DELETE /v1/scheduler/tasks/{task_id}` signs no row. The scheduler deletes the
 task from memory (`service.py:735-764`). A cancelled task is not listed again,
 no route restores it, and the list never carried its trigger prompt
-(`ScheduledTaskResponse`, `routes/scheduler.py:28-40`), so a person cannot type
-it again from what this screen showed. That is a write with no way back. The
-registry's L6 (`packaging/csd5/ui_primitives.json`, draft 7) ends with two
-sentences that both bear on it: "A write that signs no row is confirmed when it
-cannot be undone", and "A stop is confirmed or one step as CC 4.5.13 places it."
+(`ScheduledTaskResponse`, `routes/scheduler.py:28-40`; CIRISAgent#1482), so a
+person cannot type it again from what this screen showed. That is a write with
+no way back. The registry's L6 (`packaging/csd5/ui_primitives.json`, draft 7)
+ends with two sentences that both bear on it: "A write that signs no row is
+confirmed when it cannot be undone", and "A stop is confirmed or one step as CC
+4.5.13 places it."
 The card takes the first: the sheet names the task and says it cannot be brought
 back. The Kotlin sends the DELETE at the tap (gap `cancel-sent-without-confirm`).
 The second reading is that cancelling a task is a stop. CC 4.5.13 (the "One
@@ -231,10 +232,7 @@ sentence and no id: 404 `Task not found: <id>` (`routes/scheduler.py:391`) and
 (`dependencies/auth.py:791-810`). So the outcome is named `declined` and not
 `refused`, and the line it draws cannot say which of the two it was (§3 carries
 the ask for ids). The list is read again after a decline too: a 404 means the
-list that offered the task is old, or that the row is one of the dream schedules
-the list carries and the scheduler does not hold. Those are listed as PENDING or
-ACTIVE (`routes/scheduler.py:147-154`), so Cancel is drawn on them, and each
-cancel of one answers 404 (§3).
+list that offered the task is old.
 
 **What the model leaves out** (`CSD5.md` §6, and these):
 
@@ -350,7 +348,8 @@ reads:
 writes:
   # DELETE /v1/scheduler/tasks/{task_id} (routes/scheduler.py:373; ADMIN). Signs no row. The scheduler deletes the task
   # (service.py:735-764): a cancelled task is not listed again, no route restores it, and the list never carried its
-  # trigger prompt, so it cannot be typed again from this screen. No way back, so it is confirmed (L6).
+  # trigger prompt (CIRISAgent#1482), so it cannot be typed again from this screen. No way back, so it is confirmed
+  # (L6).
   cancel:
     via: {verb: DELETE, path: "/v1/scheduler/tasks/{task_id}"}
     sends: []
@@ -598,7 +597,7 @@ entry in the same commit.
   open_while: 'catch \(e: Exception\) \{\s+logError\(method, "Scheduler stats read failed: \$\{e\.message\}"\)\s+\}'
 - id: tiles-fall-back-to-the-list
   card: 'Pending and Recurring are the stats answer''s own numbers (tasks_pending, recurring_tasks), or an em dash when the stats were not read (CSD/5 L4)'
-  code: 'when the stats read failed and the list was read, the two tiles draw this device''s count over the rows listed: at most 50 rows, dream schedules included, and for Pending only the rows whose status is PENDING, where the agent''s tasks_pending counts every active task'
+  code: 'when the stats read failed and the list was read, the two tiles draw this device''s count over the rows listed: at most 50 rows, and for Pending only the rows whose status is PENDING, where the agent''s tasks_pending counts every active task'
   issue: 'CIRISClient#705'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SchedulerViewModel.kt
   open_while: 'statsData\?\.(recurringTasks|tasksPending) \?: tasks'
@@ -705,10 +704,10 @@ Handlers are CIRISAgent v3.0.13's, under `ciris_engine/logic/adapters/api/`;
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the task list | `GET /v1/scheduler/tasks?limit=50` → 200 `{data: {tasks, total, active_count, recurring_count}}`; any session | CIRISAgent (`routes/scheduler.py:186`) | live: `CIRISApiClient.kt:15215` (`getScheduledTasks`). `limit` is 1 to 200. The list is the scheduler's active and quarantined tasks (`service.py:766-789`) and the dream schedules read from the graph (`routes/scheduler.py:117-180`), sorted by `defer_until`, cut to the limit, then counted (`:219-233`) |
-| the tiles | `GET /v1/scheduler/stats` → 200 `{data: {tasks_scheduled_total, tasks_completed_total, tasks_failed_total, tasks_dead_lettered, tasks_pending, recurring_tasks, oneshot_tasks, scheduler_uptime_seconds}}`; any session | CIRISAgent (`routes/scheduler.py:249`) | live: `CIRISApiClient.kt:15276` (`getSchedulerStats`). `tasks_pending` is every task the scheduler holds as active (`service.py:957`); the totals are counted in memory since the agent started. The dream schedules the list carries are in none of these numbers |
+| the task list | `GET /v1/scheduler/tasks?limit=50` → 200 `{data: {tasks, total, active_count, recurring_count}}`; any session | CIRISAgent (`routes/scheduler.py:186`) | live: `CIRISApiClient.kt:15215` (`getScheduledTasks`). `limit` is 1 to 200. The list is the scheduler's active and quarantined tasks (`service.py:766-789`), sorted by `defer_until`, cut to the limit, then counted (`:219-233`), so a cut list does not say it was cut (CIRISAgent#1480). The route also asks the graph for the dream schedules (`routes/scheduler.py:117-180`); at v3.0.13 that read fails on every call and is answered as none (CIRISAgent#1481) |
+| the tiles | `GET /v1/scheduler/stats` → 200 `{data: {tasks_scheduled_total, tasks_completed_total, tasks_failed_total, tasks_dead_lettered, tasks_pending, recurring_tasks, oneshot_tasks, scheduler_uptime_seconds}}`; any session | CIRISAgent (`routes/scheduler.py:249`) | live: `CIRISApiClient.kt:15276` (`getSchedulerStats`). `tasks_pending` is every task the scheduler holds as active (`service.py:957`); the totals are counted in memory since the agent started |
 | create a task | `POST /v1/scheduler/tasks {name, goal_description, trigger_prompt, schedule_cron or defer_until}` → 200 with the task; ADMIN | CIRISAgent (`routes/scheduler.py:291`) | live: `CIRISApiClient.kt:15329` (`createScheduledTask`). Refusals, each a sentence with no id: 400 both times or neither (`:312-320`), 400 `Invalid cron expression: …` (`:363-365`), 403 below ADMIN. A field empty or over its length (`:55-57`) is a 422 with the framework's list of field errors |
-| cancel a task | `DELETE /v1/scheduler/tasks/{task_id}` → 200 `{data: {success, task_id, message}}`; ADMIN | CIRISAgent (`routes/scheduler.py:373`) | live: `CIRISApiClient.kt:15391` (`cancelScheduledTask`). 404 `Task not found: <id>` for an id the scheduler does not hold, a dream schedule's included (`:388-391`). It also clears a quarantined task (`service.py:756-762`), which this screen draws no control for |
+| cancel a task | `DELETE /v1/scheduler/tasks/{task_id}` → 200 `{data: {success, task_id, message}}`; ADMIN | CIRISAgent (`routes/scheduler.py:373`) | live: `CIRISApiClient.kt:15391` (`cancelScheduledTask`). 404 `Task not found: <id>` for an id the scheduler does not hold (`:388-391`). It also clears a quarantined task (`service.py:756-762`), which this screen draws no control for |
 | what the agent is doing | `GET /v1/telemetry/overview` → 200, read here for `cognitive_state` only; any session | CIRISAgent (`routes/telemetry.py:682`) | live: `CIRISApiClient.kt:12699` (`getUnifiedTelemetry`). The wire's values are lowercase (`schemas/processors/states.py:10-18`), or `"UNKNOWN"` |
 | whether a past run happened | **no route** — `commitment_fulfillment:*`, CC 3.1.9.2 | CIRISNodeCore | **missing**; blocks `building` for `proposed:txt_scheduler_task_outcome` |
 | a Goal object to bind the task to | **no route** — `goal:{scale}` / `approach:{goal_id}`, CC 3.1.9.7 | CIRISNodeCore | **missing**; blocks `building` for `txt_scheduler_task_goal` |
@@ -736,8 +735,8 @@ calls do not, so here it is a thrown status (gap `owners-stop-drawn-as-failed`).
 or 503 is `{"detail": "<a sentence>"}`, and a 422 is the framework's list of
 field errors (`{"detail": [{type, loc, msg}]}`). So the client cannot tell
 "not allowed" from "no such task" from "bad time" except by status, and cannot
-draw the reason in the person's language. Ask (CIRISAgent): a stable
-id on each, as the node's refusals carry.
+draw the reason in the person's language. CIRISAgent#1479 asks for a stable id
+on each, as the node's refusals carry.
 
 **What the agent does with a created task.** Read in v3.0.13's source and not
 run. `POST /v1/scheduler/tasks` calls `schedule_task` (`routes/scheduler.py:325-332`),
@@ -754,7 +753,9 @@ right, a task created on this screen is listed as Scheduled until it is due and
 as Failed after, the Quarantined tile counts it, and it never runs. Tasks are
 also held in memory only (`service.py:191-200`), so an agent that restarts lists
 none of them, while its capabilities name `task_persistence` (`service.py:855`).
-Both are CIRISAgent's to confirm or correct (§7, question 2).
+Both are filed, CIRISAgent#1477 (quarantined at its first due time) and
+CIRISAgent#1478 (held in memory only), and CIRISAgent's to confirm or correct (§7,
+question 2).
 
 **On this device.** `SchedulerScreenState.notificationOptions`
 (`SchedulerViewModel.kt:23-27`, `:67`) is the device's and no host's. Nothing on
@@ -851,14 +852,15 @@ grants, which are a platform dialog.
   the response that the agent does not track one. Today `last_triggered_at` says
   when it started and nothing says what happened, so a person who scheduled
   something cannot find out whether it worked.
-- CIRISAgent: confirm or correct that a task created through the route is
-  quarantined at its first due time, and that tasks do not survive a restart.
-- CIRISAgent: a stable id on every refusal of the scheduler routes.
-- CIRISAgent: say when the list was cut (a count taken before the cut, or a
-  `truncated` member), and say which rows the DELETE can cancel: a dream
-  schedule is listed and its cancel answers 404.
-- CIRISAgent: a failed query for the dream schedules is answered as none
-  (`routes/scheduler.py:178-180`), so a list can be short without saying so.
+- CIRISAgent#1477, #1478: confirm or correct that a task created through the
+  route is quarantined at its first due time, and that tasks do not survive a
+  restart.
+- CIRISAgent#1479: a stable id on every refusal of the scheduler routes.
+- CIRISAgent#1480: say when the list was cut (a count taken before the cut, or a
+  `truncated` member).
+- CIRISAgent#1481: the query for the dream schedules fails on every call and is
+  answered as none (`routes/scheduler.py:178-180`), so the list is short without
+  saying so. Once they are listed, say which rows the DELETE can cancel.
 - CIRISServer#1055: answered in 0.7.7, a JSON body with a reason id on the 502,
   without the upstream's address in it.
 
@@ -881,9 +883,10 @@ against CIRISAgent v3.0.13 and CIRISServer v0.7.5 for §2.1 and §3. Tests:
   (`tasksFailure`, `ReadFailureBlock`).
 
 **Still open**
-- Dream tasks from the graph are listed but `cancel_task` does not know their ids
-  (404, shown as "Failed to cancel task"); the outcome of a fired task is not on
-  the wire. `blocked_by: CIRISAgent#1208`.
+- The list does not say when it was cut (`blocked_by: CIRISAgent#1480`) and never
+  carries the dream schedules, because that read fails on every call
+  (`blocked_by: CIRISAgent#1481`). The outcome of a fired task is not on the wire
+  (`blocked_by: CIRISAgent#1208`).
 - `cancelScheduledTask` collapses a 403, a 404, a 423, a 5xx and no answer into
   `false` (gap `cancel-outcomes-collapsed`).
 - Everything in §2.2.
@@ -902,9 +905,9 @@ against CIRISAgent v3.0.13 and CIRISServer v0.7.5 for §2.1 and §3. Tests:
    `confirm: false`; the sheet goes, the row's act sends the DELETE, and gap
    `cancel-sent-without-confirm` is deleted.
 2. *Does a task created here ever run, and does it survive a restart?* By the
-   reading in §3 it does neither. **CIRISAgent decides** what is true and what
-   the route should do; until then this screen offers a Create whose task is
-   quarantined when it falls due.
+   reading in §3 it does neither (CIRISAgent#1477, CIRISAgent#1478). **CIRISAgent
+   decides** what is true and what the route should do; until then this screen
+   offers a Create whose task is quarantined when it falls due.
 3. *Should a quarantined row offer a way to clear it?* The DELETE clears one, and
    the screen draws Cancel only on PENDING and ACTIVE rows. **The owner decides.**
 4. *Should the form say that this device will notify, and offer the choice?*
@@ -917,6 +920,6 @@ against CIRISAgent v3.0.13 and CIRISServer v0.7.5 for §2.1 and §3. Tests:
    while the agent is stopped by its owner?* The model offers it, as the Kotlin
    does, and the write is then declined or gets no answer. **The owner decides.**
 7. *Is a failed read of the dream schedules a short list or a failed list?*
-   **CIRISAgent decides** (§5).
+   **CIRISAgent decides** (CIRISAgent#1481; §5).
 
 **Stage:** building → building.

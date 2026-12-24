@@ -46,12 +46,6 @@ owner: CIRISClient
   issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
   open_until: 'readsCommunityPeer\('
-- id: enable-authors-the-grant
-  card: 'on edition 2 Enable loads the accord adapter and does no more; the grant is the sharing switch''s'
-  code: 'enableAccordMetrics goes on to authorFederationConsent, which reads canonical/servers (empty on a fresh 0.6 node) and posts /v1/federation/consent'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DataManagementViewModel.kt
-  open_until: 'enableAuthorsGrant\('
 - id: peers-failure-drawn-as-pending
   card: 'a canonical-peer read that failed is not drawn as the pending line; pending is the node''s answer that it names none (CSD/5 L3)'
   code: 'refresh turns a failed peers read into a null peer, and a null peer draws community_pending'
@@ -222,17 +216,21 @@ One node runs in one home. A stop this app asked for holds back the supervisor,
 which starts CIRIS again when it has died, until the start that follows has
 ended (`BackendHold`); a start asked for while one is under way waits for that
 one's result; and the node the app stops when it closes is the one it started
-and that answers. A node the app did not start is used and never stopped. From
-0.7.7, pending (CIRISServer), a node locks its home, and one started beside it
-ends with exit code 75 and touches no port: that is not a crash, so the app starts
-no other and looks for the one that holds the home. It is this home's own when
-`<home>/data/serving.json` and the `/health` of what answers at the app's address
-name the same `instance_id`; nothing else is used, and nothing is stopped. A
-node that has not answered since it was started, and a home another program has
-open, are waited for: CSD-080 section 2.3.
+and that answers. A node the app did not start is used and never stopped. Since
+0.7.7 a node that runs as a program of its own locks its home
+(`src/home_lock.rs`), and one started beside it ends with exit code 75 and touches
+no port: that is not a crash, so the app starts no other and looks for the one
+that holds the home. It is this home's own when `<home>/data/serving.json` and the
+`/health` of what answers at the app's address name the same `instance_id`;
+nothing else is used, and nothing is stopped. A node that has not answered since
+it was started, and a home another program has open, are waited for: CSD-080
+section 2.3.
 
-Setting this device up again after Start over fails on a 0.7.6 node for a reason
-of the node's own: pending (CIRISServer#1092). The app does nothing about it.
+Setting this device up again after Start over fails on a node up to 0.7.6 for a
+reason of the node's own: the old owner's ownership comes back over the mesh, so
+the device has an owner again though nobody claimed it. Since 0.7.7 the act ends
+that ownership first (CIRISServer#1092). The app does nothing about it on an
+older node.
 
 **The halt records stay, at every door.** They are two files at the root of the
 CIRIS home, `HUMANITY_ACCORD_HALT` and `HUMANITY_ACCORD_RELEASES.jsonl`
@@ -247,12 +245,11 @@ page (`reset_note`, `wipe_key_note`), and the sign-in screen's (CSD-081), say
 that the AI assistants on it are paused. It is read when the confirm opens; no
 answer adds nothing.
 
-**The end of the ownership: 0.7.7, pending (CIRISServer).** A node that lists
-the feature `node:reset-ends-ownership` in `GET /v1/federation/conformance`
-signs the end of the owner's ownership of this device before it clears
-anything, on both acts. The client reads the feature
-(`Capability.NODE_RESET_ENDS_OWNERSHIP`), never a version, and the confirm's
-third fact follows it (`ownerFact`):
+**The end of the ownership, since 0.7.7.** A node that lists the feature
+`node:reset-ends-ownership` in `GET /v1/federation/conformance` signs the end
+of the owner's ownership of this device before it clears anything, on both
+acts. The client reads the feature (`Capability.NODE_RESET_ENDS_OWNERSHIP`),
+never a version, and the confirm's third fact follows it (`ownerFact`):
 
 | the node | the third fact of Start over | the third fact of Erase everything |
 |---|---|---|
@@ -262,9 +259,9 @@ third fact follows it (`ownerFact`):
 "No owner until somebody claims it" is the rule, and it is not said to a person
 about a node without the feature.
 
-**What the 0.7.7 answer adds: pending (CIRISServer).** Read by member and by id,
-never by a version. The sentences for the ids come in their own change: a reason
-is worded under its own id, a place under `mobile.data_left_<id>`.
+**What the answer adds since 0.7.7.** Read by member and by id, never by a
+version. A reason is worded under its own id, a place under
+`mobile.data_left_<id>`.
 
 | the answer | what the page does |
 |---|---|
@@ -272,7 +269,7 @@ is worded under its own id, a place under `mobile.data_left_<id>`.
 | done, with `system_data.ownership_not_ended`: a hosted device that does not hold the owner's key erased the data and did not end the ownership | one more line in the sheet before the restart, the sentence of that id (`data_act_leftover_note`). It is never drawn as a failure of the erase |
 | `data.not_removed_places: [{id}]` with ids in it | the sheet before the restart says "Your CIRIS data was erased" and lists them, and the check after the restart says them again |
 | the member is empty | nothing stayed, and nothing is said |
-| the member is absent (every node up to 0.7.6) | that is not "nothing stayed": the notes under each name and in the confirm are what is said, as today |
+| the member is absent (every node up to 0.7.6, and the answer to Start over on every node) | that is not "nothing stayed": the notes under each name and in the confirm are what is said, as today |
 
 The places: `assistant_signing_secret`, `assistant_keys` and
 `assistant_folder_not_checked` can mean that a key or a secret remains, and
@@ -1184,7 +1181,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | the sharing stance, edition 2 | `GET /v1/self/consent/capacity-analysis` → `{scope, for_key, stance, row}` | CIRISServer (`src/capacity_consent.rs`) | served on 0.6; **not read by this screen yet** (`sharing-stance-not-read`; the client has `readCapacityAnalysis`, called only by the setup wizard). Owner session. 409 `consent.single_key_node` on a node with no separate agent: the screen says in words that nothing is shared from here and draws no sharing switch. All refusals and what each says: §2.2 |
 | the agent's own view of the consent | the `federation_consents` member of the lens-identifier response | CIRISAgent | 0.6 branch: `{capture, stance, analyze, aligned}`; a 0.5-era agent has `replication` and `canonical` and no `stance` (§2.2). **Not read by this card**, and no code in the client reads it |
 | the agent's delivery receipt | `GET /v1/system/runtime/delivery-receipt` | CIRISAgent (`routes/system/runtime.py:98`) | **removed on the agent's 0.6 branch** (agent owner's word). Not called here or anywhere in the client. CSD-030's row for it says "live, not called" and needs the same word |
-| load the accord adapter | `POST /v1/system/adapters/{}` (`btn_enable_accord` → `enableAccordMetrics`, `ciris_accord_metrics` with `consent_given`), then on 0.5.x `authorFederationConsent` | CIRISAgent | live; drawn only with an agent attached and the adapter unloaded. Also called by Adapters (CSD-020) — the same adapter load under its general form; two doors by design, recorded in the baseline. Whether the adapter exists on the 0.6 branch is not stated (§6 O5); on edition 2 the follow-on grant is not made (`enable-authors-the-grant`) |
+| load the accord adapter | `POST /v1/system/adapters/{}` (`btn_enable_accord` → `enableAccordMetrics`, `ciris_accord_metrics` with `consent_given`), then on 0.5.x `authorFederationConsent` | CIRISAgent | live; drawn only with an agent attached and the adapter unloaded. Also called by Adapters (CSD-020) — the same adapter load under its general form; two doors by design, recorded in the baseline. Whether the adapter exists on the 0.6 branch is not stated (§6 O5); on edition 2 the follow-on grant is not made (`DataManagementViewModel.kt:826-831`) |
 | delete the traces already sent | `DELETE /v1/my-data/lens-traces` | **CIRISAgent only** (`routes/my_data.py:489`) | **wrong-host** — no such route in CIRISServer. 0.6-branch agent: still 200 and still requests deletion, no longer turns capture off, `local_consent_revoked` always false (provisional (CIRISAgent), not yet run on a node) |
 | **erase one agent's traces on this node** | `POST /v1/federation/erase-agent-traces` `{agent_id_hash, reason}` (both mandatory) → `{erased, agent_id_hash, trace_events, trace_llm_calls, detection_events_tombstoned, erased_at, scope_note}` | CIRISServer (`src/federation_admin.rs` handler ~:477, body ~:533-548, mounted ~:907; 0.5.217) | **live; called** — `CIRISApiClient.eraseAgentTraces` to the NODE URL. Owner-binding + owner session + `CapabilityVerb::Peer`; 403/401 `{error}`. One persist transaction, idempotent. TRACES ONLY. **0.6: same route and same 200 shape, and a 501 `{error, reason_id: "erasure_not_in_62"}` when the store answers `Unsupported`; the pinned persist implements erasure, so whether 0.6.0 answers it is §6 O4**; also 400 `{error}` (blank fields, bad body) and 500 `{error: "erasure failed: …"}`; the screen draws a refusal as `data_erase_refused`, any other failure as `data_erase_error`, a host with no route as `data_erase_not_on_this_host` (§2.2) |
 | erase the person (right to be forgotten) | `POST /v1/auth/erasure` `{attesting_key_id}` → `{blobs_evicted, withdraws_emitted, withdraws_failed, incomplete}` | CIRISServer (`src/auth/erasure.rs:118`, response `:53-60`) | **unreachable from the product** — authorizes by `verify::verify_request`, a SUBJECT-SIGNED request; the client does no crypto. `blocked_by: CIRISServer#677` (owner-session path + a receipt). 0.6: a signed request answers 501 `auth.signed_request_awaits_persist` (REV17 §3), and the `evict_actor` arm answers 501 `erasure_not_in_62` |
@@ -1197,7 +1194,7 @@ After the peer gap closes, these strings lose their reader on edition 2: `mobile
 | peers / peering state | `GET /v1/federation/peers` | CIRISServer | live — `src/federation_peers.rs`, mounted on 0.6. The screen reads the first peer whose `canonical` is true, to draw its trust; on 0.6 the node holds a canonical only by a verified conferral, so a fresh node names none. That row goes on edition 2 (`community-peer-rows-on-edition-2`) |
 | grant federation consent | `GET /v1/accord/canonical/servers` (`src/accord_provision.rs`, mounted on the loopback router), then `POST /v1/federation/consent` (owner-gated) — `authorFederationConsent`, `CIRISApiClient.kt` | CIRISServer | live on 0.5.x. (`/v1/accord/canonical-servers`, with a hyphen, 404s.) **0.6: both routes are mounted (the first on loopback), the first answers `{servers: []}` on a fresh node** (persist 62 holds a server canonical only by a verified conferral; "empty on a fresh node" is not observed), so the call finds no peer and throws; the route can also answer 500 `{error}`; the agent no longer grants trace sharing there, so the call has no purpose on edition 2. On v62 the canonical set is the seats of the genesis bundle in force; who this step consents to follows the bundle (O1) |
 | Start over (reset, section 1.1) | `POST /v1/system/data/reset-account` | CIRISServer | live — `src/system_data.rs:379`, owner + `CapabilityVerb::Wipe`, non-delegable. Mounted on 0.6, same gate |
-| Erase everything (wipe, section 1.1) | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (section 2.2, "Start over and Erase everything, what the client says"). The third fact of both confirms follows `node:reset-ends-ownership` (0.7.7: pending (CIRISServer), section 1.1). The route checker attributes them to the agent because the agent serves the same paths |
+| Erase everything (wipe, section 1.1) | `POST /v1/system/data/wipe-signing-key` | CIRISServer | live — `src/system_data.rs:383`, same gate; mounted on 0.6. Both of these go to `baseUrl`, which is the node on every install since 0.6.16, and the node answers them itself. What the confirms say follows the node's feature `node:reset-clears-assistant-files` (`Capability.NODE_RESET_CLEARS_ASSISTANT_FILES`, CIRISServer 0.7.6). From 0.7.6 both answers carry `data.not_removed` (paths still on disk when the node answered) and `data.finishes_on_restart`; the answer's `data.message` is drawn as detail, never parsed. Whatever the answer said, the app checks after the restart that the node is in first run and the old session is refused (section 2.2, "Start over and Erase everything, what the client says"). The third fact of both confirms follows `node:reset-ends-ownership` (since 0.7.7, section 1.1). The route checker attributes them to the agent because the agent serves the same paths |
 | after a reset or a wipe on a CIRIS this app did not start: does it have an owner | `GET /v1/auth/signin-state` → `claimed` (no session; every node since 0.6.11) | CIRISServer | called by `ResetCheck` (`CIRISApiClient.signinClaimed`, which reads the member as sent: absent is not false): `false` done, `true` asked again then not known |
 | is a halt in force on this device, for the two confirms of section 1.1 | `GET /v1/accord/halt-status` | CIRISServer | called when either confirm opens (`getAccordHaltStatus`, the node this page acts on). `halted: true` adds `mobile.constitutional_halt_active` to the note; no answer, `false` or `null` adds nothing |
 | after a reset or a wipe: is the session from before refused | `GET /v1/auth/me` with that session | CIRISServer | called once after the restart by `ResetCheck` (`CIRISApiClient.sessionLiveness`): 401/403 refused, 200 still accepted (the data was not removed), anything else not known |
