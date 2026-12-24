@@ -7669,7 +7669,7 @@ class CIRISApiClient internal constructor(
      * **YubiKey readiness** — `GET {nodeUrl}/v1/accord/yubikey-status` (loopback).
      * Reports whether an inserted YubiKey is ready for accord provisioning (detected,
      * FIPS-approved, slot 9C key + certificate) + the PIN/PUK tries remaining, so the
-     * ceremony UI can show "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY".
+     * ceremony UI can say whether one can be used here and what it lacks.
      * Never throws on a missing token — returns `detected=false` with a hint.
      */
 
