@@ -147,6 +147,18 @@ owner: CIRISClient
   issue: 'CIRISClient#721'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/Attestation.kt
   open_while: 'AttOp\.Cosign -> att\.status == AttStatus\.Pending &&'
+- id: history-read-and-not-drawn
+  card: 'on a device that lists its accord''s history (`accord:history`, from server 0.7.7) the section draws what the answer holds'
+  code: 'the app reads GET /v1/accord/events there and keeps the drills and announcements, and the section still says "This isn''t available on this device yet." for every node but the earlier mesh''s'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordReadDraw.kt
+  open_while: 'if \(edition == NodeEdition\.EDITION_1\) null else "mobile\.attestation_unavailable"'
+- id: refused-invocations-say-error
+  card: 'a refused read of the pending invocations is the section''s `refused` state, and the roster''s "not judged yet" its `unknown` one; the page''s error banner is for a read that failed'
+  code: 'the state word of a refused read is `error`, as of a failed one, and the banner comes for a refused family and for a roster the device has not judged yet too'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
+  open_while: 'AccordRead\.FAILED, AccordRead\.REFUSED -> "error"'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.

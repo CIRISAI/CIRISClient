@@ -30,6 +30,12 @@ owner: CIRISClient
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt
   open_while: '"btn_constitutional_back"'
+- id: none-says-registered
+  card: 'on edition 2 the holders are seated by the trust root, and a device that lists none says that nobody is seated'
+  code: 'the line reads "No registered accord holders" (mobile.constitutional_holders_none) on every node: "registered" is what a 0.5.x holder was'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordReadDraw.kt
+  open_while: 'AccordRead\.ANSWERED -> "mobile\.constitutional_holders_none"'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.

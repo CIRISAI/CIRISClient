@@ -355,6 +355,18 @@ acts:
   issue: 'CIRISClient#680'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: 'Claim failed: \$\{e\.message\}'
+- id: claim-on-while-the-signer-is-asked
+  card: 'Claim is off until this device''s own node has answered that it can sign (`signer = ok`)'
+  code: 'it is off only once the answer was no: while the node is still asked, and when it did not answer, a press starts the claim'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
+  open_while: 'val signerMissing = bootstrap\.localSignerReady == false'
+- id: claim-off-while-blank-says-nothing
+  card: 'a disabled act says why (CSD/5 L5)'
+  code: 'Claim is greyed while the code or the PIN is blank, and no line says that both are needed'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
+  open_while: 'codeInput\.isNotBlank\(\) && pinInput\.isNotBlank\(\) && !claimed'
 ```
 
 ## 3. Contracts (who)

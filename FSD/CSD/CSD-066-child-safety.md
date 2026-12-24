@@ -617,6 +617,12 @@ what it serves and 404s the rest.
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
   open_while: '"btn_child_safety_back"'
+- id: adult-statement-said-to-record-nothing
+  card: 'since server 0.6.10 stating "18 or older" is recorded and reads `adult`, so a person with no age range on record is told that nothing is on record, and no more'
+  code: 'the line goes on: "Stating 18 or older records nothing here, so it reads the same as not answering." (mobile.child_safety_posture_none_recorded), which was true before 0.6.10'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
+  open_while: 'if \(ownStatementOnly\) "mobile\.child_safety_posture_none_recorded"'
 ```
 
 ## 3. Contracts (who)
