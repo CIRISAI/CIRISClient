@@ -121,8 +121,8 @@ def assistants_things(a):
     if not own: raise SystemExit(f"the other account: signing in answered {st}")
     st, r = http("POST", a.url + "/v1/consent/grant", own, {"user_id": "second.account", "stream": "partnered", "categories": ["interaction", "preference", "improvement"], "reason": "I would like us to learn from each other."})
     if st != 200 or not count("/v1/partnership/pending", "requests"): raise SystemExit(f"partnership_request: {st} {json.dumps(r)[:300]}")
-    # more than one page (100) of the assistant's own record: each of the two writes an entry of its own
-    def entries(): b = a.api("GET", "/v1/audit/entries?limit=1")[1]; return (b.get("data") or b).get("total") or 0
+    # more than one page (100) of the assistant's own record: each of the two writes an entry of its own. (Its count is of what a read of this size finds.)
+    def entries(): b = a.api("GET", "/v1/audit/entries?limit=1000")[1]; return (b.get("data") or b).get("total") or 0
     n = entries()
     while n < 105:
         for do in ("pause", "resume"): post("long_record", f"/v1/system/runtime/{do}", {"reason": "a longer record"}); time.sleep(1.1)

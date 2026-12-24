@@ -504,13 +504,14 @@ fun ChatScreen(
             // A pair that never opened: the refusal, or the silence, is about the request, so that is what is said.
             val requestFailed = asked?.takeIf { it.canRetry && community == null && refusalReasonId != null }
             if (refusalReasonId != null || refusalDetail != null) {
+                val said = listOfNotNull(refusalReasonId?.let { localizedString(it) }, refusalDetail?.takeIf { it.isNotBlank() })
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("chat_refusal"),
+                        .testable("chat_refusal", said.joinToString(" ")),
                 ) {
                     if (requestFailed != null) RequestNotice(requestFailed.line, requestFailed.reason, onRetry = viewModel::requestAgain)
                     else Column(modifier = Modifier.padding(10.dp)) {
@@ -1166,7 +1167,7 @@ private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, canRet
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (u.sending) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), "$state: ${u.body}"),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), listOf("$state: ${u.body}", if (u.sending) "" else reason).filter { it.isNotBlank() }.joinToString(" ")),
     ) {
         val ink = if (u.sending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {

@@ -530,7 +530,7 @@ fun SettingsScreen(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_rerun_setup") {
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_rerun_setup", enabled = !isResetting) {
                                 showResetConfirmDialog = true
                             }
                         ) {

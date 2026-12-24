@@ -129,6 +129,22 @@ class RuntimeGroupReviewTest {
         assertNull(vm.runtimeData.value.cognitiveState)
     }
 
+    /** Both at once said "you may not" over "couldn't be read". */
+    @Test
+    fun runtime_a_read_that_fails_after_a_refusal_is_a_failed_read() {
+        val routes = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
+        routes["POST /v1/system/runtime/state"] = 403 to """{"detail":"Insufficient permissions. Requires admin role or higher."}"""
+        using(Stub(routes)) { client ->
+            val vm = RuntimeViewModel(client).also { made += it }
+            vm.refresh()
+            awaitThat("refusal") { vm.adminRefused.value }
+            routes["POST /v1/system/runtime/state"] = 500 to "{}"
+            vm.refresh()
+            awaitThat("the failed read") { vm.runtimeData.value.readFailure != null }
+            assertFalse(vm.adminRefused.value, "the refusal is no longer the answer")
+        }
+    }
+
     // ── System (CSD-025) ─────────────────────────────────────────────────────
 
     @Test
@@ -288,6 +304,33 @@ class RuntimeGroupReviewTest {
         } finally {
             node.server.stop(0); agent.server.stop(0)
         }
+    }
+
+    /** Until the re-read has answered, the list is the one from before: the page says it is loading, not that this is it. */
+    @Test
+    fun config_a_save_is_over_once_the_settings_were_read_again() {
+        val answers = java.util.concurrent.Semaphore(1)
+        val routes = object : java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>(mapOf("GET /v1/config" to (200 to nodeConfigMap))) {
+            override fun get(key: String): Pair<Int, String>? {
+                if (key == "GET /v1/config") answers.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS)
+                return super.get(key)
+            }
+        }
+        val stub = Stub(routes, fallback = 200 to """{"key":"k","value":null}""")
+        try {
+            runBlocking {
+                val vm = ConfigViewModel(stub.client(), nodeUrl = { stub.url }).also { made += it }
+                vm.loadConfigs()
+                awaitThat("the first read") { !vm.isLoading.value && vm.configData.value.sections.isNotEmpty() }
+                vm.updateConfig("net.radio.enabled", "false")
+                awaitThat("the save is said") { vm.successMessage.value != null }
+                delay(300)
+                assertTrue(vm.isLoading.value, "the re-read is still out, over the list from before")
+                answers.release()
+                awaitThat("the re-read") { !vm.isLoading.value }
+                assertNull(vm.error.value)
+            }
+        } finally { stub.server.stop(0) }
     }
 
     // ── Environment (CSD-002) ────────────────────────────────────────────────

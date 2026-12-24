@@ -614,7 +614,9 @@ class CommunitiesViewModel(
         val epoch = sessionEpoch
         viewModelScope.launch {
             _busy.value = true
+            // What the last act came to goes as the next one starts: one outcome is said at a time (CSD-102 `result`).
             _refusal.value = null
+            _applied.value = null
             try {
                 block()
             } catch (e: NodeRefusal) {

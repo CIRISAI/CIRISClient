@@ -148,7 +148,7 @@ private fun ModeButton(
             .background(containerColor)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp, vertical = 12.dp)
-            .testableClickable(testTag) { if (enabled) onClick() },
+            .testableClickable(testTag, enabled = enabled) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

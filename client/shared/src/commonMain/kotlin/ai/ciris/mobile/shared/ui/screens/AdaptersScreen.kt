@@ -115,7 +115,7 @@ fun AdaptersScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_adapters_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_adapters_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,

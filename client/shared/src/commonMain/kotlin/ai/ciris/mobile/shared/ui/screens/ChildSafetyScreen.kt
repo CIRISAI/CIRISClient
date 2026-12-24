@@ -493,7 +493,8 @@ private fun WatchlistReadBlock(read: WatchlistRead) {
                 notOnThisNode = localizedString("mobile.child_safety_watchlist_not_on_this_node"),
                 inline = true,
             )
-            Text(
+            // Only a read that got no answer says so: a device without the route has said what it has.
+            if (read.failure !is ReadFailure.NotOnThisNode) Text(
                 localizedString("mobile.child_safety_watchlist_read_failed_note"),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp).testable("txt_watchlist_error_note"),
