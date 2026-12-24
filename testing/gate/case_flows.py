@@ -393,6 +393,7 @@ class Plan:
     rest: dict = field(default_factory=dict)       # every local as it stands when the trigger comes
     reason: dict | None = None                     # {"id":..., "words":...} that must be on screen
     hold: bool = False                             # the pending case: checked while the answer is held back
+    then: list[dict] = field(default_factory=list)  # the closed parts of the page the outcome is drawn in, opened once it was asked
     notes: list[str] = field(default_factory=list)
     indistinct: list[str] = field(default_factory=list)
 
@@ -679,6 +680,19 @@ def _find_way(card: Card, goal: dict, env: dict) -> tuple[list[tuple], dict] | N
     return None
 
 
+def _opens_to(card: Card, env: dict, touched: set[str]):
+    """(acts, page): the headers a person presses, at most two, before a page that asked by itself shows what came of it."""
+    opens = lambda step: step[0] == "press" and not step[1].get("per") and _patterns(card.model, step[1]) and all(set(e) <= {"set", "toggle"} for e in step[1].get("effect") or [])  # noqa: E731
+    edge = [([], env)]
+    for _ in range(2):
+        edge = [([*acts, step[1]], after) for acts, e in edge for step, after in _moves(card, e, True) if opens(step) and step[1] not in acts]
+        for acts, after in edge:
+            expect, one_of, _, _ = _view_for(card, after, touched)
+            if expect or one_of:
+                return acts, after
+    return None
+
+
 def _to_rest(m) -> list[list[str]]:
     """What puts a screen back as it opens, by the card: the cancel of each ConfirmSheet, and each act that is not there at
     rest and only sets locals to the value they start with. A case that opened something leaves it open for the next one."""
@@ -911,6 +925,12 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
                 return Underivable(case, R_EXAMPLE, f"local.{name}.example: `{read}` is asked over typed words, this case is the REAL node's answer, and the card gives no words the node knows")
             plan.words[name] = text
         plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched)
+        if not plan.expect and not plan.one_of and (opened := _opens_to(card, env, touched)):
+            presses, env = opened
+            plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched)
+            seen_as = [t for c in plan.expect + plan.one_of for t in [*c.patterns, *([c.root] if c.root else [])]]
+            plan.then = [{"tags": _patterns(m, a), "shows": _patterns(m, presses[n + 1]) if n + 1 < len(presses) else seen_as, "card_act": a["id"]}
+                         for n, a in enumerate(presses)]
         shown = [i for i in m.instances if i["primitive"] != "Action"]
         if plan.answer == {"kind": "pass"} and shown and all(i.get("per") for i in shown):
             if not card.there(shown[0]["per"]):
@@ -1294,6 +1314,8 @@ def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None,
         act = {"do": "reopen", "card_act": "open"}
     else:
         act = {"do": "click", "tags": trig["click"], "card_act": trig.get("act"), **_whose(card, trig["click"], trig.get("per"))}
+    if p.then:
+        act["then"] = p.then
     at_rest = p.rest or _base_env(m)
     by_what = {f"{i['primitive']} {i['id']}": i for i in m.instances}
 
@@ -1658,8 +1680,15 @@ def drive_case(case: dict, live: Live) -> dict:
             while live.control.seen()["hits"] < 1 and time.monotonic() < end:
                 time.sleep(0.2)
             obs["armed_hits"] = live.control.seen()["hits"]
+            held = time.monotonic()
+            for part in act.get("then") or []:               # what came of it stands in a part of the page that is still closed
+                if live.wait_tag(part["shows"], 0.0 if case["observe"] == "while_held" else 1.0):
+                    continue
+                t = live.look_for(part["tags"], 3.0)
+                if not t or live.press(t):
+                    return stop(f"probe `{probe['id']}`: no tag matching {part['tags']} is on the page to open the part it is drawn in ({part['card_act']})")
+                live.wait_tag(part["shows"], 3.0)
             if case["observe"] == "while_held":
-                held = time.monotonic()
                 time.sleep(min(1.0, live.settle))            # the answer is still held back: this reading is the pending one
                 tree, obs["whole_page"] = live.page(until=held + PENDING_HOLD - 1.5)
 

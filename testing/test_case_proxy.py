@@ -638,6 +638,7 @@ class WhoseRow(unittest.TestCase):
         self.assertEqual(self.live(rows, {"contact": ["mmm"]}).look_for([r"btn_chat_.+"], 0.0), "btn_chat_aaa")          # no thing named
         self.assertEqual(self.live(rows, {}).look_for([r"btn_chat_.+"], 0.0, "contact"), "btn_chat_aaa")                 # a home that says no ids
         self.assertEqual(self.live(rows, {"contact": ["qqq"]}).look_for([r"btn_chat_.+"], 0.0, "contact"), "btn_chat_aaa")   # its row does not offer it
+        self.assertIsNone(self.live(rows, {"contact": ["qqq"]}).look_for([r"btn_chat_.+"], 0.0, "contact", True))            # and what the node would really do, it does to no other row
 
     def test_only_a_row_has_a_thing(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -649,7 +650,26 @@ class WhoseRow(unittest.TestCase):
             docs = {c.id: cf.freeze_case(card, c, r, hops, None, "node") for c, r in rows}
         acts = {p["id"]: p["act"] for p in docs["CSD-005 remove=failed"]["check"]["probes"]}
         self.assertEqual((acts["open"].get("thing"), acts["act"].get("thing")), ("contact", None))      # the confirm is no row's
+        self.assertEqual(acts["reveal"]["thing"], "contact")            # nor may the way to it lead over another row
         self.assertEqual(docs["CSD-005 cancel_request=failed"]["check"]["probes"][-1]["act"]["thing"], "request_waiting")   # not just any contact's row
+
+
+class WhatIsThere(unittest.TestCase):
+    """Two things a card says about the page that a run has to follow: a part that is not there, and one that is closed."""
+
+    def test_a_part_that_is_not_there_is_expected_in_no_state(self) -> None:
+        hops = {**HOPS, "CommunityRoster": ["destination_people", "row_contacts_group.<group>"]}
+        plan = {c.id: r for c, r in cf.survey("CSD-102", hops, cf.OVERLAYS / "CSD-102.yaml", {"have": {"group", "contact"}})[1]}["CSD-102 leave=done"]
+        self.assertFalse([c.what for c in plan.expect + plan.one_of if c.what.startswith("detail ")])       # the group is left: nothing of its page is
+
+    def test_a_closed_part_is_opened_once_its_answer_was_asked(self) -> None:
+        hops = {**HOPS, "LLMSettings": ["destination_me"], "Elsewhere": ["destination_people"]}
+        card, rows = cf.survey("CSD-021", hops, cf.OVERLAYS / "CSD-021.yaml", {"mode": "agent", "have": {"assistant", "llm_provider", "adapter"}})
+        docs = {c.id: cf.freeze_case(card, c, r, hops, None, "agent") for c, r in rows}
+        act = docs["CSD-021 providers=failed"]["check"]["probes"][-1]["act"]
+        self.assertEqual([t["card_act"] for t in act["then"]], ["toggle_providers"])
+        self.assertTrue(any("state_llm_settings_providers" in t for t in act["then"][-1]["shows"]), act["then"])
+        self.assertNotIn("then", docs["CSD-021 config=failed"]["check"]["probes"][-1]["act"])
 
 
 class WhatNeverPasses(ProxyCase):
@@ -681,6 +701,17 @@ class WhatNeverPasses(ProxyCase):
         self.assertEqual(self.ctl.seen()["hits"], 0)                   # it is no hit of the armed request
         self.ctl.arm("y", "GET", "/v1/safety/status", {"kind": "drop"})
         self.assertEqual(self.call("GET", "/v1/self/age")[0], 200)
+
+
+class OneReason(unittest.TestCase):
+    """A refusal is said the way the server says that one reason, and a case about a reason keeps it."""
+
+    def test_an_id_with_an_answer_of_its_own(self) -> None:
+        said = {"status": 403, "keyed_on": "reason_id", "reasons": ["a.b", "c.d"], "by_id": {"c.d": {"status": 404, "words": "Gone."}}}
+        of = lambda kind: cf._wire(said, cf.Case("CSD-001 x", "CSD-001", "x", "write", "refused" + kind, "card"))  # noqa: E731
+        self.assertEqual(of("")[0]["status"], 403)
+        doc, reason = of(":c.d")
+        self.assertEqual((doc["status"], doc["body"]["reason_id"], reason["words"]), (404, "c.d", "Gone."))
 
 
 class AgainstWhatIsKnown(unittest.TestCase):
