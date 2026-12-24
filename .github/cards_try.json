@@ -1,13 +1,4 @@
 {
  "state": "take",
- "tests": [
-  "DirectConnectTest",
-  "InteractOwnProxyTest",
-  "InteractSendOutcomeTest",
-  "NameBeforeLineTest",
-  "EnvironmentInfoDrawnTest",
-  "FlatPictureTest",
-  "ForceSimulationTest",
-  "FilesPageTest"
- ]
+ "tests": []
 }

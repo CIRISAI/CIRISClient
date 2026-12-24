@@ -27,13 +27,13 @@ class SelfAgeStatusTest {
         assertNull(selfAgeStatus("k", "18_plus").ageAssurance)
     }
 
-    // CIRISClient#379: a 0.6 node reads `unknown` for an owner who stated 18 or older (a stated adult
-    // raises nothing), so that reading is never worded "treated protectively (as a minor)".
+    // CIRISClient#379: before 0.6.10 a node reads `unknown` for an owner who stated 18 or older, so that
+    // reading is never worded "treated protectively (as a minor)", and says no more than that nothing is on record.
     @Test
     fun noBandFromTheOwnStatementReadIsNotWordedAsAMinor() {
         val read = selfAgeStatus("k", "unknown")
         assertTrue(read.ownStatementOnly)
-        assertEquals("mobile.child_safety_posture_none_recorded", postureLineKey(read.ageAssurance?.band, read.ownStatementOnly))
+        assertEquals("mobile.child_safety_posture_nothing_recorded", postureLineKey(read.ageAssurance?.band, read.ownStatementOnly))
     }
 
     @Test
