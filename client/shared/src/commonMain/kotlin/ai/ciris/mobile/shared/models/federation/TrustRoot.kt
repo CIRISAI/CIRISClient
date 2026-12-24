@@ -423,7 +423,7 @@ fun trustRootView(
         else -> null
     }
     return TrustRootView(
-        rootKeyId = entry.rootKeyId,
+        rootKeyId = entry.root.ifBlank { entry.rootKeyId },
         kind = kind,
         kindToken = kindToken,
         // CIRISServer#681: `entry.accepted` is always false (it reads a verdict field

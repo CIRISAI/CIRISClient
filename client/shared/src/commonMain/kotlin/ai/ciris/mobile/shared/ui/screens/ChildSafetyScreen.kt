@@ -335,6 +335,7 @@ fun ChildSafetyScreen(
                             modifier = Modifier.testableClickable("btn_watchlist_refresh") { viewModel.loadWatchlist() },
                         ) { Text(localizedString("mobile.child_safety_refresh")) }
                     }
+                    OffReason("btn_watchlist_enable", off = !canWrite, reason = localizedString("mobile.change_being_sent"))
 
                     // What the node did with the last write, when it did not take it.
                     state.watchlistWriteRefusal?.let { WriteRefusalBlock(it) }

@@ -920,7 +920,7 @@ private fun invocationAttestation(inv: AccordInvocationDto, edition: NodeEdition
     // The mesh gossips these partials to every announced device (src/accord.rs).
     arrivedViaGossip = !inv.quorumMet,
     // Not offered where no route takes a second voice: the press could only fail there.
-    hiddenOps = emptySet(),
+    hiddenOps = if (AccordEditionGate.takesConcurrence(edition)) emptySet() else setOf(AttOp.Cosign),
 )
 
 /**
@@ -2360,7 +2360,7 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
             Spacer(Modifier.height(8.dp))
             val stands = when (standing) {
                 is HaltStanding.Lone -> standing.lapsesAt?.let {
-                    localizedString("mobile.constitutional_halt_lone_lapses", "time", it)
+                    localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
                 } ?: localizedString("mobile.constitutional_halt_lone")
                 else -> localizedString("mobile.constitutional_halt_confirmed")
             }

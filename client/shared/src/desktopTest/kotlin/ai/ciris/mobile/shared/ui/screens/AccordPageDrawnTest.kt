@@ -14,6 +14,7 @@ import ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
+import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -240,6 +241,16 @@ class AccordPageDrawnTest {
             vm.refresh()
             scene.until("an unread halt isn't said") { text("accord_error") == words("accord_read_failed") }
         }
+    }
+
+    /** No sentence calls a device that isn't halted disarmed, or all of it nominal: the one that has the word says what an unread switch is not. */
+    @Test
+    fun noSentenceCallsADeviceThatIsNotHaltedDisarmed() {
+        val bundles = File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        assertEquals(emptyList(), bundles.filter { "\"constitutional_killswitch_disarmed\"" in it.readText() }.map { it.name })
+        val english = Regex("""(?i)"([a-z0-9_]+)": "[^"]*(?:disarmed|nominal)[^"]*"""").findAll(bundles.first { it.name == "en.json" }.readText())
+        assertEquals(listOf("constitutional_killswitch_unknown"), english.map { it.groupValues[1] }.toList())
     }
 
     /** The instant a lone halt ends is the person's own time of day, on both pages that say it, and never the wire's. */

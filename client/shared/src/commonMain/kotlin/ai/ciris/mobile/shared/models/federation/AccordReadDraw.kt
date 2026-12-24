@@ -68,7 +68,6 @@ object AccordReadDraw {
      * it comes, and so is that of a device whose edition isn't read.
      */
     fun waitsForVoices(inv: AccordInvocationDto, edition: NodeEdition): Boolean = when {
-        edition != NodeEdition.EDITION_1 -> true
         edition != NodeEdition.EDITION_2 -> true
         inv.quorumMet -> false
         else -> when (InvocationKind.fromWire(inv.invocationKind)) {

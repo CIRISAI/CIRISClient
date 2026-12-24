@@ -360,6 +360,7 @@ fun VerifyAgentScreen(
             ) {
                 Text(localizedString("mobile.verify_button"))
             }
+            off?.let { OffReason("btn_verify_submit", off = true, reason = localizedString(it)) }
             result?.let { VerifyAgentResult(it) }
         }
 
