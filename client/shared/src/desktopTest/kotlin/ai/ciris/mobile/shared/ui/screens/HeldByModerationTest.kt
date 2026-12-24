@@ -327,7 +327,8 @@ class HeldByModerationTest {
         assertTrue(fileOpens(entryOf(vm)), "an unheld file opens as before")
         vm.openFile(entryOf(vm))
         until { vm.open.value !is OpenState.Opening }
-        val open = assertIs<OpenState.NotOpened>(vm.open.value)
+        val open = assertIs<OpenState.Refused>(vm.open.value)
+        assertNull(open.refusal, "it was answered: the row's own words say why it is held")
         assertNull(open.entry.filename)
         assertFalse(fileOpens(open.entry))
     }

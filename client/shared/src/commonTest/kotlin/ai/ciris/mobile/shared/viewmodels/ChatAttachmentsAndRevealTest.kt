@@ -61,9 +61,12 @@ private class AttachChat(private val accepts: Boolean, private val refuse: NodeR
         reveals += itemId
     }
     val decisions = mutableListOf<String>()
+    /** Holds a flag open until completed. */
+    var flagGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun moderateItem(nodeUrl: String, communityId: String, itemId: String, contentClass: String?) {
         refuse?.let { throw it }
         decisions += "$communityId $itemId ${contentClass ?: "clear"}"
+        flagGate?.await()
     }
     override suspend fun appealItem(nodeUrl: String, communityId: String, itemId: String, grounds: String?, outcome: String?) {
         refuse?.let { throw it }
@@ -151,6 +154,18 @@ class ChatAttachmentsAndRevealTest {
     }
 
     @Test
+    fun aRevealThatGetsNoAnswerIsNotKnownAndTheRowsAreReadAgain() {
+        val chat = AttachChat(accepts = true, refuse = NodeRefusal(null, "upstream request timeout", 504))
+        val vm = room(chat)
+        val before = chat.reads
+        vm.reveal("item-9")
+        assertEquals("mobile.data_act_no_answer", vm.refusalReasonId.value, "no answer is not a no")
+        assertNull(vm.refusalDetail.value, "and nothing of the wire is said")
+        assertEquals(before + 1, chat.reads)
+        assertFalse(vm.readFailed.value)
+    }
+
+    @Test
     fun aModeratorFlagsAndClearsARoomFileByItsOwnId() {
         val drive = RevealDrive()
         val vm = FilesViewModel(drive, FilesCohort.COMMUNITY, room = "room-7").also { made += it }
@@ -214,6 +229,22 @@ class ChatAttachmentsAndRevealTest {
         assertEquals(listOf("room-1 msg-9 infohazard", "room-1 msg-9 clear"), chat.decisions)
         assertEquals(before + 2, chat.reads)
         assertNull(vm.refusalReasonId.value)
+    }
+
+    /** The chat shows nothing while a flag is out, so a person may confirm it again. */
+    @Test
+    fun aFlagConfirmedAgainWhileItIsOutIsSentOnce() {
+        val chat = AttachChat(accepts = true)
+        val vm = room(chat)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        chat.flagGate = gate
+        vm.flagItem("msg-9", "reported")
+        vm.flagItem("msg-9", "reported")
+        vm.flagItem("msg-8", "reported")
+        assertEquals(listOf("room-1 msg-9 reported", "room-1 msg-8 reported"), chat.decisions, "one per message")
+        gate.complete(Unit)
+        vm.flagItem("msg-9", "reported")
+        assertEquals(3, chat.decisions.size, "answered: a new press is a new act")
     }
 
     /** An appeal files with grounds and a ruling carries an outcome, never both, and each re-reads the transcript. */

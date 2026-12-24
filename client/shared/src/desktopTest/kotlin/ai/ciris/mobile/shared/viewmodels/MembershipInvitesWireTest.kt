@@ -147,6 +147,7 @@ class MembershipInvitesWireTest {
                 assertTrue(rows[1].isPairRoom)
                 assertNull(rows[1].groupName)
                 assertNull(rows[0].tier, "0.5.218 sends no tier")
+                assertNull(rows[0].privateRoom, "nor whether the group is private")
                 val accepted = api.accept("att-9")
                 assertEquals("accepted", accepted.state)
                 assertEquals("the group's widening", accepted.awaiting)
@@ -250,7 +251,7 @@ class MembershipInvitesWireTest {
                 vm.load()
                 awaitThat("the inbox loads") { vm.inbox.value is InboxRead.Loaded }
                 val row = (vm.inbox.value as InboxRead.Loaded).invites.first()
-                vm.request(row, accept = true)
+                vm.askToAccept(row)
                 vm.confirm()
                 awaitThat("the answer settles") { vm.answered.value != null || vm.refusal.value != null }
                 assertEquals("the group's widening", vm.answered.value?.awaiting)

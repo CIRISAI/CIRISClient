@@ -78,6 +78,17 @@ fun MainViewControllerWithAuth(
     }
 }
 
+/** What the App Store and the redeem answered, as the Billing page takes it (CSD-056). */
+private fun StoreKitPurchaseResultBridge.toPurchaseResultType(): PurchaseResultType = when (val result = toResult()) {
+    is StoreKitPurchaseResult.Success -> PurchaseResultType.Success(result.creditsAdded, result.newBalance)
+    StoreKitPurchaseResult.Cancelled -> PurchaseResultType.Cancelled
+    StoreKitPurchaseResult.Pending -> PurchaseResultType.Pending
+    StoreKitPurchaseResult.NotTaken -> PurchaseResultType.NotTaken
+    StoreKitPurchaseResult.StoreSilent -> PurchaseResultType.StoreSilent
+    // This redeem goes to the billing service itself with the Apple token alone, so its 401 is about that token.
+    is StoreKitPurchaseResult.NotRedeemed -> notRedeemed(result.status, credentialLapsed = result.status == 401)
+}
+
 /**
  * iOS entry point with Apple Sign-In and StoreKit callbacks.
  * This is the full-featured entry point for production use.
@@ -86,6 +97,7 @@ fun MainViewControllerWithAuth(
  * @param onSilentSignInRequested Callback triggered for silent sign-in attempt
  * @param onLoadProducts Callback to load StoreKit products
  * @param onPurchase Callback to purchase a product
+ * @param onRedeemUnfinished Callback to redeem again what the App Store has taken and nobody credited; it answers once per purchase
  * @param isStoreLoading Callback to check if store is loading
  * @param getStoreError Callback to get store error message
  */
@@ -94,6 +106,7 @@ fun MainViewControllerWithAuthAndStore(
     onSilentSignInRequested: (callback: (AppleSignInResultBridge) -> Unit) -> Unit,
     onLoadProducts: (callback: (List<StoreKitProductBridge>) -> Unit) -> Unit,
     onPurchase: (productId: String, appleIDToken: String, callback: (StoreKitPurchaseResultBridge) -> Unit) -> Unit,
+    onRedeemUnfinished: (appleIDToken: String, callback: (StoreKitPurchaseResultBridge) -> Unit) -> Unit,
     isStoreLoading: () -> Boolean,
     getStoreError: () -> String?,
     onDeviceAttestationRequested: ((callback: (DeviceAttestationResultBridge) -> Unit) -> Unit)? = null
@@ -135,12 +148,7 @@ fun MainViewControllerWithAuthAndStore(
     val purchaseLauncher = object : PurchaseLauncher {
         override fun launchPurchase(productId: String) {
             nsLogVerbatim("[Main.ios][INFO] launchPurchase called for $productId (no auth token)")
-            purchaseResultCallback?.onResult(
-                PurchaseResultType.Error(
-                    "Authentication required for purchase",
-                    PurchaseError.AuthRequired()
-                )
-            )
+            purchaseResultCallback?.onResult(PurchaseResultType.SignInFirst)
         }
 
         override fun launchPurchaseWithAuth(productId: String, authToken: String) {
@@ -148,31 +156,14 @@ fun MainViewControllerWithAuthAndStore(
             currentAuthToken = authToken
             onPurchase(productId, authToken) { bridgeResult ->
                 nsLogVerbatim("[Main.ios][INFO] Got purchase result from Swift: type=${bridgeResult.type}")
-                val result = when (val storeKitResult = bridgeResult.toResult()) {
-                    is StoreKitPurchaseResult.Success -> PurchaseResultType.Success(
-                        creditsAdded = storeKitResult.creditsAdded,
-                        newBalance = storeKitResult.newBalance
-                    )
-                    is StoreKitPurchaseResult.Cancelled -> PurchaseResultType.Cancelled
-                    is StoreKitPurchaseResult.Pending -> PurchaseResultType.Error("Purchase pending approval")
-                    is StoreKitPurchaseResult.Failed -> {
-                        val errorType = when {
-                            storeKitResult.error.contains("auth_expired") ->
-                                PurchaseError.TokenExpired()
-                            storeKitResult.error.contains("Server error: 401") ->
-                                PurchaseError.TokenExpired()
-                            storeKitResult.error.startsWith("Server error:") ->
-                                PurchaseError.ServerError(0, storeKitResult.error)
-                            storeKitResult.error.contains("network", ignoreCase = true) ||
-                                storeKitResult.error.contains("connection", ignoreCase = true) ||
-                                storeKitResult.error.contains("timed out", ignoreCase = true) ->
-                                PurchaseError.NetworkError(storeKitResult.error)
-                            else -> PurchaseError.StoreError(storeKitResult.error)
-                        }
-                        PurchaseResultType.Error(storeKitResult.error, errorType)
-                    }
-                }
-                purchaseResultCallback?.onResult(result)
+                purchaseResultCallback?.onResult(bridgeResult.toPurchaseResultType())
+            }
+        }
+
+        override fun redeemUnfinished(authToken: String) {
+            onRedeemUnfinished(authToken) { bridgeResult ->
+                nsLogVerbatim("[Main.ios][INFO] An unfinished purchase was redeemed: type=${bridgeResult.type}")
+                purchaseResultCallback?.onResult(bridgeResult.toPurchaseResultType())
             }
         }
 

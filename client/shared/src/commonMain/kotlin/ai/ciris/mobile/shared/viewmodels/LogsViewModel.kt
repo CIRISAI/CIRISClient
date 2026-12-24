@@ -3,8 +3,10 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LogOrigin
 import ai.ciris.mobile.shared.api.LogsPageReader
+import ai.ciris.mobile.shared.api.NODE_SERVICE_AT_AGENT
 import ai.ciris.mobile.shared.api.OriginLine
 import ai.ciris.mobile.shared.api.SystemLogApiData
+import ai.ciris.mobile.shared.api.linesByWriter
 import ai.ciris.mobile.shared.api.logsAsks
 import ai.ciris.mobile.shared.api.mergeLogLines
 import ai.ciris.mobile.shared.platform.AppVisibility
@@ -185,7 +187,8 @@ class LogsViewModel(
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
     private fun logError(method: String, message: String) = log("ERROR", method, message)
 
-    private val _state = MutableStateFlow(LogsScreenState(refreshIntervalSeconds = (POLL_INTERVAL_MS / 1000).toInt()))
+    private val atOpening = LogsScreenState(refreshIntervalSeconds = (POLL_INTERVAL_MS / 1000).toInt())
+    private val _state = MutableStateFlow(atOpening)
     val state: StateFlow<LogsScreenState> = _state.asStateFlow()
 
     private val _download = MutableStateFlow<LogsDownloadState>(LogsDownloadState.Idle)
@@ -219,7 +222,10 @@ class LogsViewModel(
                 // The node is up and the agent behind it is not answering (#374).
                 ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering ->
                     saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
-                is ai.ciris.mobile.shared.api.LogsDownload.Failed -> {
+                is ai.ciris.mobile.shared.api.LogsDownload.Failed -> if (got.status == 0) {
+                    // No answer at all: the same as a silent agent, not a refusal with an exception for its reason.
+                    saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
+                } else {
                     // The reason id's own sentence, in the reader's language; else the answer's words.
                     val why = got.reasonId?.let { id ->
                         ai.ciris.mobile.shared.localization.LocalizationHelper.getString(id).takeIf { it != id }?.trimEnd('.')
@@ -243,7 +249,7 @@ class LogsViewModel(
         val file = lastSaved ?: return false
         if (!canShare) return false
         val ok = share(file.fileName, file.mediaType, file.bytes)
-        logInfo("shareLogs", "share sheet ${if (ok) "opened" else "not available"} for ${file.fileName}")
+        logInfo("shareLogs", "share sheet ${if (ok) "opened" else "not available"}")
         return ok
     }
 
@@ -270,7 +276,9 @@ class LogsViewModel(
     /** A filter chip: level, where from, service, page size. The read that follows uses it. */
     fun updateFilter(newFilter: LogsFilter) {
         logInfo("updateFilter", "level=${newFilter.level} origin=${newFilter.origin} service=${newFilter.service} limit=${newFilter.limit}")
-        _state.update { it.copy(filter = newFilter) }
+        // The lines on screen answered another question: they go at the press, not when the new ones come.
+        lastLines = emptyList()
+        _state.update { it.copy(filter = newFilter, logs = emptyList(), answered = emptyMap(), silent = emptySet(), unread = emptySet()) }
         readNow()
     }
 
@@ -314,13 +322,18 @@ class LogsViewModel(
         }
     }
 
-    /** The screen left: nothing is read until it is drawn again. */
+    /**
+     * The screen left: nothing is read until it is drawn again, and then it starts afresh. A search or
+     * a filter from the visit before would hide lines with nothing on screen to say so. The last
+     * download stays: its file is still there.
+     */
     fun stopPolling() {
         pollingJob?.cancel()
         pollingJob = null
         manualJob?.cancel()
         manualJob = null
-        _state.update { it.copy(pausedForCall = false) }
+        lastLines = emptyList()
+        _state.value = atOpening
     }
 
     /** One read of the one stream: each origin's page, merged by time, each line keeping its origin. */
@@ -329,7 +342,9 @@ class LogsViewModel(
         val ed = edition()
         val all = logsAsks(hasAgent(), ed)
         val asks = all.filter { filter.origin == null || it.origin == filter.origin }.ifEmpty { all }
-        if (!isAutoRefresh) _state.update { it.copy(isLoading = true, error = null) }
+        if (!isAutoRefresh) _state.update {
+            it.copy(isLoading = true, error = null, answered = emptyMap(), silent = emptySet(), unread = emptySet(), origins = all.map { a -> a.origin })
+        }
 
         val pages = LinkedHashMap<LogOrigin, List<SystemLogApiData>>()
         val failed = LinkedHashMap<LogOrigin, Exception>()
@@ -342,33 +357,78 @@ class LogsViewModel(
                 logError("load", "${ask.origin} lines not read: ${e::class.simpleName}: ${e.message}")
                 failed[ask.origin] = e
             }
+            // Nothing on screen yet: what came is shown while the next answer is awaited.
+            if (!isAutoRefresh && ask != asks.last() && lastLines.isEmpty() && pages.isNotEmpty()) {
+                show(filter, asks.map { it.origin }, pages, pages.mapValues { it.value.size }, failed.keys.toSet(), done = false)
+            }
+        }
+
+        // Narrowed to this device, and its own route has nothing: a node inside the assistant's
+        // process has its lines in the assistant's answer only ([linesByWriter]).
+        val atAgent = all.firstOrNull { it.origin == LogOrigin.AGENT }.takeIf {
+            filter.origin == LogOrigin.DEVICE && pages[LogOrigin.DEVICE].isNullOrEmpty() &&
+                filter.service in listOf(null, NODE_SERVICE_AT_AGENT)
+        }
+        val ownCounts = pages.mapValues { it.value.size }
+        if (atAgent != null) try {
+            reader.page(atAgent, ed, filter.level, NODE_SERVICE_AT_AGENT, filter.limit)
+                .takeIf { it.isNotEmpty() }?.let { pages[LogOrigin.AGENT] = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The device's own answer stands: this was a second place to look.
+            logDebug("load", "no device lines from the assistant: ${e::class.simpleName}")
         }
 
         if (pages.isEmpty()) {
             // Nothing answered, and the screen says so, whoever asked. The lines already read stay
             // under the error: what was logged before the failure is what a person came for.
-            val why = failed.values.firstOrNull()?.message
-            _state.update { it.copy(isLoading = false, error = "Failed to load logs: $why", origins = all.map { a -> a.origin }) }
+            val why = failed.values.firstOrNull()?.let { it.message ?: it::class.simpleName }.orEmpty()
+            _state.update { it.copy(isLoading = false, error = why, answered = emptyMap(), silent = failed.keys.toSet(), unread = emptySet(), origins = all.map { a -> a.origin }) }
             return@withLock
         }
+        show(filter, asks.map { it.origin }, pages, ownCounts, failed.keys.toSet(), done = true)
+    }
 
-        val lines = mergeLogLines(pages, filter.limit).mapIndexed { index, l -> display(l, index) }
+    /**
+     * What was read so far, as the one list: [pages] by the route that answered, [counts] how many
+     * lines each asked route itself gave, [silent] the ones that did not answer. [done] is false
+     * while another origin is still awaited: the device's lines do not wait for a slow assistant.
+     */
+    private fun show(
+        filter: LogsFilter, asked: List<LogOrigin>, pages: Map<LogOrigin, List<SystemLogApiData>>,
+        counts: Map<LogOrigin, Int>, silent: Set<LogOrigin>, done: Boolean,
+    ) {
+        val byWriter = linesByWriter(pages)
+        // Only the lines asked for: the assistant's answer brings the device's along.
+        val wanted = byWriter.filterKeys { o -> filter.origin == null || o == filter.origin || filter.origin !in asked }
+        // A line keeps its id from one read to the next, so an open row stays open; two alike in one moment differ by their order.
+        val alike = HashMap<String, Int>()
+        val lines = mergeLogLines(wanted, filter.limit).map { l ->
+            val own = "${l.origin.name}_${l.line.timestamp}_${l.line.message.hashCode()}"
+            val before = alike[own] ?: 0
+            alike[own] = before + 1
+            display(l, if (before == 0) own else "${own}_$before")
+        }
         lastLines = lines
-        logDebug("load", "${lines.size} lines from ${pages.keys}; not read: ${failed.keys}")
+        logDebug("load", "${lines.size} lines from ${wanted.keys}; not read: $silent")
         _state.update { current ->
             current.copy(
                 logs = filterBySearch(lines, current.searchQuery),
-                availableServices = lines.map { it.service }.distinct().sorted(),
-                isLoading = false,
+                // Narrowed to one service, the lines name only that one: the others stay on offer, and so does the picked one.
+                availableServices = (lines.map { it.service } + if (filter.service == null) emptyList() else current.availableServices + filter.service)
+                    .distinct().sorted(),
+                isLoading = !done,
                 error = null,
-                unread = failed.keys.toSet(),
-                origins = all.map { it.origin },
+                answered = counts,
+                silent = silent,
+                unread = if (done) silent.filter { byWriter[it].isNullOrEmpty() }.toSet() else emptySet(),
             )
         }
     }
 
-    private fun display(l: OriginLine, index: Int) = LogEntryData(
-        id = "${l.origin.name}_${l.line.timestamp}_$index",
+    private fun display(l: OriginLine, id: String) = LogEntryData(
+        id = id,
         timestamp = l.line.timestamp,
         level = l.line.level,
         service = l.line.service,

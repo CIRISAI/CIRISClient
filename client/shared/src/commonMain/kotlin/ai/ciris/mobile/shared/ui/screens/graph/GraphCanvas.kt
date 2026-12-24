@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.ui.screens.graph
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,75 +51,64 @@ fun GraphCanvas(
     var draggedNodeId by remember { mutableStateOf<String?>(null) }
     var lastPanOffset by remember { mutableStateOf(Offset.Zero) }
 
+    // Every step of a finger's act changes the points or the viewport. A gesture keyed on them began anew with its first
+    // step and never came to its end, so the gestures live as long as the canvas and read what stands now.
+    val nodes by rememberUpdatedState(state.nodes)
+    // Written by the gesture too: several moves can come before the next frame.
+    var stands by remember { mutableStateOf(state.viewport) }.apply { value = state.viewport }
+    val viewportChange by rememberUpdatedState(onViewportChange)
+    val nodeSelected by rememberUpdatedState(onNodeSelected)
+    val nodeDragStart by rememberUpdatedState(onNodeDragStart)
+    val nodeDrag by rememberUpdatedState(onNodeDrag)
+    val nodeDragEnd by rememberUpdatedState(onNodeDragEnd)
+
+    fun nodeAt(offset: Offset): GraphNodeDisplay? = findNodeAtPosition(
+        nodes,
+        stands.inverseTransformX(offset.x),
+        stands.inverseTransformY(offset.y),
+        touchRadius = 30f / stands.scale
+    )
+
     Canvas(
         modifier = modifier
             .fillMaxSize()
             .background(GraphColors.Background)
-            .pointerInput(state.nodes, state.viewport) {
+            .pointerInput(Unit) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
                     // Check if we're dragging a node
                     if (draggedNodeId != null) {
                         // Drag the node
-                        val dx = pan.x / state.viewport.scale
-                        val dy = pan.y / state.viewport.scale
-                        draggedNodeId?.let { onNodeDrag(it, dx, dy) }
+                        val dx = pan.x / stands.scale
+                        val dy = pan.y / stands.scale
+                        draggedNodeId?.let { nodeDrag(it, dx, dy) }
                     } else {
                         // Pan/zoom the viewport
-                        val newOffsetX = state.viewport.offsetX + pan.x / state.viewport.scale
-                        val newOffsetY = state.viewport.offsetY + pan.y / state.viewport.scale
-                        val newScale = (state.viewport.scale * zoom).coerceIn(0.1f, 5f)
-
-                        onViewportChange(
-                            state.viewport.copy(
-                                offsetX = newOffsetX,
-                                offsetY = newOffsetY,
-                                scale = newScale
-                            )
+                        stands = stands.copy(
+                            offsetX = stands.offsetX + pan.x / stands.scale,
+                            offsetY = stands.offsetY + pan.y / stands.scale,
+                            scale = (stands.scale * zoom).coerceIn(0.1f, 5f)
                         )
+                        viewportChange(stands)
                     }
                 }
             }
-            .pointerInput(state.nodes, state.viewport) {
-                detectTapGestures(
-                    onPress = { offset ->
-                        // Check if pressing on a node
-                        val worldX = state.viewport.inverseTransformX(offset.x)
-                        val worldY = state.viewport.inverseTransformY(offset.y)
-
-                        val hitNode = findNodeAtPosition(
-                            state.nodes,
-                            worldX,
-                            worldY,
-                            touchRadius = 30f / state.viewport.scale
-                        )
-
-                        if (hitNode != null) {
-                            draggedNodeId = hitNode.id
-                            onNodeDragStart(hitNode.id)
-                        }
-
-                        // Wait for release
-                        tryAwaitRelease()
-
-                        // End drag
-                        draggedNodeId?.let { onNodeDragEnd(it) }
+            .pointerInput(Unit) {
+                // One finger on a point holds it until it is lifted; with a second one it is a pinch of the picture
+                awaitEachGesture {
+                    val held = nodeAt(awaitFirstDown(requireUnconsumed = false).position) ?: return@awaitEachGesture
+                    draggedNodeId = held.id
+                    nodeDragStart(held.id)
+                    try {
+                        do { val event = awaitPointerEvent() } while (event.changes.count { it.pressed } == 1)
+                    } finally {
                         draggedNodeId = null
-                    },
-                    onTap = { offset ->
-                        // Select/deselect node
-                        val worldX = state.viewport.inverseTransformX(offset.x)
-                        val worldY = state.viewport.inverseTransformY(offset.y)
-
-                        val hitNode = findNodeAtPosition(
-                            state.nodes,
-                            worldX,
-                            worldY,
-                            touchRadius = 30f / state.viewport.scale
-                        )
-
-                        onNodeSelected(hitNode?.id)
+                        nodeDragEnd(held.id)
                     }
-                )
+                }
+            }
+            .pointerInput(Unit) {
+                // Select/deselect node
+                detectTapGestures(onTap = { offset -> nodeSelected(nodeAt(offset)?.id) })
             }
     ) {
         val viewport = state.viewport
@@ -302,7 +293,7 @@ private fun DrawScope.drawNodeLabel(
 }
 
 /**
- * Find node at given world coordinates with hit radius.
+ * Find node at given world coordinates: the one seen there, or else the nearest within the touch radius.
  */
 private fun findNodeAtPosition(
     nodes: List<GraphNodeDisplay>,
@@ -310,11 +301,11 @@ private fun findNodeAtPosition(
     y: Float,
     touchRadius: Float
 ): GraphNodeDisplay? {
-    // Search in reverse order (top-most nodes first)
-    return nodes.lastOrNull { node ->
+    fun gap(node: GraphNodeDisplay): Float {
         val dx = node.x - x
         val dy = node.y - y
-        val dist = sqrt(dx * dx + dy * dy)
-        dist <= node.radius + touchRadius
+        return sqrt(dx * dx + dy * dy) - node.radius
     }
+    // Search in reverse order (top-most nodes first)
+    return nodes.lastOrNull { gap(it) <= 0f } ?: nodes.minByOrNull { gap(it) }?.takeIf { gap(it) <= touchRadius }
 }

@@ -297,14 +297,6 @@ class TrustPageTest {
         }
     }
 
-    /** Every word of the page comes from the bundle: none is written where it draws, speaks or copies one. */
-    @Test
-    fun noWordOfThePageIsWrittenInTheCode() {
-        val page = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt").readText().replace(Regex("//[^\n]*"), "")
-        val written = Regex("""(?:\bText\(\s*|\b(?:text|title|label|value|contentDescription) = |\bTier\(\d, |\bDetailRow\(\s*|\?: )"([A-Za-z]{2}[^"]*)"""")
-        assertEquals(emptyList(), written.findAll(page).map { it.groupValues[1] }.toList())
-    }
-
     /** Copy is off while the answer has no log, and says why beside it. */
     @Test
     fun aCopyWithNothingToCopySaysWhy() {

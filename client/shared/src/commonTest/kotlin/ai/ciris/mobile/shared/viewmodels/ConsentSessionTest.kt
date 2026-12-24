@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.ui.screens.ConsentAuditEntryData
 import ai.ciris.mobile.shared.ui.screens.ConsentScreenData
+import ai.ciris.mobile.shared.ui.screens.PartnershipAnswer
 import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipHistoryDto
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
@@ -24,9 +25,8 @@ import kotlin.test.assertTrue
 
 /**
  * The Consent card forgets the previous owner when the session ends (CSD-054
- * §2; the Manage Consent half of the same defect was PR #116). The screen's
- * spinner shows only while the model holds NO record, so a record left over
- * from the last owner is what the next one reads for the whole reload.
+ * §2; the Manage Consent half of the same defect was PR #116): the model is
+ * the app's and outlives the owner.
  */
 class ConsentSessionTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -39,7 +39,7 @@ class ConsentSessionTest {
         hasConsent = true,
         currentStream = "partnered",
         expiresAt = null,
-        partnershipPending = true,
+        partnership = PartnershipAnswer.PENDING,
         auditEntries = listOf(ConsentAuditEntryData("e1", "2026-09-01T00:00:00Z", "temporary", "partnered", "alice", null)),
     )
 
@@ -120,6 +120,6 @@ class ConsentSessionTest {
         vm.resetSession()
         record.completeExceptionally(RuntimeException("503"))
         assertNull(vm.consentData.value.readFailure)
-        assertNull(vm.error.value)
+        assertFalse(vm.isLoading.value)
     }
 }

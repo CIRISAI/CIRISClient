@@ -242,6 +242,8 @@ data class AddDeviceSetupState(
     val cancelOutcome: AddDeviceCancelOutcome? = null,
     /** The node's English when a cancel was refused for another reason (the request stays live). */
     val cancelError: String? = null,
+    /** That refusal's id: its sentence in the person's language comes before the node's English. */
+    val cancelErrorId: String? = null,
     /** The cancel got no answer: it is not known whether the request was withdrawn. The wizard re-reads. */
     val cancelUnsure: Boolean = false,
     /** The re-read after a cancel with no answer found the join still live: the cancel did not land. */

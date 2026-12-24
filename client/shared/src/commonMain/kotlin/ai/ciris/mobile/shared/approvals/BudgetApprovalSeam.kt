@@ -360,6 +360,16 @@ object BudgetApprovalSeam {
         }
     }
 
+    /** The bundle's sentence for a grant that did not go through, by its kind; null where only the answer says why. */
+    fun reasonOf(error: BudgetGrantError?): String? = when (error) {
+        BudgetGrantError.FORBIDDEN_ROLE -> "mobile.wa_budget_not_allowed"
+        BudgetGrantError.TICKET_NOT_FOUND -> "mobile.wa_update_changed"
+        BudgetGrantError.NESTING_VIOLATION -> "approval_budget_above_envelope"
+        BudgetGrantError.ENDPOINT_UNAVAILABLE -> "approval_budget_unsupported"
+        BudgetGrantError.OVER_GRANT_UNCONFIRMED -> "mobile.budget_over_grant_unconfirmed"
+        else -> null
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // The ≤-requested constraint
     // ═══════════════════════════════════════════════════════════════════════
@@ -405,9 +415,9 @@ object BudgetApprovalSeam {
         overGrantConfirmed: Boolean = false,
     ): BudgetGrantOutcome {
         val requestedScaled = parseAmount(requested.requestedAmount)
-            ?: return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "Requested amount is not a valid number")
+            ?: return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "approval_budget_request_invalid")
         val amountScaled = parseAmount(amount)
-            ?: return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "Enter an amount like 25.00")
+            ?: return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "approval_budget_amount_invalid")
 
         // A requested amount of zero is not "asked for no money". That is
         // spelled by omitting [KEY_REQUESTED_BUDGET] altogether — see the
@@ -433,16 +443,11 @@ object BudgetApprovalSeam {
         // over-grant", the one grant that exceeds the request by an unbounded
         // amount was also the only one that got no confirmation at all.
         if (requestedScaled <= 0L) {
-            return BudgetGrantOutcome(
-                false,
-                BudgetGrantError.INVALID_AMOUNT,
-                "This proposal's requested budget is zero, which is not a budget request — " +
-                    "ask the agent to re-propose with an amount",
-            )
+            return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "approval_budget_request_invalid")
         }
 
         if (amountScaled <= 0L) {
-            return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "Amount must be greater than zero")
+            return BudgetGrantOutcome(false, BudgetGrantError.INVALID_AMOUNT, "approval_budget_amount_invalid")
         }
 
         // The real bound, first, so no confirmation can talk past it.
@@ -452,23 +457,20 @@ object BudgetApprovalSeam {
         }
         val headroomScaled = comparableHeadroom?.let { parseAmount(it.amount) }
         if (headroomScaled != null && amountScaled > headroomScaled) {
-            return BudgetGrantOutcome(
-                false,
-                BudgetGrantError.NESTING_VIOLATION,
-                "Only ${comparableHeadroom.amount} ${requested.requestedCurrency} remains in " +
-                    "this deployment's envelope",
-            )
+            // How much remains is drawn beside it (row_budget_headroom).
+            return BudgetGrantOutcome(false, BudgetGrantError.NESTING_VIOLATION, "approval_budget_above_envelope")
         }
 
         if (expiresInHours < MIN_EXPIRY_HOURS || expiresInHours > MAX_EXPIRY_HOURS) {
             return BudgetGrantOutcome(
                 false,
                 BudgetGrantError.INVALID_EXPIRY,
-                "Expiry must be between $MIN_EXPIRY_HOURS and $MAX_EXPIRY_HOURS hours",
+                "approval_budget_expiry_invalid",
+                mapOf("min" to "$MIN_EXPIRY_HOURS", "max" to "$MAX_EXPIRY_HOURS"),
             )
         }
         if (purpose.isBlank()) {
-            return BudgetGrantOutcome(false, BudgetGrantError.MISSING_PURPOSE, "Say what the money is for")
+            return BudgetGrantOutcome(false, BudgetGrantError.MISSING_PURPOSE, "approval_budget_request_invalid")
         }
 
         // Permitted, but only deliberately.
@@ -477,7 +479,7 @@ object BudgetApprovalSeam {
             return BudgetGrantOutcome(
                 ok = false,
                 error = BudgetGrantError.OVER_GRANT_UNCONFIRMED,
-                message = null, // the caller renders the ratio, not a generic string
+                reason = null, // the caller renders the ratio, not a generic string
                 overGrant = overGrant,
             )
         }

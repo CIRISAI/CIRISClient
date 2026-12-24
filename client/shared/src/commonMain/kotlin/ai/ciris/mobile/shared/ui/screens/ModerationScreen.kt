@@ -743,9 +743,9 @@ private fun EnforcementLadderCard(
             }
 
             // ── The outcome of the last commit ──
-            state.commitError?.let {
+            if (state.commitError != null) {
                 Spacer(Modifier.height(10.dp))
-                val noAnswer = localizedString("moderation.ladder.transport_error", "detail", it)
+                val noAnswer = localizedString("moderation.ladder.transport_error")
                 Text(
                     noAnswer,
                     fontSize = 12.sp,
@@ -754,7 +754,7 @@ private fun EnforcementLadderCard(
                 )
             }
             Column(Modifier.fillMaxWidth().testable("state_moderation_held_rows_line", ladderHeldRowsState(state.heldRows))) {
-                HeldRowsLine(state.heldRows, tag = "state_moderation_held_rows_line__${ladderHeldRowsState(state.heldRows)}")
+                HeldRowsLine(state.heldRows)
             }
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
@@ -1117,10 +1117,10 @@ private fun LadderConfirmSheet(
                 )
             }
 
-            state.commitError?.let {
+            if (state.commitError != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    localizedString("moderation.ladder.transport_error", "detail", it),
+                    localizedString("moderation.ladder.transport_error"),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -1511,21 +1511,20 @@ private fun ladderHeldRowsState(read: HeldRows): String = when (read) {
     HeldRows.READ -> "populated"
 }
 
-/** How the second look stands, in words; nothing where none was needed. [tag] is the card's; the sheet over it draws the same line without one. */
+/** How the second look stands, in words; nothing where none was needed. */
 @Composable
-private fun HeldRowsLine(read: HeldRows, tag: String? = null) {
+private fun HeldRowsLine(read: HeldRows) {
     val key = when (read) {
         HeldRows.NOT_ASKED -> return
         HeldRows.ASKING -> "moderation.ladder.second_look_asking"
         HeldRows.READ -> "moderation.ladder.second_look_read"
         HeldRows.UNREAD -> "moderation.ladder.second_look_unread"
     }
-    val said = localizedString(key)
     Text(
-        said,
+        localizedString(key),
         fontSize = 12.sp,
         color = if (read == HeldRows.UNREAD) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp).then(if (tag != null) Modifier.testable(tag, said) else Modifier),
+        modifier = Modifier.padding(top = 4.dp),
     )
 }
 

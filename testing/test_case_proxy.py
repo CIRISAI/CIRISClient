@@ -13,6 +13,7 @@ import re
 import socket
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -312,11 +313,18 @@ class Derivation(unittest.TestCase):
         self.assertIn("btn_contacts_request_cancel", " ".join(plan.trigger["press"]))
 
     def test_a_step_the_card_does_not_have_is_pressed_too(self) -> None:
-        """The card removes a contact in one press; the app still asks first (a known gap): the case presses both."""
-        plan = {c.id: r for c, r in cf.survey("CSD-005", HOPS, cf.OVERLAYS / "CSD-005.yaml", {"have": {"contact"}})[1]}["CSD-005 remove=failed"]
+        """The card has one press; an overlay that says the app still asks first (a gap) names that one too, and the case presses both."""
+        def remove(over: Path) -> cf.Plan:
+            return {c.id: r for c, r in cf.survey("CSD-005", HOPS, over, {"have": {"contact"}})[1]}["CSD-005 remove=failed"]
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "CSD-005.yaml"
+            f.write_text((cf.OVERLAYS / "CSD-005.yaml").read_text(encoding="utf-8")
+                         .replace("      remove:\n", "      remove:\n        then_press: [btn_asks_first]\n"), encoding="utf-8")
+            plan = remove(f)
         self.assertIn("btn_receipt_act_remove_", " ".join(plan.trigger["open"]))
-        self.assertEqual(plan.trigger["press"], ["btn_contacts_remove_confirm"])
+        self.assertEqual(plan.trigger["press"], ["btn_asks_first"])
         self.assertIn("btn_receipt_", " ".join(p for o in plan.trigger["openers"] for p in o))
+        self.assertIn("btn_receipt_act_remove_", " ".join(remove(cf.OVERLAYS / "CSD-005.yaml").trigger["press"]))       # a contact goes in one press
 
     def test_the_nodes_own_answer_runs_where_the_home_has_it(self) -> None:
         """`real:` runs on a home that holds the thing, `absent:` on one that does not; what both homes can't say is written out."""
@@ -367,9 +375,11 @@ class Derivation(unittest.TestCase):
             self.assertIn(screen, full, f"{screen}: `from: {how.get('from')}` has no walk")
             self.assertNotIn(screen, hops, f"{screen} has a walk of its own now: take it out of reach.yaml")
             self.assertRegex(src, rf"\b(?:object|class) {screen}\b", screen)
-            for tag in how["press"]:
+            self.assertTrue(how.get("press") or how.get("start"), f"{screen}: nothing opens it")
+            for tag in [*(how.get("press") or []), *(how.get("back") or [])]:
                 head = tag.split("<")[0]
-                self.assertTrue(head in src or re.search(rf"tile_federation_\$|destination_\$", src) and head.startswith(("tile_federation_", "destination_")), f"{screen}: {tag}")
+                row = head.startswith("mi_new_") and "mi_new_$" in src and f'"{head.removeprefix("mi_new_")}"' in src      # a row of [+ New]: `mi_new_${action.id}`
+                self.assertTrue(row or head in src or re.search(rf"tile_federation_\$|destination_\$", src) and head.startswith(("tile_federation_", "destination_")), f"{screen}: {tag}")
 
     def test_a_state_may_have_had_several_old_tags(self) -> None:
         # CSD-031: `was: {<state>: [a, b]}`. The first card with a list crashed the generator, and with it every card of the run.
@@ -395,13 +405,13 @@ class Derivation(unittest.TestCase):
         self.assertTrue(any("close_details" in c for p in cf._to_rest(cf.load_card("CSD-027").model) for c in p))
 
     def test_a_press_comes_after_the_screen_opened(self) -> None:
-        # My keys keeps the key its first answer named (`list`, an act the app takes by itself): a Refresh that then gets no answer
-        # leaves the key, so the card draws nothing for it, and "no key" is not looked for.
+        # My keys has the key its first answer named (`list`, an act the app takes by itself) when Refresh is pressed. The press lets it
+        # go and asks who owns the device first: with no answer there is no key, and the line that says so is looked for.
         m = cf.load_card("CSD-037").model
         self.assertEqual((cf._base_env(m)["keyed"], cf._opened_env(m)["keyed"]), ("false", "true"))
         _, rows = cf.survey("CSD-037", {**HOPS, "IdentityManagement": ["destination_me"]})
         failed = next(r for c, r in rows if c.id == "CSD-037 owned=failed")
-        self.assertEqual((type(failed), failed.reason), (cf.Underivable, cf.R_VIEW))
+        self.assertEqual((failed.rest["keyed"], [c.what for c in failed.expect]), ("true", ["FieldRow load_error"]))
 
     def test_what_the_press_itself_changes_is_expected_too(self) -> None:
         # `new_chat` opens the picker and asks the contacts: when they don't come, the picker's own Try again is there.
@@ -532,6 +542,15 @@ class WhatAnOverlayMaySay(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with_overlay("CSD-005", "merge: {inputs: {reads: {contacts: {needs: unicorn}}}}")
 
+    def test_an_outcome_this_page_says_in_another_cards_block(self) -> None:
+        over = "merge: {inputs: {reads: {contacts: {not_here: {CSD-110 says it: [failed, loading]}}}}}"
+        rows = with_overlay("CSD-005", over)
+        for case in ("contacts=failed", "list=loading"):
+            self.assertEqual((rows[f"CSD-005 {case}"].reason, "CSD-110 says it" in rows[f"CSD-005 {case}"].missing), (cf.R_BUILD, True), case)
+        self.assertIsInstance(rows["CSD-005 contacts=ok"], cf.Plan)          # the outcomes it does not name still run
+        with self.assertRaises(SystemExit):
+            with_overlay("CSD-005", over.replace("loading", "asleep"))
+
     def test_no_answer_may_mean_none_to_a_whole_group_of_requests(self) -> None:
         over = "merge: {inputs: {reads: {contacts: {also: [GET /v1/contacts/requests], failed: all}}}}"
         doc = frozen_with("CSD-005", over, "CSD-005 contacts=failed")
@@ -621,6 +640,402 @@ class WhatAnOverlayMaySay(unittest.TestCase):
         self.assertEqual(cf._fact_drawn(card, {"card_x1": ""}), "card_x1")
 
 
+def written(cid: str, text: str, **about) -> dict:
+    """Every case of a card as it is frozen under an overlay written here, on the walks this build really has."""
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / f"{cid}.yaml").write_text(text, encoding="utf-8")
+        (Path(d) / "reach.yaml").write_text((cf.OVERLAYS / "reach.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+        return {c["case_id"]: c for c in cf.freeze([cid], nav_map.hops_for(has_agent=False), "node", Path(d), have=frozenset({"device"}), **about)}
+
+
+def act_of(case: dict) -> dict:
+    return next(p for p in case["check"]["probes"] if p["id"] == "act")
+
+
+def fact(case: dict, kind: str, what: str = "") -> dict:
+    return next(f for f in act_of(case)["facts"] if f["kind"] == kind and what in f.get("what", ""))
+
+
+class BeforeSignIn(unittest.TestCase):
+    """The pages a person sees signed out (Login, Server connection): their cases run after all others, each from a sign-in and a
+    sign-out of its own."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.login, cls.server = (written(c, (cf.OVERLAYS / f"{c}.yaml").read_text(encoding="utf-8")) for c in ("CSD-081", "CSD-084"))
+
+    def test_the_walk_signs_out_and_the_page_is_composed_anew_through_the_other_one(self) -> None:
+        self.assertEqual(set(cf.signed_out()), {"Login", "ServerConnection"})
+        login, server = self.login["CSD-081 hint=ok"]["setup"], self.server["CSD-084 health=ok"]["setup"]
+        self.assertEqual((login["signed_out"], login["reach"][-1]), (True, "btn_sign_out_confirm"))
+        self.assertEqual((login["leave_first"], login["come_back"]), ({"screen": "ServerConnection", "reach": ["btn_server_status"]}, ["btn_server_back"]))
+        self.assertEqual((server["reach"], server["leave_first"], server["come_back"]),
+                         ([*login["reach"], "btn_server_status"], {"screen": "Login", "reach": ["btn_server_back"]}, ["btn_server_status"]))
+
+    def test_no_other_case_leaves_its_page_by_signing_out(self) -> None:
+        every = cf.deeper({"Notes": ["destination_chats"]})
+        hops = {screen: every[screen] for screen in ("Notes", *cf.signed_out())}
+        self.assertIsNone(cf._elsewhere("Notes", hops))
+        self.assertEqual(cf._elsewhere("Files", {**hops, "Files": ["destination_files"]}), "Notes")
+
+    def test_a_read_the_app_makes_as_it_starts(self) -> None:
+        # the owner's key is asked for once, by the app's start: the case arms the answer and starts the app again
+        case = self.login["CSD-081 federation=failed"]
+        self.assertEqual(act_of(case)["act"]["do"], "restart")
+        self.assertEqual(case["armed"]["before"], "act")
+
+    def test_an_opening_act_is_the_opening_for_all_it_asks(self) -> None:
+        # Server connection: {id: open, present: "health = idle and not stopped", effect: [{ask: setting}, {ask: health}]}
+        self.assertEqual({act_of(self.server[f"CSD-084 {r}=ok"])["act"]["do"] for r in ("health", "setting")}, {"reopen"})
+
+    def test_what_is_said_only_by_what_is_missing_is_run_where_the_overlay_says_so(self) -> None:
+        text = (cf.OVERLAYS / "CSD-081.yaml").read_text(encoding="utf-8")
+        self.assertEqual(fact(self.login["CSD-081 hint=failed"], "stands")["expect"], "present")
+        self.assertEqual(written("CSD-081", text.replace("hint: {quiet: true}", "hint: {}"))["CSD-081 hint=failed"]["underivable"]["reason"], cf.R_VIEW)
+
+    def test_what_the_node_of_a_run_says_by_itself(self) -> None:
+        # `own:` is for the node's own answer: with it Google is offered, and the line that says it is not must not be drawn
+        self.assertIn(["btn_login_with_provider__reason", "txt_google_unavailable"], [f["tags"] for f in act_of(self.login["CSD-081 providers=ok"])["facts"] if f["kind"] == "drawn"])
+        self.assertIn("txt_server_url", [t for f in act_of(self.server["CSD-084 setting=ok"])["facts"] for t in f.get("tags", [])])
+
+    def test_the_runs_own_words_are_typed_only_where_the_node_answers(self) -> None:
+        typed = {k: [p["act"]["text"] for p in self.login[k]["check"]["probes"] if p["act"]["do"] == "input"] for k in ("CSD-081 login=done", "CSD-081 login=failed")}
+        self.assertEqual(typed, {"CSD-081 login=done": ["<user>", "<password>"], "CSD-081 login=failed": [cf.PLACEHOLDER] * 2})
+
+    def test_a_secret_field_is_not_judged(self) -> None:
+        case = self.login["CSD-081 login=failed"]
+        self.assertEqual([f["local"] for f in act_of(case)["facts"] if f["kind"] == "field"], ["username"])
+        self.assertTrue(any("`password`" in u for u in case["unverified"]))
+
+    def test_a_write_whose_answer_comes_over_another_request(self) -> None:
+        # the provider's sign-in runs in the browser; its outcome is asked for every two seconds, and no answer is one after 90 of them
+        case = self.login["CSD-081 provider=failed"]
+        self.assertEqual((case["armed"]["verb"], case["armed"]["path"], case["armed"]["answer"]), ("GET", "/v1/auth/oauth/handoff", {"kind": "drop"}))
+        self.assertEqual(act_of(case)["act"]["takes"]["while"], ["txt_login_waiting"])
+        self.assertNotIn("takes", act_of(self.login["CSD-081 provider=refused"])["act"])
+
+    def test_a_route_no_run_lets_through(self) -> None:
+        self.assertTrue(all(["GET", "/v1/auth/oauth/google/login"] in c["never"] for c in self.login.values()))
+        self.assertEqual({c["underivable"]["reason"] for k, c in self.login.items() if k.startswith("CSD-081 reset=")}, {cf.R_NEVER})
+
+    def test_the_devices_own_doing_is_run_and_nothing_is_answered_for(self) -> None:
+        done = self.server["CSD-084 connect=done"]
+        self.assertEqual((done["armed"]["answer"], done["order"], done["check"]["probes"][0]["act"]["text"]), ({"kind": "none"}, "last", "<here>"))
+        # only its `done`: nothing can make this device refuse, and one that the overlay says nothing about stays a debt
+        self.assertEqual({k: self.server[f"CSD-084 {k}"]["underivable"]["reason"] for k in ("connect=failed", "forget=done", "stop=done")},
+                         {"connect=failed": cf.R_VIA, "forget=done": cf.R_VIA, "stop=done": cf.R_NEVER})
+
+    def test_an_old_tag_whose_text_is_the_state(self) -> None:
+        f = fact(self.server["CSD-084 health=failed"], "drawn", "in state `error`")
+        self.assertEqual((f["tags"], f["said"]), (["state_server_status__error"], {"tag": "txt_server_status", "any_of": ["ERROR"]}))
+
+    def test_words_and_routes_the_card_does_not_have_are_refused(self) -> None:
+        for cid, text in (("CSD-084", "words: {no_such_block: {idle: X}}\n"), ("CSD-084", "words: {status: {no_such_state: X}}\n"),
+                          ("CSD-081", 'merge:\n  inputs:\n    writes:\n      provider: {comes_by: "GET /v1/no/such/route"}\n')):
+            with self.assertRaises(SystemExit, msg=text):
+                written(cid, text)
+
+
+class WhatIsLeftOfAPage(unittest.TestCase):
+    """Three ways an outcome is said without a state of its own: the page is left, the rest of it stands, a text names the state."""
+
+    @staticmethod
+    def seen(case: dict, before: dict, after: dict, screen: str, hits: int = 1, requests: tuple = ()) -> dict:
+        return {"case_id": case["case_id"], "blocked": None, "armed_hits": hits, "requests": list(requests), "whole_page": True,
+                "events": [{"probe": "reach", "did": "", "screen": case["setup"]["screen"], "tree": before}, {"probe": "act", "did": "", "screen": screen, "tree": after}]}
+
+    def judged(self, case: dict, *seen, **more) -> cf.Result:
+        return cf.score_case(case, self.seen(case, *seen, **more))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        BeforeSignIn.setUpClass()
+        cls.login, cls.server = BeforeSignIn.login, BeforeSignIn.server
+
+    def test_a_page_an_outcome_leaves(self) -> None:
+        case = self.login["CSD-081 provider=done:session"]
+        self.assertEqual(fact(case, "left")["screen"], "Login")
+        rest = {"btn_google_signin": "", "btn_local_login": ""}
+        self.assertEqual(self.judged(case, rest, {"destination_me": ""}, "CommunityChats").verdict, "pass")
+        still = self.judged(case, rest, rest, "Login")
+        self.assertEqual(still.verdict, "FAIL")
+        self.assertIn("the app is still on it", still.lines[0])
+
+    def test_nothing_of_a_page_is_looked_for_once_it_is_left(self) -> None:
+        # the yes to a new chat opens that chat: what the list of chats would show then is not there to be read
+        build, have = cf.round_setup("filled")
+        case = {c["case_id"]: c for c in cf.freeze(["CSD-110"], nav_map.hops_for(has_agent=False), build, have=have)}["CSD-110 start=done"]
+        self.assertEqual({f["kind"] for f in act_of(case)["facts"]}, {"left", "node_answered"})
+        begun = ({"verb": "POST", "path": "/v1/chat", "did": "pass", "status": 200},)
+        self.assertEqual([self.judged(case, {}, {}, s, requests=begun).verdict for s in ("CommunityChat", "CommunityChats")], ["pass", "FAIL"])
+
+    def test_no_answer_that_shows_only_in_what_is_missing(self) -> None:
+        # the owner's name did not come: no line of it, and the page is otherwise the page it was
+        case = self.login["CSD-081 hint=failed"]
+        rest = {"btn_google_signin": "", "btn_local_login": "", "btn_server_status": "", "txt_login_owner": "A"}
+        self.assertEqual(self.judged(case, rest, {t: v for t, v in rest.items() if t != "txt_login_owner"}, "Login").verdict, "pass")
+        self.assertEqual(self.judged(case, rest, rest, "Login").verdict, "FAIL")                        # the name still stands
+        gone = self.judged(case, rest, {}, "Login")                                                     # an empty page is no right one
+        self.assertEqual((gone.verdict, "screen lost" in gone.lines[0]), ("FAIL", True))
+        self.assertEqual(self.judged(case, {}, {}, "Login").verdict, "blocked")                         # and where nothing was, nothing is proven
+
+    def test_a_state_said_by_the_text_of_one_tag(self) -> None:
+        case = self.server["CSD-084 health=failed"]
+        page = {"txt_server_error": "x", "btn_server_error_close": ""}
+        self.assertEqual(self.judged(case, {}, {**page, "txt_server_status": "ERROR"}, "ServerConnection").verdict, "pass")
+        wrong = self.judged(case, {}, {**page, "txt_server_status": "DISCONNECTED"}, "ServerConnection")
+        self.assertEqual(wrong.verdict, "FAIL")
+        self.assertIn("DISCONNECTED", wrong.lines[0])         # what it said instead is in the line
+
+    def test_a_wait_that_was_drawn_before_anything_was_held_is_no_reading(self) -> None:
+        # a node under load answers `degraded`, which the app draws as "Connecting": the word for a read that has no answer yet
+        case = self.server["CSD-084 status=loading"]
+        said = lambda word: {"txt_server_status": word}  # noqa: E731
+        held = {"requests": [{"verb": "GET", "path": "/v1/system/health", "did": "pass", "status": 200}]}
+        self.assertEqual(self.judged(case, said("CONNECTED_LOCAL"), said("CONNECTING"), "ServerConnection", **held).verdict, "pass")
+        self.assertEqual(self.judged(case, said("CONNECTED_LOCAL"), said("CONNECTED_LOCAL"), "ServerConnection", **held).verdict, "FAIL")
+        was = self.judged(case, said("CONNECTING"), said("CONNECTING"), "ServerConnection", **held)
+        self.assertEqual((was.verdict, "before any answer was held back" in was.lines[0]), ("blocked", True))
+
+    def test_a_field_whose_text_the_app_shows_to_no_reader(self) -> None:
+        # "as typed" can't be judged there, and "blank" would be right for nothing
+        case = self.login["CSD-081 login=failed"]
+        asked = [{"verb": v, "path": p, "did": d, "status": None} for v, p, d in (("POST", "/v1/auth/login", "drop"), ("GET", "/v1/auth/owner-hint", "pass"))]
+        for shown, end, verdict in (("", "", "pass"), (cf.PLACEHOLDER, cf.PLACEHOLDER, "pass"), (cf.PLACEHOLDER, "", "FAIL")):
+            obs = self.seen(case, {}, {"txt_login_no_answer": "", "input_username": end}, "Login", requests=asked)
+            obs["events"].insert(1, {"probe": "fill-username", "did": "", "screen": "Login", "tree": {"input_username": shown}})
+            res = cf.score_case(case, obs)
+            self.assertEqual((res.verdict, "shows this field's text to no reader" in res.lines[0]), (verdict, not shown), res.lines)
+
+    def test_the_devices_own_doing_needs_no_request_of_the_case(self) -> None:
+        case = self.server["CSD-084 setting=ok"]
+        page = {"txt_server_url": "x", "chip_server_place": "Local", "btn_restart_server": ""}
+        self.assertEqual(self.judged(case, {}, page, "ServerConnection", hits=0).verdict, "pass")
+        self.assertEqual(self.judged(self.server["CSD-084 health=ok"], {}, page, "ServerConnection", hits=0).verdict, "blocked")
+
+
+class _Starting:
+    """An app that asks one thing as it starts and stands on its first page until it has an answer it can use."""
+
+    def __init__(self, proxy_url: str, ctl, draws: dict, goes_to: str = ""):
+        self.url, self.ctl, self.draws, self.goes_to, self.did, self.at = proxy_url, ctl, draws, goes_to, [], "Notes"
+
+    def close(self) -> None:
+        self.did.append(("closed", self.ctl.seen()["armed"]))
+
+    def start(self) -> None:
+        self.did.append(("started", self.ctl.seen()["armed"]))
+        self.at, u = "Startup", http.client.HTTPConnection(self.url.split("//")[1], timeout=15)
+        try:
+            u.request("GET", "/v1/setup/status")
+            u.getresponse().read()
+        except (ConnectionError, http.client.HTTPException):
+            pass
+        self.at = self.goes_to or self.at
+
+    def screen(self) -> str:
+        return self.at
+
+    def tree(self) -> list:
+        return [_El(t, w) for t, w in self.draws.items()] if self.at == "Startup" else [_El("destination_me")]
+
+
+class WhileTheAppStarts(ProxyCase):
+    """The page a start passes through (Startup): nobody presses anything there. The app is closed, the answers are armed, and it is
+    started; the card's own acts say what it asks one after the other, and where it goes."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.text = (cf.OVERLAYS / "CSD-080.yaml").read_text(encoding="utf-8")
+        cls.cases = written("CSD-080", cls.text)
+
+    def test_nothing_is_walked_to(self) -> None:
+        case = self.cases["CSD-080 setup=failed"]
+        self.assertEqual((case["setup"]["starts"], case["setup"]["reach"], case["setup"]["leave_first"], act_of(case)["act"]["do"]), (True, [], None, "restart"))
+        self.assertEqual(case["armed"]["beside"], [["GET", "/v1/setup/owned-nodes"]])              # `failed: all`
+
+    def test_the_other_questions_of_a_start(self) -> None:
+        # a device with no owner waits on this page for the kind of node it is: only there can that answer be seen
+        beside = {b[1]: b[2]["body"] for b in self.cases["CSD-080 gate=failed"]["armed"]["beside"]}
+        self.assertEqual((beside["/v1/setup/owned-nodes"]["owner"], beside["/v1/setup/status"]["data"]["is_first_run"]), (None, True))
+        lone = written("CSD-080", self.text.replace("with: {setup: first_run}", "with: {}"))["CSD-080 gate=failed"]["underivable"]
+        self.assertEqual((lone["reason"], "`to_session` leaves Startup" in lone["missing"]), (cf.R_VIEW, True))
+        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("with: {setup: first_run}", "with: {setup: nonsense}"))
+
+    def test_a_plain_answer_beside_the_cases_own(self) -> None:
+        # a request the card has no read for, by its route: what else a node with an AI assistant says of itself
+        beside = {b[1]: b[2]["body"] for b in self.cases["CSD-080 brain=loading"]["armed"]["beside"]}
+        self.assertEqual(beside["/v1/federation/conformance"]["features"], ["node:forwards-agent-routes"])
+
+    def test_a_tag_that_stands_for_something_else_too(self) -> None:
+        # the counts that stay after a start carry the tag of its progress: while it goes on, that one is drawn says nothing
+        still = self.cases["CSD-080 runtime=loading_known"]
+        self.assertEqual(sum("which may be drawn" in u for u in still["unverified"]), 3)
+        said = lambda c: {f["what"] for f in act_of(c)["facts"] if f["kind"] == "drawn" and f["expect"] == "absent"}  # noqa: E731
+        self.assertNotIn("Metric prep", said(still))
+        self.assertLessEqual({"Metric prep", "Metric verify", "Metric services"}, said(self.cases["CSD-080 runtime=ok"]))
+        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("shares_tag: {prep: {runtime: [loading_known]}", "shares_tag: {prep: {runtime: [nonsense]}"))
+
+    def test_a_case_of_minutes_runs_by_its_name_only(self) -> None:
+        self.assertEqual({c["case_id"] for c in self.cases.values() if cf.slow(c)}, {"CSD-080 runtime=failed"})
+
+    def test_how_a_start_is_kept_waiting(self) -> None:
+        armed = {k: self.cases[f"CSD-080 {k}"]["armed"] for k in ("node=loading", "brain=loading", "setup=loading", "runtime.kind=started")}
+        self.assertEqual(armed["node=loading"]["answer"], {"kind": "drop"})                        # asked again and again
+        self.assertEqual(armed["brain=loading"]["answer"]["body"]["data"]["agent"], {"folded": True, "reachable": False})
+        self.assertEqual(armed["setup=loading"]["answer"], {"kind": "pass", "delay": cf.START_HOLD})
+        self.assertEqual((armed["runtime.kind=started"]["answer"], armed["runtime.kind=started"]["times"]), ({"kind": "drop"}, 4))
+        self.assertEqual({c["observe"] for c in self.cases.values() if c["derivable"]}, {"settled"})
+
+    def test_no_start_is_left_with_no_answer_at_all(self) -> None:
+        # the app takes a node that answers neither for gone, and starts one of its own beside the round's
+        for cid, c in self.cases.items():
+            if c["derivable"]:
+                silent = {b[1] for b in [[*c["armed"].values()][:3], *c["armed"].get("beside", [])] if len(b) == 2 or b[2]["kind"] == "drop" or b[2].get("delay")}
+                self.assertFalse({"/v1/identity", "/v1/system/health"} <= silent, cid)
+
+    def test_where_the_app_goes_by_itself(self) -> None:
+        first, owned = self.cases["CSD-080 setup.kind=first_run"], self.cases["CSD-080 setup.kind=owned"]
+        self.assertEqual((fact(first, "left")["to"], fact(owned, "left")["to"]), (["Setup"], ["CommunityChats", "Login"]))
+        judged = lambda screen: cf.score_case(first, WhatIsLeftOfAPage.seen(first, {}, {}, screen))  # noqa: E731
+        self.assertEqual([judged(s).verdict for s in ("Setup", "CommunityChats", "Startup")], ["pass", "FAIL", "FAIL"])
+        self.assertIn("the app went to CommunityChats", judged("CommunityChats").lines[0])
+
+    def test_an_answer_no_run_can_have(self) -> None:
+        self.assertEqual({self.cases[f"CSD-080 {k}"]["underivable"]["reason"] for k in ("runtime=refused", "runtime.kind=refused:disk_space")}, {cf.R_NEVER})
+
+    def run_case(self, cid: str, app: _Starting) -> cf.Result:
+        with mock.patch.object(cf, "START_MOST", 1.0):
+            obs = cf.drive_case(self.cases[cid], _Live(app, self.ctl, close=app.close, start=app.start))
+        return cf.score_case(self.cases[cid], obs)
+
+    def test_closed_then_armed_then_started(self) -> None:
+        cid = "CSD-080 setup=failed"
+        good = {"state_startup_setup": "error", "txt_startup_error_reason": "no answer", "btn_startup_retry": ""}
+        app = _Starting(self.proxy.url, self.ctl, good)
+        self.assertEqual(self.run_case(cid, app).verdict, "pass")
+        self.assertEqual(app.did, [("closed", None), ("started", cid)])
+        waits = self.run_case(cid, _Starting(self.proxy.url, self.ctl, {"txt_startup_status": "Checking"}))
+        self.assertEqual(waits.verdict, "FAIL")
+        gone = self.run_case(cid, _Starting(self.proxy.url, self.ctl, good, goes_to="Setup"))      # a failed read taken for a new device
+        self.assertEqual((gone.verdict, "the app left to 'Setup'" in gone.lines[0]), ("FAIL", True))
+        self.assertEqual(self.run_case("CSD-080 setup=ok", _Starting(self.proxy.url, self.ctl, good, goes_to="Login")).verdict, "pass")
+        self.assertIn("cannot start the app", cf.drive_case(self.cases[cid], _Live(app, self.ctl))["blocked"])
+
+
+class BehindAnAnswer(ProxyCase):
+    """The pages that are there only when the node says what the node of a run does not say (Add a CIRIS ID, the accord's two older pages),
+    and the writes that come one after the other from one press."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.text = {c: (cf.OVERLAYS / f"{c}.yaml").read_text(encoding="utf-8") for c in ("CSD-086", "CSD-090", "CSD-069")}
+        cls.cases = {k: v for c, text in cls.text.items() for k, v in written(c, text).items()}
+
+    def without(self, cid: str, change) -> dict:
+        """The cases of this card under its overlay, its writes changed."""
+        import yaml
+        doc = yaml.safe_load(self.text[cid])
+        change(doc["merge"]["inputs"]["writes"])
+        return written(cid, yaml.safe_dump(doc))
+
+    def test_the_app_is_started_with_what_a_page_needs(self) -> None:
+        standing, did, said = {}, [], {"GET /v1/notes": {"status": 200, "body": {"notes": ["x"]}}}
+        cf.hold_passes(self.proxy, standing=standing)
+        app = _Starting(self.proxy.url, self.ctl, {})
+        live = _Live(app, self.ctl, close=lambda: did.append(("closed", dict(standing))), start=lambda: did.append(("started", dict(standing))), standing=standing)
+        self.assertEqual((live.stand(said), did), (None, [("closed", {}), ("started", said)]))
+        self.assertEqual(self.call("GET", "/v1/notes"), (200, b'{"notes": ["x"]}'))
+        self.assertEqual(json.loads(self.call("GET", "/v1/contacts")[1])["from"], "node")               # the rest of the node is the real one
+        self.ctl.arm("x", "GET", "/v1/notes", {"kind": "pass"})                                         # an `ok` case: the node's word is what stands
+        self.assertEqual(self.call("GET", "/v1/notes"), (200, b'{"notes": ["x"]}'))
+        self.ctl.arm("x", "GET", "/v1/notes", {"kind": "drop"})                                         # what the case itself answers comes first
+        self.assertRaises((ConnectionError, http.client.HTTPException), self.call, "GET", "/v1/notes")
+        self.ctl.disarm()
+        self.assertEqual((live.stand(said), len(did)), (None, 2))                                       # the next case of such a page starts nothing
+        self.assertEqual((live.stand({}), len(did), json.loads(self.call("GET", "/v1/notes")[1])["from"]), (None, 4, "node"))
+        self.assertIn("cannot start the app", _Live(app, self.ctl).stand(said))
+
+    def test_no_other_page_is_left_for_one_of_these(self) -> None:
+        # Accord is where two of them open from, and the first of all by name: its own cases would wait for a page this node never has
+        hops = cf.deeper(nav_map.hops_for(has_agent=False))
+        away = {s: cf._elsewhere(s, hops) for s in hops if s not in cf.started() and s not in cf.signed_out()}
+        self.assertIsNotNone(away["Accord"])
+        self.assertEqual({s: a for s, a in away.items() if a and (cf.answered(a) or a in cf.signed_out() or a in cf.started())}, {})
+
+    def test_where_it_stands_and_how_it_is_opened_again(self) -> None:
+        duty, fedid = self.cases["CSD-090 source=empty"], self.cases["CSD-086 mint=failed"]
+        self.assertEqual(duty["setup"]["reach"][-2:], ["btn_accord_new", "mi_new_confer_duty"])
+        self.assertNotIn("edition", duty["setup"]["answered"]["GET /v1/federation/conformance"]["body"])
+        self.assertIsNone(fedid["setup"]["answered"]["GET /v1/setup/owned-nodes"]["body"]["owner"])
+        # with the case's answer armed only the last press is taken: the way there asks for the family too
+        self.assertEqual((duty["setup"]["step_back"], duty["setup"]["come_back"]), ({"screen": "Accord", "reach": ["btn_duty_back"]}, ["btn_accord_new", "mi_new_confer_duty"]))
+        app = FakeApp(self.proxy.url)
+        live = _Live(app, self.ctl, close=lambda: None, start=lambda: None)
+        cf.drive_case(duty, live)
+        self.assertEqual([w[1] for w in live.walked[-2:]], [["btn_duty_back"], ["btn_accord_new", "mi_new_confer_duty"]])
+
+    def test_a_write_the_app_sends_after_another(self) -> None:
+        refused, done, first = (self.cases[f"CSD-086 {k}"] for k in ("root=refused", "root=done", "mint=done"))
+        self.assertEqual((refused["armed"]["path"], refused["armed"]["answer"]["status"], act_of(refused)["act"]["card_act"]), ("/v1/self/upgrade-owner", 400, "add -> review.confirm"))
+        self.assertEqual([(b[1], b[2]["status"]) for b in refused["armed"]["beside"]], [("/v1/self/identity", 200)])
+        self.assertEqual(fact(refused, "drawn", "FieldRow error")["expect"], "present")
+        self.assertEqual(fact(done, "left")["to"], ["ManageNodes"])                                     # the app's own last step
+        self.assertEqual((fact(first, "request")["what"], fact(first, "left")["to"], [b[1] for b in first["armed"]["beside"]]),
+                         ("`root` is sent", ["ManageNodes"], ["/v1/self/upgrade-owner"]))
+        self.assertFalse([f for f in act_of(first)["facts"] if f["kind"] == "drawn"])                   # nothing is read off a page that was left
+
+    def test_what_the_page_must_say_for_the_app_to_go_on(self) -> None:
+        self.assertEqual([p["act"]["tags"] for p in self.cases["CSD-086 promote=done"]["check"]["probes"] if p["id"] == "pick-announce"],
+                         [["opt_fedid_join\\.true", "toggle_announce_ownership"]])
+        self.assertFalse([p for p in self.cases["CSD-086 root=done"]["check"]["probes"] if p["id"] == "pick-announce"])
+        self.assertEqual([b[1] for b in self.cases["CSD-086 promote=done"]["armed"]["beside"]], ["/v1/self/identity", "/v1/self/upgrade-owner"])
+        never = {tuple(n) for n in self.cases["CSD-086 promote=done"]["never"]}
+        self.assertEqual(never, {("POST", "/v1/self/identity"), ("POST", "/v1/self/upgrade-owner"), ("POST", "/v1/federation/announce")})
+        unsaid = self.without("CSD-086", lambda writes: writes["root"].pop("done"))
+        self.assertEqual({k: unsaid[f"CSD-086 {k}"]["underivable"]["reason"] for k in ("root=done", "mint=done", "promote=done", "promote=failed")},
+                         {"root=done": cf.R_NEVER, "mint=done": cf.R_ANSWER, "promote=done": cf.R_ANSWER, "promote=failed": cf.R_ANSWER})
+        self.assertTrue(unsaid["CSD-086 root=failed"]["derivable"])                                    # what comes before it is said
+        self.assertRaises(SystemExit, self.without, "CSD-086", lambda writes: writes["root"].update(after="nothing"))
+
+    def test_a_page_that_opens_over_one_answer_only(self) -> None:
+        self.assertEqual({self.cases[f"CSD-086 owned{k}"]["underivable"]["reason"] for k in ("=ok", "=failed", ".answer=listed")}, {cf.R_TRIGGER})
+
+    def test_a_write_that_can_be_pressed_only_after_another(self) -> None:
+        case = self.cases["CSD-090 cosign=refused"]
+        self.assertEqual([p["id"] for p in case["check"]["probes"]], ["first-menu-holder", "first-pick-holder", "first-fill-usb", "first-propose", "act"])
+        self.assertEqual((case["armed"]["before"], case["armed"]["path"], [b[1] for b in case["armed"]["beside"]]),
+                         ("first-propose", "/v1/accord/duty/cosign", ["/v1/accord/duty/propose"]))
+        self.assertEqual((act_of(case)["act"]["tags"], fact(case, "drawn", "FieldRow error")["expect"]), (["btn_duty_cosign"], "present"))
+        self.assertEqual(fact(self.cases["CSD-090 cosign=done:adopted"], "drawn", "FieldRow adopted")["expect"], "present")
+        self.assertRaises(SystemExit, self.without, "CSD-090", lambda writes: writes["cosign"].update(once="cosign"))
+        lone = self.without("CSD-090", lambda writes: writes["propose"].pop("done"))["CSD-090 cosign=refused"]["underivable"]
+        self.assertIn("comes after `propose` = done", lone["missing"])
+
+    def test_a_row_of_a_menu_and_a_field_no_run_types(self) -> None:
+        probes = {p["id"]: p["act"] for p in self.cases["CSD-090 propose=done"]["check"]["probes"]}
+        self.assertEqual((probes["menu-holder"]["by_clicking"], probes["pick-holder"]["tags"][-1]), ([["dd_scrub_holder_duty"]], "mi_scrub_holder_duty_.+"))
+        self.assertEqual(sorted(probes), ["act", "fill-usb", "menu-holder", "pick-holder"])             # no PIN, and the owner's key stands there already
+        self.assertNotIn("Action roster_full", [f.get("what") for f in act_of(self.cases["CSD-069 provision=done"])["facts"]])
+        self.assertRaises(SystemExit, written, "CSD-069", self.text["CSD-069"].replace("by_itself: [edition_probed_other,", "by_itself: [nobody,"))
+
+    def test_a_state_is_no_secret_and_a_secret_is(self) -> None:
+        app = _Starting(self.proxy.url, self.ctl, {"state_duty_token": "populated", "input_share_token": "s3cret", "state_x_password": "hunter"})
+        app.at = "Startup"
+        self.assertEqual(_Live(app, self.ctl).tree(), {"state_duty_token": "populated", "input_share_token": "", "state_x_password": ""})
+
+    def test_the_order_of_a_run(self) -> None:
+        plain = {**self.cases["CSD-086 root=done"], "case_id": "plain", "setup": {}}
+        cases = [{**plain, "case_id": "start", "setup": {"starts": True}}, {**plain, "case_id": "out", "setup": {"signed_out": True}},
+                 self.cases["CSD-086 root=done"], self.cases["CSD-086 root=refused"], plain]
+        ran = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cf, "drive_case", lambda c, live: ran.append(c["case_id"]) or {"case_id": c["case_id"], "blocked": None}):
+            cf.drive(cases, "x", _Live(None, self.ctl), Path(d) / "obs.jsonl", {}, log=lambda s: None)
+        self.assertEqual(ran, ["plain", "CSD-086 root=refused", "CSD-086 root=done", "out", "start"])
+
+
 class WhoseRow(unittest.TestCase):
     """A control that stands in a row is pressed in the row of the thing the case is about, not in the first one on the page."""
 
@@ -644,7 +1059,7 @@ class WhoseRow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "CSD-005.yaml"
             f.write_text("given: {contact: contact, '/v1/contacts/{key_id}': contact, '/v1/contacts/connect-requests/{request_id}': request_waiting}\n"
-                         "merge: {inputs: {writes: {remove: {then_press: [btn_contacts_remove_confirm]}, cancel_request: {needs: request_waiting}}}}", encoding="utf-8")
+                         "merge: {inputs: {writes: {remove: {then_press: [btn_asks_first]}, cancel_request: {needs: request_waiting}}}}", encoding="utf-8")
             hops = {**HOPS, card_screen("CSD-005"): ["destination_people"], "Elsewhere": ["destination_me"]}
             card, rows = cf.survey("CSD-005", hops, f, {"have": {"contact", "request_waiting"}})
             docs = {c.id: cf.freeze_case(card, c, r, hops, None, "node") for c, r in rows}
@@ -701,6 +1116,23 @@ class WhatNeverPasses(ProxyCase):
         self.assertEqual(self.ctl.seen()["hits"], 0)                   # it is no hit of the armed request
         self.ctl.arm("y", "GET", "/v1/safety/status", {"kind": "drop"})
         self.assertEqual(self.call("GET", "/v1/self/age")[0], 200)
+
+    def test_an_answer_of_its_own_beside_the_armed_one(self) -> None:
+        self.beside["x"] = [["GET", "/v1/setup/owned-nodes", {"kind": "status", "status": 200, "body": {"owner": None}}]]
+        self.ctl.arm("x", "GET", "/v1/setup/status", {"kind": "drop"})
+        self.assertEqual(self.call("GET", "/v1/setup/owned-nodes")[:2], (200, b'{"owner": null}'))
+        self.assertEqual([(r["path"], r["did"]) for r in self.ctl.seen()["seen"]], [("/v1/setup/owned-nodes", "own")])
+
+    def test_what_is_held_back_is_let_go_when_the_case_is_over(self) -> None:
+        self.beside["x"], back = [["GET", "/v1/setup/status", {"kind": "pass", "delay": 600}]], []
+        self.ctl.arm("x", "GET", "/v1/identity", {"kind": "pass"})
+        asked = threading.Thread(target=lambda: back.append(self.call("GET", "/v1/setup/status")[0]), daemon=True)
+        asked.start()
+        asked.join(0.4)
+        self.assertEqual(back, [])
+        self.ctl.disarm()
+        asked.join(3)
+        self.assertEqual(back, [200])
 
 
 class OneReason(unittest.TestCase):
@@ -834,11 +1266,12 @@ class LongPage:
 
 
 class _Live(cf.Live):
-    def __init__(self, app, control):
-        self.drv, self.control, self.timeout, self.settle, self.ids = app, control, 1.0, 0.0, {}
-        self.helper = SyncFlowHelper(app)
+    def __init__(self, app, control, **runs_own):
+        super().__init__(app, control, timeout=1.0, settle=0.0, **runs_own)
+        self.walked: list = []
 
     def go(self, screen, chain):
+        self.walked.append((screen, list(chain)))
         return None
 
 
@@ -1004,6 +1437,42 @@ class Judge(ProxyCase):
         self.assertEqual(held.verdict, "pass", held.lines)
         # and the answer is back before the case ends, so the next one starts on a screen that waits for nothing
         self.assertEqual([r["did"] for r in obs["requests"] if r["path"] == "/v1/notes"], ["pass"])
+
+    def test_the_nodes_own_answer_is_waited_for(self) -> None:
+        # a busy node took four seconds to begin a chat, and the page was read after two: the app was still where it had been pressed
+        cid, app = "CSD-008 notes=failed", FakeApp(self.proxy.url)
+        case = {**self.frozen[cid], "armed": {**self.frozen[cid]["armed"], "answer": {"kind": "pass"}}}
+        ask, answer = app.click, _Node.do_GET
+
+        def slow(node) -> None:
+            time.sleep(1.0)
+            answer(node)
+        app.click = lambda tag: threading.Thread(target=ask, args=(tag,), daemon=True).start()
+        app.state = "notes_waiting"
+        with mock.patch.object(_Node, "do_GET", slow):
+            obs = cf.drive_case(case, _Live(app, self.ctl))
+        self.assertEqual([(r["did"], r["status"]) for r in obs["requests"]], [("pass", 200)])
+        self.assertNotIn("notes_waiting", obs["events"][-1]["tree"])
+
+    def test_nothing_is_armed_before_there_is_something_to_press(self) -> None:
+        # the app looks first whether there is a chat with this person, over the route that begins one, and only then offers the button
+        cid, app = "CSD-008 notes=failed", FakeApp(self.proxy.url)
+        there, tree, looked = threading.Event(), app.tree, []
+        app.tree = lambda: [e for e in tree() if there.is_set() or e.test_tag != "btn_notes_refresh"]
+        live = _Live(app, self.ctl)
+
+        def look() -> None:
+            time.sleep(0.5)
+            looked.append(self.call("GET", "/v1/notes")[0])
+            there.set()
+
+        def go(screen: str, chain: list) -> None:
+            if screen == "Notes":
+                threading.Thread(target=look, daemon=True).start()
+        live.go = go
+        obs = cf.drive_case(self.frozen[cid], live)
+        self.assertEqual((looked, [r["did"] for r in obs["requests"]]), ([200], ["drop"]))              # the look has the node's own answer
+        self.assertEqual(cf.score_case(self.frozen[cid], obs).verdict, "pass")
 
     def test_a_button_greyed_by_the_read_before_is_waited_for(self) -> None:
         app = FakeApp(self.proxy.url)

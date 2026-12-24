@@ -307,7 +307,10 @@ enum class BudgetGrantError {
     /** 404/405 on the endpoint — this server does not expose budget issuance. */
     ENDPOINT_UNAVAILABLE,
 
-    /** Anything else (network, 5xx, malformed body). */
+    /** No answer (network, a 5xx without a reason, a body that is not a grant): it is not known whether it landed. */
+    NO_ANSWER,
+
+    /** Any other no (the owner's stop, an ended session, the rate limiter). */
     UNKNOWN,
 }
 
@@ -315,7 +318,10 @@ enum class BudgetGrantError {
 data class BudgetGrantOutcome(
     val ok: Boolean,
     val error: BudgetGrantError? = null,
-    /** Server-supplied explanation, when there is one worth showing. */
+    /** Why not, as a bundle key with [reasonArgs] to fill in; null where the bundle has no sentence for it. */
+    val reason: String? = null,
+    val reasonArgs: Map<String, String> = emptyMap(),
+    /** The AI assistant's own words for a refusal, drawn only where [reason] is null. */
     val message: String? = null,
     val granted: GrantedBudget? = null,
     /**

@@ -516,6 +516,16 @@
    }
   },
   {
+   "id": "add_hint",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "add_card",
+   "tags": {
+    "root": "txt_contacts_add_hint"
+   }
+  },
+  {
    "id": "add_sends_request",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -685,6 +695,18 @@
    }
   },
   {
+   "id": "request_not_done",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": "contact",
+   "present": "has_rows and contacts.flagged",
+   "tags": {
+    "root": "txt_contacts_request_not_done.<contact>"
+   }
+  },
+  {
    "id": "stale",
    "primitive": "FieldRow",
    "bound_to": {
@@ -745,6 +767,18 @@
    }
   },
   {
+   "id": "chat_decline_told",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "invites"
+   },
+   "per": "contact",
+   "present": "invited",
+   "tags": {
+    "root": "txt_contacts_chat_decline_told.<contact>"
+   }
+  },
+  {
    "id": "receipt",
    "primitive": "ReceiptSheet",
    "bound_to": null,
@@ -752,6 +786,18 @@
    "present": "has_rows and receipt_open",
    "tags": {
     "root": "receipt_contacts_receipt.<contact>"
+   }
+  },
+  {
+   "id": "remove_means",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "contacts"
+   },
+   "per": null,
+   "present": "has_rows and receipt_open",
+   "tags": {
+    "root": "txt_contacts_remove_means"
    }
   }
  ]

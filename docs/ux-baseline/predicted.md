@@ -227,8 +227,8 @@ Arm B, measured (the journey `chat_with_person_destinations` under `CIRIS_VARIAN
 - The group's row on People is in CSD-005's model (its Groups section, CSD-149 §6.3, 10, decided 2026-12-18), and
   the app draws it under the variant (CIRISClient#383). CSD-103's page is one group's (§6.3, 11, decided the same
   day): under the variant the row opens the page for that group alone, and the plan presses Invite someone on it.
-  Today's app lists every group in sections (CSD-103 gap `one-group-per-page`), and the count is the same either
-  way.
+  The app of that day could list every group in sections (CSD-103 gap `one-group-per-page`, closed on 2026-12-24),
+  and the count is the same either way.
 
 ## What the predictions say, and what they do not
 
