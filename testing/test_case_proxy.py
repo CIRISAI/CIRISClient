@@ -672,6 +672,21 @@ class WhatIsThere(unittest.TestCase):
         self.assertNotIn("then", docs["CSD-021 config=failed"]["check"]["probes"][-1]["act"])
 
 
+class OnlyWhileItIsSo(unittest.TestCase):
+    """What an overlay says of the app is run by, so it has to be true of the app as it is."""
+
+    def test_a_page_that_asks_nothing_is_not_run_as_if_it_asked(self) -> None:
+        """Manage nodes draws what the app was told as it started or came to its home screen. Opened with an answer armed it asks nothing: the
+        page the run had left to took that answer, and the list from before was judged. So each case says what a run has to do first."""
+        have = {n for n, t in cf.things().items() if not t.get("todo")}
+        rows = cf.survey("CSD-035", {**HOPS, card_screen("CSD-035"): ["destination_more"]}, cf.OVERLAYS / "CSD-035.yaml", {"have": have})[1]
+        owned = {c.id: r for c, r in rows if c.member.split(".")[0] == "owned"}
+        self.assertEqual(len(owned), 8, sorted(owned))
+        for case, r in owned.items():
+            self.assertIsInstance(r, cf.Underivable, case)
+            self.assertIn("`answer_from_the_start`", r.missing, case)
+
+
 class WhatNeverPasses(ProxyCase):
     """`hold_passes`: what no run lets through, and what goes without an answer beside the armed request."""
     GONE = (ConnectionError, http.client.HTTPException)
