@@ -43,12 +43,6 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ProvisionAccordHolderScreen.kt
   open_while: 'val canProvision = fipsAck && keyId\.isNotBlank\(\) && usbPath\.isNotBlank\(\) && !busy'
-- id: token-banner-english
-  card: 'the token banner on this screen says its state, the tries left and Re-check in the person''s language, from the locale bundle'
-  code: 'YubiKeyStatusBanner (CSD-069''s file, drawn here too) writes English literals: "CHECKING YUBIKEY…", "NO YUBIKEY DETECTED", "YUBI DETECTED — FIPS COMPLIANT — …", "PIN tries: … PUK tries: …", "⚠ STALE HOST LIBRARY — UPGRADE REQUIRED" and the "Re-check" label; only its two failure lines are localized'
-  issue: 'CIRISClient#721'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
-  open_while: '"NO YUBIKEY DETECTED"'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -316,7 +310,7 @@ CIRISConstitution**; until one of them rules it, the sheet stands.
 minted `key_id`, the custody class or "not stated"): a write's answer is not modelled
 beyond done, refused or unanswered (`CSD5.md` §6 item 2). (b) The copy button's label
 change after a copy. (c) The token banner's lines beyond its state (PIN and PUK tries,
-the host-library warning, the hint). (d) The shell: inside the destinations shell the
+the key's type, what a token that isn't ready lacks). (d) The shell: inside the destinations shell the
 screen's own back is not drawn and the shell's `btn_nav_back` stands for it; the blocks
 draw the screen's own back on both editions. (e) The platform folder chooser that
 Browse opens writes into the same path the field holds; the field's edit stands for it.
@@ -326,8 +320,12 @@ Browse opens writes into the same path the field holds; the field's edit stands 
 screens. This screen draws `token`'s state tag around it; the banner's own tags are
 `yubikey_status_banner`, `yubikey_status_state` (value `loading`, `loaded`,
 `not_on_this_node` or `failed`), `txt_yubikey_probe_reason` and `btn_yubikey_recheck`.
-They are claimed when the banner moves to a file of its own or CSD-069 adopts. Most of the
-banner's lines are English literals today (gap `token-banner-english`).
+They are claimed when the banner moves to a file of its own or CSD-069 adopts. Every line of
+it is a sentence of the bundle: the state (`yubiKeyStateKey`), the tries left and the key's
+type as the device sent them (`yubiKeyFacts`: one it didn't send has no line), and what a
+token that isn't ready lacks (`yubiKeyCauseKey`, from the answer's members). The device's own
+words (`hint`) are drawn as its reason only where the app has no sentence for the cause: no
+token was seen, or a cause the app doesn't know.
 
 ```yaml csd:inputs
 context: []

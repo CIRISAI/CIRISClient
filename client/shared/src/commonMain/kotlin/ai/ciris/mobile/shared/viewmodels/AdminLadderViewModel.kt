@@ -114,6 +114,8 @@ data class AdminLadderState(
     val result: AdminOpResponse? = null,
     val commitRefusal: AdminRefusal? = null,
     val commitError: String? = null,
+    /** The second look after a commit that got no answer (CSD-065 `held_rows_line`). */
+    val heldRows: HeldRows = HeldRows.NOT_ASKED,
 ) {
     /** A hash may be presented only while a preview is held for THIS selection. */
     val canCommit: Boolean
@@ -142,6 +144,12 @@ data class AdminLadderState(
             .filter { it.isNotEmpty() }
             .distinct()
 }
+
+/**
+ * How the second look stands: what the same selection holds, asked again after a commit that got no answer. It is let go
+ * with that selection, and by the next preview or commit.
+ */
+enum class HeldRows { NOT_ASKED, ASKING, READ, UNREAD }
 
 /**
  * What `GET /v1/admin/self` said about the owner's delegation ids. Four facts,
@@ -409,10 +417,17 @@ class AdminLadderViewModel(
             result = null,
             commitRefusal = null,
             commitError = null,
+            heldRows = HeldRows.NOT_ASKED,
         )
         viewModelScope.launch {
             try {
-                when (val outcome = ladder.preview(selection)) {
+                val outcome = ladder.preview(selection)
+                if (_state.value.toSelection() != selection) {
+                    // Edited while this was out: the answer is about another selection than the form holds.
+                    _state.value = _state.value.copy(previewing = false)
+                    return@launch
+                }
+                when (outcome) {
                     is AdminPreviewOutcome.Ok -> {
                         PlatformLogger.i(
                             TAG,
@@ -480,6 +495,7 @@ class AdminLadderViewModel(
             result = null,
             commitRefusal = null,
             commitError = null,
+            heldRows = HeldRows.NOT_ASKED,
         )
         viewModelScope.launch {
             try {
@@ -533,23 +549,32 @@ class AdminLadderViewModel(
      * failed: it may have landed. The sheet stays open and says so, then the node is asked again
      * what the same selection holds (`POST /v1/admin/preview`, read only), so what the person sees
      * is the node's answer and not a guess. The old preview and hash stay until that read answers;
-     * a retry with the old hash is refused by the node if the commit did land.
+     * a retry with the old hash is refused by the node if the commit did land. How the second look
+     * stands is [AdminLadderState.heldRows], so a preview nobody asked for doesn't appear without a word.
      */
     private suspend fun noAnswerAfterCommit(selection: AdminSelectionDto, detail: String) {
         _state.value = _state.value.copy(committing = false, commitError = detail)
-        try {
-            when (val outcome = ladder.preview(selection)) {
-                is AdminPreviewOutcome.Ok -> _state.value = _state.value.copy(
-                    preview = outcome.preview,
-                    previewedSelection = selection,
-                )
-                is AdminPreviewOutcome.Refused -> _state.value = _state.value.copy(previewRefusal = outcome.refusal)
-            }
+        // Edited while the commit was out: what is looked at again is no longer what the form names.
+        if (_state.value.toSelection() != selection) return
+        _state.value = _state.value.copy(heldRows = HeldRows.ASKING)
+        val outcome = try {
+            ladder.preview(selection)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The re-read got no answer either; the no-answer line above is all there is to say.
-            PlatformLogger.e(TAG, "re-read after a no-answer commit failed: ${e.message}")
+            PlatformLogger.e(TAG, "the second look after a commit without an answer failed: ${e.message}")
+            null
+        }
+        // Let go while it was out: by an edit, a new preview, or a new commit with a second look of its own.
+        if (_state.value.heldRows != HeldRows.ASKING || _state.value.toSelection() != selection) return
+        _state.value = when (outcome) {
+            is AdminPreviewOutcome.Ok -> _state.value.copy(
+                preview = outcome.preview,
+                previewedSelection = selection,
+                heldRows = HeldRows.READ,
+            )
+            is AdminPreviewOutcome.Refused -> _state.value.copy(previewRefusal = outcome.refusal, heldRows = HeldRows.UNREAD)
+            null -> _state.value.copy(heldRows = HeldRows.UNREAD)
         }
     }
 
@@ -567,6 +592,7 @@ class AdminLadderViewModel(
             result = null,
             commitRefusal = null,
             commitError = null,
+            heldRows = HeldRows.NOT_ASKED,
             confirmOpen = false,
         )
     }
