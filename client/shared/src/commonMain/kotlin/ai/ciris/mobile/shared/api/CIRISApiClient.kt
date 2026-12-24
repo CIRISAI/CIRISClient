@@ -11764,7 +11764,7 @@ class CIRISApiClient internal constructor(
             logInfo(method, "oauth_url present in data: ${data.`data`?.containsKey("oauth_url")}")
             logInfo(method, "awaiting_callback present in data: ${data.`data`?.containsKey("awaiting_callback")}")
             if (oauthUrl != null) {
-                logInfo(method, "Extracted OAuth URL (full): $oauthUrl")
+                logInfo(method, "Extracted an OAuth URL")   // it carries the sign-in's state: never logged
             } else {
                 logInfo(method, "No oauth_url extracted from response")
             }

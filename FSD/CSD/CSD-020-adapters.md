@@ -575,10 +575,10 @@ instances:
   - {id: waiting, primitive: FieldRow, of: authorize, present: "in_wizard and authorize = pending"}
   # A device sign-in, while it is out: the code to type and where to type it (the answer's user_code and address).
   - {id: user_code, primitive: FieldRow, of: authorize, present: "in_wizard and at = device_auth and authorize = pending"}
-  # A select step's options: the list, and one checkbox per option, which has no tag today
+  # A select step's options: the list, and one row with a checkbox per option
   # (AdapterWizardDialog.kt:1041-1053). Then a confirm step's summary of what will be applied, an input step's fields.
   - {id: options, primitive: FieldRow, present: "in_wizard and at = select"}
-  - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select"}
+  - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select", was: {as_served: "opt_adapters_option.${option.id}", changed: "opt_adapters_option.${option.id}"}}
   - {id: collected, primitive: FieldRow, present: "in_wizard and at = confirm"}
   - {id: config_field, primitive: Field, per: field, untracked: true, present: "in_wizard and at = input", was: "input_config_${field.name}"}
   # The sign-in moved the session past its last step: nothing is applied yet.
@@ -1022,9 +1022,9 @@ prints the same):
 | `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>` (`:694`), `input_manual_url` (`:664`) |
 | `btn_adapters_sign_in` | `btn_oauth_sign_in` (`:967`) |
 | `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | the same names: the frame's X carries the first while the sign-in waits (it closes the wizard and stops it), and `btn_wizard_dismiss` otherwise |
-| `btn_adapters_open_browser` | none: the button "Open Browser" under the waiting line is drawn without a tag (`:964`) |
+| `btn_adapters_open_browser` | the same name |
 | `txt_adapters_user_code` | none: a device sign-in's code is never drawn (gap `device-auth-drawn-as-oauth`) |
-| `opt_adapters_option.<option>` (the model's `as_served` and `changed` stand for any option) | none: a select step's checkboxes are drawn without a tag (`:1041-1053`) |
+| `opt_adapters_option.<option>` (the model's `as_served` and `changed` stand for any option) | the same name: a select step's row, whose press ticks and unticks it |
 | `btn_adapters_choose_next` | `btn_wizard_next`, or `btn_wizard_complete` on the session's last step (`:1058`), merged |
 | `btn_adapters_apply` | `btn_wizard_confirm` (`:514`) |
 | `input_adapters_config_field.<field>` | `input_config_<name>` (`:763`, `:785`, `:831`, `:845`) |
