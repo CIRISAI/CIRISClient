@@ -4,15 +4,21 @@ import ai.ciris.mobile.shared.api.SOPMetadataData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.TicketStatsData
 import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.NotDone
 import ai.ciris.mobile.shared.viewmodels.Reading
+import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 import ai.ciris.mobile.shared.viewmodels.TicketProcess
 import ai.ciris.mobile.shared.viewmodels.TicketsFilter
 import ai.ciris.mobile.shared.viewmodels.TicketsScreenState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -137,6 +143,28 @@ class TicketsScreenDrawnTest {
         page(listed.copy(list = Reading.Answered(words.map { (status, _) -> ticket(status, status) })), DrawnPage.german) {
             for ((status, word) in words) assertEquals(word, text("chip_tickets_ticket_status.$status"))
         }
+    }
+
+    /** The page draws what a bundle holds. In French that was "[EN] Pending", in Tamil half a word for None, in Persian Arabic words. */
+    @Test
+    fun a_status_and_a_request_have_words_of_their_own_in_every_language() {
+        val statuses = listOf("pending", "assigned", "progress", "blocked", "deferred", "completed", "cancelled", "failed").map { "tickets_status_$it" }
+        // The form's button, why it is off, and all that the confirm shows.
+        val request = listOf("create_request", "email_required", "create", "email", "user_id", "notes", "create_note").map { "tickets_$it" } + "common_none"
+        val words = SUPPORTED_LANGUAGES.associateWith { language ->
+            val bundle = runBlocking { LocalizationResourceLoader().loadLocalizationJson(language.code) }!!
+            Json.parseToJsonElement(bundle).jsonObject.getValue("mobile").jsonObject
+                .filterKeys { it.startsWith("tickets_") || it in request }.mapValues { (_, word) -> word.jsonPrimitive.content }
+        }
+        val wrong = words.flatMap { (language, said) ->
+            val hasLatinLetters = language.nativeName.any { it in 'a'..'z' }
+            fun isHalfEnglish(key: String) = !hasLatinLetters && said.getValue(key).replace("{type}", "").any { it in 'a'..'z' }
+            said.keys.filter { key -> "[EN]" in said.getValue(key) || (key in statuses + request && isHalfEnglish(key)) }
+                .map { "${language.code} $it: ${said[it]}" }
+        }
+        assertEquals(emptyList(), wrong)
+        val (persian, arabic) = listOf("fa", "ar").map { code -> words.getValue(SUPPORTED_LANGUAGES.single { it.code == code }) }
+        assertEquals(emptyList(), (statuses + request).filter { persian[it] == arabic[it] }.map { "$it: ${persian[it]}" }, "Arabic in Persian")
     }
 
     @Test

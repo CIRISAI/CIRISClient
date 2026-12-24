@@ -9,6 +9,9 @@ import ai.ciris.mobile.shared.viewmodels.CancelNotDone
 import ai.ciris.mobile.shared.viewmodels.NotDone
 import ai.ciris.mobile.shared.viewmodels.Reading
 import ai.ciris.mobile.shared.viewmodels.SchedulerScreenState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlin.test.Test
@@ -31,9 +34,17 @@ class SchedulerScreenDrawnTest {
     private val cancelled = mutableListOf<String>()
     private val created = mutableListOf<List<String?>>()
 
-    private fun <T> page(state: SchedulerScreenState, words: LocalizationManager = FirstRunKit.english, use: DrawnPage.() -> T): T = DrawnPage(words) {
+    private fun <T> page(
+        state: SchedulerScreenState, words: LocalizationManager = FirstRunKit.english, width: Int = 900, height: Int = 2400, fontScale: Float = 1f,
+        use: DrawnPage.() -> T,
+    ): T = page({ state }, words, width, height, fontScale, use)
+
+    /** The same over a state that changes while the page is up. */
+    private fun <T> page(
+        state: () -> SchedulerScreenState, words: LocalizationManager, width: Int, height: Int, fontScale: Float, use: DrawnPage.() -> T,
+    ): T = DrawnPage(words, width, height, fontScale) {
         SchedulerScreen(
-            state = state,
+            state = state(),
             onRefresh = {},
             onCreateTask = { name, goal, prompt, deferUntil, cron -> created += listOf(name, goal, prompt, deferUntil, cron) },
             onCancelTask = { cancelled += it.taskId },
@@ -147,6 +158,28 @@ class SchedulerScreenDrawnTest {
         }
     }
 
+    /** On a phone a long name took the row: its status stood in pieces or was gone. And the time and the deferrals ran together. */
+    @Test
+    fun a_long_name_leaves_its_status_whole_on_a_phone() {
+        val statuses = listOf("PENDING", "FAILED")
+        val tasks = statuses.flatMap { status ->
+            listOf("short" to "Plants", "long" to "Look through this month's letters and file them").map { (id, name) ->
+                task("$id.$status", status, cron = "0 9 * * 1").copy(name = name, deferralCount = 2)
+            }
+        }
+        for (words in listOf(FirstRunKit.english, DrawnPage.german)) page(listed.copy(list = Reading.Answered(tasks)), words, width = 360) {
+            for (status in statuses) {
+                val (short, long) = listOf("short", "long").map { place("chip_scheduler_task_status.$it.$status") }
+                assertEquals(short.w to short.h, long.w to long.h, "${long.text} beside a long name")
+            }
+            for (task in tasks) {
+                val time = place("txt_scheduler_task_when.${task.taskId}")
+                val deferred = place("txt_scheduler_task_deferred.${task.taskId}")
+                assertTrue(deferred.x - (time.x + time.w) >= 8, "${time.text}${deferred.text}: $time, $deferred")
+            }
+        }
+    }
+
     @Test
     fun a_task_whose_cancel_is_out_takes_no_second_press() = page(listed.copy(cancelling = setOf("t-1"))) {
         assertTrue(has("btn_scheduler_cancel.t-1") && !canPress("btn_scheduler_cancel.t-1"))
@@ -181,6 +214,63 @@ class SchedulerScreenDrawnTest {
                 )
                 if (form) assertTrue(isInside("txt_scheduler_create_unknown", "card_scheduler_create_form"), "in the form, not behind it")
             }
+        }
+    }
+
+    private val form = "card_scheduler_create_form"
+    private val declined = "txt_scheduler_create_declined"
+
+    /** The notice about the last create stood below the fields and took their room: with large text no field could be seen or reached. */
+    @Test
+    fun a_notice_leaves_the_forms_fields_their_room_on_a_phone() {
+        val fields = listOf("name", "goal", "prompt", "hours").map { "input_scheduler_$it" }
+        for ((height, fontScale) in listOf(640 to 1.6f, 800 to 2f, 370 to 1f)) {
+            val state = listed.copy(showCreateDialog = true, createResult = NotDone.Declined("notice.stop.text"))
+            page(state, DrawnPage.german, width = 360, height = height, fontScale = fontScale) {
+                val most = fields.associateWith { 0 }.toMutableMap()
+                repeat(20) { // from the form's top to its end
+                    for (field in fields) most[field] = maxOf(most.getValue(field), place(field).h)
+                    scroll(form, 60)
+                }
+                assertTrue(most.values.all { it >= 64 }, "360 x $height, text at $fontScale: of each field no more than this is ever in sight: $most")
+            }
+        }
+    }
+
+    private fun DrawnPage.fillIn() {
+        for ((field, text) in listOf("name" to "Plants", "goal" to "Keep them alive", "prompt" to "Remind me", "hours" to "2")) type("input_scheduler_$field", text)
+    }
+
+    private fun DrawnPage.assertNoticeIsInSight(why: String) {
+        val notice = place(declined)
+        assertTrue(notice.h > 0, why)
+        scroll(form, -2_000)
+        assertEquals(notice, place(declined), "$why, from its first line")
+    }
+
+    /** It scrolls with the fields, and the person who pressed Create is at their end. */
+    @Test
+    fun a_notice_comes_into_sight_when_it_comes() {
+        var state by mutableStateOf(listed.copy(showCreateDialog = true))
+        page({ state }, FirstRunKit.english, width = 360, height = 640, fontScale = 1.6f) {
+            fillIn()
+            scroll(form, 2_000)
+            state = state.copy(createResult = NotDone.Declined())
+            frames()
+            assertNoticeIsInSight("the AI assistant said no")
+        }
+    }
+
+    /** The second no comes before the page is drawn again, so for the page nothing changed. */
+    @Test
+    fun a_second_no_comes_into_sight_as_the_first_did() {
+        page(listed.copy(showCreateDialog = true, createResult = NotDone.Declined()), width = 360, height = 640, fontScale = 1.6f) {
+            fillIn()
+            scroll(form, 2_000)
+            assertEquals(0, place(declined).h, "it makes room for the fields")
+            press("btn_scheduler_submit_once")
+            assertEquals(1, created.size)
+            assertNoticeIsInSight("the AI assistant said no again")
         }
     }
 
