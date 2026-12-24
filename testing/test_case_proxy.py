@@ -875,7 +875,7 @@ class WhileTheAppStarts(ProxyCase):
         said = lambda c: {f["what"] for f in act_of(c)["facts"] if f["kind"] == "drawn" and f["expect"] == "absent"}  # noqa: E731
         self.assertNotIn("Metric prep", said(still))
         self.assertLessEqual({"Metric prep", "Metric verify", "Metric services"}, said(self.cases["CSD-080 runtime=ok"]))
-        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("shares_tag: {prep: {runtime: [loading_known]}", "shares_tag: {prep: {runtime: [nonsense]}"))
+        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("shares_tag: {prep: {runtime: [loading_known, ", "shares_tag: {prep: {runtime: [nonsense, "))
 
     def test_a_case_of_minutes_runs_by_its_name_only(self) -> None:
         self.assertEqual({c["case_id"] for c in self.cases.values() if cf.slow(c)}, {"CSD-080 runtime=failed"})
