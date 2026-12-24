@@ -35,7 +35,7 @@ class NetworkOpsPageTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(PageThread)
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl(wire.url)
         wire.answers[IDENTITY] = 200 to identity("\"ciris-node-4a19c2\"")

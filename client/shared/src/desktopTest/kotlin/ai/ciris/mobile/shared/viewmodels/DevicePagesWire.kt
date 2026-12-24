@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AgentRateGovernor
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -12,6 +14,10 @@ import java.util.concurrent.TimeUnit
  * A device on a real socket, for the tests of the pages of This device (CSD-031, 032, 033, 035, 036): each route answers
  * what [answers] holds for it at that moment, a route it does not hold answers a bare 404, and [hold] keeps one route's
  * next answers back until the test lets them go, which is how a read is seen while it is still out.
+ *
+ * It begins and ends with no limit remembered ([AgentRateGovernor]). A 429 marks 127.0.0.1 as limited, with nothing left, for
+ * the whole process, and each later test that asks 127.0.0.1 would wait on it: for ever, where Main keeps a test's own time
+ * (WipeForgetsNodeTest stood still behind the tests of two of these pages).
  */
 internal class DevicePagesWire : AutoCloseable {
     data class Asked(val method: String, val path: String, val query: String?, val body: String)
@@ -31,7 +37,7 @@ internal class DevicePagesWire : AutoCloseable {
             val (status, out) = answers[route] ?: (404 to "")
             val latch = held[route]
             asked += Asked(ex.requestMethod, ex.requestURI.path, ex.requestURI.query, body)
-            latch?.await(20, TimeUnit.SECONDS)
+            latch?.await(60, TimeUnit.SECONDS) // longer than a test waits for a page, so what it then says was drawn under a read still out
             val bytes = out.toByteArray()
             runCatching {
                 ex.responseHeaders.add("Content-Type", "application/json")
@@ -43,6 +49,8 @@ internal class DevicePagesWire : AutoCloseable {
         start()
     }
     val url = "http://127.0.0.1:${server.address.port}"
+
+    init { forgetLimits() }
 
     /** From now on [route] answers only after the returned latch is counted down. What is asked before stays as it was. */
     fun hold(route: String): CountDownLatch = CountDownLatch(1).also { held[route] = it }
@@ -59,5 +67,8 @@ internal class DevicePagesWire : AutoCloseable {
         held.values.forEach { it.countDown() }
         server.stop(0)
         threads.shutdownNow()
+        forgetLimits()
     }
+
+    private fun forgetLimits() = runBlocking { AgentRateGovernor.resetForTests() }
 }

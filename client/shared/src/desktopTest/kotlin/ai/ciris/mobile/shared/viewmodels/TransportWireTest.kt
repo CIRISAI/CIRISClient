@@ -139,7 +139,7 @@ class TransportWireTest {
         vm.settled()
         vm.updateFrequencyHz("")
         vm.applyRadioConfig()
-        awaitThat("saved, and the values again") { vm.state.value.apply == RadioApply.Saved && vm.state.value.mayApply && wire.count(CONFIG) == 2 }
+        awaitThat("saved, and the values again") { wire.count(CONFIG) == 2 && vm.state.value.apply == RadioApply.Saved && vm.state.value.mayApply }
         assertEquals(KEYS - "net.radio.frequency_hz", puts())
         assertEquals("915000000", vm.state.value.frequencyHz)
     }
@@ -156,7 +156,7 @@ class TransportWireTest {
         wire.answers["PUT /v1/config/net.radio.bandwidth_hz"] =
             403 to """{"error":"delegation_denied","denied_by":"grant","verb":"config:write","goal":"g","detail":"raw words"}"""
         vm.applyRadioConfig()
-        awaitThat("the refusal, and the saved values again") { vm.state.value.apply != RadioApply.None && vm.state.value.mayApply && wire.count(CONFIG) == 2 }
+        awaitThat("the refusal, and the saved values again") { wire.count(CONFIG) == 2 && vm.state.value.apply != RadioApply.None && vm.state.value.mayApply }
         assertEquals(RadioApply.Refused("config.delegation_denied"), vm.state.value.apply)
         assertEquals("915000000", vm.state.value.frequencyHz, "the form is what this device says it holds, not what was typed")
         assertTrue(vm.state.value.radioEnabled)
@@ -192,7 +192,7 @@ class TransportWireTest {
         wire.answers["PUT /v1/config/net.radio.serial_port"] = 503 to """{"error":"x","reason_id":"config.store_unavailable"}"""
         vm.updateFrequencyHz("1")
         vm.applyRadioConfig()
-        awaitThat("the line, and the values again") { vm.state.value.apply == RadioApply.Unknown && vm.state.value.mayApply && wire.count(CONFIG) == 2 }
+        awaitThat("the line, and the values again") { wire.count(CONFIG) == 2 && vm.state.value.apply == RadioApply.Unknown && vm.state.value.mayApply }
         assertEquals("915000000", vm.state.value.frequencyHz)
         vm.refresh()
         assertEquals(RadioApply.None, vm.state.value.apply, "a refresh takes the line away")
@@ -231,8 +231,8 @@ class TransportWireTest {
         awaitThat("the first visit's last question is out") { wire.count(IDENTITY) == 2 }
         vm.stopPolling()
 
-        wire.free(IDENTITY)
         wire.answers[IDENTITY] = 200 to identity("second-key", total = 0, canonical = 0)
+        val second = wire.hold(IDENTITY) // the first visit's question still waits for its own
         val config = wire.hold(CONFIG)
         vm.startPolling()
         val opened = vm.state.value
@@ -240,6 +240,7 @@ class TransportWireTest {
         assertEquals("loading", savedState(opened.saved))
         assertEquals("", opened.frequencyHz, "nor what was typed then")
         assertEquals(RadioApply.None, opened.apply)
+        second.countDown()
         awaitThat("this visit's identity") { vm.state.value.identity is PageRead.Ok }
         old.countDown(); config.countDown()
         vm.settled()

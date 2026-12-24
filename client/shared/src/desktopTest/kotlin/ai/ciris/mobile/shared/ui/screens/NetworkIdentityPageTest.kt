@@ -30,7 +30,7 @@ class NetworkIdentityPageTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(PageThread)
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl(wire.url)
         wire.answers[IDENTITY] = 200 to identity("\"$KEY\"", COUNTED)
@@ -250,8 +250,9 @@ class NetworkIdentityPageTest {
             Triple(404 to "", "not_on_this_node", "mobile.state_not_on_this_node"),
             Triple(423 to """{"detail":{"kind":"stopped_by_owner","message":"m"}}""", "refused", "notice.stop.text"),
             Triple(401 to """{"detail":"Invalid session token"}""", "refused", "auth.session_expired"),
-            Triple(429 to """{"detail":"x","error":"rate_limit_exceeded"}""", "refused", "mobile.state_too_many_requests"),
             Triple(502 to "", "error", null),
+            // The last one: after a 429 every request to this address is held back for a while.
+            Triple(429 to """{"detail":"x","error":"rate_limit_exceeded"}""", "refused", "mobile.state_too_many_requests"),
         )) {
             wire.answers[AGGREGATE] = answer
             page().use { page ->

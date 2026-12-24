@@ -34,7 +34,7 @@ class NetworkPeersPageTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(PageThread)
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl(wire.url)
         wire.answers[PEERS] = 200 to peers(SEED, FRIEND, STRANGER)

@@ -2,12 +2,9 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.PageRead
 import ai.ciris.mobile.shared.viewmodels.RadioApply
 import ai.ciris.mobile.shared.viewmodels.TransportScreenState
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -15,8 +12,7 @@ import kotlin.test.assertTrue
 
 /** **What Transport draws** (CSD-031), in the words a person reads: the real page, the real English bundle. */
 class TransportScreenDrawnTest {
-    @BeforeTest fun arm() = FirstRunKit.arm()
-    @AfterTest fun disarm() = FirstRunKit.disarm()
+    private var page: DevicePageOnScreen? = null
 
     private fun counted(total: Int?, canonical: Int?, standing: String?) =
         FederationIdentity("a1b2c3d4", "0.7.8", total, canonical, listOf("blob", "stream"), standing)
@@ -29,26 +25,20 @@ class TransportScreenDrawnTest {
 
     private fun <T> drawn(
         state: TransportScreenState, nodeMode: Boolean = true, onRefresh: () -> Unit = {}, onApply: () -> Unit = {}, until: () -> Boolean = { true }, look: () -> T,
-    ): T {
-        FirstRunKit.registered.clear()
-        return FirstRunKit.Scene(420, 1800, 1f) {
-            FirstRunKit.Themed {
-                TransportScreen(
-                    state = state, onRefresh = onRefresh, onEnabledChange = {}, onSerialPortChange = {}, onFrequencyChange = {},
-                    onBandwidthChange = {}, onSpreadingFactorChange = {}, onCodingRateChange = {}, onTxPowerChange = {},
-                    onApply = onApply, isNodeMode = nodeMode,
-                )
-            }
-        }.use {
-            it.frames(3)
-            val end = System.currentTimeMillis() + 10_000
-            while (!until() && System.currentTimeMillis() < end) { it.frames(1); Thread.sleep(10) }
-            look()
-        }
+    ): T = DevicePageOnScreen(width = 420, height = 1800) {
+        TransportScreen(
+            state = state, onRefresh = onRefresh, onEnabledChange = {}, onSerialPortChange = {}, onFrequencyChange = {},
+            onBandwidthChange = {}, onSpreadingFactorChange = {}, onCodingRateChange = {}, onTxPowerChange = {},
+            onApply = onApply, isNodeMode = nodeMode,
+        )
+    }.use {
+        page = it
+        it.await("the line that comes after a moment", until)
+        look()
     }
 
-    private fun text(tag: String): String? = FirstRunKit.registered[tag]?.text
-    private fun shown(tag: String): Boolean = tag in FirstRunKit.registered
+    private fun text(tag: String): String? = page!![tag]
+    private fun shown(tag: String): Boolean = tag in page!!
     private val form = listOf("toggle_radio_enabled", "input_radio_serial_port", "input_radio_frequency", "input_radio_bandwidth",
         "input_radio_spreading_factor", "input_radio_coding_rate", "input_radio_tx_power", "btn_radio_apply")
 

@@ -48,7 +48,7 @@ class NodesPageTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(PageThread)
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl(wire.url)
         wire.answers[OWNED] = 200 to LISTED
@@ -202,7 +202,7 @@ class NodesPageTest {
             page.press("btn_nodes_view_list")
             assertTrue("btn_add_federation_id" in page)
             wire.hold(OWNED)
-            val leaving = CoroutineScope(Dispatchers.Default).launch { vm.reload() }
+            val leaving = CoroutineScope(Dispatchers.Main).launch { vm.reload() }
             page.settled("loading")
             assertFalse("nodes_list" in page, "what an earlier read listed is not this read's answer")
             assertFalse("btn_add_federation_id" in page, "nor is what it said of the owner")
@@ -211,7 +211,7 @@ class NodesPageTest {
             assertEquals(setOf(thisDevice), page.rows, "a caller that left asked for nothing in the end")
             wire.free(OWNED)
             wire.answers[OWNED] = 500 to ""
-            CoroutineScope(Dispatchers.Default).launch { vm.reload() }
+            CoroutineScope(Dispatchers.Main).launch { vm.reload() }
             page.settled("error")
             assertEquals("list_unverified", page["nodes_list"])
         }

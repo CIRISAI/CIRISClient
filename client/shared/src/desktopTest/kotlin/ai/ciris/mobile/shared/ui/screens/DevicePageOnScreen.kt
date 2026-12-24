@@ -16,16 +16,42 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Bitmap
 import java.util.concurrent.ConcurrentHashMap
+import javax.swing.SwingUtilities
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
+ * The thread the pages of this kit are drawn on, and Main for their view models: Swing's, as in the desktop app. Compose
+ * announces every change on that thread, whoever made it. A page that is drawn on another one now and then misses a change
+ * for good, and a test that had nothing wrong fails: the recomposer throws away what is announced while it is still handing
+ * out earlier changes (Compose 1.7.3, `Recomposer.recordComposerModifications`).
+ */
+internal object PageThread : MainCoroutineDispatcher() {
+    override val immediate: MainCoroutineDispatcher = object : MainCoroutineDispatcher() {
+        override val immediate: MainCoroutineDispatcher get() = this
+        override fun isDispatchNeeded(context: CoroutineContext) = !SwingUtilities.isEventDispatchThread()
+        override fun dispatch(context: CoroutineContext, block: Runnable) = SwingUtilities.invokeLater(block)
+    }
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) = SwingUtilities.invokeLater(block)
+
+    /** Does [block] there, after all that was sent there before it, and waits for it. */
+    fun <T> run(block: () -> T): T {
+        var done: Result<T>? = null
+        SwingUtilities.invokeAndWait { done = runCatching(block) }
+        return done!!.getOrThrow()
+    }
+}
+
+/**
  * A page of This device, drawn without a window by its own view model over a real socket, and read and pressed through
- * the tags a driver has. Answers land on other threads than the scene's, so a test waits for what it expects to see
- * ([await]) and never for a time. The page can be left and opened again with its view model kept, as in the app.
+ * the tags a driver has. Answers land when they land, so a test waits for what it expects to see ([await]) and never for a
+ * time. The page can be left and opened again with its view model kept, as in the app. The test sets Main to [PageThread].
  */
 internal class DevicePageOnScreen(
     words: LocalizationManager = FirstRunKit.english,
@@ -49,10 +75,12 @@ internal class DevicePageOnScreen(
             onClear = { drawn.clear() },
             isEnabled = { true },
         )
-        scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
-            FirstRunKit.Themed {
-                CompositionLocalProvider(LocalLocalization provides words, LocalViewModelStoreOwner provides this@DevicePageOnScreen) {
-                    if (open.value) content()
+        scene = PageThread.run {
+            ImageComposeScene(width = width, height = height, density = Density(1f), coroutineContext = PageThread) {
+                FirstRunKit.Themed {
+                    CompositionLocalProvider(LocalLocalization provides words, LocalViewModelStoreOwner provides this@DevicePageOnScreen) {
+                        if (open.value) content()
+                    }
                 }
             }
         }
@@ -60,7 +88,7 @@ internal class DevicePageOnScreen(
     }
 
     fun frames(n: Int = 5) = repeat(n) {
-        scene.render(clock).close()
+        PageThread.run { scene.render(clock).close() }
         clock += 100_000_000L
     }
 
@@ -74,7 +102,7 @@ internal class DevicePageOnScreen(
     fun canPress(tag: String): Boolean = drawn.containsKey(tag) && TestAutomation.hasClickHandler(tag)
 
     fun press(tag: String) {
-        assertTrue(TestAutomation.triggerClick(tag), "$tag can't be pressed; drawn: ${tags.sorted()}")
+        assertTrue(PageThread.run { TestAutomation.triggerClick(tag) }, "$tag can't be pressed; drawn: ${tags.sorted()}")
         frames()
     }
 
@@ -88,22 +116,27 @@ internal class DevicePageOnScreen(
         val end = System.currentTimeMillis() + 20_000
         while (true) {
             frames(2)
-            if (condition()) return
+            if (condition()) return frames(2) // what was written in the same breath is drawn with it
             if (System.currentTimeMillis() > end) fail("timed out waiting for: $what; drawn: ${tags.sorted().map { "$it=${this[it]}" }}")
             Thread.sleep(10)
         }
     }
 
     /** The page is left; its view model lives on, as the app's does. */
-    fun leave() { open.value = false; frames() }
+    fun leave() = show(false)
 
     /** It opens again. */
-    fun enter() { open.value = true; frames() }
+    fun enter() = show(true)
+
+    private fun show(now: Boolean) {
+        PageThread.run { open.value = now }
+        frames()
+    }
 
     /** The pixels of the left [part] of [tag]'s box: what its label looks like. For a word that has no tag of its own. */
     fun picture(tag: String, part: Double = 1.0, lines: Int = Int.MAX_VALUE): List<Int> {
         val box = drawn[tag] ?: fail("$tag is not drawn: ${tags.sorted()}")
-        val image = scene.render(clock)
+        val image = PageThread.run { scene.render(clock) }
         val bitmap = Bitmap()
         try {
             bitmap.allocN32Pixels(width, height)
@@ -118,8 +151,10 @@ internal class DevicePageOnScreen(
     }
 
     override fun close() {
-        scene.close()
-        viewModelStore.clear()
+        PageThread.run {
+            scene.close()
+            viewModelStore.clear()
+        }
         FirstRunKit.disarm()
     }
 
