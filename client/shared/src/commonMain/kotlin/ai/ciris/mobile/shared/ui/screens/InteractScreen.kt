@@ -1112,7 +1112,10 @@ private fun NodeSwitcherBadge(
                             fontWeight = FontWeight.Bold,
                         )
                     },
-                    modifier = Modifier.testableClickable("btn_node_claim_entry") {},
+                    modifier = Modifier.testableClickable("btn_node_claim_entry") {
+                        expanded = false
+                        onClaimNode()
+                    },
                     onClick = {
                         expanded = false
                         onClaimNode()
@@ -1192,7 +1195,7 @@ private fun ConsentObjectsCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .testableClickable("btn_consent_peering") { viewModel.runBilateralPeering() },
+                    .testableClickable("btn_consent_peering", enabled = state.canRun) { viewModel.runBilateralPeering() },
             ) {
                 if (state.isRunning) {
                     CircularProgressIndicator(
@@ -2575,7 +2578,7 @@ internal fun ChatInputBarWithBubbles(
                     enabled = enabled && canAttachMore,
                     modifier = Modifier
                         .size(36.dp)
-                        .testableClickable("btn_attach") { onAttach() }
+                        .testableClickable("btn_attach", enabled = enabled && canAttachMore) { onAttach() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.add,
@@ -2637,7 +2640,7 @@ internal fun ChatInputBarWithBubbles(
                             },
                             shape = CircleShape
                         )
-                        .testableClickable("btn_send") { onSend() }
+                        .testableClickable("btn_send", enabled = enabled && hasContent) { onSend() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.send,

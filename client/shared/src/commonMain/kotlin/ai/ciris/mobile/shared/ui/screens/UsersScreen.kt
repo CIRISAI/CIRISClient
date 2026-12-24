@@ -7,7 +7,9 @@ import ai.ciris.api.models.UserSummary
 import ai.ciris.api.models.WARole
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.UsersFilter
 import ai.ciris.mobile.shared.viewmodels.UsersPagination
 import ai.ciris.mobile.shared.viewmodels.UsersScreenState
@@ -111,7 +113,7 @@ fun UsersScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_users_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_users_refresh", enabled = !state.isLoading) { onRefresh() }
                     ) {
                         Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
                     }
@@ -299,6 +301,7 @@ private fun SearchBar(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    rememberTextInputDriver("input_users_search", query, onValueChange = onQueryChange)
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -319,7 +322,7 @@ private fun SearchBar(
             }
         },
         singleLine = true,
-        modifier = modifier.testable("input_users_search"),
+        modifier = modifier.testable("input_users_search", query),
         // The key's own meaning is named: without it Enter did nothing.
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(
@@ -486,13 +489,13 @@ private fun UserListItem(
                     RoleBadge(
                         text = user.authType,
                         color = getAuthTypeColor(user.authType),
-                        modifier = Modifier.testable("chip_users_user_auth_type.${user.userId}", user.authType.uppercase())
+                        modifier = Modifier.testableResting("chip_users_user_auth_type.${user.userId}", user.authType.uppercase())
                     )
                     // API Role badge
                     RoleBadge(
                         text = user.apiRole.value,
                         color = getApiRoleColor(user.apiRole),
-                        modifier = Modifier.testable("chip_users_user_api_role.${user.userId}", user.apiRole.value.uppercase())
+                        modifier = Modifier.testableResting("chip_users_user_api_role.${user.userId}", user.apiRole.value.uppercase())
                     )
                     // WA Role badge (if present)
                     user.waRole?.let { waRole ->
@@ -500,7 +503,7 @@ private fun UserListItem(
                         RoleBadge(
                             text = waRoleText,
                             color = getWaRoleColor(waRole),
-                            modifier = Modifier.testable("chip_users_user_wa_role.${user.userId}", waRoleText.uppercase())
+                            modifier = Modifier.testableResting("chip_users_user_wa_role.${user.userId}", waRoleText.uppercase())
                         )
                     }
                 }
@@ -509,7 +512,7 @@ private fun UserListItem(
             // Status indicator
             Box(
                 modifier = Modifier
-                    .testable("chip_users_user_active.${user.userId}", (user.isActive == true).toString())
+                    .testableResting("chip_users_user_active.${user.userId}", (user.isActive == true).toString())
                     .size(12.dp)
                     .clip(CircleShape)
                     .background(
@@ -814,7 +817,7 @@ private fun PaginationControls(
         IconButton(
             onClick = onPrevious,
             enabled = pagination.page > 1,
-            modifier = Modifier.testableClickable("btn_users_previous_page") { onPrevious() }
+            modifier = Modifier.testableClickable("btn_users_previous_page", enabled = pagination.page > 1) { onPrevious() }
         ) {
             Icon(CIRISIcons.arrowLeft, contentDescription = localizedString("mobile.common_back"))
         }
@@ -828,7 +831,7 @@ private fun PaginationControls(
         IconButton(
             onClick = onNext,
             enabled = pagination.page < pagination.totalPages,
-            modifier = Modifier.testableClickable("btn_users_next_page") { onNext() }
+            modifier = Modifier.testableClickable("btn_users_next_page", enabled = pagination.page < pagination.totalPages) { onNext() }
         ) {
             Icon(CIRISIcons.arrowRight, contentDescription = localizedString("mobile.common_next"))
         }

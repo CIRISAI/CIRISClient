@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.SchedulerOverviewData
@@ -93,7 +94,7 @@ fun SchedulerScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_scheduler_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_scheduler_refresh", enabled = !state.isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -493,7 +494,7 @@ private fun ScheduledTaskCard(
                 AssistChip(
                     onClick = {},
                     label = { Text(task.statusDisplay) },
-                    modifier = Modifier.testable("chip_scheduler_task_status.$id", task.statusDisplay),
+                    modifier = Modifier.testableResting("chip_scheduler_task_status.$id", task.statusDisplay),
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = statusColor.copy(alpha = 0.2f),
                         labelColor = statusColor

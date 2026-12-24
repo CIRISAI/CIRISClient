@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.utils.DisplayNames
 import androidx.compose.animation.AnimatedVisibility
@@ -96,7 +97,7 @@ fun ServicesScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_services_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_services_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -454,7 +455,7 @@ private fun ServiceProviderRow(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = statusColor.copy(alpha = 0.2f),
-                    modifier = Modifier.testable("chip_services_health.$serviceId", statusText)
+                    modifier = Modifier.testableResting("chip_services_health.$serviceId", statusText)
                 ) {
                     Text(
                         text = statusText,

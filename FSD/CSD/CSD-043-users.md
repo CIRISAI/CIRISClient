@@ -501,12 +501,6 @@ entry in the same commit.
   issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
   open_while: 'private fun fetchUsers\(resetPage: Boolean\) \{\s*val method = "fetchUsers"\s*viewModelScope\.launch \{'
-- id: disabled-still-pressable
-  card: 'Refresh off while the list is read cannot be pressed, and asks nothing (enabled: roster != pending); an arrow off at its end cannot be pressed'
-  code: 'Refresh and both arrows pass their enabled to the IconButton but not to testableClickable, whose own clickable (and /click handler) is always enabled (platform/TestAutomation.kt, "[enabled] must be the same value the control''s own enabled has"). A press on Refresh while a read is out starts a second fetchUsers beside it, and the last to land is drawn whichever question it answered. The arrows'' presses reach nextPage/previousPage, which ignore them at the ends'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'testableClickable\("btn_users_refresh"\) \{ onRefresh\(\) \}'
 - id: back-never-drawn
   card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
   code: 'UsersScreen passes btn_users_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell, and every signed-in screen is inside it'

@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -91,7 +92,7 @@ fun RuntimeScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_runtime_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_runtime_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -259,7 +260,7 @@ private fun PipelineControlCard(
                     )
                     Text(
                         text = processorState.uppercase(),
-                        modifier = Modifier.testable(tag = "chip_runtime_processor_state", text = processorState.uppercase()),
+                        modifier = Modifier.testableResting(tag = "chip_runtime_processor_state", text = processorState.uppercase()),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = when {
@@ -282,7 +283,7 @@ private fun PipelineControlCard(
                     enabled = isAdmin && !isPaused && !isLoading,
                     modifier = Modifier
                         .weight(1f)
-                        .testableClickable("btn_pipeline_pause") { onPause() },
+                        .testableClickable("btn_pipeline_pause", enabled = isAdmin && !isPaused && !isLoading) { onPause() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.warning
                     )
@@ -295,7 +296,7 @@ private fun PipelineControlCard(
                     enabled = isAdmin && isPaused && !isLoading,
                     modifier = Modifier
                         .weight(1f)
-                        .testableClickable("btn_pipeline_resume") { onResume() },
+                        .testableClickable("btn_pipeline_resume", enabled = isAdmin && isPaused && !isLoading) { onResume() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.success
                     )
@@ -308,7 +309,7 @@ private fun PipelineControlCard(
                     enabled = isAdmin && isPaused && !isLoading,
                     modifier = Modifier
                         .weight(1f)
-                        .testableClickable("btn_pipeline_step") { onSingleStep() },
+                        .testableClickable("btn_pipeline_step", enabled = isAdmin && isPaused && !isLoading) { onSingleStep() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.info
                     )

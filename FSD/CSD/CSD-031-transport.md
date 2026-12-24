@@ -501,12 +501,12 @@ in the same commit.
   issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: 'successMessage = "Radio configuration saved"'
-- id: radio-apply-runs-while-greyed
+- id: radio-apply-sent-twice
   card: 'Apply sends the radio settings once; while they are being saved it does nothing'
-  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_radio_apply then writes the same settings again, and TransportViewModel.applyRadioConfig has no guard'
+  code: 'TransportViewModel.applyRadioConfig asks nothing before it writes: two presses before the screen has redrawn, with the button still on, write the same settings twice'
   issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
-  open_while: 'testableClickable\("btn_radio_apply"\) \{'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
+  open_while: '(?s)fun applyRadioConfig\(\) \{(?:(?!isSaving|viewModelScope\.launch).)*viewModelScope\.launch'
 ```
 
 ## 3. Contracts (who)

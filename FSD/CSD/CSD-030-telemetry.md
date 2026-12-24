@@ -637,11 +637,11 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
   open_while: 'val isValid = name\.isNotBlank\(\) && endpoint\.isNotBlank\(\) && signals\.isNotEmpty\(\)'
 - id: refresh-reason
-  card: 'Refresh, off while the overview''s read is out, says why (mobile.state_loading), and cannot be pressed while off'
-  code: 'the refresh glyph is disabled while a press of Refresh is out, with no words; testableClickable("btn_telemetry_refresh") is not passed enabled, so a driven press refreshes while it is off (TestAutomation.kt testableClickable)'
+  card: 'Refresh, off while the overview''s read is out, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled while a press of Refresh is out, with no words'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TelemetryScreen.kt
-  open_while: 'enabled = !isLoading,'
+  open_until: 'mobile\.state_loading'
 - id: write-outcomes-not-drawn
   card: 'a write that is declined draws a line (in the form for a save, which stays open; on the page otherwise), and one with no answer draws that it is not known whether it landed, closes the form and reads the list again'
   code: 'every failed save, switch and delete sets TelemetryViewModel._destinationError, which TelemetryScreen does not take: nothing is drawn, the form stays open on any failure, the switch springs back, and nothing is read again after no answer'

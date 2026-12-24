@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.TransportScreenState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.testableWithHandler
 
 /**
  * Transport — node transports + serial LoRa (RNode) radio configuration.
@@ -157,7 +159,7 @@ fun TransportScreen(
                     Switch(
                         checked = state.radioEnabled,
                         onCheckedChange = onEnabledChange,
-                        modifier = Modifier.testable("toggle_radio_enabled"),
+                        modifier = Modifier.testableWithHandler("toggle_radio_enabled") { onEnabledChange(!state.radioEnabled) },
                     )
                 }
 
@@ -251,7 +253,7 @@ fun TransportScreen(
                 Button(
                     onClick = onApply,
                     enabled = !state.isSaving,
-                    modifier = Modifier.fillMaxWidth().testableClickable("btn_radio_apply") { onApply() },
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_radio_apply", enabled = !state.isSaving) { onApply() },
                 ) {
                     if (state.isSaving) {
                         CircularProgressIndicator(
@@ -308,6 +310,7 @@ private fun RadioField(
     numeric: Boolean = false,
     placeholder: String? = null,
 ) {
+    rememberTextInputDriver(testTag, value, onValueChange = onValueChange)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -319,7 +322,7 @@ private fun RadioField(
         } else {
             KeyboardOptions.Default
         },
-        modifier = Modifier.fillMaxWidth().testable(testTag),
+        modifier = Modifier.fillMaxWidth().testable(testTag, value),
     )
 }
 

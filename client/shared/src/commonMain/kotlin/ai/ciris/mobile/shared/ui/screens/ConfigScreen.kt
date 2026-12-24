@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Search
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -126,7 +127,7 @@ fun ConfigScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_config_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_config_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -160,13 +161,14 @@ fun ConfigScreen(
                     .padding(paddingValues)
             ) {
                 // Search bar
+                rememberTextInputDriver("input_config_search", searchQuery, onValueChange = onSearchQueryChange)
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .testable("input_config_search"),
+                        .testable("input_config_search", searchQuery),
                     placeholder = { Text(localizedString("mobile.config_search_placeholder")) },
                     leadingIcon = {
                         Icon(
@@ -592,6 +594,7 @@ private fun EditConfigDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
+                rememberTextInputDriver("input_config_edit_value", editedValue) { editedValue = it }
                 OutlinedTextField(
                     value = editedValue,
                     onValueChange = { editedValue = it },
@@ -623,7 +626,7 @@ private fun EditConfigDialog(
             TextButton(
                 onClick = { onConfirm(editedValue) },
                 enabled = editedValue != currentValue,
-                modifier = Modifier.testableClickable("btn_config_dialog_save") { onConfirm(editedValue) }
+                modifier = Modifier.testableClickable("btn_config_dialog_save", enabled = editedValue != currentValue) { onConfirm(editedValue) }
             ) {
                 Text(localizedString("mobile.common_save"))
             }

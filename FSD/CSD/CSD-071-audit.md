@@ -510,10 +510,10 @@ entry in the same commit.
   open_while: 'localizedString\("audit_try_filters"\)'
 - id: refresh-off-without-reason
   card: 'Refresh is off while a read is out, and says why (mobile.state_loading)'
-  code: 'the refresh IconButton is disabled while isLoading and draws no reason, and its testableClickable is not given enabled, so a driven press of btn_audit_refresh asks again while a read is out'
+  code: 'the refresh IconButton is disabled while isLoading and draws no reason'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
-  open_while: 'testableClickable\("btn_audit_refresh"\) \{ onRefresh\(\) \}'
+  open_until: 'mobile\.state_loading'
 - id: chain-shown-without-verification
   card: 'the hash chain is drawn with its verification, or not drawn (section 2, section 5 acceptance 2)'
   code: 'an open row draws the first 24 characters of hash_chain under "Hash Chain" whether or not an Integrity line is drawn beside it: when the entry''s integrity_valid is true and the answer does not carry integrity_checked: true, auditIntegrity reads it as UNSAID and no Integrity line is drawn, so the chain line stands with no verdict (against CIRISAgent v3.0.13, which sends no integrity_checked, every chained row whose integrity_valid is true); and POST /v1/audit/verify/{entry_id} is not called'

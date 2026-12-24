@@ -371,7 +371,7 @@ fun LocalLlmServerDiscovery(
             enabled = !state.isDiscovering && !state.isStartingServer,
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable("btn_discover_servers") { discoverServers() },
+                .testableClickable("btn_discover_servers", enabled = !state.isDiscovering && !state.isStartingServer) { discoverServers() },
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = primaryColor
             )

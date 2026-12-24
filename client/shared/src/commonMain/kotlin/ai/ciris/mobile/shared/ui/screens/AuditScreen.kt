@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -94,7 +95,7 @@ fun AuditScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !auditState.isLoading,
-                        modifier = Modifier.testableClickable("btn_audit_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_audit_refresh", enabled = !auditState.isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -504,7 +505,7 @@ internal fun AuditEntryCard(
             ) {
                 // Action badge
                 Surface(
-                    modifier = Modifier.testable("chip_audit_action.${entry.id}", entry.actionDisplay),
+                    modifier = Modifier.testableResting("chip_audit_action.${entry.id}", entry.actionDisplay),
                     color = getActionBadgeColor(entry.action),
                     shape = MaterialTheme.shapes.small
                 ) {
@@ -528,7 +529,7 @@ internal fun AuditEntryCard(
 
                 // Outcome badge
                 Surface(
-                    modifier = Modifier.testable("chip_audit_entry_outcome.${entry.id}", entry.outcome),
+                    modifier = Modifier.testableResting("chip_audit_entry_outcome.${entry.id}", entry.outcome),
                     color = getOutcomeColor(entry.outcome),
                     shape = MaterialTheme.shapes.small
                 ) {

@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
@@ -122,10 +123,9 @@ fun HealthReputationScreen(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable {
+                    .testableClickable("btn_capacity_full_spec") {
                         uriHandler.openUri("https://ciris.ai/ciris-scoring/")
                     }
-                    .testable("btn_capacity_full_spec")
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +166,7 @@ private fun CategoryPill(category: String) {
     }
     Box(
         modifier = Modifier
-            .testable(tag = "chip_health_reputation_category", text = label)
+            .testableResting(tag = "chip_health_reputation_category", text = label)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -235,7 +235,7 @@ private fun CompositeScoreHero(state: CellVizState) {
                 Surface(
                     color = CIRISColors.SignetTeal.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.testable(tag = "chip_health_reputation_provenance", text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY"),
+                    modifier = Modifier.testableResting(tag = "chip_health_reputation_provenance", text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY"),
                 ) {
                     Text(
                         text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY",

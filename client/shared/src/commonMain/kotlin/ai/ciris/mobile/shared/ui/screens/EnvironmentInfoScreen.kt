@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.api.ItemCondition
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
@@ -84,7 +85,7 @@ fun EnvironmentInfoScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading && !state.isRefreshing,
-                        modifier = Modifier.testableClickable("btn_environment_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_environment_refresh", enabled = !state.isLoading && !state.isRefreshing) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -393,7 +394,7 @@ private fun ItemCard(
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = getCategoryColor(item.category)
                             ),
-                            modifier = Modifier.testable("chip_environment_graph_item_category.${item.id}", getCategoryDisplayName(item.category))
+                            modifier = Modifier.testableResting("chip_environment_graph_item_category.${item.id}", getCategoryDisplayName(item.category))
                         )
                         // Quantity
                         if (item.quantity > 1) {

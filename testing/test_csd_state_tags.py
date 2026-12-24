@@ -17,8 +17,8 @@ A string-literal grep cannot tell a test tag from a localization key
 (`graph_nodes` is both shapes), so a tag counts only where the source USES it as
 a tag:
 
-  * the first argument of `testable` / `testableClickable` / `testableWithHandler`
-    (and of a bare Compose `testTag`)
+  * the first argument of `testable` / `testableResting` / `testableClickable` /
+    `testableWithHandler` (and of a bare Compose `testTag`)
   * a `tag =` / `testTag =` / `testTagName =` argument, and a `const val` in a
     `*Tags` object
   * a positional argument in the slot of a helper's tag-named parameter:
@@ -65,7 +65,7 @@ STATES_BLOCK = re.compile(r"```yaml csd:states\n(.*?)```", re.S)
 STATE_TAG = re.compile(r'\btag:\s*(?:"([^"]+)"|([^\s,}"]+))')
 
 KT_STRING = r'"((?:[^"\\]|\\.)*)"'
-TAG_CALL = re.compile(r"\.(?:testable(?:Clickable|WithHandler)?|testTag)\(\s*(?:" + KT_STRING + r"|([A-Za-z_][\w.]*))")
+TAG_CALL = re.compile(r"\.(?:testable(?:Resting|Clickable|WithHandler)?|testTag)\(\s*(?:" + KT_STRING + r"|([A-Za-z_][\w.]*))")
 TAG_ARG = re.compile(r"\b(?:tag|testTag|testTagName)\s*=\s*" + KT_STRING)
 TAG_PARAM = re.compile(r"^(?:tag|testTag|testTagName)$")
 FUN_DECL = re.compile(r"\bfun\s+(?:<[^>]*>\s*)?([A-Z]\w*)\s*\(")

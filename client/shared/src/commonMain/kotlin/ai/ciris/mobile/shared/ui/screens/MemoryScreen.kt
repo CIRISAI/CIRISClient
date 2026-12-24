@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.localization.LocalizationHelper
@@ -122,7 +124,7 @@ fun MemoryScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !memoryState.isLoading,
-                        modifier = Modifier.testableClickable("btn_memory_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_memory_refresh", enabled = !memoryState.isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -149,13 +151,14 @@ fun MemoryScreen(
                 )
         ) {
             // Search bar
+            rememberTextInputDriver("input_memory_search", searchQuery) { searchQuery = it }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testable("input_memory_search"),
+                    .testable("input_memory_search", searchQuery),
                 placeholder = { Text(localizedString("memory_search_placeholder")) },
                 leadingIcon = {
                     if (searchQuery.isNotBlank()) {
@@ -558,7 +561,7 @@ private fun MemoryNodeCard(
                 Surface(
                     color = getNodeTypeColor(node.type),
                     shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.testable(
+                    modifier = Modifier.testableResting(
                         if (found) "chip_memory_found_type.${node.id}" else "chip_memory_recent_type.${node.id}",
                         node.type.replace("_", " ").uppercase()
                     )
@@ -576,7 +579,7 @@ private fun MemoryNodeCard(
                     text = node.scope,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable(
+                    modifier = Modifier.testableResting(
                         if (found) "chip_memory_found_scope.${node.id}" else "chip_memory_recent_scope.${node.id}",
                         node.scope
                     )

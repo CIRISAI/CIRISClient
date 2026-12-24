@@ -527,19 +527,19 @@ entry in the same commit.
   code: 'Step (btn_pipeline_step) calls onSingleStep, which sends POST /v1/system/runtime/step at once in every case; nothing reads selected_action from the answer and no sheet stands in front of a dispatching step'
   issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
-  open_while: 'testableClickable\("btn_pipeline_step"\) \{ onSingleStep\(\) \}'
+  open_while: 'testableClickable\("btn_pipeline_step"[^)]*\) \{ onSingleStep\(\) \}'
 - id: refresh-reason
   card: 'Refresh, off while the state is being read, says why (mobile.state_loading)'
   code: 'the refresh glyph is turned off while isLoading (the person''s refresh, or a press) with no words'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
   open_until: 'mobile\.state_loading'
-- id: pipeline-acts-run-while-greyed
+- id: pipeline-act-sent-twice
   card: 'Pause, Resume and Step do nothing while one of them is on its way, in the state they do not apply to, or for someone who is not an administrator'
-  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_pipeline_pause, btn_pipeline_resume and btn_pipeline_step then send the act, and RuntimeViewModel has no guard'
+  code: 'RuntimeViewModel.pauseRuntime, resumeRuntime and singleStep ask nothing before they send: two presses before the screen has redrawn, with the button still on, send the act twice, and Step then runs two steps'
   issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
-  open_while: 'testableClickable\("btn_pipeline_pause"\) \{'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/RuntimeViewModel.kt
+  open_while: '(?s)fun (?:pauseRuntime|resumeRuntime|singleStep)\(\) \{(?:(?!_isLoading|viewModelScope\.launch).)*viewModelScope\.launch'
 ```
 
 ## 3. Contracts (who)

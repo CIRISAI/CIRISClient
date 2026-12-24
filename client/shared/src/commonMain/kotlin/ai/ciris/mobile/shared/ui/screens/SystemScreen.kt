@@ -14,6 +14,7 @@ import ai.ciris.mobile.shared.models.TracePlaneReading
 import ai.ciris.mobile.shared.models.TracePlaneStanding
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -114,7 +115,7 @@ fun SystemScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_system_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_system_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -326,7 +327,7 @@ private fun SystemOverviewCard(
             ) {
                 val healthColor = getHealthColor(health)
                 Surface(
-                    modifier = Modifier.testable(tag = "chip_system_verdict", text = health?.uppercase() ?: "UNKNOWN"),
+                    modifier = Modifier.testableResting(tag = "chip_system_verdict", text = health?.uppercase() ?: "UNKNOWN"),
                     color = healthColor.copy(alpha = 0.2f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
@@ -641,7 +642,7 @@ private fun ProcessorReadCard(
                 Text(
                     text = cognitiveState ?: NOT_READ,
                     // The em dash is not a state.
-                    modifier = if (cognitiveState != null) Modifier.testable(tag = "chip_system_cognitive_state", text = cognitiveState) else Modifier,
+                    modifier = if (cognitiveState != null) Modifier.testableResting(tag = "chip_system_cognitive_state", text = cognitiveState) else Modifier,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = getCognitiveStateColor(cognitiveState ?: "")

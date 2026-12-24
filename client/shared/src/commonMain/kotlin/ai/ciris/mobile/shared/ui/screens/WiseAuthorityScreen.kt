@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.approvals.DeferralListMeta
 import ai.ciris.mobile.shared.approvals.ResolveSubject
 import ai.ciris.mobile.shared.approvals.baseLinkDeferral
 import ai.ciris.mobile.shared.approvals.identityChangeOf
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import ai.ciris.mobile.shared.approvals.BudgetCapability
 import ai.ciris.mobile.shared.approvals.PendingApproval
@@ -54,6 +55,7 @@ import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -159,7 +161,7 @@ fun WiseAuthorityScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_wa_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_wa_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -387,9 +389,6 @@ fun WiseAuthorityScreen(
     }
 }
 
-/** The status card's word, Online or Offline. A thing to read, not a control. */
-private const val HEALTH_CHIP = "chip_wise_authority_health"
-
 /**
  * What `state_wise_authority_deferrals` says (CSD-041): the deferral list, as far as this screen is told. One cycle
  * asks the status first and the list after it, so while no status is held the list has not been answered.
@@ -431,7 +430,7 @@ private fun WAStatusCard(
                 )
                 val health = if (waStatus?.serviceHealthy == true) localizedString("telemetry_online") else localizedString("status_offline")
                 Row(
-                    modifier = Modifier.testable(HEALTH_CHIP, health),
+                    modifier = Modifier.testableResting("chip_wise_authority_health", health),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -598,7 +597,7 @@ private fun DeferralCard(
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = priorityColor.copy(alpha = 0.2f),
-                    modifier = Modifier.testable("chip_wise_authority_priority.${deferral.deferralId}", deferral.priority.uppercase())
+                    modifier = Modifier.testableResting("chip_wise_authority_priority.${deferral.deferralId}", deferral.priority.uppercase())
                 ) {
                     Text(
                         text = deferral.priority.uppercase(),
@@ -740,11 +739,12 @@ private fun ResolveDeferralDialog(
                     fontWeight = FontWeight.Bold
                 )
 
+                rememberTextInputDriver("input_wisdom_guidance", guidance, enabled = !isResolving) { guidance = it }
                 OutlinedTextField(
                     value = guidance,
                     onValueChange = { guidance = it },
                     placeholder = { Text(localizedString("wa_guidance_placeholder")) },
-                    modifier = Modifier.fillMaxWidth().testable("input_wisdom_guidance"),
+                    modifier = Modifier.fillMaxWidth().testable("input_wisdom_guidance", guidance),
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isResolving
@@ -779,8 +779,8 @@ private fun ResolveDeferralDialog(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_resolution_approve") {
-                                    if (guidance.isNotBlank()) onResolve("approve", guidance)
+                                .testableClickable("btn_resolution_approve", enabled = guidance.isNotBlank() && !isResolving) {
+                                    onResolve("approve", guidance)
                                 }
                         ) {
                             Icon(CIRISIcons.check, contentDescription = null, Modifier.size(18.dp))
@@ -799,8 +799,8 @@ private fun ResolveDeferralDialog(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_resolution_reject") {
-                                    if (guidance.isNotBlank()) onResolve("reject", guidance)
+                                .testableClickable("btn_resolution_reject", enabled = guidance.isNotBlank() && !isResolving) {
+                                    onResolve("reject", guidance)
                                 }
                         ) {
                             Icon(CIRISIcons.close, contentDescription = null, Modifier.size(18.dp))
@@ -818,8 +818,8 @@ private fun ResolveDeferralDialog(
                         enabled = guidance.isNotBlank() && !isResolving,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_resolution_modify") {
-                                if (guidance.isNotBlank()) onResolve("modify", guidance)
+                            .testableClickable("btn_resolution_modify", enabled = guidance.isNotBlank() && !isResolving) {
+                                onResolve("modify", guidance)
                             }
                     ) {
                         Text(localizedString("wa_modify"))
@@ -846,7 +846,7 @@ private fun ResolveDeferralDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isResolving,
-                modifier = Modifier.testableClickable("btn_resolve_cancel") { onDismiss() }
+                modifier = Modifier.testableClickable("btn_resolve_cancel", enabled = !isResolving) { onDismiss() }
             ) {
                 Text(localizedString("mobile.common_cancel"))
             }

@@ -270,7 +270,7 @@ private fun EditingScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onShowAddToolDialog,
-                modifier = Modifier.testable("fab_add_tool")
+                modifier = Modifier.testableWithHandler("fab_add_tool") { onShowAddToolDialog() }
             ) {
                 Icon(CIRISIcons.add, contentDescription = "Add Tool")
             }
@@ -417,7 +417,7 @@ private fun PreviewScreen(
                 ) {
                     Button(
                         onClick = onImport,
-                        modifier = Modifier.testable("btn_import_now")
+                        modifier = Modifier.testableWithHandler("btn_import_now") { onImport() }
                     ) {
                         Icon(CIRISMaterialIcons.Filled.Download, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -439,14 +439,14 @@ private fun PreviewScreen(
                 Tab(
                     selected = state.activeTab == PreviewTab.SKILL_MD,
                     onClick = { onSetTab(PreviewTab.SKILL_MD) },
-                    modifier = Modifier.testable("tab_skill_md")
+                    modifier = Modifier.testableWithHandler("tab_skill_md") { onSetTab(PreviewTab.SKILL_MD) }
                 ) {
                     Text("SKILL.md", modifier = Modifier.padding(16.dp))
                 }
                 Tab(
                     selected = state.activeTab == PreviewTab.SECURITY,
                     onClick = { onSetTab(PreviewTab.SECURITY) },
-                    modifier = Modifier.testable("tab_security")
+                    modifier = Modifier.testableWithHandler("tab_security") { onSetTab(PreviewTab.SECURITY) }
                 ) {
                     Text("Security", modifier = Modifier.padding(16.dp))
                 }
@@ -507,14 +507,14 @@ private fun SecurityReviewScreen(
                 ) {
                     TextButton(
                         onClick = onBack,
-                        modifier = Modifier.testable("btn_cancel_import")
+                        modifier = Modifier.testableWithHandler("btn_cancel_import") { onBack() }
                     ) {
                         Text("Cancel")
                     }
                     Button(
                         onClick = onConfirmImport,
                         enabled = report.safeToImport,
-                        modifier = Modifier.testable("btn_confirm_import")
+                        modifier = Modifier.testableWithHandler("btn_confirm_import", enabled = report.safeToImport) { onConfirmImport() }
                     ) {
                         Text(if (report.safeToImport) "Import" else "Blocked")
                     }
@@ -636,7 +636,7 @@ private fun ImportSuccessScreen(
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = onDone,
-                modifier = Modifier.testable("btn_import_done")
+                modifier = Modifier.testableWithHandler("btn_import_done") { onDone() }
             ) {
                 Text("Done")
             }

@@ -1,48 +1,6 @@
 {
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt": [
-    "input_manual_url"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AttestationSheets.kt": [
-    "input_coscrub_paste"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/PendingApprovalsCard.kt": [
-    "input_budget_amount",
-    "input_budget_expiry",
-    "input_budget_reason"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioCards.kt": [
-    "btn_add_env_var",
-    "btn_add_tool",
-    "chip_tags_container",
-    "input_instructions_md",
-    "input_skill_description",
-    "input_skill_name",
-    "input_skill_version"
-  ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioDialogs.kt": [
-    "btn_add_parameter",
-    "btn_add_tag",
-    "btn_cancel_delete",
-    "btn_cancel_env",
-    "btn_cancel_param",
-    "btn_cancel_tag",
-    "btn_cancel_tool",
-    "btn_confirm_delete",
-    "btn_save_env",
-    "btn_save_param",
-    "btn_save_tool",
-    "input_env_default",
-    "input_env_description",
-    "input_env_name",
-    "input_param_default",
-    "input_param_description",
-    "input_param_name",
-    "input_param_type",
-    "input_tag",
-    "input_tool_cost",
-    "input_tool_description",
-    "input_tool_name",
-    "input_tool_when_to_use"
+    "input_param_type"
   ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt": [
     "input_ceremony_cosign_pin",
@@ -66,33 +24,12 @@
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt": [
     "btn_claim_node_back"
   ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt": [
-    "input_config_edit_value",
-    "input_config_search"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HealthReputationScreen.kt": [
-    "btn_capacity_full_spec"
-  ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt": [
     "btn_identity_associate_yubikey",
     "btn_identity_scan_qr",
     "input_identity_associate_dir",
     "input_identity_device_code",
     "input_identity_portable_dir"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt": [
-    "btn_add_provider_submit",
-    "btn_cancel_disable_ciris",
-    "btn_confirm_disable_ciris",
-    "btn_fetch_models",
-    "input_add_provider_api_key",
-    "input_add_provider_model",
-    "input_add_provider_type",
-    "input_api_key",
-    "input_base_url",
-    "input_llm_model",
-    "input_llm_provider",
-    "switch_ciris_services"
   ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt": [
     "btn_login_back"
@@ -113,17 +50,6 @@
     "field_add_node_name",
     "field_add_node_url",
     "field_edit_node_name"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt": [
-    "input_memory_search"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt": [
-    "input_mesh_config_delegation",
-    "input_mesh_config_grounds",
-    "input_mesh_config_ratifies",
-    "input_mesh_config_root",
-    "input_mesh_config_ttl",
-    "input_mesh_config_value"
   ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationProposalSheet.kt": [
     "input_moderation_reason"
@@ -155,27 +81,6 @@
   ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt": [
     "chip_reader_standing"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt": [
-    "switch_force_classic_viz",
-    "switch_live_background"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SkillStudioScreen.kt": [
-    "btn_cancel_import",
-    "btn_confirm_import",
-    "btn_import_done",
-    "btn_import_now",
-    "tab_security",
-    "tab_skill_md"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt": [
-    "toggle_radio_enabled"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt": [
-    "input_users_search"
-  ],
-  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt": [
-    "input_wisdom_guidance"
   ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt": [
     "chip_constitutional_family"

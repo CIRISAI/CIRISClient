@@ -575,7 +575,7 @@ The two at the end are §4's.
   open_until: '\A(?=[\s\S]*justCompletedSetup = false)(?=[\s\S]*setupNoticeKey = null)'
 - id: outcome-lines-untagged
   card: 'each line this card names is drawn under its name: txt_login_signing_in, txt_login_waiting, txt_login_no_answer, txt_login_not_linked, txt_login_reset_failed, the reason under Login (btn_login_submit__reason) and the reset confirmation (sheet_login_reset)'
-  code: 'the line under Login carries no tag, the reset dialog (EraseEverythingDialog) carries no tag of its own (its title, its text and its two buttons do), and no answer, not linked and a reset that did not complete are drawn through the one error line, txt_oauth_error over the buttons and txt_login_refusal over the form: the screen is handed one sentence and not which outcome it is'
+  code: 'the reset dialog (EraseEverythingDialog) carries no tag of its own (its title, its text and its two buttons do), and no answer, not linked and a reset that did not complete are drawn through the one error line, txt_oauth_error over the buttons and txt_login_refusal over the form: the screen is handed one sentence and not which outcome it is'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LoginScreen.kt
   open_until: '\A(?=[\s\S]*txt_login_no_answer)(?=[\s\S]*txt_login_signing_in)(?=[\s\S]*txt_login_waiting)(?=[\s\S]*txt_login_not_linked)(?=[\s\S]*txt_login_reset_failed)(?=[\s\S]*btn_login_submit__reason)(?=[\s\S]*"sheet_login_reset")'

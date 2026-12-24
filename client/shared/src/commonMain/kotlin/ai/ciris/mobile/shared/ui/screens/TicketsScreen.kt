@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.api.TicketStatsData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.TicketsFilter
@@ -119,7 +120,7 @@ fun TicketsScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading,
-                        modifier = Modifier.testableClickable("btn_tickets_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_tickets_refresh", enabled = !state.isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -502,7 +503,7 @@ private fun TicketCard(
                     if (ticket.isUrgent) {
                         Badge(
                             containerColor = SemanticColors.Default.error,
-                            modifier = Modifier.testable("chip_tickets_ticket_urgent.$id", localizedString("mobile.tickets_urgent"))
+                            modifier = Modifier.testableResting("chip_tickets_ticket_urgent.$id", localizedString("mobile.tickets_urgent"))
                         ) {
                             Text(localizedString("mobile.tickets_urgent"), fontSize = 10.sp)
                         }
@@ -528,7 +529,7 @@ private fun TicketCard(
                 // Type badge
                 Badge(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.testable("chip_tickets_ticket_type.$id", ticket.displayType)
+                    modifier = Modifier.testableResting("chip_tickets_ticket_type.$id", ticket.displayType)
                 ) {
                     Text(
                         text = ticket.displayType,
@@ -539,7 +540,7 @@ private fun TicketCard(
                 // SOP badge
                 Badge(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.testable("chip_tickets_ticket_sop.$id", ticket.sop)
+                    modifier = Modifier.testableResting("chip_tickets_ticket_sop.$id", ticket.sop)
                 ) {
                     Text(
                         text = ticket.sop,
@@ -631,7 +632,7 @@ private fun TicketCard(
                     Spacer(modifier = Modifier.height(8.dp))
                     Badge(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.testable("chip_tickets_ticket_automated.$id", localizedString("mobile.tickets_automated"))
+                        modifier = Modifier.testableResting("chip_tickets_ticket_automated.$id", localizedString("mobile.tickets_automated"))
                     ) {
                         Text(
                             text = localizedString("mobile.tickets_automated"),
@@ -657,7 +658,7 @@ private fun StatusBadge(status: String, tag: String) {
         else -> Pair(semantic.inactive, status.replaceFirstChar { it.uppercase() })
     }
 
-    Badge(containerColor = color, modifier = Modifier.testable(tag, text)) {
+    Badge(containerColor = color, modifier = Modifier.testableResting(tag, text)) {
         Text(text = text, fontSize = 12.sp)
     }
 }

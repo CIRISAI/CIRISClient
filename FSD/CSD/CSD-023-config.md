@@ -422,8 +422,6 @@ attest when it widens; the row's scope is not read here, so `confirm:` is
 provisional. The Kotlin sends either write straight from the dialog, with no
 sheet, and the durable write's Submit is enabled before its dry run is taken and
 sends values the dry run did not cover when they were edited after it (L7, L11).
-The dry run's and the submit's `testableClickable` handlers are empty (`{}`,
-MeshConfigSection.kt:954, :968), so a driven press does nothing.
 
 ```yaml csd5-draft
 reads:
@@ -473,10 +471,10 @@ source today, not observed on a node.
   open_while: 'if \(isLoading && configData\.sections\.isEmpty\(\)\)'
 - id: refresh-off-no-reason
   card: 'Refresh is off while the list is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on isLoading, which a write also sets, and draws no reason; testableClickable is not passed enabled, so a driven press refreshes while it is off'
+  code: 'the IconButton is disabled on isLoading, which a write also sets, and draws no reason'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
-  open_while: 'enabled = !isLoading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_config_refresh"\)'
+  open_until: 'mobile\.common_loading'
 - id: edit-no-sheet
   card: 'Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell''s boolean (CSD5.md §4). CC''s cell confirms a supersede only when it widens the row''s scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it'
   code: 'the dialog''s Save calls onUpdateConfig at once and closes the dialog'
@@ -547,10 +545,10 @@ source today, not observed on a node.
   open_while: 'if \(loading && read == null\)'
 - id: mesh-refresh-off-no-reason
   card: 'the mesh plane''s Refresh is off while its read is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on loading and draws no reason; testableClickable is not passed enabled'
+  code: 'the IconButton is disabled on loading and draws no reason'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
-  open_while: 'enabled = !loading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_mesh_config_refresh"\)'
+  open_until: 'mobile\.common_loading'
 ```
 
 ## 3. Contracts (who)

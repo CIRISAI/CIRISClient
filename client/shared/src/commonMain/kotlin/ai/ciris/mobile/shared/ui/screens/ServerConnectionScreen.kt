@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.ConnectionStatus
 import ai.ciris.mobile.shared.viewmodels.ServerConnectionViewModel
@@ -366,14 +367,16 @@ private fun ConnectionStatusCard(
             }
 
             // Connection type badge
+            val place = if (isLocalServer) localizedString("mobile.interact_local")
+                        else localizedString("mobile.interact_remote")
             Surface(
                 shape = RoundedCornerShape(4.dp),
                 color = if (isLocalServer) Color(0xFF10B981).copy(alpha = 0.15f)
-                       else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                       else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                modifier = Modifier.testableResting("chip_server_place", place)
             ) {
                 Text(
-                    text = if (isLocalServer) localizedString("mobile.interact_local")
-                           else localizedString("mobile.interact_remote"),
+                    text = place,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

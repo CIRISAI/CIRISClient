@@ -25,6 +25,7 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -79,7 +80,7 @@ fun SessionsScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_sessions_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_sessions_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -325,7 +326,7 @@ private fun SessionCard(
                             Surface(
                                 color = semantic.success,
                                 shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.testable("chip_sessions_${session}_active", localizedString("mobile.sessions_active"))
+                                modifier = Modifier.testableResting("chip_sessions_${session}_active", localizedString("mobile.sessions_active"))
                             ) {
                                 Text(
                                     text = localizedString("mobile.sessions_active"),

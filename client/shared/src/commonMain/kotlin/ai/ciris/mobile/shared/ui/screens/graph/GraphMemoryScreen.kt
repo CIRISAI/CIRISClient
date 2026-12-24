@@ -31,6 +31,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -189,16 +190,14 @@ fun GraphMemoryScreen(
                         )
                     }
 
+                    val settle = {
+                        if (state.isSimulationRunning) onStopSimulation()
+                        else onStartSimulation()
+                    }
                     // Play/pause simulation
                     IconButton(
-                        onClick = {
-                            if (state.isSimulationRunning) onStopSimulation()
-                            else onStartSimulation()
-                        },
-                        modifier = Modifier.testableWithHandler("btn_graph_memory_settle") {
-                            if (state.isSimulationRunning) onStopSimulation()
-                            else onStartSimulation()
-                        }
+                        onClick = settle,
+                        modifier = Modifier.testableWithHandler("btn_graph_memory_settle") { settle() }
                     ) {
                         Icon(
                             imageVector = if (state.isSimulationRunning) CIRISIcons.close
@@ -526,10 +525,6 @@ private fun GraphFiltersPanel(
     }
 }
 
-/** The selected memory's type and scope. Things to read, not controls. */
-private const val TYPE_CHIP = "chip_graph_memory_opened_type"
-private const val SCOPE_CHIP = "chip_graph_memory_opened_scope"
-
 @Composable
 private fun NodeDetailsPanel(
     node: GraphNodeDisplay,
@@ -553,7 +548,7 @@ private fun NodeDetailsPanel(
                 // Type badge
                 Box(
                     modifier = Modifier
-                        .testable(TYPE_CHIP, node.type.value.uppercase())
+                        .testableResting("chip_graph_memory_opened_type", node.type.value.uppercase())
                         .clip(RoundedCornerShape(4.dp))
                         .background(node.color)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -568,7 +563,7 @@ private fun NodeDetailsPanel(
                     text = node.scope.value.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     color = GraphColors.LabelColorMuted,
-                    modifier = Modifier.testable(SCOPE_CHIP, node.scope.value.uppercase())
+                    modifier = Modifier.testableResting("chip_graph_memory_opened_scope", node.scope.value.uppercase())
                 )
             }
             IconButton(

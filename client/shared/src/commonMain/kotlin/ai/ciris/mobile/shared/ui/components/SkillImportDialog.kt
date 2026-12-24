@@ -301,7 +301,7 @@ private fun PasteContent(
         enabled = content.isNotBlank() && !isLoading,
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable("btn_skill_analyze") { if (content.isNotBlank() && !isLoading) onPreview() }
+            .testableClickable("btn_skill_analyze", enabled = content.isNotBlank() && !isLoading) { onPreview() }
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -507,7 +507,7 @@ private fun PreviewAsCards(
             enabled = !isLoading && allowed,
             modifier = Modifier
                 .weight(1f)
-                .testableClickable("btn_skill_import_confirm") { if (!isLoading && allowed) onImport() }
+                .testableClickable("btn_skill_import_confirm", enabled = !isLoading && allowed) { onImport() }
         ) {
             if (isLoading) {
                 CircularProgressIndicator(

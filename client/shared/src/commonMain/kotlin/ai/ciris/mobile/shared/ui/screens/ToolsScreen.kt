@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.ToolsMetadataData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.ToolsScreenState
@@ -94,7 +95,7 @@ fun ToolsScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !state.isLoading && !state.isRefreshing,
-                        modifier = Modifier.testableClickable("btn_tools_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_tools_refresh", enabled = !state.isLoading && !state.isRefreshing) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -468,7 +469,7 @@ private fun ToolCard(
                     Surface(
                         shape = RoundedCornerShape(4.dp),
                         color = categoryColor.copy(alpha = 0.15f),
-                        modifier = Modifier.testable("chip_tools_tool_category.${tool.name}", tool.category)
+                        modifier = Modifier.testableResting("chip_tools_tool_category.${tool.name}", tool.category)
                     ) {
                         Text(
                             text = tool.category,

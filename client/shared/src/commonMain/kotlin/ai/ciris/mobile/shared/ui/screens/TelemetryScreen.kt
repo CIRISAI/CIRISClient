@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.TestResult
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.LazyColumnScrollbar
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
@@ -117,7 +118,7 @@ fun TelemetryScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_telemetry_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_telemetry_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -641,7 +642,7 @@ private fun ExportDestinationCard(
             // Signal chips and format badge
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .testable("chip_telemetry_destination_signals.${destination.id}", destination.signals.joinToString { it.name }),
+                    .testableResting("chip_telemetry_destination_signals.${destination.id}", destination.signals.joinToString { it.name }),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 destination.signals.forEach { signal ->
@@ -660,7 +661,7 @@ private fun ExportDestinationCard(
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.testable("chip_telemetry_destination_format.${destination.id}", destination.format.name)
+                    modifier = Modifier.testableResting("chip_telemetry_destination_format.${destination.id}", destination.format.name)
                 ) {
                     Text(
                         text = destination.format.name,

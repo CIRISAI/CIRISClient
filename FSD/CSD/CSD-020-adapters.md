@@ -1324,12 +1324,12 @@ entry in the same commit.
   issue: 'CIRISClient#734'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'testableClickable\("btn_adapters_back"\)'
-- id: wizard-submit-runs-while-greyed
+- id: wizard-step-sent-twice
   card: 'a step of the adapter wizard is sent once, and only when its required fields are filled'
-  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). The wizard''s five send buttons (btn_wizard_confirm, btn_wizard_next, btn_wizard_complete, btn_submit_manual_url, btn_oauth_sign_in) then send the step again or too early; AdaptersViewModel.submitWizardStep has no guard'
+  code: 'AdaptersViewModel.submitWizardStep and initiateOAuthStep ask nothing before they send: two presses before the screen has redrawn, with the button still on, send the step twice'
   issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_while: 'testableClickable\("btn_wizard_confirm"\) \{'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
+  open_while: '(?s)fun (?:submitWizardStep\([^)]*\)|initiateOAuthStep\(\)) \{(?:(?!_wizardLoading|viewModelScope\.launch).)*viewModelScope\.launch'
 ```
 
 ## 3. Contracts (who)

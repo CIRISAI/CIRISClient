@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AdapterDetailsData
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.utils.DisplayNames
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -522,7 +523,7 @@ private fun AdapterCard(
                     val stateWord = if (adapter.needsReauth) "Re-auth needed" else DisplayNames.humanizeStatus(adapter.status)
                     Text(
                         text = stateWord,
-                        modifier = Modifier.testable("chip_adapters_adapter_state.$key", stateWord),
+                        modifier = Modifier.testableResting("chip_adapters_adapter_state.$key", stateWord),
                         style = MaterialTheme.typography.bodyMedium,
                         color = when {
                             adapter.needsReauth -> SemanticColors.Default.warning

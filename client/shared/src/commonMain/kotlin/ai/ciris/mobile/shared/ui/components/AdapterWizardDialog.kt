@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.models.LoadableAdapterData
 import ai.ciris.mobile.shared.models.LoadableAdaptersData
 import ai.ciris.mobile.shared.models.SelectOptionData
 import ai.ciris.mobile.shared.models.collectedSummary
+import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -531,7 +533,7 @@ private fun WizardStepContent(
                         onClick = { onSubmit(emptyMap()) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_wizard_confirm") { onSubmit(emptyMap()) },
+                            .testableClickable("btn_wizard_confirm", enabled = !isLoading) { onSubmit(emptyMap()) },
                         enabled = !isLoading
                     ) {
                         Text(localizedString("mobile.adapter_confirm_apply"))
@@ -677,6 +679,7 @@ private fun DiscoveryStepContent(
                     )
                 }
                 item {
+                    rememberTextInputDriver("input_manual_url", manualUrl, onValueChange = onManualUrlChange)
                     OutlinedTextField(
                         value = manualUrl,
                         onValueChange = onManualUrlChange,
@@ -684,7 +687,7 @@ private fun DiscoveryStepContent(
                         placeholder = { Text("http://homeassistant.local:8123") },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_manual_url"),
+                            .testable("input_manual_url", manualUrl),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                     )
@@ -694,7 +697,7 @@ private fun DiscoveryStepContent(
                         onClick = onSubmitManualUrl,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_submit_manual_url") { onSubmitManualUrl() },
+                            .testableClickable("btn_submit_manual_url", enabled = manualUrl.isNotBlank() && !isLoading) { onSubmitManualUrl() },
                         enabled = manualUrl.isNotBlank() && !isLoading
                     ) {
                         Text(localizedString("mobile.adapter_connect"))
@@ -777,13 +780,14 @@ private fun ConfigField(
 
         when (field.fieldType) {
             "boolean" -> {
-                // Boolean field: Switch
+                // Boolean field: Switch. A flow presses it, or writes one of the two values it has.
+                rememberTextInputDriver("input_config_${field.name}", value) { if (it == "true" || it == "false") onValueChange(it) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onValueChange(if (value == "true") "false" else "true") }
                         .padding(vertical = 8.dp)
-                        .testable("input_config_${field.name}"),
+                        .testableWithHandler("input_config_${field.name}") { onValueChange(if (value == "true") "false" else "true") },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -804,6 +808,10 @@ private fun ConfigField(
             "select" -> {
                 // Select field: Radio buttons for each option
                 if (field.options.isNotEmpty()) {
+                    // A flow writes the value of one of the options; no other text is taken.
+                    rememberTextInputDriver("input_config_${field.name}", value) { typed ->
+                        if (field.options.any { it.value == typed }) onValueChange(typed)
+                    }
                     Column(
                         modifier = Modifier.testable("input_config_${field.name}"),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -846,12 +854,13 @@ private fun ConfigField(
                     }
                 } else {
                     // Fallback to text field if no options provided
+                    rememberTextInputDriver("input_config_${field.name}", value, onValueChange = onValueChange)
                     OutlinedTextField(
                         value = value,
                         onValueChange = onValueChange,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_config_${field.name}"),
+                            .testable("input_config_${field.name}", value),
                         singleLine = true,
                         supportingText = field.helpText?.let { { Text(it) } }
                     )
@@ -860,12 +869,15 @@ private fun ConfigField(
             else -> {
                 // Default: Text field for string, integer, password, etc.
                 val isPassword = field.fieldType == "password" || field.name.contains("secret", ignoreCase = true)
+                // A secret: typed into, never read back, so no text on the tag either.
+                if (isPassword) rememberInputSinks("input_config_${field.name}", sensitive = true)
+                rememberTextInputDriver("input_config_${field.name}", value, onValueChange = onValueChange)
                 OutlinedTextField(
                     value = value,
                     onValueChange = onValueChange,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_config_${field.name}"),
+                        .testable("input_config_${field.name}", if (isPassword) null else value),
                     singleLine = field.fieldType != "textarea",
                     visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions = when (field.fieldType) {
@@ -990,7 +1002,7 @@ private fun OAuthStepContent(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_oauth_sign_in") { onInitiateOAuth() },
+                    .testableClickable("btn_oauth_sign_in", enabled = !isLoading) { onInitiateOAuth() },
                 enabled = !isLoading
             ) {
                 Text(localizedString("mobile.adapter_sign_in"))
@@ -1081,7 +1093,7 @@ private fun SelectStepContent(
             onClick = { submitSelection() },
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable(if (isLastStep) "btn_wizard_complete" else "btn_wizard_next") {
+                .testableClickable(if (isLastStep) "btn_wizard_complete" else "btn_wizard_next", enabled = selectOptions.isNotEmpty()) {
                     submitSelection()
                 },
             enabled = selectOptions.isNotEmpty()
@@ -1118,16 +1130,18 @@ private fun InputStepContent(
             }
         }
 
+        val filled = step.fields.filter { it.required }.all {
+            (fieldValues[it.name] ?: it.defaultValue)?.isNotBlank() == true
+        }
         Button(
             onClick = { onSubmit(fieldValues.toMap()) },
             modifier = Modifier
                 .fillMaxWidth()
                 .testableClickable(
-                    if (isLastStep) "btn_wizard_complete" else "btn_wizard_next"
+                    if (isLastStep) "btn_wizard_complete" else "btn_wizard_next",
+                    enabled = filled
                 ) { onSubmit(fieldValues.toMap()) },
-            enabled = step.fields.filter { it.required }.all {
-                (fieldValues[it.name] ?: it.defaultValue)?.isNotBlank() == true
-            }
+            enabled = filled
         ) {
             Text(if (isLastStep) localizedString("mobile.adapter_complete") else localizedString("mobile.common_next"))
         }

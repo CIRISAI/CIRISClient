@@ -934,14 +934,11 @@ the end of §2.1. A rename to the derived tags also touches
 (`tools/qa_runner/modules/web_ui/desktop_app_helper.py:584`, `input_skill_md`).
 No flow under `testing/flows/` drives this screen yet.
 
-**The Studio is not drivable yet.** `client/tools/check_ui_drivable.py` keeps
-in its baseline the Studio's fields, which have no input sink (`input_skill_name`,
-the tool, parameter, variable and tag fields), and `btn_import_now`,
-`btn_confirm_import`, `btn_cancel_import`, `btn_import_done` and the two tabs,
-which carry a tag and no handler (`client/tools/ui_drivable_baseline.json`). A
-flow can drive the held list, the removal and the paste door; it reaches the
-Studio only by a click at an element's centre, which that check exists to rule
-out.
+**What a flow can drive.** The held list, the removal, the paste door and the
+Studio, all but one control of it: `input_param_type` shows the type of a tool's
+parameter, and nothing opens its menu (`showTypeMenu` in `SkillStudioDialogs.kt`
+is never set), so a person cannot change the type either. It is the one control
+of this card in `client/tools/ui_drivable_baseline.json`.
 
 **Upstream asks.**
 CIRISVerify / CIRISAgent — emit `provenance:skill_import:{source}` with an

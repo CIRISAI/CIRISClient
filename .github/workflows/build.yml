@@ -323,6 +323,14 @@ jobs:
           python3 client/tools/check_poll_overlap.py --self-test
           python3 client/tools/check_poll_overlap.py
 
+      - name: A control that is off is off for the keyboard, the mouse and a test too
+        # HEURISTIC (a reading of the Kotlin), with no baseline. CIRISClient#629: `testableClickable` adds a press of
+        # its own, and 121 grey buttons did not hand it their `enabled`, so Tab and Enter started them (a decision
+        # could go out twice) and /click passed a test on what a person cannot press. --self-test plants it first.
+        run: |
+          python3 client/tools/check_disabled_press.py --self-test
+          python3 client/tools/check_disabled_press.py
+
       - name: Every screen scrolls, on every branch, in a container the harness can drive
         # HEURISTIC (a reading of the Kotlin, not a layout). 0.6.15, Android: over an empty contact
         # list People drew the forced add card and the contact requests into a plain Column, and a

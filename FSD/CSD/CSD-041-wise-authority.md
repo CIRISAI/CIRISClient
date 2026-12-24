@@ -155,18 +155,12 @@ it keeps the plain dialog below, unchanged.
   issue: 'CIRISClient#410'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: '_pendingDeferrals\.value = waStatus\.pendingDeferrals'
-- id: decision-runs-while-greyed
+- id: decision-pressed-twice-throws
   card: 'one decision goes out for a deferral: while it is on its way, Approve, Reject and Modify do nothing'
-  code: 'only the button gets `enabled`, so its test modifier''s own press stays on: the keyboard, a mouse on the control''s rim and the test server''s /click run it while it is greyed (a touch does not). btn_resolution_approve, _reject, _modify and btn_identity_approve, _reject then send a second decision, possibly the opposite one, and WiseAuthorityViewModel.resolveDeferral and resolveIdentityDeferral have no guard of their own'
+  code: 'a second press before the screen has redrawn sends nothing, but throws: the first press sets selectedDeferral to null, and onResolve reads selectedDeferral!! (both decision dialogs)'
   issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
-  open_while: 'testableClickable\("btn_resolution_approve"\) \{'
-- id: over-grant-tick-while-sending
-  card: 'the tick that allows more than was asked cannot change once the budget is being sent'
-  code: 'the row around the checkbox (chk_over_grant_confirm) is pressable whatever the checkbox''s `enabled` is, so a touch on the row changes the tick while the budget is on its way'
-  issue: 'CIRISClient#710'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/PendingApprovalsCard.kt
-  open_while: 'testableClickable\("chk_over_grant_confirm"\) \{'
+  open_while: 'onResolve(?:Deferral|Identity)\(selectedDeferral!!\.deferralId, '
 ```
 - **One dialog per kind** (`IdentityChangeDialog.kt`), titled by kind
   (`txt_identity_change_title`):
@@ -599,8 +593,7 @@ acts:
   - {id: entry, present: "deferrals = idle", effect: [{ask: deferrals}, {ask: proposals}]}
   - {id: poll, present: "deferrals in [ok, failed]", effect: [{ask: deferrals}, {ask: proposals}]}
   # The top bar's refresh, behind a dialog when one is open. Disabled while the list is out, and it says why. The
-  # Kotlin turns it off only while a press of Refresh is out, and its automation handler ignores that (gap
-  # refresh-pressable-while-loading).
+  # Kotlin turns it off only while a press of Refresh is out (gap refresh-pressable-while-loading).
   - id: refresh
     present: page_free
     enabled: "deferrals != pending"
@@ -923,10 +916,10 @@ with a pattern that holds while it is so.
   open_while: '_error\.value = "Failed to approve budget: \$\{e\.message\}"|_error\.value = "Failed to update: \$\{e\.message\}"'
 - id: refresh-pressable-while-loading
   card: 'Refresh is off, with mobile.state_loading, while the list read is out, whoever asked it'
-  code: 'the IconButton is enabled = !isLoading, and isLoading is set only by a press of Refresh, so it is on during the first and every timed read; and testableClickable("btn_wa_refresh") is given no `enabled`, so its own clickable and the automation handler fire onRefresh even while the button is off (TestAutomation.kt, testableClickable)'
+  code: 'the IconButton is enabled = !isLoading, and isLoading is set only by a press of Refresh, so it is on during the first and every timed read'
   issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
-  open_while: 'testableClickable\("btn_wa_refresh"\) \{ onRefresh\(\) \}'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
+  open_while: '(?s)\A(?:(?!_isLoading\.value = true).)*fun refresh\(\) \{(?:(?!fetchDataInternal\(\)).)*_isLoading\.value = true(?:(?!_isLoading\.value = true).)*\Z'
 - id: status-zeros-in-node-mode
   card: 'a device that cannot answer the status draws no status card (the read is not_here, and the card is drawn only from a loaded answer)'
   code: 'getWAStatus asks nothing while the probed mode is NODE and returns a made-up WAStatusData (serviceHealthy false, every count 0), so the card draws "Offline" with 0 active, 0 pending and 0 in the "24h Total" as if the AI assistant had answered'

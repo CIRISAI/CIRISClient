@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
@@ -495,6 +496,10 @@ private fun FloatSliderRow(
                 color = CIRISColors.AccentCyan,
             )
         }
+        // A test writes the number where a person drags; only one the slider can take.
+        rememberTextInputDriver(tag, value.toString()) { typed ->
+            typed.toFloatOrNull()?.takeIf { it in min..max }?.let(onChange)
+        }
         Slider(
             value = value,
             onValueChange = onChange,
@@ -506,7 +511,7 @@ private fun FloatSliderRow(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .testable(tag),
+                .testable(tag, value.toString()),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -661,7 +666,7 @@ private fun StepperButton(
         color = if (enabled) CIRISColors.SignetTeal else CIRISColors.SignetTeal.copy(alpha = 0.3f),
         modifier = Modifier
             .size(36.dp)
-            .testableClickable(tag) { if (enabled) onClick() },
+            .testableClickable(tag, enabled = enabled) { onClick() },
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),

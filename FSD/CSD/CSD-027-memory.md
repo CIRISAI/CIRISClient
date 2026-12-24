@@ -410,10 +410,10 @@ source today, not observed on a node.
   open_while: 'createdAt = node\.updatedAt\?\.toString\(\)'
 - id: refresh-off-no-reason
   card: 'Refresh is off while the totals or the recent list is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on isLoading, which opening a memory also sets, and draws no reason; testableClickable is not passed enabled, so a driven press refreshes while it is off'
+  code: 'the IconButton is disabled on isLoading, which opening a memory also sets, and draws no reason'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MemoryScreen.kt
-  open_while: 'enabled = !memoryState\.isLoading,\s*\n\s*modifier = Modifier\.testableClickable\("btn_memory_refresh"\) \{ onRefresh\(\) \}'
+  open_until: 'mobile\.common_loading'
 ```
 
 ## 3. Contracts (who)

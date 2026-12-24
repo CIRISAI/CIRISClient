@@ -919,6 +919,7 @@ private fun LocalLoginForm(
         // Info text
         Text(
             text = credentialsHint,
+            modifier = Modifier.testable("btn_login_submit__reason", credentialsHint),
             color = LoginColors.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
             textAlign = TextAlign.Center

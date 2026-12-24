@@ -733,7 +733,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                 Switch(
                     checked = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleLiveBackground(it) },
-                    modifier = Modifier.testable("switch_live_background")
+                    modifier = Modifier.testableWithHandler("switch_live_background") { viewModel.toggleLiveBackground(!liveBackgroundEnabled) }
                 )
             }
 
@@ -762,7 +762,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     checked = forceClassicViz,
                     enabled = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleForceClassicViz(it) },
-                    modifier = Modifier.testable("switch_force_classic_viz")
+                    modifier = Modifier.testableWithHandler("switch_force_classic_viz", enabled = liveBackgroundEnabled) { viewModel.toggleForceClassicViz(!forceClassicViz) }
                 )
             }
 
@@ -1155,7 +1155,7 @@ private fun PreferencesSection() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor()
-                        .testable("dropdown_language")
+                        .testableWithHandler("dropdown_language") { languageExpanded = !languageExpanded }
                 )
                 ExposedDropdownMenu(
                     expanded = languageExpanded,

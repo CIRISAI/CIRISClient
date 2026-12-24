@@ -272,7 +272,7 @@ overclaims; and back always goes to Settings.
   open_while: '^\s*CellVizConfigStore\.clear\(secureStorage\)\s*$'
 - id: step-at-bound-no-reason
   card: 'a step that cannot go further is drawn disabled and says why, that the value is at the end of its range (L5)'
-  code: 'StepperButton dims itself at the end of the range (enabled = value > min, value < max) and draws no reason. It does not pass enabled to testableClickable, so the dimmed step stays clickable and is announced as enabled: a press does nothing, and /click answers as if it pressed (TestAutomation.kt, testableClickable). The bundle has no sentence for the reason (section 6, item 7), and the model does not follow the values, so it draws each step enabled'
+  code: 'StepperButton dims itself at the end of the range (enabled = value > min, value < max) and draws no reason. The bundle has no sentence for the reason (section 6, item 7), and the model does not follow the values, so it draws each step enabled'
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
   open_while: 'private fun StepperButton\(\s*tag: String,\s*label: String,\s*enabled: Boolean,\s*onClick: \(\) -> Unit,\s*\)'

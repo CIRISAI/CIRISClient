@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -315,7 +316,7 @@ fun MeshConfigSection(
                 IconButton(
                     onClick = { viewModel.refresh() },
                     enabled = !loading,
-                    modifier = Modifier.testableClickable("btn_mesh_config_refresh") { viewModel.refresh() },
+                    modifier = Modifier.testableClickable("btn_mesh_config_refresh", enabled = !loading) { viewModel.refresh() },
                 ) {
                     Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
                 }
@@ -362,7 +363,7 @@ fun MeshConfigSection(
                             Button(
                                 onClick = { showWriteDialog = true },
                                 enabled = !busy,
-                                modifier = Modifier.testableClickable("btn_mesh_config_write") { showWriteDialog = true },
+                                modifier = Modifier.testableClickable("btn_mesh_config_write", enabled = !busy) { showWriteDialog = true },
                             ) {
                                 Text(localizedString("surfaces.mesh_config.write_title"))
                             }
@@ -897,34 +898,38 @@ private fun MeshConfigWriteDialog(
                     KeyValueLine(localizedString("surfaces.mesh_config.domain"), "${spec.min} … ${spec.max}")
                     ConsumptionDetail(spec.consumption)
                 }
+                rememberTextInputDriver("input_mesh_config_value", value) { value = it }
                 OutlinedTextField(
                     value = value,
                     onValueChange = { value = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_value")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_value"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_value", value),
                 )
+                rememberTextInputDriver("input_mesh_config_root", rootRef) { rootRef = it }
                 OutlinedTextField(
                     value = rootRef,
                     onValueChange = { rootRef = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_root")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_root"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_root", rootRef),
                 )
+                rememberTextInputDriver("input_mesh_config_delegation", delegationId) { delegationId = it }
                 OutlinedTextField(
                     value = delegationId,
                     onValueChange = { delegationId = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_delegation")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_delegation"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_delegation", delegationId),
                 )
+                rememberTextInputDriver("input_mesh_config_grounds", grounds) { grounds = it }
                 OutlinedTextField(
                     value = grounds,
                     onValueChange = { grounds = it },
                     label = { Text(localizedString("surfaces.mesh_config.write_grounds")) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_grounds"),
+                    modifier = Modifier.fillMaxWidth().testable("input_mesh_config_grounds", grounds),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -941,6 +946,7 @@ private fun MeshConfigWriteDialog(
                     )
                 }
                 if (emergency) {
+                    rememberTextInputDriver("input_mesh_config_ttl", ttlHours) { ttlHours = it }
                     OutlinedTextField(
                         value = ttlHours,
                         onValueChange = { ttlHours = it },
@@ -952,15 +958,16 @@ private fun MeshConfigWriteDialog(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ttl"),
+                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ttl", ttlHours),
                     )
                 } else {
+                    rememberTextInputDriver("input_mesh_config_ratifies", ratifies) { ratifies = it }
                     OutlinedTextField(
                         value = ratifies,
                         onValueChange = { ratifies = it },
                         label = { Text(localizedString("surfaces.mesh_config.write_ratifies")) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ratifies"),
+                        modifier = Modifier.fillMaxWidth().testable("input_mesh_config_ratifies", ratifies),
                     )
                 }
             }
@@ -968,26 +975,29 @@ private fun MeshConfigWriteDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!emergency) {
+                    val dryRun = {
+                        onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, true)
+                    }
                     TextButton(
-                        onClick = {
-                            onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, true)
-                        },
+                        onClick = dryRun,
                         enabled = baseReady && !busy,
-                        modifier = Modifier.testableClickable("btn_mesh_config_dry_run") {},
+                        modifier = Modifier.testableClickable("btn_mesh_config_dry_run", enabled = baseReady && !busy) { dryRun() },
                     ) {
                         Text(localizedString("surfaces.mesh_config.write_dry_run"))
                     }
                 }
+                val submit = {
+                    if (emergency) {
+                        onRelief(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), parsedTtl ?: 0L)
+                    } else {
+                        onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, false)
+                    }
+                }
+                val canSubmit = baseReady && !busy && (!emergency || parsedTtl != null)
                 TextButton(
-                    onClick = {
-                        if (emergency) {
-                            onRelief(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), parsedTtl ?: 0L)
-                        } else {
-                            onDurable(key, parsedValue ?: 0L, rootRef.trim(), delegationId.trim(), grounds.trim(), ratifies.trim().ifBlank { null }, false)
-                        }
-                    },
-                    enabled = baseReady && !busy && (!emergency || parsedTtl != null),
-                    modifier = Modifier.testableClickable("btn_mesh_config_submit") {},
+                    onClick = submit,
+                    enabled = canSubmit,
+                    modifier = Modifier.testableClickable("btn_mesh_config_submit", enabled = canSubmit) { submit() },
                 ) {
                     Text(
                         if (emergency) {
