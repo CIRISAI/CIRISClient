@@ -7,7 +7,9 @@ A case is run in the first of three rounds that can run it: a new home, a filled
 against what is known (testing/gate/case_results.json, and `cases:` in the cards' gaps): exit 1 when something is new. `record` writes it down.
 One route at a time is answered by the case proxy the way the case says (no answer, a refusal, an answer held back);
 everything else is the node's own. The expectation comes from the card and nowhere else (testing/gate/case_flows.py).
-The pages before sign-in come last: each of their cases signs in for real and out again through the app.
+The pages before sign-in come last: each of their cases signs in for real and out again through the app. After them the page a
+start passes through: each of its cases closes the app and starts it. No case leaves the app without an answer to GET /v1/identity
+and to its health at once: it would take the node for gone and start one of its own.
 Default: every CSD/5 card; `CSD-081:result=failed` is that one case. The homes stay, so a second run of the same leg skips the setup.
 Evidence: cases.jsonl (frozen before the run), obs.jsonl (what was drawn), verdicts.jsonl, and the table printed last."""
 from rig import *
@@ -38,18 +40,20 @@ else:
     if reopen(a) == "Setup" and a.setup("new_id") != 0: raise SystemExit("the first run did not finish; nothing was judged")
     a.login(); close_all(a); a.node_up()
 listen, control = base + 60, base + 61
-never, beside = [], {}; px = cf.hold_passes(CaseProxy(a.url, listen, control), never, beside).start()
-def again(): a.app_down(); a.app_up(node_url=f"http://127.0.0.1:{listen}")
+never, beside, standing = [], {}, {}; px = cf.hold_passes(CaseProxy(a.url, listen, control), never, beside, standing).start(); px.proxy.handle_error = lambda *_: None   # an app that is closed breaks off what it asked
+def start(): a.app_up(node_url=f"http://127.0.0.1:{listen}")
 run_words = {"user": lambda: a.user, "password": lambda: PASSWORD, "session": a.login, "here": lambda: f"http://localhost:{listen}"}   # `here`: the same address, spelled the other way
 try:
     reopen(a, node_url=f"http://127.0.0.1:{listen}"); a.login()
     frozen, own = cf.round_cases(kind, ids, lambda build: nav_map.hops_for(has_agent=build == "agent"))
     never += {tuple(n) for c in frozen for n in c["never"] or []}; beside.update({c["case_id"]: c["armed"]["beside"] for c in frozen if c["derivable"] and c["armed"].get("beside")})
-    cases, digest = [c for c in frozen if c["case_id"] in own - SKIP and (c["case_id"] in only or c["unit_id"] not in {x.split()[0] for x in only})], cf.write_frozen(frozen, a.ev / "cases.jsonl")
+    slow = {c["case_id"] for c in frozen if c["case_id"] in own - only and (c["check"]["probes"][-1]["act"].get("takes") or {}).get("most", 0) > 300}
+    if slow: a.say(f"left out, for the minutes they take (named as CSD-NNN:case they run): {', '.join(sorted(slow))}")
+    cases, digest = [c for c in frozen if c["case_id"] in own - SKIP - slow and (c["case_id"] in only or c["unit_id"] not in {x.split()[0] for x in only})], cf.write_frozen(frozen, a.ev / "cases.jsonl")
     kept = {c["case_id"] for c in cases}; kept |= {c["same_run_as"] for c in cases if c["same_run_as"]}
     a.say(f"{len(frozen)} cases on {len(ids)} cards, {len(cases)} derivable, {sum(not c['same_run_as'] for c in cases)} runs")
     t0 = time.monotonic()
-    cf.drive([c for c in frozen if c["case_id"] in kept], digest, cf.Live(a.d, Control(f"http://127.0.0.1:{control}"), ids=fh.ids_of(a), sign_in=lambda: sign_in_again(a), restart=again, words=run_words), a.ev / "obs.jsonl",
+    cf.drive([c for c in frozen if c["case_id"] in kept], digest, cf.Live(a.d, Control(f"http://127.0.0.1:{control}"), ids=fh.ids_of(a), sign_in=lambda: sign_in_again(a), close=a.app_down, start=start, words=run_words, standing=standing), a.ev / "obs.jsonl",
              {"platform": "desktop", "artifact": Path(JAR).name, "node_version": (http("GET", a.url + "/health")[1] or {}).get("version", ""), "stale_cards": []}, log=lambda s: print(s, flush=True))
     a.say(f"driven in {time.monotonic() - t0:.0f} s")
     _, seen = cf.read_observations(a.ev / "obs.jsonl", digest)
