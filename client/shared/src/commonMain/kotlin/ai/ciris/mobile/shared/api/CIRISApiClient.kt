@@ -250,8 +250,9 @@ class CIRISApiClient internal constructor(
     /** The list reads that are open, shared by whoever asks for the same list meanwhile (CIRISClient#647). */
     internal val openReads = OpenReads()
 
-    /** [SessionRetry] for this client: its gate, and the node its sessions come from. [OpenReadsWrites] goes with it. */
+    /** [SessionRetry] for this client: its gate, and the node its sessions come from. [OpenReadsWrites] and [sendBodiesOnce] go with it. */
     private fun HttpClientConfig<*>.installSessionRetry() {
+        sendBodiesOnce()
         install(OpenReadsWrites) { reads = openReads }
         install(SessionRetry) {
             gate = sessionGate
@@ -279,6 +280,12 @@ class CIRISApiClient internal constructor(
             installSessionRetry(); install(AppVisibilityGate); install(AgentRateLimit); block()
         }
         return engine?.let { io.ktor.client.HttpClient(it, withLimit) } ?: io.ktor.client.HttpClient(withLimit)
+    }
+
+    /** For a request the AI assistant passes on to a provider. With no limit named, the engine's own ends it: 10 s on Android, 15 s on a computer. */
+    private fun HttpClientConfig<*>.outlastTheProvider() = install(HttpTimeout) {
+        requestTimeoutMillis = PROVIDER_CHECK_TIMEOUT_MS
+        socketTimeoutMillis = PROVIDER_CHECK_TIMEOUT_MS
     }
 
     /**
@@ -10137,6 +10144,7 @@ class CIRISApiClient internal constructor(
                         isLenient = true
                     })
                 }
+                outlastTheProvider()
             }
             val response = try {
                 client.post("${this.baseUrl}/v1/setup/validate-llm") {
@@ -10222,6 +10230,7 @@ class CIRISApiClient internal constructor(
                         isLenient = true
                     })
                 }
+                outlastTheProvider()
             }
 
             val requestBody = mapOf(

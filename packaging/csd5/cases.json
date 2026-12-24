@@ -2334,7 +2334,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_skills_held_refresh"
+   ]
   },
   {
    "id": "CSD-015 scan=ok",
@@ -3545,6 +3547,7 @@
    "confirm_before": false,
    "view_tags": [
     "txt_llm_settings_hosted_card_state",
+    "txt_llm_settings_mode_line",
     "txt_llm_settings_switch_state"
    ]
   },
@@ -3603,7 +3606,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_llm_settings_proxy_line"
+   ]
   },
   {
    "id": "CSD-021 providers=failed",

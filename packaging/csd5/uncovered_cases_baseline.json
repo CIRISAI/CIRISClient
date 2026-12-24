@@ -78,7 +78,6 @@
   "CSD-021 hosted_off_card=refused",
   "CSD-021 hosted_on=failed",
   "CSD-021 hosted_on=refused",
-  "CSD-021 hosted_on_card=done",
   "CSD-021 hosted_on_card=failed",
   "CSD-021 hosted_on_card=refused",
   "CSD-021 reload_adapter=done",
