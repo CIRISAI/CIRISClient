@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -84,10 +83,7 @@ class MyDevicesPageTest {
         /** When set, [nodes] becomes this once the devices have been read [listedFromRead] times. */
         var later: List<OwnedNodeDto>? = null
         var listedFromRead = 0
-        /** When set, each read after the next one waits for it, however slow this computer is. */
-        var hold: CompletableDeferred<Unit>? = null
         override suspend fun ownedNodes(): OwnedNodesDto {
-            if (ownedReads >= listedFromRead - 1) hold?.await()
             ownedReads += 1
             ownedError?.let { throw it }
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
@@ -195,16 +191,6 @@ class MyDevicesPageTest {
             Thread.sleep(20)
         }
         settle(scene)
-    }
-
-    /** Draw until [there] holds: what a test waits for comes when it comes, however busy the computer is. */
-    private fun until(scene: ImageComposeScene, what: String, there: () -> Boolean) {
-        val end = System.currentTimeMillis() + 20_000
-        while (!there()) {
-            assertTrue(System.currentTimeMillis() < end, "it never came: $what; ${registered.keys}")
-            scene.render().close()
-            Thread.sleep(20)
-        }
     }
 
     private val approveCard = AddDeviceTags.APPROVE_CARD
@@ -417,13 +403,11 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             devices.later = listOf(here, phone)
             devices.listedFromRead = before + 2
-            devices.hold = CompletableDeferred()
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
             settle(scene)
             assertEquals(before + 1, devices.ownedReads, "read at once")
             assertFalse("identity_node_row_node-phone" in registered, "the node does not list it yet")
-            devices.hold!!.complete(Unit)
             pass(scene, readAfterMs[1] + 400)
             assertEquals(before + 2, devices.ownedReads, "and again a few seconds later")
             assertTrue("identity_node_row_node-phone" in registered, "the new device is in the list: ${registered.keys}")
@@ -441,9 +425,8 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
-            until(scene, "the last read") { devices.ownedReads == before + readAfterMs.size }
-            pass(scene, readAfterMs.max() + 600)
-            assertEquals(before + readAfterMs.size, devices.ownedReads, "and none after it")
+            pass(scene, readAfterMs.sum() + 1_500)
+            assertEquals(before + readAfterMs.size, devices.ownedReads)
             assertEquals(listOf(0L, 3_000L, 8_000L), SEAT_READ_AFTER_MS, "what a person's app waits")
             assertTrue("identity_node_row_node-here" in registered, "the list is what the node said: ${registered.keys}")
         }

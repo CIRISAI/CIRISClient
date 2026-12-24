@@ -48,15 +48,6 @@ class LoginWiringTest {
     }
 
     @Test
-    fun anEraseIsOutUntilTheAppHasStartedAgainOrTheScreenSaysWhatWentWrong() {
-        val erase = handler("onResetSetup")
-        assertTrue("loginSignIn.erase {" in erase && "coroutineScope.launch" !in erase, "an erase runs that the screen does not know of")
-        // The session is ended in a job of its own: without waiting for it the buttons are back while the app is about to start again.
-        val ends = Regex("""settingsViewModel\.logout \{""").findAll(erase).count()
-        assertEquals(2 to 2, ends to Regex("""\}\.join\(\)""").findAll(erase).count(), "erased, and not erased")
-    }
-
-    @Test
     fun whatALastVisitLeftIsNotDrawnOnTheNext() {
         // "Setup is complete" stood over every later sign-in, whatever it was for (CIRISClient#701).
         val away = between(arm, "\n                DisposableEffect(Unit) {", "\n                }")

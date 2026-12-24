@@ -7,7 +7,7 @@
  "card": "CSD-081",
  "surface": "login",
  "registry_draft": 7,
- "distinct_states": 23952,
+ "distinct_states": 22768,
  "context": [],
  "locals": {
   "after_setup": {
@@ -89,7 +89,7 @@
  },
  "previews": {},
  "defs": {
-  "busy": "login = pending or provider = pending or reset = pending",
+  "busy": "login = pending or provider = pending",
   "chooser": "not form and not busy",
   "fresh": "providers = idle and hint = idle and signin = idle and federation = idle"
  },
@@ -219,8 +219,7 @@
      ]
     }
    ],
-   "via": "local",
-   "in_flight": true
+   "via": "local"
   }
  },
  "drawn": [
@@ -280,18 +279,6 @@
    "present": "provider = pending",
    "tags": {
     "root": "txt_login_waiting"
-   }
-  },
-  {
-   "id": "erasing",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "reset"
-   },
-   "per": null,
-   "present": "reset = pending",
-   "tags": {
-    "root": "txt_login_erasing"
    }
   },
   {

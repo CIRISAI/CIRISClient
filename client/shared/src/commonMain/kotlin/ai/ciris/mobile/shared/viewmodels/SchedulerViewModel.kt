@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.api.SchedulerStatsData
 import ai.ciris.mobile.shared.ceg.messageTime
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import androidx.lifecycle.ViewModel
@@ -37,10 +38,8 @@ data class SchedulerScreenState(
     // Create task dialog state
     val showCreateDialog: Boolean = false,
     val isCreatingTask: Boolean = false,
-    /** What the last create came to when the AI assistant did not confirm it: said in the open form, which it was sent from. */
+    /** What the last create came to when the AI assistant did not confirm it; null when there is nothing to say. */
     val createResult: NotDone? = null,
-    /** The same of a create whose form is gone: said on the page above the list, and never in a form opened since. */
-    val createResultOnPage: NotDone? = null,
     /** The tasks whose cancel is still out. */
     val cancelling: Set<String> = emptySet(),
     /** What the last cancel came to when the AI assistant did not confirm it; null when there is nothing to say. */
@@ -154,8 +153,8 @@ class SchedulerViewModel(
     private var countsJob: Job? = null
     private var listJob: Job? = null
 
-    /** Counts the forms, so that what a create came to is said in the form it was sent from, and closes no other. */
-    private var form = 0
+    /** Counts the visits, so that a create sent on an earlier one does not close a form of this one. */
+    private var visit = 0
 
     init {
         logInfo("init", "SchedulerViewModel initialized")
@@ -172,6 +171,7 @@ class SchedulerViewModel(
             return
         }
         dataLoadStarted = true
+        visit++
         logInfo(method, "Starting scheduler data loading")
         putBack(keepOutcomes = true)
         readAll()
@@ -194,7 +194,7 @@ class SchedulerViewModel(
             SchedulerScreenState(
                 isCreatingTask = it.isCreatingTask,
                 cancelling = it.cancelling,
-                createResultOnPage = it.createResultOnPage.takeIf { keepOutcomes },
+                createResult = it.createResult.takeIf { keepOutcomes },
                 cancelResult = it.cancelResult.takeIf { keepOutcomes },
             )
         }
@@ -205,7 +205,7 @@ class SchedulerViewModel(
      */
     fun refresh() {
         logInfo("refresh", "Refreshing scheduler data")
-        _state.update { it.copy(createResult = null, createResultOnPage = null, cancelResult = null) }
+        _state.update { it.copy(createResult = null, cancelResult = null) }
         readAll()
     }
 
@@ -234,10 +234,9 @@ class SchedulerViewModel(
     }
 
     /**
-     * Show the create task dialog. What a create from another form came to stays on the page.
+     * Show the create task dialog.
      */
     fun showCreateTaskDialog() {
-        form++
         _state.update { it.copy(showCreateDialog = true, createResult = null) }
     }
 
@@ -274,8 +273,8 @@ class SchedulerViewModel(
             return
         }
         logInfo(method, "Creating task (recurring=${scheduleCron != null})")
-        _state.update { it.copy(isCreatingTask = true, createResult = null, createResultOnPage = null) }
-        val sentFrom = form
+        _state.update { it.copy(isCreatingTask = true, createResult = null) }
+        val sentOn = visit
 
         viewModelScope.launch {
             val notDone = outcomeOf {
@@ -290,12 +289,10 @@ class SchedulerViewModel(
             }
             if (notDone != null) logWarn(method, "Not confirmed: $notDone")
             _state.update {
-                val itsForm = it.showCreateDialog && form == sentFrom
                 it.copy(
                     isCreatingTask = false,
-                    createResult = notDone.takeIf { itsForm },
-                    createResultOnPage = notDone.takeUnless { itsForm },
-                    showCreateDialog = it.showCreateDialog && (notDone != null || !itsForm)
+                    createResult = notDone,
+                    showCreateDialog = it.showCreateDialog && (notDone != null || visit != sentOn)
                 )
             }
             // With nobody here the next visit asks for itself.
@@ -326,7 +323,7 @@ class SchedulerViewModel(
                     ScheduledTaskNotifications.cancelNotification(taskId)
                     ScheduledTaskNotifications.cancelBackgroundWork(taskId)
                 } catch (e: Exception) {
-                    logWarn(method, "This device's reminder was not taken back: ${e.message}")
+                    logWarn(method, "This device's reminder was not taken back: ${errorForLog(e)}")
                 }
             } else {
                 logWarn(method, "Not confirmed: $notDone")

@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.models.federation
 
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.viewmodels.ImportStage
 import ai.ciris.mobile.shared.viewmodels.TrustRootViewModel
 import kotlinx.serialization.json.Json
@@ -41,48 +40,6 @@ class TrustRootTest {
         // CIRISServer#681: `accepted` is false for every root on the wire.
         val root = trustRootView(listing(entrenchedListing).roots.single())
         assertEquals(true, root.acceptedByThisNode)
-    }
-
-    /** What a device answers since 0.7 (0.7.8 `src/trust_root_api.rs:63-101`). */
-    private fun todaysListing(accepts: String, held: Int = 1, valid: Int = 1, entrenched: Boolean = true) = listing(
-        """{"owner":"urn:owner","roots":[{"root":"humanity-accord","bundle":"9f3a","owner_accepts":$accepts}],"entrenched":$entrenched,
-            "banner":null,"held":$held,"valid":$valid,"has_head":true,"forks":0,"other_roots":[],"statements":8}""",
-    )
-
-    @Test
-    fun todaysListingNamesItsRootAndWhetherTheOwnerAcceptsIt() {
-        val ed2 = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2
-        for ((wire, accepted) in mapOf("true" to true, "false" to false, "null" to null)) {
-            val root = trustRootView(todaysListing(wire).roots.single(), ed2)
-            assertEquals("humanity-accord", root.rootKeyId)
-            assertEquals(accepted, root.acceptedByThisNode, wire)
-            // Only a root the device holds and says it doesn't trust: an answer it couldn't give is no such word.
-            assertEquals(accepted == false, root.canTrustAgain, wire)
-            assertEquals(false, root.evaluated, "it sent no verdict")
-            assertNull(root.valid)
-        }
-        val before = trustRootView(listing(entrenchedListing).roots.single())
-        assertTrue(before.evaluated && !before.canTrustAgain, "a 0.5 node has no way back to offer")
-    }
-
-    @Test
-    fun aListingWithoutAPostureCountsItsBundles() {
-        assertEquals(GenesisState.ENTRENCHED, todaysListing("true").trustPosture().state)
-        val altered = todaysListing("true", held = 2, valid = 1, entrenched = false).trustPosture()
-        assertEquals(GenesisState.DIVERGENT, altered.state, "a bundle it holds no longer reads as valid")
-        assertNull(altered.leg, "it named none")
-        assertEquals(GenesisState.PRE_GENESIS, todaysListing("null", held = 0, valid = 0, entrenched = false).trustPosture().state)
-        assertEquals(GenesisState.UNKNOWN, listing("""{"entrenched":false,"roots":[]}""").trustPosture().state, "neither a posture nor a count")
-    }
-
-    @Test
-    fun theLineageNamesItsGenesisItsRootAndItsHead() {
-        val dto = json.decodeFromString(TrustRootLineageDto.serializer(),
-            """{"genesis":"aa11","head":"bb22","heads":[{"object_id":"aa11","version":1,"family_key_id":"humanity-accord"}],"served_by":"n"}""")
-        assertEquals(ServedBundleView("aa11", "humanity-accord", carriesCommunity = false, head = LineageHeadView("bb22")), servedBundleView(dto))
-        // Two later seeds against each other: the chain has no head, and that is said, not left out.
-        assertEquals(LineageHeadView(null), servedBundleView(dto.copy(head = null))?.head)
-        assertEquals(ServedBundleRead.Absent, servedBundleRead(TrustRootLineageDto()), "nothing to compare, no card")
     }
 
     @Test
@@ -170,11 +127,6 @@ class TrustRootTest {
         // …and the id #652 asks for reads as the same fact.
         val typed = NodeRefusal.fromBody(403, """{"error":"x","reason_id":"trust_root.loopback_required"}""")
         assertIs<TrustRootFailure.LoopbackOnly>(trustRootFailure(typed))
-        // Since 0.7 it is named by the guard itself (`src/auth/loopback.rs`), and is the same fact.
-        val named = NodeRefusal.fromBody(403, """{"error":"This can only be done on the device itself, not over the network.","reason_id":"auth.loopback_only"}""")
-        assertIs<TrustRootFailure.LoopbackOnly>(trustRootFailure(named))
-        assertIs<TrustRootFailure.Refused>(trustRootFailure(NodeRefusal.fromBody(403, """{"reason_id":"auth.owner_required"}""")), "another no")
-        assertIs<TrustRootFailure.Failed>(trustRootFailure(NodeRefusal.fromBody(502, "<html>")), "no id is no clear answer")
         assertIs<TrustRootFailure.NotOnThisNode>(trustRootFailure(NodeRefusal.fromBody(404, "")))
         val refused = trustRootFailure(
             NodeRefusal.fromBody(400, """{"error":"not a genesis bundle: missing field","reason_id":"trust_root.bad_bundle"}"""),
@@ -282,31 +234,17 @@ class TrustRootTest {
 
     @Test
     fun theSeedNamesItsCharterRoot() {
-        val stage = TrustRootViewModel.prepareImport(seed, NodeEdition.EDITION_1)
+        val stage = TrustRootViewModel.prepareImport(seed)
         assertIs<ImportStage.Confirming>(stage)
         assertEquals("humanity-accord", stage.charterRoot)
         assertEquals("humanity-accord", stage.familyKeyId)
-        assertNull(stage.statements, "the 0.5 form")
-    }
-
-    @Test
-    fun aSeedOfTodayIsItsStatementsAndTheEarlierFormGoesToAnEarlierNodeOnly() {
-        val today = """{"statements":["${GenesisVoice.hex(GenesisVoice.of("humanity-accord"))}"]}"""
-        for (edition in NodeEdition.entries) {
-            val stage = assertIs<ImportStage.Confirming>(TrustRootViewModel.prepareImport(today, edition), edition.name)
-            assertEquals("humanity-accord", stage.charterRoot)
-            assertEquals(1, stage.statements?.lists?.getValue("statements")?.size)
-            // The earlier form: nothing of it is sent to a device that can only refuse it.
-            val earlier = TrustRootViewModel.prepareImport(seed, edition)
-            if (edition == NodeEdition.EDITION_1) assertIs<ImportStage.Confirming>(earlier) else assertEquals(ImportStage.NotASeed, earlier)
-        }
     }
 
     @Test
     fun notJsonIsRefusedBeforeAnythingIsSent() {
-        assertIs<ImportStage.NotJson>(TrustRootViewModel.prepareImport("not a seed", NodeEdition.EDITION_2))
-        assertIs<ImportStage.NotJson>(TrustRootViewModel.prepareImport("[1,2]", NodeEdition.EDITION_2))
-        val noCharter = TrustRootViewModel.prepareImport("""{"family_key_id":"x","attestations":[]}""", NodeEdition.EDITION_1)
+        assertIs<ImportStage.NotJson>(TrustRootViewModel.prepareImport("not a seed"))
+        assertIs<ImportStage.NotJson>(TrustRootViewModel.prepareImport("[1,2]"))
+        val noCharter = TrustRootViewModel.prepareImport("""{"family_key_id":"x","attestations":[]}""")
         assertIs<ImportStage.Confirming>(noCharter)
         assertNull(noCharter.charterRoot)
     }
@@ -317,26 +255,8 @@ class TrustRootTest {
             TrustRootImportResult.serializer(),
             """{"installed":true,"accepted":false,"posture":{"state":"pre_genesis","leg":"canonical","detail":"d"},"entrenched":false,"banner":"b"}""",
         )
-        assertEquals(true, r.installed)
+        assertTrue(r.installed)
         assertEquals(false, r.accepted)
-        assertNull(r.placed)
-        // Since 0.6: one act, and nothing said of the other two.
-        val placed = json.decodeFromString(TrustRootImportResult.serializer(), """{"placed":1,"entrenched":true,"banner":null}""")
-        assertEquals(1, placed.placed)
-        assertNull(placed.installed)
-        assertNull(placed.accepted)
-        assertEquals(false, importNotYetAccepted(placed))
-    }
-
-    @Test
-    fun everyNoOfTodaysRoutesHasItsOwnSentence() {
-        val ids = listOf(
-            "genesis_unreadable", "malformed_body", "import_refused", "withdraw_failed", "no_root",
-            "not_held", "not_in_force", "no_owner", "owner_pen_unavailable", "accept_failed",
-        )
-        val keys = ids.map { trustRootRefusalKey("trust_root.$it") ?: error("no sentence for $it") }
-        assertEquals(ids.size, keys.toSet().size, "two of them say the same")
-        assertNull(trustRootRefusalKey("trust_root.something_new"), "an unknown one is shown with the device's own words")
     }
 
     @Test

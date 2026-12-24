@@ -72,11 +72,8 @@ class ConfigWireTest {
         settled()
     }
 
-    /** What [act] presses gets no answer in between, however quick the device is, and then the one it came to. */
     private suspend fun press(act: () -> Unit) {
-        device.keeps = { true }
         act()
-        device.keeps = { false }
         settled()
     }
 
@@ -103,7 +100,7 @@ class ConfigWireTest {
         assertEquals("refused", wordFor(403 to """{"error":"no owner","reason_id":"config.node_unowned"}"""))
         for (id in listOf("config.read_failed", "config.store_unavailable")) {
             assertEquals("unknown", wordFor((if (id.endsWith("failed")) 500 else 503) to """{"error":"store","reason_id":"$id"}"""), id)
-            assertEquals("config.read_failed", assertIs<ReadFailure.Failed>(now.readFailure).because, "nothing was saved here, so nothing is said of saving")
+            assertEquals(id, assertIs<ReadFailure.Failed>(now.readFailure).because)
         }
         assertEquals("not_on_this_node", wordFor(NOBODY))
         for (broken in listOf(BROKEN, null, 200 to "not json")) {

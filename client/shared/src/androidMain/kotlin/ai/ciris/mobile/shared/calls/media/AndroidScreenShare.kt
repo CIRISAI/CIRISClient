@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -197,7 +198,7 @@ class AndroidScreenSource internal constructor(
                 d.surface = r.surface
             }
             if (moved.isFailure) {
-                Log.w(TAG, "the share could not follow the screen to ${now.width}x${now.height}", moved.exceptionOrNull())
+                Log.w(TAG, "the share could not follow the screen to ${now.width}x${now.height}: ${moved.exceptionOrNull()?.let(::errorForLog)}")
                 r.close()
                 return
             }
@@ -266,7 +267,7 @@ class CallScreenShareService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "screen share service could not go foreground", e)
+            Log.e(TAG, "screen share service could not go foreground: ${errorForLog(e)}")
             pending?.stop()
             stopSelf()
             return START_NOT_STICKY

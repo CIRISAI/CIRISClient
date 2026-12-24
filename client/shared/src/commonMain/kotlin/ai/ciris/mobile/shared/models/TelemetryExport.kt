@@ -189,16 +189,19 @@ data class DeleteApiResponse(
  * The form keeps the credential and the header name in memory when the person changes the type, and it
  * sent both whatever the type: after picking None, a credential typed for Bearer still went to the node,
  * unseen (found in the CSD-030 review). None sends neither; Bearer and Basic send the credential and no
- * header name; Header sends both. A blank is never sent. The header's name goes as the sheet shows it, without the spaces
- * around it: with them it is not a name a request can carry.
+ * header name; Header sends both. A blank is never sent.
+ *
+ * A token goes without the blanks around it: one that was copied with a line break was refused as no header value, and the
+ * answer repeated it whole. A password for Basic may end in a blank, so that one goes as it was typed.
  */
 fun exportAuthFor(type: AuthType, value: String, header: String): Pair<String?, String?> {
     val v = value.takeIf { it.isNotBlank() }
-    val h = header.trim().ifEmpty { null }
+    val h = header.takeIf { it.isNotBlank() }
     return when (type) {
         AuthType.NONE -> null to null
-        AuthType.BEARER, AuthType.BASIC -> v to null
-        AuthType.HEADER -> v to h
+        AuthType.BEARER -> v?.trim() to null
+        AuthType.BASIC -> v to null
+        AuthType.HEADER -> v?.trim() to h
     }
 }
 

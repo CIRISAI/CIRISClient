@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ConfigEdit
 import ai.ciris.mobile.shared.api.configEdit
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ConfigItem
 import ai.ciris.mobile.shared.ui.screens.ConfigScreenData
@@ -127,8 +128,8 @@ class ConfigViewModel(
                     _configData.update { it.copy(reading = false, sections = sections) }
                 }
                 .onFailure { e ->
-                    logError(method, "Failed to load configs: ${e::class.simpleName}: ${e.message}")
-                    _configData.update { it.copy(reading = false, readFailure = ReadFailure.of(e).withoutDetail().ofARead()) }
+                    logError(method, "Failed to load configs: ${errorForLog(e)}")
+                    _configData.update { it.copy(reading = false, readFailure = ReadFailure.of(e).withoutDetail()) }
                 }
         }
     }
@@ -183,7 +184,7 @@ class ConfigViewModel(
         _configData.update { it.copy(writing = true, writeNote = null) }
         viewModelScope.launch {
             val failed = answerTo(send).exceptionOrNull()
-            if (failed != null) logError(method, "$key: ${failed::class.simpleName}: ${failed.message}")
+            if (failed != null) logError(method, "$key: ${errorForLog(failed)}")
             val note = failed?.let { if (saidNo(it)) ConfigWriteNote.Refused(it) else ConfigWriteNote.NotKnown }
             _configData.update { it.copy(writing = false, writeNote = if (asked == visit) note else it.writeNote) }
             // A no changed nothing. After anything else this device says what is set now.
@@ -260,10 +261,6 @@ class ConfigViewModel(
             }
     }
 }
-
-/** The device names a store it can't open by one id, for a read and for a change, and that id's sentence is about saving. */
-private fun ReadFailure.ofARead(): ReadFailure =
-    if (this is ReadFailure.Failed && because == "config.store_unavailable") copy(because = "config.read_failed") else this
 
 /**
  * Internal data class for config items from API

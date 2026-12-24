@@ -78,7 +78,7 @@ class CrashReportTest {
         val t = IllegalStateException("outer", IllegalArgumentException("root cause"))
         val report = CrashReport.format(t)
         assertFalse(report.contains(CrashReport.STACK_OMITTED_CYCLE), report)
-        assertTrue(report.contains(t.stackTraceToString()), report)
+        assertTrue(framesForLog(t).isNotEmpty() && report.contains(framesForLog(t)), report)
     }
 
     @Test

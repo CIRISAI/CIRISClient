@@ -56,9 +56,6 @@ class BillingManager(
     // Purchase result callback
     var onPurchaseResult: ((PurchaseResultType) -> Unit)? = null
 
-    /** Play turned the last launch away, so no sheet opened and nothing was paid. It tells the listener the same once more. */
-    private var launchFailed = false
-
     /** The purchases whose redeem is out: Play names one twice when its sheet closes (its answer, and the app's resume). */
     private val redeeming = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -164,13 +161,11 @@ class BillingManager(
             .setProductDetailsParamsList(listOf(productDetailsParams))
             .build()
 
-        launchFailed = false
         val result = billingClient?.launchBillingFlow(activity, billingFlowParams)
         Log.d(TAG, "Launch billing flow result: ${result?.responseCode}")
 
         if (result?.responseCode != BillingClient.BillingResponseCode.OK) {
             Log.e(TAG, "Failed to launch billing flow: ${result?.debugMessage}")
-            launchFailed = true
             onPurchaseResult?.invoke(PurchaseResultType.NotTaken)
         }
     }
@@ -193,13 +188,13 @@ class BillingManager(
                 Log.i(TAG, "User cancelled purchase")
                 onPurchaseResult?.invoke(PurchaseResultType.Cancelled)
             }
-            // Play did not get as far as an answer. Where its sheet was open, nothing here knows whether it took a payment.
+            // Play did not get as far as an answer, so nothing here knows whether it took a payment.
             BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
             BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
             BillingClient.BillingResponseCode.NETWORK_ERROR,
             BillingClient.BillingResponseCode.ERROR -> {
                 Log.e(TAG, "Play gave no answer: ${billingResult.debugMessage}")
-                onPurchaseResult?.invoke(if (launchFailed) PurchaseResultType.NotTaken else PurchaseResultType.StoreSilent)
+                onPurchaseResult?.invoke(PurchaseResultType.StoreSilent)
             }
             // Play's own no: the item can't be sold, or billing isn't available here.
             else -> {

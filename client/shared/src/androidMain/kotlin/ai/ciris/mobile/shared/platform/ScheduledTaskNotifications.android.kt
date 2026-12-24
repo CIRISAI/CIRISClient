@@ -154,7 +154,7 @@ actual object ScheduledTaskNotifications {
                 notificationId = notificationId
             )
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule notification: ${e.message}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule notification: ${errorForLog(e)}")
             ScheduleResult(success = false, error = e.message)
         }
     }
@@ -194,7 +194,7 @@ actual object ScheduledTaskNotifications {
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (e: SecurityException) {
-            PlatformLogger.e("ScheduledTaskNotifications", "SecurityException showing notification: ${e.message}")
+            PlatformLogger.e("ScheduledTaskNotifications", "SecurityException showing notification: ${errorForLog(e)}")
         }
     }
 
@@ -301,7 +301,7 @@ actual object ScheduledTaskNotifications {
                 error = if (eventId == null) "Failed to create calendar event" else null
             )
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to add calendar event: ${e.message}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to add calendar event: ${errorForLog(e)}")
             ScheduleResult(success = false, error = e.message)
         }
     }
@@ -401,7 +401,7 @@ actual object ScheduledTaskNotifications {
             val deleted = context.contentResolver.delete(uri, null, null)
             deleted > 0
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to remove calendar event: ${e.message}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to remove calendar event: ${errorForLog(e)}")
             false
         }
     }
@@ -449,7 +449,7 @@ actual object ScheduledTaskNotifications {
                 workerId = workRequest.id.toString()
             )
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule background work: ${e.message}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule background work: ${errorForLog(e)}")
             ScheduleResult(success = false, error = e.message)
         }
     }
@@ -498,7 +498,7 @@ actual object ScheduledTaskNotifications {
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (e: SecurityException) {
-            PlatformLogger.e("ScheduledTaskNotifications", "SecurityException: ${e.message}")
+            PlatformLogger.e("ScheduledTaskNotifications", "SecurityException: ${errorForLog(e)}")
         }
     }
 
@@ -565,7 +565,7 @@ class TaskExecutionWorker(
             }
             applicationContext.sendBroadcast(intent)
         } catch (e: Exception) {
-            PlatformLogger.e("TaskExecutionWorker", "Failed to broadcast: ${e.message}")
+            PlatformLogger.e("TaskExecutionWorker", "Failed to broadcast: ${errorForLog(e)}")
         }
 
         return Result.success()
