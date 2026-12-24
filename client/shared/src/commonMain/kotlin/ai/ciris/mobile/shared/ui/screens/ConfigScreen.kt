@@ -1,12 +1,12 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,6 +76,7 @@ fun ConfigScreen(
     onUpdateConfig: (String, String) -> Unit,
     onDeleteConfig: (String) -> Unit,
     onRefresh: () -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     /**
      * The mesh-config plane. Optional so a host that has not wired it yet still
@@ -100,8 +102,38 @@ fun ConfigScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_configuration")) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_config_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
                 actions = {
-                    RefreshAction("btn_config_refresh", reading = isLoading, onRefresh = onRefresh)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_config_refresh", enabled = !isLoading) { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,

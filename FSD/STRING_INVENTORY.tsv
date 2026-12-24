@@ -335,8 +335,8 @@ auth.login.invalid_credentials	server	server	-	-	-	-	-
 auth.login.no_password_set	server	server	-	-	-	-	-
 auth.login.store_unavailable	server	server	-	-	28	differs:2	-
 auth.loopback_only	server	client,server	literal	-	-	-	-
-auth.not_signed_in	server	client,server	literal	-	-	-	-
-auth.not_the_owner	server	client,server	literal	-	-	-	-
+auth.not_signed_in	server	server	-	-	-	-	-
+auth.not_the_owner	server	server	-	-	-	-	-
 auth.oauth.exchange_failed	server	server	-	-	-	-	-
 auth.oauth.flow_expired	server	client,server	literal	-	-	-	-
 auth.oauth.flow_unknown	server	client,server	literal	-	-	-	-
@@ -508,7 +508,7 @@ ceremony.mesh_not_running	server	server	-	-	-	-	-
 ceremony.no_plan	server	server	-	-	-	-	-
 ceremony.not_a_holder	server	server	-	-	1	same	-
 ceremony.owner_only	server	server	-	-	-	-	-
-ceremony.refused	server	client,server	literal	-	-	-	-
+ceremony.refused	server	server	-	-	-	-	-
 chat.attachment_not_in_room	unclaimed	-	-	-	-	-	-
 chat.author_signer_unavailable	unclaimed	-	-	-	-	-	-
 chat.community_create_failed	unclaimed	-	-	-	-	-	-
@@ -721,7 +721,7 @@ connect.cannot_sign	server	server	-	-	-	-	-
 connect.contact_removed	server	server	-	-	-	-	-
 connect.device_not_ready	server	server	-	-	-	-	-
 connect.device_on_hold	server	server	-	-	-	-	-
-connect.getting_chats	server	server	-	-	-	-	-
+connect.getting_chats	unclaimed	-	-	-	-	-	-
 connect.id_unreadable	server	server	-	-	-	-	-
 connect.in_answered_before	server	server	-	-	-	-	-
 connect.in_blocked	server	server	-	-	-	-	-
@@ -740,7 +740,7 @@ connect.not_connected	server	server	-	-	-	-	-
 connect.not_found	server	server	-	-	-	-	-
 connect.owner_only	server	server	-	-	-	-	-
 connect.rows_not_kept	server	server	-	-	-	-	-
-connect.someone_unproven	server	client,server	literal	-	-	-	-
+connect.someone_unproven	client	client	literal	-	-	-	-
 connect.still_preparing	server	server	-	-	-	-	-
 connect.still_trying	server	server	-	-	-	-	-
 consent.agent_binding_failed	unclaimed	-	-	-	-	-	-
@@ -1162,7 +1162,7 @@ location.cost.no_regional_reporting	server	server	-	-	-	-	-
 location.permits	server	server	-	-	-	-	-
 location.purpose	server	server	-	-	-	-	-
 location.title	server	server	-	-	-	-	-
-logs_search_placeholder	unclaimed	-	-	-	98	differs:10	dead_root
+logs_search_placeholder	client	client	literal	-	98	differs:10	-
 membership.acceptance_answers_no_proposal_of_ours	server	server	-	-	-	-	-
 membership.acceptance_mismatch	server	server	-	-	-	-	-
 membership.acceptance_not_by_joiner	server	server	-	-	-	-	-
@@ -1843,7 +1843,7 @@ mobile.auth_oauth_hold_expired	client	client	dynamic	-	-	-	-
 mobile.auth_oauth_hold_unknown	client	client	dynamic	-	-	-	-
 mobile.auth_oauth_hold_wrong_provider	client	client	dynamic	-	-	-	-
 mobile.auth_oauth_intent_invalid	client	client	literal	-	29	same	-
-mobile.back	client	client	dynamic	-	45	differs:7	-
+mobile.back	client	client	literal	-	45	differs:7	-
 mobile.backend_choose_node	client	client	literal	-	-	-	-
 mobile.backend_down	client	client	literal	-	-	-	-
 mobile.backend_gave_up	client	client	literal	-	-	-	-
@@ -2129,7 +2129,7 @@ mobile.chats_agent_read_failed	client	client	literal	-	-	-	-
 mobile.chats_empty	client	client	literal	-	-	-	-
 mobile.chats_filter_empty	client	client	literal	-	-	-	-
 mobile.chats_getting	client	client	literal	-	-	-	-
-mobile.chats_getting_silent	client	client	literal	-	-	-	-
+mobile.chats_getting_silent	client	client	dynamic	-	-	-	-
 mobile.chats_new_chat	client	client	literal	-	-	-	-
 mobile.chats_none_with_them	client	client	literal	-	-	-	-
 mobile.chats_not_known_with_them	client	client	literal	-	-	-	-
@@ -5045,7 +5045,6 @@ mobile.state_loading	client	client	literal	-	-	-	-
 mobile.state_not_on_this_node	client	client	literal	-	-	-	-
 mobile.state_read_failed	client	client	literal	-	-	-	-
 mobile.state_read_failed_body	client	client	literal	-	-	-	-
-mobile.state_too_many_requests	client	client	literal	-	-	-	-
 mobile.state_unreviewed	client	client	literal	-	-	-	-
 mobile.state_unreviewed_since	client	client	dynamic	-	-	-	-
 mobile.status_agent_ready_timeout	client	client	literal	-	-	-	-

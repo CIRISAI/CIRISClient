@@ -32,17 +32,6 @@ class DriveV62Test {
         assertTrue(withdrawn.byteState != ByteState.HERE)
     }
 
-    /** Server 0.7.8: a text that did not come with its row is asked for again. That is "on another device", not "can't be opened". */
-    @Test
-    fun a_text_still_on_its_way_is_on_another_device() {
-        val file = V62FileRow(attestationId = "x", unopenedReason = "not_fetched").toEntry("community")
-        assertEquals(ByteState.NOT_FETCHED, file.byteState)
-        assertTrue(file.nameUnread)
-        val note = V62NoteRow(attestationId = "n", author = "urn:p", unopenedReason = "not_fetched").toNote()
-        assertEquals(ByteState.NOT_FETCHED, note.byteState)
-        assertEquals(ByteState.UNOPENED, V62NoteRow(attestationId = "n", unopenedReason = "open_failed").toNote().byteState)
-    }
-
     /** Sign-off 2026-12-05 (F5): a row the node couldn't open was drawn "Untitled". Its name is unread, not absent. */
     @Test
     fun an_unopened_row_has_an_unread_name_not_a_missing_one() {

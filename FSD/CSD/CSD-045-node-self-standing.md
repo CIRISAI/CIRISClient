@@ -378,6 +378,12 @@ node serves **none** of this card's routes.
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(result is SelfActOutcome\.Recorded\) reloadStandings\(\)'
+- id: refresh-undrawn-reason
+  card: 'a disabled Re-read draws the reason mobile.state_loading'
+  code: 'btn_self_refresh is disabled while loading and nothing on screen says why'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
+  open_until: 'mobile\.state_loading'
 ```
 
 ## 3. Contracts (who)

@@ -31,7 +31,6 @@ import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.QrScanAction
 import ai.ciris.mobile.shared.ui.primitives.Receipt
 import ai.ciris.mobile.shared.ui.primitives.ReceiptSheet
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.RowFlag
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
@@ -344,7 +343,11 @@ private fun ContactsScreenBody(
                             onClick = { addExpanded = !addExpanded },
                         )
                     }
-                    RefreshAction(PeopleTags.REFRESH, reading = loading, onRefresh = { viewModel.refresh() }) {
+                    IconButton(
+                        onClick = { viewModel.refresh() },
+                        enabled = !loading,
+                        modifier = Modifier.testableWithHandler(PeopleTags.REFRESH, enabled = !loading) { if (!loading) viewModel.refresh() },
+                    ) {
                         Glyph(GlyphName.REFRESH, tint = if (loading) t.mute else t.dim, contentDescription = localizedString("common_refresh"))
                     }
                 },
@@ -864,7 +867,7 @@ internal fun AddContactCard(
         Spacer(Modifier.height(4.dp))
         Text(
             if (emptyState) localizedString("mobile.contacts_empty_body")
-            // From server 0.6 on a line of its own. It names the contact code only, though a CIRIS ID works since 0.6.6 (#718).
+            // 0.6 refuses a bare federation ID (contacts.unknown_fed_id): name only what works.
             else localizedString(if (edition2) "mobile.contacts_add_hint_person" else "mobile.contacts_add_hint"),
             style = type.body, color = t.dim,
         )

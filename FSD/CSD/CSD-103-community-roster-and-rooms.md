@@ -652,12 +652,6 @@ observed on a running node.** The exact shapes are §3.2.
   blocked_on: '0.6: next wheel (CIRISServer): names come from the member entry''s `person`; a 0.6 contact stores no alias and will not in 0.6.0 unless Eric asks, so any alias is a client-local label keyed by key_id'
   decides: 'CIRISServer'
   asked: 2026-12-05
-- id: seating-is-not-asked-again
-  card: 'a room that has not seated the person yet answers 409 `community.seating` with `Retry-After: 2` (from server 0.6.7), and the same read is asked again after that time'
-  code: 'the read ends in the refused state and stays there until the person asks again'
-  issue: 'CIRISClient#719'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CommunitiesViewModel.kt
-  open_until: 'community\.seating|retryAfter'
 ```
 
 ## 3. Contracts (who)

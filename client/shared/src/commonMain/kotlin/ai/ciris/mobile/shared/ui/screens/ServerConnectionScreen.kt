@@ -519,11 +519,12 @@ private fun RemoteConnectionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // URL input field
+            // URL input field — drivable: /input types through onUrlChange.
+            rememberTextInputDriver("input_server_url", urlInput, onValueChange = onUrlChange)
             // The field's input sink: /input on input_server_url had nothing
             // listening, so no gate could type into the screen whose only job
             // is taking a URL (CSD-084 §5, CIRISClient#30's defect class).
-            rememberTextInputDriver("input_server_url", urlInput, enabled = !isLoading, onValueChange = onUrlChange)
+            rememberTextInputDriver("input_server_url", urlInput, !isLoading, onUrlChange)
             OutlinedTextField(
                 value = urlInput,
                 onValueChange = onUrlChange,
@@ -538,8 +539,7 @@ private fun RemoteConnectionCard(
                     imeAction = ImeAction.Go
                 ),
                 keyboardActions = KeyboardActions(
-                    // Enter does what Connect does, and nothing while Connect is greyed.
-                    onGo = { if (!isLoading && urlInput.isNotBlank()) onConnect() }
+                    onGo = { if (urlInput.isNotBlank()) onConnect() }
                 ),
                 leadingIcon = {
                     Icon(CIRISIcons.play, contentDescription = null)
@@ -641,7 +641,7 @@ private fun RecentConnectionItem(
                 ) {
                     Text(
                         text = localizedString("mobile.server_current"),
-                        modifier = Modifier.testableResting("chip_server_current.$tagSuffix", localizedString("mobile.server_current"))
+                        modifier = Modifier.testable("chip_server_current.$tagSuffix", localizedString("mobile.server_current"))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         fontSize = 11.sp,
                         color = Color(0xFF10B981)

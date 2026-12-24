@@ -32,7 +32,7 @@
   "CSD-035": 15,
   "CSD-036": 20,
   "CSD-037": 9,
-  "CSD-039": 36,
+  "CSD-039": 33,
   "CSD-040": 12,
   "CSD-041": 65,
   "CSD-042": 0,
@@ -51,7 +51,7 @@
   "CSD-056": 24,
   "CSD-065": 31,
   "CSD-066": 12,
-  "CSD-067": 31,
+  "CSD-067": 26,
   "CSD-068": 5,
   "CSD-069": 15,
   "CSD-070": 13,
@@ -580,7 +580,7 @@
    "member": "add",
    "kind": "write",
    "outcome": "done:user",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -589,7 +589,7 @@
    "member": "add",
    "kind": "write",
    "outcome": "done:node",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -598,7 +598,7 @@
    "member": "add",
    "kind": "write",
    "outcome": "refused",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -607,7 +607,7 @@
    "member": "add",
    "kind": "write",
    "outcome": "failed",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -616,7 +616,7 @@
    "member": "retry",
    "kind": "write",
    "outcome": "done",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -625,7 +625,7 @@
    "member": "retry",
    "kind": "write",
    "outcome": "refused",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -634,7 +634,7 @@
    "member": "retry",
    "kind": "write",
    "outcome": "failed",
-   "confirm_before": true,
+   "confirm_before": false,
    "view_tags": []
   },
   {
@@ -5753,17 +5753,6 @@
    ]
   },
   {
-   "id": "CSD-039 delete_result=no_answer",
-   "card": "CSD-039",
-   "member": "delete_result",
-   "kind": "write",
-   "outcome": "no_answer",
-   "confirm_before": true,
-   "view_tags": [
-    "txt_data_delete_no_answer"
-   ]
-  },
-  {
    "id": "CSD-039 page=ok",
    "card": "CSD-039",
    "member": "page",
@@ -5780,26 +5769,6 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
-  },
-  {
-   "id": "CSD-039 after_act=ok",
-   "card": "CSD-039",
-   "member": "after_act",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-039 after_act=failed",
-   "card": "CSD-039",
-   "member": "after_act",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": [
-    "btn_data_reread_act"
-   ]
   },
   {
    "id": "CSD-039 rkey=ok",
@@ -8751,24 +8720,6 @@
    "view_tags": []
   },
   {
-   "id": "CSD-067 invocations=ok",
-   "card": "CSD-067",
-   "member": "invocations",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-067 invocations=failed",
-   "card": "CSD-067",
-   "member": "invocations",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
    "id": "CSD-067 halt=ok",
    "card": "CSD-067",
    "member": "halt",
@@ -8836,33 +8787,6 @@
    "id": "CSD-067 family.kind=refused",
    "card": "CSD-067",
    "member": "family.kind",
-   "kind": "read",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-067 invocations.kind=listed",
-   "card": "CSD-067",
-   "member": "invocations.kind",
-   "kind": "read",
-   "outcome": "listed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-067 invocations.kind=not_mounted",
-   "card": "CSD-067",
-   "member": "invocations.kind",
-   "kind": "read",
-   "outcome": "not_mounted",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-067 invocations.kind=refused",
-   "card": "CSD-067",
-   "member": "invocations.kind",
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
@@ -10559,7 +10483,12 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_claim_node_claim_node",
+    "input_claim_node_display_name",
+    "input_claim_node_node_code",
+    "input_claim_node_pin"
+   ]
   },
   {
    "id": "CSD-085 signer=failed",

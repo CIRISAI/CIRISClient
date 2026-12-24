@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
-import ai.ciris.mobile.shared.platform.NeverReadBack
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
@@ -100,11 +99,9 @@ fun ProvisionAccordHolderScreen(
     // 2026-09-29 and failed its third step on a form a person can type into.
     // Declared beside the dispatch, as SetupScreen does, so the two cannot
     // drift apart (check_ui_drivable.py fails a dispatched tag with no sink).
-    // Off while the call runs, as the fields are: then /input is refused too.
-    if (!busy) rememberInputSinks("input_provision_holder_key_id", "input_provision_holder_usb_path")
+    rememberInputSinks("input_provision_holder_key_id", "input_provision_holder_usb_path")
     // The PIN is applied by /input and never stored or echoed (SensitiveInputs).
-    if (busy) NeverReadBack("input_provision_holder_pin")
-    else rememberInputSinks("input_provision_holder_pin", sensitive = true)
+    rememberInputSinks("input_provision_holder_pin", sensitive = true)
     val textInputRequest by TestAutomation.textInputRequests.collectAsState()
     LaunchedEffect(textInputRequest) {
         textInputRequest?.let { request ->
@@ -269,7 +266,7 @@ fun ProvisionAccordHolderScreen(
             Spacer(Modifier.height(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().testableClickable("chk_provision_holder_fips", enabled = !busy) {
+                modifier = Modifier.fillMaxWidth().testableClickable("chk_provision_holder_fips") {
                     viewModel.setFipsAcknowledged(!fipsAck)
                 },
             ) {

@@ -590,9 +590,6 @@ private fun CIRISAppSession(
     var addFederationIdReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
     var fedIdCatchupPrompted by remember { mutableStateOf(false) }
 
-    // Where Verify a build was opened from: Manage nodes, or a row of AI assistants you own. Every back returns there.
-    var verifyAgentReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
-
     // `/screen` is reported from INSIDE the screen host (ReportComposedScreen in
     // mainScreenContent), not from here. A LaunchedEffect on `currentScreen`
     // reported the navigation intent, which said Setup while StartupScreen was
@@ -627,8 +624,6 @@ private fun CIRISAppSession(
             // Add Federation ID (catch-up) goes back to its origin: Manage Nodes
             // for the manual entry, Interact for the post-login auto-present.
             is Screen.AddFederationId -> addFederationIdReturnScreen
-
-            is Screen.VerifyAgent -> verifyAgentReturnScreen
 
             is Screen.VizSettings -> Screen.Settings
 
@@ -1410,9 +1405,6 @@ private fun CIRISAppSession(
     var nodeCapabilities by remember(effectiveNodeUrl) {
         mutableStateOf(ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE)
     }
-    // Whether that question is out right now. The rest of the app goes on with the last answer; Verify a build
-    // says that it is being asked, and draws nothing from before (CSD-087).
-    var capabilitiesAsked by remember(effectiveNodeUrl) { mutableStateOf(true) }
     // What a view model reads the node through. `nodeCapabilities` above is a NEW state each time the
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
@@ -1475,17 +1467,13 @@ private fun CIRISAppSession(
             answered = { !it.unreachable && !it.undetermined },
             onResult = { caps ->
                 nodeCapabilities = caps
-                capabilitiesAsked = false
                 val line = "[INFO][caps] $effectiveNodeUrl declares ${caps.declared?.size ?: "nothing"}" +
                     if (caps.unreachable) " (unreachable)" else "" +
                     if (caps.undetermined) " (undetermined)" else ""
                 if (line != lastLine) platformLog(TAG, line)
                 lastLine = line
             },
-        ) {
-            capabilitiesAsked = true
-            apiClient.getNodeCapabilities(effectiveNodeUrl)
-        }
+        ) { apiClient.getNodeCapabilities(effectiveNodeUrl) }
     }
 
     // Login shown or shown again while the node has not answered: ask now,
@@ -3007,6 +2995,10 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
                         currentScreen = Screen.SkillStudio
                     },
+                    onNavigateBack = {
+                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Navigating back to Interact")
+                        currentScreen = Screen.Interact
+                    },
                     // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
                     connectorsSection = {
                         val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
@@ -3237,7 +3229,7 @@ private fun CIRISAppSession(
                     nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
                     // The room's chat, messages and files, beside the call. Nothing here
                     // leaves the call screen: leaving it would end the call.
-                    chat = { _ ->
+                    chat = { onClose ->
                         ChatScreen(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
@@ -3245,6 +3237,7 @@ private fun CIRISAppSession(
                             contactLabel = call.room.contactLabel,
                             memberCount = call.room.memberCount,
                             contactEnded = chatGoesOnWithout(call.room.contactKeyId),
+                            onBack = onClose,
                             custody = fileCustodyViewModel,
                             roomFiles = { room ->
                                 ai.ciris.mobile.shared.viewmodels.FilesViewModel(
@@ -3497,6 +3490,8 @@ private fun CIRISAppSession(
                     contactEnded = chatGoesOnWithout(route.contactKeyId),
                     accept = route.accept,
                     chats = chatsViewModel,
+                    // Back to where the room was opened from (CSD-091).
+                    onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
                     onLeft = { currentScreen = route.from ?: Screen.Contacts },
                     // "Where is this file" on a row that is a file (CSD-107).
@@ -3636,6 +3631,7 @@ private fun CIRISAppSession(
                     // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
                     ladderViewModel = adminLadderViewModel,
                     nodeEdition = nodeCapabilities.edition,
+                    onBack = { currentScreen = Screen.Interact },
                     // The delegate-moderate-duty flow lives on Rules › Delegations
                     // (CSD-001's read view was folded into it, CSD-055).
                     onOpenDelegation = { currentScreen = Screen.Delegations },
@@ -4010,10 +4006,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
                     viewModel = identityManagementViewModel,
                     onClaim = { currentScreen = Screen.ClaimNode },
-                    onVerify = {
-                        verifyAgentReturnScreen = Screen.OwnedAgents
-                        currentScreen = Screen.VerifyAgent
-                    },
+                    onVerify = { currentScreen = Screen.VerifyAgent },
                 )
             }
             Screen.MyDevices -> {
@@ -4066,6 +4059,7 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ChildSafety] Rendering child-safety screen")
                 ChildSafetyScreen(
                     viewModel = safetyViewModel,
+                    onBack = { currentScreen = Screen.Interact },
                 )
             }
 
@@ -4522,26 +4516,13 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(memoryState.error) {
-                    memoryState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
-                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
-                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
-
                 MemoryScreen(
                     memoryState = memoryState,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
                         memoryViewModel.refresh()
                     },
-                    onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
-                        memoryViewModel.search(query)
-                    },
+                    onSearch = { query -> memoryViewModel.search(query) },
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
                         memoryViewModel.updateFilter(filter)
@@ -4554,7 +4535,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
                         memoryViewModel.clearSelection()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onSwitchToGraph = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
                         currentScreen = Screen.GraphMemory
@@ -4567,10 +4547,12 @@ private fun CIRISAppSession(
                 val graphFilter by graphMemoryViewModel.filter.collectAsState()
                 val graphStats by graphMemoryViewModel.stats.collectAsState()
 
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
                     graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
                     graphMemoryViewModel.loadGraphData()
+                    // The next visit asks again: it does not open on this one's picture.
+                    onDispose { graphMemoryViewModel.dropPicture() }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
@@ -4618,8 +4600,8 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
                         graphMemoryViewModel.stopSimulation()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
+                    onSwitchToList = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Switching to the memory list")
                         currentScreen = Screen.Memory
                     }
                 )
@@ -4682,6 +4664,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
+                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Config, clientMode?.isAgent ?: false) ?: homeTarget() },
                     meshConfigViewModel = meshConfigViewModel,
                 )
             }
@@ -4759,12 +4742,14 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.VerifyAgent] caps=${nodeCapabilities.state(ai.ciris.mobile.shared.models.capability.Capability.REGISTRY_LOOKUP)}")
                 VerifyAgentScreen(
                     capabilities = nodeCapabilities,
-                    asking = capabilitiesAsked,
                     nodeUrl = effectiveNodeUrl,
                     onLookup = { hash -> apiClient.lookupAgentHash(hash, effectiveNodeUrl) },
                     onRetryProbe = { capabilityProbeAttempt++ },
-                    // The screen that opened this one, as the shell's own back does.
-                    onBack = { currentScreen = verifyAgentReturnScreen },
+                    // homeTarget, not Interact: on a bare node the landing
+                    // surface is Contacts and Interact is not in the sidebar, so
+                    // returning there drops a node user onto a screen their node
+                    // cannot serve (Codex, PR #20).
+                    onBack = { currentScreen = Screen.ManageNodes },
                 )
             }
 
@@ -4794,10 +4779,7 @@ private fun CIRISAppSession(
                     viewModel = nodeSwitcherViewModel,
                     onBack = { currentScreen = Screen.Interact },
                     onClaimNode = { currentScreen = Screen.ClaimNode },
-                    onVerifyAgent = {
-                        verifyAgentReturnScreen = Screen.ManageNodes
-                        currentScreen = Screen.VerifyAgent
-                    },
+                    onVerifyAgent = { currentScreen = Screen.VerifyAgent },
                     // Catch-up: legacy owner (no fed-ID) → guided Add Federation ID.
                     // Manual entry returns to Manage Nodes (vs. the login auto-
                     // present, which returns to Interact).
@@ -5152,7 +5134,7 @@ private fun CIRISAppSession(
                         environmentInfoViewModel.showAddDialog(true)
                     },
                     onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating an item")
                         environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
                     },
                     onDeleteItem = { nodeId ->
@@ -5161,7 +5143,8 @@ private fun CIRISAppSession(
                     },
                     onDismissAddDialog = {
                         environmentInfoViewModel.showAddDialog(false)
-                    }
+                    },
+                    onRemoveAsked = { environmentInfoViewModel.removeAsked() },
                 )
             }
 
@@ -5216,6 +5199,7 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
+                    onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
                     onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
                     onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
                     onIssueClick = { url -> uriHandler.openUri(url) },
@@ -5269,6 +5253,7 @@ private fun CIRISAppSession(
             is Screen.NetworkPeerDetail -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeerDetailScreen(
                 apiClient = apiClient,
                 keyId = (currentScreen as Screen.NetworkPeerDetail).keyId,
+                onNavigateBack = { currentScreen = Screen.NetworkPeers },
             )
             Screen.NetworkInterfaces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkInterfacesScreen(
                 apiClient = apiClient,
@@ -5300,7 +5285,6 @@ private fun CIRISAppSession(
                     destination = ShellDestination.MORE,
                     entry = ShellEntry.byId(ShellDestination.MORE, (currentScreen as Screen.MorePage).row),
                     hasAgent = clientMode?.isAgent ?: false,
-                    edition = nodeCapabilities.edition,
                     onOpen = { target -> currentScreen = target },
                     // CSD-150: this device's router, so only while the app is on this device's own node.
                     deviceSetting = {
@@ -6563,7 +6547,7 @@ private fun CIRISAppSession(
                     Screen.SkillStudio -> Screen.Adapters
                     Screen.VizSettings -> Screen.Settings
                     Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
-                    Screen.VerifyAgent -> verifyAgentReturnScreen
+                    Screen.VerifyAgent -> Screen.ManageNodes
                     else -> null
                 }
                 if (legacy != null) return@run legacy

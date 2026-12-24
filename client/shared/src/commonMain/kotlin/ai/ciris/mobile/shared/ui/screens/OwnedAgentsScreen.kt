@@ -158,8 +158,8 @@ fun OwnedAgentsScreen(
                                 TextButton(
                                     onClick = { viewModel.announceNode(node.keyId) },
                                     enabled = announcing == null,
-                                    modifier = Modifier.testableClickable("btn_owned_agent_announce_${node.keyId}", enabled = announcing == null) {
-                                        viewModel.announceNode(node.keyId)
+                                    modifier = Modifier.testableClickable("btn_owned_agent_announce_${node.keyId}") {
+                                        if (announcing == null) viewModel.announceNode(node.keyId)
                                     },
                                 ) { Text(localizedString("mobile.owned_agents_announce")) }
                             }
@@ -170,9 +170,7 @@ fun OwnedAgentsScreen(
                             TextButton(
                                 onClick = { viewModel.askRelease(node.keyId) },
                                 enabled = release !is ReleaseState.Working,
-                                modifier = Modifier.testableClickable(
-                                    "btn_owned_agent_release_${node.keyId}", enabled = release !is ReleaseState.Working,
-                                ) {
+                                modifier = Modifier.testableClickable("btn_owned_agent_release_${node.keyId}") {
                                     viewModel.askRelease(node.keyId)
                                 },
                             ) {
@@ -243,8 +241,8 @@ fun OwnedAgentsScreen(
                     TextButton(
                         onClick = { viewModel.saveLabel(name.trim()) },
                         enabled = name.isNotBlank() && !busy,
-                        modifier = Modifier.testableClickable("btn_owned_agent_rename_save", enabled = name.isNotBlank() && !busy) {
-                            viewModel.saveLabel(name.trim())
+                        modifier = Modifier.testableClickable("btn_owned_agent_rename_save") {
+                            if (name.isNotBlank() && !busy) viewModel.saveLabel(name.trim())
                         },
                     ) { Text(localizedString("mobile.owned_agents_save")) }
                 },

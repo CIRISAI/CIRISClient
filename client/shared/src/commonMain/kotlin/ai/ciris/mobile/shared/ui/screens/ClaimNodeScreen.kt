@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.BootstrapPhase
@@ -118,7 +117,7 @@ fun ClaimNodeScreen(
                     if (!LocalIsCompactWindow.current) {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.testableWithHandler("btn_claim_node_back") { onBack() },
+                            modifier = Modifier.testable("btn_claim_node_back"),
                         ) {
                             Icon(
                                 imageVector = CIRISIcons.arrowBack,
@@ -180,7 +179,7 @@ fun ClaimNodeScreen(
             // ── NodeCode field (paste / QR forms; dashed CIRIS-V1-… accepted) ──
             // Each field drives through the same setter a keystroke uses, and
             // refuses /input while a claim is in flight, as the keyboard does.
-            rememberTextInputDriver("input_claim_node_code", codeInput, enabled = !inFlight) { codeInput = it }
+            rememberTextInputDriver("field_claim_node_code", codeInput, enabled = !inFlight) { codeInput = it }
             OutlinedTextField(
                 value = codeInput,
                 onValueChange = { codeInput = it },
@@ -190,13 +189,13 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_claim_node_code", codeInput),
+                    .testable("field_claim_node_code", codeInput),
             )
 
             Spacer(Modifier.height(12.dp))
 
             // ── Claim PIN field (one-time PIN from the node's claim_pin file) ─────────
-            rememberTextInputDriver("input_claim_node_pin", pinInput, enabled = !inFlight, sensitive = true) { pinInput = it }
+            rememberTextInputDriver("field_claim_node_pin", pinInput, enabled = !inFlight) { pinInput = it }
             OutlinedTextField(
                 value = pinInput,
                 onValueChange = { pinInput = it },
@@ -206,13 +205,13 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_claim_node_pin"),
+                    .testable("field_claim_node_pin", pinInput),
             )
 
             Spacer(Modifier.height(12.dp))
 
             // ── Display name bound to the founder's federation identity ────────
-            rememberTextInputDriver("input_claim_node_displayname", displayNameInput, enabled = !inFlight) { displayNameInput = it }
+            rememberTextInputDriver("field_claim_node_displayname", displayNameInput, enabled = !inFlight) { displayNameInput = it }
             OutlinedTextField(
                 value = displayNameInput,
                 onValueChange = { displayNameInput = it },
@@ -222,7 +221,7 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_claim_node_displayname", displayNameInput),
+                    .testable("field_claim_node_displayname", displayNameInput),
             )
 
             Spacer(Modifier.height(16.dp))
@@ -361,31 +360,29 @@ fun ClaimNodeScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val claimAnother = {
-                        // Claim a second node (A then B). Reset the form +
-                        // bootstrap so this screen is fresh for node B.
-                        codeInput = ""
-                        pinInput = ""
-                        viewModel.clearBootstrap()
-                        onClaimedAnother()
-                    }
-                    val toConsent = {
-                        viewModel.clearBootstrap()
-                        onProceedToConsent()
-                    }
                     OutlinedButton(
-                        onClick = claimAnother,
+                        onClick = {
+                            // Claim a second node (A then B). Reset the form +
+                            // bootstrap so this screen is fresh for node B.
+                            codeInput = ""
+                            pinInput = ""
+                            viewModel.clearBootstrap()
+                            onClaimedAnother()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .testableClickable("btn_claim_node_another") { claimAnother() },
+                            .testableClickable("btn_claim_node_another") {},
                     ) {
                         Text(localizedString("mobile.claim_node_claim_another"))
                     }
                     Button(
-                        onClick = toConsent,
+                        onClick = {
+                            viewModel.clearBootstrap()
+                            onProceedToConsent()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .testableClickable("btn_claim_node_to_consent") { toConsent() },
+                            .testableClickable("btn_claim_node_to_consent") {},
                     ) {
                         Text(localizedString("mobile.claim_node_to_consent"))
                     }
@@ -472,8 +469,8 @@ private fun CohortScopeSelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
-                    .testableClickable("radio_cohort_$value", enabled = enabled) {
-                        onSelect(value)
+                    .testableClickable("radio_cohort_$value") {
+                        if (enabled) onSelect(value)
                     },
             ) {
                 RadioButton(
@@ -497,7 +494,7 @@ private fun CohortScopeSelector(
             TextButton(
                 onClick = { advanced = !advanced },
                 enabled = enabled,
-                modifier = Modifier.testableClickable("btn_cohort_advanced", enabled = enabled) { advanced = !advanced },
+                modifier = Modifier.testableClickable("btn_cohort_advanced") { if (enabled) advanced = !advanced },
             ) {
                 Text(localizedString(if (advanced) "mobile.claim_node_cohort_fewer" else "mobile.claim_node_cohort_more"))
             }

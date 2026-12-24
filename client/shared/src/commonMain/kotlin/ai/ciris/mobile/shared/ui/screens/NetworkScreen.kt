@@ -225,7 +225,7 @@ private fun AddressRow(
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
-                modifier = Modifier.testable("text_network_identity_key", rendered),
+                modifier = Modifier.testable("text_network_identity_key"),
             )
         }
         IconButton(

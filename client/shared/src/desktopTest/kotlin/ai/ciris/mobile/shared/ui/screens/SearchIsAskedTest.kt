@@ -81,7 +81,7 @@ class SearchIsAskedTest {
         enterIn("input_memory_search") {
             MemoryScreen(
                 memoryState = MemoryScreenState(), onRefresh = {}, onSearch = { asked += it }, onFilterChange = {}, onNodeSelect = {},
-                onClearSelection = {}, onNavigateBack = {},
+                onClearSelection = {},
             )
         }
         assertEquals(1, asked.size, "the memories were asked once")

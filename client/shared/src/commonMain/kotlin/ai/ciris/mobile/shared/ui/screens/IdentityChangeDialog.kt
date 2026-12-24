@@ -131,7 +131,7 @@ internal fun IdentityChangeDialog(
                         onClick = { if (subject != null) onResolve("approve", guidance, subject) },
                         enabled = canApprove,
                         colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.success),
-                        modifier = Modifier.weight(1f).testableClickable("btn_identity_approve", enabled = canApprove) {
+                        modifier = Modifier.weight(1f).testableClickable("btn_identity_approve") {
                             if (subject != null) onResolve("approve", guidance, subject)
                         },
                     ) {
@@ -145,7 +145,7 @@ internal fun IdentityChangeDialog(
                         onClick = { if (guidance.isNotBlank()) onResolve("reject", guidance, null) },
                         enabled = canReject,
                         colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.error),
-                        modifier = Modifier.weight(1f).testableClickable("btn_identity_reject", enabled = canReject) {
+                        modifier = Modifier.weight(1f).testableClickable("btn_identity_reject") {
                             if (guidance.isNotBlank()) onResolve("reject", guidance, null)
                         },
                     ) {
@@ -166,7 +166,7 @@ internal fun IdentityChangeDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss, enabled = !isResolving,
-                modifier = Modifier.testableClickable("btn_identity_cancel", enabled = !isResolving) { onDismiss() },
+                modifier = Modifier.testableClickable("btn_identity_cancel") { onDismiss() },
             ) { Text(localizedString("mobile.common_cancel")) }
         },
     )

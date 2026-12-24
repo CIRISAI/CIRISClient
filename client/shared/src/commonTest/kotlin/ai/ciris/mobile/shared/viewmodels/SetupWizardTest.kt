@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.CapacityAnswer
 import ai.ciris.mobile.shared.api.CaptureWrite
 import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
@@ -723,26 +722,6 @@ class SetupWizardTest {
         }
     }
 
-    /** Right after a join the device's ownership is still being proven, and its announce answers 500 for some seconds. */
-    @Test
-    fun anAnnounceTheDeviceCannotKeepYetIsAskedAgain() = runBlocking {
-        val notYet = { NodeRefusal.fromBody(500, """{"error":"announce (enable Reticulum identity announce) failed: live_config: waiting on [] (not presentable: [(RowId(d8), VoiceUnproven)])"}""") }
-        rig(hasAgent = false).let { r ->
-            var asked = 0
-            r.node.announceAnswer = { if (++asked < 5) throw notYet() }
-            r.vm.answerLocalAdult(traces = false)
-            assertEquals(ItemOutcome.Done(), r.applied().outcome(ApplyItem.VISIBILITY))
-            assertEquals(5, asked)
-        }
-        // A device that never gets there ends as failed, and the person can try again.
-        rig(hasAgent = false).let { r ->
-            r.node.announceAnswer = { throw notYet() }
-            r.vm.answerLocalAdult(traces = false)
-            assertEquals(ItemOutcome.Failed(), r.applied().outcome(ApplyItem.VISIBILITY))
-            assertEquals(SetupApplyRunner.ANNOUNCE_TRIES, r.node.calls.count { it == "announce" })
-        }
-    }
-
     // csd-case: CSD-147 record_age=refused @CSD-083(mode=agent)
     // csd-case: CSD-147 record_age=failed @CSD-083(mode=agent)
     // csd-case: CSD-147 age_result=refused @CSD-083(mode=agent)
@@ -770,13 +749,6 @@ class SetupWizardTest {
             assertEquals(expected, a.outcome(ApplyItem.AGE))
             assertEquals(expected, a.outcome(ApplyItem.VISIBILITY))
             assertNull(a.ageRecordedBand)
-        }
-        // Asked once: neither a refusal nor silence is asked again by itself.
-        rig(hasAgent = false).let { r ->
-            r.node.announceAnswer = { throw RecordingSetupNode.refusal(409, "federation.announce_refused") }
-            r.vm.answerLocalAdult(traces = false)
-            assertEquals(ItemOutcome.Refused("federation.announce_refused", 409), r.applied().outcome(ApplyItem.VISIBILITY))
-            assertEquals(1, r.node.calls.count { it == "announce" })
         }
         // Not visible: no announce at all.
         rig(hasAgent = false).let { r ->

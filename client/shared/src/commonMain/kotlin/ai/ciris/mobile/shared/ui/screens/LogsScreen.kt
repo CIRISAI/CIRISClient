@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import kotlinx.coroutines.launch
@@ -361,7 +360,6 @@ private fun LogsFiltersSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Search field
-            rememberTextInputDriver("input_logs_search", searchQuery) { onSearchChange(it) }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,

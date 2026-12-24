@@ -400,7 +400,7 @@ lists them.
 | Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
 | HealthReputation | CSD-004, CSD-044 | Decisions: Local community, Communities, Everyone | **More**, decisions | |
 | EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, decisions | |
-| Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5). A row only on a device that serves its routes, the 0.5 line (CSD-070 §3) |
+| Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5) |
 | Audit | CSD-071 | Record: every circle | **More**, the record | one list with the circle filter |
 | HouseholdMembers | CSD-101 | People: Family | **People**, the household's page | |
 | CommunityRoster | CSD-103 | People: Communities | **People**, the community's page | |
@@ -664,8 +664,7 @@ were deleted in phase 2 of CIRISClient#547.
    row on People (below);
 3. on Me and More, the entry or row that holds the card. An entry or row that
    holds one card opens it; one that holds several lists them, and the card's
-   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent,
-   and Commons only on a device that serves its routes (§2.7).
+   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent.
 
 The same on `compact` and `wide` (§2.1, 3).
 

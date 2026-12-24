@@ -4870,7 +4870,7 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 // A NodeRefusal, so a caller can tell a refusal by id from a node
-                // that does not take the write (a bare 404) without
+                // that does not take the write (a bare 404 on 0.6) without
                 // reading a message. The body is not logged: it may echo the band.
                 throw NodeRefusal.fromBody(response.status.value, raw)
             }
@@ -6137,14 +6137,13 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * The accord's history — `GET {nodeUrl}/v1/accord/events`: completed drills + announcements
-     * (CIRISServer#41), and since 0.7.7 every row (`accord:history`). Public read. Null when the
-     * device has no such route (0.6.0 to 0.7.6: a bare 404).
+     * The surfaced NON-BINDING accord events (completed drills + announcements) —
+     * `GET {nodeUrl}/v1/accord/events` (CIRISServer#41). Public read.
      */
     suspend fun listAccordEvents(
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.AccordEventsResponse? {
+    ): ai.ciris.mobile.shared.models.federation.AccordEventsResponse {
         val method = "listAccordEvents"
         val client = federationHttpClient()
         return try {
@@ -6152,9 +6151,8 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             val raw = response.bodyAsText()
-            if (response.status == HttpStatusCode.NotFound && raw.isBlank()) return null
             if (!response.status.isSuccess()) {
-                throw nodeRefusal(method, response.status, raw)
+                throw RuntimeException("list accord events failed: ${response.status}: ${raw.take(160)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordEventsResponse.serializer(),
@@ -7671,7 +7669,7 @@ class CIRISApiClient internal constructor(
      * **YubiKey readiness** — `GET {nodeUrl}/v1/accord/yubikey-status` (loopback).
      * Reports whether an inserted YubiKey is ready for accord provisioning (detected,
      * FIPS-approved, slot 9C key + certificate) + the PIN/PUK tries remaining, so the
-     * ceremony UI can say whether one can be used here and what it lacks.
+     * ceremony UI can show "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY".
      * Never throws on a missing token — returns `detected=false` with a hint.
      */
 
@@ -8222,9 +8220,9 @@ class CIRISApiClient internal constructor(
 
     // ─── THIS NODE'S TRUST ROOT (card: Accord › trust root) — CIRISServer#400 ──
     //
-    // `src/trust_root_api.rs`. All but the two public reads are LOOPBACK-ONLY (`:422-424`,
-    // CIRISServer#652): a caller off the node's machine gets a 403, bare on 0.5 and
-    // `auth.loopback_only` since. Every non-2xx raises a typed [NodeRefusal] so the screen can tell
+    // `src/trust_root_api.rs`. All three are LOOPBACK-ONLY (`:422-424`,
+    // CIRISServer#652): a caller off the node's machine gets a bare 403 with no
+    // `reason_id`. Every non-2xx raises a typed [NodeRefusal] so the screen can tell
     // "not on this machine" from "this node predates the route" from a typed
     // refusal (`trustRootFailure`); none of them returns an empty listing.
     // Node-owned: always the NODE url, never `$baseUrl` (CIRISAgent#1213).
@@ -8255,8 +8253,8 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * `GET {nodeUrl}/v1/trust-root/bundle` — the genesis bundle a node before 0.7 runs
-     * on (ciris-server 0.5.220, CIRISServer#726); see [getTrustRootLineage]. PUBLIC: no loopback gate, no
+     * `GET {nodeUrl}/v1/trust-root/bundle` — the genesis bundle this node runs
+     * on (ciris-server 0.5.220, CIRISServer#726). PUBLIC: no loopback gate, no
      * session. A node without the route answers a bare 404 ([NodeRefusal]).
      */
     suspend fun getTrustRootBundle(
@@ -8281,35 +8279,9 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * `GET {nodeUrl}/v1/trust-root/lineage-head` — the genesis this device runs on, by its object id, and the head of its
-     * lineage (0.7.0). PUBLIC, as the bundle was. The older route serves the registry's frozen body since then, the same
-     * on every node, so [getTrustRootBundle] is for a server that has no such route (a bare 404).
-     */
-    suspend fun getTrustRootLineage(
-        nodeUrl: String = LOCAL_NODE_URL,
-    ): ai.ciris.mobile.shared.models.federation.TrustRootLineageDto {
-        val method = "getTrustRootLineage"
-        val client = federationHttpClient()
-        return try {
-            val response = client.get("$nodeUrl/v1/trust-root/lineage-head")
-            val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
-            jsonConfig.decodeFromString(
-                ai.ciris.mobile.shared.models.federation.TrustRootLineageDto.serializer(),
-                raw,
-            )
-        } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl")
-            throw e
-        } finally {
-            client.close()
-        }
-    }
-
-    /**
-     * `POST {nodeUrl}/v1/trust-root/import` — adopt a portable seed: its signed statements as they came, or the whole
-     * bundle where the seed is of the 0.5 form (`trustRootImportBody`). [allegianceFrom] is the source node's read-API
-     * base URL, optional, and read by a 0.5 node only (`trust_root_api.rs:207-212`).
+     * `POST {nodeUrl}/v1/trust-root/import` — install AND accept a portable seed.
+     * [bundle] rides verbatim; [allegianceFrom] is the source node's read-API base
+     * URL, optional (`trust_root_api.rs:207-212`).
      */
     suspend fun importTrustRoot(
         bundle: kotlinx.serialization.json.JsonElement,
@@ -8321,7 +8293,10 @@ class CIRISApiClient internal constructor(
         logInfo(method, "POST $nodeUrl/v1/trust-root/import allegiance_from=${allegianceFrom ?: "(none)"}")
         val client = federationHttpClient()
         return try {
-            val bodyJson = ai.ciris.mobile.shared.models.federation.trustRootImportBody(bundle, allegianceFrom)
+            val bodyJson = buildJsonObject {
+                put("bundle", bundle)
+                allegianceFrom?.trim()?.takeIf { it.isNotEmpty() }?.let { put("allegiance_from", JsonPrimitive(it)) }
+            }
             val response = client.post("$nodeUrl/v1/trust-root/import") {
                 token?.let { header("Authorization", "Bearer $it") }
                 contentType(ContentType.Application.Json)
@@ -8358,36 +8333,6 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.TrustRootUntrustResult.serializer(),
-                raw,
-            )
-        } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl")
-            throw e
-        } finally {
-            client.close()
-        }
-    }
-
-    /**
-     * `POST {nodeUrl}/v1/trust-root/{root_key_id}/accept` — the owner trusts a root again that this device holds
-     * (0.7.7, `src/trust_root_api.rs:225-277`): the way back from [untrustRoot]. The device signs with the owner's key.
-     */
-    suspend fun acceptTrustRoot(
-        rootKeyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
-        token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.TrustRootAcceptResult {
-        val method = "acceptTrustRoot"
-        logInfo(method, "POST $nodeUrl/v1/trust-root/$rootKeyId/accept")
-        val client = federationHttpClient()
-        return try {
-            val response = client.post("$nodeUrl/v1/trust-root/${rootKeyId.encodeURLPathPart()}/accept") {
-                token?.let { header("Authorization", "Bearer $it") }
-            }
-            val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
-            jsonConfig.decodeFromString(
-                ai.ciris.mobile.shared.models.federation.TrustRootAcceptResult.serializer(),
                 raw,
             )
         } catch (e: Exception) {
@@ -10478,7 +10423,6 @@ class CIRISApiClient internal constructor(
         return try {
             // Use auth/attestation endpoint for cached attestation (fast, no network calls)
             // Falls back to setup/verify-status only during first-run setup with Play Integrity
-            var deviceAnswer = false
             val response = if (playIntegrityToken != null && playIntegrityNonce != null) {
                 // Full attestation with Play Integrity - use setup endpoint (first-run only)
                 client.get("$baseUrl/v1/setup/verify-status?mode=full&play_integrity_token=$playIntegrityToken&play_integrity_nonce=$playIntegrityNonce")
@@ -10495,19 +10439,17 @@ class CIRISApiClient internal constructor(
                 // new path is not asked again until the mode or the address changes. `refresh` rides on both.
                 val q = if (refresh) "?refresh=true" else ""
                 val system = "$baseUrl/v1/system/verify-status$q"
-                // This device speaking for itself: its answer carries no level of the AI assistant's (CSD-052).
-                suspend fun askDevice() = client.get(system).also { deviceAnswer = true }
-                if (isNodeMode() || agentVerifyStatusAbsent) askDevice()
+                if (isNodeMode() || agentVerifyStatusAbsent) client.get(system)
                 else {
                     val fromAssistant = client.get("$baseUrl$AGENT_VERIFY_STATUS_PATH$q")
                     when {
                         fromAssistant.status == HttpStatusCode.NotFound -> {
                             agentVerifyStatusAbsent = true
                             logInfo(method, "$AGENT_VERIFY_STATUS_PATH: 404 (an assistant before 3.1); reading the node's $SYSTEM_VERIFY_STATUS_PATH")
-                            askDevice()
+                            client.get(system)
                         }
                         // Not probed yet: whether an assistant is here is not known, so a refusal is not taken as its answer.
-                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> askDevice()
+                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> client.get(system)
                         else -> fromAssistant
                     }
                 }
@@ -10546,7 +10488,6 @@ class CIRISApiClient internal constructor(
                 verifyVersion = (data["verify_version"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.content,
                 manifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["manifest"]),
                 agentManifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["agent_manifest"]),
-                deviceAnswer = deviceAnswer,
                 agentVersion = (data["agent_version"] as? JsonPrimitive)?.content,
                 hardwareType = (data["hardware_type"] as? JsonPrimitive)?.content,
                 keyStatus = (data["key_status"] as? JsonPrimitive)?.content ?: "none",
@@ -11823,7 +11764,7 @@ class CIRISApiClient internal constructor(
             logInfo(method, "oauth_url present in data: ${data.`data`?.containsKey("oauth_url")}")
             logInfo(method, "awaiting_callback present in data: ${data.`data`?.containsKey("awaiting_callback")}")
             if (oauthUrl != null) {
-                logInfo(method, "Extracted an OAuth URL")   // it carries the sign-in's state: never logged
+                logInfo(method, "Extracted OAuth URL (full): $oauthUrl")
             } else {
                 logInfo(method, "No oauth_url extracted from response")
             }
@@ -12746,12 +12687,10 @@ class CIRISApiClient internal constructor(
      * released today serves this, and calling it anyway would turn a missing
      * capability into a connection error the operator has to interpret.
      *
-     * The outcomes are kept apart deliberately. `found: false` is the
+     * The three outcomes are kept apart deliberately. `found: false` is the
      * registry ANSWERING that it holds no record — actionable. A transport
      * failure is not an answer, and rendering it as "not registered" tells
-     * someone an unverified build was checked and cleared. A 404 is the device
-     * saying that it does not do this, and a 429 is the AI assistant's rate
-     * limiter: both answers, neither about the build (CIRISClient#699).
+     * someone an unverified build was checked and cleared.
      */
     suspend fun lookupAgentHash(
         agentHash: String,
@@ -12770,11 +12709,9 @@ class CIRISApiClient internal constructor(
             }
             if (!resp.status.isSuccess()) {
                 logInfo(method, "registry lookup -> HTTP ${resp.status.value}")
-                return when (resp.status.value) {
-                    404 -> ai.ciris.mobile.shared.models.capability.LookupResult.NotServed
-                    429 -> ai.ciris.mobile.shared.models.capability.LookupResult.TooManyRequests
-                    else -> ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable("HTTP ${resp.status.value}")
-                }
+                return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
+                    "the node answered HTTP ${resp.status.value}"
+                )
             }
             resp.bodyAsText()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -12821,22 +12758,19 @@ class CIRISApiClient internal constructor(
         ) {
             logInfo(method, "registry answered for a different hash than asked")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node answered about a different build than the one asked about",
-                answered = true,
+                "the node answered about a different build than the one asked about"
             )
         }
         if (returnedHash.isBlank()) {
             logInfo(method, "registry returned a record without a hash — not rendering it as an answer")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node returned a record without the hash it verified",
-                answered = true,
+                "the node returned a record without the hash it verified"
             )
         }
         if (raw.isBlank()) {
             // A 200 we cannot read is not a verdict. Same rule as the status enum.
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node returned a record this client could not read",
-                answered = true,
+                "the node returned a record this client could not read"
             )
         }
         return ai.ciris.mobile.shared.models.capability.LookupResult.Found(
@@ -14249,7 +14183,7 @@ class CIRISApiClient internal constructor(
             hours: Int = 24,
             scope: String? = null,
             nodeType: String? = null
-        ): List<ai.ciris.mobile.shared.ui.screens.MemoryNodeData> {
+        ): ai.ciris.mobile.shared.ui.screens.MemoryList {
             val method = "getMemoryTimeline"
             logInfo(method, "Fetching memory timeline: hours=$hours, scope=$scope, type=$nodeType")
 
@@ -14267,26 +14201,9 @@ class CIRISApiClient internal constructor(
                     throw answered(response, "API error: HTTP ${response.status}")
                 }
 
-                val body = response.body()
-                val data = body.`data` ?: throw RuntimeException("API returned null data")
-                logInfo(method, "Fetched timeline with ${data.memories.size} memories")
-
-                data.memories.map { node ->
-                    ai.ciris.mobile.shared.ui.screens.MemoryNodeData(
-                        id = node.id,
-                        type = node.type.value,
-                        scope = node.scope.value,
-                        contentPreview = (node.attributes.content ?: "").take(200),
-                        attributesJson = buildString {
-                            appendLine("content: ${(node.attributes.content ?: "").take(500)}")
-                            appendLine("description: ${node.attributes.description}")
-                            appendLine("source: ${node.attributes.source}")
-                            node.attributes.confidence?.let { c -> appendLine("confidence: $c") }
-                        },
-                        createdAt = node.updatedAt?.toString(),
-                        updatedAt = node.updatedAt?.toString()
-                    )
-                }
+                val data = Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["data"] as? JsonObject
+                    ?: throw RuntimeException("API returned null data")
+                memoryListOf(data).also { logInfo(method, "Fetched timeline with ${it.memories.size} memories, cut=${it.cut}") }
             } catch (e: Exception) {
                 logException(method, e)
                 throw e
@@ -14303,7 +14220,7 @@ class CIRISApiClient internal constructor(
             limit: Int = 50
         ): List<ai.ciris.mobile.shared.ui.screens.MemoryNodeData> {
             val method = "queryMemory"
-            logInfo(method, "Querying memory: query='$query', scope=$scope, type=$nodeType, limit=$limit")
+            logInfo(method, "Querying memory: scope=$scope, type=$nodeType, limit=$limit")
 
             return try {
                 val request = ai.ciris.api.models.QueryRequest(
@@ -14320,26 +14237,10 @@ class CIRISApiClient internal constructor(
                     throw answered(response, "API error: HTTP ${response.status}")
                 }
 
-                val body = response.body()
-                val data = body.`data` ?: throw RuntimeException("API returned null data")
+                val data = Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["data"] as? JsonArray
+                    ?: throw RuntimeException("API returned null data")
                 logInfo(method, "Query returned ${data.size} nodes")
-
-                data.map { node ->
-                    ai.ciris.mobile.shared.ui.screens.MemoryNodeData(
-                        id = node.id,
-                        type = node.type.value,
-                        scope = node.scope.value,
-                        contentPreview = (node.attributes.content ?: "").take(200),
-                        attributesJson = buildString {
-                            appendLine("content: ${(node.attributes.content ?: "").take(500)}")
-                            appendLine("description: ${node.attributes.description}")
-                            appendLine("source: ${node.attributes.source}")
-                            node.attributes.confidence?.let { c -> appendLine("confidence: $c") }
-                        },
-                        createdAt = node.updatedAt?.toString(),
-                        updatedAt = node.updatedAt?.toString()
-                    )
-                }
+                data.map { memoryNodeOf(it.jsonObject) }
             } catch (e: Exception) {
                 logException(method, e)
                 throw e
@@ -14362,25 +14263,9 @@ class CIRISApiClient internal constructor(
                     throw answered(response, "API error: HTTP ${response.status}")
                 }
 
-                val body = response.body()
-                val node = body.`data` ?: throw RuntimeException("API returned null data")
-                logInfo(method, "Fetched node: id=${node.id}, type=${node.type}")
-
-                ai.ciris.mobile.shared.ui.screens.MemoryNodeData(
-                    id = node.id,
-                    type = node.type.value,
-                    scope = node.scope.value,
-                    contentPreview = (node.attributes.content ?: "").take(200),
-                    attributesJson = buildString {
-                        appendLine("content: ${node.attributes.content ?: ""}")
-                        appendLine("description: ${node.attributes.description}")
-                        appendLine("source: ${node.attributes.source}")
-                        node.attributes.confidence?.let { c -> appendLine("confidence: $c") }
-                        node.attributes.category.let { cat -> appendLine("category: $cat") }
-                    },
-                    createdAt = node.updatedAt?.toString(),
-                    updatedAt = node.updatedAt?.toString()
-                )
+                val node = Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["data"] as? JsonObject
+                    ?: throw RuntimeException("API returned null data")
+                memoryNodeOf(node)
             } catch (e: Exception) {
                 logException(method, e)
                 throw e
@@ -14423,7 +14308,7 @@ class CIRISApiClient internal constructor(
             hours: Int = 24,
             scope: String? = null,  // null = ALL SCOPES (multi-scope cylinder)
             nodeType: String? = null,
-            limit: Int = 1000,
+            limit: Int = MEMORIES_DRAWN,
             includeMetrics: Boolean = false  // Exclude telemetry by default for performance
         ): GraphDataResponse {
             val method = "getGraphData"
@@ -14457,9 +14342,11 @@ class CIRISApiClient internal constructor(
                     throw answered(timelineResponse, "API error: HTTP ${timelineResponse.status}")
                 }
 
-                val timelineBody: ai.ciris.api.models.SuccessResponseTimelineResponse = timelineResponse.body()
-                val timelineData = timelineBody.`data` ?: throw RuntimeException("API returned null data")
-                val nodes = timelineData.memories.take(limit)
+                val data = Json.parseToJsonElement(timelineResponse.bodyAsText()).jsonObject["data"] as? JsonObject
+                    ?: throw RuntimeException("API returned null data")
+                val timelineData = jsonConfig.decodeFromJsonElement(ai.ciris.api.models.TimelineResponse.serializer(), data)
+                val listed = timelineData.memories
+                val nodes = listed.take(limit) // newest first
 
                 // Edges now included in timeline response (batch fetched on server)
                 val edges = timelineData.edges
@@ -14482,7 +14369,8 @@ class CIRISApiClient internal constructor(
 
                 GraphDataResponse(
                     nodes = nodes,
-                    edges = visibleEdges
+                    edges = visibleEdges,
+                    cut = isCut(data) || listed.size > limit
                 )
             } catch (e: Exception) {
                 logException(method, e)
@@ -14567,8 +14455,8 @@ class CIRISApiClient internal constructor(
             val json = Json.parseToJsonElement(jsonString).jsonObject
             val data = json["data"]?.jsonObject ?: throw RuntimeException("API returned null data")
 
-            // Parse entries
-            val entriesObj = data["entries"]?.jsonObject ?: JsonObject(emptyMap())
+            // Parse entries. An answer without them could not be read: it does not say that no source reported anything.
+            val entriesObj = data["entries"]?.jsonObject ?: throw RuntimeException("API returned no entries")
             val entries = mutableMapOf<String, Any>()
             for ((key, value) in entriesObj) {
                 entries[key] = when {
@@ -14582,11 +14470,11 @@ class CIRISApiClient internal constructor(
             // Parse stats
             val statsObj = data["stats"]?.jsonObject
             val stats = EnrichmentCacheStatsData(
-                entries = statsObj?.get("entry_count")?.jsonPrimitive?.int ?: 0,
-                hits = statsObj?.get("hits")?.jsonPrimitive?.int ?: 0,
-                misses = statsObj?.get("misses")?.jsonPrimitive?.int ?: 0,
-                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.double ?: 0.0,
-                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.boolean ?: false
+                entries = statsObj?.get("entry_count")?.jsonPrimitive?.intOrNull,
+                hits = statsObj?.get("hits")?.jsonPrimitive?.intOrNull,
+                misses = statsObj?.get("misses")?.jsonPrimitive?.intOrNull,
+                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.doubleOrNull,
+                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.booleanOrNull
             )
 
             logInfo(method, "Context enrichment fetched: ${entries.size} entries, hitRate=${stats.hitRatePct}%")
@@ -14597,8 +14485,9 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> {
+    override suspend fun queryEnvironmentItems(): EnvironmentItems {
         val method = "queryEnvironmentItems"
+        val limit = 500 // the most a device answers with; the AI assistant would send more
         logInfo(method, "Querying environment items")
 
         return try {
@@ -14613,7 +14502,7 @@ class CIRISApiClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
                     put("scope", "environment")  // GraphScope enum values are lowercase
-                    put("limit", 100)
+                    put("limit", limit)
                 })
             }
 
@@ -14627,7 +14516,8 @@ class CIRISApiClient internal constructor(
             client.close()
 
             val json = Json.parseToJsonElement(jsonString).jsonObject
-            val dataArray = json["data"]?.jsonArray ?: JsonArray(emptyList())
+            // An answer without a list could not be read; it is not an empty list (CSD-002).
+            val dataArray = json["data"] as? JsonArray ?: throw RuntimeException("API returned null data")
 
             val items = dataArray.mapNotNull { element ->
                 val nodeObj = element.jsonObject
@@ -14635,6 +14525,7 @@ class CIRISApiClient internal constructor(
                     val attrsObj = nodeObj["attributes"]?.jsonObject ?: JsonObject(emptyMap())
                     val attributes = mutableMapOf<String, Any>()
                     for ((k, v) in attrsObj) {
+                        if (v is kotlinx.serialization.json.JsonNull) continue // not sent, and not the word "null"
                         attributes[k] = when {
                             v is JsonObject -> v.toString()
                             v is JsonArray -> v.toString()
@@ -14648,17 +14539,16 @@ class CIRISApiClient internal constructor(
                         id = nodeObj["id"]?.jsonPrimitive?.content ?: "",
                         type = nodeObj["type"]?.jsonPrimitive?.content ?: "OBJECT",
                         attributes = attributes,
-                        createdAt = nodeObj["updated_at"]?.jsonPrimitive?.contentOrNull,
-                        communityShared = false
+                        createdAt = nodeObj["updated_at"]?.jsonPrimitive?.contentOrNull
                     )
                 } catch (e: Exception) {
                     logWarn(method, "Failed to parse item: ${e.message}")
                     null
                 }
-            }
+            }.filter { it.id.isNotBlank() && it.category != null } // the scope also holds nodes that are no items
 
             logInfo(method, "Fetched ${items.size} environment items")
-            items
+            EnvironmentItems(items, cut = dataArray.size >= limit)
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -14668,14 +14558,14 @@ class CIRISApiClient internal constructor(
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int,
-        condition: String,
+        quantity: Int?,
+        condition: String?,
         notes: String?
-    ): EnvironmentGraphNodeData {
+    ) {
         val method = "createEnvironmentItem"
-        logInfo(method, "Creating environment item: $name")
+        logInfo(method, "Creating an environment item")
 
-        return try {
+        try {
             val client = agentHttpClient {
                 install(ContentNegotiation) {
                     json(Json { ignoreUnknownKeys = true; isLenient = true })
@@ -14683,11 +14573,12 @@ class CIRISApiClient internal constructor(
             }
 
             val nodeId = "item_${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}"
+            // Only what the person gave: a value filled in here reads as something they said (CIRISClient#691).
             val attributes = buildJsonObject {
                 put("name", name)
                 put("category", category)
-                put("quantity", quantity)
-                put("condition", condition)
+                quantity?.let { put("quantity", it) }
+                condition?.let { put("condition", it) }
                 notes?.let { put("notes", it) }
             }
 
@@ -14710,32 +14601,34 @@ class CIRISApiClient internal constructor(
                 throw answered(response, "API error: HTTP ${response.status}")
             }
 
+            val body = response.bodyAsText()
             client.close()
+            memoryWriteDone(body)
             logInfo(method, "Created environment item: $nodeId")
-
-            EnvironmentGraphNodeData(
-                id = nodeId,
-                type = "CONCEPT",
-                attributes = mapOf(
-                    "name" to name,
-                    "category" to category,
-                    "quantity" to quantity,
-                    "condition" to condition
-                ).let { if (notes != null) it + ("notes" to notes) else it },
-                createdAt = null,
-                communityShared = false
-            )
         } catch (e: Exception) {
             logException(method, e)
             throw e
         }
     }
 
-    override suspend fun deleteEnvironmentItem(nodeId: String): Boolean {
+    /**
+     * What a write of the AI assistant's memory came to is in the body of its 200 (`data.status`): `ok` is done, and
+     * `denied` is its no (CSD-002). Any other word, or none, does not say.
+     */
+    private fun memoryWriteDone(body: String) {
+        val data = (Json.parseToJsonElement(body) as? JsonObject)?.get("data") as? JsonObject
+        when ((data?.get("status") as? JsonPrimitive)?.contentOrNull) {
+            "ok" -> Unit
+            "denied" -> throw RuntimeActionDeclined("denied")
+            else -> throw RuntimeException("API did not say what became of the write")
+        }
+    }
+
+    override suspend fun deleteEnvironmentItem(nodeId: String) {
         val method = "deleteEnvironmentItem"
         logInfo(method, "Deleting environment item: $nodeId")
 
-        return try {
+        try {
             val client = agentHttpClient {
                 install(ContentNegotiation) {
                     json(Json { ignoreUnknownKeys = true; isLenient = true })
@@ -14743,22 +14636,23 @@ class CIRISApiClient internal constructor(
             }
 
             // Pass scope=environment to delete from correct graph scope
-            val response = client.delete("$baseUrl/v1/memory/$nodeId?scope=environment") {
+            val response = client.delete("$baseUrl/v1/memory/${nodeId.encodeURLPathPart()}?scope=environment") {
                 authHeader()?.let { header("Authorization", it) }
             }
 
-            client.close()
-
-            if (response.status == HttpStatusCode.OK) {
-                logInfo(method, "Deleted environment item: $nodeId")
-                true
-            } else {
-                logError(method, "Failed to delete: ${response.status}")
-                false
+            if (response.status != HttpStatusCode.OK) {
+                logError(method, "API returned non-success status: ${response.status}")
+                client.close()
+                throw answered(response, "API error: HTTP ${response.status}")
             }
+
+            val body = response.bodyAsText()
+            client.close()
+            memoryWriteDone(body)
+            logInfo(method, "Deleted environment item: $nodeId")
         } catch (e: Exception) {
             logException(method, e)
-            false
+            throw e
         }
     }
 
@@ -18886,7 +18780,9 @@ data class MemoryStatsApiData(
  */
 data class GraphDataResponse(
     val nodes: List<ai.ciris.api.models.GraphNode>,
-    val edges: List<ai.ciris.api.models.GraphEdge>
+    val edges: List<ai.ciris.api.models.GraphEdge>,
+    /** The range holds more memories than these (CIRISClient#627). */
+    val cut: Boolean = false
 )
 
 // ===== Tickets Data Models =====

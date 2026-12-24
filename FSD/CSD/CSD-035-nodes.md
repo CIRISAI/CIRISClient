@@ -244,13 +244,13 @@ instances:
   # The list: one row per node, with its name, address, key, whether it is pinned and whether this device holds a
   # session on it; the active row says so.
   - {id: node, primitive: ItemRow, per: node, present: "view = list and row_drawn", was: "row_node_${profile.id}"}
-  - {id: edit_name, primitive: Field, untracked: true, per: node, present: "view = list and row_drawn and editing", was: input_edit_node_name}
+  - {id: edit_name, primitive: Field, untracked: true, per: node, present: "view = list and row_drawn and editing", was: field_edit_node_name}
   # The two lines the view model keeps: what went wrong last, and what went right.
   - {id: banner, primitive: CardShell, present: "view = list and banner"}
   - {id: notice, primitive: CardShell, present: "view = list and notice"}
   # Add by node code.
-  - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: input_add_node_code}
-  - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: input_add_node_code_url}
+  - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: field_add_node_code}
+  - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: field_add_node_code_url}
   - id: pin
     primitive: StateBlock
     of: pin
@@ -262,8 +262,8 @@ instances:
       refused:   "pin = ok and pin.answer != pinned"
       populated: "pin = ok and pin.answer = pinned"
   # Add by URL.
-  - {id: url_name, primitive: Field, untracked: true, present: "view = list and url_open", was: input_add_node_name}
-  - {id: url, primitive: Field, var: url, present: "view = list and url_open", was: input_add_node_url}
+  - {id: url_name, primitive: Field, untracked: true, present: "view = list and url_open", was: field_add_node_name}
+  - {id: url, primitive: Field, var: url, present: "view = list and url_open", was: field_add_node_url}
 ```
 
 ```yaml csd:acts
@@ -539,8 +539,8 @@ expect:
   text: {nodes_list: "list"}
 ```
 
-Add a node by URL: click `btn_add_node_by_url`, fill `input_add_node_name` and
-`input_add_node_url`, click `btn_add_node_url_save`.
+Add a node by URL: click `btn_add_node_by_url`, fill `field_add_node_name` and
+`field_add_node_url`, click `btn_add_node_url_save`.
 
 ```yaml
 expect:

@@ -116,10 +116,6 @@ device and its per-epoch key for them has not arrived yet. The row says
 named wait with `btn_file_check_again`, never `file_not_opened`. The key
 follows on its own; asking again is the whole remedy. A 0.5.215/216 node's
 `/v1/notes` says `open` for `here`; `Note.byteState` maps it.
-Since 0.7.8 a row can be here before its text: a file's name or a note's words
-that did not come with it (`unopened_reason: not_fetched`; until then
-`malformed_body`). The node asks for the text again until it has it, so the row
-says "On another device" (`not_fetched`), never "Can't be opened here".
 
 **A note is not a file.** `/v1/drive?cohort=self` lists notes too. The client
 applies the node's own predicate from `read_notes`: an unnamed `text/plain`

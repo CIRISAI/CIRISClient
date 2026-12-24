@@ -797,8 +797,9 @@ Spec complete and flow written (`testing/flows/drafts/csd-081-login.yaml`, floor
 / `btn_login_submit` are exactly the tags CIRISAgent's five-platform gate sends
 to this screen, and `session_fixture` cannot establish a session without them.
 `input_username` and `input_password` declare their sinks at
-`LoginScreen.kt:745`, so both are drivable by construction, and `btn_login_back`
-takes a `/click`.
+`LoginScreen.kt:745`, so both are drivable by construction. `btn_login_back` is
+registered with `testable` alone (`LoginScreen.kt:883`), so `/click` cannot press
+it; a flow that needs Back owes it `testableClickable`.
 
 **The redirect contract (CIRISServer#672).** A `commonTest` pins
 `oauthBrowserLoginUrl`: its query carries either no `redirect_uri`, or one that

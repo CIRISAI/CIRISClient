@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.platform.getAppVersion
 import ai.ciris.mobile.shared.platform.getAppBuildNumber
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
@@ -232,9 +231,7 @@ private fun HelpSectionCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth()
-            .testableWithHandler("row_help_section.${section.id}") { onToggle() }
-            .testable("row_help_section.${section.id}", localizedString(section.titleKey)),
+        modifier = modifier.fillMaxWidth().testable("row_help_section.${section.id}", localizedString(section.titleKey)),
         onClick = onToggle
     ) {
         Column(

@@ -91,7 +91,6 @@ ALLOWED: dict[tuple[str, str], str] = {
         ("NodeBindWait.kt", "pause(NodeBindWait.delayFor(attempt))"),
         ("SetupAddDevice.kt", "delay(nextDelayMs)"),
         ("SetupApply.kt", "delay(gap)"),
-        ("SetupApply.kt", "delay(ownerStandingAskMs)"),
         ("StartupViewModel.kt", "delay(NodeBindWait.delayFor(refused - 1).coerceAtMost(deadlineMs - elapsed).coerceAtLeast(1L))"),
         ("StartupViewModel.kt", "delay(NodeBindWait.delayFor(failed - 1).coerceAtMost(deadlineMs - elapsed).coerceAtLeast(1L))"),
         ("TrustChipPoll.kt", "waitOrWoken(nextDelayMs(status, failures, pendingReads))"),

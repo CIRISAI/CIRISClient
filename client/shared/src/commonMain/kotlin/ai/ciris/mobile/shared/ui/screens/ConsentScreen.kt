@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,7 +92,16 @@ fun ConsentScreen(
                     }
                 },
                 actions = {
-                    RefreshAction("btn_consent_refresh", reading = isLoading, onRefresh = onRefresh)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_consent_refresh") { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -543,7 +551,7 @@ private fun StreamCard(
                 enabled = !isActive,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_stream_${stream.id}", enabled = !isActive) { onSelect() },
+                    .testableClickable("btn_stream_${stream.id}") { onSelect() },
                 colors = if (isActive) {
                     ButtonDefaults.buttonColors(
                         containerColor = Color.Gray,

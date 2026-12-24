@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 98992 distinct states with this model; TLC
+   The Python explorer reaches 197984 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -46,8 +46,9 @@ Norm(s) ==
         n2 == IF ((n1.l_group # "blank") /\ (n1.l_wid # "blank")) \/ n1.sheet # "enable_sheet" THEN n1 ELSE Close(n1)
     IN  n2
 
-Init == st =
-        [l_group |-> "blank",
+Init == st \in {
+        [x_window |-> window0,
+         l_group |-> "blank",
          l_wid |-> "blank",
          l_cls |-> "other_content",
          l_mode |-> "alert_only",
@@ -67,7 +68,8 @@ Init == st =
          c_watchlist_kind |-> "-",
          c_watchlist_any |-> "-",
          q_watchlist_group |-> "-",
-         sheet |-> "none"]
+         sheet |-> "none"] :
+        window0 \in {"compact", "wide"}}
 
 Answers_subject == {a \in [who : {"owner", "node"}, signer : {"false", "true"}] : ((a.who # "node") \/ (a.signer = "true"))}
 
@@ -142,6 +144,12 @@ Press_compose ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_status(Ask_subject(st))}}
 
+Press_back ==
+    /\ st.sheet = "none"
+    /\ (st.x_window = "wide")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_state_adult ==
     /\ st.sheet = "none"
     /\ ((st.r_subject = "ok") /\ (st.c_subject_who = "owner"))
@@ -191,6 +199,7 @@ Next ==
     \/ Pick_class_choice
     \/ Pick_mode_choice
     \/ Press_compose
+    \/ Press_back
     \/ Press_state_adult
     \/ Press_state_minor
     \/ Press_watchlist_refresh

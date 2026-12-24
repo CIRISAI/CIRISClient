@@ -22,7 +22,7 @@ merge:
             status: 200
             body: {band: unknown, of: "urn:ietf:params:oauth:ckt:sha-256:csd-case-owner-AAAAAAAAAAAAAAAAAAAAAAAAAAAA", source: self_declared}
             carries: {kind: answered, band: none, unfalsifiable: true}
-          no_age_route:   {route: "GET /v1/self/age", status: 404, body: "", carries: {kind: not_mounted, band: none, unfalsifiable: false}}   # a server before 0.6.0 has neither route
+          no_age_route:   {route: "GET /v1/self/age", status: 404, body: "", carries: {kind: not_mounted, band: none, unfalsifiable: false}}   # a server before 0.6.4 has neither route
       watchlist:
         answers:
           not_here: {real: device, carries: {kind: not_mounted, any: false}}

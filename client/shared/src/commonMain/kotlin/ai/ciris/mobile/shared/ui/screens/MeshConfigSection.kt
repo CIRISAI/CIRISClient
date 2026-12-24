@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
@@ -314,7 +313,13 @@ fun MeshConfigSection(
                         )
                     }
                 }
-                RefreshAction("btn_mesh_config_refresh", reading = loading, onRefresh = { viewModel.refresh() })
+                IconButton(
+                    onClick = { viewModel.refresh() },
+                    enabled = !loading,
+                    modifier = Modifier.testableClickable("btn_mesh_config_refresh", enabled = !loading) { viewModel.refresh() },
+                ) {
+                    Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
+                }
             }
 
             AnimatedVisibility(visible = expanded) {

@@ -362,7 +362,7 @@ fun ChatsScreen(
         // ── Still getting them from the other device: a short list is not the whole one, and an empty one is not "none" ──
         val getting = catchingUp
         if (getting != null) {
-            val text = localizedString(gettingKey(getting.reachable))
+            val text = localizedString(lookKey(ChatWithPerson.GETTING_CHATS, getting.reachable))
             Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_catching_up", text))
         }
         // ── The list's sentence for nothing: only when every read answered ──

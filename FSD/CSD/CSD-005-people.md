@@ -369,9 +369,9 @@ again is the unconfirmed first open (gap `add-sends-request`), so it is drafted 
 chat. There is: it opens. There is none: the start sheet of New chat opens over People
 (`StartChatSheet`), and only its confirm invites. Anything else is one line on that row
 (`txt_contacts_look`) and nothing opens. While this device is still getting the contacts from the
-person's other device (`catching_up`, 0.7.8) the list says so in CSD-110's words and never that
+person's other device (`catching_up`, 0.7.8: pending (CIRISServer)) the list says so and never that
 there are none. A contact with no name says "No name yet", and where it came from when the node
-says (`source`, 0.7.8). They asked this person: the accept sheet opens. An
+says (`source`, 0.7.8: pending (CIRISServer)). They asked this person: the accept sheet opens. An
 invitation marked `superseded` is on no row. A node before 0.7.8 also marked one from a person who
 had started over, so there a press that finds no chat but such an invitation opens the accept sheet
 for it. The model's `chat` leaves for the chat, which is the
@@ -1250,10 +1250,16 @@ commit that closes it.
   open_while: 'if \(listEmptyNow\) \{\s+if \(loading \|\| \(!pickerMode && listState == PeopleListState\.LOADING\)\) \{'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list''s error state. The model also polls only a list with rows; the code polls an answered empty list too'
-  code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)'
+  code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: '\[poll\] quiet read'
+- id: refresh-reason
+  card: 'Refresh, disabled while the list is being read, says why (mobile.state_loading)'
+  code: 'the refresh glyph is disabled and tinted, with no words'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
+  open_while: 'testableWithHandler\(PeopleTags\.REFRESH, enabled = !loading\)'
 - id: contact-block
   card: 'contact.state has blocked: one party''s private block of further requests (CC 5.4.6)'
   code: 'no client route or state blocks a person''s requests; PeerTrustState.BLOCKED is a stance on a key, not this'

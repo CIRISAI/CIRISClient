@@ -18,5 +18,8 @@ mobile.consent_stream_fact_signs_value	names CIRISServer#423
 mobile.data_delete_traces_fact_signs	names CIRISAgent#1212
 mobile.data_lens_deletion_sla_none	names CIRISAgent#1212
 mobile.data_receipts_none_issued	names CIRISAgent#1207
+mobile.moderation_file_takedown_unavailable	names CIRISPersist#1160
+mobile.trust_root_import_note	names CIRISServer#404
+mobile.trust_root_loopback_only_body	names CIRISServer#652
 operator.trace_plane.producer_asserted_ts	names CIRISPersist#606
 partnership_queue.signed_by_nobody	names CIRISServer#423

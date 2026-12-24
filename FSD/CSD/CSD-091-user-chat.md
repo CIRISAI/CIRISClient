@@ -359,7 +359,7 @@ proven (CSD-109) is an ordinary room with no name of theirs, until the node prov
 then the same room is the chat with that contact. A room entered by its id has its own row read
 again every sixth poll (30 s), and only its title follows. 
 **The open chat can go by another id, and it is the same chat.** Two people can have had several
-rooms, and a node with `chat:one-per-person` (0.7.8) gives them as one chat,
+rooms, and a node with `chat:one-per-person` (0.7.8: pending (CIRISServer)) gives them as one chat,
 whose id can change. When an open, a read, a send or the room's own row answers another
 `community_id`, the app takes it without a word (`UserChatViewModel.adopt`): the messages, the
 draft, the attachment, the messages held as not sent and the place in the list stay, and what is
@@ -491,7 +491,7 @@ items under a message's ⋮ (CSD-065) and the files panel's own acts (CSD-007) a
 not followed.
 
 ```yaml csd:inputs
-context: []
+context: [window]
 local:
   draft:         {type: text}
   attached:      {type: bool}
@@ -646,6 +646,7 @@ instances:
 
 ```yaml csd:acts
 acts:
+  - {id: back, present: "window = wide", effect: [{leave: true}]}
   # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
@@ -1043,7 +1044,7 @@ formal model (pinned in `packaging/model/`) and held to it by
   open_while: 'val canSend = !sending && \(draft\.isNotBlank\(\) \|\| attached != null\) &&'
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the transcript empties on every quiet read, and a failed one would draw the room''s error state'
-  code: 'UserChatViewModel.poll keeps the transcript, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)'
+  code: 'UserChatViewModel.poll keeps the transcript, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
   open_while: '\[poll\] quiet read'
@@ -1079,6 +1080,12 @@ formal model (pinned in `packaging/model/`) and held to it by
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'val reaction'
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'ChatScreen passes btn_chat_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: '"btn_chat_back"'
 ```
 
 ## 3. Contracts (who)
@@ -1169,7 +1176,7 @@ Sign in; open People, pick a contact, open the chat.
 ```yaml
 expect:
   state: populated
-  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh]
+  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh, btn_chat_back]
 ```
 
 On a room whose peer has never opened it, the transcript carries one system note
@@ -1218,7 +1225,7 @@ expect:
 
 ```yaml
 do:
-  - click: btn_nav_back
+  - click: btn_chat_back
 expect:
   screen: CommunityChats
 ```

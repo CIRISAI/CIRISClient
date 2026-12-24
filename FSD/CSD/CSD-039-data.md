@@ -84,12 +84,6 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$localNodeUrl/v1/accord/canonical/servers"\)'
   blocked_on: 'O1'
-- id: refused-deletion-says-a-status
-  card: 'a refused deletion says the node''s or the AI assistant''s reason in words, once (`delete_refused`)'
-  code: 'the line holds "API error: HTTP <status>" although the answer''s reason id is at hand where the call fails, and the page''s error line repeats it'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DataManagementScreen.kt
-  open_while: 'title = localizedString\("mobile\.data_deletion_failed"\), detail = r\.message'
 ```
 
 ## 1. Mission (why)
@@ -1238,8 +1232,8 @@ Sign in on a node with a brain; open Me › your data.
 ```yaml
 expect:
   state: populated
-  visible: [switch_consent, community_consent_state, data_row_events_sent]
-  number: {data_row_events_sent: {min: 0}}
+  visible: [switch_consent, community_consent_state, "proposed:data_row_events_sent"]
+  number: {"proposed:data_row_events_sent": {min: 0}}
 ```
 
 Turn trace capture off: click `switch_consent` (edition 2: it writes `traces.capture` on the node).

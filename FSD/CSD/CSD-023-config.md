@@ -91,10 +91,10 @@ peers) **MUST** be `self`; `load` may go wider. A screen that lets an owner
 edit a config key without showing which of those it is cannot warn them.
 
 ```yaml csd:states
-populated: {tag: state_config_settings__populated}
-empty:     {tag: state_config_settings__empty, renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
-loading:   {tag: state_config_settings__loading, renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
-error:     {tag: state_config_settings__error, renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
+populated: {tag: "proposed:config_sections"}
+empty:     {tag: "proposed:config_empty", renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
+loading:   {tag: "proposed:config_loading", renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
+error:     {tag: "proposed:config_error", renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -168,7 +168,7 @@ reads:
     via: {verb: GET, path: /v1/config}
     of: []
     carries:
-      kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id, served_by: node}
+      kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id}
       # The node holds at least one setting. A fresh node may hold none: nothing in list_configs promises a row.
       rows: {type: bool, facet: data}
       # The setting drawn is masked (ConfigViewModel.organizeConfigs -> configMasked, ConfigWire.kt): the row's
@@ -341,8 +341,8 @@ acts:
   # answers, not beside it. The section asks again each time it comes back into the composition; the model asks once,
   # and the plane's own Refresh is the way to ask again.
   - {id: entry_mesh, present: "list != idle and list != pending and mesh = idle", effect: [{ask: mesh}]}
-  # Off while the list is out, and says why. The app turns it off for a save or a delete that is out, too.
-  - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.state_loading, effect: [{ask: list}]}
+  # Off while the list is out, and says why (gap `refresh-off-no-reason`).
+  - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.common_loading, effect: [{ask: list}]}
   - {id: section_toggle, per: section, present: "listed_rows and not editing", effect: [{toggle: section_open}], was: "item_config_section_$section"}
   # Show / Hide on a masked setting's row (ConfigScreen.kt:494-505). It asks nothing.
   - {id: value_reveal, per: setting, present: "masked_row and not editing", effect: [{toggle: value_shown}], was: "btn_config_reveal_$tagKey"}
@@ -354,7 +354,7 @@ acts:
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
-  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.common_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
   - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 
@@ -362,7 +362,7 @@ acts:
 opens, and the mesh plane once its section is drawn, after the list has
 answered. While the list is out the
 whole body is one progress affordance; Refresh is off then and says why
-("Loading", `mobile.state_loading`). An answer is one of five things, each
+("Loading...", `mobile.common_loading`). An answer is one of five things, each
 its own state: the settings, none, a refusal by its id (not the owner's
 session, or a node with no owner), the node saying its own store did not read,
 or a bare 404 from a node without the route. The search and the chips narrow
@@ -396,6 +396,17 @@ bare 404, and the section says the plane is not on this device. On a 0.5.x node
 it answers, and each key is drawn with its value and its consumption label; a
 press unfolds the key's provenance. What else the answered plane draws, and its
 two write paths, are the draft below.
+
+*The back arrow is a draft.* `ConfigScreen` passes `btn_config_back` as
+`ScreenTopBar`'s `navigationIcon`, and `ScreenTopBar` drops `navigationIcon`
+inside the shell (`ui/shell/ScreenTopBar.kt`, `LocalInsideShell`), which wraps
+this screen, so the button is never drawn; the shell's own arrow leaves.
+Deleting the button closes gap `back-never-drawn`; then delete this fence too.
+
+```yaml csd5-draft
+acts:
+  - {id: back, effect: [{leave: true}]}
+```
 
 *The mesh plane's body and its writes are a draft* (whose: CIRISServer, which
 rebuilds the plane for 0.6; what moves it: the 0.6 routes, read at a pinned
@@ -446,12 +457,24 @@ acts:
 source today, not observed on a node.
 
 ```yaml csd:code_gaps
+- id: back-never-drawn
+  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
+  code: 'ConfigScreen passes btn_config_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
+  issue: 'CIRISClient#734'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
+  open_while: 'testableClickable\("btn_config_back"\)'
 - id: reread-keeps-list
   card: 'a read in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer; a masked value Show revealed stays revealed through the re-read (ConfigItemRow''s remember(item.key) stays with the row)'
   issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'if \(isLoading && configData\.sections\.isEmpty\(\)\)'
+- id: refresh-off-no-reason
+  card: 'Refresh is off while the list is out, and says why (mobile.common_loading, L5)'
+  code: 'the IconButton is disabled on isLoading, which a write also sets, and draws no reason'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
+  open_until: 'mobile\.common_loading'
 - id: edit-no-sheet
   card: 'Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell''s boolean (CSD5.md §4). CC''s cell confirms a supersede only when it widens the row''s scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it'
   code: 'the dialog''s Save calls onUpdateConfig at once and closes the dialog'
@@ -520,6 +543,12 @@ source today, not observed on a node.
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'if \(loading && read == null\)'
+- id: mesh-refresh-off-no-reason
+  card: 'the mesh plane''s Refresh is off while its read is out, and says why (mobile.common_loading, L5)'
+  code: 'the IconButton is disabled on loading and draws no reason'
+  issue: 'CIRISClient#700'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
+  open_until: 'mobile\.common_loading'
 ```
 
 ## 3. Contracts (who)
@@ -657,8 +686,7 @@ Transport into Config would lose the typing.
 - *Values keep their type.* The node reads `snap.bool()` / `snap.i64()` without
   coercion, so an edit writes the type the value had (`configValueFor`), not a
   string.
-- *Back arrow* goes to This node. Since superseded: the screen has no arrow of its own any more, and the shell's arrow
-  leaves.
+- *Back arrow* goes to This node. Since superseded: inside the destinations shell the screen's own arrow is never drawn and the shell's arrow leaves (§2.1, gap `back-never-drawn`).
 
 **Still open**
 - No cohort envelope on `GET /v1/config`, and one PUT per key:

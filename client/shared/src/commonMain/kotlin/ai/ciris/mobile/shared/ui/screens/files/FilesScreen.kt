@@ -107,7 +107,6 @@ object FilesTags {
     const val WRITTEN = "txt_files_written"
     const val WRITTEN_NOBODY = "txt_files_written_nobody"
     const val ADD_REFUSAL = "txt_files_add_refusal"
-    const val ADD_STOPPED = "txt_files_add_stopped"
     const val SHEET = "sheet_file"
     const val SAVE_COPY = "btn_file_save_copy"
     const val CLOSE = "btn_file_close"
@@ -630,10 +629,9 @@ private fun openedFileState(open: OpenState): String = when (open) {
     is OpenState.Opened -> "populated"
 }
 
-/** Which of CSD-007's parts the add's line is, by what came of the add. A Stop that came in time leaves no line. */
+/** Which of CSD-007's parts the add's line is, by what came of the add. After a Stop the card has no line. */
 private fun addLineTag(add: AddState): String? = when (add) {
-    AddState.Idle -> null
-    is AddState.StoppedRemains -> FilesTags.ADD_STOPPED
+    AddState.Idle, is AddState.StoppedRemains -> null
     is AddState.Uploading -> FilesTags.UPLOADING
     is AddState.Written -> if (add.result.crossed) FilesTags.WRITTEN else FilesTags.WRITTEN_NOBODY
     is AddState.TooLarge, is AddState.Refused, is AddState.Failed, is AddState.Unknown, is AddState.RecordedNoBytes -> FilesTags.ADD_REFUSAL

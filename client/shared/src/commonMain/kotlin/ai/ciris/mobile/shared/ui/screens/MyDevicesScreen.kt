@@ -245,9 +245,7 @@ fun MyDevicesScreen(
                                 OutlinedButton(
                                     onClick = { viewModel.askRelease(node.keyId) },
                                     enabled = release !is ReleaseState.Working,
-                                    modifier = Modifier.testableClickable(
-                                        "btn_identity_release_${node.keyId}", enabled = release !is ReleaseState.Working,
-                                    ) {
+                                    modifier = Modifier.testableClickable("btn_identity_release_${node.keyId}") {
                                         viewModel.askRelease(node.keyId)
                                     },
                                 ) { Text(localizedString("mobile.identity_release_button")) }
