@@ -1,7 +1,9 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.AgentRateGovernor
+import ai.ciris.mobile.shared.api.CIRISApiClient
 import com.sun.net.httpserver.HttpServer
+import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.Collections
@@ -49,8 +51,15 @@ internal class DevicePagesWire : AutoCloseable {
         start()
     }
     val url = "http://127.0.0.1:${server.address.port}"
+    private val engine = CIO.create()
 
     init { forgetLimits() }
+
+    /**
+     * The app's client for this device, on one engine for the whole test. A client that is left to make its own keeps 24
+     * files open until the test process ends, and one process runs every test.
+     */
+    fun client(): CIRISApiClient = CIRISApiClient(url, "tok", engine)
 
     /** From now on [route] answers only after the returned latch is counted down. What is asked before stays as it was. */
     fun hold(route: String): CountDownLatch = CountDownLatch(1).also { held[route] = it }
@@ -65,6 +74,7 @@ internal class DevicePagesWire : AutoCloseable {
 
     override fun close() {
         held.values.forEach { it.countDown() }
+        engine.close()
         server.stop(0)
         threads.shutdownNow()
         forgetLimits()

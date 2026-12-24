@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,6 +58,8 @@ internal class DevicePageOnScreen(
     words: LocalizationManager = FirstRunKit.english,
     private val width: Int = 900,
     private val height: Int = 3600,
+    /** How large the person set the text of their phone. */
+    textScale: Float = 1f,
     content: @Composable () -> Unit,
 ) : AutoCloseable, ViewModelStoreOwner {
     data class Drawn(val x: Int, val y: Int, val w: Int, val h: Int, val text: String?)
@@ -76,7 +79,7 @@ internal class DevicePageOnScreen(
             isEnabled = { true },
         )
         scene = PageThread.run {
-            ImageComposeScene(width = width, height = height, density = Density(1f), coroutineContext = PageThread) {
+            ImageComposeScene(width = width, height = height, density = Density(1f, textScale), coroutineContext = PageThread) {
                 FirstRunKit.Themed {
                     CompositionLocalProvider(LocalLocalization provides words, LocalViewModelStoreOwner provides this@DevicePageOnScreen) {
                         if (open.value) content()
@@ -98,6 +101,17 @@ internal class DevicePageOnScreen(
 
     /** What [tag] says; null when nothing of that name is drawn. */
     operator fun get(tag: String): String? = drawn[tag]?.text
+
+    /** What a person sees of [tag] without scrolling: its box, cut to the window and to what scrolls. */
+    fun box(tag: String): Drawn = drawn[tag] ?: fail("$tag is not drawn: ${tags.sorted()}")
+
+    fun inSight(tag: String): Boolean = drawn[tag]?.let { it.w > 0 && it.h > 0 } == true
+
+    /** To the end of what scrolls, or of the container of that name, the way a driver does it. */
+    fun scrollToEnd(of: String? = null) {
+        val request = TestAutomationState.requestScroll("", "down", 100_000, of)
+        await("the page is at its end") { TestAutomationState.scrollRequests.value != request }
+    }
 
     fun canPress(tag: String): Boolean = drawn.containsKey(tag) && TestAutomation.hasClickHandler(tag)
 
@@ -135,7 +149,7 @@ internal class DevicePageOnScreen(
 
     /** The pixels of the left [part] of [tag]'s box: what its label looks like. For a word that has no tag of its own. */
     fun picture(tag: String, part: Double = 1.0, lines: Int = Int.MAX_VALUE): List<Int> {
-        val box = drawn[tag] ?: fail("$tag is not drawn: ${tags.sorted()}")
+        val box = box(tag)
         val image = PageThread.run { scene.render(clock) }
         val bitmap = Bitmap()
         try {

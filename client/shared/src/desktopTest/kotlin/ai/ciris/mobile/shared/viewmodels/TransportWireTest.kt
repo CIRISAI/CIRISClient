@@ -50,7 +50,7 @@ class TransportWireTest {
         Dispatchers.resetMain()
     }
 
-    private fun page() = TransportViewModel(CIRISApiClient(wire.url, "tok")).also { made += it }
+    private fun page() = TransportViewModel(wire.client()).also { made += it }
 
     private suspend fun TransportViewModel.settled() = awaitThat("both reads") {
         state.value.identity.let { it is PageRead.Ok || it is PageRead.Failed } && state.value.saved.let { it is PageRead.Ok || it is PageRead.Failed }
