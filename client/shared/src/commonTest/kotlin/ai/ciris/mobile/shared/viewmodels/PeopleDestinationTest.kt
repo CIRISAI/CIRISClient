@@ -40,7 +40,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -58,7 +57,6 @@ private class DestinationNode(
     var remove: suspend (String) -> RemoveContactResponse = { RemoveContactResponse(keyId = it, removed = listOf("node-1")) },
     var invites: suspend () -> InviteInbox = { InviteInbox() },
     var decline: suspend (String) -> InviteAnswer = { InviteAnswer(state = "declined") },
-    var rename: suspend () -> Unit = {},
 ) : ContactsApi, ConsentWithdrawApi {
     var roomReads = 0
     var noteReads = 0
@@ -72,7 +70,6 @@ private class DestinationNode(
     override suspend fun pairRoomInvites(nodeUrl: String) = invites()
     override suspend fun declinePairRoomInvite(nodeUrl: String, proposalId: String) = decline(proposalId)
     override suspend fun removeContact(nodeUrl: String, keyId: String) = remove(keyId)
-    override suspend fun setContactName(nodeUrl: String, keyId: String, name: String?) = rename()
     override suspend fun revokeGrant(nodeUrl: String, attestationId: String, token: String?): RevokeGrantResponse =
         throw NodeRefusal(null, null, 0)
 }
@@ -136,13 +133,12 @@ class PeopleDestinationTest {
     // csd-case: CSD-005 groups=failed
     fun aGroupsReadThatFailedIsTheSectionsErrorAndTheContactsStay() {
         val node = DestinationNode(
-            rooms = { throw NodeRefusal(null, "Not Found", 404) },
+            rooms = { throw NodeRefusal(null, null, 404) },
             list = { ContactListResponse(contacts = listOf(Contact(keyId = "person-1"))) },
         )
         val vm = vm(node)
         vm.loadGroups()
-        val failed = assertIs<GroupsRead.Failed>(vm.groupsRead.value, "a 404 with no reason id is a read that failed, never a kind of node")
-        assertNull(failed.detail, "what the server wrote under it is for the log")
+        assertIs<GroupsRead.Failed>(vm.groupsRead.value, "a 404 with no reason id is a read that failed, never a kind of node")
         assertEquals(GroupsSectionState.ERROR, vm.section())
         assertNotEquals(GroupsSectionState.EMPTY, vm.section(), "a failed read is never drawn as no groups")
         assertEquals(ContactsRead.Answered, vm.listRead.value)
@@ -391,74 +387,6 @@ class PeopleDestinationTest {
         // The node completed it on the re-POST, which is shown on the held row and the list, not on the line.
         assertEquals(AddContactOutcome.PENDING, o.how)
         assertNull(o.contact, "nothing was added when the line was written, so no Open chat")
-    }
-
-    // ── A visit of its own (CIRISClient#701) ──────────────────────────────
-
-    @Test
-    fun peopleOpensWithNothingOfTheLastVisit() {
-        val node = DestinationNode(list = { ContactListResponse(listOf(Contact(keyId = "person-1", nameServed = true))) })
-        val vm = vm(node)
-        vm.removeContact("person-1")
-        assertIs<PeopleOutcome.Removed>(vm.outcome.value)
-        assertNotNull(vm.removal.value, "drawn over the peers picker too, which reads the same model")
-        vm.startRename(vm.contacts.value.single())
-        vm.openContactCode()
-        vm.setSearchQuery("zz")
-        assertTrue(vm.contacts.value.isEmpty())
-        vm.load()
-        assertEquals(PeopleOutcome.None, vm.outcome.value)
-        assertNull(vm.removal.value)
-        assertNull(vm.rename.value)
-        assertEquals(ContactCodeState.Closed, vm.contactCode.value)
-        assertEquals("", vm.searchQuery.value)
-        assertEquals(1, vm.contacts.value.size, "the whole list, not the last search's")
-    }
-
-    /** They were sent from a visit that is over: nothing takes them back, and nothing here was pressed. */
-    @Test
-    fun whatTheWritesOfTheLastVisitDidIsInTheListAndIsNotSaid() {
-        val answered = CompletableDeferred<Unit>()
-        val node = DestinationNode()
-        invited(node)
-        node.add = { answered.await(); throw NodeRefusal("contacts.malformed_code", null, 400) }
-        node.remove = { answered.await(); RemoveContactResponse(keyId = it, removed = listOf("node-1")) }
-        node.decline = { answered.await(); throw NodeRefusal("community.invite_expired", null, 409) }
-        val vm = vm(node)
-        vm.addContact("CIRIS-V4-AAAA")
-        vm.removeContact("person-1")
-        vm.declinePairInvite("person-1")
-        vm.endVisit()
-        vm.load()
-        val line = vm.outcomeSeq.value
-        node.list = { ContactListResponse() }
-        answered.complete(Unit)
-        assertEquals(PeopleOutcome.None, vm.outcome.value)
-        assertEquals(line, vm.outcomeSeq.value, "nothing empties the field the person types in now")
-        assertNull(vm.removal.value)
-        assertNull(vm.declineRefusal.value)
-        assertNull(vm.addRefusalReasonId.value)
-        assertTrue(vm.contacts.value.isEmpty(), "the removal shows in the list, which is read again")
-        assertTrue(!vm.addBusy.value && vm.removing.value == null && vm.declining.value == null, "and the next one can go")
-    }
-
-    @Test
-    fun aNameSavedOnTheLastVisitOpensNoSheetAndClosesNone() {
-        for (fails in listOf(true, false)) {
-            val answered = CompletableDeferred<Unit>()
-            val node = DestinationNode(
-                list = { ContactListResponse(listOf(Contact(keyId = "person-1", nameServed = true), Contact(keyId = "person-2", nameServed = true))) },
-                rename = { answered.await(); if (fails) throw NodeRefusal(null, null, 502) },
-            )
-            val vm = vm(node)
-            vm.startRename(vm.contacts.value.first { it.keyId == "person-1" })
-            vm.saveRename()
-            vm.load()
-            vm.startRename(vm.contacts.value.first { it.keyId == "person-2" })
-            answered.complete(Unit)
-            assertEquals("person-2", vm.rename.value?.target, "fails=$fails: the sheet that is open is about someone else")
-            assertNull(vm.rename.value?.refusal)
-        }
     }
 
     // ── A row shows a name; the key's fragment only where it tells rows apart ──

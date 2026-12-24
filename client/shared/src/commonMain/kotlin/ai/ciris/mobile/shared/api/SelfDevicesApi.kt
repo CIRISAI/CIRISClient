@@ -22,6 +22,9 @@ interface SelfDevicesApi {
     /** `GET /v1/setup/owned-nodes` — the bound owner and the nodes they own. */
     suspend fun ownedNodes(): OwnedNodesDto
 
+    /** The node's own signer key id (`/v1/federation/self-key-record`), for an unclaimed node. */
+    suspend fun selfKeyId(): String
+
     /** `GET /v1/self/occurrences?include_revoked=true` — active devices, then revoked ones. */
     suspend fun occurrences(identityKeyId: String): SelfOccurrencesResponse
 
@@ -66,6 +69,7 @@ class ClientSelfDevices(
     private val nodeBaseUrl: String get() = nodeUrl()
 
     override suspend fun ownedNodes(): OwnedNodesDto = client.getOwnedNodes()
+    override suspend fun selfKeyId(): String = client.getSelfKeyRecord().keyId
     override suspend fun occurrences(identityKeyId: String): SelfOccurrencesResponse =
         client.getSelfOccurrences(identityKeyId, includeRevoked = true)
     override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse =

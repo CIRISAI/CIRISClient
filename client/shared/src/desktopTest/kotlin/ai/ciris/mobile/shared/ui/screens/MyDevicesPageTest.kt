@@ -1,9 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ShellDestination
-import ai.ciris.mobile.shared.ShellEntry
-import ai.ciris.mobile.shared.entryPage
-import ai.ciris.mobile.shared.openEntry
 import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SelfDevicesApi
@@ -24,7 +20,6 @@ import ai.ciris.mobile.shared.models.federation.OpenAddDeviceResponse
 import ai.ciris.mobile.shared.models.federation.RosterAnswerResponse
 import ai.ciris.mobile.shared.models.federation.RosterProposalsResponse
 import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.ApproveDeviceUiState
 import ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel
 import ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel
@@ -37,8 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -83,15 +79,13 @@ class MyDevicesPageTest {
         /** When set, [nodes] becomes this once the devices have been read [listedFromRead] times. */
         var later: List<OwnedNodeDto>? = null
         var listedFromRead = 0
-        /** When set, each read after the next one waits for it, however slow this computer is. */
-        var hold: CompletableDeferred<Unit>? = null
         override suspend fun ownedNodes(): OwnedNodesDto {
-            if (ownedReads >= listedFromRead - 1) hold?.await()
             ownedReads += 1
             ownedError?.let { throw it }
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
             return OwnedNodesDto(owner = "owner-id", nodes = nodes)
         }
+        override suspend fun selfKeyId() = "node-signer"
         override suspend fun occurrences(identityKeyId: String) = SelfOccurrencesResponse(identityKeyId, emptyList())
         override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse = error("not asked")
         override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse = error("not asked")
@@ -140,7 +134,6 @@ class MyDevicesPageTest {
         owner: Owner? = null,
         onAddDevice: () -> Unit = {},
         approve: ApproveDeviceViewModel? = owner?.let { approving(it) },
-        onOpenThisDevice: (() -> Unit)? = null,
         read: (ImageComposeScene) -> T,
     ): T {
         registered.clear()
@@ -160,7 +153,7 @@ class MyDevicesPageTest {
             CompositionLocalProvider(LocalShellPageRows provides lastRow) {
                 MyDevicesScreen(
                     viewModel = vm, onAddDevice = onAddDevice, onClaim = {}, approveDevice = approve, selfRoster = changes,
-                    seatReadAfterMs = readAfterMs, onOpenThisDevice = onOpenThisDevice,
+                    seatReadAfterMs = readAfterMs,
                 )
             }
         }.use {
@@ -296,18 +289,6 @@ class MyDevicesPageTest {
         }
     }
 
-    /** CSD-149 §2.2: this device is one page with two doors, More's "This device" and this device's row here. */
-    @Test
-    fun this_devices_row_opens_its_page_and_no_other_row_does() {
-        var opened = 0
-        page(Devices(listOf(here, phone)), Owner(), onOpenThisDevice = { opened++ }) {
-            assertEquals(listOf("btn_my_devices_open_this_device.node-here"), registered.keys.filter { "open_this_device" in it })
-            assertTrue(TestAutomation.triggerClick("btn_my_devices_open_this_device.node-here"))
-        }
-        assertEquals(1, opened)
-        assertEquals(entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE), openEntry(ShellEntry.MORE_DEVICE, hasAgent = false), "the page More's row opens")
-    }
-
     // ── A request that waits is the first thing in the card ─────────────────────────────────────────────────────
 
     @Test
@@ -406,13 +387,11 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             devices.later = listOf(here, phone)
             devices.listedFromRead = before + 2
-            devices.hold = CompletableDeferred()
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
             settle(scene)
             assertEquals(before + 1, devices.ownedReads, "read at once")
             assertFalse("identity_node_row_node-phone" in registered, "the node does not list it yet")
-            devices.hold!!.complete(Unit)
             pass(scene, readAfterMs[1] + 400)
             assertEquals(before + 2, devices.ownedReads, "and again a few seconds later")
             assertTrue("identity_node_row_node-phone" in registered, "the new device is in the list: ${registered.keys}")

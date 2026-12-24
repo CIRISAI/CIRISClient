@@ -7,8 +7,6 @@ import ai.ciris.mobile.shared.approvals.IdentityCapabilities
 import ai.ciris.mobile.shared.approvals.IdentityChange
 import ai.ciris.mobile.shared.approvals.IdentityProfile
 import ai.ciris.mobile.shared.approvals.IdentityProfileStatus
-import ai.ciris.mobile.shared.models.AgentRead
-import ai.ciris.mobile.shared.models.PartnershipOptionsDto
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.federation.YubiKeyStatus
@@ -29,7 +27,6 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
 import ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel
 import ai.ciris.mobile.shared.viewmodels.SafetyApi
@@ -41,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -49,6 +47,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineCapability
@@ -61,13 +60,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.util.prefs.Preferences
 import kotlin.test.AfterTest
@@ -270,7 +266,7 @@ class GreyedControlDrawnTest {
         }
     }
 
-    // ── the consent page: the arrangement the person is on ──
+    // ── the consent page: the arrangement the person is on, and reading it again ──
 
     @Test
     fun theConsentPagesGreyedButtonsStartNothing() {
@@ -278,7 +274,6 @@ class GreyedControlDrawnTest {
         var read = 0
         val current = mutableStateOf("temporary")
         val loading = mutableStateOf(false)
-        val named = AgentRead.Ok(PartnershipOptionsDto(requiredCategories = listOf("interaction")))
         draw({
             ConsentScreen(
                 consentData = ConsentScreenData(
@@ -286,20 +281,16 @@ class GreyedControlDrawnTest {
                     availableStreams = listOf(ConsentStreamInfo("partnered", "Partnered", "You both agree.")),
                 ),
                 isLoading = loading.value, onStreamSelect = {}, onRequestPartnership = { asked += 1 },
-                onRefresh = { read += 1 }, onNavigateBack = {}, partnershipOptions = named,
+                onRefresh = { read += 1 }, onNavigateBack = {},
             )
         }) {
             runsOnce("btn_stream_partnered") { asked }
             runsOnce("btn_consent_refresh") { read }
 
             current.value = "partnered"
-            frames()
-            startNothing("btn_stream_partnered") { asked }
-
-            // While a read is out its cards are gone (CSD-054), and only the refresh stands, off.
             loading.value = true
             frames()
-            startNothing("btn_consent_refresh") { asked to read }
+            startNothing("btn_stream_partnered", "btn_consent_refresh") { asked to read }
         }
     }
 
@@ -380,28 +371,24 @@ class GreyedControlDrawnTest {
     @Test
     fun enterStartsNoSecondConnectWhileTheFirstIsOut() {
         val asked = mutableListOf<String>()
-        val pressed = Job()
         val home = Files.createTempDirectory("greyed-").toFile()
         val kept = Preferences.userRoot().node("ai.ciris.test.greyed")
         try {
-            val viewModel = ServerConnectionViewModel(nodeThatNeverAnswers(asked, pressed), null, SecureStorage(home, home) { kept })
+            val viewModel = ServerConnectionViewModel(nodeThatNeverAnswers(asked), null, SecureStorage(home, home) { kept })
                 .also { made += it }
             draw({ ServerConnectionScreen(viewModel, onBack = {}) }) {
                 type("input_server_url", "http://other-device.test:4243")
                 val before = asked.size
                 mouse("input_server_url", rim = false)
                 enter()
-                assertTrue(viewModel.state.value.press != null, "Enter connects")
+                assertTrue(viewModel.isLoading.value, "Enter connects")
                 assertEquals(before + 1, asked.size, "the other device is asked once: $asked")
 
-                // The next address, typed while the first is still asked.
-                type("input_server_url", "http://third-device.test:4243")
                 enter()
                 assertEquals(before + 1, asked.size, "Enter asked a second time while Connect was greyed: $asked")
                 startNothing("btn_connect") { asked.size }
             }
         } finally {
-            pressed.complete()
             kept.removeNode()
             home.deleteRecursively()
         }
@@ -425,11 +412,8 @@ class GreyedControlDrawnTest {
         }
     }
 
-    /**
-     * A client whose every request waits, and is written to [asked]: nothing on this machine is asked. The app gives a request
-     * up after ten seconds; with [over] it waits for that, for on a busy machine a page is drawn and pressed for longer.
-     */
-    private fun nodeThatNeverAnswers(asked: MutableList<String> = mutableListOf(), over: Job? = null) = CIRISApiClient(
+    /** A client whose every request waits, and is written to [asked]: nothing on this machine is asked. */
+    private fun nodeThatNeverAnswers(asked: MutableList<String> = mutableListOf()) = CIRISApiClient(
         "http://no-node.test:1", null,
         object : HttpClientEngineBase("never-answers") {
             override val config = HttpClientEngineConfig()
@@ -441,7 +425,6 @@ class GreyedControlDrawnTest {
             @OptIn(InternalAPI::class)
             override suspend fun execute(data: HttpRequestData): HttpResponseData {
                 asked += data.url.toString()
-                if (over != null) withContext(NonCancellable) { over.join() }
                 awaitCancellation()
             }
         },

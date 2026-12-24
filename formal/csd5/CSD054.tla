@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 388741 distinct states with this model; TLC
+   The Python explorer reaches 123201 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,7 +17,7 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_history(s) == [s EXCEPT !.r_history = "pending", !.c_history_answer = "-", !.c_history_outcomes = "-"]
 Ask_options(s) == [s EXCEPT !.r_options = "pending", !.c_options_answer = "-"]
 Ask_queue(s) == [s EXCEPT !.r_queue = "pending", !.c_queue_answer = "-", !.c_queue_rows = "-", !.c_queue_metrics = "-"]
-Ask_record(s) == [s EXCEPT !.r_record = "pending", !.c_record_answer = "-", !.c_record_stream = "-", !.c_record_pending = "-", !.c_record_said = "-", !.c_record_pending_unread = "-", !.c_record_impact = "-", !.c_record_impact_unread = "-", !.c_record_audit = "-", !.c_record_audit_unread = "-"]
+Ask_record(s) == [s EXCEPT !.r_record = "pending", !.c_record_answer = "-", !.c_record_stream = "-", !.c_record_pending = "-", !.c_record_impact = "-", !.c_record_audit = "-"]
 Set_history_open_false(s) == [s EXCEPT !.l_history_open = "false"]
 Set_history_open_true(s) == [s EXCEPT !.l_history_open = "true"]
 Set_requested_false(s) == [s EXCEPT !.l_requested = "false"]
@@ -43,12 +43,8 @@ Init == st =
          c_record_answer |-> "-",
          c_record_stream |-> "-",
          c_record_pending |-> "-",
-         c_record_said |-> "-",
-         c_record_pending_unread |-> "-",
          c_record_impact |-> "-",
-         c_record_impact_unread |-> "-",
          c_record_audit |-> "-",
-         c_record_audit_unread |-> "-",
          r_options |-> "idle",
          c_options_answer |-> "-",
          r_queue |-> "idle",
@@ -60,12 +56,12 @@ Init == st =
          c_history_outcomes |-> "-",
          sheet |-> "none"]
 
-Answers_record == {a \in [answer : {"answered", "refused", "declined", "limited", "not_here"}, stream : {"none", "temporary", "partnered", "anonymous"}, pending : {"false", "true"}, said : {"none", "accepted", "declined", "undecided"}, pending_unread : {"false", "true"}, impact : {"false", "true"}, impact_unread : {"false", "true"}, audit : {"false", "true"}, audit_unread : {"false", "true"}] : ((a.answer = "answered") \/ (((((a.stream = "none") /\ (a.said = "none")) /\ (~(a.pending = "true"))) /\ (~(a.impact = "true"))) /\ (~(a.audit = "true")))) /\ ((a.answer = "answered") \/ (((~(a.pending_unread = "true")) /\ (~(a.impact_unread = "true"))) /\ (~(a.audit_unread = "true")))) /\ ((a.said = "none") \/ (~(a.pending = "true"))) /\ ((~(a.pending_unread = "true")) \/ ((a.said = "none") /\ (~(a.pending = "true")))) /\ ((~(a.impact_unread = "true")) \/ (~(a.impact = "true"))) /\ ((~(a.audit_unread = "true")) \/ (~(a.audit = "true"))) /\ ((a.stream \in {"partnered", "anonymous"}) \/ ((~(a.impact = "true")) /\ (~(a.impact_unread = "true"))))}
+Answers_record == {a \in [answer : {"answered", "refused", "declined", "limited", "not_here"}, stream : {"none", "temporary", "partnered", "anonymous"}, pending : {"false", "true"}, impact : {"false", "true"}, audit : {"false", "true"}] : ((a.answer = "answered") \/ ((((a.stream = "none") /\ (~(a.pending = "true"))) /\ (~(a.impact = "true"))) /\ (~(a.audit = "true")))) /\ ((a.stream \in {"partnered", "anonymous"}) \/ (~(a.impact = "true")))}
 
 Answer_record ==
     /\ st.r_record = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_record = "failed"])
-       \/ \E a \in Answers_record : st' = Norm([st EXCEPT !.r_record = "ok", !.c_record_answer = a.answer, !.c_record_stream = a.stream, !.c_record_pending = a.pending, !.c_record_said = a.said, !.c_record_pending_unread = a.pending_unread, !.c_record_impact = a.impact, !.c_record_impact_unread = a.impact_unread, !.c_record_audit = a.audit, !.c_record_audit_unread = a.audit_unread])
+       \/ \E a \in Answers_record : st' = Norm([st EXCEPT !.r_record = "ok", !.c_record_answer = a.answer, !.c_record_stream = a.stream, !.c_record_pending = a.pending, !.c_record_impact = a.impact, !.c_record_audit = a.audit])
 
 Answers_options == {a \in [answer : {"answered", "refused", "declined", "limited", "not_here"}] : TRUE}
 
@@ -121,7 +117,7 @@ Press_to_anonymous ==
 Press_partner ==
     /\ st.sheet = "none"
     /\ ((st.r_record = "ok") /\ (st.c_record_answer = "answered"))
-    /\ ((st.c_record_stream # "partnered") /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered")))
+    /\ (st.c_record_stream # "partnered")
     /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Set_requested_true(Set_write_result_none(st))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
 
 Press_open_history ==
@@ -274,13 +270,9 @@ Inv_L3_history_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_stream # "none")) => st.r_record = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.l_requested = "true") \/ (st.c_record_pending = "true"))) => st.r_record = "ok")
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (~(st.l_requested = "true"))) /\ (st.c_record_said # "none")) => st.r_record = "ok")
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (~(st.l_requested = "true"))) /\ (st.c_record_pending_unread = "true")) => st.r_record = "ok")
     /\ (((st.r_record = "ok") /\ (st.c_record_answer = "answered")) => st.r_record = "ok")
     /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_stream \in {"partnered", "anonymous"})) /\ (st.c_record_impact = "true")) => st.r_record = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_audit = "true")) => st.r_record = "ok")
-    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_impact_unread = "true")) => st.r_record = "ok")
-    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_audit_unread = "true")) => st.r_record = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered"))) => st.r_options = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered"))) => st.r_options = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered"))) => st.r_options = "ok")

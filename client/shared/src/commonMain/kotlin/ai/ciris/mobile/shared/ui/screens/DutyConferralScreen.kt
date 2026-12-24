@@ -171,13 +171,12 @@ fun DutyConferralScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        val said = if (msg == DutyConferralViewModel.ERROR_EDITION_UNREAD) localizedString(msg) else msg
                         Text(
-                            said,
+                            if (msg == DutyConferralViewModel.ERROR_EDITION_UNREAD) localizedString(msg) else msg,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f).testable("duty_error", said),
+                            modifier = Modifier.weight(1f).testable("duty_error"),
                         )
                     }
                 }

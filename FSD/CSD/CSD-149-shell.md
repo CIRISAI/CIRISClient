@@ -74,8 +74,7 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
 1. **Top bar.** It names the open destination, or the opened thing with its
    circle. It never names one circle over a list that spans several. The stop
    (CSD-145, `btn_stop_everything`) is at its end, in every destination, in the
-   same place, for a session that can stop the assistant (CSD-145 §2.1). This
-   card adds nothing to the stop and changes nothing in it.
+   same place. This card adds nothing to the stop and changes nothing in it.
 2. **Conditions notice.** The place under the top bar is the shell's
    `notice` (CIRISConstitution#251, ruled 2026-12-19; registry draft 7, CC
    `csd/CSD.md` §5.2). A `notice_<kind>` is a standing state that the shell
@@ -401,7 +400,7 @@ lists them.
 | Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
 | HealthReputation | CSD-004, CSD-044 | Decisions: Local community, Communities, Everyone | **More**, decisions | |
 | EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, decisions | |
-| Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5). A row only on a device that serves its routes, the 0.5 line (CSD-070 §3) |
+| Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5) |
 | Audit | CSD-071 | Record: every circle | **More**, the record | one list with the circle filter |
 | HouseholdMembers | CSD-101 | People: Family | **People**, the household's page | |
 | CommunityRoster | CSD-103 | People: Communities | **People**, the community's page | |
@@ -627,8 +626,7 @@ instances:
 ```yaml csd:acts
 acts:
   # The stop (CSD-145, `btn_stop_everything`): in the top bar of every destination, in every state, in one place. It
-  # opens CSD-145's sheet, which is that card's. An observer's session has none where an assistant runs (CSD-145 §2.1):
-  # what a session may do is no input of this model.
+  # opens CSD-145's sheet, which is that card's.
   - {id: stop, effect: [{leave: true}]}
   # The list asks by itself when its destination opens (the placed card's own read). Not a control.
   - {id: load, present: "listed and list = idle", effect: [{ask: list}]}
@@ -666,8 +664,7 @@ were deleted in phase 2 of CIRISClient#547.
    row on People (below);
 3. on Me and More, the entry or row that holds the card. An entry or row that
    holds one card opens it; one that holds several lists them, and the card's
-   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent,
-   and Commons only on a device that serves its routes (§2.7).
+   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent.
 
 The same on `compact` and `wide` (§2.1, 3).
 
@@ -712,8 +709,8 @@ decided): the tag is the one its `ItemRow` derives, and the app draws it
 its input; §6.3, 11, decided), and the page draws that one group: its members
 and invitations, and under them the group itself, CSD-102's rule, roles,
 moderators, held change, Moderation (CSD-065) and Leave (CIRISClient#547; §2.7,
-"the group's one page"). The page draws its group from the group's own read,
-and the group stands in the page's route. A household's row is not
+"the group's one page"). The page draws its group from the list read, not from
+the group's own read (CSD-103 gap `one-group-per-page`). A household's row is not
 drawn: `GET /v1/communities` lists no household and a 0.6 node founds none
 (CSD-103 gap `households-on-this-page`).
 
@@ -966,7 +963,7 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
 10. **The group rows on People: decided** (the client lead, 2026-12-18, as
     recommended). People opens on contacts and groups (§2.2), and a group's row
     opens its page. CSD-005 draws a "Groups" section above the contacts, one
-    row per group, from `GET /v1/communities`,
+    row per group, from the same read CSD-103 makes (`GET /v1/communities`),
     each an `ItemRow` that leaves for CSD-103 (CSD-005 §2, its model's `groups`
     part). §2.11's row tag is the one that `ItemRow` derives, and it is drawn
     (CIRISClient#383).
@@ -975,8 +972,8 @@ CSD-110's. The registry is vendored byte for byte and is not edited here.
     (`GET /v1/communities/{community_id}`): its members, its invitations, add,
     invite and remove (CSD-103 §1 and its model). It is reached from the
     group's row on People and from a chat's details, which is how a group of
-    two reaches it (CIRISClient#523). Built as decided, but for the door from a
-    chat's details (CSD-103 gap `chat-details-open-no-group-page`).
+    two reaches it (CIRISClient#523). The page still draws its group from the
+    list read, not the group's own (CSD-103 gap `one-group-per-page`).
 12. **My devices as one page: decided** (the client lead, 2026-12-18, as
     recommended). My devices opens on CSD-133's list with "Add a device" on
     it, as the brief's Task 2 says, which takes one press off approving a new

@@ -1,31 +1,27 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.RuntimeActionDeclined
 import ai.ciris.mobile.shared.models.*
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.stateWord
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Screen state for Skill Studio.
  */
 sealed class SkillStudioScreenState {
-    /** Editing a skill draft. [problems]: what it still needs, from the last try to preview it */
+    /** Loading drafts or skill data */
+    object Loading : SkillStudioScreenState()
+
+    /** Editing a skill draft */
     data class Editing(
         val draft: SkillDraft,
         val expandedCards: Set<String> = setOf("metadata"),
-        val problems: List<DraftProblem> = emptyList()
+        val validationErrors: List<String> = emptyList()
     ) : SkillStudioScreenState()
 
     /** Showing preview of generated SKILL.md */
@@ -35,32 +31,26 @@ sealed class SkillStudioScreenState {
         val activeTab: PreviewTab = PreviewTab.SKILL_MD
     ) : SkillStudioScreenState()
 
-    /** The agent is asked to check the SKILL.md (`POST …/import-skill/validate`) */
-    data class Checking(val draft: SkillDraft) : SkillStudioScreenState()
-
-    /** What its check answered: the report, and the [errors] it names. Import sends [markdown], which is what was checked */
+    /** Showing security report before import */
     data class SecurityReview(
         val draft: SkillDraft,
-        val markdown: String,
-        val report: SecurityReport,
-        val errors: List<String> = emptyList()
+        val report: SecurityReport
     ) : SkillStudioScreenState()
-
-    /** The check gave no report */
-    data class CheckFailed(val draft: SkillDraft, val failure: ReadFailure) : SkillStudioScreenState()
 
     /** Import in progress */
     data class Importing(val draft: SkillDraft) : SkillStudioScreenState()
 
-    /** The agent made the skill, and loaded it or did not */
+    /** Import succeeded */
     data class ImportSuccess(
         val moduleName: String,
-        val toolsCreated: List<String>,
-        val autoLoaded: Boolean
+        val toolsCreated: List<String>
     ) : SkillStudioScreenState()
 
-    /** The import was declined, or it isn't known whether it was done */
-    data class ImportNotDone(val draft: SkillDraft, val said: AssistantSaid) : SkillStudioScreenState()
+    /** Error state */
+    data class Error(
+        val message: String,
+        val draft: SkillDraft? = null
+    ) : SkillStudioScreenState()
 }
 
 enum class PreviewTab { SKILL_MD, SECURITY }
@@ -71,17 +61,17 @@ enum class PreviewTab { SKILL_MD, SECURITY }
 sealed class SkillStudioDialogState {
     object None : SkillStudioDialogState()
 
-    /** [index]: the tool's place in the draft, for a new one the place it will have */
     data class EditTool(
         val tool: ToolDefinition,
         val isNew: Boolean,
-        val index: Int
+        val index: Int = -1
     ) : SkillStudioDialogState()
 
-    /** A new parameter for the tool [of], which is held as it was typed: its dialog comes back with the parameter on it */
     data class EditParameter(
         val parameter: ToolParameter,
-        val of: EditTool
+        val isNew: Boolean,
+        val index: Int = -1,
+        val toolIndex: Int = -1
     ) : SkillStudioDialogState()
 
     data class EditEnvVar(
@@ -91,6 +81,12 @@ sealed class SkillStudioDialogState {
     ) : SkillStudioDialogState()
 
     data class AddTag(val currentTags: List<String>) : SkillStudioDialogState()
+
+    data class ConfirmDelete(
+        val itemType: String,
+        val itemName: String,
+        val onConfirm: () -> Unit
+    ) : SkillStudioDialogState()
 }
 
 /**
@@ -103,9 +99,7 @@ sealed class SkillStudioDialogState {
  * - Import as adapter
  */
 class SkillStudioViewModel(
-    private val apiClient: CIRISApiClient,
-    /** Reads the list of skills the agent carries again: it tells what became of an import nobody answered for */
-    private val readHeldAgain: () -> Unit
+    private val apiClient: CIRISApiClient
 ) : ViewModel() {
 
     companion object {
@@ -123,30 +117,88 @@ class SkillStudioViewModel(
     }
 
     // Main screen state
-    private val _state = MutableStateFlow<SkillStudioScreenState>(SkillStudioScreenState.Editing(SkillDraft()))
+    private val _state = MutableStateFlow<SkillStudioScreenState>(SkillStudioScreenState.Loading)
     val state: StateFlow<SkillStudioScreenState> = _state.asStateFlow()
 
     // Dialog state
     private val _dialogState = MutableStateFlow<SkillStudioDialogState>(SkillStudioDialogState.None)
     val dialogState: StateFlow<SkillStudioDialogState> = _dialogState.asStateFlow()
 
-    private var checkJob: Job? = null
-
     // ========================================================================
     // Draft Management
     // ========================================================================
 
     /**
-     * Create a new empty draft: the screen was opened. A check left over from the last visit is let go.
+     * Create a new empty draft.
      */
     fun createNewDraft() {
         log("INFO", "createNewDraft", "Creating new skill draft")
-        checkJob?.cancel()
-        _dialogState.value = SkillStudioDialogState.None
         _state.value = SkillStudioScreenState.Editing(
             draft = SkillDraft(),
             expandedCards = setOf("metadata")
         )
+    }
+
+    /**
+     * Load a draft from a source URL (ClawHub, GitHub, etc).
+     */
+    fun loadFromUrl(url: String) {
+        log("INFO", "loadFromUrl", "Loading skill from: $url")
+        viewModelScope.launch {
+            _state.value = SkillStudioScreenState.Loading
+            try {
+                // For now, create empty draft with source URL set
+                // TODO: Add API to fetch SKILL.md content from URL
+                _state.value = SkillStudioScreenState.Editing(
+                    draft = SkillDraft(sourceUrl = url),
+                    expandedCards = setOf("metadata")
+                )
+            } catch (e: Exception) {
+                log("ERROR", "loadFromUrl", "Failed to load: ${e.message}")
+                _state.value = SkillStudioScreenState.Error(
+                    message = "Failed to load skill: ${e.message}"
+                )
+            }
+        }
+    }
+
+    /**
+     * Load a draft from SKILL.md content (paste from clipboard).
+     */
+    fun loadFromContent(content: String) {
+        log("INFO", "loadFromContent", "Parsing skill content (${content.length} chars)")
+        viewModelScope.launch {
+            _state.value = SkillStudioScreenState.Loading
+            try {
+                // Validate and parse the content via API
+                val result = apiClient.validateSkill(content)
+                if (result.preview != null) {
+                    // Create draft from preview data
+                    val preview = result.preview
+                    _state.value = SkillStudioScreenState.Editing(
+                        draft = SkillDraft(
+                            name = preview.name,
+                            description = preview.description,
+                            version = preview.version,
+                            sourceUrl = preview.sourceUrl,
+                            instructions = preview.instructionsPreview,
+                            // Note: Full tool/env var parsing would need server-side support
+                            requiredBinaries = preview.requiredBinaries
+                        ),
+                        expandedCards = setOf("metadata")
+                    )
+                } else {
+                    _state.value = SkillStudioScreenState.Error(
+                        message = result.errors.firstOrNull() ?: "Invalid skill content"
+                    )
+                }
+            } catch (e: Exception) {
+                log("ERROR", "loadFromContent", "Failed to parse: ${e.message}")
+                _state.value = SkillStudioScreenState.Error(
+                    message = "Failed to parse skill: ${e.message}"
+                )
+            }
+        }
     }
 
     // ========================================================================
@@ -200,11 +252,9 @@ class SkillStudioViewModel(
     // ========================================================================
 
     fun showAddToolDialog() {
-        val current = getCurrentDraft() ?: return
         _dialogState.value = SkillStudioDialogState.EditTool(
             tool = ToolDefinition(name = ""),
-            isNew = true,
-            index = current.tools.size
+            isNew = true
         )
     }
 
@@ -247,20 +297,52 @@ class SkillStudioViewModel(
     // Parameter Editing (within Tool dialog)
     // ========================================================================
 
-    /** Add Parameter, in the dialog of a tool that holds [typed] by now: kept, whether that tool was ever saved or not. */
-    fun showAddParameterDialog(typed: ToolDefinition) {
-        val dialog = _dialogState.value as? SkillStudioDialogState.EditTool ?: return
+    fun showAddParameterDialog(toolIndex: Int) {
         _dialogState.value = SkillStudioDialogState.EditParameter(
             parameter = ToolParameter(name = ""),
-            of = dialog.copy(tool = typed)
+            isNew = true,
+            toolIndex = toolIndex
         )
     }
 
-    /** Puts the parameter on the tool it was typed for, and goes back to that tool's dialog. The draft gets both with Save there. */
+    fun showEditParameterDialog(toolIndex: Int, paramIndex: Int) {
+        val current = getCurrentDraft() ?: return
+        if (toolIndex in current.tools.indices) {
+            val tool = current.tools[toolIndex]
+            if (paramIndex in tool.parameters.indices) {
+                _dialogState.value = SkillStudioDialogState.EditParameter(
+                    parameter = tool.parameters[paramIndex],
+                    isNew = false,
+                    index = paramIndex,
+                    toolIndex = toolIndex
+                )
+            }
+        }
+    }
+
     fun saveParameter(parameter: ToolParameter) {
-        val dialog = _dialogState.value as? SkillStudioDialogState.EditParameter ?: return
-        val tool = dialog.of.tool
-        _dialogState.value = dialog.of.copy(tool = tool.copy(parameters = tool.parameters + parameter))
+        val dialogState = _dialogState.value
+        if (dialogState is SkillStudioDialogState.EditParameter) {
+            updateDraft { draft ->
+                val toolIndex = dialogState.toolIndex
+                if (toolIndex in draft.tools.indices) {
+                    val tool = draft.tools[toolIndex]
+                    val newParams = if (dialogState.isNew) {
+                        tool.parameters + parameter
+                    } else {
+                        tool.parameters.toMutableList().apply { set(dialogState.index, parameter) }
+                    }
+                    val newTools = draft.tools.toMutableList().apply {
+                        set(toolIndex, tool.copy(parameters = newParams))
+                    }
+                    draft.copy(tools = newTools, isDirty = true)
+                } else draft
+            }
+        }
+        // Go back to tool dialog
+        showEditToolDialog(
+            (dialogState as? SkillStudioDialogState.EditParameter)?.toolIndex ?: 0
+        )
     }
 
     fun deleteParameter(toolIndex: Int, paramIndex: Int) {
@@ -361,13 +443,13 @@ class SkillStudioViewModel(
 
     fun showPreview() {
         val current = getCurrentDraft() ?: return
-        val problems = current.validate()
+        val errors = current.validate()
 
-        if (problems.isNotEmpty()) {
+        if (errors.isNotEmpty()) {
             _state.value = SkillStudioScreenState.Editing(
                 draft = current,
                 expandedCards = ((_state.value as? SkillStudioScreenState.Editing)?.expandedCards ?: emptySet()),
-                problems = problems
+                validationErrors = errors
             )
             return
         }
@@ -390,70 +472,77 @@ class SkillStudioViewModel(
         val draft = when (val current = _state.value) {
             is SkillStudioScreenState.Preview -> current.draft
             is SkillStudioScreenState.SecurityReview -> current.draft
-            is SkillStudioScreenState.CheckFailed -> current.draft
-            is SkillStudioScreenState.ImportNotDone -> current.draft
+            is SkillStudioScreenState.Error -> current.draft
             else -> return
         }
 
-        _state.value = SkillStudioScreenState.Editing(
-            draft = draft,
-            expandedCards = setOf("metadata")
-        )
+        if (draft != null) {
+            _state.value = SkillStudioScreenState.Editing(
+                draft = draft,
+                expandedCards = setOf("metadata")
+            )
+        }
     }
 
     // ========================================================================
     // Import
     // ========================================================================
 
-    /** Asks the agent to check the SKILL.md on the preview. Nothing is imported by it. */
     fun validateAndShowSecurityReport() {
-        val preview = _state.value as? SkillStudioScreenState.Preview ?: return
+        val current = getCurrentDraft() ?: return
 
-        _state.value = SkillStudioScreenState.Checking(preview.draft)
-        checkJob = viewModelScope.launch {
-            _state.value = try {
-                val response = apiClient.validateSkill(preview.markdown)
-                SkillStudioScreenState.SecurityReview(
-                    draft = preview.draft,
-                    markdown = preview.markdown,
-                    report = response.security,
-                    errors = response.errors
+        viewModelScope.launch {
+            _state.value = SkillStudioScreenState.Loading
+            try {
+                val markdown = current.toSkillMd()
+                val response = apiClient.validateSkill(markdown)
+
+                _state.value = SkillStudioScreenState.SecurityReview(
+                    draft = current,
+                    report = response.security
                 )
             } catch (e: Exception) {
-                val failure = scanFailure(e)
-                log("WARN", "validateAndShowSecurityReport", "No report: ${failure.stateWord()}")
-                SkillStudioScreenState.CheckFailed(preview.draft, failure)
+                log("ERROR", "validateAndShowSecurityReport", "Validation failed: ${e.message}")
+                _state.value = SkillStudioScreenState.Error(
+                    message = "Validation failed: ${e.message}",
+                    draft = current
+                )
             }
         }
     }
 
-    /** Sends the SKILL.md that was checked, and only when the check cleared it. */
     fun importAsAdapter() {
-        val checked = _state.value as? SkillStudioScreenState.SecurityReview ?: return
-        if (!checked.report.safeToImport) return
+        val current = when (val state = _state.value) {
+            is SkillStudioScreenState.SecurityReview -> state.draft
+            is SkillStudioScreenState.Preview -> state.draft
+            else -> return
+        }
 
-        val sending = SkillStudioScreenState.Importing(checked.draft)
-        _state.value = sending
         viewModelScope.launch {
-            val came = try {
-                val response = apiClient.importSkill(checked.markdown, autoLoad = true)
-                if (!response.success) throw RuntimeActionDeclined(response.message)
-                log("INFO", "importAsAdapter", "Import succeeded, loaded=${response.autoLoaded}")
-                SkillStudioScreenState.ImportSuccess(
-                    moduleName = response.moduleName,
-                    toolsCreated = response.toolsCreated,
-                    autoLoaded = response.autoLoaded
-                )
+            _state.value = SkillStudioScreenState.Importing(current)
+            try {
+                val markdown = current.toSkillMd()
+                val response = apiClient.importSkill(markdown, sourceUrl = current.sourceUrl, autoLoad = true)
+
+                if (response.success) {
+                    log("INFO", "importAsAdapter", "Import succeeded: ${response.moduleName}")
+                    _state.value = SkillStudioScreenState.ImportSuccess(
+                        moduleName = response.moduleName,
+                        toolsCreated = response.toolsCreated
+                    )
+                } else {
+                    _state.value = SkillStudioScreenState.Error(
+                        message = response.message,
+                        draft = current
+                    )
+                }
             } catch (e: Exception) {
-                if (e is CancellationException && !currentCoroutineContext().isActive) throw e
-                val said = AssistantSaid.of(e)
-                log("WARN", "importAsAdapter", "Not done: ${said::class.simpleName}")
-                SkillStudioScreenState.ImportNotDone(checked.draft, said)
+                log("ERROR", "importAsAdapter", "Import failed: ${e.message}")
+                _state.value = SkillStudioScreenState.Error(
+                    message = "Import failed: ${e.message}",
+                    draft = current
+                )
             }
-            // The screen may have been left while it was out, and hold another draft by now: then the list alone tells.
-            val stillHere = _state.value === sending
-            if (stillHere) _state.value = came
-            if (!stillHere || (came as? SkillStudioScreenState.ImportNotDone)?.said == AssistantSaid.Unknown) readHeldAgain()
         }
     }
 
@@ -461,9 +550,8 @@ class SkillStudioViewModel(
     // Dialog Management
     // ========================================================================
 
-    /** Closes the form that is open. A parameter's form goes back to the tool it is for, with all that was typed for it. */
     fun dismissDialog() {
-        _dialogState.value = (_dialogState.value as? SkillStudioDialogState.EditParameter)?.of ?: SkillStudioDialogState.None
+        _dialogState.value = SkillStudioDialogState.None
     }
 
     fun showAddTagDialog() {
@@ -480,6 +568,8 @@ class SkillStudioViewModel(
             is SkillStudioScreenState.Editing -> current.draft
             is SkillStudioScreenState.Preview -> current.draft
             is SkillStudioScreenState.SecurityReview -> current.draft
+            is SkillStudioScreenState.Importing -> current.draft
+            is SkillStudioScreenState.Error -> current.draft
             else -> null
         }
     }
@@ -487,10 +577,7 @@ class SkillStudioViewModel(
     private fun updateDraft(transform: (SkillDraft) -> SkillDraft) {
         val current = _state.value
         if (current is SkillStudioScreenState.Editing) {
-            val draft = transform(current.draft)
-            // What was said to be missing is said of the draft as it is now
-            val problems = if (current.problems.isEmpty()) current.problems else draft.validate()
-            _state.value = current.copy(draft = draft, problems = problems)
+            _state.value = current.copy(draft = transform(current.draft))
         }
     }
 }

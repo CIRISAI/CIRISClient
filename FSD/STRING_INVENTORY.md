@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7367 keys in 29 languages.**
+**6655 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6053 |
-| server | 518 |
+| client | 5408 |
+| server | 513 |
 | agent | 28 |
-| unclaimed | 768 |
+| unclaimed | 706 |
 
 ## Held in the app
 
@@ -25,19 +25,19 @@ bound: the node serves that screen once it answers.
 
 | Set | Keys |
 |---|---|
-| connect | 30 |
-| startup | 19 |
+| connect | 16 |
+| startup | 20 |
 
 ## Duplicates
 
-403 English strings sit under 1101 keys.
+388 English strings sit under 1051 keys.
 
-- **Same in every language:** 91 groups, 194 keys.
+- **Same in every language:** 88 groups, 186 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 288 groups, 855 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 276 groups, 813 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 24 groups, 52 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 139 keys, 46 of them duplicates.
+- **Confirmation facts:** 132 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -71,7 +71,7 @@ Sentences that differ, most languages first:
 
 ## Dead root keys
 
-41 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
+1 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
 back to them, so they are unreachable and still translated. Marked `dead_root`.
 
 ## Unclaimed, by section
@@ -79,14 +79,14 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | Section | Keys |
 |---|---|
 | `operator` | 64 |
-| `commons_surface` | 57 |
-| `admin` | 55 |
-| `setup` | 54 |
+| `commons_surface` | 58 |
+| `setup` | 57 |
+| `admin` | 56 |
 | `adapters` | 43 |
-| `network` | 41 |
 | `drive` | 37 |
-| `mesh_config` | 33 |
-| `commons` | 30 |
+| `mesh_config` | 34 |
+| `network` | 34 |
+| `commons` | 28 |
 | `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |
@@ -95,7 +95,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `accord` | 18 |
 | `moderation` | 18 |
 | `family` | 17 |
-| `emergency` | 15 |
 | `membership` | 14 |
 | `add_device` | 12 |
 | `contacts` | 10 |
@@ -104,16 +103,15 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `community` | 8 |
 | `custody` | 7 |
 | `mesh` | 7 |
-| `self` | 7 |
+| `self` | 6 |
+| `startup` | 6 |
 | `consent` | 5 |
-| `startup` | 4 |
 | `trust_root` | 4 |
-| `operator_ui` | 3 |
 | `system` | 3 |
 | `decisions` | 2 |
 | `auth` | 1 |
 | `call_room_has_no_key` | 1 |
-| `erasure_not_in_62` | 1 |
+| `config` | 1 |
 | `families` | 1 |
 | `files_chunked_not_served` | 1 |
 | `mesh_shape_file_too_large` | 1 |
@@ -122,8 +120,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `onion_tier_unavailable_floor` | 1 |
 | `onion_tier_unavailable_liveness` | 1 |
 | `owner_requests` | 1 |
-| `partnership_queue` | 1 |
-| `settings` | 1 |
+| `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
 | `setup_seat_must_relay` | 1 |
@@ -141,5 +138,4 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `setup_validation_trace_consent_required` | 1 |
 | `setup_validation_username_required` | 1 |
 | `setup_validation_username_reserved` | 1 |
-| `transport` | 1 |
 | `write_author_has_no_wrap_target` | 1 |

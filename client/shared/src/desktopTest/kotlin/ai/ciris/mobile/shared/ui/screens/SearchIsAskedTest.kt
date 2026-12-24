@@ -1,10 +1,10 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.UsersScreenState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -46,8 +47,8 @@ class SearchIsAskedTest {
         val asked = mutableListOf<String>()
         enterIn("input_users_search") {
             UsersScreen(
-                state = UsersScreenState(), onRefresh = {}, onQueryChange = {}, onSearch = { asked += it }, onFilterChange = {}, onSelectUser = {},
-                onClearSelection = {}, onNextPage = {}, onPreviousPage = {},
+                state = UsersScreenState(), onRefresh = {}, onSearch = { asked += it }, onFilterChange = {}, onSelectUser = {},
+                onClearSelection = {}, onNextPage = {}, onPreviousPage = {}, onNavigateBack = {},
             )
         }
         assertEquals(1, asked.size, "the list was asked once")
@@ -60,8 +61,8 @@ class SearchIsAskedTest {
             return FirstRunKit.Scene(900, 800, 1f) {
                 FirstRunKit.Themed {
                     UsersScreen(
-                        state = state, onRefresh = {}, onQueryChange = {}, onSearch = {}, onFilterChange = {}, onSelectUser = {},
-                        onClearSelection = {}, onNextPage = {}, onPreviousPage = {},
+                        state = state, onRefresh = {}, onSearch = {}, onFilterChange = {}, onSelectUser = {},
+                        onClearSelection = {}, onNextPage = {}, onPreviousPage = {}, onNavigateBack = {},
                     )
                 }
             }.use { it.frames(10); FirstRunKit.registered.toMap() }
@@ -80,7 +81,7 @@ class SearchIsAskedTest {
         enterIn("input_memory_search") {
             MemoryScreen(
                 memoryState = MemoryScreenState(), onRefresh = {}, onSearch = { asked += it }, onFilterChange = {}, onNodeSelect = {},
-                onClearSelection = {},
+                onClearSelection = {}, onNavigateBack = {},
             )
         }
         assertEquals(1, asked.size, "the memories were asked once")

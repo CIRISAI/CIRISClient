@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Data models for OpenClaw skill import and Skill Studio.
@@ -103,30 +102,27 @@ data class SkillValidateResult(
 // Skill Studio Draft Models (local editing)
 // ============================================================================
 
-/** Category for skills. [textKey] is its name in the bundle. */
-enum class SkillCategory(val value: String, val textKey: String) {
-    GENERAL("general", "mobile.skill_category_general"),
-    COMMUNICATION("communication", "mobile.skill_category_communication"),
-    MEMORY("memory", "nav.surface.memory"),
-    SYSTEM("system", "nav.surface.system"),
-    SECRETS("secrets", "mobile.skill_category_secrets"),
-    AUTOMATION("automation", "mobile.skill_category_automation"),
-    DATA("data", "nav.surface.data"),
-    DEVELOPMENT("development", "mobile.skill_category_development")
+/** Category for skills. */
+enum class SkillCategory(val value: String, val displayName: String) {
+    GENERAL("general", "General"),
+    COMMUNICATION("communication", "Communication"),
+    MEMORY("memory", "Memory"),
+    SYSTEM("system", "System"),
+    SECRETS("secrets", "Secrets"),
+    AUTOMATION("automation", "Automation"),
+    DATA("data", "Data"),
+    DEVELOPMENT("development", "Development")
 }
 
-/** Parameter type for tool parameters. [textKey] is its name in the bundle. */
-enum class ParameterType(val value: String, val textKey: String) {
-    STRING("string", "mobile.skill_type_text"),
-    NUMBER("number", "mobile.skill_type_number"),
-    INTEGER("integer", "mobile.skill_type_integer"),
-    BOOLEAN("boolean", "mobile.skill_type_boolean"),
-    ARRAY("array", "mobile.skill_type_array"),
-    OBJECT("object", "mobile.skill_type_object")
+/** Parameter type for tool parameters. */
+enum class ParameterType(val value: String, val displayName: String) {
+    STRING("string", "String"),
+    NUMBER("number", "Number"),
+    INTEGER("integer", "Integer"),
+    BOOLEAN("boolean", "Boolean"),
+    ARRAY("array", "Array"),
+    OBJECT("object", "Object")
 }
-
-/** Something a draft still needs before its preview: a sentence of the bundle, and what it is filled with. */
-data class DraftProblem(val textKey: String, val params: Map<String, String> = emptyMap())
 
 /** A tool parameter definition. */
 data class ToolParameter(
@@ -189,20 +185,19 @@ data class SkillDraft(
     val localId: String? = null
 ) {
     /**
-     * Generate SKILL.md content from this draft. Its head is YAML, where a colon, a `#`, a line break or a bare number in
-     * what a person typed means something else, so every value is written as a string in quotes ([quoted]).
+     * Generate SKILL.md content from this draft.
      */
     fun toSkillMd(): String = buildString {
         appendLine("---")
-        appendLine("name: ${quoted(name)}")
-        if (description.isNotBlank()) appendLine("description: ${quoted(description)}")
-        appendLine("version: ${quoted(version)}")
-        if (author.isNotBlank()) appendLine("author: ${quoted(author)}")
-        if (homepage.isNotBlank()) appendLine("homepage: ${quoted(homepage)}")
-        if (license.isNotBlank()) appendLine("license: ${quoted(license)}")
+        appendLine("name: $name")
+        if (description.isNotBlank()) appendLine("description: $description")
+        appendLine("version: $version")
+        if (author.isNotBlank()) appendLine("author: $author")
+        if (homepage.isNotBlank()) appendLine("homepage: $homepage")
+        if (license.isNotBlank()) appendLine("license: $license")
         appendLine("category: ${category.value}")
         if (tags.isNotEmpty()) {
-            appendLine("tags: [${tags.joinToString(", ") { quoted(it) }}]")
+            appendLine("tags: [${tags.joinToString(", ")}]")
         }
 
         // OpenClaw metadata block
@@ -212,10 +207,10 @@ data class SkillDraft(
             if (environmentVariables.isNotEmpty() || requiredBinaries.isNotEmpty()) {
                 appendLine("    requires:")
                 if (environmentVariables.isNotEmpty()) {
-                    appendLine("      env: [${environmentVariables.joinToString(", ") { quoted(it.name) }}]")
+                    appendLine("      env: [${environmentVariables.joinToString(", ") { it.name }}]")
                 }
                 if (requiredBinaries.isNotEmpty()) {
-                    appendLine("      bins: [${requiredBinaries.joinToString(", ") { quoted(it) }}]")
+                    appendLine("      bins: [${requiredBinaries.joinToString(", ")}]")
                 }
             }
         }
@@ -252,27 +247,28 @@ data class SkillDraft(
         }
     }
 
-    /** A string as JSON writes it, which YAML reads as it stands. */
-    private fun quoted(value: String): String = JsonPrimitive(value).toString()
-
     /**
-     * What the draft still needs before it can be previewed.
+     * Validate the draft and return any errors.
      */
-    fun validate(): List<DraftProblem> = buildList {
-        fun numbered(textKey: String, index: Int) = add(DraftProblem(textKey, mapOf("index" to (index + 1).toString())))
-
-        if (name.isBlank()) add(DraftProblem("mobile.skill_error_name_required"))
-        else if (!name.matches(Regex("^[a-z0-9-]+$"))) add(DraftProblem("mobile.skill_error_name_format"))
-        if (description.isBlank()) add(DraftProblem("mobile.skill_error_desc_required"))
-        if (instructions.isBlank()) add(DraftProblem("mobile.skill_error_instructions_required"))
+    fun validate(): List<String> = buildList {
+        if (name.isBlank()) add("Skill name is required")
+        if (name.contains(" ")) add("Skill name should use hyphens, not spaces")
+        if (name.isNotBlank() && !name.matches(Regex("^[a-z0-9-]+$"))) {
+            add("Skill name should only contain lowercase letters, numbers, and hyphens")
+        }
+        if (description.isBlank()) add("Description is required")
+        if (instructions.isBlank()) add("Instructions are required")
 
         for ((index, tool) in tools.withIndex()) {
-            if (tool.name.isBlank()) numbered("mobile.skill_error_tool_name", index)
-            if (tool.description.isBlank()) numbered("mobile.skill_error_tool_desc", index)
+            if (tool.name.isBlank()) add("Tool #${index + 1} is missing a name")
+            if (tool.description.isBlank()) add("Tool '${tool.name}' is missing a description")
         }
 
         for ((index, env) in environmentVariables.withIndex()) {
-            if (!env.name.matches(Regex("^[A-Z][A-Z0-9_]*$"))) numbered("mobile.skill_error_env_name", index)
+            if (env.name.isBlank()) add("Environment variable #${index + 1} is missing a name")
+            if (env.name.isNotBlank() && !env.name.matches(Regex("^[A-Z][A-Z0-9_]*$"))) {
+                add("Environment variable '${env.name}' should be UPPER_SNAKE_CASE")
+            }
         }
     }
 }

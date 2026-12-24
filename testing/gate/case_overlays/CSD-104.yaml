@@ -6,8 +6,8 @@ given:
   "/v1/federation/peers/{key_id}/trust": peer
   option: device                             # the four trust settings: every peer page has them
 tags:
-  banner: [banner_federation_error]          # ErrorBanner, drawn from ui/screens/federation/ErrorBanner.kt
-  banner_dismiss: [btn_dismiss_error]        # the same
+  banner: [banner_federation_error]          # ErrorBanner, drawn from ui/screens/federation/NetworkIdentityScreen.kt:631 (CSD-032's file)
+  banner_dismiss: [btn_dismiss_error]        # the same, :657
 merge:
   inputs:
     local:

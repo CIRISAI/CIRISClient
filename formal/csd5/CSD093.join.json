@@ -7,7 +7,7 @@
  "card": "CSD-093",
  "surface": "add_device",
  "registry_draft": 7,
- "distinct_states": 21188,
+ "distinct_states": 26392,
  "context": [],
  "locals": {
   "contact": {
@@ -149,26 +149,24 @@
      "id": "send",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_device_send",
-      "reason": "btn_add_device_send__reason"
+      "root": "btn_add_device_send"
      },
      "shows": [],
      "sent_from": "action",
      "present": "can_send",
-     "enabled": "contact != blank",
+     "enabled": null,
      "per": null
     },
     {
      "id": "new_request",
      "primitive": "Action",
      "tags": {
-      "root": "btn_add_device_new_request",
-      "reason": "btn_add_device_new_request__reason"
+      "root": "btn_add_device_new_request"
      },
      "shows": [],
      "sent_from": "action",
      "present": "shown and (over or interrupted)",
-     "enabled": "contact != blank",
+     "enabled": null,
      "per": null
     }
    ],
@@ -198,7 +196,7 @@
      "shows": [],
      "sent_from": "action",
      "present": "cancellable",
-     "enabled": "cancel_line != unsure or live",
+     "enabled": "cancel_line != unsure",
      "per": null
     }
    ],
@@ -392,7 +390,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "cancel_line = unsure and live and cancellable",
+   "present": "cancel_line = unsure and live",
    "tags": {
     "root": "txt_add_device_cancel_still_live"
    }

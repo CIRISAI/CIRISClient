@@ -46,38 +46,38 @@ fields:
     use: read
     type: string
     example: "gpt-4o-mini"
-    renders: "NOT DRAWN. The provider list's answer names no model (LLMProviderStatus: name, healthy, enabled, priority, metrics, circuit_breaker), and the one composable that drew the configured model (`ProvidersContent`, the old BYOK form) is never called (§2.2). The model is chosen only while adding a provider (`opt_llm_settings_cloud_model`)"
+    renders: "NOT DRAWN. The provider list's answer names no model (LLMProviderStatus: name, healthy, enabled, priority, metrics, circuit_breaker), and the one composable that drew the configured model (`ProvidersContent`, the old BYOK form) is never called (§2.2). The model is chosen only while adding a provider (`input_add_provider_model`)"
     tag: "proposed:txt_llm_settings_provider_model"
   - ceg: x_private:llm_base_url
     use: read
     type: string
     example: "http://192.168.1.40:11434/v1"
-    renders: "NOT DRAWN for a provider the bus holds, for the same reason; a discovered server's address is drawn on its row while adding it (`row_llm_settings_server.${server.id}`)"
+    renders: "NOT DRAWN for a provider the bus holds, for the same reason; a discovered server's address is drawn on its row while adding it (`server_${server.id}`)"
     tag: "proposed:txt_llm_settings_provider_url"
   - ceg: x_private:llm_api_key
     use: read
     type: string
     example: "sk-…redacted"
-    renders: "Your key — typed while adding a cloud provider, masked; the app posts it to the AI assistant and does not keep it (the form lets it go at the press, `CloudProviderForm.take`)"
-    tag: input_llm_settings_cloud_key
+    renders: "Your key — typed while adding a cloud provider, masked; the app posts it to the AI assistant and does not keep it (AddProviderCard clears it at the press)"
+    tag: input_add_provider_api_key
   - ceg: x_private:llm_provider_priority
     use: read
     type: int
     example: 1
-    renders: "Critical / Primary / Standard / Backup / Last resort — the priority the AI assistant keeps for a provider, a menu per provider under Advanced (`PUT /v1/system/llm/providers/{name}/priority`). Its bus doesn't follow it (gap `priority-not-followed`), so a line above the menus says so and no provider's row carries it"
-    tag: "btn_llm_settings_priority_menu.${provider.name}"
+    renders: "Primary / Backup / Last Resort — the order the bus tries providers in, a menu per provider under Advanced (`PUT /v1/system/llm/providers/{name}/priority`)"
+    tag: "priority_${provider.name}"
   - ceg: x_private:llm_circuit_breaker_state
     use: display-only
     type: "enum[closed,open,half_open]"
     example: "open"
-    renders: "Paused after errors; tried again by itself — drawn per provider under Advanced (ProviderCircuitBreakerRow: Healthy / Paused after errors / Testing Recovery, with Reset when not closed), on the provider's own row, and as a count in the status overview (`N paused`)"
+    renders: "Paused due to errors — drawn per provider under Advanced (ProviderCircuitBreakerRow: Active and protecting / Paused due to errors / Testing recovery..., with Reset when not closed), and as a count in the status overview (`N provider(s) paused`)"
     tag: "txt_llm_settings_breaker.${provider.name}"
   - ceg: x_private:ciris_services_enabled
     use: read
     type: bool
     example: true
     renders: "Use CIRIS's hosted models — a switch under Advanced. Turning it off takes one step in the model (§2.1: the enable route undoes it); the code puts a confirm in front of the switch and none in front of the Disable button on the Providers card (gap `hosted-off-confirmed`, open question §7.1)"
-    tag: btn_llm_settings_switch_off
+    tag: switch_ciris_services
   - ceg: "config:{scope}"
     bind: {scope: llm}
     use: display-only
@@ -97,10 +97,10 @@ is the right family and `llm` is a legitimate open-vocabulary scope
 `transport`, `load`; the vocabulary is open per CC 4.5.1.1).
 
 ```yaml csd:states
-populated: {tag: state_llm_settings_providers_state, renders: "one row per provider the bus holds. The block's own tag says it by its value, `populated`"}
-empty:     {tag: state_llm_settings_providers_state__empty, renders: "'No AI provider yet. Add one below.', drawn only when the read ANSWERED with none (L3), as 'No loaded adapter brings a model.' is for the adapters' list. The add section stays the one useful next action"}
-loading:   {tag: state_llm_settings_providers_state__loading, renders: "a progress affordance and no sentence, while the read is out"}
-error:     {tag: state_llm_settings_providers_state__error, renders: "a persistent sentence with the reason where the list would be; the configuration, the bus, the adapter list and the server search each have a block of their own that says the same of theirs. Before the setup review a failed `GET /v1/system/llm/providers` or `GET /v1/system/adapters` became an empty list and read exactly like 'none' (`LlmSettingsReadStateTest`, red against it). What a write came to is one line per section instead (§2.1 `said`), which goes by itself"}
+populated: {tag: "proposed:llm_providers_list"}
+empty:     {tag: llm_providers_empty, renders: "'No providers registered' — in the model only when the read ANSWERED with none; the code also draws it before the first answer and while a read is out, because `llmReadState` sees an empty list and no error (gap `empty-before-answer`). The add section stays the one useful next action"}
+loading:   {tag: "proposed:llm_loading", renders: "a progress affordance and no sentence"}
+error:     {tag: llm_providers_error, renders: "a persistent sentence with the reason where the list would be (`llm_providers_error`, and `llm_adapters_error` for the adapter list). Before the setup review a failed `GET /v1/system/llm/providers` or `GET /v1/system/adapters` became an empty list and read exactly like 'none' (`LlmSettingsReadStateTest`, red against it). Action failures still use the transient snackbar"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -125,20 +125,20 @@ local:
   open_providers: {type: bool}
   open_add:       {type: bool}
   open_advanced:  {type: bool}
-  # What the last write of a part came to, said in a line of its own for ten seconds (LLMSettingsViewModel `said`,
-  # SAID_FOR_MS): the AI assistant said no (declined), with its reason, or no answer came (unknown).
+  # What the last write of a part came to, said until the snackbar goes (LLMSettingsScreen.kt:169-182): the AI
+  # assistant said no (declined), or no answer came (unknown). The code says both alike (gap `outcomes-transient`).
   said:     {type: enum, values: [none, declined, unknown]}
   adv_said: {type: enum, values: [none, declined, unknown]}
   add_said: {type: enum, values: [none, declined, unknown]}
   # A provider's priority menu is open (ProviderCircuitBreakerRow `priorityExpanded`, remembered by the row).
   priority_open: {type: bool, lives_while: "open_advanced and providers = ok and providers.rows"}
-  # The cloud form (viewmodels/CloudProviderForm.kt): open, the provider picked, the key typed, the model chosen.
-  # Remembered by the card, so closing the Add section lets them go; the key is cleared at the press of Add.
+  # The cloud form (AddProviderCard): open, the provider picked, the key typed, the model chosen. Remembered by the
+  # card, so closing the Add section lets them go; the key is cleared at the press of Add.
   cloud_open:  {type: bool, lives_while: open_add}
   cloud_type:  {type: enum, values: [openai, other], lives_while: open_add}
   cloud_key:   {type: text, lives_while: open_add}
   cloud_model: {type: enum, values: [none, picked], lives_while: "open_add and check = ok and check.models in [live, cached]"}
-  # The model picker of a found server that lists more than one model (LocalLlmDiscovery.kt `ServerModelPicker`).
+  # The model picker of a found server that lists more than one model (LocalLlmDiscovery.kt:264-338).
   server_pick: {type: bool, lives_while: "open_add and discovery = ok and discovery.found and discovery.many"}
   # The model picked in it (`selectedModelForAdd`): the server's first as the picker opens, or another one the person
   # pressed; `other` stands for any one of them.
@@ -152,13 +152,10 @@ reads:
   #   middleware/held_allowlist.py) is drawn by the shell's notice on every screen (registry draft 7, notice_stop);
   #   this card draws a read it refuses as one that could not be read, for this read and every read below.
   # `proxy`: the client's own reading, "CIRIS proxy" when the status says hosted is allowed and the base URL names
-  # ciris.ai or ciris-services, as the assistant itself tells its own (CIRISApiClient.kt `urlIsCirisProxy`; a person's own
-  # proxy is not CIRIS's). It is what the AI assistant is set to, not whether hosted is allowed, and not who answers: the
-  # bus picks among every provider it holds (`providers.own`).
-  # It is false whenever the status asked here said barred, so the Providers section's hosted card (and its Turn
+  # ciris or proxy (CIRISApiClient.kt `urlIsCirisProxy`). It is who serves the requests, not whether hosted is allowed;
+  # but it is false whenever the status asked here said barred, so the Providers section's hosted card (and its Turn
   # back on) is drawn while hosted is barred only between a Disable on this visit and the next configuration read
-  # (the next visit, or Refresh). The model keeps `proxy` and `hosted` apart, which allows that window; what is said of
-  # who serves the requests follows `hosted` and the list in it, not `proxy` alone (`mode_line`, `proxy_line`).
+  # (the next visit, or Refresh). The model keeps `proxy` and `hosted` apart, which allows that window.
   config:
     via: {verb: GET, path: /v1/setup/config}
     of: []
@@ -168,7 +165,7 @@ reads:
   # router :1325). 200 {owner_hint: null | {masked_email, first_name, auth_type, oauth_provider}}; 503 "store: ..."
   # (:1278), which is `failed`. `offered`: oauth_provider is a sign-in provider (Google or Apple), the owner's ruling
   # of CIRISClient#389 (SetupSteps.kt `hostedAiOfferFor`). A null hint (no owner yet; not reachable by a signed-in
-  # owner) says nothing of how an owner signs in, so it is `failed` too.
+  # owner) is not offered.
   owner:
     via: {verb: GET, path: /v1/auth/owner-hint}
     of: []
@@ -182,7 +179,7 @@ reads:
     carries:
       allowed: {type: bool, facet: data}
   # GET /v1/system/adapters (routes/system/adapters.py:164; require_observer), filtered here to the adapters whose
-  # services_registered names LLM (LLMSettingsViewModel `bringsModel`). 200 {data: {adapters, total_count, running_count}}.
+  # services_registered names LLM (LLMSettingsViewModel.loadStatus). 200 {data: {adapters, total_count, running_count}}.
   # `rows`: at least one LLM adapter. The api adapter registers no LLM service (adapters/api/adapter.py:161-186), so the
   # Kotlin's hiding of Remove for type `api` never applies in this list.
   adapters:
@@ -199,18 +196,14 @@ reads:
   # GET /v1/system/llm/providers (llm_routes.py:399-475; setup-or-ADMIN; 503 as for the bus). 200 {data: {providers:
   # [{name, healthy, enabled, priority, metrics, circuit_breaker}], total_count}}, read from the service registry.
   # `rows`: at least one provider. `tripped`, of the modelled row: its breaker is open or half open (:443-451).
-  # `own`: at least one that isn't CIRIS's, by the AI assistant's own rule for them, "ciris" in the name (:1066). Beside a
-  # person's own provider it registers hosted AI too (`ciris_proxy_fallback`), and the bus picks among both.
   providers:
     via: {verb: GET, path: /v1/system/llm/providers}
     of: []
     carries:
       rows:    {type: bool, facet: data}
       tripped: {type: bool, facet: data}
-      own:     {type: bool, facet: data}
     where:
       - "providers.rows or not providers.tripped"
-      - "providers.rows or not providers.own"
   # This device's own probe of whether it could run a model (probeLocalInferenceCapability, asked once as the screen
   # opens). No route. `capable`: isReady.
   capability:
@@ -221,7 +214,7 @@ reads:
   # POST /v1/setup/discover-local-llm (routes/setup/llm_routes.py:237-284; setup-or-auth :33-54, whose 401 is a
   # sentence), asked by Discover Servers. 200 {data: {servers: [{id, label, url, server_type, models, ...}],
   # total_count, discovery_methods, error}}. A scan that threw is a 200 with no servers and `error: str(e)`
-  # (:276-284): a sentence and no id, so it is `failed`, and the client throws it as that.
+  # (:276-284): a sentence and no id, so this card reads it as `failed` (gap `scan-error-as-none`).
   # `found`: at least one server. `many`: the modelled server lists more than one model.
   discovery:
     via: {verb: POST, path: /v1/setup/discover-local-llm}
@@ -232,12 +225,11 @@ reads:
     where:
       - "discovery.found or not discovery.many"
   # Check Key & Fetch Models: POST /v1/setup/list-models (llm_routes.py:222-234; setup-or-auth), taken over the
-  # provider and the key (LlmConfigCheck.kt `checkLlmConfig`: the list is the key's check). It names the provider's own
-  # address (CloudProviders.kt): for an id it has no address for, the AI assistant asks api.openai.com with the key it was
-  # given (llm_validation.py `_PROVIDER_BASE_URLS`). 200 {data: {provider, models, total_count, source, error}}
+  # provider and the key (LlmConfigCheck.kt `checkLlmConfig`: with no model chosen yet it skips validate-llm and the
+  # list is the key's check, :164-201). 200 {data: {provider, models, total_count, source, error}}
   # (setup/llm_validation.py:773-820): `live`, the provider's own list; `cached`, the static table the agent falls back
   # to when the key is refused or the provider does not answer (:776-811); `none`, an empty list. A non-2xx is
-  # `failed` (CIRISApiClient.listModels returns source "error", and `checkLlmConfig` throws it).
+  # `failed` (CIRISApiClient.listModels returns source "error" with no models, which the check draws as a failure).
   check:
     via: {verb: POST, path: /v1/setup/list-models}
     of: [cloud_type, cloud_key]
@@ -262,16 +254,11 @@ writes:
     confirm: true
     observed_by: adapters
   # DELETE /v1/system/llm/providers/{name} (llm_routes.py:752-811; setup-or-ADMIN; 404 "Provider '<name>' not found"
-  # :776, 500 :781, sentences). Unregisters the provider and deletes its saved configuration in the graph
-  # (persist_delete_provider). The key it was added with is not kept by this
-  # device, so putting it back is typing the key again: no
-  # way back, so it is confirmed, by the same reading CSD-020 gives an adapter's removal. One that the AI assistant
-  # makes itself at every start (`ciris_secondary`, `ciris_proxy_fallback`, a replica, an adapter's own) is not in the
-  # saved configuration and is back after its next start; its name alone doesn't tell, so the sheet says both.
-  # The one that setup made (`<provider>_primary`) isn't in it either: it is built from the .env at every start, and the
-  # removal should take the lines it is built from (persistence/llm_providers.py:80-125, :393-401). `local_primary` loses
-  # its model, a localhost address and the stand-in for a key, and keeps a key that a person typed; any other loses no
-  # line. With its key it is back after the next start, and the sheet says that (gap `setup-provider-comes-back`).
+  # :776, 500 :781, sentences). Unregisters the provider and deletes its saved configuration, graph and .env
+  # (persist_delete_provider; for a boot primary, any `<provider>_primary`, it comments out the .env lines that
+  # rebuild it at start, persistence/llm_providers.py:385-420). The key it was added with is not kept by this
+  # device, so putting it back is typing the key again, and a boot primary comes back only by running setup again: no
+  # way back, so it is confirmed, by the same reading CSD-020 gives an adapter's removal.
   remove_provider:
     via: {verb: DELETE, path: "/v1/system/llm/providers/{name}"}
     sends: []
@@ -372,9 +359,10 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/LocalLlmDiscovery.kt
 instances:
-  # ── The page and its status overview (`StatusOverviewCard`).
+  # ── The page and its status overview (LLMSettingsScreen.kt:282-298, :414-555).
   - {id: page, primitive: CardShell}
-  # The AI configuration's read, a block of its own: no section waits for it.
+  # The AI configuration's read. The code draws `llm_loading` in place of every section while it is out (gap
+  # `page-waits-for-config`); the model draws it as this block only.
   - id: config_state
     primitive: StateBlock
     of: config
@@ -383,12 +371,12 @@ instances:
       loading:   "config = pending"
       error:     "config = failed"
       populated: "config = ok"
-  # Mode: CIRIS Proxy, where the AI assistant is set to it and hosted AI is allowed; else BYOK. Where it is set to it and
-  # the status was not read, which of the two isn't known, and nothing is said.
-  - {id: mode_line, primitive: FieldRow, of: config, present: "config = ok and (not config.proxy or hosted = ok)"}
+    was: {loading: llm_loading}
+  # Mode: CIRIS Proxy or BYOK, the configuration's `proxy`.
+  - {id: mode_line, primitive: FieldRow, of: config, present: "config = ok"}
   - {id: overview, primitive: CardShell}
   # The bus's figures: distribution, providers healthy, latency, uptime, error rate, and the paused-providers chip.
-  # Drawn only from an answer.
+  # Drawn only from an answer (gap `bus-failure-drawn-as-values`).
   - id: status
     primitive: StateBlock
     of: bus
@@ -399,7 +387,7 @@ instances:
       populated: "bus = ok"
   - {id: auth, primitive: CardShell}
 
-  # ── Adapters (`AdaptersContent`): the LLM adapters, each with Reload and Remove.
+  # ── Adapters (:301-314, :586-743): the LLM adapters, each with Reload and Remove.
   - {id: adapters_section, primitive: CardShell}
   - id: adapters_state
     primitive: StateBlock
@@ -411,23 +399,22 @@ instances:
       error:     "adapters = failed"
       empty:     "adapters = ok and not adapters.rows"
       populated: "adapters = ok and adapters.rows"
+    was: {error: llm_adapters_error, empty: llm_adapters_empty}
   - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: adapter_rows, was: "row_llm_settings_adapter.${adapter.adapterId}"}
   - id: remove_adapter_sheet
     primitive: ConfirmSheet
     while: adapter_rows
     shows: []
-    was: {fact_1: llm_settings_remove_adapter_sheet_fact_1, fact_2: llm_settings_remove_adapter_sheet_fact_2, fact_3: llm_settings_remove_adapter_sheet_fact_3, note: llm_settings_remove_adapter_sheet_note, confirm: btn_llm_settings_remove_adapter_sheet_confirm, cancel: btn_llm_settings_remove_adapter_sheet_cancel}
     confirm:
       - issue: remove_adapter
         on_ok:      [{set: {said: none}}, {ask: adapters}, {ask: providers}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {said: declined}}, {ask: adapters}]
         on_fail:    [{set: {said: unknown}}, {ask: adapters}]
 
-  # ── Providers (`RegisteredProvidersContent`): the bus's providers, and the hosted card when CIRIS serves the requests.
+  # ── Providers (:317-334, :833-1011): the bus's providers, and the hosted card when CIRIS serves the requests.
   - {id: providers_section, primitive: CardShell}
-  # That the requests go through CIRIS, with the sign-in provider's name: only while the bus holds CIRIS's own providers
-  # and no other, because any provider it holds can get them.
-  - {id: proxy_line, primitive: FieldRow, of: providers, present: "open_providers and proxy_on and providers = ok and providers.rows and not providers.own"}
+  # "Using CIRIS proxy", with the sign-in provider's name.
+  - {id: proxy_line, primitive: FieldRow, of: config, present: "open_providers and proxy_on"}
   - id: providers_state
     primitive: StateBlock
     of: providers
@@ -438,31 +425,30 @@ instances:
       error:     "providers = failed"
       empty:     "providers = ok and not providers.rows"
       populated: "providers = ok and providers.rows"
-  # A provider: its name, health, status and request count. Not its priority, which nothing follows (§2.2).
+    was: {error: llm_providers_error, empty: llm_providers_empty, populated: llm_providers_list}
+  # A provider: its name, health, priority badge, status and request count.
   - {id: provider, primitive: ItemRow, of: providers, per: provider, present: provider_rows, was: "row_llm_settings_provider.${provider.name}"}
   - id: remove_provider_sheet
     primitive: ConfirmSheet
     while: provider_rows
     shows: []
-    was: {fact_1: llm_settings_remove_provider_sheet_fact_1, fact_2: llm_settings_remove_provider_sheet_fact_2, fact_3: llm_settings_remove_provider_sheet_fact_3, note: llm_settings_remove_provider_sheet_note, confirm: btn_llm_settings_remove_provider_sheet_confirm, cancel: btn_llm_settings_remove_provider_sheet_cancel}
     confirm:
       - issue: remove_provider
         on_ok:      [{set: {said: none}}, {ask: providers}, {ask: adapters}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {said: declined}}, {ask: providers}]
         on_fail:    [{set: {said: unknown}}, {ask: providers}]
-  # `HostedAiCard`: drawn while the AI assistant is set to CIRIS's proxy.
+  # CirisServicesCard (:1017-1111): drawn while CIRIS serves the requests.
   - {id: hosted_card, primitive: CardShell, present: "open_providers and proxy_on"}
-  # As `switch_state` in Advanced.
   - {id: hosted_card_state, primitive: FieldRow, of: hosted, present: "open_providers and proxy_on and hosted = ok"}
   # Hosted is off and the owner signs in locally: the wizard's sentence, and no button (CIRISClient#389).
-  - {id: needs_provider_card, primitive: FieldRow, of: owner, present: "open_providers and proxy_on and barred and owner = ok and not owner.offered"}
+  - {id: needs_provider_card, primitive: FieldRow, of: owner, present: "open_providers and proxy_on and barred and owner = ok and not owner.offered", was: txt_ciris_services_needs_provider}
   - {id: said_line, primitive: FieldRow, present: "said != none"}
 
-  # ── Add Provider (`AddProviderContent`): on this device, a server found on the network, a cloud provider.
+  # ── Add Provider (:337-360, :1888-2146): on this device, a server found on the network, a cloud provider.
   - {id: add_section, primitive: CardShell}
   - {id: local_card, primitive: CardShell, present: open_add}
   # A capable device: "Device capable", and why starting a model here is closed (mobile.on_device_not_yet).
-  - {id: on_device_card, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable"}
+  - {id: on_device_card, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable", was: "${LLM_ON_DEVICE_NOT_YET_TAG}.card"}
   - {id: server_card, primitive: CardShell, present: open_add}
   - id: discovery_state
     primitive: StateBlock
@@ -475,33 +461,30 @@ instances:
       empty:     "discovery = ok and not discovery.found"
       populated: "discovery = ok and discovery.found"
   # Nothing found yet, or nothing found, on a capable device: the same closed note in place of Start Local Server.
-  - {id: on_device_start, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable and (discovery = idle or (discovery = ok and not discovery.found))"}
+  - {id: on_device_start, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable and (discovery = idle or (discovery = ok and not discovery.found))", was: "${LLM_ON_DEVICE_NOT_YET_TAG}.start"}
   - {id: server, primitive: ItemRow, of: discovery, per: server, present: servers, was: "row_llm_settings_server.${server.id}"}
-  # The model picker of a server with several models: one row per model the server lists, the first picked as it opens.
+  # The model picker of a server with several models: one row per model the server lists, the first picked as it
+  # opens. A row has no tag today (LocalLlmDiscovery.kt:275-308).
   - {id: server_picker, primitive: CardShell, of: discovery, present: "server_pick and servers and discovery.many"}
-  - {id: server_model, primitive: Choice, var: server_model, present: "server_pick and servers and discovery.many", was: "opt_llm_settings_server_model.$key"}
+  - {id: server_model, primitive: Choice, var: server_model, present: "server_pick and servers and discovery.many"}
   - {id: cloud_card, primitive: CardShell, present: open_add}
-  - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}], was: [opt_llm_settings_cloud_type, "opt_llm_settings_cloud_type.$id"]}
-  - {id: cloud_key, primitive: Field, var: cloud_key, present: cloud_form, on_change: [{drop: [check]}]}
+  - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}], was: [input_add_provider_type, "menu_provider_$id"]}
+  - {id: cloud_key, primitive: Field, var: cloud_key, present: cloud_form, on_change: [{drop: [check]}], was: input_add_provider_api_key}
   # Fetching models..., the check's verdict (key, models, chosen model), and its failure.
   - {id: check_wait, primitive: FieldRow, present: "cloud_form and check = pending"}
   - {id: check_result, primitive: FieldRow, of: check, present: "cloud_form and check = ok"}
   - {id: check_failed, primitive: FieldRow, present: "cloud_form and check = failed"}
-  - {id: cloud_model, primitive: Choice, var: cloud_model, present: "cloud_form and listed_models", was: [opt_llm_settings_cloud_model, "opt_llm_settings_cloud_model.$key"]}
+  - {id: cloud_model, primitive: Choice, var: cloud_model, present: "cloud_form and listed_models", was: [input_add_provider_model, "menu_model_$model"]}
   - {id: add_said_line, primitive: FieldRow, present: "add_said != none"}
 
-  # ── Advanced (`AdvancedSettingsContent`): how the bus picks, each provider's breaker and priority, the hosted switch.
+  # ── Advanced (:363-376, :2266-2491): how the bus picks, each provider's breaker and priority, the hosted switch.
   - {id: advanced_section, primitive: CardShell}
   # The strategy the bus answered, marked among the four.
   - {id: strategy_now, primitive: FieldRow, of: bus, present: "open_advanced and bus = ok"}
-  # A provider's breaker: Healthy, Paused after errors, or Testing Recovery.
+  # A provider's breaker: Active and protecting, Paused due to errors, or Testing recovery.
   - {id: breaker, primitive: FieldRow, of: providers, per: provider, present: breaker_rows, was: "txt_llm_settings_breaker.${provider.name}"}
-  # That a priority is saved and not followed: any of these providers can get the messages (gap `priority-not-followed`).
-  - {id: order_line, primitive: FieldRow, of: providers, present: breaker_rows}
-  - {id: switch_card, primitive: CardShell, present: open_advanced}
-  # Disabled; Using CIRIS AI Proxy, where the AI assistant is set to it and the bus holds one of CIRIS's providers; allowed
-  # but not in use, where it isn't set to it, the list was read and holds none of CIRIS's; and where neither is known to be
-  # so, only that it is allowed (`hostedStateKey`).
+  - {id: switch_card, primitive: CardShell, present: open_advanced, was: card_ciris_services}
+  # Disabled, Using CIRIS proxy, or Available but not in use (the status and the configuration's `proxy`).
   - {id: switch_state, primitive: FieldRow, of: hosted, present: "open_advanced and hosted = ok"}
   # Off, for an owner who may turn it on: it applies after the AI assistant restarts.
   - {id: restart_line, primitive: FieldRow, of: owner, present: "open_advanced and barred and offered"}
@@ -511,8 +494,8 @@ instances:
 ```yaml csd:acts
 acts:
   # The screen's composition, not controls: as it opens it reads the configuration (SettingsViewModel.refresh) and
-  # the bus, the adapters, the providers, the hosted switch and the owner (LLMSettingsViewModel.enter), and probes this
-  # device.
+  # the bus, the adapters, the providers, the hosted switch and the owner (LLMSettingsViewModel.loadStatus,
+  # LLMSettingsScreen.kt:148-151), and probes this device.
   - {id: read_config,     present: "config = idle",     effect: [{ask: config}]}
   - {id: read_owner,      present: "owner = idle",      effect: [{ask: owner}]}
   - {id: read_hosted,     present: "hosted = idle",     effect: [{ask: hosted}]}
@@ -520,9 +503,10 @@ acts:
   - {id: read_bus,        present: "bus = idle",        effect: [{ask: bus}]}
   - {id: read_providers,  present: "providers = idle",  effect: [{ask: providers}]}
   - {id: read_capability, present: "capability = idle", effect: [{ask: capability}]}
-  # The top bar's refresh asks all six again.
+  # The top bar's refresh asks all six again (:253-258).
   - id: refresh
     effect: [{ask: config}, {ask: owner}, {ask: hosted}, {ask: adapters}, {ask: bus}, {ask: providers}]
+    was: btn_refresh
 
   # ── Adapters
   - {id: toggle_adapters, effect: [{toggle: open_adapters}]}
@@ -558,17 +542,17 @@ acts:
         on_ok:      [{ask: hosted}, {ask: providers}, {ask: adapters}, {ask: owner}]
         on_refused: [{set: {said: declined}}, {ask: hosted}]
         on_fail:    [{set: {said: unknown}}, {ask: hosted}]
-  # Not a control: the line goes by itself after ten seconds.
+    was: btn_enable_ciris_services
+  # Not a control: the snackbar goes by itself after a few seconds.
   - {id: said_gone, present: "said != none", effect: [{set: {said: none}}]}
 
   # ── Add Provider
   # Closing the section lets the cloud form and its check go (they are remembered by the card).
   - {id: toggle_add, effect: [{toggle: open_add}, {drop: [check]}]}
-  # Discover Servers (LocalLlmDiscovery.kt `DiscoverButton`): disabled while the search is out, and it says so.
-  - {id: discover, present: open_add, slots: [reason], enabled: "discovery != pending", reason: mobile.llm_discovering, effect: [{set: {server_pick: false}}, {ask: discovery}]}
-  # A found server: pressing it marks it chosen, which nothing on this screen reads. Nothing is asked of the server for
-  # it, and it gets no key.
-  - {id: select_server, per: server, present: servers, effect: [], was: "btn_llm_settings_select_server.${server.id}"}
+  # Discover Servers (LocalLlmDiscovery.kt:355-383): disabled while the search is out, and it says so.
+  - {id: discover, present: open_add, enabled: "discovery != pending", reason: mobile.llm_discovering, effect: [{set: {server_pick: false}}, {ask: discovery}], was: btn_discover_servers}
+  # A found server: pressing it marks it chosen (SettingsViewModel.selectServer), which nothing on this screen reads.
+  - {id: select_server, per: server, present: servers, effect: [], was: "server_${server.id}"}
   # Add as Provider: a server with one model, or none, is added at once; one with several opens the picker first.
   - id: add_server
     per: server
@@ -579,8 +563,8 @@ acts:
         on_ok:      [{ask: providers}]
         on_refused: [{set: {add_said: declined}}, {ask: providers}]
         on_fail:    [{set: {add_said: unknown}}, {ask: providers}]
-    was: "btn_llm_settings_add_server.${server.id}"
-  - {id: add_server_pick, per: server, present: "servers and discovery.many and not server_pick", effect: [{set: {server_pick: true}}], was: "btn_llm_settings_add_server_pick.${server.id}"}
+    was: "btn_add_provider_${server.id}"
+  - {id: add_server_pick, per: server, present: "servers and discovery.many and not server_pick", effect: [{set: {server_pick: true}}], was: "btn_add_provider_${server.id}"}
   - id: picker_add
     present: "server_pick and servers and discovery.many"
     effect:
@@ -591,17 +575,16 @@ acts:
         on_fail:    [{set: {add_said: unknown}}, {ask: providers}]
   - {id: picker_cancel, present: "server_pick and servers and discovery.many", effect: [{set: {server_pick: false}}]}
   # The cloud card's header opens and closes the form.
-  - {id: cloud_toggle, present: open_add, effect: [{toggle: cloud_open}]}
+  - {id: cloud_toggle, present: open_add, effect: [{toggle: cloud_open}], was: card_add_provider}
   # Check Key & Fetch Models, offered while a key is typed and no list is held.
-  - {id: check, present: "cloud_form and cloud_key != blank and check != pending and not listed_models", effect: [{ask: check}]}
-  # Not a control: a live list picks its recommended model for the person (CloudProviderForm.kt `pickedForThePerson`);
-  # a cached list picks nothing.
+  - {id: check, present: "cloud_form and cloud_key != blank and check != pending and not listed_models", effect: [{ask: check}], was: btn_fetch_models}
+  # Not a control: a live list picks its recommended model for the person (AddProviderCard, :1311-1316); a cached
+  # list picks nothing.
   - {id: auto_model, present: "cloud_form and check = ok and check.models = live and cloud_model = none", effect: [{set: {cloud_model: picked}}]}
-  # Add: needs a model, because the AI assistant refuses a provider with none (llm_routes.py:920-934). The form closes
-  # and the key is cleared at the press.
+  # Add: needs a model, because the AI assistant refuses a provider with none (llm_routes.py:920-934; gap
+  # `add-without-model`). The form closes and the key is cleared at the press, as the code does.
   - id: add_cloud
     present: "cloud_form and cloud_key != blank"
-    slots: [reason]
     enabled: "cloud_model = picked"
     reason: mobile.settings_select_model
     effect:
@@ -612,11 +595,12 @@ acts:
         on_fail:    [{set: {add_said: unknown}}, {ask: providers}]
       - {set: {cloud_key: blank, cloud_open: false}}
       - {drop: [check]}
+    was: btn_add_provider_submit
   - {id: add_said_gone, present: "add_said != none", effect: [{set: {add_said: none}}]}
 
   # ── Advanced
   - {id: toggle_advanced, effect: [{toggle: open_advanced}]}
-  # One of the four strategies (`StrategyOption`), offered once the bus said which one it uses.
+  # One of the four strategies (StrategyOption, :2286-2309), offered once the bus said which one it uses.
   - id: pick_strategy
     per: strategy
     present: "open_advanced and bus = ok"
@@ -639,7 +623,7 @@ acts:
         on_fail:    [{set: {adv_said: unknown}}, {ask: providers}]
     was: "btn_llm_settings_reset.${provider.name}"
   # A provider's priority field opens its menu; an item sends that priority.
-  - {id: priority_menu, per: provider, present: breaker_rows, effect: [{toggle: priority_open}], was: "btn_llm_settings_priority_menu.${provider.name}"}
+  - {id: priority_menu, per: provider, present: breaker_rows, effect: [{toggle: priority_open}], was: "priority_${provider.name}"}
   - id: set_priority
     prefix: mi
     per: priority
@@ -650,10 +634,10 @@ acts:
         on_ok:      [{ask: providers}, {ask: bus}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {adv_said: declined}}, {ask: providers}]
         on_fail:    [{set: {adv_said: unknown}}, {ask: providers}]
-    was: "mi_llm_settings_set_priority.$priority"
+    was: "priority_${provider.name}_$priority"
   # The hosted switch. On: off in one step (the code confirms it; gap `hosted-off-confirmed`). Off: on for an owner
   # who signs in with Google or Apple; for one who signs in locally it is disabled and says why. While the owner is
-  # not read, it is not drawn.
+  # not read, the model does not draw it (gap `switch-drawn-without-reason`).
   - id: switch_off
     present: "open_advanced and allowed"
     effect:
@@ -662,6 +646,7 @@ acts:
         on_ok:      [{ask: hosted}, {ask: providers}, {ask: bus}, {ask: owner}]
         on_refused: [{set: {adv_said: declined}}, {ask: hosted}]
         on_fail:    [{set: {adv_said: unknown}}, {ask: hosted}]
+    was: switch_ciris_services
   - id: switch_on
     present: "open_advanced and barred and owner = ok"
     slots: [reason]
@@ -673,6 +658,7 @@ acts:
         on_ok:      [{ask: hosted}, {ask: providers}, {ask: bus}, {ask: owner}]
         on_refused: [{set: {adv_said: declined}}, {ask: hosted}]
         on_fail:    [{set: {adv_said: unknown}}, {ask: hosted}]
+    was: {root: switch_ciris_services, reason: txt_ciris_services_needs_provider}
   - {id: adv_said_gone, present: "adv_said != none", effect: [{set: {adv_said: none}}]}
 ```
 
@@ -684,8 +670,8 @@ so no family of CC's `manifests/transitions.json` answers for a confirm: each wr
 Removing an adapter or a provider is confirmed: no route this screen calls puts either back. Everything else takes
 one step: a reload, a strategy, a reset and a priority are undone by another press, and turning hosted AI off is
 undone by turning it on (open question §7.1). A read that has not answered draws nothing of its answer: no figures in
-the overview, no strategy marked, no "none" in a list before the list came. Each write's outcome is one line that
-goes by itself: the AI assistant's no and no answer are said apart, and each reads again what it may have
+the overview, no strategy marked, no "none" in a list before the list came. Each write's outcome is one line until
+the snackbar goes: the AI assistant's no and no answer are said apart, and each reads again what it may have
 changed. After a write the AI assistant accepted, the code reads all five of the bus, the adapters, the providers, the hosted switch and the
 owner (`loadStatus`); a write's `on_ok` asks those its own part draws, and each section's own read is asked by the
 page's Refresh and on opening, which every other part sees as a free ask. Hosted AI is offered to turn on only to an
@@ -721,18 +707,75 @@ parts:
   advanced:
     inputs: [owner, hosted, bus, providers, open_advanced, priority_open, adv_said, set_strategy, reset_breaker,
       set_priority, hosted_off, hosted_on]
-    instances: [advanced_section, strategy_now, breaker, order_line, switch_card, switch_state, restart_line, adv_said_line,
+    instances: [advanced_section, strategy_now, breaker, switch_card, switch_state, restart_line, adv_said_line,
       toggle_advanced, pick_strategy, reset, priority_menu, set_priority, switch_off, switch_on, adv_said_gone]
 ```
 
 ### 2.2 Where the code differs from the card
 
-The model above is the screen as it should be drawn, under the names it derives (a `was:` holds what the Kotlin
-writes for a keyed one). Where the code does something else, the difference is one entry below, and
-`packaging/check_csd_code_gaps.py` proves each entry against the tree. Three are left: one waits for an answer (§7.1), and
-two for the AI assistant, whose own work the page can only describe.
+The model above is the screen as it should be drawn. The code draws most of it, under its old tags (the `was:`
+entries). Where it does something else, the difference is one entry below, and
+`packaging/check_csd_code_gaps.py` proves each entry against the tree. The largest: a read that has not answered is
+drawn as values (the overview's figures, the strategy, "on" for the hosted switch, "none" for a list); removing an
+adapter, and removing any provider but two, takes one tap; Add sends a provider with no model, which the AI
+assistant refuses; turning hosted AI off also deletes the local primary; and a successful Turn back on is reported
+as a failure.
 
 ```yaml csd:code_gaps
+- id: page-waits-for-config
+  card: 'every section is drawn whatever the configuration read says; the read has its own block (state_llm_settings_config_state), loading while it is out'
+  code: 'while SettingsViewModel.isLoading (the configuration read, on every open) the screen draws llm_loading in place of every section, the bus, the adapters and the providers included'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: 'if \(isLoading\) \{\s*Box\(\s*modifier = modifier\s*\.fillMaxSize\(\)\s*\.padding\(paddingValues\)\s*\.testable\("llm_loading"\)'
+- id: config-failure-drawn-as-config
+  card: 'a configuration read that got no answer, or an answer with no reason id, is drawn as failed (state_llm_settings_config_state__error), and nothing that depends on whether CIRIS serves the requests (the mode line, the proxy line, the hosted card) is drawn from it'
+  code: 'SettingsViewModel.loadLlmConfig falls back to the .env file or secure storage and sets isCirisProxy from it, so the Mode line, the Providers section''s proxy line and the hosted card follow values the AI assistant did not send'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
+  open_while: 'falling back to \.env'
+- id: hosted-failure-read-as-allowed
+  card: 'the hosted switch, its line and the hosted card''s buttons are drawn from an answer of GET /v1/system/llm/ciris-services/status only'
+  code: 'cirisServicesEnabled starts true, getCirisServicesStatus returns true for a non-2xx or an exception, and loadStatus keeps true for a failure ("Default to enabled if we can''t check"), so before an answer and after a failed read the switch is drawn on and Disable is offered'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
+  open_while: 'true // Default to enabled if we can.t check'
+- id: bus-failure-drawn-as-values
+  card: 'the overview''s figures, the paused-providers chip and the strategy marked under Advanced are drawn from an answer of GET /v1/system/llm/status only (state_llm_settings_status, txt_llm_settings_strategy_now); before it, and after a failure, none is drawn (CSD/5 L3, L4)'
+  code: 'StatusOverviewCard draws "0/0 healthy", "Automatic", "-" and the Healthy chip for a bus status that is null, and AdvancedSettingsContent marks Automatic (LATENCY_BASED) and offers the four strategies: no answer and a failure look like a healthy bus'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: 'llmBusStatus\?\.allCircuitBreakersHealthy \?: true'
+- id: empty-before-answer
+  card: 'No LLM-capable adapters loaded and No providers registered are drawn only when the read answered with none (empty); before the first answer and while a read is out the list''s block is idle or loading'
+  code: 'llmReadState(isEmpty, error) is EMPTY for an empty list with no error, which is also the list before any answer and while a read is out, so llm_adapters_empty and llm_providers_empty are drawn then'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: 'llmReadState\(adapters\.isEmpty\(\), readError\)'
+- id: add-without-model
+  card: 'Add (btn_llm_settings_add_cloud) is enabled only with a model chosen, and says why while it is not (mobile.settings_select_model): the AI assistant refuses a provider with no model (llm_routes.py:920-934)'
+  code: 'canAdd is true with a key and no model list, so Add is enabled before Check Key & Fetch Models and sends no model, which the AI assistant refuses 400 every time; with a blank key Add is disabled and says nothing'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: 'val canAdd = apiKey\.isNotBlank\(\) && \(fetchedModels\.isEmpty\(\) \|\| selectedModel != null\)'
+- id: check-verdict-outlives-input
+  card: 'a change of the provider or the key, and the press of Add, let the check''s answer go (CSD/5 L11): its key verdict, its model list and its failure'
+  code: 'a change of the provider or of the key clears the model list, the choice and the error and keeps configCheck, so the key verdict under the field and the models row still say what was checked for the old provider or key; Add keeps it too'
+  issue: 'CIRISClient#80'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: 'LaunchedEffect\(selectedProvider\) \{\s*fetchedModels = emptyList\(\)\s*selectedModel = null\s*fetchError = null\s*\}'
+- id: adapter-remove-one-tap
+  card: 'removing an adapter is confirmed (sheet_llm_settings_remove_adapter_sheet): no route this screen calls puts it back, as CSD-020 rules for the same act'
+  code: 'the adapter row''s Remove calls removeAdapter at once, with no confirm'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: 'onClick = \{ llmViewModel\.removeAdapter\(adapter\.adapterId\) \}'
+- id: provider-remove-one-tap
+  card: 'removing any provider is confirmed (sheet_llm_settings_remove_provider_sheet): the key it was added with is not kept here, and a boot primary comes back only by running setup again'
+  code: 'requestDeleteProvider confirms only ciris_primary and local_primary (isSystemProvider) and deletes every other provider at once, a cloud boot primary (`<provider>_primary`, service_initializer.py:1274-1281) included, whose deletion comments out the .env lines that rebuild it (llm_providers.py:385-420); the confirm it does draw is an AlertDialog of its own, untagged'
+  issue: 'CIRISClient#690'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
+  open_while: 'providerName in listOf\("ciris_primary", "local_primary"\)'
 - id: hosted-off-confirmed
   card: 'turning hosted AI off takes one step from both doors (L6: it signs no row and Turn back on undoes it); the code''s confirm is written under the draft fence below'
   code: 'the Advanced switch opens a confirm (btn_confirm_disable_ciris, btn_cancel_disable_ciris) and only its Disable sends; the Providers card''s Disable sends at once'
@@ -740,20 +783,66 @@ two for the AI assistant, whose own work the page can only describe.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'showDisableDialog = true'
   decides: 'Eric (the screen), CIRISConstitution (whether a way back that waits for a restart, or that this screen offers only to some owners, is a way back under L6): §7.1'
-- id: priority-not-followed
-  card: 'a provider''s priority is the order the AI assistant asks its providers in: the next one only where the one before it fails'
-  code: 'the AI assistant (3.1.1, 3.1.2) saves the priority and its bus never finds it: it looks a provider up by `id(service)` (logic/buses/llm_bus.py:1643) and the registry keeps it under its `service_name` (logic/registries/base.py:136), so all count the same and the strategy picks among all of them. Hosted AI beside a person''s own provider (`ciris_proxy_fallback`), or one meant as a spare, gets messages whenever it is picked. The page says so above the menus (txt_llm_settings_order_line) and draws no priority on a row; both go back once a version follows it'
+- id: hosted-off-copy
+  card: 'nothing on this screen says hosted AI can be turned back on to an owner who cannot turn it on (CIRISClient#389)'
+  code: 'the confirm says "You can turn CIRIS services back on here later" (mobile.llm_settings_disable_ciris_reversible) to every owner, a local-login owner included, for whom the switch stays disabled once off'
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
-  open_while: 'mobile\.llm_order_not_followed'
-  blocked_on: 'CIRISAgent: its bus has to look a priority up under the name the provider is kept by'
-- id: setup-provider-comes-back
-  card: 'a provider that is removed is gone, with its key'
-  code: 'the AI assistant (3.1.1, 3.1.2) keeps the lines that setup wrote for its provider (`<provider>_primary`), the key among them, and has it again after its next start; for `local_primary` only where it has a key that a person typed. The question before the removal says that it comes back and that its key stays saved'
+  open_while: 'mobile\.llm_settings_disable_ciris_reversible'
+- id: disable-deletes-primaries
+  card: 'turning hosted AI off is the disable route alone (hosted_off, hosted_off_card), which unregisters the providers whose name holds ciris and sets the flag (llm_routes.py:1035-1078)'
+  code: 'disableCirisServices first deletes ciris_primary and local_primary through DELETE /v1/system/llm/providers/{name}, so it also removes the person''s own local server (local_primary is the boot primary on a local server, on the network or on this device, service_initializer.py:1274-1281, not CIRIS''s) and comments out the .env lines that rebuild both at start (llm_providers.py:385-420), which the disable route leaves; the card copy says "Both CIRIS providers will be removed"'
+  issue: 'CIRISClient#690'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
+  open_while: 'apiClient\.deleteLlmProvider\("local_primary"\)'
+- id: enable-success-read-as-failure
+  card: 'a Turn back on the AI assistant applied is taken as applied and the status is read again (hosted_on on_ok), which answers allowed at once: the route clears the flag in the running process (llm_routes.py:1087-1117; llm_providers.py:192-200), though the hosted providers come back only at the next restart, as its own sentence says'
+  code: 'CIRISApiClient.enableCirisServices returns success = data.disabled, which the enable route answers false (llm_routes.py:1114-1117), so every applied enable takes the failure branch of LLMSettingsViewModel.enableCirisServices: the switch is not set on, the status is not read again, and the route''s own success sentence is put up as the error (the snackbar draws an error and a success alike); a non-2xx says "Failed to disable CIRIS services"'
+  issue: 'CIRISClient#629'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: '(?s)cirisServicesTogglePath\(enable = true\)(?:(?!suspend fun).)*?success = disabled,'
+- id: switch-drawn-without-reason
+  card: 'the switch, while hosted AI is off, is drawn once the owner is read: enabled for an owner who signs in with Google or Apple, disabled with the wizard''s sentence for one who signs in locally (btn_llm_settings_switch_on__reason); while the owner is not read it is not drawn'
+  code: 'the Switch is drawn whatever the owner read said, disabled with no sentence when it failed or the hint was null (HostedAiOffer.UNKNOWN)'
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
-  open_while: 'mobile\.llm_remove_provider_effect_kept'
-  blocked_on: 'CIRISAgent: removing such a provider has to clear its key, address and model lines (persistence/llm_providers.py `clear_primary_provider_env_vars`)'
+  open_while: 'enabled = isCirisServicesEnabled \|\| offer == HostedAiOffer\.OFFERED'
+- id: outcomes-transient
+  card: 'what each write came to is one line until the snackbar goes (said_line, adv_said_line, add_said_line): the AI assistant''s no (declined) apart from no answer (unknown), and the write reads again what it may have changed, whatever the outcome'
+  code: 'every view-model write puts an English sentence in errorMessage for both, since each client call throws on any non-2xx (the AI assistant''s 4xx and a timeout alike), and reads again (loadStatus) only after a success'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
+  open_while: '(?s)fun reloadAdapter\(adapterId: String\)(?:(?!\n    fun ).)*?_errorMessage\.value = "Failed to reload adapter: \$\{e\.message\}"'
+- id: discovery-failure-drawn-as-none
+  card: 'a search that got no answer, a non-2xx, or a 200 whose error says the scan threw (llm_routes.py:276-284) is drawn as failed (state_llm_settings_discovery_state__error), never as no servers'
+  code: 'CIRISApiClient.discoverLocalLlmServers returns an empty list for a non-2xx and for an exception, and ignores the answer''s error, so LocalLlmServerDiscovery''s error line is never reached and every failure reads "No servers found"'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: '(?s)suspend fun discoverLocalLlmServers(?:(?!suspend fun).)*?logError\(method, "API returned error status: \$\{response\.status\}"\)\s*return emptyList\(\)'
+- id: discovery-none-before-search
+  card: 'before any search the discovery block is idle and says nothing of servers (state_llm_settings_discovery_state__idle); no servers is said only after a search answered with none'
+  code: 'LocalLlmServerDiscovery draws its no-servers branch whenever no search is out, the list is empty and there is no error, which is also before the first press of Discover Servers, so a device that cannot run a model reads "No servers found. Ensure your LLM server is running on the network." before anything was searched'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/LocalLlmDiscovery.kt
+  open_while: '\} else if \(!state\.isDiscovering && state\.discoveredServers\.isEmpty\(\) && state\.errorMessage == null\) \{'
+- id: add-cloud-unknown-provider
+  card: 'Add (btn_llm_settings_add_cloud) sends the provider, the key and the model for every provider the cloud form offers (add_cloud)'
+  code: 'addCloudProvider knows a base URL only for openai, anthropic, openrouter, deepseek, together, groq and deepinfra; for the other providers the form offers (Google AI, Mistral, Cohere, xAI, Azure OpenAI) it sends nothing and says "Unknown provider: <id>", after the press has already cleared the typed key and closed the form'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
+  open_while: '_errorMessage\.value = "Unknown provider: \$providerId"'
+- id: words-built-in-code
+  card: 'every word the screen draws is in the person''s language, from the bundle'
+  code: 'most of the screen is English written in code: the section titles Adapters and Add Provider, the overview''s labels, No providers registered, the system-provider and disable dialogs, the hosted card, the strategy names, the breaker states and the add forms'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
+  open_while: '"Delete System Provider\?"|"Disable CIRIS Services\?"|"No providers registered"'
+- id: no-models-drawn-as-failed
+  card: 'a provider that answered and named no model is said as that (`check.models: none`)'
+  code: 'the check reads an empty list as a failed one, whatever the source says'
+  issue: 'CIRISClient#706'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/LlmConfigCheck.kt
+  open_while: 'listed\.models\.isEmpty\(\) -> CheckState\.FAILED'
 ```
 
 The code's confirm in front of the Advanced switch, as the model would hold it were it ruled for. It is not gated:
@@ -765,12 +854,12 @@ The fence also holds the tags in the Kotlin that no person can reach, each under
 accounted for. *The back arrow* (`btn_back`): ScreenTopBar draws no navigationIcon inside the shell
 (`ui/shell/ScreenTopBar.kt`, `LocalInsideShell`), and this screen is drawn only inside it (`CIRISApp.kt`, the `moreScreens`
 arm; only Startup, Login, MeshUpgraded, Setup and ServerConnection are drawn outside, `showSidebar`). *Start Local
-Server* (`card_start_local_server`, `btn_start_local_server`, LocalLlmDiscovery.kt): drawn only when
+Server* (`card_start_local_server`, `btn_start_local_server`, LocalLlmDiscovery.kt:490-591): drawn only when
 `onDeviceNotYet()` is null, which it never is while `ON_DEVICE_INFERENCE_ENABLED` is false (the owner's ruling of
-2026-12-13, §4). *The old BYOK form* (`ProvidersContent`, `ProviderCard`: `input_llm_provider`,
+2026-12-13, §4). *The old BYOK form* (`ProvidersContent`, `ProviderCard`, LLMSettingsScreen.kt:1582-1880: `input_llm_provider`,
 `menu_provider_$key`, `txt_llm_on_device_not_yet.$key`, the default `txt_llm_on_device_not_yet`, `input_llm_model`,
 `input_base_url`, `input_api_key`, `btn_save_settings`): private composables no call reaches, as are `CirisProxyContent`
-and `LocalServersContent`. Nothing moves these into the gated blocks: deleting the code deletes the
+(:1521) and `LocalServersContent` (:2153). Nothing moves these into the gated blocks: deleting the code deletes the
 ids here, and the start card comes back with the on-device switch (its own card change then).
 
 ```yaml csd5-draft
@@ -805,10 +894,7 @@ instances:
 ### 2.3 What was seen on a node, and what was read
 
 Nothing on this card was seen on a node for its CSD/5 blocks. No flow drives this screen (section 4 is unwritten),
-no answer was kept and no run was recorded. The page is drawn and pressed over scripted answers in
-`LlmSettingsPageTest`, with the real client and both view models, and `LlmSettingsWordsTest` draws every part and
-every question of it with a bundle that has no Latin letter: a word that is left is written in code. Every answer,
-refusal and `where:` above was read in source: CIRISServer
+no answer was kept and no run was recorded. Every answer, refusal and `where:` above was read in source: CIRISServer
 v0.7.5 (`d8beb4f8`; `src/auth/session.rs` `owner_hint`, `src/compose.rs` the brain fallback, `src/proxy.rs`),
 CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/routes/system/llm_routes.py`, `routes/system/adapters.py`,
 `routes/setup/config.py`, `routes/setup/llm_routes.py`, `routes/setup/llm_validation.py`,
@@ -822,18 +908,18 @@ CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/routes/system/llm_routes.py
 | bus status | `GET /v1/system/llm/status` | CIRISAgent | live (`routes/system/llm_routes.py:327-396`, setup-or-ADMIN) |
 | providers | `GET /v1/system/llm/providers` | CIRISAgent | live (`llm_routes.py:399-475`); names no model and no base URL |
 | add one | `POST /v1/system/llm/providers` | CIRISAgent | live (`llm_routes.py:816-1027`); 400 with no model (`:920-934`), 409 for a name in use (`:890-898`) |
-| remove one | `DELETE /v1/system/llm/providers/{name}` | CIRISAgent | live (`llm_routes.py:752-811`); a `<provider>_primary` keeps the `.env` lines that rebuild it at the next start, its key among them (§2.2 `setup-provider-comes-back`) |
-| reorder | `PUT /v1/system/llm/providers/{name}/priority` | CIRISAgent | live (`llm_routes.py:665-745`): saved, and not followed (§2.2 `priority-not-followed`) |
+| remove one | `DELETE /v1/system/llm/providers/{name}` | CIRISAgent | live (`llm_routes.py:752-811`); a `<provider>_primary` also loses the `.env` lines that rebuild it (`persistence/llm_providers.py:385-420`) |
+| reorder | `PUT /v1/system/llm/providers/{name}/priority` | CIRISAgent | live (`llm_routes.py:665-745`) |
 | distribution strategy | `PUT /v1/system/llm/distribution` | CIRISAgent | live (`llm_routes.py:483-519`), in memory only |
 | reset a breaker | `POST /v1/system/llm/providers/{name}/circuit-breaker/reset` | CIRISAgent | live (`llm_routes.py:527-589`) |
 | breaker config | `PUT /v1/system/llm/providers/{name}/circuit-breaker/config` | CIRISAgent | live (`llm_routes.py:592-660`), **not called**: `LLMSettingsViewModel.updateCircuitBreakerConfig` has no caller |
 | hosted-services status | `GET /v1/system/llm/ciris-services/status` | CIRISAgent | live (`llm_routes.py:1127-1145`) |
 | turn hosted off | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent | live (`llm_routes.py:1035-1078`) |
-| turn hosted on | `POST /v1/system/llm/ciris-services/enable` | CIRISAgent | live (`llm_routes.py:1087-1117`, setup-or-ADMIN) — **called**: `enableCirisServices` from `btn_llm_settings_switch_on` and `btn_llm_settings_hosted_on_card`, so undoing `disable` needs no Start over (CSD-039 section 1.1) |
+| turn hosted on | `POST /v1/system/llm/ciris-services/enable` | CIRISAgent | live (`llm_routes.py:1087-1117`, setup-or-ADMIN) — **called**: `enableCirisServices` from `switch_ciris_services` and `btn_enable_ciris_services`, so undoing `disable` needs no Start over (CSD-039 section 1.1); its success is read as a failure today (gap `enable-success-read-as-failure`) |
 | how the owner signs in | `GET /v1/auth/owner-hint` | CIRISServer (the node, no session) | live (`src/auth/session.rs:1273-1310`) — `getOwnerHint`, from `LLMSettingsViewModel.readHostedAiOffer` |
 | list a provider's models | `POST /v1/setup/list-models` | CIRISAgent | live (`setup/llm_routes.py:222-234`, setup-or-auth) — `CIRISApiClient.listModels`, from `checkLlmConfig` (`api/LlmConfigCheck.kt`, the cloud form's check). Opening the page sends no key (`TypedSecretsStayPutTest.openingSettingsSendsNoStoredKey`) |
-| find a local server | `POST /v1/setup/discover-local-llm` | CIRISAgent | live (`setup/llm_routes.py:237-284`) — `CIRISApiClient.discoverLocalLlmServers`, from `LocalLlmDiscovery.kt` (`LocalLlmServerDiscovery`) |
-| start the local server it found | `POST /v1/setup/start-local-server` | CIRISAgent (`setup/llm_routes.py:286`, setup-or-ADMIN) | **live, not reached from this screen** — `CIRISApiClient.startLocalLlmServer`, from `LocalLlmDiscovery.kt`, whose start card is never drawn while `ON_DEVICE_INFERENCE_ENABLED` is false (§4; §2.2's draft fence) |
+| find a local server | `POST /v1/setup/discover-local-llm` | CIRISAgent | live (`setup/llm_routes.py:237-284`) — `CIRISApiClient.discoverLocalLlmServers`, from `LocalLlmDiscovery.kt:104-138` (`LLMSettingsViewModel.discoverLocalServers` has no caller) |
+| start the local server it found | `POST /v1/setup/start-local-server` | CIRISAgent (`setup/llm_routes.py:286`, setup-or-ADMIN) | **live, not reached from this screen** — `CIRISApiClient.startLocalLlmServer`, from `LocalLlmDiscovery.kt:140-209`, whose start card is never drawn while `ON_DEVICE_INFERENCE_ENABLED` is false (§4; §2.2's draft fence) |
 | write the primary LLM to the agent's `.env` | `PUT /v1/setup/llm` | CIRISAgent (`setup/config.py:399`) | **live, not reached from this screen** — `CIRISApiClient.updateLlmConfig`, from `SettingsViewModel.saveSettings`, whose only button (`btn_save_settings`) is in `ProvidersContent`, which nothing calls |
 | the model capability catalogue | `GET /v1/setup/models`, `GET /v1/setup/models/{provider_id}` | CIRISAgent (`setup/llm_routes.py:93, 138`; setup-only) | live, **not called** — only generated stubs. `list-models` asks the provider live; this is the agent's own table of what each model can do, and the card never shows it |
 | `config:llm` as a record | — **unconfirmed** | CIRISAgent | blocks `building` for `llm_config_receipt` |
@@ -846,27 +932,28 @@ is the brain's configuration, not the node's.
 <!-- generated: python3 packaging/check_csd_routes.py --print CSD-021 (screen LLMSettings; heuristic) -->
 | value | endpoint | owner | state |
 |---|---|---|---|
-| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:333` |
-| `discoverLocalLlmServers` | `POST /v1/setup/discover-local-llm` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:154` |
-| `startLocalLlmServer` | `POST /v1/setup/start-local-server` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:172` |
-| `listAdapters` | `GET /v1/system/adapters` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:231` |
-| `removeAdapter` | `DELETE /v1/system/adapters/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:315` |
-| `reloadAdapter` | `PUT /v1/system/adapters/{}/reload` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:298` |
-| `disableCirisServices` | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:471` |
-| `getCirisServicesStatus`, `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:225, viewmodels/SettingsViewModel.kt:333` |
-| `updateLlmDistributionStrategy` | `PUT /v1/system/llm/distribution` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:325` |
-| `getLlmProviders` | `GET /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:241` |
-| `addLlmProvider` | `POST /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:406, viewmodels/LLMSettingsViewModel.kt:426` |
-| `deleteLlmProvider` | `DELETE /v1/system/llm/providers/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:391` |
-| `resetLlmCircuitBreaker` | `POST /v1/system/llm/providers/{}/circuit-breaker/reset` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:334` |
-| `updateLlmProviderPriority` | `PUT /v1/system/llm/providers/{}/priority` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:365` |
-| `getLlmBusStatus` | `GET /v1/system/llm/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:237` |
+| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:320` |
+| `discoverLocalLlmServers` | `POST /v1/setup/discover-local-llm` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:114` |
+| `listModels` | `POST /v1/setup/list-models` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:573` |
+| `startLocalLlmServer` | `POST /v1/setup/start-local-server` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:152` |
+| `listAdapters` | `GET /v1/system/adapters` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:202` |
+| `removeAdapter` | `DELETE /v1/system/adapters/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:335` |
+| `reloadAdapter` | `PUT /v1/system/adapters/{}/reload` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:303` |
+| `disableCirisServices` | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:829` |
+| `getCirisServicesStatus`, `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:189, viewmodels/SettingsViewModel.kt:320` |
+| `updateLlmDistributionStrategy` | `PUT /v1/system/llm/distribution` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:369` |
+| `getLlmProviders` | `GET /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:235` |
+| `addLlmProvider` | `POST /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:643, viewmodels/LLMSettingsViewModel.kt:717` |
+| `deleteLlmProvider` | `DELETE /v1/system/llm/providers/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:553, viewmodels/LLMSettingsViewModel.kt:798` |
+| `resetLlmCircuitBreaker` | `POST /v1/system/llm/providers/{}/circuit-breaker/reset` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:403` |
+| `updateLlmProviderPriority` | `PUT /v1/system/llm/providers/{}/priority` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:484` |
+| `getLlmBusStatus` | `GET /v1/system/llm/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:228` |
 
 **This card and Adapters (CSD-020) are two doors to one act, on purpose.** Both
 call `DELETE /v1/system/adapters/{id}` and `PUT /v1/system/adapters/{id}/reload`
 (the route map's duplicate pair 8). Adapters manages every adapter; this card
 shows only the ones whose `services_registered` includes `LLM`
-(`LLMSettingsViewModel.kt` `bringsModel`), because a person fixing "what is my agent
+(`LLMSettingsViewModel.loadStatus`), because a person fixing "what is my agent
 thinking with" should not have to find the brain's adapter among the
 communication ones. Same routes, same act, narrower list — so this card keeps
 its two controls and does not grow others (no configure, no add), and CSD-020
@@ -880,22 +967,22 @@ Open More › the AI assistant › LLM, then the Advanced section (`btn_llm_sett
 ```yaml
 expect:
   state: populated
-  visible: [card_llm_settings_switch_card, btn_llm_settings_switch_off]
+  visible: [card_ciris_services, switch_ciris_services]
 ```
 
-Add a provider: `btn_llm_settings_cloud_toggle` → type, key, check, model, Add.
+Add a provider: `card_add_provider` → type, key, fetch models, submit.
 
 ```yaml
 expect:
-  visible: [opt_llm_settings_cloud_type, input_llm_settings_cloud_key, btn_llm_settings_check]
+  visible: [input_add_provider_type, input_add_provider_api_key, btn_fetch_models]
 ```
 
 ```yaml
 expect:
-  visible: [opt_llm_settings_cloud_model, btn_llm_settings_add_cloud]
+  visible: [input_add_provider_model, btn_add_provider_submit]
 ```
 
-Turn hosted services off: `btn_llm_settings_switch_off`. In the model this is one step (§2.1; open question §7.1);
+Turn hosted services off: `switch_ciris_services`. In the model this is one step (§2.1; open question §7.1);
 the code opens the confirm below first (gap `hosted-off-confirmed`), and the Providers card's own Disable button
 sends at once.
 
@@ -904,16 +991,16 @@ narrowing of 2026-12-10: a local-login owner cannot switch to hosted AI, and the
 step to get there). The screen asks the node how its owner signs in (`GET /v1/auth/owner-hint`,
 `oauth_provider`; served by the node on 0.5 and on 0.6, `src/auth/session.rs`) and then:
 
-| the owner signs in with | `btn_llm_settings_switch_on`, `btn_llm_settings_hosted_on_card` | said |
+| the owner signs in with | `switch_ciris_services` when off, `btn_enable_ciris_services` | said |
 |---|---|---|
 | Google or Apple | offered | the restart line, as before |
-| a password (`oauth_provider` null) | the switch is disabled, the button is absent | the wizard's sentence (`mobile.setup_agent_hosted_absent`): `btn_llm_settings_switch_on__reason`, `txt_llm_settings_needs_provider_card` |
-| not read (the read failed, or no owner) | neither is drawn | nothing: the screen does not claim either |
+| a password (`oauth_provider` null) | the switch is disabled, the button is absent | `txt_ciris_services_needs_provider`: the wizard's sentence (`mobile.setup_agent_hosted_absent`) |
+| not read (the read failed, or no owner) | the model draws no switch while hosted is off; the code draws it disabled, the button absent | nothing: the screen does not claim either |
 
 Turning hosted OFF stays open to everyone, and `enableCirisServices` sends nothing unless the owner
-is a provider owner (`hostedAiOfferFor`, `HostedAiOfferTest`). In the third row the switch is left
-out until the owner is read, because either sentence would be a guess and L5 refuses a disabled
-control with none.
+is a provider owner (`hostedAiOfferFor`, `HostedAiOfferTest`). The third row is drawn without a
+reason in the code; the model leaves the switch out until the owner is read, because either sentence
+would be a guess and L5 refuses a disabled control with none (gap `switch-drawn-without-reason`).
 
 ```yaml
 expect:
@@ -930,8 +1017,8 @@ testing. Coming soon. For now, use your own API key with a provider (BYOK)."
 | where | while it is closed |
 |---|---|
 | the old provider picker (`input_llm_provider`, its row `menu_provider_mobile_local`) | **not drawn on this screen**: it is in `ProvidersContent`, which nothing calls (§2.2's draft fence). The view-model guard stands (`onProviderChanged` refuses it, `refusesOnDevicePick`), and the wizard draws the closed row (CSD-083) |
-| Add provider, "Local (On-Device)" on a capable device | the capability line, then the reason (`txt_llm_settings_on_device_card`) |
-| "Start Local Inference" (`card_start_local_server`, `btn_start_local_server`) | **absent** on a capable device; the reason is drawn in its place (`txt_llm_settings_on_device_start`), so nothing starts a model here |
+| Add provider, "Local (On-Device)" on a capable device | the capability line, then the reason (`txt_llm_on_device_not_yet.card`) |
+| "Start Local Inference" (`card_start_local_server`, `btn_start_local_server`) | **absent** on a capable device; the reason is drawn in its place (`txt_llm_on_device_not_yet.start`), so nothing starts a model here |
 | an agent that already runs on it (provider `mobile_local`) | **not switched off.** Its provider stays in the bus's list like any other; the note under the current provider (`txt_llm_on_device_not_yet`) and the "On-Device (Local Gemma 4)" line were drawn by `ProvidersContent`, which nothing calls, so this screen no longer draws them |
 
 Nobody can newly pick it; nobody already on it loses it. The view-model half is covered by
@@ -942,10 +1029,10 @@ Nobody can newly pick it; nobody already on it loses it. The view-model half is 
 **Platforms.** All five. `discoverLocalLlmServers` uses mDNS and a 12-second
 probe; it is driven only on desktop, where a stub server can be stood up.
 
-**Not tested here.** A real provider key (CI has none); `btn_llm_settings_check` is
+**Not tested here.** A real provider key (CI has none); `btn_fetch_models` is
 driven against a stub. The circuit breaker cannot be opened on demand without
-a failing provider, so `txt_llm_settings_breaker` is asserted over a scripted answer only
-(`LlmSettingsPageTest`).
+a failing provider, so `txt_llm_settings_breaker` is asserted only in a unit test over the
+bus-status decode.
 
 **Read from source, not observed on a node.** Every `where:`, every answer and every outcome of §2.1 (§2.3).
 A flow that drives §4 on a real node is what moves them from read to seen.
@@ -955,20 +1042,24 @@ A flow that drives §4 on a real node is what moves them from read to seen.
 1. **Placement is right.** Agent-only, under More › the AI assistant (CSD-149
    §2.7), is exactly where a brain's substrate belongs. No change.
 2. **Whose setting is it?** The AGENT's — but paid for by the PERSON. The key
-   in `input_llm_settings_cloud_key` is the person's, and the screen says nothing about where
+   in `input_add_provider_api_key` is the person's, and the screen says nothing about where
    it goes or whether it is stored. `AdapterConfigData` at least documents
    "sanitized — no secrets"; this screen has no equivalent note.
 3. **The breaker is drawn, one section away.** Advanced draws each provider's
-   breaker (Healthy / Paused after errors / Testing Recovery, with Reset), the
-   Providers list says the same on the provider's row, and the overview counts
-   the paused ones. A bus that was not answered has no figures and no chip.
-   Neither the list nor anything else here says which model a provider is asked
-   for (§2, `llm_model_id`).
+   breaker (Active and protecting / Paused due to errors / Testing recovery,
+   with Reset), and the overview counts the paused ones; the Providers list
+   marks an open breaker only as unhealthy. What still routes around a failure
+   silently is the overview drawn with no answer: a failed bus read shows
+   "Healthy" and "0/0 healthy" (gap `bus-failure-drawn-as-values`). Neither the
+   list nor anything else here says which model a provider is asked for (§2,
+   `llm_model_id`).
 4. **`enable` is reachable — closed.** `enableCirisServices` calls the route
    (`CirisServicesToggleTest`), so undoing `disable` needs no Start over (CSD-039 section 1.1); the
    copy says it applies after the AI assistant restarts, which is what the route does.
-   The answer's `disabled: false` is taken as applied, and the status is read again
-   (`LlmSettingsPageTest`).
+   But the client reads the route's `disabled: false` as failure, so an applied
+   enable takes the failure branch: the switch stays off and the status is not
+   read again (gap `enable-success-read-as-failure`);
+   `CirisServicesToggleTest` checks the path, not the answer.
 5. **CC gap — ask (CIRISAgent).** Publish the running LLM configuration as a
    `config:llm` row under CC 3.1.9 / CC 3.4.5 (self-or-owner). Today "what is
    my agent thinking with" is answerable only by reading this screen, which is

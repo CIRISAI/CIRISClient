@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.primitives
 import ai.ciris.mobile.shared.platform.TestAutomation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.use
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -101,5 +102,8 @@ class RefreshActionDrawnTest {
 
     private val greyWithoutAWord = sortedSetOf(
         "btn_chat_refresh", // says it under the room's name, txt_chat_refresh_reason
+        "btn_audit_refresh", "btn_environment_refresh", "btn_graph_memory_refresh", "btn_memory_refresh",
+        "btn_scheduler_refresh", "btn_services_refresh", "btn_sessions_refresh", "btn_system_refresh",
+        "btn_telemetry_refresh", "btn_tickets_refresh", "btn_tools_refresh", "btn_users_refresh", "btn_wa_refresh",
     )
 }

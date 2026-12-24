@@ -1,43 +1,33 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.backend.BackendHold
-import ai.ciris.mobile.shared.backend.Ownership
-import ai.ciris.mobile.shared.backend.ownershipOf
-import ai.ciris.mobile.shared.models.capability.BackendOwnership
-import ai.ciris.mobile.shared.platform.NodeRoutes
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
-import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
+import ai.ciris.mobile.shared.platform.PythonRuntime
 import ai.ciris.mobile.shared.platform.SecureStorage
-import ai.ciris.mobile.shared.platform.loopbackLiteral
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * The connection in one word, for Login's chip and this screen's own.
+ * Connection status for the server.
  */
 enum class ConnectionStatus {
-    CONNECTED_LOCAL,   // The node on this device answered
-    CONNECTED_REMOTE,  // Another device's node answered
-    DISCONNECTED,      // The person stopped the node on this device
-    CONNECTING,        // Asked, and no answer yet
-    ERROR              // No answer
+    CONNECTED_LOCAL,   // Connected to localhost
+    CONNECTED_REMOTE,  // Connected to remote URL
+    DISCONNECTED,      // No connection
+    CONNECTING,        // Attempting to connect
+    ERROR              // Connection error
 }
 
 /**
@@ -60,149 +50,18 @@ fun serverStatusKey(status: ConnectionStatus): String = when (status) {
 fun recentConnectionTagSuffix(url: String): String =
     url.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
-/** What the node at the address set says of itself (CSD-084 §2.1, `health`). */
-sealed interface NodeSaid {
-    /** Not asked: before the first read of a visit, and after a Stop. */
-    data object Unasked : NodeSaid
-
-    /** Asked, and no answer yet. */
-    data object Asked : NodeSaid
-
-    /** It answered: its own word (`ok`, `degraded`) as it came, and its AI assistant's state where it names one. */
-    data class Answered(val word: String, val assistant: String?) : NodeSaid
-
-    /** No answer, or none this app can read: an answer that says no `status` is not a node's. */
-    data object Silent : NodeSaid
-}
-
-/** The addresses this device remembers (`setting`). */
-sealed interface Remembered {
-    data object Reading : Remembered
-    data class Read(val addresses: List<String>) : Remembered
-
-    /** This device's own record couldn't be read: not an empty one. */
-    data object Unread : Remembered
-}
-
-/** A press that is still under way, and the word for it. */
-enum class ServerPress(val word: String) {
-    CONNECTING("mobile.server_status_connecting"),
-    STOPPING("mobile.server_status_stopping"),
-}
-
-/** What the last press came to. */
-sealed interface ServerOutcome {
-    data class Connected(val address: String) : ServerOutcome
-    data object Restarted : ServerOutcome
-    data object Stopped : ServerOutcome
-}
-
-/** Why the last thing did not go through. */
-sealed interface ServerTrouble {
-    /** Nothing at [address] answered as CIRIS. */
-    data class NoAnswer(val address: String) : ServerTrouble
-
-    /** What was typed is no address. */
-    data object NotAnAddress : ServerTrouble
-
-    /** This device's record was not saved; the address set is the old one. */
-    data object NotSaved : ServerTrouble
-
-    /** Another program started the node on this device: this app doesn't stop it. */
-    data object LeftRunning : ServerTrouble
-
-    /** The node on this device still answers after the stop. */
-    data object StillRunning : ServerTrouble
-
-    /** It stopped for a restart and did not start again. */
-    data object NotStarted : ServerTrouble
-
-    /** What the node [said] now makes this line untrue: it is silent and was said to run, or it answers and was said not to. */
-    fun isOver(said: NodeSaid): Boolean = when (this) {
-        LeftRunning, StillRunning -> said == NodeSaid.Silent
-        is NoAnswer, NotStarted -> said is NodeSaid.Answered
-        NotAnAddress, NotSaved -> false
-    }
-}
-
-data class ServerConnectionState(
-    /** The address this device asks: the node's (NodeRoutes), never the typed form. */
-    val address: String,
-    val said: NodeSaid = NodeSaid.Unasked,
-    val remembered: Remembered = Remembered.Reading,
-    val typed: String = "",
-    val press: ServerPress? = null,
-    val stopped: Boolean = false,
-    val outcome: ServerOutcome? = null,
-    val trouble: ServerTrouble? = null,
-    val runsNode: Boolean = false,
-) {
-    val local: Boolean get() = isThisDevice(address)
-
-    /** Restart and Stop act on the node this app runs here, so only while it is the one set. */
-    val localNode: Boolean get() = remembered is Remembered.Read && runsNode && local
-
-    /** Stop is offered while that node is being read or has answered, and while a stop is under way. */
-    val canBeStopped: Boolean
-        get() = localNode && (press == ServerPress.STOPPING || said == NodeSaid.Asked || said is NodeSaid.Answered)
-
-    val status: ConnectionStatus
-        get() = when (said) {
-            is NodeSaid.Answered -> if (local) ConnectionStatus.CONNECTED_LOCAL else ConnectionStatus.CONNECTED_REMOTE
-            NodeSaid.Silent -> ConnectionStatus.ERROR
-            NodeSaid.Asked -> ConnectionStatus.CONNECTING
-            NodeSaid.Unasked -> if (stopped) ConnectionStatus.DISCONNECTED else ConnectionStatus.CONNECTING
-        }
-
-    /** The key of the status word. */
-    val statusWord: String get() = if (press == ServerPress.STOPPING) press.word else serverStatusKey(status)
-
-    /** The status block's state: `idle`, `loading`, `error` or `populated`. */
-    val statusState: String
-        get() = when (said) {
-            NodeSaid.Unasked -> "idle"
-            NodeSaid.Asked -> "loading"
-            NodeSaid.Silent -> "error"
-            is NodeSaid.Answered -> "populated"
-        }
-}
-
-private fun isThisDevice(url: String): Boolean = ownershipOf(url) == Ownership.OURS
-
-/** Whether two addresses are one: `localhost` and 127.0.0.1 name the same machine. */
-internal fun sameAddress(a: String, b: String): Boolean =
-    loopbackLiteral(a.trimEnd('/')).equals(loopbackLiteral(b.trimEnd('/')), ignoreCase = true)
-
 /**
- * The address the app asks for what a person [typed]: with a scheme and a port, and the node's where it names the AI
- * assistant's (NodeRoutes). Null when it is no address.
- */
-internal fun addressOf(typed: String): String? {
-    val given = typed.trim().trimEnd('/')
-    val scheme = given.substringBefore("://", "http").lowercase()
-    if (scheme != "http" && scheme != "https") return null
-    val rest = given.substringAfter("://", given)
-    val authority = rest.takeWhile { it != '/' && it != '?' && it != '#' }
-    // An email address, or a name and a password before the host: the app asks with neither, and an address is logged and remembered.
-    if ('@' in authority) return null
-    val bracketed = authority.startsWith("[")
-    val host = if (bracketed) authority.substringBefore(']') + "]" else authority.substringBefore(':')
-    if (host.isEmpty() || host == "[]" || host.any { it.isWhitespace() } || (bracketed && ']' !in authority)) return null
-    val port = authority.removePrefix(host)
-    if (port.isNotEmpty() && (port[0] != ':' || (port.drop(1).toIntOrNull() ?: 0) !in 1..65535)) return null
-    val withPort = if (port.isEmpty()) authority + (if (scheme == "https") ":443" else ":8080") else authority
-    return NodeRoutes.baseFor("$scheme://$withPort${rest.removePrefix(authority)}")
-}
-
-/**
- * The connection screen (CSD-084): which node this device talks to, and whether it answers.
+ * ViewModel for Server Connection Manager screen.
  *
- * One read is out at a time: the page's own round every five seconds, or a press's. A press ends the round, and the
- * round goes on when the press has its answer.
+ * Manages:
+ * - Server connection status monitoring
+ * - Local server restart (desktop only)
+ * - Remote server connection
+ * - Recent connections history
  */
 class ServerConnectionViewModel(
     private val apiClient: CIRISApiClient,
-    private val runtime: PythonRuntimeProtocol?,
+    private val pythonRuntime: PythonRuntime?,
     private val secureStorage: SecureStorage
 ) : ViewModel() {
 
@@ -212,319 +71,410 @@ class ServerConnectionViewModel(
         private const val KEY_RECENT_CONNECTIONS = "recent_server_connections"
         private const val KEY_CURRENT_SERVER_URL = "current_server_url"
         private const val MAX_RECENT_CONNECTIONS = 5
-
-        /** This device's own node, where the runtime names none. */
-        private const val THIS_DEVICE = "http://localhost:8080"
     }
 
-    /** The round, and what a restart waits between its stop and its start. Tests shorten both. */
-    internal var roundMs = POLL_INTERVAL_MS
-    internal var settleMs = 2_000L
-
+    private fun logDebug(method: String, message: String) = PlatformLogger.d(TAG, "[$method] $message")
     private fun logInfo(method: String, message: String) = PlatformLogger.i(TAG, "[$method] $message")
     private fun logError(method: String, message: String) = PlatformLogger.e(TAG, "[$method] $message")
 
-    private val _state = MutableStateFlow(
-        ServerConnectionState(address = apiClient.baseUrl, runsNode = runtime?.runsNode == true),
-    )
-    val state: StateFlow<ServerConnectionState> = _state.asStateFlow()
-
-    private val _connectionStatus = MutableStateFlow(_state.value.status)
-
-    /** The connection in one word, for Login's chip. */
+    // Connection status
+    private val _connectionStatus = MutableStateFlow(ConnectionStatus.DISCONNECTED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
 
-    private fun set(change: ServerConnectionState.() -> ServerConnectionState) {
-        _state.update { it.change() }
-        _connectionStatus.value = _state.value.status
-    }
+    // Current URL
+    private val _currentUrl = MutableStateFlow(apiClient.baseUrl)
+    val currentUrl: StateFlow<String> = _currentUrl.asStateFlow()
 
-    /** The address the app started with. */
-    private val startedAt: String = apiClient.baseUrl
+    // Is local server (localhost)
+    private val _isLocalServer = MutableStateFlow(true)
+    val isLocalServer: StateFlow<Boolean> = _isLocalServer.asStateFlow()
 
-    /** Where Disconnect goes: this device's own node; for an app that runs none (the web), the address it started with. */
-    private val home: String
-        get() = NodeRoutes.baseFor(
-            if (runtime?.runsNode == false) startedAt else runtime?.serverUrl?.takeIf(::isThisDevice) ?: THIS_DEVICE,
-        )
+    // Recent connections
+    private val _recentConnections = MutableStateFlow<List<String>>(emptyList())
+    val recentConnections: StateFlow<List<String>> = _recentConnections.asStateFlow()
 
-    /** The address saved on this device becomes the app's, once, when the app starts. */
-    private val restored: Job = viewModelScope.launch { restoreSavedAddress() }
+    // Loading state
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    /** This visit's reads: the record, then a round every [roundMs]. */
-    private var visit: Job? = null
-    private var pressJob: Job? = null
+    // Error message
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    /** One change of the remembered addresses at a time. */
-    private val listLock = Mutex()
+    // Status message
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    /** Somebody looks at the answer: this screen, or Login's chip from the app's start until this screen is first left. */
-    private var watched = true
+    // Is desktop platform (for showing local server controls)
+    private val _isDesktop = MutableStateFlow(pythonRuntime != null)
+    val isDesktop: StateFlow<Boolean> = _isDesktop.asStateFlow()
+
+    // Polling job
+    private var pollingJob: Job? = null
 
     init {
         logInfo("init", "ServerConnectionViewModel initialized")
-        ask()
-    }
-
-    /**
-     * The screen opens (#701): nothing of the last visit is drawn, and this device's record and the node are asked
-     * again. A press still under way is not ended: it says what it came to when it has. What a person stopped is not
-     * asked until they start it or connect elsewhere.
-     */
-    fun enter() {
-        watched = true
-        if (pressJob?.isActive == true) return
-        set {
-            ServerConnectionState(
-                address = apiClient.baseUrl,
-                runsNode = runsNode,
-                stopped = BackendHold.stoppedByPerson && isThisDevice(apiClient.baseUrl),
-            )
-        }
-        ask()
-    }
-
-    /**
-     * The screen is left: the read that is out ends, and no other is asked. The status stays, which Login's chip draws;
-     * the rest was this visit's, unless a press is still under way.
-     */
-    fun leave() {
-        watched = false
-        if (pressJob?.isActive != true) set { copy(remembered = Remembered.Reading, typed = "", outcome = null, trouble = null) }
-    }
-
-    fun type(address: String) = set { copy(typed = address) }
-
-    fun closeOutcome() = set { copy(outcome = null) }
-
-    fun closeTrouble() = set { copy(trouble = null) }
-
-    private fun ask() {
-        visit?.cancel()
-        visit = viewModelScope.launch {
-            restored.join()
-            if (_state.value.remembered !is Remembered.Read) readRemembered()
-            if (_state.value.stopped) return@launch
-            val pace = PollPace()
-            // After a press that read the node the round begins with its wait.
-            if (_state.value.said.let { it is NodeSaid.Answered || it == NodeSaid.Silent }) pace.pause(roundMs)
-            while (watched) {
-                readNode()
-                pace.pause(roundMs)
-            }
-        }
-    }
-
-    /** One read of the node at the address this device asks now, whoever set it (the node switcher, the endpoint probe). */
-    private suspend fun readNode() {
-        while (true) {
-            val asked = apiClient.baseUrl
-            // What another node said, and what was said of it, is not this one's. The same node's word stays while it is asked again.
-            if (_state.value.address != asked) {
-                set { copy(address = asked, said = NodeSaid.Asked, outcome = null, trouble = trouble.takeIf { it !is ServerTrouble.NoAnswer }) }
-            } else if (_state.value.said == NodeSaid.Unasked) {
-                set { copy(said = NodeSaid.Asked) }
-            }
-            val said = try {
-                val health = apiClient.getNodeHealth(asked, withSession = false)
-                // `unknown` is the client's word for an answer without one.
-                if (health.status == "unknown") NodeSaid.Silent else NodeSaid.Answered(health.status, health.cognitiveState?.takeIf { it.isNotBlank() })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logError("readNode", "no answer from $asked: ${e::class.simpleName}: ${e.message}")
-                NodeSaid.Silent
-            }
-            // Moved while it was out: ask the one that is set now.
-            if (apiClient.baseUrl != asked) continue
-            set {
-                val trouble = trouble?.takeUnless { it.isOver(said) }
-                when (said) {
-                    // Drawn once for one silence: closed, it stays closed until the node has answered or another is asked.
-                    NodeSaid.Silent -> copy(
-                        said = said, outcome = null,
-                        trouble = if (trouble == null && this.said != NodeSaid.Silent) ServerTrouble.NoAnswer(asked) else trouble,
-                    )
-                    else -> copy(said = said, trouble = trouble)
-                }
-            }
-            return
-        }
-    }
-
-    /** Runs [act] as the one press under way. Its read is the only one out: the round waits for it. */
-    private fun press(kind: ServerPress, act: suspend () -> Unit) {
-        if (pressJob?.isActive == true) return
-        visit?.cancel()
-        set { copy(press = kind, outcome = null, trouble = null) }
-        pressJob = viewModelScope.launch {
-            try {
-                restored.join()
-                act()
-            } finally {
-                set { copy(press = null) }
-                ask()
-            }
-        }
-    }
-
-    /** Connect to the typed address. It stays in its field when it could not be used or kept. */
-    fun connect() {
-        val typed = _state.value.typed
-        press(ServerPress.CONNECTING) {
-            val address = addressOf(typed)
-            if (address == null) {
-                set { copy(trouble = ServerTrouble.NotAnAddress) }
-            } else {
-                // What a person typed meanwhile stays.
-                moveTo(address) { set { if (this.typed == typed) copy(typed = "") else this } }
-            }
-        }
-    }
-
-    /** Connect to a remembered address. */
-    fun connectTo(address: String) = press(ServerPress.CONNECTING) { moveTo(address) }
-
-    /** Leave the other device's node: back to this device's own. */
-    fun disconnect() = press(ServerPress.CONNECTING) { moveTo(home) }
-
-    /** Keeps [address] on this device, asks it from now on, and reads it. Nothing changes when it couldn't be kept. */
-    private suspend fun moveTo(address: String, moved: () -> Unit = {}) {
-        val saved = listLock.withLock {
-            // A list that couldn't be read is left as it is, not replaced by this one address.
-            val known = remembered().toChange()
-            val listed = known == null ||
-                keep((listOf(address) + known.filterNot { sameAddress(it, address) }).take(MAX_RECENT_CONNECTIONS))
-            val kept = listed && secureStorage.save(KEY_CURRENT_SERVER_URL, address).isSuccess
-            if (listed && !kept && known != null) keep(known)
-            kept
-        }
-        if (!saved) {
-            set { copy(trouble = ServerTrouble.NotSaved) }
-            return
-        }
-        logInfo("moveTo", "the app asks $address from now on")
-        // The session stays with the node that issued it: a typed address is not handed it (CSD-084).
-        apiClient.keepSessionWithCurrentNode()
-        apiClient.updateBaseUrl(address)
-        moved()
-        set { copy(address = apiClient.baseUrl, said = NodeSaid.Asked, stopped = false) }
-        readRemembered()
-        readNode()
-        if (_state.value.said is NodeSaid.Answered) set { copy(outcome = ServerOutcome.Connected(this.address)) }
-    }
-
-    /** Stop the node this app runs on this device, and start it again. */
-    fun restart() {
-        val runtime = runtime ?: return
-        press(ServerPress.CONNECTING) {
-            val base = apiClient.baseUrl
-            set { copy(said = NodeSaid.Asked, stopped = false) }
-            // The supervisor holds back until the start below has ended.
-            BackendHold.hold()
-            try {
-                if (stopNode(runtime, base)) {
-                    delay(settleMs)
-                    runtime.startServer().fold(
-                        onSuccess = { url ->
-                            // Not when the person went on to another node meanwhile.
-                            if (url.isNotBlank() && apiClient.baseUrl == base) apiClient.updateBaseUrl(url)
-                            readRemembered()
-                            readNode()
-                            if (_state.value.said is NodeSaid.Answered) set { copy(outcome = ServerOutcome.Restarted) }
-                        },
-                        onFailure = { e ->
-                            logError("restart", "it did not start: ${e::class.simpleName}: ${e.message}")
-                            set { copy(trouble = ServerTrouble.NotStarted) }
-                            readNode()
-                        },
-                    )
-                } else {
-                    readNode()
-                }
-            } finally {
-                BackendHold.release()
-            }
-        }
-    }
-
-    /** Stop the node this app runs on this device. It stays stopped: neither the round nor the app's watcher starts it. */
-    fun stop() {
-        val runtime = runtime ?: return
-        press(ServerPress.STOPPING) {
-            BackendHold.hold()
-            var stopped = false
-            try {
-                stopped = stopNode(runtime, apiClient.baseUrl)
-            } finally {
-                if (stopped) BackendHold.stop() else BackendHold.release()
-            }
-            if (stopped) {
-                set { copy(said = NodeSaid.Unasked, stopped = true, outcome = ServerOutcome.Stopped) }
-            } else {
-                readNode()
-            }
-        }
-    }
-
-    /**
-     * Ends the node this app started. True when nothing answers at [base], its address, any more: what "stopped" says.
-     * One that another program started is left running, and a phone's own node can't be ended by this call; whether one
-     * is there at all is asked either way.
-     */
-    private suspend fun stopNode(runtime: PythonRuntimeProtocol, base: String): Boolean {
-        val theirs = runtime.backendOwnership == BackendOwnership.ATTACHED
-        if (runtime.shutdownEndsNode) {
-            try {
-                // It waits for the process and its ports: not on the screen's thread.
-                withContext(Dispatchers.Default) { runtime.shutdown() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logError("stopNode", "${e::class.simpleName}: ${e.message}")
-            }
-        }
-        if (!apiClient.answersAt(base)) return true
-        set { copy(trouble = if (theirs) ServerTrouble.LeftRunning else ServerTrouble.StillRunning) }
-        return false
-    }
-
-    /** Forget a remembered address. */
-    fun forget(address: String) {
         viewModelScope.launch {
-            val saved = listLock.withLock {
-                remembered().toChange()?.let { known -> keep(known.filterNot { sameAddress(it, address) }) } == true
+            loadRecentConnections()
+            updateLocalServerStatus()
+            startPolling()
+        }
+    }
+
+    /**
+     * Start polling for connection status.
+     */
+    fun startPolling() {
+        if (pollingJob?.isActive == true) return
+
+        logInfo("startPolling", "Starting connection status polling")
+        pollingJob = viewModelScope.launch {
+            val pace = PollPace()
+            while (isActive) {
+                checkConnectionStatus()
+                pace.pause(POLL_INTERVAL_MS)
             }
-            if (!saved) set { copy(trouble = ServerTrouble.NotSaved) }
-            readRemembered()
         }
     }
 
-    private suspend fun readRemembered() {
-        val known = remembered()
-        set { copy(remembered = known.fold({ Remembered.Read(it) }, { Remembered.Unread })) }
+    /**
+     * Stop polling.
+     */
+    fun stopPolling() {
+        logInfo("stopPolling", "Stopping connection status polling")
+        pollingJob?.cancel()
+        pollingJob = null
     }
 
-    /** The addresses this device remembers, each the one the app would ask, or why they couldn't be read. */
-    private suspend fun remembered(): Result<List<String>> = secureStorage.get(KEY_RECENT_CONNECTIONS).mapCatching { kept ->
-        if (kept.isNullOrBlank()) emptyList()
-        else Json.decodeFromString<List<String>>(kept).map(NodeRoutes::baseFor).distinctBy { loopbackLiteral(it).lowercase() }
-    }.onFailure { logError("remembered", "this device's record couldn't be read: ${it::class.simpleName}") }
+    /**
+     * Check current connection status.
+     */
+    private suspend fun checkConnectionStatus() {
+        try {
+            // SERVER health is the MANDATORY signal: a reachable node reporting
+            // status "ok" IS connected. The agent's `cognitive_state` is OPTIONAL
+            // enrichment — present only when an agent runs ON TOP of the server — so
+            // its ABSENCE must never hold the connection in CONNECTING. (The agent
+            // inherits the server client; server health is required, agent health is
+            // not.) getSystemStatus hits the server's /v1/system/health, which the
+            // bare node answers with status "ok" and the agent enriches.
+            val status = apiClient.getSystemStatus()
+            val serverOk = status.status.equals("ok", ignoreCase = true)
+            val cogState = status.cognitive_state?.uppercase() ?: ""
 
-    /** The list a change starts from: a record that is there and no list is started anew; null when storage didn't say. */
-    private fun Result<List<String>>.toChange(): List<String>? = getOrElse { if (it is SerializationException) emptyList() else null }
-
-    private suspend fun keep(addresses: List<String>): Boolean =
-        secureStorage.save(KEY_RECENT_CONNECTIONS, Json.encodeToString(addresses)).isSuccess
-
-    private suspend fun restoreSavedAddress() {
-        val saved = secureStorage.get(KEY_CURRENT_SERVER_URL).getOrElse { e ->
-            logError("restoreSavedAddress", "${e::class.simpleName}: ${e.message}")
-            null
+            when {
+                cogState == "SHUTDOWN" -> {
+                    _connectionStatus.value = ConnectionStatus.ERROR
+                    _errorMessage.value = "Server is shutting down"
+                }
+                // Connected on server health alone, OR on a live agent cognitive state.
+                serverOk || cogState in listOf("WORK", "SETUP", "WAKEUP", "PLAY", "SOLITUDE", "DREAM") -> {
+                    _connectionStatus.value = if (_isLocalServer.value) {
+                        ConnectionStatus.CONNECTED_LOCAL
+                    } else {
+                        ConnectionStatus.CONNECTED_REMOTE
+                    }
+                    _errorMessage.value = null
+                }
+                else -> {
+                    _connectionStatus.value = ConnectionStatus.CONNECTING
+                }
+            }
+        } catch (e: Exception) {
+            // DO NOT NAME A CAUSE THIS CANNOT KNOW.
+            //
+            // This used to set "Cannot connect to server" for every failure —
+            // a dead local backend, airplane mode, DNS, a request cancelled
+            // mid-resume. On a phone whose backend runs INSIDE the app that
+            // produced "Please check your connection." for someone whose
+            // network was fine; they restarted the phone, then asked why their
+            // Google login was broken, because an unreachable backend surfaces
+            // on the login screen.
+            //
+            // The honest verdict here is "not reachable", full stop. WHICH
+            // failure it is, and what the user can do about it, is
+            // BackendSupervisor's answer — see [noticeFor], where every state
+            // is required by the compiler to carry a true message and a working
+            // action. This reports reachability and stops there.
+            logError("checkConnectionStatus", "Health check failed: ${e.message}")
+            _connectionStatus.value = ConnectionStatus.DISCONNECTED
+            _errorMessage.value = null
         }
-        if (!saved.isNullOrBlank() && !sameAddress(NodeRoutes.baseFor(saved), apiClient.baseUrl)) {
-            logInfo("restoreSavedAddress", "Restoring saved server URL: $saved")
-            apiClient.updateBaseUrl(saved)
+    }
+
+    /**
+     * Update whether we're connected to local or remote server.
+     */
+    private fun updateLocalServerStatus() {
+        val url = _currentUrl.value.lowercase()
+        _isLocalServer.value = url.contains("localhost") ||
+                               url.contains("127.0.0.1") ||
+                               url.contains("0.0.0.0")
+    }
+
+    /**
+     * Connect to a remote server URL.
+     */
+    fun connectToUrl(url: String) {
+        val method = "connectToUrl"
+
+        // Validate URL
+        val normalizedUrl = normalizeUrl(url)
+        if (normalizedUrl == null) {
+            _errorMessage.value = "Invalid URL format. Use http(s)://host:port"
+            return
         }
+
+        logInfo(method, "Connecting to: $normalizedUrl")
+        _connectionStatus.value = ConnectionStatus.CONNECTING
+        _isLoading.value = true
+        _errorMessage.value = null
+
+        viewModelScope.launch {
+            try {
+                // The session stays with the node that issued it: a typed address is not handed it (CSD-084).
+                apiClient.keepSessionWithCurrentNode()
+                // Update API client URL
+                apiClient.updateBaseUrl(normalizedUrl)
+                _currentUrl.value = normalizedUrl
+                updateLocalServerStatus()
+
+                // Save to storage
+                secureStorage.save(KEY_CURRENT_SERVER_URL, normalizedUrl)
+
+                // Add to recent connections
+                addToRecentConnections(normalizedUrl)
+
+                // Check connection
+                checkConnectionStatus()
+
+                if (_connectionStatus.value == ConnectionStatus.CONNECTED_LOCAL ||
+                    _connectionStatus.value == ConnectionStatus.CONNECTED_REMOTE) {
+                    _statusMessage.value = "Connected to $normalizedUrl"
+                    logInfo(method, "Successfully connected to $normalizedUrl")
+                } else {
+                    _errorMessage.value = "Could not verify connection to server"
+                }
+            } catch (e: Exception) {
+                logError(method, "Failed to connect: ${e.message}")
+                _connectionStatus.value = ConnectionStatus.ERROR
+                _errorMessage.value = "Connection failed: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * Disconnect from remote and return to local server.
+     */
+    fun disconnectFromRemote() {
+        val method = "disconnectFromRemote"
+        logInfo(method, "Disconnecting from remote, returning to localhost")
+
+        val localUrl = "http://localhost:8080"
+        connectToUrl(localUrl)
+    }
+
+    /**
+     * Restart the local server (desktop only).
+     */
+    fun restartLocalServer() {
+        val method = "restartLocalServer"
+
+        if (pythonRuntime == null) {
+            logError(method, "PythonRuntime not available - not a desktop platform")
+            _errorMessage.value = "Server restart only available on desktop"
+            return
+        }
+
+        logInfo(method, "Restarting local server...")
+        _isLoading.value = true
+        _connectionStatus.value = ConnectionStatus.CONNECTING
+        _statusMessage.value = "Restarting server..."
+        _errorMessage.value = null
+
+        viewModelScope.launch {
+            try {
+                // Shutdown existing server. The supervisor holds back until the start below has ended.
+                ai.ciris.mobile.shared.backend.BackendHold.hold()
+                withContext(Dispatchers.Default) { pythonRuntime.shutdown() }
+                delay(2000) // Wait for cleanup
+
+                // Start server again
+                val result = pythonRuntime.startServer()
+                result.fold(
+                    onSuccess = { url ->
+                        logInfo(method, "Server restarted successfully at $url")
+                        _currentUrl.value = url
+                        apiClient.updateBaseUrl(url)
+                        updateLocalServerStatus()
+                        checkConnectionStatus()
+                        _statusMessage.value = "Server restarted successfully"
+                    },
+                    onFailure = { e ->
+                        logError(method, "Server restart failed: ${e.message}")
+                        _connectionStatus.value = ConnectionStatus.ERROR
+                        _errorMessage.value = "Restart failed: ${e.message}"
+                    }
+                )
+            } catch (e: Exception) {
+                logError(method, "Server restart exception: ${e.message}")
+                _connectionStatus.value = ConnectionStatus.ERROR
+                _errorMessage.value = "Restart error: ${e.message}"
+            } finally {
+                ai.ciris.mobile.shared.backend.BackendHold.release()
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * Stop the local server (desktop only).
+     */
+    fun stopLocalServer() {
+        val method = "stopLocalServer"
+
+        if (pythonRuntime == null) {
+            _errorMessage.value = "Server control only available on desktop"
+            return
+        }
+
+        logInfo(method, "Stopping local server...")
+        _isLoading.value = true
+
+        viewModelScope.launch {
+            try {
+                pythonRuntime.shutdown()
+                _connectionStatus.value = ConnectionStatus.DISCONNECTED
+                _statusMessage.value = "Server stopped"
+                logInfo(method, "Server stopped successfully")
+            } catch (e: Exception) {
+                logError(method, "Stop failed: ${e.message}")
+                _errorMessage.value = "Stop failed: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * Remove a URL from recent connections.
+     */
+    fun removeRecentConnection(url: String) {
+        viewModelScope.launch {
+            val updated = _recentConnections.value.filter { it != url }
+            _recentConnections.value = updated
+            saveRecentConnections(updated)
+        }
+    }
+
+    /**
+     * Clear status message.
+     */
+    fun clearStatus() {
+        _statusMessage.value = null
+    }
+
+    /**
+     * Clear error message.
+     */
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    /**
+     * Normalize URL to ensure it has protocol and port.
+     */
+    private fun normalizeUrl(url: String): String? {
+        var normalized = url.trim()
+
+        // Add protocol if missing
+        if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
+            normalized = "http://$normalized"
+        }
+
+        // Basic validation
+        try {
+            // Check for valid host:port pattern
+            val afterProtocol = normalized.substringAfter("://")
+            if (!afterProtocol.contains(":") || afterProtocol.isEmpty()) {
+                // No port specified, add default
+                normalized = if (normalized.startsWith("https://")) {
+                    normalized.trimEnd('/') + ":443"
+                } else {
+                    normalized.trimEnd('/') + ":8080"
+                }
+            }
+
+            // Remove trailing slash
+            normalized = normalized.trimEnd('/')
+
+            return normalized
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    /**
+     * Add URL to recent connections.
+     */
+    private suspend fun addToRecentConnections(url: String) {
+        val current = _recentConnections.value.toMutableList()
+
+        // Remove if already exists
+        current.remove(url)
+
+        // Add to front
+        current.add(0, url)
+
+        // Limit size
+        val limited = current.take(MAX_RECENT_CONNECTIONS)
+
+        _recentConnections.value = limited
+        saveRecentConnections(limited)
+    }
+
+    /**
+     * Load recent connections from storage.
+     */
+    private suspend fun loadRecentConnections() {
+        try {
+            val json = secureStorage.get(KEY_RECENT_CONNECTIONS).getOrNull()
+            if (!json.isNullOrBlank()) {
+                val list = Json.decodeFromString<List<String>>(json)
+                _recentConnections.value = list
+                logDebug("loadRecentConnections", "Loaded ${list.size} recent connections")
+            }
+
+            // Load current server URL
+            val savedUrl = secureStorage.get(KEY_CURRENT_SERVER_URL).getOrNull()
+            if (!savedUrl.isNullOrBlank() && savedUrl != apiClient.baseUrl) {
+                logInfo("loadRecentConnections", "Restoring saved server URL: $savedUrl")
+                apiClient.updateBaseUrl(savedUrl)
+                _currentUrl.value = savedUrl
+                updateLocalServerStatus()
+            }
+        } catch (e: Exception) {
+            logError("loadRecentConnections", "Failed to load: ${e.message}")
+        }
+    }
+
+    /**
+     * Save recent connections to storage.
+     */
+    private suspend fun saveRecentConnections(connections: List<String>) {
+        try {
+            val json = Json.encodeToString(connections)
+            secureStorage.save(KEY_RECENT_CONNECTIONS, json)
+        } catch (e: Exception) {
+            logError("saveRecentConnections", "Failed to save: ${e.message}")
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopPolling()
+        logInfo("onCleared", "ViewModel cleared")
     }
 }
