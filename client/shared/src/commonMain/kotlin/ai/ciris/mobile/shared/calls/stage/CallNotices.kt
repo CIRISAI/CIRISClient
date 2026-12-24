@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.calls.stage
 
 import ai.ciris.mobile.shared.calls.CallState
-import ai.ciris.mobile.shared.calls.LeaveReason
 import ai.ciris.mobile.shared.calls.RungState
 
 /**
@@ -42,7 +41,7 @@ enum class NoticeKind(val rank: Int, val line: String? = null) {
 
     companion object {
         /** Values of `call.line` that are said in the line under the name, or on the person's own tile. */
-        val STATUS_LINES = setOf("waiting", "reconnecting")
+        val STATUS_LINES = setOf("connecting", "waiting", "reconnecting")
         /** Values that say nothing: no line, a picture drawn, and the count beside the relay switch in More. */
         val NOT_LINES = setOf("none", "picture", "relaying_for")
     }
@@ -57,7 +56,8 @@ data class NoticeFacts(
     val cameraMissing: Boolean = false,
     val audioOnly: Boolean = false,
     val talkingMuted: Boolean = false,
-    val h264Needed: String? = null,
+    /** Whose H.264 video this device can't show, one notice each. */
+    val h264Needed: Set<String> = emptySet(),
     val shareRefused: String? = null,
     val shareNotKnown: Boolean = false,
     val shareStopUnconfirmed: Boolean = false,
@@ -74,7 +74,7 @@ fun rank(s: CallState.InCall, facts: NoticeFacts): List<Notice> = buildList {
     facts.shareRefused?.let { add(Notice(NoticeKind.SHARE_REFUSED, detail = it)) }
     if (facts.shareNotKnown) add(Notice(NoticeKind.SHARE_NOT_KNOWN))
     if (facts.shareStopUnconfirmed) add(Notice(NoticeKind.SHARE_STOP_UNCONFIRMED))
-    facts.h264Needed?.let { add(Notice(NoticeKind.H264_NEEDED, it)) }
+    facts.h264Needed.forEach { add(Notice(NoticeKind.H264_NEEDED, it)) }
     if (facts.audioOnly) add(Notice(NoticeKind.AUDIO_ONLY))
     if (!s.videoAllowed) add(Notice(NoticeKind.VIDEO_LIMITED, detail = s.videoMaxPeople?.toString()))
     if (s.ownMediaWithheld) add(Notice(NoticeKind.OWN_WITHHELD))
@@ -105,6 +105,8 @@ fun statusLine(s: CallState.InCall, others: Int, reconnecting: Int, slow: Boolea
         others == 0 && (told || s.ready) -> StatusLine.ALONE
         !s.ready -> if (slow && s.pathFailures.isEmpty()) StatusLine.NOT_REACHED else StatusLine.CONNECTING
         others == 1 && reconnecting == 1 -> StatusLine.RECONNECTING
+        // Someone is still being rung while others talk.
+        ringing -> StatusLine.RINGING
         else -> StatusLine.CLOCK
     }
 }
@@ -118,6 +120,3 @@ fun clockText(seconds: Long): String {
 
 /** Messages that came while the chat was closed: by others, and not on screen when it was last open or the call began. */
 fun unread(messages: List<Pair<String, Boolean>>, seen: Set<String>): Int = messages.count { (id, mine) -> !mine && id !in seen }
-
-/** Why someone else left, said only where it is more than that they left. */
-fun saysWhy(reason: LeaveReason): Boolean = reason != LeaveReason.LEFT

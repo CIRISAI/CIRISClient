@@ -81,7 +81,7 @@ class CallStagePreviewTest {
                 val image = scene.frames(8)
                 if (out != null) FirstRunKit.writePng(image, File(out, "${s.name}.png"))
                 val tags = FirstRunKit.registered.toMap()
-                for (t in listOf("btn_call_mute", "btn_call_people", "btn_call_chat", "btn_call_more", "btn_call_leave", "btn_call_back", "txt_call_save_state", NavTags.STOP_TAG)) {
+                for (t in listOf("btn_call_mute", "btn_call_people", "btn_call_chat", "btn_call_more", "btn_call_leave", "btn_call_back_in_call", "txt_call_save_state", NavTags.STOP_TAG)) {
                     val b = tags[t]
                     if (b == null) { wrong += "${s.name}: $t is not drawn"; continue }
                     check(b.x >= 0 && b.y >= 0 && b.x + b.w <= s.w && b.y + b.h <= s.h, "${s.name}: $t at $b is off a ${s.w}x${s.h} page")

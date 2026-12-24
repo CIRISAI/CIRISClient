@@ -15,23 +15,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,9 +47,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,10 +78,15 @@ object OverPicture {
     val speaking: Color get() = InstrumentTokens.ok
 
     const val PLATE = 0.78f
+    /** Under words that stand on the picture with no plate of their own: the top line, and the word under a control. */
+    const val SHADE = 0.66f
 
-    fun shade(top: Boolean): Brush {
-        val dark = InstrumentTokens.ground.copy(alpha = PLATE)
-        return Brush.verticalGradient(if (top) listOf(dark, Color.Transparent) else listOf(Color.Transparent, dark))
+    /** Dark from the page's edge over [solid] of its height, where the words are, and gone at its other end. */
+    fun shade(top: Boolean, solid: Float): Brush {
+        val dark = InstrumentTokens.ground.copy(alpha = SHADE)
+        val s = solid.coerceIn(0f, 1f)
+        return if (top) Brush.verticalGradient(0f to dark, s to dark, 1f to Color.Transparent)
+        else Brush.verticalGradient(0f to Color.Transparent, 1f - s to dark, 1f to dark)
     }
 
     /** One of six quiet colours for a person without a picture: the same for the same key, everywhere. */
@@ -113,7 +128,7 @@ fun InitialsCircle(key: String, name: String, size: Dp, modifier: Modifier = Mod
 }
 
 /**
- * A round control with its word under it. The word is the state too ("Unmute", "Camera on"), and it is never cut: it
+ * A round control with its word under it. The word is the state too ("Unmute", "Start video"), and it is never cut: it
  * wraps, and the row it stands in wraps. At least 48 dp to press, the word included.
  */
 @Composable
@@ -141,7 +156,7 @@ fun RoundControl(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier
-            .sizeIn(minWidth = 52.dp, minHeight = 48.dp).widthIn(max = 116.dp)
+            .sizeIn(minWidth = 52.dp, minHeight = 48.dp).widthIn(max = 116.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .clip(RoundedCornerShape(14.dp))
             .testableClickable(tag, value) { onClick() }
             .semantics(mergeDescendants = true) {
@@ -166,25 +181,50 @@ fun RoundControl(
                 }
             }
         }
-        Text(
-            label,
-            color = OverPicture.ink,
-            style = CirisTheme.type.body.copy(fontSize = 12.sp, lineHeight = 15.sp),
-            textAlign = TextAlign.Center,
-        )
+        Text(label, color = OverPicture.ink, style = controlWord(), textAlign = TextAlign.Center)
     }
 }
 
-/** A short act in words, on a plate of its own: a notice's button, "2 more". */
 @Composable
-fun PlateButton(label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(OverPicture.control)
+private fun controlWord(): TextStyle = CirisTheme.type.body.copy(fontSize = 12.sp, lineHeight = 15.sp)
+
+/**
+ * Whether every one of [labels] can stand under a control [width] wide without a word broken in the middle. Between two
+ * words, and in scripts that write no spaces, a line may end where it likes.
+ */
+@Composable
+fun controlWordsFit(labels: List<String>, width: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = controlWord()
+    val density = LocalDensity.current
+    return remember(labels, width, style, density) {
+        val most = with(density) { (width - 2.dp).roundToPx() }.coerceAtLeast(1)
+        labels.all { label ->
+            val laid = measurer.measure(label, style, constraints = Constraints(maxWidth = most))
+            (0 until laid.lineCount - 1).none { line ->
+                val end = laid.getLineEnd(line)
+                end in 1 until label.length && label[end - 1].isLetter() && label[end].isLetter() && !label[end].breaksAnywhere()
+            }
+        }
+    }
+}
+
+/** Thai to Burmese, Khmer, and Chinese, Japanese and Korean. */
+private fun Char.breaksAnywhere(): Boolean = code in 0x0E00..0x109F || code in 0x1780..0x17FF || code >= 0x2E80
+
+/** A short act in words, on a plate of its own: a notice's button, "2 more". [note] is what is sent with it, said at the press. */
+@Composable
+fun PlateButton(label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null, note: String? = null) {
+    Column(
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(OverPicture.control)
             .testableClickable(tag, value) { onClick() }
-            .semantics { role = Role.Button }
+            .semantics(mergeDescendants = true) { role = Role.Button }
             .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) { Text(label, color = OverPicture.ink, style = CirisTheme.type.body, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center) }
+    ) {
+        Text(label, color = OverPicture.ink, style = CirisTheme.type.body, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        if (note != null) Text(note, color = OverPicture.ink, style = controlWord(), textAlign = TextAlign.Center)
+    }
 }
 
 /** Words on a picture: a name on a tile, "Not saved". */
@@ -256,10 +296,12 @@ fun PanelFrame(
     value: String? = null,
     /** False for content with a scroll of its own: a list, the chat. */
     scrolls: Boolean = true,
+    /** The edges of the window the panel stands at: what is in it keeps clear of the system's bars there. */
+    edges: WindowInsetsSides = WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = CirisTheme.tokens
-    Column(modifier.background(t.ground).testable(tag, value)) {
+    Column(modifier.background(t.ground).testable(tag, value).windowInsetsPadding(WindowInsets.safeDrawing.only(edges))) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
