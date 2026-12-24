@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.models.federation
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -61,12 +62,16 @@ data class FamilyListResponse(
 /**
  * One member's signature over a change envelope — verify's `ThresholdSignature`
  * (`ciris-verify-core/src/threshold.rs:122`), carried back to the node byte-for-byte.
+ *
+ * [rowSignatures] is what the same member signed over the rows the change writes (0.5.218, `src/roster_rows.rs`). The
+ * node counts a co-signed row from these alone, so they travel as they came, unread; null from a node that sends none.
  */
 @Serializable
 data class FamilySignatureDto(
     @SerialName("member_id") val memberId: String,
     @SerialName("ed25519_signature_base64") val ed25519SignatureBase64: String,
     @SerialName("mldsa65_signature_base64") val mldsa65SignatureBase64: String? = null,
+    @SerialName("row_signatures") val rowSignatures: JsonElement? = null,
 )
 
 /**
