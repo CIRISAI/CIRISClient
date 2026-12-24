@@ -2,6 +2,7 @@
 `ver` that starts with "agent" is an installed AI assistant instead: the same app on a device that has one, in a closed room (base is then not used).
 
 `filled`: on a home with people, chats, notes and files in it (filled_home.py; made once per leg), and only the cases that need one of those.
+That home and the assistant's are put back as they were before every run.
 A case is run in the first of three rounds that can run it: a new home, a filled one, a device with the assistant. At the end the run is held
 against what is known (testing/gate/case_results.json, and `cases:` in the cards' gaps): exit 1 when something is new. `record` writes it down.
 One route at a time is answered by the case proxy the way the case says (no answer, a refusal, an answer held back);
@@ -12,6 +13,7 @@ from rig import *
 from collections import Counter
 from ciris_harness.case_proxy import CaseProxy, Control
 from testing.gate import case_flows as cf, nav_map
+import filled_home as fh
 
 # never pressed here: it opens a sign-in page at an outside provider
 SKIP = {"CSD-056 renew_result=unknown", "CSD-056 renew=done"}
@@ -20,13 +22,15 @@ os.chdir(W)                                                     # the generator 
 words = {"filled", "record"} & set(sys.argv[5:]); filled = "filled" in words; ids = [x for x in sys.argv[5:] if x not in words] or list(json.loads((W / "packaging/csd5/cases.json").read_text())["counts"])
 mode = "agent" if ver.startswith("agent") else "node"; kind = "filled" if filled else mode
 if mode == "agent":
-    closed_room(); a = WithAssistant(leg, "a", tp, ver); settle(a); a.node_up()
-    if reopen(a) == "Setup" and a.setup() != 0: a.still("setup-failed"); a.app_down(); a.node_down(); raise SystemExit("the first run did not finish; nothing was judged")
-    a.login(); a.app_down()
+    closed_room(); a = WithAssistant(leg, "a", tp, ver); settle(a)
+    if not fh.kept(leg).exists():
+        a.node_up()
+        if reopen(a) == "Setup" and a.setup() != 0: a.still("setup-failed"); a.app_down(); a.node_down(); raise SystemExit("the first run did not finish; nothing was judged")
+        fh.keep(a)
+    fh.put_back(a); a = WithAssistant(leg, "a", tp, ver); settle(a); a.node_up(); a.login(); fh.assistants_things(a)
 elif filled:
-    import filled_home as fh
-    if not fh.made(leg).exists(): fh.make(leg, ver, base, tp)
-    a = fh.put_back(leg, ver, base, tp); settle(a); a.node_up(); a.login()
+    if not fh.kept(leg).exists(): fh.make(leg, ver, base, tp)
+    fh.put_back(fh.device(leg, ver, base, tp)); a = fh.device(leg, ver, base, tp); settle(a); a.node_up(); a.login()
 else:
     a = Dev(leg, "a", base, tp, ver=ver); settle(a)
     if reopen(a) == "Setup" and a.setup("new_id") != 0: raise SystemExit("the first run did not finish; nothing was judged")
@@ -41,7 +45,7 @@ try:
     kept = {c["case_id"] for c in cases}; kept |= {c["same_run_as"] for c in cases if c["same_run_as"]}
     a.say(f"{len(frozen)} cases on {len(ids)} cards, {len(cases)} derivable, {sum(not c['same_run_as'] for c in cases)} runs")
     t0 = time.monotonic()
-    cf.drive([c for c in frozen if c["case_id"] in kept], digest, cf.Live(a.d, Control(f"http://127.0.0.1:{control}")), a.ev / "obs.jsonl",
+    cf.drive([c for c in frozen if c["case_id"] in kept], digest, cf.Live(a.d, Control(f"http://127.0.0.1:{control}"), ids=fh.ids_of(a)), a.ev / "obs.jsonl",
              {"platform": "desktop", "artifact": Path(JAR).name, "node_version": (http("GET", a.url + "/health")[1] or {}).get("version", ""), "stale_cards": []}, log=lambda s: print(s, flush=True))
     a.say(f"driven in {time.monotonic() - t0:.0f} s")
     _, seen = cf.read_observations(a.ev / "obs.jsonl", digest)

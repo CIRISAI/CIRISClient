@@ -31,7 +31,9 @@ if HOLD or AWAY:
 for tag in ("step_setup_you__next.you", "step_setup_secure__next.secure", "step_setup_private__next.private", "step_setup_review__next.review"): until(tag, lambda: d.has(re.escape(tag)), 90, .2); time.sleep(1.5); d.tap(tag)
 SHELL = "destination_chats|btn_direct_connect_not_now"
 if not until("the shell on the new device", lambda: d.has(SHELL), 15, .2, soft=True) and d.has(r"row_setup_apply__act\..*"):
-    d.still("early-setup-item"); d.say(f"a setup item failed: {[e.test_tag for e in d.has('row_setup_apply__act.*')]}; pressing Open"); d.tap("step_setup_review__next.review")
+    d.still("early-setup-item"); d.say(f"a setup item failed: {[e.test_tag for e in d.has('row_setup_apply__act.*')]}"); [d.tap(e.test_tag) for e in d.has(r"row_setup_apply__act\..*")]
+    d.say(f"tried again: {'done' if until('the item', lambda: not d.has(r'row_setup_apply__act[.].*') and d.has('row_setup_apply__flag.*') or d.has(SHELL), 20, .3, soft=True) else 'failed again'}")
+    if d.has("step_setup_review__next.review"): d.tap("step_setup_review__next.review")
 if not until("the shell on the new device", lambda: d.has(SHELL), 100, .2, soft=True): d.still("early-no-shell"); print(d.d.screen(), d.text()[:3000]); raise SystemExit(1)
 t0 = time.monotonic()
 def past_router():

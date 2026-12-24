@@ -1,11 +1,12 @@
 """leg ver base tp: a home with things in it, for card_cases.py. Each thing of testing/gate/case_overlays/given.yaml is made on real nodes, over their own
-routes: A is set up in the app; S (the relay's owner) and B to E are people on nodes nobody looks at. The home is kept as RUNROOT/<leg>/filled.tgz and put
-back before each run, because a case that the node says yes to uses a thing up."""
+routes: A is set up in the app; S (the relay's owner) and B to E are people on nodes nobody looks at. The home is kept as RUNROOT/<leg>/home.tgz and put
+back before each run, because a case that the node says yes to uses a thing up. ids.json in it: what the rows of each thing carry in their tags.
+A device with the AI assistant is kept as it was set up; what its pages list is made at every start (`assistants_things`), as a restart forgets some of it."""
 from legs import *
 import base64, tarfile
 HOLDS = ("contact", "chat", "message", "group", "note", "file", "request_sent", "request_waiting", "request_in", "invite", "chat_invite", "device", "peer")
 
-def made(leg): return R / os.environ.get("RUNROOT", "run") / leg / "filled.tgz"
+def kept(leg): return R / os.environ.get("RUNROOT", "run") / leg / "home.tgz"
 def device(leg, ver, base, tp): return Dev(leg, "a", base + 4, tp, ver=ver, dial=[f"127.0.0.1:{base}"])
 
 def take(d, what, m, path, body=None, ok=(200, 201, 202)):
@@ -38,23 +39,63 @@ def make(leg, ver, base, tp):
     ava = code_of(a)["code"]; me = take(c, "stranger's contact", "POST", "/v1/contacts", {"key_id": ava})["key_id"]; take(c, "stranger's request", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
     theirs = take(c, "stranger's group", "POST", "/v1/communities", {"name": "Choir"})["community_id"]; take(c, "stranger's invitation", "POST", f"/v1/communities/{theirs}/members", {"key_id": me})
     sam = take(a, "contact who has not answered", "POST", "/v1/contacts", {"key_id": code_of(s)["code"]})["key_id"]; take(a, "request sent", "POST", "/v1/chat", {"key_id": sam, "connect_request": True})
-    take(a, "contact who invites", "POST", "/v1/contacts", {"key_id": code_of(e)["code"]}); take(e, "their contact", "POST", "/v1/contacts", {"key_id": ava}); take(e, "their invitation to a chat", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
+    erin = take(a, "contact who invites", "POST", "/v1/contacts", {"key_id": code_of(e)["code"]})["key_id"]; take(e, "their contact", "POST", "/v1/contacts", {"key_id": ava}); take(e, "their invitation to a chat", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
     eve = take(a, "contact who goes away", "POST", "/v1/contacts", {"key_id": code_of(g)["code"]})["key_id"]
     seen = until("the messages, the request and the invitations are here", lambda: len((a.api("GET", f"/v1/chat/{room}/messages")[1] or {}).get("messages", [])) >= 2 and len((a.api("GET", "/v1/self/invites")[1] or {}).get("invites", [])) >= 3, 120, 2, soft=True)
     a.say(f"everything arrived: {bool(seen)}"); [d.node_down() for d in (g, b, c, e, s)]
     take(a, "request that cannot leave", "POST", "/v1/chat", {"key_id": eve, "connect_request": True}); a.keep("filled", {p: a.api("GET", p) for p in (*READS, "/v1/contacts/requests", "/v1/notes", "/v1/drive", "/v1/self/nodes", f"/v1/chat/{room}/messages")})
     for place in ("people", "chats", "files", "me"): a.tap(f"destination_{place}"); time.sleep(3); a.still(f"filled-{place}")
-    close_all(a)
-    with tarfile.open(made(leg), "w:gz") as z: z.add(a.dir, arcname="a")
-    a.say(f"kept as {made(leg)}"); return a
+    rows = lambda path, key: (a.api("GET", path)[1] or {}).get(key) or []
+    first = lambda path, key, by, whose, what: [str(r[what]) for r in rows(path, key) if r.get(by) == whose and r.get(what)]
+    waits = lambda who: first("/v1/contacts/connect-requests", "requests", "key_id", who, "request_id")
+    ids = {"contact": [ben], "chat": [room], "group": [group], "message": [m["attestation_id"] for m in rows(f"/v1/chat/{room}/messages", "messages")], "note": [n["attestation_id"] for n in rows("/v1/notes", "notes")],
+           "file": [x["attestation_id"] for x in [*rows("/v1/drive", "files"), *rows(f"/v1/chat/{group}/files", "files")]], "request_sent": [sam, *waits(sam)], "request_waiting": [eve, *waits(eve)],
+           "request_in": [r["grant_attestation_id"] for r in rows("/v1/contacts/requests", "requests")], "invite": [i["proposal_id"] for i in rows("/v1/self/invites", "invites") if not i.get("is_pair_room")],
+           "chat_invite": [erin, *first("/v1/self/invites", "invites", "chat_with", erin, "proposal_id")]}
+    # the three ways the app writes an id into a tag: as it is, in small letters and underscores (InviteTags.slug), after its last colon (CommunityTags.slug)
+    ids = {k: sorted({x for i in v for x in (i, re.sub("[^a-z0-9]+", "_", i.lower()).strip("_"), i.rsplit(":", 1)[-1])}, key=len, reverse=True) for k, v in ids.items() if v}
+    (a.dir / "ids.json").write_text(json.dumps(a.keep("ids", ids), indent=1)); a.say(f"ids of {', '.join(ids)}"); keep(a); return a
 
-def put_back(leg, ver, base, tp):
-    """The home as it was made, at the place it was made at. Nothing of this device may be running."""
-    a = device(leg, ver, base, tp)
-    if a.listen_pid() or a._pid("app"): raise SystemExit("the filled home is in use")
+def keep(a):
+    close_all(a)
+    with tarfile.open(kept(a.leg), "w:gz") as z: z.add(a.dir, arcname=a.dir.name)
+    a.say(f"kept as {kept(a.leg)}")
+def put_back(a):
+    """The home as it was kept, at the place it was made at. Nothing of this device may be running; make the device anew afterwards."""
+    if a.listen_pid() or a._pid("app"): raise SystemExit("the kept home is in use")
     shutil.rmtree(a.dir)
-    with tarfile.open(made(leg)) as z: z.extractall(a.dir.parent, filter="tar")
-    return device(leg, ver, base, tp)
+    with tarfile.open(kept(a.leg)) as z: z.extractall(a.dir.parent, filter="tar")
+def ids_of(a): return json.loads((a.dir / "ids.json").read_text()) if (a.dir / "ids.json").exists() else {}
+
+ASKS = ("Should I post the draft to the group before Ada reviews it?", "Should I move the reading to Thursday?", "May I tell Ben the new address?", "Should I accept the invitation to the choir?",
+        "Should I order the blue paper or the white?", "May I share the summary with the group?", "Should I answer the letter from the library?", "May I put the meeting off by a week?")
+WORK = ("Order new toner for the office printer", "Book the small room for Friday", "Write the invitation to the summer party", "Sort the photos of the trip", "Collect the books for the reading group")
+def assistants_things(a):
+    """The things of given.yaml that are made on a running assistant. The stand-in model reads $defer and $tool as its decision."""
+    post = lambda what, path, body: take(a, what, "POST", path, body)
+    post("adapter_added", "/v1/system/adapters/a2a", {"config": None, "force": False, "auto_start": False, "persist": False})
+    post("connector", "/v1/connectors/sql", {"connector_type": "sql", "config": {"connector_name": "Test database", "database_type": "sqlite", "host": "localhost", "port": 1, "database": "none.db", "username": "nobody", "password": "none"}})
+    for name, does, line in (("shopping-list", "Keeps a shopping list", "Write each item on a line of its own."), ("packing-list", "Keeps a packing list", "Write what goes into the bag.")):
+        post("imported_skill", "/v1/system/adapters/import-skill", {"skill_md_content": f"---\nname: {name}\ndescription: {does}\nversion: 1.0.0\n---\n{line}", "auto_load": False})
+    for name, on in (("Test collector", True), ("Second collector", False)):   # the discard port of this computer
+        post("export_destination", "/v1/telemetry/export/destinations", {"name": name, "endpoint": "http://127.0.0.1:9/v1/metrics", "format": "otlp", "signals": ["metrics"], "interval_seconds": 3600, "enabled": on})
+    for name in ("Order toner", "Water the plants"):
+        post("scheduled_task", "/v1/scheduler/tasks", {"name": name, "goal_description": f"{name}, for the office", "trigger_prompt": name, "defer_until": "2031-01-01T09:00:00+00:00"})
+    post("env_item", "/v1/memory/store", {"node": {"id": "item_case", "type": "concept", "scope": "environment", "attributes": {"name": "Ladder", "category": "have", "quantity": 1, "condition": "good"}}})
+    def count(path, key):
+        b = a.api("GET", path)[1]; b = b.get("data", b) if isinstance(b, dict) else b
+        return len(b if isinstance(b, list) else (b or {}).get(key) or [])
+    def one_by_one(what, messages, path, key):
+        """Sent alone, each: what comes while the assistant is still at the one before is taken into that one. (It answers 60 requests a minute.)"""
+        n = count(path, key)
+        for m in messages:
+            post(what, "/v1/agent/message", {"message": m}); time.sleep(1.5)
+            more = until(f"the assistant's {what}", lambda: (lambda c: c > n and c)(count(path, key)), 60, 2, soft=True)
+            if not more: raise SystemExit(f"{what}: the assistant made none of {m!r}; it has {n}")
+            n = more
+        a.say(f"{what}: {n}")
+    one_by_one("deferral", [f"$defer {q}" for q in ASKS], "/v1/wa/deferrals", "deferrals")
+    one_by_one("proposal", [f"$tool create_ticket {json.dumps({'goal_description': w})}" for w in WORK], "/v1/tickets?status_filter=blocked", "tickets")
 
 if __name__ == "__main__":
     leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); make(leg, ver, base, tp)
