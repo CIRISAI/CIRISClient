@@ -273,6 +273,8 @@ object ChatsList {
  */
 class ChatsViewModel(
     private val api: ChatsApi,
+    /** How long until a line that says "wait" is asked about again. */
+    private val lookMs: Long = POLL_MS,
     /** Whether an AI assistant is attached (the probed mode), read at each refresh. */
     private val hasAgent: () -> Boolean,
 ) : ViewModel() {
@@ -522,8 +524,26 @@ class ChatsViewModel(
                 found.state in OPENS && found.communityId != null ->
                     onChat(contact, found.communityId)
                 found.state.mayStart || silent -> askToStart(contact, silent)
-                else -> _lookedAt.value = LookedAt(contact.keyId, found.state)
+                else -> {
+                    _lookedAt.value = LookedAt(contact.keyId, found.state)
+                    if (found.state in WAITS) lookUntilItIsOver(contact.keyId, at)
+                }
             }
+        }
+    }
+
+    /**
+     * "Still getting your chats" is true for a while only, and it stood on the row for good. The node is asked again until
+     * it says something else. The press is long past by then: the line goes or changes, and nothing opens by itself.
+     */
+    private suspend fun lookUntilItIsOver(keyId: String, at: Long) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (true) {
+            pace.pause(lookMs)
+            val now = api.find(keyId).state
+            if (at != epoch) return
+            _lookedAt.value = if (now in OPENS || now.mayStart) null else LookedAt(keyId, now)
+            if (now !in WAITS && now != ChatWithPerson.NOT_KNOWN) return
         }
     }
 
@@ -531,6 +551,38 @@ class ChatsViewModel(
     fun askToStart(contact: Contact, otherDeviceSilent: Boolean = false) {
         _otherDeviceSilent.value = otherDeviceSilent
         _confirming.value = contact
+    }
+
+    /**
+     * "There is none" can be over while the sheet stands: the chat came from the person's other device 12 s later, and
+     * the sheet went on asking whether to start one (seen on real nodes). A chat that has come is where the press was
+     * going, so it opens in the sheet's place. An answer that may not start one closes the sheet and is the row's line.
+     * Run by the sheet, so that nobody is taken anywhere once it is off the screen.
+     */
+    suspend fun lookWhileAsking(contact: Contact, onChat: (Contact, String) -> Unit) {
+        val at = epoch
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        var instead: ChatWithPerson? = null
+        while (instead == null) {
+            pace.pause(lookMs)
+            val found = api.find(contact.keyId)
+            if (at != epoch || _confirming.value != contact || _starting.value) return
+            val silent = found.state == ChatWithPerson.GETTING_CHATS && found.catchingUp?.reachable == false
+            when {
+                found.state in OPENS && found.communityId != null -> {
+                    closeNewChat()
+                    return onChat(contact, found.communityId)
+                }
+                found.state.mayStart || silent -> _otherDeviceSilent.value = silent
+                // Nobody could say: what the sheet was opened on stands.
+                found.state in OPENS || found.state == ChatWithPerson.NOT_KNOWN -> Unit
+                else -> instead = found.state
+            }
+        }
+        _confirming.value = null
+        _lookedAt.value = LookedAt(contact.keyId, instead)
+        looking?.cancel()
+        if (instead in WAITS) looking = viewModelScope.launch { lookUntilItIsOver(contact.keyId, at) }
     }
 
     fun cancelStart() { _confirming.value = null }
@@ -573,6 +625,9 @@ class ChatsViewModel(
     companion object {
         /** What a press opens: the chat's own screen says what it waits for. */
         private val OPENS = setOf(ChatWithPerson.CHAT, ChatWithPerson.WAITING_FOR_THEM, ChatWithPerson.ACCEPTED)
+
+        /** What is so for a while only, and ends without the person. */
+        private val WAITS = setOf(ChatWithPerson.GETTING_CHATS, ChatWithPerson.WAITING_FOR_DETAILS)
 
         /** How long after an answer the list reads itself again while it is on screen: People's interval (CSD-005). */
         const val POLL_MS = 10_000L

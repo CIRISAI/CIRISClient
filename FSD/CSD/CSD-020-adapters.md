@@ -1279,11 +1279,6 @@ entry in the same commit.
   code: 'fetchSelectOptionsInternal only logs a failure, and keeps an empty answer as no options; with no options the step draws a spinner for ever and its Next is off with no sentence, and the person can only go back or close'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '\} catch \(e: Exception\) \{\s*\n\s*logError\(method, "Failed to fetch select options: \$\{e\.message\}"\)\s*\n\s*\}|logInfo\(method, "No select options returned"\)\s*\n\s*\}'
-- id: secrets-drawn-in-review
-  card: 'the confirm step''s summary of what will be applied (txt_adapters_collected) draws no secret: a value the person typed in a password field, or a key, is masked'
-  code: 'the summary masks only keys whose name contains "token" or "secret", so the SQL adapter''s database password (its field `password`, external_data_sql/manifest.json) and any `api_key` are drawn in the clear on the confirm step'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_while: 'key\.contains\("token", ignoreCase = true\) \|\|\s*key\.contains\("secret", ignoreCase = true\)\)'
 - id: edit-config-opens-nothing
   card: 'Edit on an open row opens the wizard on that adapter''s session at once (edit_config: dialog = wizard)'
   code: 'editAdapterConfig only calls startWizard, which never sets _showWizardDialog: an Edit that starts draws nothing, and the next "Add adapter" opens the wizard on that session in place of the catalog (the dialog draws a held session first); only an Edit that fails is seen, through its error'

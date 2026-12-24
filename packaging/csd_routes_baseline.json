@@ -34,7 +34,7 @@
     "POST /v1/self/occurrence/label :: IdentityManagement, OwnedAgents",
     "POST /v1/self/roster/proposals/{}/assent :: IdentityManagement, MyDevices",
     "POST /v1/self/roster/proposals/{}/object :: IdentityManagement, MyDevices",
-    "POST /v1/setup/list-models :: LLMSettings, Settings, Setup",
+    "POST /v1/setup/list-models :: LLMSettings, Setup",
     "POST /v1/system/adapters/{} :: Adapters, DataManagement",
     "POST /v1/system/local-shutdown :: DataManagement, Login",
     "POST /v1/system/runtime/{} :: Interact, Runtime",

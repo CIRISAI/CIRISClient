@@ -359,7 +359,7 @@ proven (CSD-109) is an ordinary room with no name of theirs, until the node prov
 then the same room is the chat with that contact. A room entered by its id has its own row read
 again every sixth poll (30 s), and only its title follows. 
 **The open chat can go by another id, and it is the same chat.** Two people can have had several
-rooms, and a node with `chat:one-per-person` (0.7.8: pending (CIRISServer)) gives them as one chat,
+rooms, and a node with `chat:one-per-person` (0.7.8) gives them as one chat,
 whose id can change. When an open, a read, a send or the room's own row answers another
 `community_id`, the app takes it without a word (`UserChatViewModel.adopt`): the messages, the
 draft, the attachment, the messages held as not sent and the place in the list stay, and what is

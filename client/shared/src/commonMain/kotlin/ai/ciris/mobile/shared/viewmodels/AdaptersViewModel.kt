@@ -713,7 +713,7 @@ class AdaptersViewModel(
     fun submitWizardStep(stepData: Map<String, String>) {
         val method = "submitWizardStep"
         val session = _wizardSession.value ?: return
-        logInfo(method, "Submitting step for session: ${session.sessionId}, stepData=$stepData")
+        logInfo(method, "Submitting step for session: ${session.sessionId}, fields=${stepData.keys}")
         viewModelScope.launch {
             _wizardLoading.value = true
             _wizardError.value = null

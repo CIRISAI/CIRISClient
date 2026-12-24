@@ -128,13 +128,15 @@ def regen(src: Path | None = None, csd5: bool = False) -> None:
 
 # ── the server pin ────────────────────────────────────────────────────────────
 def tag_facts(tag: str) -> tuple[str, str, str]:
-    """(commit, short tag object, day) of an upstream tag, annotated or not."""
-    ref = json.loads(gh("api", f"repos/{SERVER}/git/ref/tags/{tag}"))["object"]
-    if ref["type"] != "tag":
-        day = json.loads(gh("api", f"repos/{SERVER}/git/commits/{ref['sha']}"))["committer"]["date"][:10]
-        return ref["sha"], ref["sha"][:8], day
-    t = json.loads(gh("api", f"repos/{SERVER}/git/tags/{ref['sha']}"))
-    return t["object"]["sha"], ref["sha"][:8], t["tagger"]["date"][:10]
+    """(commit, short tag object, day) of an upstream tag, annotated or not. By git, not by GitHub's API: a cloud
+    session may read the server's repository and not ask the API about it."""
+    with tempfile.TemporaryDirectory() as t:
+        run("git", "init", "-q", cwd=Path(t))
+        run("git", "fetch", "-q", "--depth", "1", f"https://github.com/{SERVER}", f"refs/tags/{tag}:refs/tags/{tag}", cwd=Path(t))
+        ask = lambda *a: run("git", *a, cwd=Path(t)).strip()
+        named = ask("rev-parse", f"refs/tags/{tag}")
+        day = ask("for-each-ref", "--format=%(creatordate:format:%Y-%m-%d)", f"refs/tags/{tag}")
+        return ask("rev-parse", f"refs/tags/{tag}^{{commit}}"), named[:8], day
 
 
 def dependency(cargo: str, name: str) -> str:

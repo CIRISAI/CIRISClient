@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.drive.NoteListing
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -48,7 +49,7 @@ class NobodyIsInvitedUnaskedTest {
         override suspend fun find(keyId: String) = opens.look(node.url, keyId)
         override fun asked(keyId: String) = opens.states.value[ContactOpens.Key(node.url, keyId)].isUnfinished()
         override suspend fun startChat(keyId: String) = opens.openOrThrow(node.url, keyId, OpenWhy.NEW_CHAT)
-    }) { false }.also { made += it } }
+    }, lookMs = 50) { false }.also { made += it } }
 
     private val chat by lazy { UserChatViewModel(client, { node.url }, opens = opens).also { made += it } }
 
@@ -108,6 +109,7 @@ class NobodyIsInvitedUnaskedTest {
         awaitThat("the sheet again") { chats.confirming.value != null }
         chats.confirmStart { who, made -> opened += made.communityId; chat.enter(made.communityId, who.keyId) }
         awaitThat("the invitation") { node.chats.map { it.contact } == listOf("bob") }
+        awaitThat("the chat opens") { opened.isNotEmpty() && !chats.starting.value } // The node has the request before the app has its answer.
         assertNull(chats.confirming.value)
     }
 
@@ -130,6 +132,65 @@ class NobodyIsInvitedUnaskedTest {
         press(ann)
         awaitThat("the plain sheet") { chats.confirming.value != null }
         assertEquals(false, chats.otherDeviceSilent.value)
+    }
+
+    /** Seen on real 0.7.8 nodes: the chat had come, and the row said for minutes that it was still coming. */
+    @Test
+    fun theLineThatSaysWaitGoesWhenTheChatHasComeAndNothingOpensByItself() = runBlocking {
+        chats.refresh()
+        awaitThat("the lists") { chats.rooms.value is ChatsRead.Ok }
+        for (over in listOf(FoundChat(ChatWithPerson.CHAT, "room-ann"), FoundChat(ChatWithPerson.NONE))) {
+            says = FoundChat(ChatWithPerson.GETTING_CHATS)
+            press(ann)
+            awaitThat("the line") { chats.lookedAt.value?.found == ChatWithPerson.GETTING_CHATS }
+            // One answer that did not come does not end the asking.
+            says = FoundChat(ChatWithPerson.NOT_KNOWN)
+            awaitThat("not known") { chats.lookedAt.value?.found == ChatWithPerson.NOT_KNOWN }
+            says = over
+            awaitThat("the line to go") { chats.lookedAt.value == null }
+            delay(200)
+            assertTrue(opened.isEmpty() && chats.confirming.value == null && node.chats.isEmpty(), "the press is long past")
+        }
+        says = FoundChat(ChatWithPerson.CHAT, "room-ann")
+        press(ann)
+        awaitThat("the chat") { opened == listOf("room-ann") }
+    }
+
+    /** Seen on real nodes: "none", and 12 s later the chat came from the other device while the sheet went on asking. */
+    @Test
+    fun aChatThatComesWhileTheSheetAsksOpensInItsPlace() = runBlocking {
+        chats.refresh()
+        awaitThat("the lists") { chats.rooms.value is ChatsRead.Ok }
+        suspend fun open(answer: FoundChat): kotlinx.coroutines.Job {
+            says = answer
+            press(ann)
+            awaitThat("the sheet") { chats.confirming.value == ann }
+            return launch(Dispatchers.Default) { chats.lookWhileAsking(ann) { who, room -> opened += room; chat.enter(room, who.keyId) } }
+        }
+        // It stays while there is still none, and while nobody can say.
+        val sheet = open(FoundChat(ChatWithPerson.NONE))
+        delay(200); says = FoundChat(ChatWithPerson.NOT_KNOWN); delay(200)
+        assertEquals(ann, chats.confirming.value)
+        assertTrue(opened.isEmpty())
+        says = FoundChat(ChatWithPerson.CHAT, "room-ann")
+        sheet.join()
+        assertNull(chats.confirming.value)
+        assertEquals(listOf("room-ann"), opened)
+
+        // They asked meanwhile: that is answered on People, not by an invitation of one's own.
+        val other = open(FoundChat(ChatWithPerson.NONE))
+        says = FoundChat(ChatWithPerson.INVITED_BY_THEM)
+        other.join()
+        assertNull(chats.confirming.value)
+        assertEquals(LookedAt("ann", ChatWithPerson.INVITED_BY_THEM), chats.lookedAt.value)
+
+        // Not now: a chat that comes later takes nobody anywhere.
+        val closed = open(FoundChat(ChatWithPerson.NONE))
+        chats.cancelStart()
+        says = FoundChat(ChatWithPerson.CHAT, "room-ann")
+        closed.join()
+        assertEquals(1, opened.size)
+        assertTrue(node.chats.isEmpty(), "${node.chats}")
     }
 
     @Test

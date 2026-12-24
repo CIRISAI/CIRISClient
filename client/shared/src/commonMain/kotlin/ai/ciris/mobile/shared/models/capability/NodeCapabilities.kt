@@ -158,7 +158,7 @@ object Capability {
 
     /**
      * `POST /v1/chat {"create": false}` says whether there is a chat with a person, and signs, sends and stores nothing
-     * (0.7.8: pending, CIRISServer). A FEATURE, as [CHAT_CALL]. Never sent to a node without it: such a node does not
+     * (0.7.8). A FEATURE, as [CHAT_CALL]. Never sent to a node without it: such a node does not
      * read the member, and would found the chat and invite. There the lists answer ([ai.ciris.mobile.shared.api.findInLists]).
      */
     const val CHAT_FIND = "chat:find"
