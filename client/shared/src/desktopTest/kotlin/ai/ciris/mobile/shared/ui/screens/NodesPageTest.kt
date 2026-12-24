@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.DelegationsApi
+import ai.ciris.mobile.shared.homeOffersFederationId
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.models.NodeProfile
@@ -30,6 +31,7 @@ import kotlinx.coroutines.test.setMain
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -225,6 +227,30 @@ class NodesPageTest {
             CoroutineScope(Dispatchers.Main).launch { vm.reload() }
             page.settled("error")
             assertEquals("list_unverified", page["nodes_list"])
+        }
+    }
+
+    @Test
+    fun a_landing_on_home_that_is_left_before_its_answer_offers_no_federation_id() {
+        wire.answers[OWNED] = 200 to """{"owner":null,"nodes":[]}"""
+        val vm = nodes()
+        page(vm).use { page ->
+            page.settled("empty") // the question of the app's start: nobody owns this device with a key
+            val offers = CopyOnWriteArrayList<Boolean>()
+            fun land() = CoroutineScope(Dispatchers.Main).launch { offers += homeOffersFederationId(vm) }
+            wire.hold(OWNED)
+            val left = land()
+            page.await("the landing has asked") { wire.count(OWNED) == 2 }
+            left.cancel()
+            page.await("the landing is over") { left.isCompleted }
+            assertEquals(emptyList<Boolean>(), offers, "the person is on another page by now, and nothing takes them off it")
+            wire.free(OWNED)
+            land()
+            page.await("the next landing has its answer") { offers.size == 1 }
+            wire.answers[OWNED] = 200 to LISTED
+            land()
+            page.await("so has the one after") { offers.size == 2 }
+            assertEquals(listOf(true, false), offers, "offered over an answer that names no owner, and over no other")
         }
     }
 
