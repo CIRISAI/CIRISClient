@@ -369,14 +369,11 @@ class SettingsViewModel(
             _llmProvider.value = config.provider
             _llmModel.value = config.model
             _llmBaseUrl.value = config.baseUrl ?: ""
-            // Start with current model as fallback while fetching
             _availableModels.value = if (config.model.isNotEmpty()) listOf(config.model) else emptyList()
 
-            // Load API key FIRST, then fetch models (must be sequential)
+            // The key stored here is read and goes nowhere: opening a page sends no key. The assistant that answered may
+            // run on another device, and no page draws the list of models it would have been sent for (CSD-021, CSD-022).
             loadApiKeyFromStorage(config.provider)
-            // Now fetch models with the loaded API key
-            logInfo(method, "API key loaded, now fetching models for provider: ${config.provider}")
-            fetchModelsForProvider(config.provider)
         }
 
         logInfo(method, "Configuration loaded successfully from $source")

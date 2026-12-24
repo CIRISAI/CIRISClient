@@ -156,6 +156,10 @@ internal fun PeopleDestinationBody(
     LaunchedEffect(outcome) {
         if (keepAddCardInView(outcome.result, showAddCard)) listScroll.animateScrollToItem(addCardIndex(listState))
     }
+    // "Add contact" is in the header and its card is an item under the groups: on a small phone it opened below the fold.
+    LaunchedEffect(host.addExpanded) {
+        if (host.addExpanded && showAddCard) listScroll.animateScrollToItem(addCardIndex(listState))
+    }
     LazyColumn(
         state = listScroll,
         modifier = Modifier.fillMaxSize().then(if (populated) Modifier.testable(PeopleTags.LIST_POPULATED) else Modifier),
@@ -242,7 +246,7 @@ internal fun PeopleDestinationBody(
         }
         catchingUp?.let { getting ->
             item(key = "catching_up") {
-                val text = localizedString(lookKey(ai.ciris.mobile.shared.api.ChatWithPerson.GETTING_CHATS, getting.reachable))
+                val text = localizedString(gettingKey(getting.reachable))
                 Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(PeopleTags.CATCHING_UP, text))
             }
         }

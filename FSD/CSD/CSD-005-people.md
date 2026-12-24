@@ -229,7 +229,8 @@ A member the grant carries but leaves empty is likewise `NotSent`.
 **Add contact is reachable whatever the list holds.** The header carries a
 LABELLED action, `btn_contacts_add_open` ("Add contact", with the invite
 glyph), in browse mode on every list — empty, populated, or holding only
-pending rows. It toggles the add card. Over a list the node answered empty and
+pending rows. It toggles the add card, and opening it scrolls the list to the card: under
+a few groups it is below the fold of a small phone. Over a list the node answered empty and
 that is not searched, the card opens by itself as well, beside the empty state
 (the flows depend on the card); over a populated list the header action is what
 opens it. A read that failed, was refused or is still out opens nothing: nothing
@@ -367,9 +368,9 @@ lines a row can carry (`flagged`), and its Try again is the unconfirmed first op
 chat. There is: it opens. There is none: the start sheet of New chat opens over People
 (`StartChatSheet`), and only its confirm invites. Anything else is one line on that row
 (`txt_contacts_look`) and nothing opens. While this device is still getting the contacts from the
-person's other device (`catching_up`, 0.7.8: pending (CIRISServer)) the list says so and never that
+person's other device (`catching_up`, 0.7.8) the list says so in CSD-110's words and never that
 there are none. A contact with no name says "No name yet", and where it came from when the node
-says (`source`, 0.7.8: pending (CIRISServer)). They asked this person: the accept sheet opens. An
+says (`source`, 0.7.8). They asked this person: the accept sheet opens. An
 invitation marked `superseded` is on no row. A node before 0.7.8 also marked one from a person who
 had started over, so there a press that finds no chat but such an invitation opens the accept sheet
 for it. The model's `chat` leaves for the chat, which is the

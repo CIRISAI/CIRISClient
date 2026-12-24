@@ -191,7 +191,7 @@ fun ChatScreen(
      */
     onLeft: (() -> Unit)? = null,
 ) {
-    chats?.let { StartChatSheet(it, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
+    chats?.let { StartChatSheet(it, onChat = { _, _ -> viewModel.lookAgain() }, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
     val community by viewModel.community.collectAsState()
     val viewerDuties by viewModel.viewerDuties.collectAsState()
     var filesOpen by remember { mutableStateOf(false) }
@@ -933,6 +933,9 @@ const val WAITED_LONG = "mobile.chat_wait_long"
 /** Why there is no chat to open with a person, in one sentence: on the chat's screen, and on the row that was pressed. */
 @Composable
 internal fun lookWords(found: ai.ciris.mobile.shared.api.FoundChat): String = localizedString(lookKey(found.state, found.catchingUp?.reachable))
+
+/** A whole list that is still coming from the person's other device. Said of the list, so never of "this person". */
+fun gettingKey(reachable: Boolean?): String = if (reachable == false) "mobile.chats_getting_silent" else "mobile.chats_getting"
 
 fun lookKey(state: ai.ciris.mobile.shared.api.ChatWithPerson, reachable: Boolean? = null): String = when (state) {
     ai.ciris.mobile.shared.api.ChatWithPerson.GETTING_CHATS ->

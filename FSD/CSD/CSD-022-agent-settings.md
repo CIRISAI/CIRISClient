@@ -511,11 +511,6 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   open_while: 's\.setup_required && !s\.has_env_file'
   blocked_on: 'CIRISServer: no route says whether the node''s folded assistant still needs setup (section 7, question 3)'
   owner: CIRISServer
-- id: models-listed-unused
-  card: 'this screen draws no list of models: the provider and the model are the AI configuration''s answer, and choosing them is CSD-021''s'
-  code: 'SettingsViewModel.applyConfig calls fetchModelsForProvider for a configuration that has a key, which sends POST /v1/setup/list-models on every open; nothing on this screen draws the result'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
-  open_while: 'fetchModelsForProvider\(config\.provider\)'
 - id: communities-no-unanswer
   card: 'the answer is a Choice over its three values (opt_agent_settings_communities): unanswered, yes and no, so an answer can be taken back'
   code: 'LocalCommunitiesSection offers yes and no only; once answered, the question cannot be put back to unanswered on this screen'
@@ -594,16 +589,15 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | value | endpoint | owner | state |
 |---|---|---|---|
 | `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:320` |
-| `listModels` | `POST /v1/setup/list-models` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:576` |
-| `getCurrentLocation` | `GET /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1156` |
-| `updateUserLocation` | `POST /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1124` |
-| `searchLocations` | `GET /v1/setup/location-search` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1099` |
-| `getAgentMode` | `GET /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:2242` |
-| `setAgentMode` | `PUT /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:2261` |
+| `getCurrentLocation` | `GET /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1147` |
+| `updateUserLocation` | `POST /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1115` |
+| `searchLocations` | `GET /v1/setup/location-search` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1090` |
+| `getAgentMode` | `GET /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:1190` |
+| `setAgentMode` | `PUT /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:1209` |
 | `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:320` |
 
-`POST /v1/setup/list-models` is sent by `SettingsViewModel.fetchModelsForProvider` and drawn by nothing here
-(gap `models-listed-unused`).
+Opening this page sends no key and asks for no list of models (`TypedSecretsStayPutTest.openingSettingsSendsNoStoredKey`):
+`SettingsViewModel.fetchModelsForProvider` is called only from the old provider form, which nothing draws.
 
 `CIRISServer` v0.7.5 serves sixteen `/v1/setup/` method and path pairs of its own (its wheel's
 `routes.tsv`), among them `/v1/setup/status`, `/root`, `/connect-node`, `/owned-nodes`, `/claim-remote`,

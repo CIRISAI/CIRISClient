@@ -275,7 +275,7 @@ private fun ContactsScreenBody(
         val asks = lookedAt?.takeIf { it.found == ai.ciris.mobile.shared.api.ChatWithPerson.INVITED_BY_THEM } ?: return@LaunchedEffect
         if (viewModel.invitationOf(asks.contactKeyId) != null) contacts.firstOrNull { it.keyId == asks.contactKeyId }?.let { confirmAccept = it }
     }
-    chats?.let { StartChatSheet(it) { c, made -> openRoom(c, made.communityId, null) } }
+    chats?.let { StartChatSheet(it, onChat = { c, room -> openRoom(c, room, null) }) { c, made -> openRoom(c, made.communityId, null) } }
     // Someone whose invitation is waiting is answered with the accept confirm, never straight in.
     val openOrAccept: (Contact) -> Unit = { c ->
         when (contactPress(invited = pairInvites.containsKey(c.keyId), deviceOnly = c.deviceOnly)) {

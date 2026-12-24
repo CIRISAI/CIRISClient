@@ -163,6 +163,14 @@ fun ChatsScreen(
     // A group founded from here is a room of this list: read the rooms again once the node applied it.
     LaunchedEffect(foundApplied) { if (foundApplied != null) viewModel.refresh() }
 
+    // The chat a press led to, straight away or while the start sheet was asking.
+    val goToChat: (Contact, String) -> Unit = { who, roomId ->
+        val room = (viewModel.rooms.value as? ChatsRead.Ok)?.value?.firstOrNull { it.communityId == roomId }
+        viewModel.closeNewChat()
+        if (room != null && !room.isPair) onOpenRoom(room.copy(name = who.displayName()))
+        else onOpenPairChat(room ?: CommunityRoom(communityId = roomId, isPairRoom = true, chatWith = who.keyId), who)
+    }
+
     val unnamedPerson = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
     val unnamedRoom = localizedString("mobile.chat_title_fallback")
     val rows = ChatsList.rows(hasAgent, agent, notes, rooms, names, filter, unnamedPerson, unnamedRoom, removalKeepsChat, namesRead)
@@ -217,14 +225,7 @@ fun ChatsScreen(
                 busy = starting,
                 onClose = { viewModel.closeNewChat() },
                 onRetry = { viewModel.retryPeople() },
-                onPick = { contact ->
-                    viewModel.pick(contact) { who, roomId ->
-                        val room = (viewModel.rooms.value as? ChatsRead.Ok)?.value?.firstOrNull { it.communityId == roomId }
-                        viewModel.closeNewChat()
-                        if (room != null && !room.isPair) onOpenRoom(room.copy(name = who.displayName()))
-                        else onOpenPairChat(room ?: CommunityRoom(communityId = roomId, isPairRoom = true, chatWith = who.keyId), who)
-                    }
-                },
+                onPick = { contact -> viewModel.pick(contact, goToChat) },
             )
         }
 
@@ -361,11 +362,12 @@ fun ChatsScreen(
         // ── Still getting them from the other device: a short list is not the whole one, and an empty one is not "none" ──
         val getting = catchingUp
         if (getting != null) {
-            val text = localizedString(lookKey(ChatWithPerson.GETTING_CHATS, getting.reachable))
+            val text = localizedString(gettingKey(getting.reachable))
             Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_catching_up", text))
         }
         // ── The list's sentence for nothing: only when every read answered ──
-        if (getting != null && rows.isEmpty()) Unit
+        // The rows for Notes and the assistant are there whatever is still coming: they do not make "No chats yet." true.
+        if (getting != null && (filter == null || rows.isEmpty())) Unit
         else if (filter == null && ChatsList.nothing(hasAgent, notes, rooms)) {
             val text = localizedString("mobile.chats_empty")
             Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_list_empty", text))
@@ -391,15 +393,23 @@ fun ChatsScreen(
         )
     }
 
-    StartChatSheet(viewModel, onStarted = onStarted)
+    StartChatSheet(viewModel, onChat = goToChat, onStarted = onStarted)
 }
 
 /** The sheet that asks whether to start a chat with the person pressed, on Chats and on People. Only its confirm invites. */
 @Composable
-internal fun StartChatSheet(viewModel: ChatsViewModel, onNot: () -> Unit = {}, onStarted: (contact: Contact, chat: ChatCommunity) -> Unit) {
+internal fun StartChatSheet(
+    viewModel: ChatsViewModel,
+    /** Their chat came while the sheet was asking. */
+    onChat: (contact: Contact, roomId: String) -> Unit,
+    onNot: () -> Unit = {},
+    onStarted: (contact: Contact, chat: ChatCommunity) -> Unit,
+) {
     val confirming by viewModel.confirming.collectAsState()
     val silent by viewModel.otherDeviceSilent.collectAsState()
+    val goToChat by androidx.compose.runtime.rememberUpdatedState(onChat)
     confirming?.let { contact ->
+        androidx.compose.runtime.LaunchedEffect(contact) { viewModel.lookWhileAsking(contact) { who, room -> goToChat(who, room) } }
         val who = contact.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
