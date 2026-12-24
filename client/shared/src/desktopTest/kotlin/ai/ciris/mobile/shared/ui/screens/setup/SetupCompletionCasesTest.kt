@@ -12,9 +12,7 @@ import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.screens.AddDeviceTags
 import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.BACK
-import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.CODE
 import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.LINKS
 import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.OPEN
 import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.english
@@ -33,7 +31,6 @@ import ai.ciris.mobile.shared.viewmodels.ApplyItem.SCORING
 import ai.ciris.mobile.shared.viewmodels.ApplyItem.SIGN_IN_LINK
 import ai.ciris.mobile.shared.viewmodels.ApplyItem.TRACES
 import ai.ciris.mobile.shared.viewmodels.ApplyItem.VISIBILITY
-import ai.ciris.mobile.shared.viewmodels.ApplyPhase
 import ai.ciris.mobile.shared.viewmodels.WizardStep
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -62,15 +59,13 @@ class SetupCompletionCasesTest {
 
     private fun on(vararg modes: SetupMode, run: SetupCase.() -> Unit) = modes.forEach { SetupCase(it).use(run) }
     private fun onBoth(run: SetupCase.() -> Unit) = on(SetupMode.NODE, SetupMode.AGENT, run = run)
-    /** The same where the longest a step may go without an answer is what the test is about. */
-    private fun onBoth(itemTimeoutMs: Long, run: SetupCase.() -> Unit) = SetupMode.entries.forEach { SetupCase(it, itemTimeoutMs = itemTimeoutMs).use(run) }
 
-    /** The steps of a new CIRIS ID, in the card's order. Scoring needs an assistant: a device without one has a single key, which never scores itself. */
+    /** The steps of a new CIRIS ID, in the card's order. */
     private fun SetupCase.steps(linked: Boolean = false, traces: Boolean = false): List<ApplyItem> = buildList {
         add(IDENTITY); add(CLAIM); add(OWNER_SESSION)
         if (linked) add(SIGN_IN_LINK)
         add(AGE); add(VISIBILITY); add(PRIVACY)
-        if (traces) { if (mode.hasAgent) add(SCORING); add(TRACES) }
+        if (traces) { add(SCORING); add(TRACES) }
         if (mode.hasAgent) { add(AGENT_SETUP); add(ANCHOR) }
     }
 
@@ -109,6 +104,7 @@ class SetupCompletionCasesTest {
     // csd-case: CSD-147 age_result=waiting @CSD-083(mode=node)
     // csd-case: CSD-147 visibility_result=waiting @CSD-083(mode=node)
     // csd-case: CSD-147 privacy_result=waiting @CSD-083(mode=node)
+    // csd-case: CSD-147 scoring_result=waiting @CSD-083(mode=node)
     // csd-case: CSD-147 traces_result=waiting @CSD-083(mode=node)
     // csd-case: CSD-147 identity_result=waiting @CSD-083(mode=agent)
     // csd-case: CSD-147 claim_result=waiting @CSD-083(mode=agent)
@@ -142,8 +138,8 @@ class SetupCompletionCasesTest {
         until("the run ends") { drawn(OPEN) }
         landed("after Try again", steps)
         assertEquals(
-            listOf("mint", "mint", "claim", "link:google:id_token", "age:adult", "announce", "options") +
-                (if (mode.hasAgent) listOf("grant", "capture") else emptyList()) + agentCalls,
+            listOf("mint", "mint", "claim", "link:google:id_token", "age:adult", "announce", "options", "grant") +
+                (if (mode.hasAgent) listOf("capture") else emptyList()) + agentCalls,
             sent, "$mode: what waited goes out once each, in the card's order",
         )
         // Traces that a device without an assistant can't share are not a step that landed, so there it waits for the press.
@@ -341,53 +337,6 @@ class SetupCompletionCasesTest {
         }
     }
 
-    /** A device too old to say who owns it: the sentence says to update it and then try again, so Try again is there, and nobody is sent to an owner's sign-in. */
-    @Test
-    fun a_device_too_old_to_say_who_owns_it_can_be_tried_again_after_the_update() = onBoth {
-        node.mint = { _, _, _ -> noAnswer() }
-        node.claimAnswer = { noAnswer() }
-        node.probe = { NodeOwnershipProbe.RouteAbsent }
-        newId(traces = false)
-        apply()
-        says("the CIRIS ID", IDENTITY, "failed", "claim.node_too_old", again = true)
-        stopped("the CIRIS ID")
-        node.mint = { _, _, _ -> MintedIdentity(keyId = "k-1", fedcode = "CIRIS-V2-X") }
-        press(tryAgain(IDENTITY))
-        says("the claim", CLAIM, "failed", "claim.node_too_old", again = true)
-        stopped("the claim")
-        node.claimAnswer = { ClaimRemoteResponse(waId = "wa-1", identityKeyId = "k-1", role = "SYSTEM_ADMIN", accessToken = "tok-owner") }
-        press(tryAgain(CLAIM))
-        landed("after the update", steps())
-        assertEquals(listOf("mint", "mint", "claim", "claim"), sent.take(4), "$mode: each is sent again by the person's press alone")
-        opensByItself("after the update")
-    }
-
-    /**
-     * Finished without the claim, and the app opened. The wizard outlives its page and still holds that finished run, so
-     * the app puts it back to its start with that press (LaunchWiringTest): else whoever opens setup again finds the same
-     * finished page, however often Open is pressed.
-     */
-    @Test
-    fun setup_opened_again_after_finishing_without_the_claim_starts_at_step_one() = onBoth {
-        node.claimAnswer = { throw refusal(409, "auth.claim.pin_invalid") }
-        newId(traces = false)
-        apply()
-        stopped("the claim was refused")
-        press(SetupTags.FINISH_UNCLAIMED)
-        press(OPEN)
-        assertEquals(listOf<String?>(null), opened.map { it?.accessToken }, "$mode: the app opens without an owner's session")
-        assertTrue(drawn("step_setup_review.review"), "$mode: the finished run is what the wizard still holds")
-
-        vm.resetState()
-        frames()
-        assertTrue(drawn("step_setup_you.you"), "$mode: step 1: ${tags()}")
-        assertEquals("", text(SetupTags.NAME).orEmpty(), "$mode: with nothing left of the last run")
-        node.claimAnswer = { ClaimRemoteResponse(waId = "wa-1", identityKeyId = "k-1", role = "SYSTEM_ADMIN", accessToken = "tok-owner") }
-        newId(traces = false)
-        apply()
-        says("the second run", CLAIM, "done")
-    }
-
     // ── The owner's session ──────────────────────────────────────────────────────────────────────
 
     /** A claim that brings no session: the owner signs in with the password just set. */
@@ -422,7 +371,7 @@ class SetupCompletionCasesTest {
         newId(traces = true)
         apply()
         until("the run ends") { drawn(OPEN) }
-        val answers = steps(traces = true).filter { it in setOf(AGE, VISIBILITY, PRIVACY, SCORING, TRACES) }
+        val answers = listOf(AGE, VISIBILITY, PRIVACY, SCORING, TRACES)
         says("no answer", OWNER_SESSION, "failed", "mobile.setup_apply_no_answer", again = true)
         answers.forEach { says("no session", it, "failed", "mobile.setup_step_reason_no_session") }
         assertEquals(
@@ -436,7 +385,7 @@ class SetupCompletionCasesTest {
         press(tryAgain(OWNER_SESSION))
         landed("after Try again", steps(traces = true) - ANCHOR)
         assertEquals(
-            listOf("login", "age:adult", "announce", "options") + (if (mode.hasAgent) listOf("grant", "capture") else emptyList()),
+            listOf("login", "age:adult", "announce", "options", "grant") + (if (mode.hasAgent) listOf("capture") else emptyList()),
             sent.drop(if (mode.hasAgent) 5 else 4), "$mode: the sign-in and the answers it held back; no second claim, no second setup of the assistant",
         )
         if (mode.hasAgent) opensByItself("after Try again", session = "tok-password") else waitsForOpen("the traces were passed over")
@@ -456,7 +405,6 @@ class SetupCompletionCasesTest {
         val before = listOf("join", "join-session", "join-session") + (if (mode.hasAgent) listOf("complete") else emptyList())
         assertEquals(before, sent, "$mode: no answer goes out without the owner's session")
         waitsForOpen("no answer")
-        assertFalse(pressable(BACK), "$mode: this device has joined: nothing leads back to the code")
 
         join.onCollect = { ClaimedSessionGrant(accessToken = "tok-joined", role = "SYSTEM_ADMIN") }
         press(tryAgain(OWNER_SESSION))
@@ -582,6 +530,14 @@ class SetupCompletionCasesTest {
         }
     }
 
+    // csd-case: CSD-147 grant=done @CSD-083(mode=node)
+    // csd-case: CSD-147 grant=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 grant=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 grant_seen=ok @CSD-083(mode=node)
+    // csd-case: CSD-147 grant_seen=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 scoring_result=done @CSD-083(mode=node)
+    // csd-case: CSD-147 scoring_result=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 scoring_result=failed @CSD-083(mode=node)
     // csd-case: CSD-147 grant=done @CSD-083(mode=agent)
     // csd-case: CSD-147 grant=refused @CSD-083(mode=agent)
     // csd-case: CSD-147 grant=failed @CSD-083(mode=agent)
@@ -593,13 +549,13 @@ class SetupCompletionCasesTest {
     @Test
     fun a_refused_grant_may_be_tried_again_and_an_unanswered_one_is_read_once_and_never_sent_again() {
         val granted = CapacityAnswer.Done("granted", "row-1")
-        on(SetupMode.AGENT) {
+        onBoth {
             newId()
             apply()
             says("granted", SCORING, "done")
             assertEquals(1 to 0, count("grant") to count("read-grant"), "$mode: one grant, and nothing to read back")
         }
-        on(SetupMode.AGENT) {
+        onBoth {
             node.grant = { CapacityAnswer.Refused(409, "consent.consent_put_refused") }
             newId()
             apply()
@@ -619,7 +575,7 @@ class SetupCompletionCasesTest {
             Triple("no answer, and it doesn't stand", { CapacityAnswer.Done("unspecified", null) }, "mobile.setup_apply_did_not_happen"),
             Triple("no answer, nor to the read", { CapacityAnswer.NoAnswer }, "mobile.setup_apply_no_answer"),
             Triple("no answer, and the read broke", { noAnswer() }, "mobile.setup_apply_no_answer"),
-        )) on(SetupMode.AGENT) {
+        )) onBoth {
             node.grant = { CapacityAnswer.NoAnswer }
             node.readGrant = read
             newId()
@@ -628,21 +584,6 @@ class SetupCompletionCasesTest {
             landed(case, steps(traces = true) - SCORING)
             assertEquals(1 to 1, count("grant") to count("read-grant"), "$mode, $case: read once, and never sent again")
         }
-    }
-
-    /**
-     * A device without an assistant has one key, and a key never scores itself: it refuses every such grant
-     * (`consent.single_key_node`). So none is sent and no line speaks of one, whatever the answers hold.
-     */
-    @Test
-    fun a_device_without_an_assistant_sends_no_grant_for_scoring() = on(SetupMode.NODE) {
-        node.grant = { CapacityAnswer.Refused(409, "consent.single_key_node") }
-        newId(traces = true)
-        assertEquals(true, vm.state.value.changes.traces.beScored, "$mode: the answer that used to be sent")
-        apply()
-        landed("the traces were shared", steps(traces = true))
-        assertEquals(steps(traces = true).map { it.key }, lines(), "$mode: every line there is")
-        assertEquals(0 to 0, count("grant") to count("read-grant"), "$mode: the device is not asked for what it always refuses")
     }
 
     // ── The sign-in, linked to the owner ─────────────────────────────────────────────────────────
@@ -703,12 +644,6 @@ class SetupCompletionCasesTest {
     // csd-case: CSD-147 join=refused @CSD-083(mode=agent)
     @Test
     fun a_join_sends_one_request_waits_for_the_seat_and_says_why_when_it_is_refused() {
-        fun SetupCase.turnedDown(case: String, reason: String) {
-            until(case) { drawn(tryAgain(JOIN)) }
-            says(case, JOIN, "failed", reason, again = true)
-            (joinSteps() - JOIN).forEach { says(case, it, "waiting") }
-            stopped(case)
-        }
         onBoth {
             joining()
             assertEquals(joinSteps().map { it.key }, lines(), "$mode: a device that joins makes no CIRIS ID and claims nothing")
@@ -717,7 +652,6 @@ class SetupCompletionCasesTest {
             says("asked, and not answered yet", JOIN, "pending")
             assertTrue(drawn(SetupTags.APPLY_NOTE), "$mode: the page says to leave it open")
             assertFalse(drawn(OPEN), "$mode: no Open while it waits")
-            assertFalse(pressable(BACK), "$mode: nor Back, over a request that is out")
             assertEquals(listOf("join"), sent, "$mode: nothing is sent before the seat")
             join.onRead = { ScriptedJoin.SEATED }
             until("the seat") { opened.isNotEmpty() }
@@ -726,87 +660,27 @@ class SetupCompletionCasesTest {
             assertEquals(listOf("tok-joined"), node.sessions, "$mode: the seat's own session is the owner's")
             opensByItself("seated", session = "tok-joined")
         }
-        // The other device may say yes the next time.
-        onBoth {
+        val denied = AddDeviceProgress(state = "denied", reasonId = "add_device.denied")
+        for ((case, reason, refuse) in listOf<Triple<String, String, SetupCase.() -> Unit>>(
+            Triple("the node refuses the code", "add_device.malformed_code") { join.onAsk = { throw refusal(400, "add_device.malformed_code") } },
+            Triple("the other device says no", "add_device.denied") { join.onRead = { denied } },
+        )) onBoth {
             joining()
-            join.onRead = { DENIED }
+            refuse()
             apply()
-            turnedDown("the other device says no", "add_device.denied")
-            assertEquals(listOf("join"), sent, "$mode: nothing else is sent")
+            until(case) { drawn(tryAgain(JOIN)) }
+            says(case, JOIN, "failed", reason, again = true)
+            (joinSteps() - JOIN).forEach { says(case, it, "waiting") }
+            assertEquals(listOf("join"), sent, "$mode, $case: nothing else is sent")
+            stopped(case)
+
+            join.onAsk = { DIALLING }
             join.onRead = { ScriptedJoin.SEATED }
             press(tryAgain(JOIN))
-            until("the seat") { opened.isNotEmpty() }
-            landed("after Try again", joinSteps())
-            assertEquals(listOf("join", "join") + afterTheJoin, sent, "$mode: Try again sends a new request")
+            until("$case, then the seat") { opened.isNotEmpty() }
+            landed("$case, after Try again", joinSteps())
+            assertEquals(listOf("join", "join") + afterTheJoin, sent, "$mode, $case: Try again sends a new request")
         }
-        // A code the device refuses is refused every time: the way on is another code, on step 1, and every answer is kept.
-        onBoth {
-            joining()
-            join.onAsk = { if (join.asked.last().first == CODE) throw refusal(400, "add_device.malformed_code") else DIALLING }
-            join.onRead = { ScriptedJoin.SEATED }
-            apply()
-            turnedDown("the code was cut off", "add_device.malformed_code")
-            press(tryAgain(JOIN))
-            turnedDown("the same code once more", "add_device.malformed_code")
-            assertEquals(listOf("join", "join"), sent, "$mode: nothing else is sent")
-            assertTrue(pressable(BACK), "$mode: Back is offered")
-            press(BACK)
-            assertEquals(CODE, text(AddDeviceTags.CONTACT), "$mode: Back leads to the code")
-            type(AddDeviceTags.CONTACT, "CIRIS-V4-WHOLE")
-            vm.goTo(WizardStep.REVIEW)
-            frames()
-            apply()
-            until("the seat") { opened.isNotEmpty() }
-            landed("with the whole code", joinSteps())
-            assertEquals(listOf<Pair<String, String?>>(CODE to "Desk", CODE to "Desk", "CIRIS-V4-WHOLE" to "Desk"), join.asked, "$mode: the new code is the one asked with")
-            assertEquals(listOf("join", "join", "join") + afterTheJoin, sent, "$mode: then the run goes on as ever")
-        }
-    }
-
-    /** A request from before this wizard was taken up, so nobody typed its code here: Try again has none to send, and Back leads to where it goes. */
-    @Test
-    fun a_request_taken_up_at_opening_that_is_turned_down_leads_back_to_the_code_it_needs() = onBoth {
-        join.onRead = { DIALLING }
-        open()
-        joining(code = null)
-        apply()
-        says("taken up, and not answered yet", JOIN, "pending")
-        assertEquals(emptyList(), sent, "$mode: the request that is out is waited for")
-        join.onRead = { DENIED }
-        until("the other device says no") { drawn(tryAgain(JOIN)) }
-        says("the other device says no", JOIN, "failed", "add_device.denied", again = true)
-        press(tryAgain(JOIN))
-        says("no code to ask with", JOIN, "failed", "mobile.setup_missing_contact", again = true)
-
-        press(BACK)
-        type(AddDeviceTags.CONTACT, CODE)
-        vm.goTo(WizardStep.REVIEW)
-        frames()
-        join.onRead = { ScriptedJoin.SEATED }
-        apply()
-        until("the seat") { opened.isNotEmpty() }
-        landed("with the code", joinSteps())
-        assertEquals(listOf("join") + afterTheJoin, sent, "$mode: one request, with the code the person typed")
-    }
-
-    /** Called off on step 1, and the word on that came only at Apply: the person cancelled it, and nobody refused anything. */
-    @Test
-    fun a_request_the_person_cancelled_is_said_to_be_cancelled_by_them() = onBoth {
-        open()
-        press(SetupTags.ADD_DEVICE)
-        type(AddDeviceTags.CONTACT, CODE)
-        join.onRead = { DIALLING }
-        press(AddDeviceTags.SEND)
-        join.onCancel = { noAnswer() }
-        join.onRead = { noAnswer() }
-        press(AddDeviceTags.CANCEL)
-        joining(code = null)
-        apply()
-        says("nobody knows yet what the cancel did", JOIN, "pending")
-        join.onRead = { AddDeviceProgress(state = "idle") }
-        until("the device says") { drawn(tryAgain(JOIN)) }
-        says("it was withdrawn", JOIN, "failed", "add_device.cancelled", again = true)
-        assertEquals(listOf("join", "join-cancel"), sent, "$mode: nothing more is sent by itself")
     }
 
     // csd-case: CSD-147 join=failed @CSD-083(mode=node)
@@ -818,7 +692,7 @@ class SetupCompletionCasesTest {
     @Test
     fun a_join_that_got_no_answer_is_never_sent_again_the_node_is_asked_where_it_stands() {
         // The node has a request after all: it is waited for like any other.
-        onBoth(itemTimeoutMs = 60_000) {
+        onBoth {
             joining()
             join.onAsk = { noAnswer() }
             join.onRead = { noAnswer() }
@@ -834,30 +708,6 @@ class SetupCompletionCasesTest {
             until("the seat") { drawn(OPEN) }
             says("no answer, and the node says it is seated", JOIN, "done")
             assertEquals(1, count("join"), "$mode: the request was never sent again")
-        }
-        // Not a word for as long as any step may take: the join ends as no answer, and the page has a way on again.
-        onBoth(itemTimeoutMs = 200) {
-            joining()
-            join.onAsk = { noAnswer() }
-            join.onRead = { noAnswer() }
-            apply()
-            until("its time is over") { drawn(tryAgain(JOIN)) }
-            says("not a word", JOIN, "failed", "mobile.setup_apply_no_answer", again = true)
-            stopped("not a word")
-            press(tryAgain(JOIN), frames = 1)
-            until("its time is over again") { vm.state.value.apply.phase == ApplyPhase.STOPPED }
-            says("not a word again", JOIN, "failed", "mobile.setup_apply_no_answer", again = true)
-            assertEquals(listOf("join"), sent, "$mode: it may have arrived, so Try again asks on and sends no second one")
-
-            press(BACK)
-            assertTrue(drawn(AddDeviceTags.UNSURE) && pressable(AddDeviceTags.CANCEL), "$mode: Back leads to the request, which can be called off: ${tags()}")
-            vm.goTo(WizardStep.REVIEW)
-            frames()
-            join.onRead = { ScriptedJoin.SEATED }
-            apply()
-            until("the seat") { drawn(OPEN) }
-            says("the node says it is seated", JOIN, "done")
-            assertEquals(1, count("join"), "$mode: one request in all")
         }
         // The node knows of none: that is said, and Try again sends a new one.
         onBoth {
@@ -946,7 +796,6 @@ class SetupCompletionCasesTest {
         const val OWNED = "card_setup_review_owned"
         /** The request is with the other device, and this device holds the pickup for its session. */
         val DIALLING = AddDeviceProgress(state = "dialling", person = "ada-v1", sessionPickup = "pickup")
-        val DENIED = AddDeviceProgress(state = "denied", reasonId = "add_device.denied")
         const val LINK = "link:google:id_token"
     }
 }

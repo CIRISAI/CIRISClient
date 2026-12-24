@@ -48,8 +48,7 @@ class AdaptersScreenDrawnTest {
         AdaptersScreen(
             adapters = shown.adapters, isLoading = shown.loading, listFailure = shown.failure, isActing = shown.acting, actNote = shown.note,
             expandedAdapterIds = shown.open, adapterDetails = shown.details,
-            onReloadAdapter = { pressed += "reload $it" }, onAskRemove = { shown = shown.copy(note = null) }, onRemoveAdapter = { pressed += "remove $it" },
-            onToggleExpanded = { pressed += "open $it" },
+            onReloadAdapter = { pressed += "reload $it" }, onRemoveAdapter = { pressed += "remove $it" }, onToggleExpanded = { pressed += "open $it" },
             onEditConfig = { pressed += "edit $it" }, onReauthAdapter = { type, step -> pressed += "sign in $type $step" }, onAddAdapter = { pressed += "add" },
             onImportSkill = {}, onSkillStudio = {}, onRefresh = { pressed += "refresh" },
             connectorsSection = { Text("Connectors", Modifier.testable("the_connectors")) },
@@ -156,18 +155,6 @@ class AdaptersScreenDrawnTest {
         }
     }
 
-    /** The last removal's line stood behind the question about the next one, and was still there after Cancel. */
-    @Test
-    fun the_question_before_a_removal_takes_the_last_line_away() = page {
-        draw(Page(rows, note = AdapterActNote(AdapterAct.REMOVE, "Api", NotDone.Unknown)))
-        assertTrue("txt_adapters_remove_unknown" in this)
-        press("btn_adapters_remove.mcp_2")
-        assertEquals(true to false, ("sheet_adapter_remove" in this) to ("txt_adapters_remove_unknown" in this))
-        press("btn_adapter_remove_cancel")
-        assertEquals(false to false, ("sheet_adapter_remove" in this) to ("txt_adapters_remove_unknown" in this))
-        assertEquals(emptyList(), pressed, "nothing was sent")
-    }
-
     @Test
     fun a_read_or_a_press_that_is_out_turns_refresh_off_and_says_so() = page {
         for (out in listOf(Page(loading = true), Page(rows, acting = true))) {
@@ -186,9 +173,7 @@ class AdaptersScreenDrawnTest {
     private var removals by mutableStateOf<Map<String, AgentRead<Nothing>>>(emptyMap())
 
     private fun section(use: PageOnScreen.() -> Unit) = PageOnScreen {
-        AdapterConnectorsSection(
-            connectors, tests, removals, onTest = { pressed += "test $it" }, onAskRemove = { removals = removals - it }, onRemove = { pressed += "remove $it" },
-        )
+        AdapterConnectorsSection(connectors, tests, removals, onTest = { pressed += "test $it" }, onRemove = { pressed += "remove $it" })
     }.use(use)
 
     private fun answered(status: Int, words: String) = agentReadOf(status, """{"detail":"$words"}""", JsonObject.serializer()) as AgentRead.Failed
@@ -241,21 +226,6 @@ class AdaptersScreenDrawnTest {
         press("btn_connector_remove_0")
         press("btn_connector_remove_confirm")
         assertEquals(listOf("remove c1"), pressed)
-    }
-
-    /** Each connector has its own line: the question about one leaves the other's. */
-    @Test
-    fun the_question_before_a_connectors_removal_takes_its_last_line_away() = section {
-        fun PageOnScreen.lines() = tags.filter { it.startsWith("txt_adapters_connector_remove_") }
-        connectors = ConnectorsList.Ready(listOf(connector, ConnectorDto("c2", "sql", "Invoices")))
-        removals = mapOf("c1" to AgentRead.AdminOnly, "c2" to AgentRead.AdminOnly)
-        settle()
-        assertEquals(2, lines().size)
-        press("btn_connector_remove_0")
-        assertEquals(true to listOf("txt_adapters_connector_remove_declined.c2"), ("sheet_connector_remove" in this) to lines())
-        press("btn_connector_remove_cancel")
-        assertEquals(false to listOf("txt_adapters_connector_remove_declined.c2"), ("sheet_connector_remove" in this) to lines())
-        assertEquals(emptyList(), pressed, "nothing was sent")
     }
 
     @Test

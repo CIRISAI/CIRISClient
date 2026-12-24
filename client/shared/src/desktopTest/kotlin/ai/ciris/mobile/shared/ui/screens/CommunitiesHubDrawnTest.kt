@@ -688,9 +688,9 @@ class CommunitiesHubDrawnTest {
                 }
             }
             // The same row in half the width does lose text: the check above can fail.
-            // The page reads the invitations again as it opens, and draws no row until they are there.
             PageOnNode(width = 150, language = german) { CommunityGovernanceSection(rooms, invitations = mine) }.use { page ->
-                page.until("the row loses text") { page.cut(InviteTags.row("f607")).isNotEmpty() }
+                page.state(InviteTags.INBOX_STATE, "populated")
+                assertTrue(page.cut(InviteTags.row("f607")).isNotEmpty())
             }
         }
     }
