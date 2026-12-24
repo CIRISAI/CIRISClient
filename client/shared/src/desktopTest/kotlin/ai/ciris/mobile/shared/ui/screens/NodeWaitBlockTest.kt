@@ -39,14 +39,20 @@ class NodeWaitBlockTest {
     @Test
     fun the_gate_error_names_what_failed_and_its_retry_is_drivable() {
         var retried = 0
-        val failure = "Node health failed: 500 Internal Server Error"
-        renderBrain(NodeWait.TimedOut("http://127.0.0.1:4243/v1/system/health", 90, detail = failure), onRetry = { retried++ }) {
+        renderBrain(NodeWait.TimedOut("http://127.0.0.1:4243/v1/system/health", 90, assistantSilent = true), onRetry = { retried++ }) {
             val text = registered[StartupBrainTags.UNREACHABLE].orEmpty()
-            assertEquals(3, text.lines().size, "title, body AND the failure on /tree: $text")
-            assertEquals(failure, text.lines()[2], "the error names what failed, verbatim")
+            assertEquals(3, text.lines().size, "title, body AND what the node said last on /tree: $text")
+            assertEquals("proxy.agent_not_answering", text.lines()[2], "in a sentence of the bundle, never in the app's own English")
             assertTrue(TestAutomation.triggerClick(StartupBrainTags.RETRY), "Retry must accept a /click")
         }
         assertEquals(1, retried)
+    }
+
+    @Test
+    fun a_gate_error_of_a_node_that_said_nothing_ends_with_its_body() {
+        renderBrain(NodeWait.TimedOut("http://127.0.0.1:4243/v1/system/health", 90)) {
+            assertEquals(2, registered[StartupBrainTags.UNREACHABLE].orEmpty().lines().size, "$registered")
+        }
     }
 
     private fun <T> renderBrain(state: NodeWait, onRetry: () -> Unit = {}, read: () -> T): T =
