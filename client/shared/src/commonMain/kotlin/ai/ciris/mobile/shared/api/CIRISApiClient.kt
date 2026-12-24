@@ -11082,11 +11082,8 @@ class CIRISApiClient internal constructor(
 
     override suspend fun getCredits(): CreditStatusData {
         val method = "getCredits"
-        // AGENT-only: billing/credits is 404 on a bare node. RAISE: this used to
-        // return hasCredit=true, creditsRemaining=0 — a balance in the host's
-        // voice about an account no host was asked about (CSD-056). The Billing
-        // screen renders the raise as "this node doesn't handle billing".
-        if (nodeSkip(method)) throw RouteNotOnThisHost("/v1/api/billing/credits")
+        // Asked on every device: one without an AI assistant answers a bare 404,
+        // and the page says so in its own words (CSD-056).
         logDebug(method, "Fetching credit status")
 
         return try {
