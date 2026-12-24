@@ -75,10 +75,16 @@ sends no notification (CSD-149 §6.3, 13).
 conditions read gives `by` to the owner's session and `null` to any other (CSD-145
 §3.2, row 5), so a non-null `by` is the read's own word that the reader may resume
 (L5). The press composes the resume on this device's node and posts it to the agent
-unchanged (§3, rows 2 and 3), then reads the conditions again. While it is in flight
-the button is disabled; when it is refused or gets no answer the line under it says
-"Your AI assistant was not resumed. Nothing changed." and the notice stays, because
-the read still says the stop holds.
+unchanged (§3, rows 2 and 3), then reads the conditions again. While it is out the
+notice says "Resuming your AI assistant…" and has no button to press a second time,
+and it goes on saying so once the agent has taken the resume, until the read after
+it says whether the stop still holds. A refusal, at the node or at the agent, is said
+in a line under the notice by its own sentence, the one its id names (CSD-145 §3.2),
+and the notice stays, because the read still says the stop holds; a refusal with no
+id, or one there are no words for, is "Your AI assistant was not resumed. Nothing
+changed.", and so is a press this device never signed. No answer from the agent is no
+refusal, since it may have taken the resume: "No answer came back, so it isn't known
+whether your AI assistant was resumed."
 
 ### 2.3 CSD/5, the notice
 
@@ -90,7 +96,8 @@ context: [mode]
 terminal: "mode = node"
 terminal_why: "CSD-146 section 2.1: an owner's stop is the agent's; with no AI assistant attached there is no conditions read and nothing to draw or press"
 local:
-  # Set by the press's answer; dropped when the conditions are read again.
+  # Set by the press's answer: a refusal, drawn by the sentence of its id. It stays until the next press, or until the
+  # read says that the stop no longer holds.
   refused: {type: bool, lives_while: "resume = done"}
 reads:
   # GET /v1/agent/conditions on the agent, with the session (CSD-145 §3.2, row 5). `stopped`: an entry of kind
@@ -125,6 +132,8 @@ instances:
   # The notice itself: present only while the read says the stop holds (L3). Its shell tag is `notice_stop`
   # (registry draft 7's `notice` prefix), which no instance derives (§6.4); `was` ties it to this instance.
   - {id: stop, primitive: FieldRow, present: stopped_now, was: notice_stop}
+  # "Resuming your AI assistant…", in the button's place. The model draws nothing while the read after a press is out;
+  # the app keeps the notice and this line until that read answers, so an accepted resume never offers the button again.
   - {id: resuming, primitive: FieldRow, present: "stopped_now and resume = pending"}
   - {id: not_resumed, primitive: FieldRow, present: "stopped_now and (resume = failed or (resume = done and refused))"}
 ```
@@ -186,8 +195,10 @@ error:     {tag: "notice_stop", renders: "the read failed or was refused: no not
    while the shell is drawn.
 2. The answer lists `stopped_by_owner`: `notice_stop` is drawn, with Resume when the
    reader is the owner.
-3. Resume: row 2, then row 3, then the read again. The notice goes when the read no
-   longer lists the stop; a refusal or no answer leaves it, with its line.
+3. Resume: row 2, then row 3, then the read again, and "Resuming your AI assistant…"
+   with no button until that read answers. The notice goes when the read no
+   longer lists the stop; a refusal leaves it, with the refusal's sentence, and no
+   answer leaves it, saying that it isn't known.
 
 ## 5. QA plan
 
@@ -198,12 +209,16 @@ error:     {tag: "notice_stop", renders: "the read failed or was refused: no not
 | the read lists nothing, or only `paused`, `halted`, `setup_incomplete` | no notice |
 | the read fails, or answers 401 | no notice, and no line saying nothing holds |
 | Resume, accepted | the read again; the notice goes when the stop no longer holds |
-| Resume, refused or no answer | "Your AI assistant was not resumed. Nothing changed."; the notice stays |
+| Resume, while it is out, and once it was taken until the read answers | "Resuming your AI assistant…"; no Resume to press again |
+| Resume, refused | the sentence of the refusal's id; with no id, or one nobody has words for, "Your AI assistant was not resumed. Nothing changed."; the notice stays, with Resume |
+| Resume, this device doesn't answer the compose | "Your AI assistant was not resumed. Nothing changed."; the notice stays, with Resume |
+| Resume, the AI assistant doesn't answer | "No answer came back, so it isn't known whether your AI assistant was resumed."; the notice stays, with Resume |
 | arm A (no variant) | no notice, no read of the conditions |
 
 `DestinationsShellTest`'s neighbour, `NoticeStopTest` (desktopTest), holds the first
-five against the read's own shape. A local run on this device's agent is recorded in
-the PR that builds this.
+five against the read's own shape, and which sentence each answer to Resume gets;
+`NoticePlaceDrawnTest` draws the press, from the button to the read after it. A local
+run on this device's agent is recorded in the PR that builds this.
 
 ## 6. Delta: card vs code vs registry
 
@@ -235,12 +250,6 @@ the PR that builds this.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_until: 'notice_update'
   blocked_on: 'CIRISServer'
-- id: notice-stop-refusals-one-sentence
-  card: 'each refusal of the resume is drawn with its own sentence (CSD-145 §3.2)'
-  code: 'every refusal and every failure is drawn with one sentence, not resumed and nothing changed'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
-  open_while: 'notice.stop.not_resumed'
 ```
 
 ### 6.2 What the ruling leaves open (CSD-149 §6.3, 13)

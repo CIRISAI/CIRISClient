@@ -44,7 +44,7 @@ rules that decide trust here". A second "Household" card beside it would be the
 same idea under another name. So `LayerHubScreen` takes a `familyContent` slot,
 and for the Family scope the household panel (`HouseholdPanel`,
 `ui/screens/HouseholdsScreen.kt`) comes first, under the invitee's inbox
-(CSD-106) and above the delegations card. The frame tag `layer_hub_family` and
+(CSD-106) and above the delegations card. The frame tag `card_layer_hub_page` and
 `nav_epistemic_layer_family` are the hub's (CSD-050).
 
 **Where it is reached.** The grid's Family › Rules that opened it was deleted
@@ -874,12 +874,6 @@ When a gap closes, its entry is deleted in the same commit.
   issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'enabled = !busy && \(pending\.quorumMet \|\| pending\.signatures\.size >= pending\.required\),'
-- id: row-signatures-dropped
-  card: 'a change is carried with every signer''s signatures as the node gave them, the threshold signature and the signatures over the rows the change writes (row_signatures, CIRISServer#908, persist v49 on 0.5.218), and Make the change sends them back, so the node can count a co-signed row (section 2.2)'
-  code: 'FamilySignatureDto keeps member_id and the two threshold signatures only; the cosign answer''s row_signatures are dropped on decode, and the carried text, the next cosign and the assemble send signatures without them. At the assemble the node then finds no other signer''s scrub over the row (roster_rows.rs cosignatures_for :62-86 reads only row_signatures), so the widening or removal carries the assembler''s signature alone, which persist judges by the household''s rule (family_api.rs :2182-2190, :2262-2267, :2288-2295): under any rule that counts signatures (a strict majority of two or more members needs at least two) the add, the removal and the role change are refused, the removal and the role change only after the record''s supersede was written (:2244-2250). A dissolve signs no row and is unaffected. Read from source at CIRISServer v0.5.255, not observed on a node'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Family.kt
-  open_while: '@SerialName\("mldsa65_signature_base64"\) val mldsa65SignatureBase64: String\? = null,\s*\n\)\s*\n\s*\n/\*\*\s*\n \* `POST /v1/families/\{id\}/changes/envelope`'
 - id: hub-limits-said-on-every-node
   card: 'the limits sentence is said only where it holds, a node that adds directly (0.5.216 and 0.5.217, section 3.2), which GET /v1/self/invites answering an id-less 404 tells (section 2.3, the FieldRow limits)'
   code: 'the household card draws households.limits under every household, on a node that carries invitations too, where a new member and a new role do reach the other members and someone removed can be added back'
@@ -991,7 +985,7 @@ returned as it is).
 | dissolve | `DELETE /v1/families/{id}` → `{family_id, dissolved}` | CIRISServer | **live** (`:1584-1680`); a founder under `founder_only`; a household that counts signatures is refused `family.quorum_pending` and dissolves through the envelope | 0.6: pending (CIRISServer#908): not mounted; not sent |
 | leave | `POST /v1/families/{id}/leave` → `{family_id, left}` | CIRISServer | **live** (`:1380-1513`); any rule; the last founder of a household with others is refused `family.last_founder` | 0.6: pending (CIRISServer#908): not mounted; not sent |
 | propose | `POST /v1/families/{id}/changes/envelope {action, key_id?, role?}` → `{change_envelope, signing_bytes_base64, required_signatures, signers}` | CIRISServer | **live** (`:1761-1926`); a household that counts signatures only (`founder_only` refused `family.bad_consensus_protocol`). The hub proposes a dissolve; the roster proposes add, remove and role (CSD-101) | 0.6: pending (CIRISServer#908): not mounted; not sent |
-| sign | `POST /v1/families/{id}/changes/cosign {change_envelope, signatures}` → `{signature, signatures, required_signatures, quorum_met}` | CIRISServer | **live** (`:1978-2057`); this node's owner signs the envelope and the rows it writes with their own pen; each signature carries `row_signatures` since 0.5.218 (`src/roster_rows.rs` `ChangeSignature`, flattened), which the client drops (gap `row-signatures-dropped`) | 0.6: pending (CIRISServer#908): not mounted; not sent |
+| sign | `POST /v1/families/{id}/changes/cosign {change_envelope, signatures}` → `{signature, signatures, required_signatures, quorum_met}` | CIRISServer | **live** (`:1978-2057`); this node's owner signs the envelope and the rows it writes with their own pen; each signature carries `row_signatures` since 0.5.218 (`src/roster_rows.rs` `ChangeSignature`, flattened), which the client keeps unread and sends back as they came, in the carried text, at the next signature and at the assemble | 0.6: pending (CIRISServer#908): not mounted; not sent |
 | apply | `POST /v1/families/{id}/changes/assemble {change_envelope, signatures}` | CIRISServer | **live** (`:2084-2302`); the node verifies the quorum, the client only counts; a joiner who has not accepted is refused at an add (`membership.awaiting_acceptance`) | 0.6: pending (CIRISServer#908): not mounted; not sent |
 | does this node carry invitations | `GET /v1/self/invites` | CIRISServer | **live at 0.5.218** (CSD-106); a bare 404 is an older node | **live** (CSD-106 R1); the hub is not drawn there |
 | who to name | `GET /v1/contacts` | CIRISServer | **live** (`src/contacts_chat.rs`); the founding-member chips and the names on the founders row and the signer chips. Read through `listContacts(nodeBaseUrl)` (`ClientHouseholds.contacts`) | **live** (`src/contacts_chat.rs:762`); not asked by this view model there |
@@ -1099,7 +1093,7 @@ node where the owner is in no household:
 ```yaml
 expect:
   state: empty
-  visible: [layer_hub_family, households_empty, card_household_create, input_household_name, btn_household_create_submit]
+  visible: [card_layer_hub_page, households_empty, card_household_create, input_household_name, btn_household_create_submit]
 ```
 
 Form one (`input_household_name` → "Flow household", `btn_household_create_submit`):
@@ -1135,14 +1129,14 @@ survives the trip between members; the receipt says what the node sent and what
 it did not. `HouseholdsViewModelTest`: every page is read; a node without the
 routes is not an empty household; a refused read keeps its id; a quorum
 removal is a proposal, sign and apply carry the signatures; a pasted change for
-another household is refused. No test claims a case of this card yet
-(`csd-case: CSD-100`).
+another household is refused. `HouseholdSignaturesWireTest`: what a member signed
+over the rows reaches the next signer and the assemble as the node gave it. No
+test claims a case of this card yet (`csd-case: CSD-100`).
 
 **Untested, and must be established on a live node.** The ceremony across two
 real nodes (it needs a household that counts signatures whose record is on
-both); whether the assemble of a co-signed add, removal or role change is
-refused when the carried signatures have no `row_signatures`, as the v0.5.255
-source says it is (gap `row-signatures-dropped`); `family.author_signer_unavailable` on a node whose owner pen
+both); that the assemble of a co-signed add, removal or role change counts the
+`row_signatures` the client now carries, as the v0.5.255 source says it does; `family.author_signer_unavailable` on a node whose owner pen
 cannot open; the pager past 100 households.
 
 **Not tested here.** Clipboard contents (no `/clipboard` endpoint); the flow

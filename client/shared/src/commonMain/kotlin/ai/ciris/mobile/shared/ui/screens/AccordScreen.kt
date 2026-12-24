@@ -24,6 +24,7 @@ import ai.ciris.mobile.shared.models.federation.AccordEventDto
 import ai.ciris.mobile.shared.models.federation.AccordEditionGate
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.AccordFamilyDto
+import ai.ciris.mobile.shared.models.federation.AccordHistoryEventDto
 import ai.ciris.mobile.shared.models.federation.AccordHolderDto
 import ai.ciris.mobile.shared.models.federation.AccordInvocationDto
 import ai.ciris.mobile.shared.models.federation.CanonicalServerDto
@@ -39,6 +40,8 @@ import ai.ciris.mobile.shared.models.federation.remintOutcome
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.writeTextFile
 import ai.ciris.mobile.shared.ui.components.AttKind
 import ai.ciris.mobile.shared.ui.components.AttOp
@@ -185,10 +188,11 @@ private fun familyState(family: AccordFamilyDto?, read: AccordRead, edition: Nod
     }
 }
 
-/** The roster and the invocations; a refusal is drawn with a failure's sentence and is said as one. */
+/** The roster, the invocations and the history; a refusal has a failure's sentence and is its own state. */
 private fun rowsState(read: AccordRead, none: Boolean): String = when (read) {
     AccordRead.ASKING -> "loading"
-    AccordRead.FAILED, AccordRead.REFUSED -> "error"
+    AccordRead.FAILED -> "error"
+    AccordRead.REFUSED -> "refused"
     AccordRead.NOT_ON_NODE -> "not_on_this_node"
     AccordRead.NOT_JUDGED -> "unknown"
     AccordRead.ANSWERED -> if (none) "empty" else "populated"
@@ -242,6 +246,8 @@ fun AccordScreen(
     val pendingRead by viewModel.pendingRead.collectAsState()
     val drills by viewModel.drills.collectAsState()
     val announcements by viewModel.announcements.collectAsState()
+    val history by viewModel.history.collectAsState()
+    val historyRead by viewModel.historyRead.collectAsState()
     val canonicalServers by viewModel.canonicalServers.collectAsState()
     val canonicalWithdrawals by viewModel.canonicalWithdrawals.collectAsState()
     val pendingCoscrubs by viewModel.pendingCoscrubs.collectAsState()
@@ -532,7 +538,7 @@ fun AccordScreen(
                 }
             } else if (rosterRead == AccordRead.ANSWERED && holders.isEmpty()) {
                 Text(
-                    localizedString("mobile.accord_holders_empty"),
+                    localizedString(AccordReadDraw.rosterEmptyKey(nodeEdition)),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp).testable("txt_accord_holders_empty"),
@@ -637,14 +643,17 @@ fun AccordScreen(
             // ── §3 Pending co-signs (invocations: halt / drill / notify) ─────
             SectionHeader(localizedString("mobile.accord_section_pending"), pendingRead == AccordRead.ASKING)
             val pendingNoteKey = AccordReadDraw.sectionNoteKey(pendingRead)
-            Column(Modifier.fillMaxWidth().testable("state_accord_pending", rowsState(pendingRead, invocations.isEmpty()))) {
+            // What waits for another holder; a 0.7.7 device answers with the acts that wait for nobody too, and the
+            // history below draws those.
+            val waiting = invocations.filter { AccordReadDraw.waitsForVoices(it, nodeEdition) }
+            Column(Modifier.fillMaxWidth().testable("state_accord_pending", rowsState(pendingRead, waiting.isEmpty()))) {
             if (pendingNoteKey != null) {
                 if (pendingRead == AccordRead.NOT_ON_NODE) {
                     SectionNote(pendingNoteKey, Modifier.testable("txt_accord_pending_not_on_node"))
                 } else {
                     SectionNote(pendingNoteKey, Modifier.testable("txt_accord_pending_error"))
                 }
-            } else if (pendingRead == AccordRead.ANSWERED && invocations.isEmpty()) {
+            } else if (pendingRead == AccordRead.ANSWERED && waiting.isEmpty()) {
                 Text(
                     localizedString("mobile.accord_pending_empty"),
                     fontSize = 12.sp,
@@ -652,8 +661,8 @@ fun AccordScreen(
                     modifier = Modifier.testable("txt_accord_pending_empty"),
                 )
             } else {
-                invocations.forEach { inv ->
-                    val att = invocationAttestation(inv)
+                waiting.forEach { inv ->
+                    val att = invocationAttestation(inv, nodeEdition)
                     Box(Modifier.fillMaxWidth().testable("row_accord_invocation.${inv.invocationId}", att.badge)) {
                     AttestationCard(
                         att = att,
@@ -672,13 +681,13 @@ fun AccordScreen(
             }
             }
 
-            // ── §4 History (withdrawn / superseded + completed drills / announces) ──
-            SectionHeader(localizedString("mobile.accord_section_history"), false)
+            // ── §4 History: every row the device lists, or on the earlier mesh withdrawn / superseded + completed drills / announces ──
+            val earlierMesh = nodeEdition == NodeEdition.EDITION_1
+            SectionHeader(localizedString("mobile.accord_section_history"), !earlierMesh && historyRead == AccordRead.ASKING)
             val hasHistory = canonicalWithdrawals.isNotEmpty() ||
                 drills.isNotEmpty() || announcements.isNotEmpty()
-            val historyNote = AccordReadDraw.historyNoteKey(nodeEdition)
-            if (historyNote != null) {
-                SectionNote(historyNote, Modifier.testable("txt_accord_history_not_here"))
+            if (!earlierMesh) {
+                AccordHistorySection(history, historyRead, invocations, viewer) { sheet = it }
             } else Column(Modifier.fillMaxWidth().testable("state_accord_history", earlierListState(loading, !hasHistory))) {
             if (!hasHistory) {
                 Text(
@@ -807,10 +816,10 @@ fun AccordScreen(
 
 // ── Op routing ───────────────────────────────────────────────────────────────
 
-/** The sheets that drive an act v62 retires (`AccordEditionGate`). */
+/** The sheets that drive an act v62 retires (`AccordEditionGate`; a concurrence: [AccordEditionGate.takesConcurrence]). */
 private fun AccordSheet.retiredOnV62(): Boolean = when (this) {
     is AccordSheet.AdmitNode, is AccordSheet.AddCanonical, is AccordSheet.BlessCiWorkers,
-    is AccordSheet.RemintTrustRoot, is AccordSheet.RescrubTrustRoot, is AccordSheet.CoscrubCosign,
+    is AccordSheet.RemintTrustRoot, is AccordSheet.RescrubTrustRoot, is AccordSheet.CoscrubCosign, is AccordSheet.Cosign,
     is AccordSheet.Withdraw, is AccordSheet.Supersede -> true
     else -> false
 }
@@ -899,7 +908,7 @@ private fun coscrubAttestation(entry: PendingCoscrubDto): Attestation = Attestat
 )
 
 @Composable
-private fun invocationAttestation(inv: AccordInvocationDto): Attestation = Attestation(
+private fun invocationAttestation(inv: AccordInvocationDto, edition: NodeEdition): Attestation = Attestation(
     id = inv.invocationId,
     kind = AttKind.Invocation,
     status = if (inv.quorumMet) AttStatus.Active else AttStatus.Pending,
@@ -910,7 +919,41 @@ private fun invocationAttestation(inv: AccordInvocationDto): Attestation = Attes
     dimension = "accord:invocation",
     // The mesh gossips these partials to every announced device (src/accord.rs).
     arrivedViaGossip = !inv.quorumMet,
+    // Not offered where no route takes a second voice: the press could only fail there.
+    hiddenOps = if (AccordEditionGate.takesConcurrence(edition)) emptySet() else setOf(AttOp.Cosign),
 )
+
+/**
+ * A row of the accord's history. A halt, a drill and a notice are one holder's act, so a holder's signature is the whole
+ * count and anyone else's is none. A voice for confirming or ending a halt takes its count from [counted], the same row on
+ * the invocations read, and says "1 of ?" where that gave none. A halt that isn't in force keeps its badge, never its alarm.
+ */
+@Composable
+private fun historyAttestation(ev: AccordHistoryEventDto, counted: AccordInvocationDto?): Attestation {
+    val kind = InvocationKind.fromWire(ev.invocationKind)
+    val voice = kind == InvocationKind.LIFECYCLE_ACTIVE || kind == InvocationKind.LIFECYCLE_CONFIRMED
+    val met = if (voice) counted?.quorumMet == true else ev.signerHolder
+    val at = ev.assertedAt?.let { rosterTimeText(it) }
+    return Attestation(
+        id = ev.rowId,
+        kind = AttKind.Invocation,
+        status = when {
+            ev.withdrawn == true -> AttStatus.Withdrawn
+            met -> AttStatus.Active
+            else -> AttStatus.Pending
+        },
+        badge = invocationBadge(ev.invocationKind),
+        styleKey = ev.invocationKind,
+        attesterKeyId = ev.signer,
+        timestamp = at,
+        // When it was signed is what a person looks for in a history; the row's hash is in the details the card opens.
+        headline = at,
+        signed = counted?.takeIf { voice }?.validSigners?.size ?: if (ev.signerHolder) 1 else 0,
+        threshold = if (voice) counted?.quorumThreshold ?: 0 else 1,
+        hiddenOps = setOf(AttOp.Cosign),
+        over = kind == InvocationKind.CONSTITUTIONAL && ev.inForceHere != true,
+    )
+}
 
 @Composable
 private fun withdrawalAttestation(w: CanonicalWithdrawalDto): Attestation = Attestation(
@@ -1067,6 +1110,7 @@ private fun AddCanonicalSheet(
                 )
             }
             Spacer(Modifier.height(6.dp))
+            rememberTextInputDriver("input_canonical_destination", ip) { ip = it }
             OutlinedTextField(
                 value = ip,
                 onValueChange = { ip = it },
@@ -1075,6 +1119,7 @@ private fun AddCanonicalSheet(
                 modifier = Modifier.fillMaxWidth().testable("input_canonical_destination"),
             )
             Spacer(Modifier.height(6.dp))
+            rememberTextInputDriver("input_canonical_transport_kind", transport) { transport = it }
             OutlinedTextField(
                 value = transport,
                 onValueChange = { transport = it },
@@ -1164,6 +1209,7 @@ private fun BlessCiWorkersSheet(
                     modifier = Modifier.testable("bless_ci_key_${w.keyId}"),
                 )
                 Spacer(Modifier.height(4.dp))
+                rememberTextInputDriver("input_ci_ed25519_${w.keyId}", edStates[i].value) { edStates[i].value = it }
                 OutlinedTextField(
                     value = edStates[i].value,
                     onValueChange = { edStates[i].value = it },
@@ -1172,6 +1218,7 @@ private fun BlessCiWorkersSheet(
                     modifier = Modifier.fillMaxWidth().testable("input_ci_ed25519_${w.keyId}"),
                 )
                 Spacer(Modifier.height(4.dp))
+                rememberTextInputDriver("input_ci_mldsa_${w.keyId}", mlStates[i].value) { mlStates[i].value = it }
                 OutlinedTextField(
                     value = mlStates[i].value,
                     onValueChange = { mlStates[i].value = it },
@@ -1657,7 +1704,7 @@ private fun RemintTrustRootSheet(
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = { canonicalMenu = true },
-                                modifier = Modifier.fillMaxWidth().testable("dd_remint_canonical"),
+                                modifier = Modifier.fillMaxWidth().testableWithHandler("dd_remint_canonical") { canonicalMenu = true },
                             ) {
                                 Text(selected?.keyId ?: localizedString("mobile.accord_remint_canonical_select"))
                             }
@@ -1698,6 +1745,7 @@ private fun RemintTrustRootSheet(
                             )
                         }
                         Spacer(Modifier.height(6.dp))
+                        rememberTextInputDriver("input_remint_ip", ip) { ip = it }
                         OutlinedTextField(
                             value = ip,
                             onValueChange = { ip = it },
@@ -1709,8 +1757,8 @@ private fun RemintTrustRootSheet(
                         Button(
                             onClick = { step = REMINT_STEP_PROPOSE },
                             enabled = reviewReady,
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_continue") {
-                                if (reviewReady) step = REMINT_STEP_PROPOSE
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_continue", enabled = reviewReady) {
+                                step = REMINT_STEP_PROPOSE
                             },
                         ) { Text(localizedString("mobile.accord_remint_continue_btn")) }
                     }
@@ -1752,6 +1800,7 @@ private fun RemintTrustRootSheet(
                             tagPrefix = "remint_propose",
                         )
                         Spacer(Modifier.height(6.dp))
+                        rememberTextInputDriver("input_scrub_module_remint_propose", proposeModule) { proposeModule = it }
                         OutlinedTextField(
                             value = proposeModule,
                             onValueChange = { proposeModule = it },
@@ -1764,8 +1813,8 @@ private fun RemintTrustRootSheet(
                         Button(
                             onClick = doPropose,
                             enabled = proposeReady,
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_propose") {
-                                if (proposeReady) doPropose()
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_propose", enabled = proposeReady) {
+                                doPropose()
                             },
                         ) {
                             Text(
@@ -1825,6 +1874,7 @@ private fun RemintTrustRootSheet(
                                 tagPrefix = "remint_cosign",
                             )
                             Spacer(Modifier.height(6.dp))
+                            rememberTextInputDriver("input_scrub_module_remint_cosign", cosignModule) { cosignModule = it }
                             OutlinedTextField(
                                 value = cosignModule,
                                 onValueChange = { cosignModule = it },
@@ -1837,8 +1887,8 @@ private fun RemintTrustRootSheet(
                             Button(
                                 onClick = doCosign,
                                 enabled = cosignReady,
-                                modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_cosign") {
-                                    if (cosignReady) doCosign()
+                                modifier = Modifier.fillMaxWidth().testableClickable("btn_remint_cosign", enabled = cosignReady) {
+                                    doCosign()
                                 },
                             ) {
                                 Text(
@@ -2050,6 +2100,7 @@ private fun SupersedeCanonicalSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
+                    rememberTextInputDriver("input_supersede_record", recordText) { recordText = it; notJson = false }
                     OutlinedTextField(
                         value = recordText,
                         onValueChange = { recordText = it; notJson = false },
@@ -2068,6 +2119,7 @@ private fun SupersedeCanonicalSheet(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
+                    rememberTextInputDriver("input_supersede_digest", digest) { digest = it }
                     OutlinedTextField(
                         value = digest,
                         onValueChange = { digest = it },
@@ -2087,7 +2139,7 @@ private fun SupersedeCanonicalSheet(
                 Button(
                     onClick = review,
                     enabled = ready,
-                    modifier = Modifier.testableClickable("btn_supersede_review") { if (ready) review() },
+                    modifier = Modifier.testableClickable("btn_supersede_review", enabled = ready) { review() },
                 ) { Text(localizedString("mobile.accord_supersede_review_btn")) }
             },
             dismissButton = {
@@ -2145,7 +2197,7 @@ private fun ColumnScope.TargetPicker(
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
             onClick = { menu = true },
-            modifier = Modifier.fillMaxWidth().testable("dd_target_$tagPrefix"),
+            modifier = Modifier.fillMaxWidth().testableWithHandler("dd_target_$tagPrefix") { menu = true },
         ) {
             Text(resolvedKeyId ?: label)
         }
@@ -2205,7 +2257,7 @@ private fun ColumnScope.Banner(msg: String, error: Boolean, tag: String) {
             fontSize = 12.sp,
             color = if (error) MaterialTheme.colorScheme.onErrorContainer
             else MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(10.dp).testable(tag),
+            modifier = Modifier.padding(10.dp).testable(tag, msg),
         )
     }
 }
@@ -2306,17 +2358,18 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             Spacer(Modifier.height(8.dp))
+            val stands = when (standing) {
+                is HaltStanding.Lone -> standing.lapsesAt?.let {
+                    localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
+                } ?: localizedString("mobile.constitutional_halt_lone")
+                else -> localizedString("mobile.constitutional_halt_confirmed")
+            }
             Text(
-                when (standing) {
-                    is HaltStanding.Lone -> standing.lapsesAt?.let {
-                        localizedString("mobile.constitutional_halt_lone_lapses", "time", it)
-                    } ?: localizedString("mobile.constitutional_halt_lone")
-                    else -> localizedString("mobile.constitutional_halt_confirmed")
-                },
+                stands,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.testable("txt_accord_halt_standing"),
+                modifier = Modifier.testable("txt_accord_halt_standing", stands),
             )
             text("invocation_id")?.let { id ->
                 Spacer(Modifier.height(8.dp))
@@ -2329,7 +2382,7 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
             }
             text("received_at")?.let { at ->
                 Text(
-                    localizedString("mobile.accord_halt_latched_at").replace("{when}", at),
+                    localizedString("mobile.accord_halt_latched_at").replace("{when}", rosterTimeText(at)),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
@@ -2347,21 +2400,32 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
     }
 }
 
-/** The one kind-specific slot for an invocation: its binding note. */
+/** The one kind-specific slot for an invocation: its binding note, or how far a voice is from its count. */
 @Composable
 private fun ColumnScope.InvocationBindingNote(inv: AccordInvocationDto) {
-    val text = localizedString(
-        invocationBindingKey(InvocationKind.fromWire(inv.invocationKind)),
-        "kind",
-        inv.invocationKind,
-    )
+    val kind = InvocationKind.fromWire(inv.invocationKind)
+    val text = if (!inv.quorumMet && (kind == InvocationKind.LIFECYCLE_ACTIVE || kind == InvocationKind.LIFECYCLE_CONFIRMED)) {
+        voicesWaitingText(inv)
+    } else {
+        localizedString(invocationBindingKey(kind), "kind", inv.invocationKind)
+    }
     Text(
         text,
         fontSize = 11.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testable("txt_invocation_binding_${inv.invocationId}"),
+        modifier = Modifier.testable("txt_invocation_binding_${inv.invocationId}", text),
     )
 }
+
+/**
+ * A voice for confirming or ending a halt that is still short of its count. The kind's own sentence says what the counted
+ * statement does ("the halt is ENDED"); until enough holders have signed it has done nothing, and that is what is said.
+ */
+@Composable
+private fun voicesWaitingText(inv: AccordInvocationDto): String = localizedString(
+    "mobile.accord_voice_waiting",
+    mapOf("signed" to inv.validSigners.size.toString(), "threshold" to remintQuorumPart(inv.quorumThreshold)),
+)
 
 /**
  * The binding sentence per kind — exhaustive like [invocationBadgeKey], so a
@@ -2420,6 +2484,70 @@ private fun ColumnScope.EventSlot(ev: AccordEventDto, isAnnounce: Boolean) {
     }
 }
 
+/**
+ * The accord's history on a device that lists it (`GET /v1/accord/events`, `accord:history` since 0.7.7), newest first.
+ * A device that would not or could not list it says so, and one without the route says that it isn't available yet.
+ */
+@Composable
+private fun ColumnScope.AccordHistorySection(
+    rows: List<AccordHistoryEventDto>,
+    read: AccordRead,
+    /** The invocations read, for the count of a voice that waits for others. */
+    counts: List<AccordInvocationDto>,
+    viewer: ViewerAuthority,
+    open: (AccordSheet) -> Unit,
+) = Column(Modifier.fillMaxWidth().testable("state_accord_history", rowsState(read, rows.isEmpty()))) {
+    val note = AccordReadDraw.historyNoteKey(read)
+    if (note != null) {
+        if (read == AccordRead.NOT_ON_NODE) {
+            SectionNote(note, Modifier.testable("txt_accord_history_not_here"))
+        } else {
+            SectionNote(note, Modifier.testable("txt_accord_history_error"))
+        }
+    } else if (read == AccordRead.ANSWERED && rows.isEmpty()) {
+        SectionNote("mobile.accord_history_none_here", Modifier.testable("txt_accord_history_empty"))
+    } else {
+        rows.forEach { ev ->
+            val counted = counts.firstOrNull { it.invocationId == ev.rowId }
+            val att = historyAttestation(ev, counted)
+            val standing = historyStandingText(ev, counted)
+            Box(Modifier.fillMaxWidth().testable("row_accord_history_row.${ev.rowId}", att.badge)) {
+                AttestationCard(
+                    att = att,
+                    viewer = viewer,
+                    onOp = { op -> handleOp(op, att, open) },
+                    inlineSlot = standing?.let { said ->
+                        {
+                            Text(
+                                said,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testable("txt_accord_history_standing.${ev.rowId}", said),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Where a row of the history stands, or null where there is nothing to add to its badge. A halt: in force or not, said as
+ * this device's own reading and never as a fact about every device (CC 3.3.4). A voice short of its count: that it
+ * changes nothing yet.
+ */
+@Composable
+private fun historyStandingText(ev: AccordHistoryEventDto, counted: AccordInvocationDto?): String? =
+    when (InvocationKind.fromWire(ev.invocationKind)) {
+        InvocationKind.CONSTITUTIONAL -> ev.inForceHere?.let {
+            localizedString(if (it) "mobile.accord_history_halt_in_force" else "mobile.accord_history_halt_not_in_force")
+        }
+        InvocationKind.LIFECYCLE_ACTIVE, InvocationKind.LIFECYCLE_CONFIRMED ->
+            counted?.takeIf { !it.quorumMet }?.let { voicesWaitingText(it) }
+        InvocationKind.DRILL, InvocationKind.NOTIFY, InvocationKind.UNKNOWN -> null
+    }
+
 /** The uniform View-details / History sheet folded into every card's `⋮`. */
 @Composable
 private fun AttestationDetailsDialog(att: Attestation, onDismiss: () -> Unit) {
@@ -2430,7 +2558,7 @@ private fun AttestationDetailsDialog(att: Attestation, onDismiss: () -> Unit) {
             Column(modifier = Modifier.testable("accord_details_${att.id}")) {
                 DetailRow(localizedString("mobile.accord_detail_id"), att.id)
                 DetailRow(localizedString("mobile.accord_detail_kind"), att.badge)
-                DetailRow(localizedString("mobile.accord_detail_status"), att.status.name)
+                DetailRow(localizedString("mobile.accord_detail_status"), localizedString(statusWordKey(att.status)))
                 att.dimension?.let { DetailRow(localizedString("mobile.accord_detail_dimension"), it) }
                 att.attesterKeyId?.let { DetailRow(localizedString("mobile.accord_detail_attester"), it) }
                 att.timestamp?.let { DetailRow(localizedString("mobile.accord_detail_when"), it) }
@@ -2438,7 +2566,7 @@ private fun AttestationDetailsDialog(att: Attestation, onDismiss: () -> Unit) {
                 if (att.threshold != null) {
                     DetailRow(
                         localizedString("mobile.accord_detail_quorum"),
-                        "${att.signed ?: 0} / ${att.threshold}",
+                        "${att.signed ?: 0} / ${remintQuorumPart(att.threshold)}",
                     )
                 }
             }
@@ -2450,6 +2578,15 @@ private fun AttestationDetailsDialog(att: Attestation, onDismiss: () -> Unit) {
             ) { Text(localizedString("mobile.accord_scrub_cancel")) }
         },
     )
+}
+
+private fun statusWordKey(status: AttStatus): String = when (status) {
+    AttStatus.Active -> "mobile.manage_nodes_active"
+    AttStatus.Pending -> "mobile.interact_outcome_pending"
+    AttStatus.Entrenched -> "mobile.accord_badge_entrenched"
+    AttStatus.Withdrawn -> "mobile.accord_badge_withdrawn"
+    AttStatus.Superseded -> "mobile.accord_badge_superseded"
+    AttStatus.Recanted -> "mobile.accord_badge_recanted"
 }
 
 @Composable

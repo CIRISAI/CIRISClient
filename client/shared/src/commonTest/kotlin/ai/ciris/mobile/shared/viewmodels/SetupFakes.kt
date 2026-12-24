@@ -24,10 +24,9 @@ import ai.ciris.mobile.shared.models.federation.MintedIdentity
 /**
  * A node (and agent) for the first-run tests that records every call, in order, and answers from a script.
  * Each answer is a lambda so a test can make it refuse ([NodeRefusal]), not answer (any other exception) or
- * suspend.
+ * suspend. A test whose poll records from a thread of its own gives the list, one that takes that.
  */
-class RecordingSetupNode : SetupNode {
-    val calls = mutableListOf<String>()
+class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : SetupNode {
     /** The writes only: what "nothing reaches the node before Apply" is checked against. */
     val writes: List<String> get() = calls.filter { it !in READS }
 
@@ -44,7 +43,10 @@ class RecordingSetupNode : SetupNode {
     var exchange: () -> String = { "tok-provider" }
     var age: () -> Unit = {}
     var announceAnswer: () -> Unit = {}
-    var consent: () -> Unit = {}
+    /** What the node holds when it is read back: the age band on record, the kept announce, the capture switch. Null = it doesn't say. */
+    var ageBand: () -> String? = { null }
+    var announceStands: () -> Boolean? = { null }
+    var captureSwitch: () -> Boolean? = { null }
     var grant: () -> CapacityAnswer = { CapacityAnswer.Done("granted", "row-1") }
     var readGrant: () -> CapacityAnswer = { CapacityAnswer.Done("granted", null) }
     var capture: () -> CaptureWrite = { CaptureWrite.Done(true) }
@@ -80,6 +82,9 @@ class RecordingSetupNode : SetupNode {
     override suspend fun loginOwner(username: String, password: String): String { calls += "login"; return login() }
     override suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String { calls += "exchange"; return exchange() }
     override fun useSession(token: String) { sessions += token }
+    /** How often the session taken last was let go again. */
+    var dropped = 0
+    override fun dropSession() { dropped++ }
     /** What the owner's surface answers after a join, in order; the last repeats (CIRISClient#408). */
     var ownerSurfaces: MutableList<OwnerSurface> = mutableListOf(OwnerSurface.OPENS)
     override suspend fun ownerSurfaceOpens(): OwnerSurface {
@@ -88,7 +93,9 @@ class RecordingSetupNode : SetupNode {
     }
     override suspend fun setAge(band: String) { calls += "age:$band"; age() }
     override suspend fun announce() { calls += "announce"; announceAnswer() }
-    override suspend fun federationConsent(analyze: Boolean) { calls += "consent:$analyze"; consent() }
+    override suspend fun ageOnRecord(): String? { calls += "read-age"; return ageBand() }
+    override suspend fun announceKept(): Boolean? { calls += "read-announce"; return announceStands() }
+    override suspend fun captureOn(): Boolean? { calls += "read-capture"; return captureSwitch() }
     override suspend fun grantScoring(): CapacityAnswer { calls += "grant"; return grant() }
     override suspend fun readScoring(): CapacityAnswer { calls += "read-grant"; return readGrant() }
     override suspend fun putCapture(): CaptureWrite { calls += "capture"; return capture() }
@@ -127,7 +134,10 @@ class RecordingSetupNode : SetupNode {
     }
 
     companion object {
-        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface")
+        val READS = setOf(
+            "signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface",
+            "read-age", "read-announce", "read-capture",
+        )
         fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
             NodeRefusal(id, id?.let { "english for $it" }, status, body)
     }

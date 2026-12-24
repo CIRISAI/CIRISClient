@@ -202,7 +202,8 @@ class DataNoAnswerTest {
         val r = Reads()
         val v = vm(r, delete = { LensDeletionResult(false, null, "error", "API error: HTTP 403", false, false, reasonId = "auth.x") })
         v.deleteLensTraces(null)
-        assertEquals("API error: HTTP 403", v.errorMessage.value)
+        assertEquals("auth.x", v.lensDeletionResult.value?.reasonId)
+        assertNull(v.errorMessage.value, "said once, on the deletion's own line, and never as a status")
         assertEquals(0, r.lensReads)
     }
 

@@ -2,8 +2,10 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.parseConfigListBody
-import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.RuntimeActNote
+import ai.ciris.mobile.shared.ui.screens.RuntimeData
+import ai.ciris.mobile.shared.ui.screens.RuntimeRead
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -87,61 +88,62 @@ class RuntimeGroupReviewTest {
 
     // ── Runtime (CSD-024) ────────────────────────────────────────────────────
 
+    private val paused = 200 to """{"data":{"success":true,"message":"ok","processor_state":"paused","cognitive_state":"WORK","queue_depth":2}}"""
+
+    private suspend fun runtimeRead(vm: RuntimeViewModel) =
+        awaitThat("the runtime read") { !vm.runtimeData.value.loading && vm.runtimeData.value.read != RuntimeRead.Idle }
+
     @Test
     fun runtime_step_reads_the_step_route_shape() = using(Stub(mapOf(
+        "POST /v1/system/runtime/state" to paused,
         "POST /v1/system/runtime/step" to (200 to """{"data":{"success":true,"message":"Processed","processor_state":"paused",
             "cognitive_state":"WORK","queue_depth":2,"step_point":"perform_dmas","processing_time_ms":412.7,"tokens_used":null}}"""),
     ))) { client ->
         val vm = RuntimeViewModel(client).also { made += it }
+        vm.refresh()
+        runtimeRead(vm)
         vm.singleStep()
-        awaitThat("step recorded") { vm.runtimeData.value.lastStepResult != null || vm.error.value != null }
-        assertNull(vm.error.value)
-        assertEquals("PERFORM_DMAS", vm.runtimeData.value.currentStepPoint, "the step point the pipeline card marks")
-        assertEquals(412L, vm.runtimeData.value.lastStepTimeMs)
+        runtimeRead(vm)
+        assertNull(vm.runtimeData.value.actNote)
+        assertEquals("PERFORM_DMAS", vm.runtimeData.value.steps?.point, "the step point the pipeline card marks")
+        assertEquals(412L, vm.runtimeData.value.steps?.timeMs)
     }
 
     @Test
     fun runtime_a_resume_the_agent_declined_is_not_reported_done() = using(Stub(mapOf(
+        "POST /v1/system/runtime/state" to paused,
         "POST /v1/system/runtime/resume" to (200 to """{"data":{"success":false,"message":"Not paused","processor_state":"unknown"}}"""),
     ))) { client ->
         val vm = RuntimeViewModel(client).also { made += it }
-        vm.resumeRuntime()
-        awaitThat("resume settled") { vm.error.value != null || vm.statusMessage.value != null }
-        assertNotEquals("Runtime resumed", vm.statusMessage.value)
-        assertNotNull(vm.error.value, "a declined resume is said")
-    }
-
-    @Test
-    fun runtime_offers_no_control_before_the_agent_says_yes() {
-        val vm = RuntimeViewModel(CIRISApiClient("http://127.0.0.1:9")).also { made += it }
-        assertFalse(vm.isAdmin.value, "no control offered on a guess")
-        assertFalse(vm.adminRefused.value)
-    }
-
-    @Test
-    fun runtime_a_403_is_the_admin_card_not_a_broken_read() = using(Stub(mapOf(),
-        fallback = 403 to """{"detail":"Insufficient permissions. Requires admin role or higher."}""")) { client ->
-        val vm = RuntimeViewModel(client).also { made += it }
         vm.refresh()
-        awaitThat("refusal") { vm.adminRefused.value }
-        assertFalse(vm.isAdmin.value)
-        assertNull(vm.runtimeData.value.readFailure, "a refusal is not a failed read")
-        assertNull(vm.runtimeData.value.cognitiveState)
+        runtimeRead(vm)
+        vm.resumeRuntime()
+        runtimeRead(vm)
+        assertIs<RuntimeActNote.Declined>(vm.runtimeData.value.actNote, "a declined resume is said")
+        assertEquals(true, (vm.runtimeData.value.read as RuntimeRead.Answered).paused)
+    }
+
+    @Test
+    fun runtime_claims_nothing_before_the_agent_says_it() {
+        val vm = RuntimeViewModel(CIRISApiClient("http://127.0.0.1:9")).also { made += it }
+        assertEquals(RuntimeData(), vm.runtimeData.value)
+        assertEquals(RuntimeRead.Idle, vm.runtimeData.value.read)
     }
 
     /** Both at once said "you may not" over "couldn't be read". */
     @Test
-    fun runtime_a_read_that_fails_after_a_refusal_is_a_failed_read() {
+    fun runtime_a_403_is_a_refusal_and_a_read_that_fails_after_it_is_a_failed_read() {
         val routes = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
         routes["POST /v1/system/runtime/state"] = 403 to """{"detail":"Insufficient permissions. Requires admin role or higher."}"""
         using(Stub(routes)) { client ->
             val vm = RuntimeViewModel(client).also { made += it }
             vm.refresh()
-            awaitThat("refusal") { vm.adminRefused.value }
+            runtimeRead(vm)
+            assertEquals(RuntimeRead.Forbidden, vm.runtimeData.value.read)
             routes["POST /v1/system/runtime/state"] = 500 to "{}"
             vm.refresh()
-            awaitThat("the failed read") { vm.runtimeData.value.readFailure != null }
-            assertFalse(vm.adminRefused.value, "the refusal is no longer the answer")
+            runtimeRead(vm)
+            assertIs<RuntimeRead.NotRead>(vm.runtimeData.value.read)
         }
     }
 
@@ -173,7 +175,7 @@ class RuntimeGroupReviewTest {
             val vm = SystemViewModel(client).also { made += it }
             vm.setAgentAttached(true)
             vm.loadSystemData()
-            awaitThat("agent half read") { vm.systemData.value.agentAttached && vm.systemData.value.health != null }
+            awaitThat("agent half read") { !vm.systemData.value.channelsLoading }
             assertNotNull(vm.systemData.value.channelsFailure, "a 500 drew as an empty channel list")
             assertNotNull(vm.systemData.value.agentReadFailure, "telemetry 404 must be said, not drawn as zeros")
             assertEquals("WORK", vm.systemData.value.cognitiveState)
@@ -188,8 +190,8 @@ class RuntimeGroupReviewTest {
     ))) { client ->
         val vm = SessionsViewModel(client).also { made += it }
         vm.initiateSession("DREAM")
-        awaitThat("transition settled") { vm.errorMessage.value != null }
-        assertEquals(LocalizationHelper.getString("mobile.sessions_error_forbidden"), vm.errorMessage.value)
+        awaitThat("transition settled") { !vm.isTransitioning.value }
+        assertEquals(TransitionOutcome.Declined("mobile.sessions_error_forbidden"), vm.transition.value)
     }
 
     @Test
@@ -262,14 +264,14 @@ class RuntimeGroupReviewTest {
             runBlocking {
                 val vm = TransportViewModel(agent.client(), nodeUrl = { node.url }).also { made += it }
                 vm.loadRadioConfig()
-                awaitThat("read back") { vm.state.value.radioConfigRead }
+                awaitThat("read back") { vm.state.value.mayApply }
                 assertTrue(vm.state.value.radioEnabled)
                 assertEquals("915000000", vm.state.value.frequencyHz)
                 vm.applyRadioConfig()
-                awaitThat("saved") { vm.state.value.successMessage != null || vm.state.value.error != null }
-                assertNull(vm.state.value.error)
+                awaitThat("saved") { vm.state.value.apply != RadioApply.None }
+                assertEquals(RadioApply.Saved, vm.state.value.apply)
                 val puts = synchronized(node.seen) { node.seen.filter { it.method == "PUT" } }
-                assertEquals(7, puts.size, "every key reached the node")
+                assertEquals(3, puts.size, "the switch, the port and the one number that is filled: an empty field is not written")
                 val enabled = Json.parseToJsonElement(puts.single { it.path.endsWith("net.radio.enabled") }.body).jsonObject["value"]
                 assertEquals(JsonPrimitive(true), enabled, "a boolean, not \"true\"")
                 val freq = Json.parseToJsonElement(puts.single { it.path.endsWith("frequency_hz") }.body).jsonObject["value"] as JsonPrimitive
@@ -288,15 +290,15 @@ class RuntimeGroupReviewTest {
         try {
             runBlocking {
                 val vm = ConfigViewModel(agent.client(), nodeUrl = { node.url }).also { made += it }
-                vm.loadConfigs()
-                awaitThat("read") { vm.configData.value != null || vm.error.value != null }
-                assertNull(vm.error.value)
+                vm.startPolling()
+                awaitThat("read") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.readFailure)
                 vm.updateConfig("net.radio.enabled", "false")
-                awaitThat("saved") { vm.successMessage.value != null || vm.error.value != null }
-                assertNull(vm.error.value)
+                awaitThat("saved") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.writeNote)
                 vm.deleteConfig("net.radio.frequency_hz")
-                awaitThat("deleted") { synchronized(node.seen) { node.seen.any { it.method == "DELETE" } } || vm.error.value != null }
-                assertNull(vm.error.value)
+                awaitThat("deleted") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.writeNote)
                 val methods = synchronized(node.seen) { node.seen.map { it.method }.toSet() }
                 assertEquals(setOf("GET", "PUT", "DELETE"), methods, "the node saw the read, the write and the delete")
                 assertTrue(agent.seen.isEmpty(), "This node › Config reached the agent: ${agent.paths()}")
@@ -306,7 +308,7 @@ class RuntimeGroupReviewTest {
         }
     }
 
-    /** Until the re-read has answered, the list is the one from before: the page says it is loading, not that this is it. */
+    /** Until the re-read has answered, the page says that it is loading: the list from before is not what is set now. */
     @Test
     fun config_a_save_is_over_once_the_settings_were_read_again() {
         val answers = java.util.concurrent.Semaphore(1)
@@ -320,22 +322,23 @@ class RuntimeGroupReviewTest {
         try {
             runBlocking {
                 val vm = ConfigViewModel(stub.client(), nodeUrl = { stub.url }).also { made += it }
-                vm.loadConfigs()
-                awaitThat("the first read") { !vm.isLoading.value && vm.configData.value.sections.isNotEmpty() }
+                vm.startPolling()
+                awaitThat("the first read") { !vm.configData.value.loading && vm.configData.value.sections?.isNotEmpty() == true }
                 vm.updateConfig("net.radio.enabled", "false")
-                awaitThat("the save is said") { vm.successMessage.value != null }
+                awaitThat("the save is answered") { !vm.configData.value.writing }
                 delay(300)
-                assertTrue(vm.isLoading.value, "the re-read is still out, over the list from before")
+                assertTrue(vm.configData.value.reading, "the re-read is still out")
+                assertNull(vm.configData.value.sections, "and the list from before is gone")
                 answers.release()
-                awaitThat("the re-read") { !vm.isLoading.value }
-                assertNull(vm.error.value)
+                awaitThat("the re-read") { !vm.configData.value.loading }
+                assertNull(vm.configData.value.readFailure)
             }
         } finally { stub.server.stop(0) }
     }
 
     // ── Consent (CSD-054) ────────────────────────────────────────────────────
 
-    /** Between "changed" and the new record the page still draws the old one, so it goes on saying that it is loading. */
+    /** Between the change and the new record the model still holds the old one, so it goes on saying that it is loading. */
     @Test
     fun consent_a_change_of_stream_is_over_once_the_record_was_read_again() {
         val stub = Stub(emptyMap(), fallback = 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T00:00:00Z","expires_at":null,"last_modified":"2026-12-24T00:00:00Z","impact_score":0.0,"attribution_count":0}""")
@@ -350,14 +353,14 @@ class RuntimeGroupReviewTest {
                 vm.loadConsentData()
                 awaitThat("the first read") { !vm.isLoading.value && vm.consentData.value.currentStream == "anonymous" }
                 vm.changeStream("temporary")
-                awaitThat("the change is said") { vm.successMessage.value != null && reads == 2 }
+                awaitThat("the re-read") { reads == 2 }
                 delay(300)
                 assertTrue(vm.isLoading.value, "the re-read is still out, over the record from before")
                 assertEquals("anonymous", vm.consentData.value.currentStream)
                 second.complete(ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "temporary"))
-                awaitThat("the re-read") { !vm.isLoading.value }
+                awaitThat("its answer") { !vm.isLoading.value }
                 assertEquals("temporary", vm.consentData.value.currentStream)
-                assertNull(vm.error.value)
+                assertNull(vm.writeOutcome.value)
             }
         } finally { stub.server.stop(0) }
     }

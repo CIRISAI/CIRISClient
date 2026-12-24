@@ -19,7 +19,9 @@ import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.models.safety.WatchlistResponse
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.messageKey
+import ai.ciris.mobile.shared.ui.screens.minorStands
 import ai.ciris.mobile.shared.ui.screens.needsOwnerLine
+import ai.ciris.mobile.shared.ui.screens.standingBand
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +58,8 @@ private class FakeSafety(
 ) : SafetyApi {
     val statusAskedFor = mutableListOf<String>()
     val bandsRecorded = mutableListOf<AgeBand>()
+    /** Every report, flag and watchlist change that left the app. */
+    val sent = mutableListOf<String>()
 
     var owned: suspend () -> Unit = {}
     override suspend fun ownedNodes(): OwnedNodesDto {
@@ -80,7 +84,7 @@ private class FakeSafety(
         enabled: Boolean,
         mode: WatchlistMode,
         routeToModerator: String?,
-    ): WatchlistResponse = write()
+    ): WatchlistResponse { sent += "watchlist $enabled"; return write() }
     override suspend fun fileModeration(
         signerKeyId: String,
         communityKeyId: String,
@@ -88,14 +92,14 @@ private class FakeSafety(
         allegationType: String,
         targetKeyIds: List<String>,
         note: String?,
-    ): ModerationResponse = file()
+    ): ModerationResponse { sent += "report"; return file() }
     override suspend fun flagSubject(
         signerKeyId: String,
         communityKeyId: String,
         subjectKeyId: String,
         contentClass: String,
         action: String,
-    ): String = flag()
+    ): String { sent += "flag"; return flag() }
     var namedAsked = 0
     override suspend fun namedModerator(communityKeyId: String): NamedModeratorResponse { namedAsked += 1; return named(communityKeyId) }
     override suspend fun setAgeSelf(band: AgeBand): String {
@@ -217,7 +221,7 @@ class SafetyCardTest {
 
     @Test
     fun aFourOhOneIsTheSigningGapNotAWrongPassword() {
-        val fake = FakeSafety(write = { throw NodeRefusal(null, "missing x-ciris-key-id", 401) })
+        val fake = FakeSafety(write = { throw NodeRefusal(null, "missing x-ciris-signing-key-id", 401) })
         val vm = vm(fake)
         vm.probeIdentityAndStatus()
         vm.setWatchlistGroupKeyId(GROUP)
@@ -269,8 +273,8 @@ class SafetyCardTest {
     }
 
     // CIRISClient#379: on a 0.6 node the posture is the node's reading of the owner's own statement,
-    // and a stated "18 or older" reads back `unknown`. The owner who just answered is not told they are
-    // treated as a minor, and is not told they are an adult either.
+    // and before 0.6.10 a stated "18 or older" reads back `unknown`. The owner who just answered is not told
+    // they are treated as a minor, and is not told they are an adult either: only that nothing is on record.
     @Test
     fun anOwnerWhoStatedAdultOnAnEdition2NodeIsNotToldTheyAreTreatedAsAMinor() {
         val fake = FakeSafety(status = { key -> selfAgeStatus(key, "unknown") })
@@ -281,7 +285,7 @@ class SafetyCardTest {
         assertEquals(AgeRestate.Recorded(AgeBand.ADULT), s.ageRestate)
         assertNull(s.ageAssurance, "the node's unknown is never drawn as adult")
         assertTrue(s.postureOwnStatementOnly)
-        assertEquals("mobile.child_safety_posture_none_recorded", postureLineKey(s.ageAssurance?.band, s.postureOwnStatementOnly))
+        assertEquals("mobile.child_safety_posture_nothing_recorded", postureLineKey(s.ageAssurance?.band, s.postureOwnStatementOnly))
     }
 
     @Test
@@ -462,6 +466,190 @@ class SafetyCardTest {
     fun protectiveDefaultsAreNamedOnlyForAMinor() {
         assertEquals("mobile.child_safety_restate_recorded_adult", AgeRestate.Recorded(AgeBand.ADULT).messageKey())
         assertEquals("mobile.child_safety_restate_recorded_minor", AgeRestate.Recorded(AgeBand.MINOR).messageKey())
+    }
+
+    /** Since server 0.6.10 the lowest band ever stated is the one read: "18 or older" over a minor band is taken and changes nothing. */
+    @Test
+    fun eighteenOrOlderOverAMinorBandIsNotToldAsSet() {
+        val vm = vm(FakeSafety(status = { key -> selfAgeStatus(key, "under_13") }))
+        vm.probeIdentityAndStatus()
+        vm.restateAgeBand(AgeBand.ADULT)
+        val s = vm.state.value
+        assertEquals(AgeRestate.Recorded(AgeBand.ADULT), s.ageRestate)
+        assertEquals("mobile.child_safety_restate_stays_minor", (s.ageRestate as AgeRestate.Recorded).messageKey(s.standingBand()))
+        // A 0.5 node answers with its aggregate and keeps no such rule, so nothing of the kind is said for it.
+        val older = s.copy(postureOwnStatementOnly = false)
+        assertNull(older.standingBand())
+        assertTrue(s.minorStands() && !older.minorStands())
+        assertEquals("mobile.child_safety_restate_recorded_adult", AgeRestate.Recorded(AgeBand.ADULT).messageKey(AgeBand.ADULT))
+        assertEquals("mobile.child_safety_restate_recorded_minor", AgeRestate.Recorded(AgeBand.MINOR).messageKey(AgeBand.MINOR))
+    }
+
+    // ── A press names what is missing, and opens and sends nothing ──
+
+    @Test
+    fun enableAndDisableOpenTheirConfirmOnlyOverAChangeThatCanBeSent() {
+        val fake = FakeSafety()
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        var opened = 0
+        fun press() = vm.beforeWatchlistChange { opened += 1 }
+        press()
+        assertEquals("mobile.child_safety_group_required", vm.state.value.error)
+        vm.setWatchlistId("iwf-2026q3")
+        press()
+        assertEquals("mobile.child_safety_group_required", vm.state.value.error, "the group is still missing")
+        vm.setWatchlistGroupKeyId(GROUP)
+        assertNull(vm.state.value.error, "the line goes once its field is filled")
+        vm.setWatchlistId(" ")
+        press()
+        assertEquals("mobile.child_safety_watchlist_id_required", vm.state.value.error)
+        assertEquals(0, opened, "a confirm over a form that names nothing")
+        vm.setWatchlistId("iwf-2026q3")
+        assertNull(vm.state.value.error)
+        press()
+        assertEquals(1, opened)
+        assertEquals(emptyList(), fake.sent, "only the confirm sends")
+
+        // Read again with a blank group: the same line, and nothing asked.
+        vm.setWatchlistGroupKeyId("")
+        vm.loadWatchlist()
+        assertEquals("mobile.child_safety_group_required", vm.state.value.error)
+        assertEquals(WatchlistRead.NotAsked, vm.state.value.watchlistRead)
+    }
+
+    @Test
+    fun aReportAndAFlagNameTheFieldThatIsMissing() {
+        val fake = FakeSafety()
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        val community = "mobile.moderation_community_required"
+        for (press in listOf(vm::fileModeration, vm::flagSubject, vm::loadNamedModerator)) {
+            press()
+            assertEquals(community, vm.state.value.error)
+        }
+        vm.setCommunityKeyId(GROUP)
+        assertNull(vm.state.value.error)
+        vm.fileModeration()
+        assertEquals("mobile.moderation_allegation_required", vm.state.value.error)
+        vm.setAllegationType("spam")
+        assertNull(vm.state.value.error)
+        vm.flagSubject()
+        assertEquals("mobile.moderation_subject_required", vm.state.value.error)
+        vm.setFlagSubject("someone-key")
+        assertNull(vm.state.value.error)
+        assertEquals(emptyList(), fake.sent)
+
+        vm.fileModeration()
+        assertEquals("mobile.moderation_report_filed", vm.state.value.message)
+        assertEquals("att-m", vm.state.value.lastModerationAttestationId)
+        assertEquals(listOf("report"), fake.sent)
+    }
+
+    // ── The device's own key, which signs all of these ──
+
+    @Test
+    fun aKeyThatCouldNotBeReadIsAReadThatFailedAndNothingIsSent() {
+        val unread = "mobile.safety_own_key_unread"
+        val fake = FakeSafety(selfKeyFails = true)
+        val vm = filled(fake)
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.setWatchlistId("iwf-2026q3")
+        assertEquals(OWNER, vm.state.value.subjectKeyId, "whose posture it is was answered: only the device's own key is missing")
+        var opened = 0
+        val presses = listOf<() -> Unit>(
+            vm::fileModeration, vm::flagSubject, { vm.beforeWatchlistChange { opened += 1 } }, { vm.setWatchlistEnabled(true) },
+        )
+        for ((i, press) in presses.withIndex()) {
+            vm.probeIdentityAndStatus()
+            assertNull(vm.state.value.error)
+            press()
+            assertEquals(unread, vm.state.value.error, "press $i")
+            assertEquals(listOf(false, false, false), vm.state.value.let { listOf(it.filing, it.flagging, it.watchlistMutating) }, "press $i")
+        }
+        assertEquals(0, opened)
+        assertEquals(emptyList(), fake.sent)
+
+        // Readable again: the next press reads it and goes on. Nothing has to be opened anew.
+        fake.selfKeyFails = false
+        vm.beforeWatchlistChange { opened += 1 }
+        assertEquals(1, opened)
+        vm.fileModeration()
+        vm.flagSubject()
+        assertEquals(listOf("report", "flag"), fake.sent)
+        assertNull(vm.state.value.error)
+    }
+
+    /** A report is about one person: what was typed about another author, or in another room, isn't carried over. */
+    @Test
+    fun aFormOpenedFromAnItemHoldsNothingTypedAboutSomebodyElse() {
+        val vm = vm(FakeSafety())
+        fun typed() = vm.state.value.run { listOf(communityKeyId, targetKeyIdsRaw, flagSubjectKeyId, allegationType, reportNote) }
+        vm.prefillFromItem("room-1", "author-a")
+        vm.setAllegationType("harassment")
+        vm.setReportNote("what they wrote")
+        vm.prefillFromItem("room-1", "author-a")
+        assertEquals(listOf("room-1", "author-a", "author-a", "harassment", "what they wrote"), typed(), "the same author in the same room")
+        vm.prefillFromItem("room-1", "author-b")
+        assertEquals(listOf("room-1", "author-b", "author-b", "", ""), typed())
+        vm.setAllegationType("spam")
+        vm.prefillFromItem("room-2", "author-b")
+        assertEquals(listOf("room-2", "author-b", "author-b", "", ""), typed())
+    }
+
+    /** Moderation and Child safety share this view model: what one drew is no answer on the other, or on the next visit. */
+    @Test
+    fun theLinesOfOneVisitDoNotOutliveIt() {
+        val fake = FakeSafety(write = { throw NodeRefusal(null, "no duty", 403) })
+        val vm = filled(fake)
+        vm.fileModeration()
+        vm.flagSubject()
+        vm.restateAgeBand(AgeBand.MINOR)
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.setWatchlistId("iwf-2026q3")
+        vm.setWatchlistEnabled(true)
+        vm.fileModeration()
+        vm.state.value.let {
+            assertEquals("mobile.moderation_report_filed", it.message)
+            assertTrue(it.watchlistWriteRefusal != null && it.ageRestate is AgeRestate.Recorded && it.lastModerationAttestationId != null)
+        }
+        vm.probeIdentityAndStatus()
+        vm.state.value.let {
+            assertEquals(listOf(null, null, null, null, null), listOf(it.message, it.error, it.watchlistWriteRefusal, it.lastFlagId, it.lastModerationAttestationId))
+            assertEquals(AgeRestate.Idle, it.ageRestate)
+            assertFalse(it.noAnswer)
+        }
+    }
+
+    @Test
+    fun aReportOnItsWayIsNotSentTwice() {
+        val gate = CompletableDeferred<Unit>()
+        val fake = FakeSafety(owner = OWNER)
+        val slow = object : SafetyApi by fake {
+            override suspend fun selfKeyId(): String { gate.await(); return NODE_KEY }
+        }
+        val vm = SafetyViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), api = slow).also { made += it }
+        vm.setCommunityKeyId(GROUP)
+        vm.setAllegationType("spam")
+        vm.setFlagSubject("someone-key")
+        repeat(2) { vm.fileModeration(); vm.flagSubject() }
+        gate.complete(Unit)
+        assertEquals(listOf("report", "flag"), fake.sent)
+    }
+
+    @Test
+    fun aWatchlistChangeOnItsWayIsNotSentTwice() {
+        val gate = CompletableDeferred<Unit>()
+        val fake = FakeSafety(write = { gate.await(); WatchlistResponse("att-1", true, "watchlist:x") })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        vm.setWatchlistGroupKeyId(GROUP)
+        vm.setWatchlistId("iwf-2026q3")
+        vm.setWatchlistEnabled(true)
+        vm.setWatchlistEnabled(false)
+        gate.complete(Unit)
+        assertEquals(listOf("watchlist true"), fake.sent)
+        assertFalse(vm.state.value.watchlistMutating)
     }
 
     // ── A write that got no answer is "not known", and the community is read again ──

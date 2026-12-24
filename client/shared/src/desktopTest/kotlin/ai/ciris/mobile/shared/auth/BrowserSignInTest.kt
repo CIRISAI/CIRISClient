@@ -52,11 +52,12 @@ class BrowserSignInTest {
     fun the_nodes_refusal_stops_the_loop_and_names_the_reason() = runTest {
         var polls = 0
         val result = collectBrowserSignIn(
-            poll = { _, _ -> polls++; OAuthHandoffPoll.Failed("auth.oauth.no_local_identity", "failed") },
+            poll = { _, _ -> polls++; OAuthHandoffPoll.Failed("auth.oauth.no_local_identity", "failed", own = "no identity") },
             nonce = "n",
         )
         assertIs<BrowserSignInResult.Refused>(result)
         assertEquals("auth.oauth.no_local_identity", result.reasonId)
+        assertEquals("no identity", result.own, "and what the node said itself")
         assertEquals(1, polls, "a terminal answer is not polled through")
     }
 

@@ -3,18 +3,30 @@ package ai.ciris.mobile.shared.ui.screens.federation
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
-import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
 import ai.ciris.mobile.shared.models.federation.NodeCodeShareResponse
-import ai.ciris.mobile.shared.models.federation.peerCountReading
+import ai.ciris.mobile.shared.models.federation.ownKey
+import ai.ciris.mobile.shared.models.federation.peersCanonicalReading
+import ai.ciris.mobile.shared.models.federation.peersTotalReading
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.ui.components.FederationIdCard
+import ai.ciris.mobile.shared.ui.components.FederationIdBlock
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.QrCode
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
+import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.viewmodels.NetworkIdentityViewModel
+import ai.ciris.mobile.shared.viewmodels.PageRead
+import ai.ciris.mobile.shared.viewmodels.answer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -24,8 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,11 +64,11 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
  *    with copy-to-clipboard and a QR placeholder.
  *  - Stats row: Edge crate version, total peers, canonical peer count.
  *  - Capabilities chip row.
- *  - "My Node Code" sub-card with copy + QR placeholder + share hint.
+ *  - "This device's code" sub-card with copy, its QR and what it is for.
+ *  - The AI assistant's Federation ID.
  *
- * Source-of-truth APIs: `getFederationIdentity()` and `getNodeCode(LOCAL_NODE_URL)`.
- * Both endpoints land on Edge 1.0 — the screen renders gracefully while
- * waiting for either round-trip.
+ * Each block follows its own read (CSD-032 §2.1): what one of them came to is said in its place, and an earlier answer
+ * is never drawn while the next one is out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,36 +82,11 @@ fun NetworkIdentityScreen(
     val identity by viewModel.identity.collectAsState()
     val nodeCode by viewModel.nodeCode.collectAsState()
     val federationId by viewModel.federationId.collectAsState()
-    val ownerKeyId by viewModel.ownerKeyId.collectAsState()
-    val loading by viewModel.loading.collectAsState()
-    val error by viewModel.error.collectAsState()
-    val readFailure by viewModel.readFailure.collectAsState()
-    val federationIdNotServed by viewModel.federationIdNotServed.collectAsState()
+    val owner by viewModel.owner.collectAsState()
+    // Refresh asks all four again, so it is off while any of them is out.
+    val reading = listOf(identity, nodeCode, federationId, owner).any { it is PageRead.Loading }
 
     LaunchedEffect(Unit) { viewModel.load() }
-
-    // One flag covers the four reads, so each block says `loading` until the last of them has ended (CSD-032 §2.2).
-    val asked = identity != null || readFailure != null
-    val identityState = when {
-        loading -> "loading"
-        readFailure != null -> "error"
-        identity == null -> "idle"
-        else -> "populated"
-    }
-    val codeState = when {
-        loading -> "loading"
-        // The banner's text with no failed identity read is the code read's.
-        (error != null && readFailure == null) || (asked && nodeCode == null) -> "error"
-        nodeCode == null -> "idle"
-        else -> "populated"
-    }
-    val federationIdState = when {
-        loading -> "loading"
-        federationIdNotServed -> "not_on_this_node"
-        federationId?.aggregate != null -> "populated"
-        asked -> "unknown"
-        else -> "idle"
-    }
 
     Scaffold(
         topBar = {
@@ -129,23 +114,14 @@ fun NetworkIdentityScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_identity_refresh") { viewModel.refresh() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh"),
-                        )
-                    }
+                    RefreshAction("btn_federation_identity_refresh", reading = reading, onRefresh = { viewModel.refresh() })
                 },
             )
         },
     ) { paddingValues ->
         Box(
             modifier = Modifier.padding(paddingValues).fillMaxSize()
-                .testable("state_network_identity_identity", identityState),
+                .testable("state_network_identity_identity", identityBlockState(identity)),
         ) {
             // Bounded content (4 cards) — switched from LazyColumn to
             // Column.verticalScroll for the same reason as T-T4 on the hub:
@@ -161,50 +137,59 @@ fun NetworkIdentityScreen(
                     .testable("screen_federation_identity"),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                val identityUnread = identity == null && readFailure != null
-                if (error != null && !identityUnread) {
-                    ErrorBanner(message = error!!, onDismiss = { viewModel.clearError() })
-                }
-                if (identityUnread && !loading) {
-                    // The node did not answer for its identity: say which
-                    // failure, instead of a header, a stats row of dashes and
-                    // an empty capabilities card (CSD-032).
-                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                        failure = readFailure!!,
+                when (val read = identity) {
+                    PageRead.Idle -> Unit
+                    PageRead.Loading -> StateBlock(
+                        ListState.Loading,
+                        tag = "state_network_identity_identity__loading",
+                        inline = true,
+                    )
+                    // The device did not answer for its identity: that stands in place of the header, the counts and
+                    // the capabilities, never beside a header of dashes (CSD-032).
+                    is PageRead.Failed -> ReadFailureBlock(
+                        failure = read.failure,
                         tagPrefix = "federation_identity",
                         refusedTag = null,
                     )
-                } else {
-                    IdentityHeaderCard(identity = identity, ownerKeyId = ownerKeyId)
-                    StatsRow(identity = identity)
-                    CapabilitiesCard(identity = identity)
-                }
-                NodeCodeCard(nodeCode = nodeCode, state = codeState)
-                Column(Modifier.fillMaxWidth().testable("state_network_identity_federation_id", federationIdState)) {
-                    if (federationIdNotServed) {
-                        // The aggregate is the AGENT's route; a bare node serves
-                        // none, so the card would sit in "initializing" forever.
-                        ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                            failure = ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode(),
-                            tagPrefix = "federation_id_card",
-                            refusedTag = "state_network_identity_federation_id__refused",
+                    // It answered that it can't read its own key: said, and not a read that failed.
+                    is PageRead.Ok -> if (read.answer.ownKey == null) {
+                        StateBlock(
+                            ListState.Empty(localizedString("network.identity_card.key_unread"), glyph = GlyphName.INFO),
+                            tag = "state_network_identity_identity__unknown",
                             inline = true,
                         )
-                    } else {
-                        FederationIdCard(federationId = federationId)
                     }
                 }
-            }
-            if (loading && identity == null) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 16.dp)
-                        .testable("state_network_identity_identity__loading"),
+                if (identity !is PageRead.Failed) {
+                    IdentityHeaderCard(identity = identity.answer, ownerKeyId = owner.answer)
+                    StatsRow(identity = identity.answer)
+                    CapabilitiesCard(identity = identity.answer)
+                }
+                NodeCodeCard(nodeCode)
+                FederationIdBlock(
+                    federationId,
+                    tag = "state_network_identity_federation_id",
+                    refusedTag = "state_network_identity_federation_id__refused",
                 )
             }
         }
     }
+}
+
+/** The state the identity block is in, as CSD-032 names it. Pure. */
+internal fun identityBlockState(read: PageRead<FederationIdentity>): String = when (read) {
+    PageRead.Idle -> "idle"
+    PageRead.Loading -> "loading"
+    is PageRead.Failed -> "error"
+    is PageRead.Ok -> if (read.answer.ownKey == null) "unknown" else "populated"
+}
+
+/** The state the block of this device's code is in, as CSD-032 names it. Pure. */
+internal fun codeBlockState(read: PageRead<NodeCodeShareResponse>): String = when (read) {
+    PageRead.Idle -> "idle"
+    PageRead.Loading -> "loading"
+    is PageRead.Failed -> "error"
+    is PageRead.Ok -> "populated"
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -215,7 +200,6 @@ fun NetworkIdentityScreen(
 private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String?) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    var copied by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
@@ -247,77 +231,68 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
             Spacer(Modifier.height(8.dp))
 
             // Primary key id = owner fed-ID when claimed, else the node key.
-            val keyId = if (ownerAvailable) ownerKeyId else identity?.signerKeyId
+            val keyId = if (ownerAvailable) ownerKeyId else identity?.ownKey
             val hasKey = !keyId.isNullOrBlank()
+            var copied by remember(keyId) { mutableStateOf(false) }
             // Collapsed by default — the full Ed25519 fedcode is long enough to
             // eclipse the rest of the card on narrow viewports, so we show a
             // truncated form (first 8 … last 6) and gate the full key behind a
-            // "?" expander.
-            var keyExpanded by remember { mutableStateOf(false) }
+            // "?" expander. It is open only as long as there is a key to show.
+            var keyExpanded by remember(hasKey) { mutableStateOf(false) }
             val truncatedKey = if (!hasKey) {
-                "—"
+                NOT_READ
             } else {
                 val k = keyId!!
                 if (k.length > 16) "<${k.take(8)}…${k.takeLast(6)}>" else "<$k>"
             }
+            val shortKey = if (keyExpanded && hasKey) "<$keyId>" else truncatedKey
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = if (keyExpanded && hasKey) "<$keyId>" else truncatedKey,
+                    text = shortKey,
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 13.sp,
-                    modifier = Modifier.weight(1f).testable("text_signer_key_id_short"),
+                    modifier = Modifier.weight(1f).testable("text_signer_key_id_short", shortKey),
                 )
-                // "?" affordance toggles the full-key expander. Tapping it
-                // expands/collapses the full monospace fedcode below.
-                IconButton(
-                    onClick = { if (hasKey) keyExpanded = !keyExpanded },
-                    enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_node_key_expand") {
-                        if (hasKey) keyExpanded = !keyExpanded
-                    },
-                ) {
-                    Text(
-                        text = "?",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = CIRISColors.AccentCyan,
-                    )
-                }
-                // Always render the copy IconButton — `enabled` gates the
-                // actual copy/state change. Wrapping in `if (!keyId.isNullOrBlank())`
-                // hid `btn_copy_signer_key` from the QA walk-test during the
-                // brief pre-seed window (same composition-timing race as the
-                // hub IdentityCard fix in T-T2 / 868ad9226).
-                IconButton(
-                    onClick = {
-                        if (hasKey) {
-                            clipboard.setText(AnnotatedString(keyId!!))
-                            copied = true
-                            scope.launch {
-                                delay(1500)
-                                copied = false
-                            }
+                // The "?" and Copy stand beside a key only: without one there is nothing to open or to copy (CSD-032).
+                if (hasKey) {
+                    // "?" affordance toggles the full-key expander. Tapping it
+                    // expands/collapses the full monospace fedcode below.
+                    IconButton(
+                        onClick = { keyExpanded = !keyExpanded },
+                        modifier = Modifier.testableWithHandler("btn_node_key_expand") { keyExpanded = !keyExpanded },
+                    ) {
+                        Text(
+                            text = "?",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = CIRISColors.AccentCyan,
+                        )
+                    }
+                    val copy = {
+                        clipboard.setText(AnnotatedString(keyId!!))
+                        copied = true
+                        scope.launch {
+                            delay(1500)
+                            copied = false
                         }
-                    },
-                    enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_copy_signer_key") {
-                        if (hasKey) {
-                            clipboard.setText(AnnotatedString(keyId!!))
-                            copied = true
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = CIRISMaterialIcons.Filled.ContentCopy,
-                        contentDescription = localizedString("network.identity_card.copy_address"),
-                        tint = CIRISColors.AccentCyan,
-                        modifier = Modifier.size(20.dp),
-                    )
+                        Unit
+                    }
+                    IconButton(
+                        onClick = copy,
+                        modifier = Modifier.testableWithHandler("btn_copy_signer_key") { copy() },
+                    ) {
+                        Icon(
+                            imageVector = CIRISMaterialIcons.Filled.ContentCopy,
+                            contentDescription = localizedString("network.identity_card.copy_address"),
+                            tint = CIRISColors.AccentCyan,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
             // Full, selectable monospace key — only when the "?" expander is
@@ -331,7 +306,7 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp,
-                        modifier = Modifier.testable("text_signer_key_id"),
+                        modifier = Modifier.testable("text_signer_key_id", keyId),
                     )
                 }
             }
@@ -347,8 +322,8 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
             // SECONDARY = THIS node's own federation signer key. Only shown when
             // the primary above is the owner fed-ID (claimed); pre-claim the
             // primary already IS the node key, so we don't duplicate it.
-            val nodeKeyId = identity?.signerKeyId
-            if (ownerAvailable && !nodeKeyId.isNullOrBlank()) {
+            val nodeKeyId = identity?.ownKey
+            if (ownerAvailable && nodeKeyId != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = localizedString("network.identity_card.node_key_label").ifEmpty { "This node" },
@@ -364,7 +339,7 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
-                        modifier = Modifier.testable("text_node_key_id"),
+                        modifier = Modifier.testable("text_node_key_id", nodeKeyId),
                     )
                 }
             }
@@ -413,22 +388,21 @@ private fun StatsRow(identity: FederationIdentity?) {
             tag = "text_crate_version",
             label = localizedString(
                 "network.identity_card.crate_version",
-                mapOf("version" to (identity?.crateVersion ?: "—")),
+                mapOf("version" to (identity?.crateVersion ?: NOT_READ)),
             ),
             modifier = Modifier.weight(1f),
         )
         StatChip(
             tag = "text_peer_count_total",
-            // `peerCountReading`: a zero the node says it did not measure is
-            // drawn as not read, not as 0 (CIRISServer#372, CSD-032).
-            label = localizedString("network.identity_card.peers_total") + ": " +
-                (identity?.let { it.peerCountReading(it.peerCountTotal) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
+            // A zero the node says it did not measure is drawn as not read, not
+            // as 0 (CIRISServer#372, CSD-032). An unreadable store leaves the
+            // total a reading, and only the canonical count unread.
+            label = localizedString("network.identity_card.peers_total") + ": " + (identity?.peersTotalReading() ?: NOT_READ),
             modifier = Modifier.weight(1f),
         )
         StatChip(
             tag = "text_peer_count_canonical",
-            label = localizedString("network.identity_card.peers_canonical") + ": " +
-                (identity?.let { it.peerCountReading(it.peerCountCanonical) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
+            label = localizedString("network.identity_card.peers_canonical") + ": " + (identity?.peersCanonicalReading() ?: NOT_READ),
             modifier = Modifier.weight(1f),
         )
     }
@@ -437,7 +411,7 @@ private fun StatsRow(identity: FederationIdentity?) {
 @Composable
 private fun StatChip(tag: String, label: String, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.testable(tag),
+        modifier = modifier.testable(tag, label),
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         tonalElevation = 2.dp,
@@ -482,7 +456,7 @@ private fun CapabilitiesCard(identity: FederationIdentity?) {
             val capabilities = identity?.capabilities.orEmpty()
             if (capabilities.isEmpty()) {
                 Text(
-                    text = "—",
+                    text = NOT_READ,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -493,36 +467,28 @@ private fun CapabilitiesCard(identity: FederationIdentity?) {
     }
 }
 
-/**
- * Simple wrapping chip row — Compose Multiplatform doesn't expose the
- * experimental FlowRow on every platform, so we hand-wrap into rows.
- */
+/** As many to a line as fit, so that in large text no chip is squeezed to one letter a line. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlowRowChips(items: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Render chips inline; rely on Row's overflow with wrapped Surface chips.
-        // We split into chunks of 3 to keep things tidy on narrow widths.
-        items.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { cap ->
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = cap,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
-                            labelColor = CIRISColors.AccentCyan,
-                        ),
-                        modifier = Modifier.testable("chip_capability_$cap"),
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { cap ->
+            AssistChip(
+                onClick = {},
+                label = {
+                    Text(
+                        text = cap,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
                     )
-                }
-            }
+                },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
+                    labelColor = CIRISColors.AccentCyan,
+                ),
+                modifier = Modifier.testableResting("chip_capability_$cap"),
+            )
         }
     }
 }
@@ -531,11 +497,11 @@ private fun FlowRowChips(items: List<String>) {
 // Node Code card
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** The card follows the code's own read: what that came to is said here, under this title, and nowhere else (CSD-032). */
 @Composable
-private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
+private fun NodeCodeCard(read: PageRead<NodeCodeShareResponse>) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    var copied by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
@@ -545,7 +511,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
             containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Column(modifier = Modifier.testable("state_network_identity_code_read", state).padding(16.dp)) {
+        Column(modifier = Modifier.testable("state_network_identity_code_read", codeBlockState(read)).padding(16.dp)) {
             Text(
                 text = localizedString("network.identity_card.device_code_title"),
                 style = MaterialTheme.typography.titleSmall,
@@ -554,73 +520,90 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
             )
             Spacer(Modifier.height(8.dp))
 
-            // This device's code, for adding a device and for claiming. Never a person's
-            // contact code: that is People's "Share my code" (CSD-092).
-            val code = nodeCode?.shareCode
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                QrPlaceholder(modifier = Modifier.testable("img_node_code_qr_placeholder"))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    SelectionContainer {
-                        Text(
-                            text = code ?: "—",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 12.sp,
-                            modifier = Modifier.testable("text_my_node_code"),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = localizedString("network.identity_card.device_code_hint"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 16.sp,
+            when (read) {
+                PageRead.Idle, is PageRead.Ok -> Unit
+                PageRead.Loading -> StateBlock(
+                    ListState.Loading,
+                    tag = "state_network_identity_code_read__loading",
+                    inline = true,
+                )
+                is PageRead.Failed -> {
+                    ReadFailureBlock(
+                        failure = read.failure,
+                        tagPrefix = "network_identity_code",
+                        refusedTag = null,
+                        inline = true,
                     )
+                    Spacer(Modifier.height(8.dp))
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(
-                    onClick = {
-                        if (code != null) {
-                            clipboard.setText(AnnotatedString(code))
-                            copied = true
-                            scope.launch {
-                                delay(1500)
-                                copied = false
-                            }
-                        }
-                    },
-                    enabled = code != null,
-                    modifier = Modifier.testableClickable("btn_copy_my_node_code") {
-                        if (code != null) {
-                            clipboard.setText(AnnotatedString(code))
-                            copied = true
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = CIRISMaterialIcons.Filled.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+            // This device's code, for adding a device and for claiming. Never a person's
+            // contact code: that is People's "Share my code" (CSD-092).
+            val sent = read.answer
+            val code = sent?.shareCode?.takeIf { it.isNotBlank() }
+            sent?.shareQrPayload?.let { payload ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    QrCode(
+                        value = payload,
+                        contentDescription = localizedString("network.identity_card.device_code_title"),
+                        tag = "qr_network_identity_code_qr",
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(localizedString("network.identity_card.copy_node_code"))
                 }
-                if (copied) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = localizedString("network.identity_card.copied"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CIRISColors.SuccessGreen,
-                    )
+                Spacer(Modifier.height(8.dp))
+            }
+            SelectionContainer {
+                Text(
+                    text = code ?: NOT_READ,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 12.sp,
+                    modifier = Modifier.testable("text_my_node_code", code ?: NOT_READ),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = localizedString("network.identity_card.device_code_hint"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 16.sp,
+            )
+
+            // Copy stands beside a code only.
+            if (code != null) {
+                var copied by remember(code) { mutableStateOf(false) }
+                val copy = {
+                    clipboard.setText(AnnotatedString(code))
+                    copied = true
+                    scope.launch {
+                        delay(1500)
+                        copied = false
+                    }
+                    Unit
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(
+                        onClick = copy,
+                        modifier = Modifier.testableWithHandler("btn_copy_my_node_code") { copy() },
+                    ) {
+                        Icon(
+                            imageVector = CIRISMaterialIcons.Filled.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(localizedString("network.identity_card.copy_node_code"))
+                    }
+                    if (copied) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = localizedString("network.identity_card.copied"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CIRISColors.SuccessGreen,
+                        )
+                    }
                 }
             }
         }
@@ -651,55 +634,5 @@ private fun QrPlaceholder(modifier: Modifier = Modifier) {
             tint = CIRISColors.AccentCyan,
             modifier = Modifier.size(36.dp),
         )
-    }
-}
-
-@Composable
-internal fun ErrorBanner(
-    message: String,
-    onDismiss: () -> Unit,
-    /** The two tags, for a screen whose card names the banner itself. */
-    tag: String = "banner_federation_error",
-    dismissTag: String = "btn_dismiss_error",
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testable(tag, message),
-        colors = CardDefaults.cardColors(
-            containerColor = CIRISColors.ErrorRed.copy(alpha = 0.15f),
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Info,
-                contentDescription = null,
-                tint = CIRISColors.ErrorRed,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = CIRISColors.ErrorRed,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.testableClickable(dismissTag) { onDismiss() },
-            ) {
-                Icon(
-                    imageVector = CIRISIcons.close,
-                    contentDescription = null,
-                    tint = CIRISColors.ErrorRed,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
     }
 }

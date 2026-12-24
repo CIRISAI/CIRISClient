@@ -219,21 +219,19 @@ registry family.
 
 ```yaml csd:states
 populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scrolled to the newest row — that is what a reader entering a conversation wants under their thumb"}
-empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY when no refusal is up, so an unstarted conversation and a refused read are two observations"}
-loading:   {tag: chat_loading, renders: "a bare progress affordance; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
+empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY from an answered read, so an unstarted conversation and a refused read are two observations"}
+loading:   {tag: chat_loading, renders: "a bare progress affordance, on every read the person asks for (opening the chat, Refresh, Try again), and without the last answer's rows; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
 error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
-waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer, no retry button — every waiting phase clears when the OTHER side's row arrives — and the screen asks the node again 15 s after its last answer (`recheck`, POST /v1/chat, idempotent); the top bar's refresh asks now"}
+waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer: every waiting phase clears when the OTHER side's row arrives, and the screen looks again 15 s after the last answer (`recheck`, §2.3.1); the top bar's refresh looks now. What §2.3.1 offers in it is offered there and nowhere else. An invitation that did not reach them is not waited for: that is `refused`, and nothing of this is drawn (§2.4)"}
 ```
 
-**`error` swallows a state that is not an error.** Sending into a room whose
+**A room that isn't ready is not an error.** On 0.5, sending into a room whose
 handshake has not completed returns `503` with `reason_id = chat.state.awaiting_peer`
-(CIRISServer `src/contacts_chat.rs:2986-2996`) — and the server's own
+(CIRISServer `src/contacts_chat.rs:2986-2996`), and the server's own
 `converges_on_its_own()` says that state resolves with nobody doing anything.
-The client paints it in the same errorContainer as `chat.not_a_contact`, which
-needs the person to act. Worse, the same sentence is *also* sitting in the
-transcript as a neutral system note, because `RoomHandshake::note` has three
-consumers by design. A person who tries to send early sees one fact twice: once
-as a failure, once as a note.
+The message is not put under a banner: it is held at the end of the conversation, "Sending…"
+while the client tries again by itself and then "Not sent" with the reason (§2.3, `send`). One
+message at a time goes out in a chat, and no other chat waits for it.
 
 **History and revisions.** A message's ⋮ offers History: its lifecycle — the
 original, then each replacement, withdrawal or recantation, with who signed it
@@ -310,15 +308,23 @@ are what the gate reads, and §5 has its lines):
    reveal, an upload or a removal. Nothing is drawn for the read: no spinner, and the transcript stays. The
    answer is shown only if the same room is still open and it differs from what is
    shown. A quiet read that fails or is refused draws nothing and keeps the transcript;
-   it is logged. It stands back while the room's own read, a send, an edit or a
+   it is logged. One that is answered after a read that failed shows the conversation again
+   and takes that failure's line away. It stands back while the room's own read, a send, an edit or a
    withdraw is out, and one runs at a time; a slow answer lengthens the wait to as long
    as it took, up to 30 s, and an answer from before a message was sent is dropped for
-   the read after it (CIRISClient#647). Refresh remains, and is still where a
-   failed read is reported. A pair room that is still joining keeps its own
+   the read after it (CIRISClient#647). **A read the person asks for** (opening the chat,
+   Refresh, Try again) is not quiet: the room is loading until the answer is here, without
+   the last answer's rows, and a failure is said. The reader's place in the conversation is
+   kept over it. **The read after the person's own act** (a message sent, changed or withdrawn) keeps
+   the rows while it is out, and one that fails is said, with no rows. A pair room that is still joining keeps its own
    recheck, 15 s after the last one answered. The same screen serves a community room (CSD-110).
-4. **Send and Refresh now draw their reasons** (`txt_chat_send_reason`,
-   `txt_chat_refresh_reason`, from `mobile.chat_send_reason_empty` and
-   `mobile.chat_refresh_reason_loading`). The edit's Send reason
+4. **Send and Refresh draw their reasons** (`txt_chat_send_reason`,
+   `txt_chat_refresh_reason`). Send is on only in an open room whose read was answered, with
+   something to send. Its reason says which of these it is: the room is being read
+   (`mobile.chat_refresh_reason_loading`); its read was refused, by that refusal's own sentence, or the
+   room isn't open (`mobile.chat_send_reason_room_not_open`); there is nothing to send
+   (`mobile.chat_send_reason_empty`); the message is too long. A held message's Try again is off in the first
+   two cases, and says the same. The edit's Send reason
    (`txt_chat_save_replace_reason`) sits with Replace under the fence.
 5. **The contact is removed and the chat stays.** On a node that names
    `contacts:remove-ends-contact` (0.7.7), a chat of two whose contact ended is a room
@@ -346,8 +352,9 @@ its own waiting. A late answer updates what is known of that person and is never
 another room: the entry that asked is checked before anything is published
 (`UserChatViewModel.entryEpoch`). `request_retry` is Try again: under a
 request that did not go it sends it again, and under a room's read that failed or was
-refused it reads the room again. It is not offered once the node said the person is out of
-the room. **Where the node keeps the request** (`contacts:connect-request`, since server 0.7.7;
+refused it reads the room again. Pressed while the page's own look is out, it waits for that
+look, and is sent unless the look found the chat. It is not offered once the node said the
+person is out of the room. **Where the node keeps the request** (`contacts:connect-request`, since server 0.7.7;
 CSD-005 §2.1) the open says `connect_request: true` and can answer 202 with `community_id: null`
 and the `request`: there is no room yet. The waiting block then says the request's own line, with
 Try again and "Cancel this request" where the node still can, no composer, and the 15 s look that
@@ -359,7 +366,7 @@ proven (CSD-109) is an ordinary room with no name of theirs, until the node prov
 then the same room is the chat with that contact. A room entered by its id has its own row read
 again every sixth poll (30 s), and only its title follows. 
 **The open chat can go by another id, and it is the same chat.** Two people can have had several
-rooms, and a node with `chat:one-per-person` (0.7.8: pending (CIRISServer)) gives them as one chat,
+rooms, and a node with `chat:one-per-person` (0.7.8) gives them as one chat,
 whose id can change. When an open, a read, a send or the room's own row answers another
 `community_id`, the app takes it without a word (`UserChatViewModel.adopt`): the messages, the
 draft, the attachment, the messages held as not sent and the place in the list stay, and what is
@@ -386,9 +393,10 @@ shows four facts:
 
 Every message after that, in the room that exists, takes one step (§2.3).
 
-**The sheet is CSD-110's** (`StartChatSheet`: who can read it, what changes, who signs), for New
-chat and for a contact pressed on People alike. It does not name the way back, which is leaving
-the room: gap `start-sheet-no-way-back`.
+**The sheet is CSD-110's** (`StartChatSheet`: who can read it, what changes, who signs, and under
+them the way back), for New chat and for a contact pressed on People alike. The way back it names
+is the one there is: "You can leave this chat at any time." An invitation that was sent can't be withdrawn
+(§3), so the sheet doesn't promise that.
 
 **Opening a chat never founds one.** This screen used to send `POST /v1/chat` whenever a chat was
 opened, read again or returned to, and that route founds a chat and invites the person where the
@@ -474,8 +482,7 @@ its join work and the card cites it then. The line's tag is
 in §2.3 names it `call_note`. The server owner says a `chat:call:v1` entry does appear in the transcript, with a null `body`, and the room read carries a `call` summary beside it (§2.4); not observed on a node.
 
 Declining a pair-room invitation is also a way out, one step; that press is on
-People (CSD-005), and its confirm is the code gap `pair-decline-confirmed`
-below. §5 has the model's count and every line the gate fails on.
+People (CSD-005). §5 has the model's count and every line the gate fails on.
 
 The surface id is the flow's, `chat`, so the derived tags are the ones the
 Kotlin already draws wherever they can be (`btn_chat_send`, `input_chat_body`,
@@ -491,7 +498,7 @@ items under a message's ⋮ (CSD-065) and the files panel's own acts (CSD-007) a
 not followed.
 
 ```yaml csd:inputs
-context: [window]
+context: []
 local:
   draft:         {type: text}
   attached:      {type: bool}
@@ -531,7 +538,8 @@ reads:
       any:            {type: bool}
       # The transcript names a row that is not a plain message, or a message that carries a line of its own: a
       # system note, a file's row, a call's opening row, a duty badge, an unopened body, a moderation note, an
-      # attachment, a withheld row. The model does not say which (as CSD-005's `flagged`). A transcript of plain
+      # attachment, a file inside the message, an answer to another message, a withheld row. The model does not say
+      # which (as CSD-005's `flagged`). A transcript of plain
       # messages has none, and draws none of them.
       extras:         {type: bool, facet: data}
       # a row's `viewer_ops` lists supersede, withdraw and recant (author-only, live-only; 0.6 sends it)
@@ -554,8 +562,9 @@ reads:
       - "room.phase = open or (not room.any and not room.ops and not room.attach)"
       - "room.any or not room.ops"
       - "room.any or not room.extras"
-      # 0.5.218 sends `invited` with a refused invitation never; a 0.6 opener's answer has no `state`, so it is open.
-      - "not room.invite_refused or (room.v62 and room.phase = open)"
+      # 0.5.218 sends `invited` with a refused invitation never. A 0.6 opener's answer has no `state`, so it is open; a
+      # later look finds the person alone in the chat, which is `invited`, and what the node said about the invitation stays.
+      - "not room.invite_refused or (room.v62 and room.phase in [open, invited])"
       # A 0.6 node's look never says that the other side starts it. Its transcript has no `accepts_attachments`.
       - "not room.v62 or (room.phase != awaiting and not room.attach)"
 writes:
@@ -604,8 +613,9 @@ instances:
       idle:      "room = idle"
       loading:   "room = pending"
       error:     "room = failed"
-      refused:   "room = ok and room.refused"
-      waiting:   "answered and room.phase != open"
+      # Also an invitation that did not reach them: the notice above says why, and nobody is waited for.
+      refused:   "room = ok and (room.refused or (room.invite_refused and room.phase != open))"
+      waiting:   "answered and room.phase != open and not room.invite_refused"
       empty:     "open_room and not room.any"
       populated: "open_room and room.any"
     was: {loading: chat_loading, error: chat_refusal, refused: chat_refusal, waiting: chat_pair_waiting, empty: chat_empty, populated: chat_transcript}
@@ -614,6 +624,10 @@ instances:
   - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: "populated and room.extras", was: "note_chat_file_added.${row.entry.attestationId}"}
   # A `chat:call:v1` row: no words, drawn as the line "{who} started a call" (mobile.call_notice).
   - {id: call_note, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "note_chat_call.${message.attestationId}"}
+  # 0.6: the file a message carries inside itself, by its name and size. Its bytes are not in the transcript.
+  - {id: inline_file, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_inline_file.${message.attestationId}"}
+  # 0.6: what a message answers, above its words: that message's words, or that it is an earlier one.
+  - {id: reply_to, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_reply_to.${message.attestationId}"}
   # 0.6: the opener's invitation did not leave. The node's reason, by id, above the room's block.
   - id: invite_not_sent
     primitive: StateBlock
@@ -646,7 +660,6 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: back, present: "window = wide", effect: [{leave: true}]}
   # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
@@ -662,12 +675,12 @@ acts:
   # Two minutes pass. Not a control.
   - {id: wait_passes, present: "joining and not waited", effect: [{set: {waited: true}}]}
   # Look again: asks whether the chat is there now, and sends nothing.
-  - {id: look_again, present: "joining and (waited or room.phase in [none, getting, not_known])", effect: [{set: {waited: false}}, {ask: room}]}
+  - {id: look_again, present: "joining and not room.invite_refused and (waited or room.phase in [none, getting, not_known])", effect: [{set: {waited: false}}, {ask: room}]}
   # Opens CSD-110's start sheet over this screen; its confirm is that card's write.
   - {id: start, present: "answered and room.phase = none", effect: [{leave: true}]}
   # Cancel a request the node keeps, in the waiting block, while nothing of it has left. The model does not say that last part.
   - id: request_cancel
-    present: joining
+    present: "joining and not room.invite_refused"
     effect:
       - issue: cancel_request
         on_ok: [{ask: room}]
@@ -675,8 +688,9 @@ acts:
         on_fail: [{ask: room}]
   # The open room reads itself again 5 s after its last answer while it is on screen (Eric, 2026-12-06). It is not a
   # control and no tag is drawn for it. NOTE: the model's `ask` drops the old answer, so as modelled a
-  # read empties the transcript. The code keeps it across the quiet read, and a quiet read that fails
+  # read empties the transcript. The code keeps it across this quiet read, and one that fails
   # or is refused draws nothing (gap `poll-keeps-answer`; a model limit, CSD5 §6, as CSD-094 has it).
+  # The `ask` in the branches of `send`, `withdraw` and `recant` keeps it too, and says a failure.
   - {id: room_poll, present: open_room, effect: [{ask: room}]}
   # No answer: the screen says it does not know (mobile.chat_send_unknown, in the revise note), re-reads the
   # room, keeps the draft in the box and resends nothing.
@@ -815,10 +829,10 @@ below.
   `membership.invitee_has_no_binding_key`), and the screen draws the bundle's
   sentence for that id in a notice above the room (`state_chat_invite_not_sent`). A
   send does not clear the notice. Nothing sends the invitation again by itself: the notice has
-  Try again, and goes when a look finds both in the chat. One thing is not
-  done: the "Waiting for them" block would still be drawn under the notice for an
-  `invited` answer (the gap `invite-refused-still-waiting`). `already_member` is read
-  (`ChatCommunity.alreadyMember`).
+  Try again, and goes when a look finds both in the chat. A look that finds this person alone in it
+  (`invited`) changes nothing of that: the room's block is `refused` and draws nothing of its own under
+  the notice, and the line under the title says that the request was not sent, never that the chat waits
+  for them. `already_member` is read (`ChatCommunity.alreadyMember`).
 * **An invitation names its person.** A pair invite carries
   `is_pair_room: true` and `chat_with: <the opener's PERSON key>`; its
   `proposer_key_id` is the opener's ROOM key. So an invitation is matched to a
@@ -851,14 +865,16 @@ below.
   it. The client's two-app run has not driven this case.
 * **After acceptance a pair room has ONE id on both sides**: the lower of the two.
 * **Who is in a pair room is always drawn from what the client can know** (the
-  header line `txt_chat_roster`, always drawn, never "two" by assumption). On 0.6 the
+  header line `txt_chat_roster`, always drawn). On 0.6, and before the edition is known, the
   line is read from the room's own row, CSD-110 §2.3: "You and {name}" for a pair,
-  and "This room's list of people hasn't arrived on this device yet." until the row is
-  read (`mobile.chat_roster_unknown`). Before that, or on a node with no edition, it
-  reads one of three ways: the node's own count when the node sent a roster of two or
+  and for a room of more than two "This room's list of people hasn't arrived on this device yet." until the row is
+  read (`mobile.chat_roster_unknown`). A pair in which two or more other people have written says
+  "At least {count} people… Seen writing here: {names}" until its row is read. A 0.5 node's row is not
+  read (CSD-110, gap `chat-roster-from-chat-answer`), and the line reads
+  one of three ways: the node's own count when the node sent a roster of two or
   more; "Who else is in this room isn't known." (`mobile.chat_subtitle_roster_unknown`) when it did not;
-  and "At least {count} people… Seen writing here: {names}" when the node's roster
-  has more than two, or two or more other people have been seen writing. The last is
+  and "At least {count} people…" when the node's roster
+  has more than two, or two or more other people have been seen writing. "At least" is
   a floor. **The card does not promise that a silent third reader is ever shown:**
   a member who has only read is in no row, so only the node's roster could show one,
   and a 0.6 node does not send it. In the Chats list the same rule applies: "Two
@@ -916,10 +932,13 @@ below.
     The call entry's presence was not found in the `messages()` source I read, and
     neither is observed on a node.
 * **A message that carries a `file`, a `reaction` or a `reply_to`.** The client reads
-  `file` and `reply_to`: a file-only row is no longer left out, and shows the file's
-  name and size under the body (no tag). **Replies are not drawn** (the row is read,
-  its target is not shown), and **reactions are not read yet** (a reaction row has no
-  words and is left out). The gap `inline-file-hidden-0-6` holds both. Whether
+  all three. A row with a file shows the file's name and size under the words
+  (`txt_chat_inline_file.<id>`), and a file-only row is drawn. An answer says above its words what it
+  answers (`txt_chat_reply_to.<id>`): "In reply to: {words}" with that message's first line, or its file's name; and
+  "In reply to an earlier message." where this transcript has no words for it (it is not here, it was
+  taken back, it is held, or it did not open). `reply_to` names the row as it was then, so a message
+  edited since is found by the id in its `edits`; one edited twice since is an earlier message. A reaction is a
+  row with no words: it is read, and no row is drawn for it. Whether
   reactions should be drawn is Eric's.
 * **A message's id is its edit head.** After an edit `attestation_id` is the new row's
   and `edits` names the one it replaced, so `chat_msg_<id>` changes with an edit.
@@ -983,10 +1002,11 @@ formal model (pinned in `packaging/model/`) and held to it by
   code.superseded: 'STATUS_SUPERSEDED = "superseded"'
 - var: member.stage
   states: 'proposed accepted_awaiting_group declined member removed resigned'
-  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
-  code.proposed: 'STATE_INVITED = "invited"'
-  code.accepted_awaiting_group: 'STATE_ACCEPTED = "accepted"'
-  code.member: 'STATE_OPEN = "open"'
+  code: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactOpens.kt
+  code.proposed: 'ChatWithPerson\.WAITING_FOR_THEM ->'
+  code.accepted_awaiting_group: 'ChatWithPerson\.ACCEPTED ->'
+  code.declined: '"declined" -> RequestStage\.DECLINED'
+  code.member: 'ChatWithPerson\.CHAT -> ChatRequestState\(RequestStage\.OPEN'
 # The cell's boolean is true and its `when` is if_widens under by_scope: a message at its room's
 # scope, entered in that room, does not widen (the table's `widens_when`). Cited as pinned.
 - act: 'chat:* attest'
@@ -1018,49 +1038,19 @@ formal model (pinned in `packaging/model/`) and held to it by
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(draftBytes > MAX_MESSAGE_BYTES / 2\)'
-- id: start-sheet-no-way-back
-  card: 'the sheet before the first open shows four facts, the last of them the way back: leaving the room, or withdrawing the invitation'
-  code: 'the start sheet shows who can read it, what changes and who signs, and no way back'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
-  open_while: 'localizedString\("mobile\.chats_start_signs"\),\n +\),\n +\),\n +confirmLabel'
-- id: pair-decline-confirmed
-  card: 'declining a pair-room invitation is a way out and takes one step (CC 4.5.13 reading, 2026-12-02)'
-  code: 'People puts a ConfirmSheet (contacts_chat_decline) in front of declinePairInvite'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
-  open_while: 'onConfirm = \{ confirmDecline = null; viewModel\.declinePairInvite'
-- id: invite-refused-still-waiting
-  card: '0.6: under a refused invitation the room is drawn as refused with the node''s reason, not as waiting'
-  code: 'the reason is drawn in a notice above the room (state_chat_invite_not_sent) and the composer stays. A 0.6 opener''s answer has no state, so the room is open; were it `invited` with a refusal, the pair-waiting block (chat_pair_waiting) would be drawn under the notice, because the block is chosen without reading inviteNotSent'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: 'joining && \(leaveRefused \|\| \(refusalReasonId == null && refusalDetail == null\)\) ->'
-- id: send-enabled-before-open
-  card: 'Send is enabled only in an open room the node has answered for'
-  code: 'canSend ignores the room; before the open answers, the press reaches send(), which returns without a word'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: 'val canSend = !sending && \(draft\.isNotBlank\(\) \|\| attached != null\) &&'
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the transcript empties on every quiet read, and a failed one would draw the room''s error state'
-  code: 'UserChatViewModel.poll keeps the transcript, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, raised with CIRISConstitution for CSD-094''s 3 s read)'
+  code: 'UserChatViewModel.poll keeps the transcript, never sets loading, and a failed or refused quiet read changes nothing on screen. The read after the person''s own act (a message sent, changed or withdrawn) keeps the rows too while it is out; one that fails is said, with no rows. The code is right for both; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
   open_while: '\[poll\] quiet read'
-- id: reload-keeps-transcript
-  card: 'while the room is asked again it is loading; the last transcript is not drawn as the answer (L3; the registry''s loading_known is the state for showing what was known)'
-  code: 'chat_loading is drawn only when the timeline is empty; a re-read keeps the old rows drawn as chat_transcript'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: 'loading && timeline\.isEmpty\(\) ->'
 - id: pair-declined-and-left
-  card: 'a pair room''s membership has every state of member.stage: an invitation can be declined, and a member can be removed or resign'
-  code: 'PairPhase has open, invited, joining and awaiting; a declined invitation still draws Waiting for them to accept, and a departed member is not drawn'
+  card: 'a pair room''s membership has every state of member.stage: a member can be removed or resign'
+  code: 'an invitation they declined is said ("{who} declined your request."), and so is that this person left or was removed. That the other person left is not: a chat on screen stays as it is, and a later look says that there is no chat with them yet'
   issue: 'CIRISClient#740'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
-  open_until: 'STATE_DECLINED'
-  model: 'member.stage.declined member.stage.removed member.stage.resigned'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactOpens.kt
+  open_until: 'RequestStage\.(LEFT|REMOVED|RESIGNED)'
+  model: 'member.stage.removed member.stage.resigned'
 - id: tombstoned-message
   card: 'a message can be tombstoned by the trust-root quorum (row.standing)'
   code: 'CegChatMessage has live, superseded, withdrawn and recanted; a tombstoned row maps to live'
@@ -1074,18 +1064,6 @@ formal model (pinned in `packaging/model/`) and held to it by
   issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(canSend\) viewModel\.send\(\)'
-- id: inline-file-hidden-0-6
-  card: '0.6: a message with a file shows the file, a reply shows what it answers, and a reaction is read (reactions: Eric decides whether they are drawn)'
-  code: 'CegChatMessage reads file and reply_to and the file''s name and size are drawn with no tag; the reply''s target is not drawn, and there is no reaction member, so a reaction row is left out'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
-  open_until: 'val reaction'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ChatScreen passes btn_chat_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: '"btn_chat_back"'
 ```
 
 ## 3. Contracts (who)
@@ -1176,7 +1154,7 @@ Sign in; open People, pick a contact, open the chat.
 ```yaml
 expect:
   state: populated
-  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh, btn_chat_back]
+  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh]
 ```
 
 On a room whose peer has never opened it, the transcript carries one system note
@@ -1225,7 +1203,7 @@ expect:
 
 ```yaml
 do:
-  - click: btn_chat_back
+  - click: btn_nav_back
 expect:
   screen: CommunityChats
 ```
@@ -1305,12 +1283,14 @@ does not exist and misses one that does. **Fix:** derive it as
 already performs to validate a `flow_only:` surface. Then `Manage` disappears
 and `UserChat` appears, both without an edit.
 
+**Pinned without a node** (`ChatVisitTest`, `ChatScreenDrawnTest`): a chat opened again is a new
+visit; which reads drop the rows and which keep them; an act that ends after the person went to another
+chat, or back, says nothing there and loses no words; Send and a held message's Try again say why they are off; a refused
+invitation is not waited for; a file, a reply and a reaction in the conversation.
+
 **Not tested here.** Delivery to the other member (two nodes); the MLS handshake
 completing (`chat.state.ready` arrives when the peer's row replicates, on the
-mesh's cadence); the entry-epoch guard, which the ViewModel documents at length
-(`UserChatViewModel.kt:62-91`) and states plainly is **not pinned by a test** —
-it takes a concrete `CIRISApiClient` rather than an interface, so the race cannot
-be driven without a refactor; the long-press gesture (no `/long-press`); the
+mesh's cadence); the long-press gesture (no `/long-press`); the
 16 KB refusal at the wire, since the button gates it first.
 
 **Stated limit.** This screen shows that a message was signed, by whom and for

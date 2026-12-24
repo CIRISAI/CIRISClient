@@ -38,10 +38,11 @@ private const val NODE = "http://node.invalid:4243"
 private class PeopleNode(
     var list: suspend () -> ContactListResponse = { ContactListResponse() },
     var add: suspend (String) -> AddContactResponse = { AddContactResponse(keyId = "person-1", freshlyEmitted = true) },
+    var peers: suspend () -> FederationPeerListResponse = { FederationPeerListResponse() },
 ) : ContactsApi {
     var listReads = 0
     override suspend fun listContacts(nodeUrl: String): ContactListResponse { listReads++; return list() }
-    override suspend fun listPeers() = FederationPeerListResponse()
+    override suspend fun listPeers() = peers()
     override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse = add(keyId)
     override suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse = throw NodeRefusal(null, null, 0)
     override suspend fun announceThisDevice(nodeUrl: String): AnnounceOwnershipResponse = throw NodeRefusal(null, null, 0)
@@ -85,7 +86,8 @@ class PeopleListStatesTest {
         assertFalse(addCardShown(open = false, state = drawn(visitBack = false, rows = false), searching = false, addLineShowing = false),
             "the add card is not forced open over a list still being read")
         assertEquals(PeopleListState.EMPTY, drawn(visitBack = true, rows = false), "the visit's own read answered empty: now it is empty")
-        assertEquals(PeopleListState.POPULATED, drawn(visitBack = false, rows = true), "held rows stay drawn while the visit's read is out")
+        assertEquals(PeopleListState.LOADING, drawn(visitBack = false, rows = true), "nor are held rows drawn as its answer (CSD/5 L3)")
+        assertEquals(PeopleListState.POPULATED, drawn(visitBack = true, rows = true))
     }
 
     @Test
@@ -121,6 +123,41 @@ class PeopleListStatesTest {
         assertIs<ContactsRead.Failed>(vm.listRead.value)
         assertEquals(PeopleListState.ERROR, vm.drawn())
         assertNotEquals(PeopleListState.EMPTY, vm.drawn(), "a failed read is never drawn as no contacts")
+    }
+
+    @Test
+    fun whatAServerWroteUnderABareStatusIsForTheLog() {
+        val vm = vm(PeopleNode(list = { throw NodeRefusal(null, "Bad Gateway", 502) }))
+        assertNull(assertIs<ContactsRead.Failed>(vm.listRead.value).detail)
+    }
+
+    /** The picker lists peers. The contacts, read beside them, used to end its loading and to put away or bring up its error. */
+    @Test
+    fun thePeersPickersLoadingAndErrorAreThePeersReadsAlone() {
+        val contacts = CompletableDeferred<Unit>()
+        val peers = CompletableDeferred<Unit>()
+        val node = PeopleNode(
+            list = { contacts.await(); ContactListResponse() },
+            peers = { peers.await(); throw IllegalStateException("connection reset") },
+        )
+        val vm = vm(node)
+        contacts.complete(Unit)
+        assertTrue(vm.loading.value, "the peers are still being read: that is not yet \"no peers\"")
+        assertNull(vm.error.value)
+
+        node.list = { ContactListResponse() }
+        peers.complete(Unit)
+        assertFalse(vm.loading.value)
+        assertEquals(READ_FAILED, vm.error.value, "in the bundle's words")
+        vm.refreshContacts()
+        assertEquals(READ_FAILED, vm.error.value, "the contacts answered, the peers did not")
+
+        node.peers = { FederationPeerListResponse() }
+        node.list = { throw NodeRefusal("contacts.store_unavailable", "x", 503) }
+        vm.refreshPeers()
+        vm.refreshContacts()
+        assertIs<ContactsRead.Refused>(vm.listRead.value)
+        assertNull(vm.error.value, "the peers were read")
     }
 
     @Test

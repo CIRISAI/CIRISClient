@@ -48,6 +48,8 @@ class BackendSupervisor(
     private val mayRevive: () -> Boolean = { true },
     /** A restart someone asked for is under way ([BackendHold]): judge nothing and start nothing until it ends. */
     private val heldBack: () -> Boolean = { BackendHold.active() },
+    /** Held because a person stopped it, not for a restart: it is down, and nothing is waking it. */
+    private val stoppedByPerson: () -> Boolean = { BackendHold.stoppedByPerson },
 ) {
 
     private val _state = MutableStateFlow<BackendState>(BackendState.Thawing(0, policy.thawBudgetMs))
@@ -145,11 +147,14 @@ class BackendSupervisor(
         countedAt?.let { startAwakeMs += FirstStart.counted(t - it) }
         countedAt = t
 
-        if (heldBack()) {
-            if (!wasHeld) log("a restart was asked for — holding back until it ends")
+        // A person's Stop is this device's: another device's node is watched all the same.
+        val stopped = stoppedByPerson()
+        if (heldBack() && !(stopped && ownership() == Ownership.REMOTE)) {
+            if (!wasHeld) log("a restart or a stop was asked for — holding back until it ends")
             wasHeld = true
             liveSince = null
             openThaw(policy.bootBudgetMs)
+            if (stopped) _state.value = BackendState.Down(DeathEvidence.StoppedByPerson)
             return
         }
         if (wasHeld) {
@@ -301,8 +306,9 @@ class BackendSupervisor(
         }
     }
 
-    /** Clear the crash-loop guard after a human intervenes. */
+    /** Clear the crash-loop guard after a human intervenes. What a person stopped, a person starts again: here too. */
     fun retryNow() {
+        if (stoppedByPerson()) BackendHold.release()
         attempts = 0
         nextReviveAt = 0
         lastError = ""

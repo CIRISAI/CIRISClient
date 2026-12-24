@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand
 import ai.ciris.mobile.shared.ui.primitives.SchoolBand
 import ai.ciris.mobile.shared.ui.primitives.StepFlow
 import ai.ciris.mobile.shared.ui.primitives.StepMissing
+import ai.ciris.mobile.shared.ui.screens.HelpLink
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.LlmValidationResult
 import ai.ciris.mobile.shared.viewmodels.OwnerSession
@@ -106,13 +107,11 @@ object SetupTags {
     const val AGENT_ADVANCED = "btn_setup_agent_advanced"
     const val ADAPTERS = "chip_setup_agent_adapters"
 
-    /** Traces and scoring, on the agent step or (no agent) under Private's Advanced. */
+    /** Traces, on the agent step or (no agent) under Private's Advanced; scoring only where there is an agent to score. */
     const val AGENT_TRACES = "opt_setup_agent_traces"
     const val PRIVATE_TRACES = "opt_setup_private_traces"
     const val AGENT_SCORED = "opt_setup_agent_scored"
-    const val PRIVATE_SCORED = "opt_setup_private_scored"
     fun traces(onAgent: Boolean) = if (onAgent) AGENT_TRACES else PRIVATE_TRACES
-    fun scored(onAgent: Boolean) = if (onAgent) AGENT_SCORED else PRIVATE_SCORED
 
     // Review and apply
     const val REVIEW = "row_setup_review_answer"
@@ -126,6 +125,13 @@ object SetupTags {
     const val FINISH_UNCLAIMED = "btn_setup_review_finish_unclaimed"
     const val OWNER_SIGN_IN = "btn_setup_review_owner_sign_in"
     const val APPLY_NOTE = "txt_setup_review_apply_note"
+    /** What making the CIRIS ID signs, before Apply (CSD-147 `review_mint_impact`). */
+    const val MINT_IMPACT = "txt_setup_review_mint_impact"
+    /** The template the base link is approved for, and its full digest one tap away. */
+    const val ANCHOR_TEMPLATE = "txt_setup_review_anchor_template"
+    const val ANCHOR_DIGEST = "txt_setup_review_anchor_digest"
+    const val ANCHOR_DIGEST_SHOW = "btn_setup_review_anchor_digest_show"
+    const val ANCHOR_DIGEST_COPY = "btn_setup_review_anchor_digest_copy"
 
     fun step(step: WizardStep): String = when (step) {
         WizardStep.YOU -> STEP_YOU
@@ -234,7 +240,10 @@ internal fun SetupStep(
         showNext = showNext,
         hero = if (hero) ({ SchoolBand() }) else null,
         heroContinues = bandContinues,
-        content = content,
+        content = {
+            content()
+            HelpLink()
+        },
     )
 }
 

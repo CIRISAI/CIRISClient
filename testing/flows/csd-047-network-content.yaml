@@ -9,8 +9,8 @@ description: >-
 # Floor: screen_federation_content, input_peer_search, empty_content_peers,
 # peer_pick_row_${peer.keyId}, input_content_id, btn_content_fetch,
 # text_content_fetch_error, card_content_result
-# (ui/screens/federation/NetworkContentScreen.kt); federation_content_peers_error /
-# federation_content_peers_not_on_this_node (ReadFailureBlock).
+# (ui/screens/federation/NetworkContentScreen.kt); federation_content_peers_error
+# (ReadFailureBlock).
 client: ">=0.5.225"
 # The peer to pick is the two-node fixture's peer NODE (testing/gate/two_node.py):
 # GET /v1/federation/peers lists the nodes this node has admitted, and peering
@@ -66,9 +66,9 @@ steps:
     title: A digest that is not 64 hex characters cannot be fetched
     description: >-
       The node would refuse it (INVALID_CONTENT_ID, 400); the card refuses first.
-      Asserting the button is present and the field took input is what a flow
-      can do; the disabled state is the view model's validateContentId. A real
-      fetch needs a digest the peer holds, which the fixture does not seed.
+      The button is present and the reason it is off stands under it
+      (btn_content_fetch__reason). A real fetch needs a digest the peer holds,
+      which the fixture does not seed.
     requires:
       visible: [input_content_id]
     do:

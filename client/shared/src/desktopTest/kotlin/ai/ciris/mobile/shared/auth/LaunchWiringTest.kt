@@ -44,6 +44,15 @@ class LaunchWiringTest {
     }
 
     @Test
+    fun anAiAssistantThatStaysSilentIsSaidAsThat() {
+        // Thrown as any other failure, the app's own English ("the agent is folded into this node …") ended the error a
+        // person reads when their AI assistant does not answer the node, in every language (NodeWaitBlockTest).
+        val undecided = code.substringAfter("if (p.undetermined) {", "").substringBefore("commitGate(p, nh)")
+        assertTrue(undecided.isNotBlank(), "the gate probe did not parse: the test is wrong, not the app")
+        assertTrue("throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(" in undecided, "the gate probe does not say that the AI assistant is silent")
+    }
+
+    @Test
     fun theClientIsKeptWithTheViewModelsThatHoldIt() {
         // A `remember` is rebuilt by an Activity recreated for a configuration change; the view models are not.
         assertTrue(
@@ -76,12 +85,25 @@ class LaunchWiringTest {
     fun everySessionPutOnTheClientIsAlsoGivenToTheHost() {
         // The host keeps a client of its own (purchases, the device attestation), fed only by onTokenUpdated.
         val sets = Regex("""apiClient\.setAccessToken\(([A-Za-z.]+)\)""").findAll(code).toList()
-        assertTrue(sets.size >= 6, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
+        // Four, and each says it: every way through the sign-in screen goes through the app's one `adoptSession`.
+        assertTrue(sets.size >= 4, "only ${sets.size} setAccessToken calls parsed: the test is wrong, not the app")
         val missing = sets.filter { m ->
             val arg = m.groupValues[1]
             val near = code.substring((m.range.first - 600).coerceAtLeast(0), (m.range.last + 2600).coerceAtMost(code.length))
             "onTokenUpdated?.invoke($arg)" !in near
         }.map { it.groupValues[1] }
         assertTrue(missing.isEmpty(), "a session is put on the client and never given to the host: $missing")
+    }
+
+    @Test
+    fun theWizardIsPutBackToItsStartWhenItsRunIsOver() {
+        // The wizard lives as long as the app. A device it left without an owner opens setup again after the hold, and
+        // found the finished page of the run before: Open led back to it every time.
+        val handOff = code.substringAfter("onSetupComplete = { session ->", "").substringBefore("onOwnerSignIn = {")
+        val held = handOff.indexOf("val held = setupViewModel.state.value")
+        val reset = handOff.indexOf("setupViewModel.resetState()")
+        val leaves = handOff.indexOf("currentScreen = Screen.Startup")
+        assertTrue(held > 0 && leaves > held, "the hand-off after setup did not parse: the test is wrong, not the app")
+        assertTrue(reset in held..leaves, "the app leaves setup and the wizard keeps its finished run")
     }
 }

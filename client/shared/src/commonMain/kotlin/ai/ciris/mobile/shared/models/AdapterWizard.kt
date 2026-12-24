@@ -1,5 +1,10 @@
 package ai.ciris.mobile.shared.models
 
+import io.ktor.http.encodeURLParameter
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+
 /**
  * Data classes for the adapter configuration wizard flow.
  */
@@ -72,11 +77,71 @@ data class ConfigFieldData(
     val required: Boolean,
     val defaultValue: String?,
     val helpText: String?,
-    val options: List<ConfigFieldOption> = emptyList()
+    val options: List<ConfigFieldOption> = emptyList(),
+    /** The adapter says that its value is a secret, whatever its type. */
+    val sensitive: Boolean = false
 )
 
-/** The names adapters give a secret: `password`, `db_password`, `api_key`, `bot_token`, `client_secret`, `credentials`, `pin`. */
-private val SECRET_NAME = Regex("token|secret|passw|passphrase|passcode|pwd|credential|apikey|(^|_)(key|pin|pass)$", RegexOption.IGNORE_CASE)
+/**
+ * The names adapters give a secret: `password`, `db_password`, `api_key`, `api_keys`, `bot_token`, `client_secret`,
+ * `credentials`, `pin`; and what a sign-in leaves in the configuration: `device_code`, `user_code`, `device_auth_result`.
+ */
+private val SECRET_NAME = Regex(
+    "token|secret|passw|passphrase|passcode|pwd|credential|apikey|device_code|user_code|auth_result|verifier|(^|_)(keys?|pin|pass)$",
+    RegexOption.IGNORE_CASE,
+)
+
+/** The types whose value is on the screen anyway: a switch, a choice, a number. */
+private val NEVER_SECRET = setOf("boolean", "select", "integer", "number")
+
+/** Is what is typed here a secret? Then it is typed into and never read back, on the screen, on a tag or in the summary. */
+val ConfigFieldData.isSecret: Boolean
+    get() = sensitive || fieldType == "password" || (fieldType !in NEVER_SECRET && SECRET_NAME.containsMatchIn(name))
+
+/** What the field shows: what the person typed or chose, else what the adapter fills in. A switch shows on or off. */
+fun ConfigFieldData.shown(typed: Map<String, String>): String {
+    val value = typed[name] ?: defaultValue ?: ""
+    return if (fieldType == "boolean") value.equals("true", ignoreCase = true).toString() else value
+}
+
+/** Can the form be sent? Every field marked as required is filled, a switch among them on, and a required step says something. */
+fun formReady(step: ConfigStepData, typed: Map<String, String>): Boolean {
+    val filled = step.fields.filter { field ->
+        val value = field.shown(typed)
+        if (field.fieldType == "boolean") value == "true" else value.isNotBlank()
+    }
+    return step.fields.all { !it.required || it in filled } && (!step.required || step.fields.isEmpty() || filled.isNotEmpty())
+}
+
+/**
+ * An input step's answer: what the form shows, with the values the person left as they were. A blank field is left out.
+ * A switch goes as true or false and a number as a number. As text, "false" would count as given: the AI assistant would
+ * read a consent that is switched off as consent.
+ */
+fun formValues(step: ConfigStepData, typed: Map<String, String>): JsonObject = buildJsonObject {
+    for (field in step.fields) {
+        val value = field.shown(typed)
+        when {
+            field.fieldType == "boolean" -> put(field.name, JsonPrimitive(value == "true"))
+            value.isBlank() -> Unit
+            field.fieldType == "integer" || field.fieldType == "number" -> {
+                val number: Number? = value.trim().let { it.toLongOrNull() ?: it.toDoubleOrNull()?.takeIf(Double::isFinite) }
+                put(field.name, if (number != null) JsonPrimitive(number) else JsonPrimitive(value))
+            }
+            else -> put(field.name, JsonPrimitive(value))
+        }
+    }
+}
+
+/** A select step's answer: the options ticked, in the order they are offered. An optional step without one is skipped. */
+fun selectionOf(options: List<SelectOptionData>, ticked: Set<String>, required: Boolean): String =
+    options.filter { it.id in ticked }.joinToString(",") { it.id }.ifEmpty { if (required) "" else "skip" }
+
+/** [text] with every secret of [config] masked, also as an address writes it: an adapter's own error can repeat what was typed. */
+fun withoutSecrets(text: String, config: Map<String, String>, secretFields: Set<String>): String =
+    config.filter { (name, value) -> value.isNotBlank() && (name in secretFields || SECRET_NAME.containsMatchIn(name)) }
+        .values.flatMap { listOf(it, it.encodeURLParameter()) }.sortedByDescending { it.length }
+        .fold(text) { masked, secret -> masked.replace(secret, "****") }
 
 /**
  * What the last step says will be applied, name by name, with every secret masked: what the person typed in a password field
@@ -119,7 +184,12 @@ data class ConfigStepResultData(
     val discoveredItems: List<DiscoveredItemData> = emptyList(),
     val oauthUrl: String? = null,
     val awaitingCallback: Boolean = false,
-    val selectOptions: List<SelectOptionData> = emptyList()
+    val selectOptions: List<SelectOptionData> = emptyList(),
+    /** A device sign-in: where the code is typed, the code, how often to ask and how long the code lives, in seconds. */
+    val verificationUri: String? = null,
+    val userCode: String? = null,
+    val intervalSeconds: Int? = null,
+    val expiresInSeconds: Int? = null
 )
 
 /**

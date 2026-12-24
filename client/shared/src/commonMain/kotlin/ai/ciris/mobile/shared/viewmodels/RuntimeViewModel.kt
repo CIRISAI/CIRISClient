@@ -1,31 +1,39 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.RefusedText
+import ai.ciris.mobile.shared.api.RuntimeStateResponse
+import ai.ciris.mobile.shared.api.SingleStepResponse
+import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
+import ai.ciris.mobile.shared.ui.screens.NextStep
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.RuntimeAct
+import ai.ciris.mobile.shared.ui.screens.RuntimeActNote
 import ai.ciris.mobile.shared.ui.screens.RuntimeData
-import ai.ciris.mobile.shared.ui.screens.StepResult
-import ai.ciris.mobile.shared.ui.screens.TrackedTask
+import ai.ciris.mobile.shared.ui.screens.RuntimeRead
+import ai.ciris.mobile.shared.ui.screens.StepsTaken
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Shared ViewModel for runtime control screen
- * Based on ~/CIRISGUI-Standalone/apps/agui/app/runtime/page.tsx
+ * Shared ViewModel for runtime control screen (CSD-024)
+ *
+ * It lives as long as the app, and what it holds belongs to one visit of the page: a visit starts with nothing read.
  *
  * Features:
  * - Runtime state polling
  * - Pause/Resume/Single-step control
- * - Pipeline step tracking
- * - Stream connection monitoring (simulated for now)
- * - Task/Thought tracking
+ * - Where the steps of this visit left the AI assistant
  */
 class RuntimeViewModel(
     private val apiClient: CIRISApiClient
@@ -34,376 +42,151 @@ class RuntimeViewModel(
     companion object {
         private const val TAG = "RuntimeViewModel"
         private const val POLL_INTERVAL_MS = 2000L // 2 seconds
-        private val FORBIDDEN = Regex("""\b403\b""")
-    }
+        private const val PAUSED = "paused"
+        private val RUNNING = setOf("active", "running")
 
-    private fun log(level: String, method: String, message: String) {
-        val fullMessage = "[$method] $message"
-        when (level) {
-            "DEBUG" -> PlatformLogger.d(TAG, fullMessage)
-            "INFO" -> PlatformLogger.i(TAG, fullMessage)
-            "WARN" -> PlatformLogger.w(TAG, fullMessage)
-            "ERROR" -> PlatformLogger.e(TAG, fullMessage)
-            else -> PlatformLogger.i(TAG, fullMessage)
+        /** What the AI assistant sends in place of a cognitive state it does not know. */
+        private val NO_STATE = setOf("", "NONE", "UNKNOWN")
+
+        private const val FINALIZE_ACTION = "FINALIZE_ACTION"
+
+        /** The step points after which the next step only thinks: all of the AI assistant's but the one before its action. */
+        private val THINKS_ON = setOf(
+            "START_ROUND", "GATHER_CONTEXT", "PERFORM_DMAS", "PERFORM_ASPDMA", "CONSCIENCE_EXECUTION", "RECURSIVE_ASPDMA",
+            "RECURSIVE_CONSCIENCE", "PERFORM_ACTION", "ACTION_COMPLETE", "ROUND_COMPLETE",
+        )
+
+        /** What the next step does, as this one's answer says it. An answer that does not say leaves it unseen. */
+        internal fun nextAfter(step: SingleStepResponse): NextStep = when (step.stepPoint) {
+            FINALIZE_ACTION -> step.selectedAction?.let { NextStep.Action(it) } ?: NextStep.Unseen
+            in THINKS_ON -> NextStep.Thinking
+            else -> NextStep.Unseen
+        }
+
+        internal fun readOf(answer: Result<RuntimeStateResponse>): RuntimeRead {
+            val said = answer.getOrElse { return notRead(it) }
+            val word = said.processorState.lowercase()
+            if (word != PAUSED && word !in RUNNING) return RuntimeRead.NotRead(ReadFailure.Failed(null))
+            return RuntimeRead.Answered(
+                paused = word == PAUSED,
+                cognitiveState = said.cognitiveState?.takeUnless { it.trim().uppercase() in NO_STATE },
+                queueDepth = said.queueDepth,
+            )
+        }
+
+        /** A 403, a 423 and a 401 are three different answers, and none of them is a read that failed. */
+        private fun notRead(e: Throwable): RuntimeRead {
+            val said = e as? AnsweredError
+            return when (said?.status) {
+                403 -> RuntimeRead.Forbidden
+                423 -> RuntimeRead.Held
+                401 -> RuntimeRead.Lapsed(refusedBecause(said.refusal, said.heldKind, said.carriedSession) ?: RefusedText.SESSION_ENDED)
+                else -> RuntimeRead.NotRead(ReadFailure.of(e).withoutDetail())
+            }
         }
     }
 
-    private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
-    private fun logInfo(method: String, message: String) = log("INFO", method, message)
-    private fun logWarn(method: String, message: String) = log("WARN", method, message)
-    private fun logError(method: String, message: String) = log("ERROR", method, message)
-
-    // Runtime data state
     private val _runtimeData = MutableStateFlow(RuntimeData())
     val runtimeData: StateFlow<RuntimeData> = _runtimeData.asStateFlow()
 
-    // Loading state
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    // Error state
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    // Status message for user feedback
-    private val _statusMessage = MutableStateFlow<String?>(null)
-    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
-
-    /**
-     * May this session drive the runtime? Answered BY THE AGENT, not assumed.
-     *
-     * It defaulted to `true` and nothing ever set it (`setAdminStatus` had no
-     * callers), so an observer saw live Pause / Step buttons that 403 (CSD-024).
-     * Every runtime action — the `state` read included — is ADMIN on CIRISAgent
-     * main, so a successful state read is the proof, and a 403 is the refusal.
-     * False until the first read answers: no control is offered on a guess.
-     */
-    private val _isAdmin = MutableStateFlow(false)
-    val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
-
-    /** The agent answered 403: this person may not drive the runtime. Rendered as the admin card, not an error. */
-    private val _adminRefused = MutableStateFlow(false)
-    val adminRefused: StateFlow<Boolean> = _adminRefused.asStateFlow()
-
-    private fun isForbidden(e: Throwable): Boolean = FORBIDDEN.containsMatchIn(e.message ?: "")
-
-    /** A 403 on any runtime call: record the refusal; the values it would have read are not drawn. */
-    private fun noteRefusal(e: Throwable): Boolean {
-        if (!isForbidden(e)) return false
-        _isAdmin.value = false
-        _adminRefused.value = true
-        _runtimeData.value = _runtimeData.value.copy(
-            streamConnected = false,
-            cognitiveState = null,
-            queueDepth = null,
-            readFailure = null,
-        )
-        return true
-    }
-
-    // Polling job
+    /** The one loop that reads; null while nobody is on the page. */
     private var pollingJob: Job? = null
-    private var isFirstLoad = true
-    private var updateCount = 0
-    private var pollingStarted = false
 
-    init {
-        logInfo("init", "RuntimeViewModel initialized (polling deferred until startPolling() called)")
-        // NOTE: Don't auto-start polling here - wait for startPolling() to be called
-        // when the screen becomes visible and has a valid auth token
+    /** Counts the visits: what a press of an earlier one came to is not said on this one. */
+    private var visit = 0
+
+    /** The page was opened. It must have a session by then. */
+    fun startPolling() {
+        PlatformLogger.i(TAG, "Starting runtime polling (interval=${POLL_INTERVAL_MS}ms)")
+        putBack()
+        ask()
     }
 
-    /**
-     * Start automatic runtime state polling.
-     * Must be called explicitly when the screen becomes visible.
-     */
-    fun startPolling() {
-        val method = "startPolling"
-        if (pollingStarted) {
-            logDebug(method, "Polling already started, skipping")
-            return
-        }
-        pollingStarted = true
+    /** The page was left. */
+    fun stopPolling() {
+        PlatformLogger.i(TAG, "Stopping runtime polling")
+        putBack()
+    }
 
-        logInfo(method, "Starting runtime polling (interval=${POLL_INTERVAL_MS}ms)")
+    /** Nothing of a visit is kept but a press that is still out: that one is not cancelled, and none is sent beside it. */
+    private fun putBack() {
+        visit++
+        pollingJob?.cancel()
+        pollingJob = null
+        _runtimeData.value = RuntimeData(pressing = _runtimeData.value.pressing)
+    }
 
+    /** The person asks how it runs now. */
+    fun refresh() {
+        val now = _runtimeData.value
+        if (now.pressing || now.read == RuntimeRead.Pending) return
+        _runtimeData.update { it.copy(actNote = null) }
+        ask()
+    }
+
+    /** Asks now, and then again and again. A read that is out goes: it was asked before what this one is asked for. */
+    private fun ask() {
+        pollingJob?.cancel()
+        _runtimeData.update { it.copy(read = RuntimeRead.Pending) }
         pollingJob = viewModelScope.launch {
-            var pollCount = 0
             val pace = PollPace()
             while (isActive) {
-                pollCount++
-                logDebug(method, "Poll cycle #$pollCount starting")
-
-                try {
-                    fetchRuntimeStateInternal()
-                    _error.value = null
-
-                    if (pollCount % 10 == 0) {
-                        logInfo(method, "Poll cycle #$pollCount completed successfully")
-                    }
-                } catch (e: Exception) {
-                    logError(method, "Poll cycle #$pollCount failed: ${e::class.simpleName}: ${e.message}")
-                    _error.value = "Connection error: ${e.message}"
-                } finally {
-                    if (isFirstLoad) {
-                        logInfo(method, "First load complete")
-                        _isLoading.value = false
-                        isFirstLoad = false
-                    }
-                }
-
+                val read = readOf(answerTo { apiClient.getRuntimeState() })
+                if (read is RuntimeRead.NotRead) PlatformLogger.w(TAG, "Runtime state not read: ${read.failure}")
+                _runtimeData.update { it.copy(read = read, steps = it.steps.takeUnless { read.endsSteps }) }
                 pace.pause(POLL_INTERVAL_MS)
             }
         }
     }
 
-    /**
-     * Stop automatic polling
-     */
-    fun stopPolling() {
-        val method = "stopPolling"
-        logInfo(method, "Stopping runtime polling")
-        pollingJob?.cancel()
-        pollingJob = null
-        pollingStarted = false // Allow restart
-    }
+    /** Pause runtime processing. */
+    fun pauseRuntime() = press(RuntimeAct.PAUSE) { apiClient.pauseRuntime() }
 
-    /**
-     * Manual refresh triggered by user
-     */
-    fun refresh() {
-        val method = "refresh"
-        logInfo(method, "Manual refresh triggered")
+    /** Resume runtime processing. */
+    fun resumeRuntime() = press(RuntimeAct.RESUME) { apiClient.resumeRuntime() }
 
+    /** Execute a single step. The page asks first where the step carries out an action, or may. */
+    fun singleStep() = press(RuntimeAct.STEP) { apiClient.singleStepProcessor() }
+
+    /** The person is asked before a step: what the last press came to is no longer said. */
+    fun clearActNote() = _runtimeData.update { it.copy(actNote = null) }
+
+    /** Sends one act, once: never beside another, and only where the last answer says that it applies. */
+    private fun press(act: RuntimeAct, send: suspend () -> Any) {
+        val now = _runtimeData.value
+        val paused = (now.read as? RuntimeRead.Answered)?.paused ?: return
+        if (now.pressing || paused == (act == RuntimeAct.PAUSE)) return
+        PlatformLogger.i(TAG, "Sending $act")
+        _runtimeData.update { it.copy(pressing = true, actNote = null) }
+        val sentOn = visit
         viewModelScope.launch {
-            _isLoading.value = true
-            logDebug(method, "Loading state set to true")
-
-            try {
-                fetchRuntimeStateInternal()
-                _error.value = null
-                _statusMessage.value = "Runtime state refreshed"
-                logInfo(method, "Manual refresh completed successfully")
-            } catch (e: Exception) {
-                logError(method, "Manual refresh failed: ${e::class.simpleName}: ${e.message}")
-                _error.value = "Refresh failed: ${e.message}"
-            } finally {
-                _isLoading.value = false
-                logDebug(method, "Loading state set to false")
+            val answer = answerTo(send)
+            // A step that was taken leaves the AI assistant paused, as it was read. After anything else it is asked again.
+            val asksAgain = pollingJob != null && !(act == RuntimeAct.STEP && answer.isSuccess)
+            _runtimeData.update {
+                val said = if (visit == sentOn) it.after(act, answer) else it
+                said.copy(pressing = false, read = if (asksAgain) RuntimeRead.Pending else said.read)
             }
+            if (asksAgain) ask()
         }
     }
 
-    /**
-     * Pause runtime processing
-     */
-    fun pauseRuntime() {
-        val method = "pauseRuntime"
-        logInfo(method, "Pausing runtime")
-
-        viewModelScope.launch {
-            _isLoading.value = true
-
-            try {
-                val result = apiClient.pauseRuntime()
-                logInfo(method, "Pause result: processorState=${result.processorState}")
-
-                // Update local state
-                _runtimeData.value = _runtimeData.value.copy(
-                    processorState = result.processorState
-                )
-
-                _statusMessage.value = "Runtime paused"
-
-                // Refresh to get latest state
-                fetchRuntimeStateInternal()
-
-            } catch (e: Exception) {
-                logError(method, "Pause failed: ${e::class.simpleName}: ${e.message}")
-                noteRefusal(e)
-                _error.value = "Pause failed: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
+    private fun RuntimeData.after(act: RuntimeAct, answer: Result<Any>): RuntimeData {
+        val e = answer.exceptionOrNull()
+        if (e != null) {
+            PlatformLogger.w(TAG, "$act not confirmed: ${e::class.simpleName}: ${e.message}")
+            // After a no it stands where it stood. With no answer nobody knows where it stands.
+            return if (saidNo(e)) copy(actNote = RuntimeActNote.Declined(act, e)) else copy(actNote = RuntimeActNote.Unconfirmed, steps = null)
         }
-    }
-
-    /**
-     * Resume runtime processing
-     */
-    fun resumeRuntime() {
-        val method = "resumeRuntime"
-        logInfo(method, "Resuming runtime")
-
-        viewModelScope.launch {
-            _isLoading.value = true
-
-            try {
-                val result = apiClient.resumeRuntime()
-                logInfo(method, "Resume result: processorState=${result.processorState}")
-
-                // Update local state
-                _runtimeData.value = _runtimeData.value.copy(
-                    processorState = if (result.processorState == "active") "running" else result.processorState,
-                    currentStepPoint = null,
-                    lastStepResult = null
-                )
-
-                _statusMessage.value = "Runtime resumed"
-
-                // Refresh to get latest state
-                fetchRuntimeStateInternal()
-
-            } catch (e: Exception) {
-                logError(method, "Resume failed: ${e::class.simpleName}: ${e.message}")
-                noteRefusal(e)
-                _error.value = "Resume failed: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-
-    /**
-     * Execute a single step
-     */
-    fun singleStep() {
-        val method = "singleStep"
-        logInfo(method, "Executing single step")
-
-        viewModelScope.launch {
-            _isLoading.value = true
-
-            try {
-                val result = apiClient.singleStepProcessor()
-                logInfo(method, "Single step result: stepPoint=${result.stepPoint}, message=${result.message}")
-
-                // Build step result
-                val stepResult = StepResult(
-                    message = result.message,
-                    processingTimeMs = result.processingTimeMs,
-                    tokensUsed = result.tokensUsed,
-                    stepPoint = result.stepPoint
-                )
-
-                // Update completed steps
-                val completedSteps = _runtimeData.value.completedSteps.toMutableList()
-                result.stepPoint?.let { step ->
-                    if (!completedSteps.contains(step)) {
-                        completedSteps.add(step)
-                    }
-                }
-
-                // Update local state
-                _runtimeData.value = _runtimeData.value.copy(
-                    currentStepPoint = result.stepPoint,
-                    lastStepTimeMs = result.processingTimeMs,
-                    tokensUsed = result.tokensUsed,
-                    lastStepResult = stepResult,
-                    completedSteps = completedSteps
-                )
-
-                _statusMessage.value = "Step completed: ${result.message ?: result.stepPoint}"
-
-            } catch (e: Exception) {
-                logError(method, "Single step failed: ${e::class.simpleName}: ${e.message}")
-                noteRefusal(e)
-                _error.value = "Step failed: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-
-    /**
-     * Set admin status (to be called by auth system)
-     */
-    fun setAdminStatus(isAdmin: Boolean) {
-        logInfo("setAdminStatus", "Admin status set to: $isAdmin")
-        _isAdmin.value = isAdmin
-    }
-
-    /**
-     * Fetch runtime state from API
-     */
-    private suspend fun fetchRuntimeStateInternal() {
-        val method = "fetchRuntimeStateInternal"
-        logDebug(method, "Fetching runtime state from API")
-
-        try {
-            val response = apiClient.getRuntimeState()
-            logDebug(method, "API response received")
-
-            updateCount++
-
-            // Map API response to RuntimeData
-            val runtimeData = RuntimeData(
-                processorState = response.processorState,
-                cognitiveState = response.cognitiveState,
-                queueDepth = response.queueDepth,
-                currentStepPoint = _runtimeData.value.currentStepPoint, // Preserve from single-step
-                lastStepTimeMs = _runtimeData.value.lastStepTimeMs, // Preserve from single-step
-                tokensUsed = _runtimeData.value.tokensUsed, // Preserve from single-step
-                streamConnected = true, // Simulated - we're successfully polling
-                updatesReceived = updateCount,
-                completedSteps = _runtimeData.value.completedSteps, // Preserve completed steps
-                activeTasks = response.activeTasks.map { task ->
-                    TrackedTask(
-                        taskId = task.taskId,
-                        status = task.status,
-                        thoughtCount = task.thoughtCount,
-                        lastUpdated = task.lastUpdated
-                    )
-                },
-                lastStepResult = _runtimeData.value.lastStepResult, // Preserve from single-step
-                readFailure = null,
+        val step = answer.getOrNull() as? SingleStepResponse ?: return copy(steps = null)
+        if (read.endsSteps) return this
+        return copy(
+            steps = StepsTaken(
+                point = step.stepPoint,
+                timeMs = step.processingTimeMs,
+                passed = steps?.passed.orEmpty() + listOfNotNull(step.stepPoint),
+                next = nextAfter(step),
             )
-
-            // The state read is ADMIN on the agent: answering it is the proof.
-            _isAdmin.value = true
-            _adminRefused.value = false
-
-            logInfo(method, "Runtime updated: state=${runtimeData.processorState}, " +
-                    "cognitive=${runtimeData.cognitiveState}, queue=${runtimeData.queueDepth}")
-
-            _runtimeData.value = runtimeData
-
-        } catch (e: Exception) {
-            logError(method, "Failed to fetch runtime state: ${e::class.simpleName}: ${e.message}")
-            if (noteRefusal(e)) throw e
-            // The last answer was no refusal: the page says one thing, that it couldn't be read (CSD-024).
-            _adminRefused.value = false
-            // Say the read failed, and drop the values it would have refreshed:
-            // a failed read must not leave a confident "WORK · queue 0" on
-            // screen, whether that came from a default or from the last
-            // success (CSD-024, CSD/3 §2.2).
-            _runtimeData.value = _runtimeData.value.copy(
-                streamConnected = false,
-                cognitiveState = null,
-                queueDepth = null,
-                readFailure = ReadFailure.of(e),
-            )
-            throw e
-        }
-    }
-
-    /**
-     * Clear status message
-     */
-    fun clearStatus() {
-        _statusMessage.value = null
-    }
-
-    /**
-     * Clear error state
-     */
-    fun clearError() {
-        _error.value = null
-    }
-
-    override fun onCleared() {
-        logInfo("onCleared", "ViewModel cleared, cancelling polling job")
-        super.onCleared()
-        pollingJob?.cancel()
+        )
     }
 }

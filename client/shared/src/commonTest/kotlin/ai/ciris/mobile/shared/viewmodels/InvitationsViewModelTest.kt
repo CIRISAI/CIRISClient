@@ -44,6 +44,8 @@ private class FakeInbox(
     var answerError: NodeRefusal? = null,
     /** The answer WAS signed (the row is gone on the node) but the reply never arrived. */
     var lostReply: Exception? = null,
+    /** What a decline came to: `declined_here` is one nobody was told of. */
+    val declined: String = "declined",
 ) : MembershipInvitesApi {
     val calls = mutableListOf<String>()
     override suspend fun myInvites(): InviteInbox {
@@ -58,7 +60,7 @@ private class FakeInbox(
         return InviteAnswer(state = state, proposalId = id, replyId = "r-$id", awaiting = awaiting)
     }
     override suspend fun accept(proposalId: String) = answer("accept", proposalId, "accepted", "the group's widening")
-    override suspend fun decline(proposalId: String) = answer("decline", proposalId, "declined", null)
+    override suspend fun decline(proposalId: String) = answer("decline", proposalId, declined, null)
 }
 
 class InvitationsViewModelTest {
@@ -96,7 +98,7 @@ class InvitationsViewModelTest {
     fun acceptingWaitsForTheConfirmAndIsNotJoining() {
         val api = FakeInbox()
         val vm = loaded(api)
-        vm.request(inboxRow("p1"), accept = true)
+        vm.askToAccept(inboxRow("p1"))
         assertNotNull(vm.confirming.value)
         assertTrue(api.calls.isEmpty(), "nothing is signed before the three-fact confirm")
         vm.confirm()
@@ -111,7 +113,7 @@ class InvitationsViewModelTest {
     fun anAcceptWithNoAnswerIsNotARefusalAndTheInboxIsReadAgain() {
         val api = FakeInbox(lostReply = RuntimeException("timed out"))
         val vm = loaded(api)
-        vm.request(inboxRow("p1"), accept = true)
+        vm.askToAccept(inboxRow("p1"))
         vm.confirm()
         assertTrue(assertNotNull(vm.refusal.value).isNoAnswer(), "drawn as no answer, not as a refusal")
         assertTrue(assertIs<InboxRead.Loaded>(vm.inbox.value).invites.isEmpty(), "re-read: Accept is no longer offered on a row that was answered")
@@ -121,31 +123,47 @@ class InvitationsViewModelTest {
     fun aDeclineWithA5xxAndNoIdIsNoAnswerAndAnIdIsStillARefusal() {
         val api = FakeInbox(answerError = NodeRefusal(null, "bad gateway", 502))
         val vm = loaded(api)
-        vm.request(inboxRow("p1"), accept = false)
-        vm.confirm()
+        vm.decline(inboxRow("p1"))
         assertTrue(assertNotNull(vm.refusal.value).isNoAnswer())
         val refused = FakeInbox(answerError = NodeRefusal("membership.not_found", "gone", 404))
         val vm2 = loaded(refused)
-        vm2.request(inboxRow("p1"), accept = false)
-        vm2.confirm()
+        vm2.decline(inboxRow("p1"))
         assertFalse(assertNotNull(vm2.refusal.value).isNoAnswer(), "a refusal with an id stays refused")
     }
 
     @Test
-    fun decliningIsItsOwnCall() {
+    fun decliningIsOnePressAndItsOwnCall() {
         val api = FakeInbox()
         val vm = loaded(api)
-        vm.request(inboxRow("p1"), accept = false)
-        vm.confirm()
+        vm.decline(inboxRow("p1"))
+        assertNull(vm.confirming.value, "a no is one press: nothing is asked before it (CSD-106)")
         assertEquals(listOf("decline p1"), api.calls)
         assertFalse(assertNotNull(vm.answered.value).accepted)
+        assertTrue(assertIs<InboxRead.Loaded>(vm.inbox.value).invites.isEmpty(), "the row is gone once it was read again")
+        assertFalse(assertNotNull(vm.answered.value).toldNobody)
+    }
+
+    @Test
+    fun aDeclineNobodyWasToldOfIsKnownAsThat() {
+        val vm = loaded(FakeInbox(declined = InviteAnswer.DECLINED_HERE))
+        vm.decline(inboxRow("p1"))
+        assertTrue(assertNotNull(vm.answered.value).toldNobody)
+    }
+
+    /** In a private group the key that invited is one of that group's: it names no person, and is looked up nowhere. */
+    @Test
+    fun aKeyOfAPrivateGroupIsNobodysOwn() {
+        val row = inboxRow("p1", InboxInvite.KIND_COMMUNITY)
+        assertEquals("ada", row.proposerKeyId, "a node that doesn't say: the person's own key")
+        assertEquals("ada", row.copy(privateRoom = false).proposerKeyId)
+        assertNull(row.copy(privateRoom = true).proposerKeyId)
     }
 
     @Test
     fun dismissingTheConfirmSendsNothing() {
         val api = FakeInbox()
         val vm = loaded(api)
-        vm.request(inboxRow("p1"), accept = true)
+        vm.askToAccept(inboxRow("p1"))
         vm.cancelConfirm()
         vm.confirm()
         assertTrue(api.calls.isEmpty())
@@ -156,7 +174,7 @@ class InvitationsViewModelTest {
         for (id in MEMBERSHIP_IDS) {
             val api = FakeInbox(answerError = NodeRefusal(id, "en", 409))
             val vm = loaded(api)
-            vm.request(inboxRow("p1"), accept = true)
+            vm.askToAccept(inboxRow("p1"))
             vm.confirm()
             assertEquals(id, vm.refusal.value?.reasonId, id)
             assertNull(vm.answered.value, "$id is not an answer given")

@@ -21,9 +21,11 @@ import ai.ciris.mobile.shared.models.selfreader.delegationForAct
 import ai.ciris.mobile.shared.models.selfreader.ownerAuthority
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,7 +109,8 @@ private data class SelfActReview(
 @Composable
 private fun SelfDirectedCard(apiClient: CIRISApiClient) {
     var outcome by remember { mutableStateOf<SelfStandingOutcome?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    // Loading only while the read is out: the card before its first ask is idle.
+    var loading by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf<SelfActPrompt?>(null) }
     var review by remember { mutableStateOf<SelfActReview?>(null) }
     var lastAct by remember { mutableStateOf<SelfActOutcome?>(null) }
@@ -143,13 +146,16 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(
-                onClick = { scope.launch { reloadStandings() } },
-                enabled = !loading,
-                modifier = Modifier.testableClickable("btn_self_refresh") {
-                    scope.launch { reloadStandings() }
-                },
-            ) { Text(uiText("network_ops.self.refresh", "Re-read standings")) }
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = { scope.launch { reloadStandings() } },
+                    enabled = !loading,
+                    modifier = Modifier.testableClickable("btn_self_refresh", enabled = !loading) {
+                        scope.launch { reloadStandings() }
+                    },
+                ) { Text(uiText("network_ops.self.refresh", "Re-read standings")) }
+                OffReason("btn_self_refresh", off = loading)
+            }
         }
 
         Text(
@@ -459,7 +465,9 @@ private fun SelfAxisCard(
                     // unreadable axis leaves both acts available, because we do
                     // not know that nothing was declared.
                     enabled = standing != SelfStanding.NEVER_DECLARED,
-                    modifier = Modifier.testableClickable("btn_self_lift_$tag") { onLift() },
+                    modifier = Modifier.testableClickable(
+                        "btn_self_lift_$tag", enabled = standing != SelfStanding.NEVER_DECLARED,
+                    ) { onLift() },
                 ) { Text(axisLiftLabel(axis.axis)) }
             }
             if (standing == SelfStanding.NEVER_DECLARED) {
@@ -684,7 +692,7 @@ private fun SelfActDialog(
             TextButton(
                 onClick = review,
                 enabled = ready,
-                modifier = Modifier.testableClickable("btn_self_review") { review() },
+                modifier = Modifier.testableClickable("btn_self_review", enabled = ready) { review() },
             ) { Text(uiText("network_ops.self.dialog.review", "Review")) }
         },
         dismissButton = {
@@ -847,10 +855,11 @@ private fun ReaderPolicyCard(apiClient: CIRISApiClient) {
             onValueChange = { subject = it },
             mono = true,
         )
+        val canRead = !loading && subject.isNotBlank()
         Button(
             onClick = { scope.launch { reloadFold(subject.trim()) } },
-            enabled = !loading && subject.isNotBlank(),
-            modifier = Modifier.testableClickable("btn_reader_fold") {
+            enabled = canRead,
+            modifier = Modifier.testableClickable("btn_reader_fold", enabled = canRead) {
                 scope.launch { reloadFold(subject.trim()) }
             },
         ) {
@@ -976,7 +985,7 @@ private fun ReaderFoldBody(
             } else {
                 MaterialTheme.colorScheme.onErrorContainer
             },
-            modifier = Modifier.testable("chip_reader_standing"),
+            modifier = Modifier.testableResting("chip_reader_standing"),
         ) {
             Text(
                 standingLabel,
@@ -1219,6 +1228,7 @@ private fun ReaderDecisionDialog(
     var picked by remember(prompt) { mutableStateOf(0) }
     var reason by remember(prompt) { mutableStateOf("") }
     val delegationId = authority.delegationForAct(picked, typedDelegation)
+    val ready = !working && delegationId != null && reason.isNotBlank()
     val confirm = { if (delegationId != null && reason.isNotBlank()) onConfirm(delegationId, reason.trim()) }
 
     AlertDialog(
@@ -1276,8 +1286,8 @@ private fun ReaderDecisionDialog(
         confirmButton = {
             TextButton(
                 onClick = confirm,
-                enabled = !working && delegationId != null && reason.isNotBlank(),
-                modifier = Modifier.testableClickable("btn_reader_confirm") { confirm() },
+                enabled = ready,
+                modifier = Modifier.testableClickable("btn_reader_confirm", enabled = ready) { confirm() },
             ) {
                 Text(
                     if (working) {

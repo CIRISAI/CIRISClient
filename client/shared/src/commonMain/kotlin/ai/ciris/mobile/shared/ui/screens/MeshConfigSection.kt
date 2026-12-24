@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
@@ -272,6 +273,7 @@ fun MeshConfigSection(
     val history by viewModel.history.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val busy by viewModel.busy.collectAsState()
+    val readFailure by viewModel.readFailure.collectAsState()
     val error by viewModel.error.collectAsState()
     val notServed by viewModel.notServed.collectAsState()
     val writeResult by viewModel.writeResult.collectAsState()
@@ -313,18 +315,12 @@ fun MeshConfigSection(
                         )
                     }
                 }
-                IconButton(
-                    onClick = { viewModel.refresh() },
-                    enabled = !loading,
-                    modifier = Modifier.testableClickable("btn_mesh_config_refresh", enabled = !loading) { viewModel.refresh() },
-                ) {
-                    Icon(CIRISIcons.refresh, contentDescription = localizedString("mobile.common_refresh"))
-                }
+                RefreshAction("btn_mesh_config_refresh", reading = loading, onRefresh = { viewModel.refresh() })
             }
 
             AnimatedVisibility(visible = expanded) {
                 Column(
-                    modifier = Modifier.testable("state_config_mesh", meshPlaneState(loading, error, read, notServed)),
+                    modifier = Modifier.testable("state_config_mesh", meshPlaneState(loading, readFailure, read, notServed)),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (loading && read == null) {
@@ -332,10 +328,10 @@ fun MeshConfigSection(
                             CircularProgressIndicator()
                         }
                     }
+                    readFailure?.let { ReadFailureBlock(it, tagPrefix = "state_config_mesh_", refusedTag = null, inline = true) }
                     error?.let {
                         Text(
-                            text = it,
-                            modifier = Modifier.testable("state_config_mesh__error"),
+                            text = localizedString(it),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -1024,10 +1020,10 @@ private fun MeshConfigWriteDialog(
  * What the plane's own tag says: how its read stands, by CSD-023's names. A failed read leaves the plane it held
  * drawn under the error, and is said as the error.
  */
-internal fun meshPlaneState(loading: Boolean, error: String?, read: MeshConfigRead?, notServed: Boolean): String = when {
+internal fun meshPlaneState(loading: Boolean, failure: ReadFailure?, read: MeshConfigRead?, notServed: Boolean): String = when {
     loading -> "loading"
-    notServed -> "not_on_this_node"
-    error != null -> "error"
+    notServed || failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    failure != null -> "error"
     read != null -> "populated"
     else -> "idle"
 }

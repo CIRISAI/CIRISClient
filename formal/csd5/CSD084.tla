@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 594 distinct states with this model; TLC
+   The Python explorer reaches 734 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -39,7 +39,7 @@ Norm(s) ==
     LET n1 == IF (s.r_health = "pending") THEN s ELSE Drop_waiting(s)
         n2 == IF (n1.r_health = "idle") THEN n1 ELSE Drop_stopped(n1)
         n3 == IF (n2.r_health # "failed") THEN n2 ELSE Drop_outcome_shown(n2)
-        n4 == IF ((n3.r_health = "failed") \/ (n3.l_act_failed = "true")) THEN n3 ELSE Drop_error_closed(n3)
+        n4 == IF (n3.r_health # "ok") THEN n3 ELSE Drop_error_closed(n3)
     IN  n4
 
 Init == st =
@@ -120,7 +120,7 @@ Press_remove_recent ==
     /\ st.sheet = "none"
     /\ ((st.r_setting = "ok") /\ (st.c_setting_any = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({st} \cup {Ask_setting(st)})}
+    /\ st' \in {Norm(t) : t \in ({Set_act_failed_true(Set_error_closed_false(st))} \cup {Ask_setting(st)})}
 
 Press_restart ==
     /\ st.sheet = "none"
@@ -144,7 +144,7 @@ Press_error_close ==
     /\ st.sheet = "none"
     /\ (((st.r_health = "failed") \/ (st.l_act_failed = "true")) /\ (~(st.l_error_closed = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_error_closed_true(st)}}
+    /\ st' \in {Norm(t) : t \in {Set_act_failed_false(Set_error_closed_true(st))}}
 
 Next ==
     \/ Answer_health

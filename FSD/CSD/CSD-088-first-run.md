@@ -80,7 +80,7 @@ meaning, not the final string.
 | PRIVACY | Always hide when I talk (`shaped_only`) | Selectable: the node accepts all three positions and serves no availability member (answered, CIRISServer ebed33ab) | No call or file shows a watcher what you are doing | The same wait and data as the line above. No calls or streams. Files by `files_max_bytes.shaped_only`: 0 reads "Files can't be sent or received in this mode.", N reads "Only files up to {limit} can be sent or received.", null says nothing. People who didn't choose this can't be reached | Yes |
 | PRIVACY | Help others connect | On, from `relay.default` at the chosen position (CC ruling 2026-11-30: relay is independent of the privacy option; on at every position, observed). Absent with anonymous, and for a minor or an undeclared age. A serve seat (`relay.is_fact`): a fact line, no control. A phone (`relay.phone_wifi_charging_only`): the line says Wi-Fi while charging; the override is not built (CSD-083 gap `phone-device-state-not-reported`) | Others can reach people through you. With announce on it carries for everyone; with announce off for your contacts only (`relay.reach`, both served: the screen draws the one for the announce answer, never infers it) | Uses your data; routes already handed out can't be recalled. At "Always hide when I talk" it carries only messages and anonymous-tier traffic (`relay.carries.shaped_only`): no unhidden traffic, no calls, and files only up to the limit above. Off: "You can connect through others, but others can't connect through you." | Yes |
 | PRIVACY | Anonymous identity | Not chosen; shown and selectable (§2.2.1). Absent for a minor, an undeclared age, add-device, an existing install, a remote client and a serve seat | Nobody can tell which device is yours | You can only choose this when you first set up a device, and it can't be undone. Needs a device that has not joined the network (`setup_anonymous_requires_unannounced`). Until the network is large enough the node refuses it by name (`onion_tier_unavailable_floor`) and the screen says so with the per-layer counts it serves (§2.2.1) | No |
-| PRIVACY, phone | Wi-Fi and mobile data, under "Hide when I talk" | Not built (CSD-083 gap `phone-networks-not-drawn`). Today a phone draws the three positions once and sends the one position (the node accepts a single position for both networks, §3.1); no figure is said for either network (gap `hiding-costs-not-said`) | Each network has its own figures, so a contradictory combination cannot be chosen | Hiding on mobile data costs more; Wi-Fi only shows a watcher the phone moved. Today one choice covers both, and its cost in data is not said | Yes |
+| PRIVACY, phone | Wi-Fi and mobile data, under "Hide when I talk" | Not built (CSD-083 gap `phone-networks-not-drawn`). A phone draws the three positions once and sends the one position (the node accepts a single position for both networks, §3.1); a line under it says that it covers both networks, with the figures for mobile data beside those for Wi-Fi | Each network has its own figures, so a contradictory combination cannot be chosen | Hiding on mobile data costs more; Wi-Fi only shows a watcher the phone moved. Today one choice covers both, and the line under it says what that costs on mobile data | Yes |
 | PRIVACY, phone | "Always hide when I talk", once offered | One setting for the device: both networks on, no network controls | Hidden on every network, so "always" stays true | The option states the mobile data figures | Yes; leaving it for rung 2 keeps both on until changed |
 | AI | Agent template (`btn_setup_advanced`) | Ally | As CSD-082 | Chosen once, at setup | No |
 | AI | Free AI (`btn_use_free_ai`), or provider and model | As CSD-082 | As CSD-082 | As CSD-082 | Yes, CSD-021 |
@@ -421,12 +421,14 @@ Observed on a real 0.6 node, 2026-12-02:
 | value | 0.6 |
 |---|---|
 | the first run, end to end | works through the desktop app: setup, the claim and sign-in |
-| the node's codes, `GET /v1/self/node-code` | keeps the V1 `code`, which is what the claim uses, and adds `contact_code`, `contact_qr_payload` and `contact_code_unavailable` (V4, CIRISServer 844c0a74). `contact_code` is for device and admin flows; the person's "add me" code is `/v1/self/contact-code` (CSD-092) |
+| the node's codes, `GET /v1/federation/node-code` | keeps the V1 `code`, which is what the claim uses, and adds `contact_code`, `contact_qr_payload` and `contact_code_unavailable` (V4, CIRISServer 844c0a74). `contact_code` is for device and admin flows; the person's "add me" code is `/v1/self/contact-code` (CSD-092) |
 | my contact code, `GET /v1/self/contact-code` | answers 200 after a claim, format `fedcode-e2` |
 | the choices, `/v1/setup/options` (§3.1) | built on the server; no client UI calls it |
 
-In this tree the client reads none of the V4 members (gap `self-node-code`, §6.1). It calls
-`/v1/setup/options` (§3.1, §4) and draws the PRIVACY step from it.
+The claim takes the V1 `code`, and that is the member the client reads for it (`SetupNode.nodeCode`); setup needs
+none of the V4 members. An earlier draft of this card named the route `/v1/self/node-code`; no server serves that
+path (0.7.8, `src/federation_nodecode.rs`). The client calls `/v1/setup/options` (§3.1, §4) and draws the PRIVACY
+step from it.
 
 ## 4. Flow (how)
 
@@ -487,25 +489,13 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
-- id: self-node-code
-  card: 'on edition 2 the node''s codes are read from GET /v1/self/node-code: the V1 code for the claim, and contact_code (V4) for device and admin flows'
-  code: 'the claim reads GET /v1/federation/node-code, and no V4 member is read; setup on 0.6 still worked through the desktop app'
-  issue: 'CIRISClient#739'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: 'v1/self/node-code'
-- id: hiding-costs-not-said
-  card: 'each hiding position says what it costs on this device, in the node''s own figures: how long a message waits, at what speed, and how much data a month each way whether the person writes or not (section 2.2)'
-  code: 'PrivateStep draws each position with what it gives and a cost line that names no figure, on every device. The node sends the figures (GET /v1/setup/options, mean_latency_ms and monthly_cover_bytes_each_way: about 67 GB a month each way on a home computer, 34 GB on a phone''s Wi-Fi, 8.4 GB on mobile data), PrivacyFigures reads them, and only a test calls it; the sentences (mobile.setup_privacy_fig_wait, _speed, _data, _phone_both) are in the bundle and drawn nowhere'
-  issue: 'CIRISClient#698'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/PrivateStep.kt
-  open_until: 'PrivacyFigures\.of\(|setup_privacy_fig_data'
+[]
 ```
 
 **Open questions from the 0.6 run.**
 
-1. **Does the claim need `/v1/self/node-code` at all on 0.6?** Setup worked through
-   the desktop app while the client read `/v1/federation/node-code`. Who answers:
-   CIRISServer, whether that route stays on 0.6 or the desktop path never needed it.
+1. **Which route answers the node's codes? Closed:** `GET /v1/federation/node-code`, the V1 code
+   for the claim and the V4 members beside it (CIRISServer 0.7.8, `src/federation_nodecode.rs`).
 2. **Which code does a just-claimed person share? Closed:** their own code,
    `/v1/self/contact-code` (`fedcode-e2`). The node-code's `contact_code` is for device
    and admin flows (CIRISServer).
