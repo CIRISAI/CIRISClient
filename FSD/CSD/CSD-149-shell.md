@@ -74,7 +74,8 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
 1. **Top bar.** It names the open destination, or the opened thing with its
    circle. It never names one circle over a list that spans several. The stop
    (CSD-145, `btn_stop_everything`) is at its end, in every destination, in the
-   same place. This card adds nothing to the stop and changes nothing in it.
+   same place, for a session that can stop the assistant (CSD-145 §2.1). This
+   card adds nothing to the stop and changes nothing in it.
 2. **Conditions notice.** The place under the top bar is the shell's
    `notice` (CIRISConstitution#251, ruled 2026-12-19; registry draft 7, CC
    `csd/CSD.md` §5.2). A `notice_<kind>` is a standing state that the shell
@@ -626,7 +627,8 @@ instances:
 ```yaml csd:acts
 acts:
   # The stop (CSD-145, `btn_stop_everything`): in the top bar of every destination, in every state, in one place. It
-  # opens CSD-145's sheet, which is that card's.
+  # opens CSD-145's sheet, which is that card's. An observer's session has none where an assistant runs (CSD-145 §2.1):
+  # what a session may do is no input of this model.
   - {id: stop, effect: [{leave: true}]}
   # The list asks by itself when its destination opens (the placed card's own read). Not a control.
   - {id: load, present: "listed and list = idle", effect: [{ask: list}]}

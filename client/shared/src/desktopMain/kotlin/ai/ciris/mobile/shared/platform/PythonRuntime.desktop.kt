@@ -197,11 +197,11 @@ actual class PythonRuntime internal constructor(
         return same
     }
 
-    /** Who has this home open, or holds a port a node here needs, and that in words for a log; null when a start may go on. */
-    private fun homeHeldBy(): Pair<ai.ciris.mobile.shared.backend.HomeHeldBy, String>? =
-        HomeHolder.who(nodeHomeDir())?.let { it.by to it.toString() }
+    /** Who has this home open, or holds a port a node here needs; null when a start may go on. */
+    private fun homeHeldBy(): String? =
+        HomeHolder.of(nodeHomeDir())
             ?: backendPorts().filter { !PortRelease.isFree(it) }.takeIf { it.isNotEmpty() }
-                ?.let { ai.ciris.mobile.shared.backend.HomeHeldBy.PORT to "another process, on port ${it.joinToString()}," }
+                ?.let { "another process, on port ${it.joinToString()}," }
 
     private fun instanceIdIn(json: String): String? =
         Regex("\"instance_id\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
@@ -333,18 +333,14 @@ actual class PythonRuntime internal constructor(
             return serverUrl
         }
         if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Ended) {
-            throw ai.ciris.mobile.shared.backend.StartFailure.Ended("Cannot connect to CIRIS server at $serverUrl. ${answer.why}")
+            throw RuntimeException("Cannot connect to CIRIS server at $serverUrl. ${answer.why}")
         }
         if (homeHeld) {
             throw ai.ciris.mobile.shared.backend.HomeInUseException(
                 "CIRIS already runs in ${nodeHomeDir().path} and does not answer at $serverUrl. Close the other CIRIS, then start this app again.",
-                by = HomeHolder.who(nodeHomeDir())?.by ?: ai.ciris.mobile.shared.backend.HomeHeldBy.ANOTHER_CIRIS,
             )
         }
-        throw ai.ciris.mobile.shared.backend.StartFailure.NothingAnswered(
-            serverUrl, (firstStartMs / 1000).toInt(),
-            "Cannot connect to CIRIS server at $serverUrl. Please ensure the server is running.",
-        )
+        throw RuntimeException("Cannot connect to CIRIS server at $serverUrl. Please ensure the server is running.")
     }
 
     /**
@@ -540,12 +536,10 @@ actual class PythonRuntime internal constructor(
 
         val cirisServer = findExecutable("ciris-server")
         if (cirisServer == null) {
-            val install = "pip install --upgrade ciris-server"
-            throw ai.ciris.mobile.shared.backend.StartFailure.NotInstalled(
-                install,
+            throw RuntimeException(
                 "Could not find the 'ciris-server' executable on PATH.\n\n" +
                 "This is the local CIRIS federation node — install it with:\n" +
-                "    $install\n\n" +
+                "    pip install --upgrade ciris-server\n\n" +
                 "Then make sure the 'ciris-server' console command is on your PATH " +
                 "(the same environment this app launches from) and restart the app."
             )
@@ -559,13 +553,13 @@ actual class PythonRuntime internal constructor(
         // open: the AI assistant with its node inside, changing the store and silent; a backend that was just stopped
         // and still holds its ports for a moment (CIRISClient#40). It is waited for, never ended and never joined by a
         // second node. If it answers, it is the one to use (CIRISClient#53); if it leaves, the start goes on.
-        var saidHolder: Pair<ai.ciris.mobile.shared.backend.HomeHeldBy, String>? = null
+        var saidHolder: String? = null
         val waited = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
             before = { stillWanted(stop) },
             answers = { checkExistingServer() != ExistingServerState.NOT_RUNNING },
             ended = {
                 val holder = homeHeldBy()
-                if (holder != null && holder != saidHolder) println("[PythonRuntime.desktop] ${holder.second} has $home open and does not answer yet — waiting, starting no other")
+                if (holder != null && holder != saidHolder) println("[PythonRuntime.desktop] $holder has $home open and does not answer yet — waiting, starting no other")
                 if (holder != null) saidHolder = holder
                 if (holder == null) "nobody else is here" else null
             },
@@ -578,9 +572,8 @@ actual class PythonRuntime internal constructor(
             }
             is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Unit
             ai.ciris.mobile.shared.backend.FirstAnswer.Silent -> throw ai.ciris.mobile.shared.backend.HomeInUseException(
-                "CIRIS was not started a second time: ${saidHolder?.second} has $home open, and nothing answered at $serverUrl " +
+                "CIRIS was not started a second time: $saidHolder has $home open, and nothing answered at $serverUrl " +
                     "for ${firstStartMs / 1000} seconds. Close the other CIRIS, then start this app again.",
-                by = saidHolder?.first ?: ai.ciris.mobile.shared.backend.HomeHeldBy.ANOTHER_CIRIS,
             )
         }
 
@@ -754,14 +747,21 @@ actual class PythonRuntime internal constructor(
         isReady
     }
 
-    /**
-     * None: `ciris-server` has no services to count, and an AI assistant the launcher started prints its lines
-     * elsewhere. 0 of 0 says so, and the start is over when health answers. A "1 of 1" made here was drawn as a count.
-     */
-    actual override suspend fun getServicesStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
+    actual override suspend fun getServicesStatus(): Result<Pair<Int, Int>> = runCatching {
+        // NODE VENDOR DRIFT #15 (restored after the 2.9.28 re-vendor dropped it):
+        // ciris-server has no agent-style /v1/system/startup-status service-count
+        // endpoint. Degrade gracefully: treat the node as a single "service" that
+        // is online once its read API answers. This lets the startup service loop
+        // complete promptly (online == total) instead of waiting on the slower
+        // health-only fallback. Returns (0, 0) while the node is not yet up.
+        val up = checkHealth().getOrNull() == true
+        if (up) Pair(1, 1) else Pair(0, 0)
+    }
 
-    /** None: no step is reported on a desktop. */
-    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
+    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> {
+        // Desktop doesn't track prep steps via console - assume complete when server starts
+        return Result.success(Pair(8, 8))
+    }
 
     actual override fun shutdown() {
         // From here on no start that began before this one may start a node.

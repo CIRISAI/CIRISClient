@@ -337,10 +337,6 @@ class InteractViewModel(
         isFirstLoad = true
         pollingJob?.cancel()
         pollingJob = null
-        // These went on asking with nobody signed in, and the next sign-in started a second status and health poll
-        // beside them.
-        statusJob?.cancel()
-        statusJob = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()

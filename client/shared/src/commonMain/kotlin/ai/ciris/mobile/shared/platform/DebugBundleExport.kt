@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.platform
 
+import ai.ciris.mobile.shared.localization.LocalizationHelper
+
 /**
  * Write a debug bundle somewhere the user can actually reach it, and return a
  * human-readable description of where it went (or null if it could not be
@@ -33,6 +35,16 @@ expect fun copyToClipboard(text: String): Boolean
  * itself. Nothing here overwrites: an existing name gets a numbered sibling.
  */
 expect fun saveFileCopy(fileName: String, mediaType: String, bytes: ByteArray): String?
+
+/**
+ * Where a person finds a file this app wrote on an iPhone or iPad, in words: the system's own Files app lists this app's
+ * folder under the device. [listed] is whether it does, which the app's Info.plist decides. Without it the file is inside
+ * the app, sharing is the way out, and only the app is named. Never the path: it is a place nobody can open.
+ */
+internal fun placeOnIphone(listed: Boolean, device: String, app: String, fileName: String): String {
+    if (!listed) return "$app › $fileName"
+    return listOf(LocalizationHelper.getString("mobile.saved_in_files_app"), device, app, fileName).joinToString(" › ")
+}
 
 /**
  * Whether this app can hand a file to the system share sheet (CIRISClient#249,

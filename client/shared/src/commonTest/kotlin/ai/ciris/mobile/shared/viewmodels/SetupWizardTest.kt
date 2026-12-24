@@ -12,6 +12,7 @@ import ai.ciris.mobile.shared.models.SetupOptionsWrite
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
+import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.platform.ClaimPinFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -56,12 +57,14 @@ class SetupWizardTest {
         options: RecordingOptions = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(optionsJson))),
         join: RecordingAddDevice = RecordingAddDevice(),
         itemTimeoutMs: Long = 5_000,
+        /** What the wizard talks to instead of [node], for a call that has to suspend. */
+        over: SetupNode = node,
     ): Rig {
         val kept = mutableMapOf<String, String>()
         val vm = SetupViewModel(
             FakeCIRISApiClientForBilling(),
             hasAgent = hasAgent,
-            nodeOverride = node,
+            nodeOverride = over,
             addDeviceApiOverride = join,
             setupOptionsOverride = options,
             deviceStore = { k, v -> kept[k] = v },
@@ -440,7 +443,7 @@ class SetupWizardTest {
             a.items,
         )
         assertEquals(
-            listOf("mint", "node-code", "claim", "age:adult", "announce", "edition", "grant", "edition", "capture", "complete", "anchor"),
+            listOf("mint", "node-code", "claim", "age:adult", "announce", "edition", "grant", "capture", "complete", "anchor"),
             r.node.calls,
         )
         assertEquals(1, r.options.writes.size, "the privacy options go once, after the claim")
@@ -561,11 +564,11 @@ class SetupWizardTest {
 
     // ── Apply: every outcome of every item reaches state ─────────────────────────────────────
 
-    // csd-case: CSD-147 identity=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 identity=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 identity_result=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 identity_result=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 owner_probe=ok @CSD-083(mode=agent)
+    // csd-case: CSD-147 identity=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 identity=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 identity_result=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 identity_result=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 owner_probe=ok @CSD-083(mode=node)
     @Test
     fun identityOutcomes() = runBlocking {
         // Made, loaded from a folder, linked from a token.
@@ -611,7 +614,7 @@ class SetupWizardTest {
         // Another refusal, a bare 404, and no answer.
         for ((thrown, expected) in listOf(
             RecordingSetupNode.refusal(403, "self_identity.owner_gated") to ItemOutcome.Refused("self_identity.owner_gated", 403),
-            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.NotServed(status = 404),
+            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.Refused("http.404", 404),
             RuntimeException("socket closed") to ItemOutcome.Failed(),
         )) rig(hasAgent = false).let { r ->
             r.node.mint = { _, _, _ -> throw thrown }
@@ -630,10 +633,10 @@ class SetupWizardTest {
         }
     }
 
-    // csd-case: CSD-147 claim=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 claim=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 claim_result=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 claim_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 claim=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 claim=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 claim_result=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 claim_result=failed @CSD-083(mode=node)
     @Test
     fun claimOutcomes() = runBlocking {
         suspend fun claimWith(setup: RecordingSetupNode.() -> Unit, pin: String? = "PIN"): Pair<ApplyState, RecordingSetupNode> {
@@ -649,7 +652,7 @@ class SetupWizardTest {
             assertEquals(ApplyPhase.OWNER_SIGN_IN, it.phase)
         }
         claimWith({ probe = { NodeOwnershipProbe.RouteAbsent } }, pin = null).first.let {
-            assertEquals(ItemOutcome.Refused(OwnedNodeClaim.NODE_TOO_OLD, retryable = false), it.outcome(ApplyItem.CLAIM))
+            assertEquals(ItemOutcome.Refused(OwnedNodeClaim.NODE_TOO_OLD, retryable = true), it.outcome(ApplyItem.CLAIM), "its sentence says to update and try again")
             assertEquals(ApplyPhase.STOPPED, it.phase, "too old is named, and is not the owner's sign-in")
         }
         // An answer with no role; a refusal by id that another try may change.
@@ -674,19 +677,47 @@ class SetupWizardTest {
         )
     }
 
+    /** No answer when its time is over is no answer: the claim may have landed, so who owns the device is asked before anything is said. */
     @Test
-    fun aClaimThatNeverAnswersEndsAsFailedAndRetryable() = runBlocking {
-        val r = rig(hasAgent = false, itemTimeoutMs = 50)
-        r.vm.answerLocalAdult(traces = false)
-        r.vm.toReview()
-        assertTrue(r.vm.apply(claimPin = { kotlinx.coroutines.delay(10_000); "p" }))
-        val a = r.vm.settled()
-        assertEquals(ItemOutcome.Failed(SetupViewModel.CLAIM_SETTLE_TIMEOUT, retryable = true), a.outcome(ApplyItem.CLAIM))
+    fun aClaimThatNeverAnswersAsksWhoOwnsTheDeviceWhenItsTimeIsOver() = runBlocking {
+        for ((owner, claim, phase) in listOf(
+            Triple(NodeOwnership.FRESH, ItemOutcome.Failed(SetupApplyRunner.CLAIM_DID_NOT_LAND, retryable = true), ApplyPhase.STOPPED),
+            Triple(NodeOwnership.CLAIMED, ItemOutcome.Refused(OwnedNodeClaim.ALREADY_CLAIMED, retryable = false), ApplyPhase.OWNER_SIGN_IN),
+        )) {
+            val r = rig(hasAgent = false, itemTimeoutMs = 50)
+            r.node.probe = { NodeOwnershipProbe.Known(owner) }
+            r.vm.answerLocalAdult(traces = false)
+            r.vm.toReview()
+            assertTrue(r.vm.apply(claimPin = { kotlinx.coroutines.delay(10_000); "p" }))
+            val a = r.vm.settled()
+            assertEquals(claim to phase, a.outcome(ApplyItem.CLAIM) to a.phase, "$owner")
+        }
     }
 
+    /** The CIRIS ID the same way. A second try is safe where nobody owns the device: a name it made after all is held, and said to be. */
+    @Test
+    fun aCirisIdThatNeverAnswersAsksWhoOwnsTheDeviceWhenItsTimeIsOver() = runBlocking {
+        for ((owner, identity, phase) in listOf(
+            Triple(NodeOwnership.FRESH, ItemOutcome.Failed(SetupViewModel.STEP_TIMED_OUT, retryable = true), ApplyPhase.STOPPED),
+            Triple(NodeOwnership.CLAIMED, ItemOutcome.Refused(OwnedNodeClaim.ALREADY_CLAIMED, retryable = false), ApplyPhase.OWNER_SIGN_IN),
+        )) {
+            val node = RecordingSetupNode()
+            val r = rig(hasAgent = false, node = node, itemTimeoutMs = 50, over = object : SetupNode by node {
+                override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity = awaitCancellation()
+            })
+            node.probe = { NodeOwnershipProbe.Known(owner) }
+            r.vm.answerLocalAdult(traces = false)
+            val a = r.applied()
+            assertEquals(identity to phase, a.outcome(ApplyItem.IDENTITY) to a.phase, "$owner")
+            assertFalse("claim" in node.calls, "$owner: nothing is claimed without it")
+        }
+    }
+
+    // csd-case: CSD-147 session=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 session_result=refused @CSD-083(mode=node)
     // csd-case: CSD-147 session=refused @CSD-083(mode=agent)
     // csd-case: CSD-147 session_result=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 session_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 session_result=failed @CSD-083(mode=node)
     @Test
     fun ownerSessionOutcomes() = runBlocking {
         // A provider owner: the claim carries the pair; with no session from the claim the held token is exchanged.
@@ -706,13 +737,15 @@ class SetupWizardTest {
             r.applied()
             assertFalse("exchange" in r.node.calls)
         }
-        // A held token past its lifetime: the node refuses it.
-        rig(hasAgent = false).let { r ->
+        // A held token past its lifetime: the node refuses it, with an assistant and without.
+        for (agent in listOf(false, true)) rig(hasAgent = agent).let { r ->
             r.node.claimAnswer = { ClaimRemoteResponse(waId = "wa-1", role = "SYSTEM_ADMIN") }
             r.node.exchange = { throw RecordingSetupNode.refusal(401, "auth.oauth.token_expired") }
             r.vm.holdProviderSignIn("apple", "old-token", "sub", null, "Ada")
             r.vm.setAge(AgeAnswer.ADULT)
-            assertEquals(ItemOutcome.Refused("auth.oauth.token_expired", 401), r.applied().outcome(ApplyItem.OWNER_SESSION))
+            // Only a device with an assistant asks whether one is wanted.
+            if (agent) r.vm.edit { it.copy(agent = it.agent.copy(wantsAssistant = false)) }
+            assertEquals(ItemOutcome.Refused("auth.oauth.token_expired", 401), r.applied().outcome(ApplyItem.OWNER_SESSION), "assistant=$agent")
         }
         // No token and no session: not sent, said.
         rig(hasAgent = false).let { r ->
@@ -743,23 +776,23 @@ class SetupWizardTest {
         }
     }
 
-    // csd-case: CSD-147 record_age=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 record_age=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 age_result=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 age_result=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 announce=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 announce=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 visibility_result=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 visibility_result=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 options=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 options=failed @CSD-083(mode=agent)
-    // csd-case: CSD-147 privacy_result=refused @CSD-083(mode=agent)
-    // csd-case: CSD-147 privacy_result=failed @CSD-083(mode=agent)
+    // csd-case: CSD-147 record_age=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 record_age=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 age_result=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 age_result=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 announce=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 announce=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 visibility_result=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 visibility_result=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 options=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 options=failed @CSD-083(mode=node)
+    // csd-case: CSD-147 privacy_result=refused @CSD-083(mode=node)
+    // csd-case: CSD-147 privacy_result=failed @CSD-083(mode=node)
     @Test
     fun ageVisibilityAndPrivacyOutcomes() = runBlocking {
         for ((thrown, expected) in listOf(
-            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.NotServed(status = 404),
-            RecordingSetupNode.refusal(501, SetupViewModel.AGE_AWAITS_PERSIST) to ItemOutcome.NotServed(SetupViewModel.AGE_AWAITS_PERSIST, 501),
+            RecordingSetupNode.refusal(404, null, body = null) to ItemOutcome.Refused("http.404", 404),
+            RecordingSetupNode.refusal(501, "self.age_awaits_persist") to ItemOutcome.Refused("self.age_awaits_persist", 501),
             RecordingSetupNode.refusal(400, "self.age_band_invalid") to ItemOutcome.Refused("self.age_band_invalid", 400),
             RuntimeException("reset") to ItemOutcome.Failed(),
         )) rig(hasAgent = false).let { r ->
@@ -830,7 +863,7 @@ class SetupWizardTest {
         }
         assertEquals(ItemOutcome.Failed(ANALYSIS_EDITION_UNKNOWN, retryable = true), applyWith { editionAnswer = { NodeEdition.UNKNOWN } }.first.outcome(ApplyItem.SCORING))
         assertEquals(ItemOutcome.Refused("consent.single_key_node", 409), applyWith { grant = { CapacityAnswer.Refused(409, "consent.single_key_node") } }.first.outcome(ApplyItem.SCORING))
-        assertEquals(ItemOutcome.NotServed(status = 404), applyWith { grant = { CapacityAnswer.NotServed } }.first.outcome(ApplyItem.SCORING))
+        assertEquals(ItemOutcome.Refused("http.404", 404), applyWith { grant = { CapacityAnswer.NotServed } }.first.outcome(ApplyItem.SCORING))
         applyWith { grant = { CapacityAnswer.NoAnswer } }.let { (a, calls) ->
             assertEquals(ItemOutcome.Done(), a.outcome(ApplyItem.SCORING), "the one re-read said granted")
             assertEquals(1, calls.count { it == "grant" }, "never re-sent")
@@ -839,16 +872,16 @@ class SetupWizardTest {
             ItemOutcome.Failed(ANALYSIS_NOT_GRANTED, retryable = false),
             applyWith { grant = { CapacityAnswer.NoAnswer }; readGrant = { CapacityAnswer.Done("unspecified", null) } }.first.outcome(ApplyItem.SCORING),
         )
-        assertEquals(ItemOutcome.NotServed(status = 404), applyWith { capture = { CaptureWrite.NotServed } }.first.outcome(ApplyItem.TRACES))
+        assertEquals(ItemOutcome.Refused("http.404", 404), applyWith { capture = { CaptureWrite.NotServed } }.first.outcome(ApplyItem.TRACES))
         assertEquals(ItemOutcome.Refused("config.denied", 403), applyWith { capture = { CaptureWrite.Refused(403, "config.denied") } }.first.outcome(ApplyItem.TRACES))
         assertEquals(ItemOutcome.Failed(retryable = false), applyWith { capture = { CaptureWrite.NoAnswer } }.first.outcome(ApplyItem.TRACES))
         // The capture goes before the agent's setup (CIRISClient#366).
         applyWith {}.second.let { assertTrue(it.indexOf("capture") < it.indexOf("complete")) }
-        // Edition 1: the one consent carries both answers.
+        // There is no edition 1 (retired 2026-12-05): what a Yes sends is the capture and the one grant, whatever is read there.
         applyWith { editionAnswer = { NodeEdition.EDITION_1 } }.let { (a, calls) ->
-            assertEquals(listOf("consent:true"), calls.filter { it.startsWith("consent") })
+            assertEquals(listOf("capture"), calls.filter { it in setOf("grant", "capture") || "consent" in it })
             assertEquals(ItemOutcome.Done(), a.outcome(ApplyItem.TRACES))
-            assertEquals(ItemOutcome.Done(), a.outcome(ApplyItem.SCORING))
+            assertEquals(ItemOutcome.Failed(ANALYSIS_EDITION_UNKNOWN, retryable = true), a.outcome(ApplyItem.SCORING))
         }
         // A build with no agent has no traces of its own to capture.
         assertEquals(ItemOutcome.Skipped(SetupApplyRunner.TRACES_NO_AGENT), applyWith(hasAgent = false) {}.first.outcome(ApplyItem.TRACES))
@@ -971,7 +1004,7 @@ class SetupWizardTest {
 
     // ── Adding this device ─────────────────────────────────────────────────────────────────────
 
-    // csd-case: CSD-147 join=done @CSD-083(mode=agent)
+    // csd-case: CSD-147 join=done @CSD-083(mode=node)
     @Test
     fun theJoinPathSendsAtApplyWhenStepOneDidNotAndTakesTheSeatsSession() = runBlocking {
         val r = rig(hasAgent = false)
@@ -1005,6 +1038,7 @@ class SetupWizardTest {
         assertEquals(ItemOutcome.Failed(SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY, retryable = false), a.outcome(ApplyItem.OWNER_SESSION))
         assertNull(a.session, "no session that 401s is handed to the app")
         assertNull(r.vm.takeOwnerSession())
+        assertEquals(1, r.node.dropped, "and this device stops sending it")
         assertTrue(r.node.calls.count { it == "owner-surface" } > 1, "asked again while it refused: ${r.node.calls}")
         // Login then says why, in one sentence, and not "sign in with the same credentials".
         assertEquals(SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY, joinedWithoutSessionNotice(a, null))
@@ -1033,9 +1067,10 @@ class SetupWizardTest {
         assertEquals(ItemOutcome.Done("add_device"), a.outcome(ApplyItem.OWNER_SESSION))
         assertEquals("tok-joined", r.vm.takeOwnerSession()?.accessToken)
         assertEquals(3, r.node.calls.count { it == "owner-surface" })
+        assertEquals(0, r.node.dropped)
     }
 
-    // csd-case: CSD-147 join=refused @CSD-083(mode=agent)
+    // csd-case: CSD-147 join=refused @CSD-083(mode=node)
     @Test
     fun aJoinThatEndsUnapprovedIsRefusedAndRetryable() = runBlocking {
         val r = rig(hasAgent = false)

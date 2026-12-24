@@ -1,9 +1,15 @@
 {
- "state": "p13a",
+ "state": "p15mut",
  "tests": [
-  "*AgentRateBudgetTest*",
+  "*SetupWizardTest*",
+  "*AddDeviceSetupTest*",
+  "*SetupCompletionCasesTest*",
+  "*SetupReadBackTest*",
+  "*AddThisDeviceCasesTest*",
+  "*SetupPagesCasesTest*",
+  "*HidingCostsDrawnTest*",
   "*LaunchWiringTest*",
-  "*NodeWaitBlockTest*",
-  "*StartupBrainProbeWaitTest*"
+  "*ClaimNodeMinorRefusalTest*",
+  "*ModerationCatalogueTest*"
  ]
 }

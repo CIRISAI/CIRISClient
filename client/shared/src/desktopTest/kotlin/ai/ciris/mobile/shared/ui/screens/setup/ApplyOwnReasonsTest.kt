@@ -29,22 +29,26 @@ class ApplyOwnReasonsTest {
     private val drawn = mapOf(
         "SetupApplyRunner.CLAIM_NOT_CONFIRMED" to Line(ApplyItem.CLAIM, refused = true, generic = "the device answered and named no owner's role"),
         "SetupApplyRunner.CLAIM_DID_NOT_LAND" to Line(ApplyItem.CLAIM),
+        "SetupApplyRunner.CLAIM_WAITS" to Line(ApplyItem.CLAIM, refused = true),
+        "SetupApplyRunner.DID_NOT_HAPPEN" to Line(ApplyItem.AGE),
+        "SetupApplyRunner.ADD_DEVICE_ADULT_REQUIRED" to Line(ApplyItem.OWNER_SESSION, refused = true),
         "SetupApplyRunner.JOIN_NO_CONTACT" to Line(ApplyItem.JOIN),
+        "SetupApplyRunner.JOIN_CANCELLED" to Line(ApplyItem.JOIN, refused = true),
         "SetupApplyRunner.ADD_DEVICE_SESSION_UNAVAILABLE" to Line(ApplyItem.OWNER_SESSION),
         "SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY" to Line(ApplyItem.OWNER_SESSION),
         "SetupViewModel.ALIAS_HELD" to Line(ApplyItem.IDENTITY, refused = true),
         "SetupViewModel.CLAIM_NOT_KNOWN" to Line(ApplyItem.CLAIM),
-        "SetupViewModel.CLAIM_SETTLE_TIMEOUT" to Line(ApplyItem.CLAIM),
         "SetupViewModel.NO_OWNER_SESSION" to Line(ApplyItem.OWNER_SESSION),
         "SetupViewModel.STEP_TIMED_OUT" to Line(ApplyItem.AGE),
         "SetupViewModel.ADD_DEVICE_JOIN_IN_FLIGHT" to Line(ApplyItem.JOIN, refused = true),
+        "SetupViewModel.ADD_DEVICE_NO_TRANSPORT" to Line(ApplyItem.JOIN, refused = true),
         "SetupViewModel.ADD_DEVICE_UNREACHABLE" to Line(ApplyItem.JOIN, refused = true),
         "SetupViewModel.ADD_DEVICE_OWNER_ROUTE_PENDING" to Line(ApplyItem.JOIN, refused = true),
         "SetupViewModel.HOLD_EXPIRED" to Line(ApplyItem.OWNER_SESSION, refused = true),
         "SetupViewModel.HOLD_UNKNOWN" to Line(ApplyItem.OWNER_SESSION, refused = true),
         "SetupViewModel.HOLD_WRONG_PROVIDER" to Line(ApplyItem.OWNER_SESSION, refused = true),
         "SetupStateKt.ANCHOR_STILL_PENDING" to Line(ApplyItem.ANCHOR),
-        "SetupStateKt.ANALYSIS_NOT_GRANTED" to Line(ApplyItem.SCORING, generic = "the grant got no answer"),
+        "SetupStateKt.ANALYSIS_NOT_GRANTED" to Line(ApplyItem.SCORING),
         "SetupStateKt.ANALYSIS_EDITION_UNKNOWN" to Line(ApplyItem.SCORING, generic = "the edition read got no answer"),
         "OwnedNodeClaim.ALREADY_CLAIMED" to Line(ApplyItem.CLAIM, refused = true),
         "OwnedNodeClaim.OWNER_UPGRADE" to Line(ApplyItem.CLAIM, refused = true),
@@ -61,7 +65,6 @@ class ApplyOwnReasonsTest {
         "working: a line in flight draws no reason" to listOf("SetupApplyRunner.JOIN_WAITING", "SetupApplyRunner.COMPLETE_WAITING"),
         "skipped: one sentence for every skipped line, and only the traces are skipped (the age is listed only once stated)" to
             listOf("SetupApplyRunner.TRACES_NO_AGENT", "SetupApplyRunner.AGE_NOT_STATED"),
-        "not served: one sentence for every line" to listOf("SetupViewModel.AGE_AWAITS_PERSIST"),
         "the assistant's setup is worded by its phase, never by id" to listOf(
             "SetupApplyRunner.COMPLETE_NOT_KNOWN", "SetupApplyRunner.COMPLETE_STILL_REQUIRED",
             "SetupViewModel.OWNER_STANDING_UNREADABLE", "SetupViewModel.OWNER_STANDING_UNAVAILABLE", "SetupViewModel.NO_NODE",
@@ -71,7 +74,7 @@ class ApplyOwnReasonsTest {
         ),
         "a detail beside the id, which the line does not draw" to
             listOf("SetupStateKt.HELD_UNVERIFIED", "SetupStateKt.HELD_NOT_ACTIVE", "SetupStateKt.HELD_WRONG_KIND"),
-        "not a reason id" to listOf("SetupViewModel.PREF_DEVICE_NAME", "SetupStateKt.DEFAULT_TEMPLATE_ID"),
+        "not a reason id" to listOf("SetupViewModel.PREF_DEVICE_NAME", "SetupStateKt.DEFAULT_TEMPLATE_ID", "SetupApplyRunner.AGE_NOT_ON_RECORD"),
     )
 
     private val constants: Map<String, String> = listOf(
