@@ -27,6 +27,8 @@ given:                                          # the card's own name -> a thing
   /v1/contacts/{key_id}: contact                # a route with an object in it: there is such an object
 tags:                                           # only where a shared building block makes the tag: a card's `was:` needs a Kotlin
   receipt: ["btn_receipt_$keyId"]               # file of its own that holds it, and comes first
+  join: {"true": [toggle_announce]}             # a Choice the app draws otherwise: what is pressed for a value of it, here a switch
+  holder: {picked: {from: dd_holder, press: ["mi_holder_.+"]}}     # and here a row of the menu that `from` opens
 merge:
   inputs:
     reads:
@@ -42,6 +44,10 @@ merge:
           held:      {route: "GET /v1/contacts/connect-requests", status: 200, body: {...}, carries: {held: true}}   # said for one of `also:`
         failed: all                             # only where the page falls back to the `also:` requests: then none of them is answered
         needs: request_in                       # only where the page asks it on a home that holds such a thing and on no other
+        own: {offered: true}                    # what the node of a run says by itself, where nothing in the home decides it
+        unseen: "Manage nodes opens it only over the answer the page is about"   # this page is never up over an answer a case could give
+      here_only:
+        here: "the app reads its own record as the page opens"   # a `via: local` read: only its answer is run, nothing is answered for
     writes:
       remove:
         refused: {status: 409, keyed_on: reason_id, reasons: [contacts.not_yours]}
@@ -49,13 +55,25 @@ merge:
         sent_by: opener                         # the other way round: the card asks first and the app sends at once; name the gap
         needs: request_sent                     # its control is drawn only where the home holds such a thing; its row is the one pressed
         first: [device_open]                    # acts pressed for real before anything is armed, when the control is not there yet
-        never: "it opens a sign-in page"        # no run lets it through to the node, whatever is armed
+        never: "it erases this device"          # no run lets it through to the node, whatever is armed; a `via: local` one is not run
+        comes_by: "GET /v1/auth/oauth/handoff"  # its answer comes over another request, which the card names (a sign-in in the browser)
+        takes: 210                              # how many seconds the app goes on asking before it says that no answer came
+        after: mint                             # the app sends it by itself once `mint` was answered `done:`: the press is mint's, and the
+                                                # proxy says yes to every write before and after the one the case is about
+        once: propose                           # its own control can be pressed only once `propose` was answered `done:`: that one goes first
+        here: "to the address the app is set to"   # a `via: local` write the run may really press: only its `done` is run
         done: {status: 200, body: {...}}        # what the server says for `done`, said by the proxy, where a run can't have the node's own yes
         route: "POST /v1/system/runtime/pause"  # where several members share one `via:` with a name in it
     local:
       add_key: {example: "..."}                 # a value the real node takes
       group_key: {filled_by: group}             # on a home that holds one, the way in has filled the field already
+      pin: {untyped: "a touch policy needs none"}   # the write goes without it, and no run types it
 opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   # the presses that open this part of the page
+words: {status: {idle: DISCONNECTED, error: ERROR}}     # a StateBlock whose one old tag says its state as a text: the text per state
+never: {"GET /v1/auth/oauth/google/login": "it leads to a provider's own page"}   # a route no run lets through, whatever is armed
+leads_to: {finish: [ManageNodes]}               # an act by which the app itself leaves the page, and where it goes: such a case is run too
+by_itself: [roster_full]                        # what the card models as an act and the app does by itself: no control is looked for
+shares_tag: {prep: {runtime: [loading_known]}}  # in this state the page draws the tag for something else: that it is there says nothing then
 ```
 
 - **The node's own answer first** (`real:`, `absent:`). A written body (`status:`, `body:`) is for what a healthy home can't be
@@ -78,10 +96,27 @@ opened_by: {press: [btn_contact_code_open], close: [btn_contact_code_close]}   #
 - **Whose row**: where a control stands in a row and `given:` names the thing, the run presses the row of that very thing (the home
   says its ids), not the first one on the page. A yes that the node really gives is asked for on that row and on no other.
 - `then_press:` only while the gap that says so stands in the card.
+- **The run's own words** in an `example:` or a `body:`: `<user>` and `<password>` of the home's owner, `<session>` (a real one),
+  `<here>` (the address the app is set to). They are put in as the case runs and stand in no file.
+- **A page a person sees signed out** (`signed_out: true` in `reach.yaml`): its cases come after all others, and each begins with a
+  real sign-in and a sign-out through the app, so nothing an earlier case left is on the page. No other case leaves its page that way.
+- **A page that is there only over an answer the node of a run does not give** (`answered:` in `reach.yaml`: the requests and what the
+  node says to them). The app is started with these answers before the first case of such a page and without them after the last one; a
+  case's own answer comes before them. What a page draws of them is the proxy's word: say in the file whose shape it has.
+- **The page a start passes through** (`start: true` in `reach.yaml`): each of its cases closes the app, arms the answers and starts it.
+  Its reads say more than others: `pending: {silent: true}` (the app asks again and again, so the wait is no answer each time),
+  `failed: {status: 200, body: {...}}` (an answer it cannot use), and `with: {setup: first_run, "GET /v1/...": {status: 200, body: {...}}}`:
+  what the node says to the other questions of that start, by the name of one of their `answers:`. An answer, a `pending:` and a
+  `failed:` may each have a `with:` of their own. The app starts a node of its own when neither GET /v1/identity nor its health is
+  answered: no case may do that, and a test reads every case for it.
+- A case that takes more than five minutes is run only by its name (`CSD-080:runtime=failed`); the runner says which it left out.
+- `quiet: true` on a read runs an outcome that the card says only by what is *not* drawn, and judges it with the rest of the page: what
+  stood there before stands there still, and an empty page is not a right one. Without it such a case stays the card's debt.
 - Nothing the card says is changed here. A card that is wrong is corrected in the card; a card and an app that disagree are a gap.
 
 Two files here belong to no card. `given.yaml` lists what a filled home holds; `testing/realnode/filled_home.py` makes each of them
-on real nodes. `reach.yaml` lists the pages that open from another page, one press deeper than the shell's own walk.
+on real nodes. `reach.yaml` lists the pages that open from another page, one press deeper than the shell's own walk, the pages
+before sign-in, and the one a start passes through.
 
 ## `destinations/`: where a run can be dialled TO
 
