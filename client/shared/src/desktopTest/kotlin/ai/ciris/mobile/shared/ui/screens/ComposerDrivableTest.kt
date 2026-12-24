@@ -1,9 +1,10 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.AgentProcessingState
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

@@ -195,8 +195,6 @@ data class Attestation(
     val hiddenOps: Set<AttOp> = emptySet(),
     /** A record of something that no longer holds (a halt that isn't in force): its kind stays on the badge, its alarm colours don't. */
     val over: Boolean = false,
-    /** How a halt stands, in the words its card carries. The details say it in place of [status], which only tells that it was signed. */
-    val standing: String? = null,
 )
 
 /** Resolved per-kind colors (the generalization of the old `invocationStyle`). */

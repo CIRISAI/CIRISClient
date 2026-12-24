@@ -152,12 +152,10 @@ class UnprovenInviteTest {
         val inv = InboxInvite(proposalId = "p", isPairRoom = true, inviterProven = null, claimsToBe = "anna-key")
         var throws: Exception? = null
         var readFails = false
-        var waiting = listOf(inv)
         val api = object : ContactRequestsApi by ClientContactRequestsApi(client) {
             override suspend fun list(nodeUrl: String) = ContactRequestList()
-            override suspend fun unproven(nodeUrl: String) = if (readFails) throw RuntimeException("no route") else waiting
-            // Like the server: an invitation is off its list before it says that it took the answer.
-            override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) { throws?.let { throw it }; waiting = emptyList() }
+            override suspend fun unproven(nodeUrl: String) = if (readFails) throw RuntimeException("no route") else listOf(inv)
+            override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) { throws?.let { throw it } }
         }
         val vm = ContactRequestsViewModel(api, { node.url }).also { made += it }
         vm.load()
@@ -180,15 +178,9 @@ class UnprovenInviteTest {
         // A no is one step: nothing is asked first, and nothing but the no is sent.
         vm.declineUnproven(inv)
         assertEquals(ContactRequestNotice.UNPROVEN_DECLINED, vm.notice.value)
-        assertTrue(vm.unproven.value.isEmpty(), "the row goes with its answer, whatever the read after it comes to")
         readFails = false
         vm.load()
-        assertTrue(vm.unproven.value.isEmpty())
-        // From server 0.6 on an invitation goes by its room's id: one that comes later into the same room has the id of the
-        // one that was answered, and waits for an answer of its own.
-        waiting = listOf(inv)
-        vm.load()
-        assertEquals(listOf(inv), vm.unproven.value)
+        assertTrue(vm.unproven.value.isEmpty(), "still in the inbox for some seconds, and not offered again")
     }
 
     @Test

@@ -18,7 +18,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -43,15 +42,12 @@ class StartupBrainProbeWaitTest {
     private val target = "http://127.0.0.1:4243/v1/system/health"
 
     /** A gate probe that fails its first [failures] attempts, naming why, then resolves. */
-    private class FakeGateProbe(
-        private val failures: Int,
-        private val failure: Exception = IllegalStateException("HTTP 500 from /v1/system/health"),
-    ) {
+    private class FakeGateProbe(private val failures: Int) {
         var attempts = 0
             private set
         suspend fun probe() {
             attempts++
-            if (attempts <= failures) throw failure
+            if (attempts <= failures) throw IllegalStateException("HTTP 500 from /v1/system/health")
         }
     }
 
@@ -77,7 +73,7 @@ class StartupBrainProbeWaitTest {
     }
 
     @Test
-    fun a_probe_that_never_succeeds_ends_in_an_error_and_retry_works() = runTest(dispatcher) {
+    fun a_probe_that_never_succeeds_ends_in_an_error_naming_what_failed_and_retry_works() = runTest(dispatcher) {
         val vm = vm()
         val gate = FakeGateProbe(failures = Int.MAX_VALUE)
         val result = await(vm, gate)
@@ -92,24 +88,12 @@ class StartupBrainProbeWaitTest {
         val timedOut = assertIs<NodeWait.TimedOut>(vm.brainWait.value, "past the deadline: an error, never a silent hold")
         assertEquals(target, timedOut.nodeUrl)
         assertEquals(90, timedOut.waitedSeconds)
-        assertNull(timedOut.detail, "what failed is the app's own English: it is in the log, and not under the error")
-        assertFalse(timedOut.assistantSilent, "and of an AI assistant nobody said a word")
+        assertEquals("HTTP 500 from /v1/system/health", timedOut.detail, "the error names what failed")
         assertEquals(NodeWait.Idle, vm.nodeWait.value, "the node wait is a different question and stays untouched")
 
         val before = vm.brainProbeRetries.value
         vm.retryBrainProbe()
         assertEquals(NodeWait.Idle, vm.brainWait.value, "Retry clears the error")
         assertEquals(before + 1, vm.brainProbeRetries.value, "and relaunches the probe")
-    }
-
-    /** The usual way into that error: the node says an AI assistant is attached, which stays silent (`probeGateOnce`). */
-    @Test
-    fun an_ai_assistant_that_stays_silent_is_said_as_that() = runTest(dispatcher) {
-        val vm = vm()
-        val silent = AssistantSilent("the agent is folded into this node but not answering yet (folded=true, reachable=false)")
-        val result = await(vm, FakeGateProbe(failures = Int.MAX_VALUE, failure = silent))
-        advanceUntilIdle()
-        assertFalse(result.await())
-        assertEquals(NodeWait.TimedOut(target, 90, detail = null, assistantSilent = true), vm.brainWait.value)
     }
 }

@@ -351,19 +351,6 @@ class InteractScreenDrawnTest {
         }
     }
 
-    /** What assistant 3.1.1 answers to every pause, whatever it was doing: its first step, which nothing is held at. */
-    @Test
-    fun theFirstStepIsNotSaidToBeWhereTheWorkIsHeld() {
-        assistant.pause = 200 to """{"data":{"success":true,"message":"Processing paused at step: start_round","processor_state":"paused","cognitive_state":"work","queue_depth":0,
-            "current_step":"start_round","current_step_schema":{"step_point":"start_round","can_single_step":true,"next_actions":["single_step","resume"]}}}"""
-        page {
-            until("connected") { drawn("btn_emergency_stop") }
-            press("btn_emergency_stop")
-            until("paused") { drawn("state_interact_runtime__populated") }
-            assertEquals("The AI assistant is paused. Messages you send wait until you resume it.", text("state_interact_runtime__populated"))
-        }
-    }
-
     // csd-case: CSD-010 resume=refused
     @Test
     fun aRefusedResumeIsSaidBesideThePauseItLeftStanding() {

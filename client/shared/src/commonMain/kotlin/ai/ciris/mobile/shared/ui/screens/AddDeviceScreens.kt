@@ -334,8 +334,7 @@ fun AddDeviceCancelLines(state: AddDeviceSetupState, onAskCancel: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.CANCEL_UNSURE, line))
         }
-        // Said of a request that can be cancelled again, so not of one that has ended since, nor of the next one.
-        if (state.cancelStillLive && state.cancellable) {
+        if (state.cancelStillLive) {
             val line = localizedString("mobile.add_device_cancel_still_live")
             Spacer(Modifier.height(8.dp))
             Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.CANCEL_STILL_LIVE, line))

@@ -150,8 +150,7 @@
        "enabled": "apply != pending",
        "per": null,
        "tags": {
-        "root": "btn_transport_apply",
-        "reason": "btn_transport_apply__reason"
+        "root": "btn_transport_apply"
        }
       }
      ]
@@ -365,16 +364,6 @@
    "present": "form",
    "tags": {
     "root": "input_transport_tx_power"
-   }
-  },
-  {
-   "id": "empty_kept",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "form and (frequency = blank or bandwidth = blank or spreading_factor = blank or coding_rate = blank or tx_power = blank)",
-   "tags": {
-    "root": "txt_transport_empty_kept"
    }
   },
   {

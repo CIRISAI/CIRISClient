@@ -128,7 +128,7 @@ class ConfigViewModel(
                 }
                 .onFailure { e ->
                     logError(method, "Failed to load configs: ${e::class.simpleName}: ${e.message}")
-                    _configData.update { it.copy(reading = false, readFailure = ReadFailure.of(e).withoutDetail()) }
+                    _configData.update { it.copy(reading = false, readFailure = ReadFailure.of(e).withoutDetail().ofARead()) }
                 }
         }
     }
@@ -260,6 +260,10 @@ class ConfigViewModel(
             }
     }
 }
+
+/** The device names a store it can't open by one id, for a read and for a change, and that id's sentence is about saving. */
+private fun ReadFailure.ofARead(): ReadFailure =
+    if (this is ReadFailure.Failed && because == "config.store_unavailable") copy(because = "config.read_failed") else this
 
 /**
  * Internal data class for config items from API

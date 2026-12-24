@@ -208,9 +208,6 @@ fun ChatScreen(
     val timeline by viewModel.timeline.collectAsState()
     val transcriptLoaded by viewModel.transcriptLoaded.collectAsState()
     val loading by viewModel.loading.collectAsState()
-    // Why Refresh and Send wait for a read: "again" only where this visit has read the room before.
-    val readBefore by viewModel.readBefore.collectAsState()
-    val loadingWhy = localizedString(if (readBefore) "mobile.chat_refresh_reason_loading" else "mobile.state_loading")
     val draft by viewModel.draft.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
@@ -398,11 +395,12 @@ fun ChatScreen(
                         )
                         // Refresh is disabled while the room is being read; say why, only then.
                         if (loading) {
+                            val why = localizedString("mobile.chat_refresh_reason_loading")
                             Text(
-                                loadingWhy,
+                                why,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testable("txt_chat_refresh_reason", loadingWhy),
+                                modifier = Modifier.testable("txt_chat_refresh_reason", why),
                             )
                         }
                     }
@@ -751,7 +749,7 @@ fun ChatScreen(
             val draftBytes = remember(draft) { draft.utf8Size() }
             // The node answered for this room and it is open: only then is there somewhere to send to. Else why not, in words.
             val openRoom = community != null && !joining && roomGone == null && transcriptLoaded && !readFailed && !loading
-            val notOpenWhy = if (loading) loadingWhy
+            val notOpenWhy = if (loading) localizedString("mobile.chat_refresh_reason_loading")
                 else reasonSentence(roomGone ?: refusalReasonId.takeIf { readFailed }) ?: localizedString("mobile.chat_send_reason_room_not_open")
             // No composer while a pair room is joining: there is nobody seated
             // to carry a message to, and a field that types into nothing says

@@ -160,8 +160,17 @@ data class EnvLlmConfig(
     val baseUrl: String?,           // OPENAI_API_BASE value
     val model: String?,             // OPENAI_MODEL value
     val apiKeySet: Boolean,         // Whether OPENAI_API_KEY is set (non-empty)
-    val isCirisProxy: Boolean       // Whether using CIRIS proxy (based on baseUrl)
+    val isCirisProxy: Boolean       // Whether using CIRIS proxy ([usesCirisHostedAi])
 )
+
+/**
+ * Whether CIRIS's hosted AI is in use by what `.env` holds: [baseUrl] is CIRIS's own, and the person has not turned CIRIS's
+ * services off. One rule for every platform: an iPhone and a computer looked at the address alone. The words for "off" are
+ * those the AI assistant reads (CIRISAgent v3.1.1 `logic/persistence/llm_providers.py`, `get_ciris_services_disabled`).
+ */
+internal fun usesCirisHostedAi(values: Map<String, String>, baseUrl: String?): Boolean =
+    baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl) &&
+        values["CIRIS_SERVICES_DISABLED"]?.lowercase() !in listOf("true", "1", "yes")
 
 /**
  * Factory function to create EnvFileUpdater instance

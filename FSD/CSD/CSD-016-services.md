@@ -263,24 +263,9 @@ pacing holds the next timed read until that pause is over, for up to a minute
 background traffic). Its sentence is `mobile.state_too_many_requests`. A 5xx, the
 node's 502 and a timeout are `error`, never a refusal.
 
-**The back arrow is a draft.** The fence below is not checked by the gate, which
-reads only the `id:` it names.
-
-```yaml csd5-draft
-acts:
-  # ServicesScreen.kt:75-94: the arrow is ScreenTopBar's navigationIcon, on a window that is not compact. Inside the
-  # shell ScreenTopBar draws no navigationIcon (ui/shell/ScreenTopBar.kt:84-106), and this screen is drawn only inside
-  # the shell (CIRISApp.kt:6503-6507, :6556-6560; only Startup, Login, MeshUpgraded, Setup and ServerConnection are
-  # drawn without it, `showSidebar`, :2590-2594), so the arrow is never drawn. The shell's own back leaves.
-  - {id: back, effect: [{leave: true}]}
-```
-
-*Why it is a draft.* `btn_services_back` is in the Kotlin, so the model must
-account for it, and it is drawn in no state a person can reach: as a gated act
-it would be an instance that is never present. *Whose the mismatch is.* The
-client's: the arrow is code that cannot run. *What moves it.* Nothing moves it
-into the gated blocks. Deleting the arrow from `ServicesScreen.kt` deletes this
-fence with it.
+**Leaving.** The screen draws no arrow of its own. It is opened from one place,
+the AI assistant's list on More (`nav_more_agent`, CSD-149 §2.7), and the shell's
+back leads there (`destinationsBack`, `ShellDestination.kt`).
 
 ### 2.2 Where the code is behind the card
 

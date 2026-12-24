@@ -160,7 +160,8 @@ reads:
   #     config.not_owner for a session that is not the owner's (:133-136).
   #   unreadable: 503 config.store_unavailable when the node's identity or the session store cannot be read
   #     (:138, :166-172), or 500 config.read_failed when the config plane cannot be listed (:267-270). Both are
-  #     answers with an id: the node says its own store did not read.
+  #     answers with an id: the node says its own store did not read. The first id is a change's as well and its
+  #     sentence is about saving, so both are said in the second one's words, "This device couldn't read its settings."
   #   not_served: a 404 with no reason id, from a node that does not mount /v1/config. v0.7.5 mounts it, so this is a
   #     node older than the route: "This isn't available on this device yet."
   # A 401 (config.missing_bearer, config.invalid_session) is the session layer's (SessionRetry, installed on
@@ -363,7 +364,7 @@ acts:
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
-  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], slots: [reason], was: {root: btn_mesh_config_refresh, reason: btn_mesh_config_refresh__reason}}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
   - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 

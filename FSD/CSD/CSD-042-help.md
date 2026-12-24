@@ -97,8 +97,10 @@ A person reaches Help in two ways, and it is the same page in both.
   in `HelpDoor.kt`). It lays the page over the one the person is on, which stays
   composed behind it, so nothing typed or waited for there is lost, and out of
   reach, so no key meant for Help presses what lies under it; Help's back arrow or
-  the phone's back returns to it. The starting page stops turning through the
-  languages while Help lies over it, so Help is read in the person's own.
+  the phone's back returns to it. When the start ends while Help is read, Help
+  stays, and its back leads to the app that opened behind it. The starting page
+  stops turning through the languages while Help lies over it, so Help is read in
+  the person's own.
 
 **No reads, no writes, no context.** `HelpScreen` takes `onNavigateBack`, this
 device's version as a string and a `Modifier`: no `apiClient`, no mode, no
@@ -271,8 +273,9 @@ there is no node answer to observe.
   lit while you are inside it (`CIRISApp.kt:7574-7576`: *"A chat keeps the
   surface it was opened from lit — Contacts, or a circle's Chats tab — it is a
   leaf of that surface, not a sidebar destination of its own."*). So `Screen.ClaimNode` and `Screen.VerifyAgent` map to
-  `NavSurface.Nodes`: both are entered from inside the shell, VerifyAgent from
-  Nodes and from AI assistants you own (CSD-087 §2). The four pre-login screens (`Screen.Startup`,
+  `NavSurface.Nodes`: both are entered from inside the shell
+  (`btn_manage_nodes_verify` is VerifyAgent's only entry) and exit to
+  `Screen.ManageNodes`. The four pre-login screens (`Screen.Startup`,
   `Screen.Login`, `Screen.Setup`, `Screen.ServerConnection`) map to `null`: they
   are outside the shell and have no parent, and `screenToSurface` must be right
   on its own rather than relying on `showSidebar` to exclude them.

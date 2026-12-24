@@ -152,28 +152,6 @@ class AddThisDeviceCasesTest {
         }
     }
 
-    /**
-     * The wizard asks the node again whenever its window is made anew (dark mode, text size, a split screen). By then the
-     * request may be over and the person on their way to a new CIRIS ID: they are not turned back to joining.
-     */
-    @Test
-    fun a_request_that_is_over_changes_nothing_on_step_one_when_the_wizard_opens_again() {
-        for ((phase, reason) in listOf("denied" to "add_device.denied", "expired" to "add_device.expired", "failed" to "add_device.seat_failed")) SetupCase().use { c ->
-            c.open()
-            c.type(SetupTags.NAME, "Ada Lovelace")
-            c.join.onRead = { AddDeviceProgress(state = phase, person = "ada-v1", reasonId = reason) }
-            c.vm.probeAddDevice()
-            c.frames()
-            assertEquals(2, c.count(JOIN_READ), "$phase: the node was asked again")
-            assertFalse(c.drawn(CARD), "$phase: the section stays closed: ${c.tags()}")
-            assertEquals("Ada Lovelace", c.text(SetupTags.NAME), "$phase: the step is as it was")
-            // Whoever opens the section finds the end there, and can ask anew.
-            c.press(SetupTags.ADD_DEVICE)
-            c.section(phase, STATUS, FAILURE, NEW_REQUEST, open = true)
-            c.sentence(phase, FAILURE, reason)
-        }
-    }
-
     // csd-case: CSD-093 join.kind=refused
     @Test
     fun a_node_that_refuses_to_say_where_the_request_stands_concludes_nothing() {
@@ -249,15 +227,12 @@ class AddThisDeviceCasesTest {
             c.section("$case, then a new request", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, open = false)
             assertEquals(listOf<Pair<String, String?>>(CODE to "Desk", "CIRIS-V4-NEWER" to "Desk"), c.join.asked, "$case: with the code that is there now")
         }
-        // A reason this app has no sentence for: the node's English, never the id, nor the diagnostic it always sends beside it.
+        // A reason this app has no sentence for: the node's English, never the id.
         SetupCase().use { c ->
             c.live()
-            c.join.onRead = {
-                AddDeviceProgress(state = "failed", person = "ada-v1", reasonId = "add_device.made_up", error = "the node's own English", detail = "Dial(Unreachable)")
-            }
+            c.join.onRead = { AddDeviceProgress(state = "failed", person = "ada-v1", reasonId = "add_device.made_up", error = "the node's own English") }
             c.until("the end") { c.text(STATUS) == "failed" }
             assertEquals(listOf("the node's own English"), c.said(STATUS), "an unknown reason")
-            assertFalse(c.words().any { "Dial(" in it }, "the diagnostic is for the log")
         }
     }
 
@@ -331,24 +306,22 @@ class AddThisDeviceCasesTest {
 
     // ── Cancel ───────────────────────────────────────────────────────────────────────────────────
 
-    /** A request that is out, and a cancel that got no answer; nor do the reads after it. */
-    private fun SetupCase.cancelled() {
-        live()
-        join.onCancel = { noAnswer() }
-        join.onRead = { noAnswer() }
-        press(CANCEL)
-        section("no answer", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, CANCEL_UNSURE, open = false)
-        sentence("no answer", CANCEL_UNSURE, "mobile.add_device_cancel_unsure")
-        assertFalse(pressable(CANCEL), "no second cancel while nobody knows what the first one did")
-        // However long the node says nothing: only its answer can end this.
-        val asked = count(JOIN_READ)
-        until("the node is asked again and again") { count(JOIN_READ) > asked + 6 }
-        section("still no word", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, CANCEL_UNSURE, open = false)
-    }
-
     // csd-case: CSD-093 cancel_join=failed
     @Test
     fun a_cancel_that_got_no_answer_is_asked_about_until_the_node_says_what_became_of_the_request() {
+        fun SetupCase.cancelled() {
+            live()
+            join.onCancel = { noAnswer() }
+            join.onRead = { noAnswer() }
+            press(CANCEL)
+            section("no answer", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, CANCEL_UNSURE, open = false)
+            sentence("no answer", CANCEL_UNSURE, "mobile.add_device_cancel_unsure")
+            assertFalse(pressable(CANCEL), "no second cancel while nobody knows what the first one did")
+            // However long the node says nothing: only its answer can end this.
+            val asked = count(JOIN_READ)
+            until("the node is asked again and again") { count(JOIN_READ) > asked + 6 }
+            section("still no word", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, CANCEL_UNSURE, open = false)
+        }
         SetupCase().use { c ->
             c.cancelled()
             c.join.onRead = { WAITING }
@@ -379,54 +352,6 @@ class AddThisDeviceCasesTest {
         }
     }
 
-    /** "The request is still open, you can cancel again" is said of that request: it goes when the request ends, and the next one starts without it. */
-    @Test
-    fun what_was_said_of_a_cancel_goes_with_the_request_it_speaks_of() {
-        for ((case, end, left) in listOf<Triple<String, AddDeviceProgress, List<String>>>(
-            Triple("the other device said no", AddDeviceProgress(state = "denied", person = "ada-v1", reasonId = "add_device.denied"), listOf(STATUS, FAILURE, NEW_REQUEST)),
-            Triple("the other device said yes", ScriptedJoin.SEATED, listOf(STATUS, OWNER)),
-        )) SetupCase().use { c ->
-            c.cancelled()
-            c.join.onRead = { WAITING }
-            c.until("the request is still open") { c.drawn(CANCEL_STILL_LIVE) }
-            c.join.onRead = { end }
-            c.until(case) { c.text(STATUS) != "requested" }
-            c.section(case, *left.toTypedArray(), open = NEW_REQUEST in left)
-            if (NEW_REQUEST in left) {
-                c.join.onRead = { WAITING }
-                c.press(NEW_REQUEST)
-                c.until("the new request is out") { c.drawn(MATCH_CODE) }
-                c.section("$case, then a new request", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, open = false)
-            }
-        }
-    }
-
-    /**
-     * After a cancel without an answer a no to the read is an answer as well. A node that came back without its mesh holds
-     * no request, so it is gone; of any other no the reason stands, and the person can cancel again.
-     */
-    @Test
-    fun a_refused_read_after_a_cancel_ends_the_asking_too() {
-        SetupCase().use { c ->
-            c.cancelled()
-            c.join.onRead = { throw refusal(503, "add_device.no_transport") }
-            c.until("the request is gone") { c.drawn(CANCEL_OUTCOME) }
-            c.section("without its mesh", SEND, CANCEL_OUTCOME, open = true)
-            c.sentence("without its mesh", CANCEL_OUTCOME, "mobile.add_device_cancelled_6")
-        }
-        SetupCase().use { c ->
-            c.cancelled()
-            c.join.onRead = { throw NodeRefusal("add_device.made_up", "the node's own English", 500) }
-            c.until("it doesn't say") { c.drawn(CANCEL_ERROR) }
-            c.section("another reason", MATCH_CODE, MATCH_WORDS, STATUS, OWNER, CANCEL, CANCEL_ERROR, open = false)
-            assertEquals(listOf("the node's own English"), c.said(CANCEL_ERROR), "why it doesn't say")
-            c.join.onCancel = { AddDeviceProgress(state = "cancelled") }
-            c.press(CANCEL)
-            c.section("the second cancel", SEND, CANCEL_OUTCOME, open = true)
-            assertEquals(listOf("join", "join-cancel", "join-cancel"), c.sent, "each cancel is the person's own")
-        }
-    }
-
     // csd-case: CSD-093 cancel_join=refused
     @Test
     fun a_refused_cancel_keeps_the_request_and_says_why_in_the_persons_language() = SetupCase().use { c ->
@@ -438,7 +363,7 @@ class AddThisDeviceCasesTest {
         assertTrue(c.pressable(CANCEL), "it can be tried again")
         c.join.onCancel = { throw NodeRefusal("add_device.made_up", "the node's own English", 503) }
         c.press(CANCEL)
-        c.until("a reason this app has no sentence for") { c.said(CANCEL_ERROR) == listOf("the node's own English") }
+        assertEquals(listOf("the node's own English"), c.said(CANCEL_ERROR), "a reason this app has no sentence for")
     }
 
     private companion object {

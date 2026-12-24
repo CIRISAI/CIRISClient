@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalLayoutApi::class)
-
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.ceg.formatDate
@@ -28,24 +26,20 @@ import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
 
 /** CSD-109's tags. Pure, so a test can build them. */
@@ -139,11 +133,10 @@ fun ContactRequestsVisit(viewModel: ContactRequestsViewModel) {
 /**
  * The requests above People's contact list (CSD-109). Draws nothing on a node without
  * the route, and nothing when there are none: the list below speaks. What reads them,
- * and the sheets its presses open, are [ContactRequestsVisit]'s. [above] is what the
- * page draws over it: when that changes, these rows have moved ([rowsStand]).
+ * and the sheets its presses open, are [ContactRequestsVisit]'s.
  */
 @Composable
-fun ContactRequestsSection(viewModel: ContactRequestsViewModel, above: Any? = null) {
+fun ContactRequestsSection(viewModel: ContactRequestsViewModel) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val read by viewModel.read.collectAsState()
@@ -182,8 +175,7 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel, above: Any? = nu
             CirisTextButton(localizedString("common_close"), tag = ContactRequestTags.RESULT_CLOSE, onClick = viewModel::clearMessages)
         }
 
-        val stand = rowsStand(above, notice, notKnown, refusal, unproven.map { it.proposalId })
-        unproven.forEach { inv -> UnprovenRow(inv, busy, stand, viewModel) }
+        unproven.forEach { inv -> UnprovenRow(inv, busy, viewModel) }
 
         when (val r = read) {
             ContactRequestsRead.NotAsked, ContactRequestsRead.Loading ->
@@ -237,30 +229,12 @@ private fun contactRequestsState(read: ContactRequestsRead): String = when (read
     is ContactRequestsRead.Loaded -> if (read.requests.isEmpty()) "empty" else "populated"
 }
 
-/** How long rows have to stand as they are before one of them takes a Decline. */
-private const val DECLINE_AFTER_MS = 700L
-
-/**
- * An answered invitation goes and the next one stands where it stood, and a line that comes above the rows moves them all.
- * A second press meant for the first would decline that one for good, so for a moment after one of [moves] has changed this
- * is false, and none of the rows takes a Decline.
- */
-@Composable
-internal fun rowsStand(vararg moves: Any?): Boolean {
-    var stand by remember(*moves) { mutableStateOf(false) }
-    LaunchedEffect(*moves) {
-        delay(DECLINE_AFTER_MS)
-        stand = true
-    }
-    return stand
-}
-
 /**
  * An invitation to talk from someone this node could not prove. Its glyph is an invitation's, not a person's; it draws
- * no key and no trust chip, so nothing on it reads as the contact it names. [declines]: it has stood long enough for a Decline.
+ * no key and no trust chip, so nothing on it reads as the contact it names.
  */
 @Composable
-private fun UnprovenRow(inv: InboxInvite, busy: Boolean, declines: Boolean, viewModel: ContactRequestsViewModel) {
+private fun UnprovenRow(inv: InboxInvite, busy: Boolean, viewModel: ContactRequestsViewModel) {
     ItemRow(
         glyph = GlyphName.INVITE,
         title = unprovenTitle(inv),
@@ -270,8 +244,8 @@ private fun UnprovenRow(inv: InboxInvite, busy: Boolean, declines: Boolean, view
             // Said before the press: Decline takes one step, and the one who invited is told of it.
             RowFlag(localizedString("mobile.invite_decline_tells"), tag = ContactRequestTags.unprovenDeclineTold(inv.proposalId), tone = Tone.DIM),
         ),
-        controls = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(ChipSpec(
                     label = localizedString("mobile.contacts_chat_accept"),
                     tag = ContactRequestTags.unprovenAccept(inv.proposalId),
@@ -284,7 +258,7 @@ private fun UnprovenRow(inv: InboxInvite, busy: Boolean, declines: Boolean, view
                     tag = ContactRequestTags.unprovenDecline(inv.proposalId),
                     kind = ChipKind.CHOICE,
                     tone = Tone.DIM,
-                    onClick = if (declines) ({ if (!busy) viewModel.declineUnproven(inv) }) else null,
+                    onClick = { if (!busy) viewModel.declineUnproven(inv) },
                 ))
             }
         },
@@ -322,8 +296,8 @@ private fun RequestRow(req: ContactRequest, busy: Boolean, viewModel: ContactReq
         title = requestTitle(req),
         meta = shortKey(req.requesterKeyId, head = 8, tail = 0),
         secondary = asked?.let { localizedString("mobile.contact_requests_asked", "date", it) } ?: "",
-        controls = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(ChipSpec(
                     label = localizedString("mobile.contact_requests_accept"),
                     tag = ContactRequestTags.accept(id),
