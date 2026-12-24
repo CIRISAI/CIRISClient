@@ -150,7 +150,7 @@ fun TransportScreen(
                         value = state.serialPort,
                         onValueChange = onSerialPortChange,
                         testTag = "input_radio_serial_port",
-                        placeholder = "/dev/tty.usbserial-XXXX  or  COM3",
+                        placeholder = "/dev/tty.usbserial-XXXX · COM3",
                     )
                     RadioField(
                         label = localizedString("transport.radio_frequency").ifEmpty { "Frequency (Hz)" },
