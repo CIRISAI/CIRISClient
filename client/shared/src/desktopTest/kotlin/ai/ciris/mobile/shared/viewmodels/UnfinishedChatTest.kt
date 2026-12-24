@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.withChatsFrom
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -28,7 +29,7 @@ class UnfinishedChatTest {
     private val left = CommunityRoom(communityId = "room-left", name = "chat", memberCount = 1, isPairRoom = true, chatWith = "k-ann", unfinishedChat = true)
     private val real = left.copy(communityId = "room-real", memberCount = 2, unfinishedChat = false)
 
-    private class Node(var rooms: List<CommunityRoom>, var throws: Exception? = null) : ChatsApi {
+    private class Node(var rooms: List<CommunityRoom>, var throws: Exception? = null, var gate: CompletableDeferred<Unit>? = null) : ChatsApi {
         val left = mutableListOf<String>()
         var reads = 0
         override suspend fun rooms(): List<CommunityRoom> { reads++; return rooms }
@@ -37,7 +38,7 @@ class UnfinishedChatTest {
         override suspend fun contacts() = emptyList<Contact>()
         override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
         override suspend fun startChat(keyId: String) = ChatCommunity(communityId = "x")
-        override suspend fun leave(communityId: String) { left += communityId; throws?.let { throw it }; rooms = rooms.filter { it.communityId != communityId } }
+        override suspend fun leave(communityId: String) { left += communityId; gate?.await(); throws?.let { throw it }; rooms = rooms.filter { it.communityId != communityId } }
     }
 
     @Test
@@ -65,6 +66,24 @@ class UnfinishedChatTest {
         assertEquals(reads + 1, node.reads)
         assertEquals(listOf(real), (vm.rooms.value as ChatsRead.Ok).value)
         assertEquals(ChatRemove.None, vm.removeResult.value)
+    }
+
+    @Test
+    fun whatALastVisitsRemoveCameToIsNotSaidInThisOne() {
+        val gate = CompletableDeferred<Unit>()
+        val node = Node(listOf(left), NodeRefusal("community.not_found", "gone", 404), gate)
+        val vm = ChatsViewModel(node) { false }.also { made += it }
+        vm.enter()
+        vm.removeUnfinished("room-left")
+        vm.enter()
+        assertEquals("room-left", vm.removing.value, "it is still going: the press is not taken twice")
+        vm.removeUnfinished("room-left")
+        assertEquals(listOf("room-left"), node.left)
+        val reads = node.reads
+        gate.complete(Unit)
+        assertEquals(ChatRemove.None, vm.removeResult.value)
+        assertNull(vm.removing.value)
+        assertEquals(reads + 1, node.reads, "but the rooms are read again")
     }
 
     @Test
