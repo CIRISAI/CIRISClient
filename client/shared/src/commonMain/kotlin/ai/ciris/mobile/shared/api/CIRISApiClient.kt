@@ -14183,7 +14183,7 @@ class CIRISApiClient internal constructor(
             hours: Int = 24,
             scope: String? = null,
             nodeType: String? = null
-        ): List<ai.ciris.mobile.shared.ui.screens.MemoryNodeData> {
+        ): ai.ciris.mobile.shared.ui.screens.MemoryList {
             val method = "getMemoryTimeline"
             logInfo(method, "Fetching memory timeline: hours=$hours, scope=$scope, type=$nodeType")
 
@@ -14201,26 +14201,9 @@ class CIRISApiClient internal constructor(
                     throw answered(response, "API error: HTTP ${response.status}")
                 }
 
-                val body = response.body()
-                val data = body.`data` ?: throw RuntimeException("API returned null data")
-                logInfo(method, "Fetched timeline with ${data.memories.size} memories")
-
-                data.memories.map { node ->
-                    ai.ciris.mobile.shared.ui.screens.MemoryNodeData(
-                        id = node.id,
-                        type = node.type.value,
-                        scope = node.scope.value,
-                        contentPreview = (node.attributes.content ?: "").take(200),
-                        attributesJson = buildString {
-                            appendLine("content: ${(node.attributes.content ?: "").take(500)}")
-                            appendLine("description: ${node.attributes.description}")
-                            appendLine("source: ${node.attributes.source}")
-                            node.attributes.confidence?.let { c -> appendLine("confidence: $c") }
-                        },
-                        createdAt = node.updatedAt?.toString(),
-                        updatedAt = node.updatedAt?.toString()
-                    )
-                }
+                val data = Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["data"] as? JsonObject
+                    ?: throw RuntimeException("API returned null data")
+                memoryListOf(data).also { logInfo(method, "Fetched timeline with ${it.memories.size} memories, cut=${it.cut}") }
             } catch (e: Exception) {
                 logException(method, e)
                 throw e
@@ -14237,7 +14220,7 @@ class CIRISApiClient internal constructor(
             limit: Int = 50
         ): List<ai.ciris.mobile.shared.ui.screens.MemoryNodeData> {
             val method = "queryMemory"
-            logInfo(method, "Querying memory: query='$query', scope=$scope, type=$nodeType, limit=$limit")
+            logInfo(method, "Querying memory: scope=$scope, type=$nodeType, limit=$limit")
 
             return try {
                 val request = ai.ciris.api.models.QueryRequest(
@@ -14254,26 +14237,10 @@ class CIRISApiClient internal constructor(
                     throw answered(response, "API error: HTTP ${response.status}")
                 }
 
-                val body = response.body()
-                val data = body.`data` ?: throw RuntimeException("API returned null data")
+                val data = Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["data"] as? JsonArray
+                    ?: throw RuntimeException("API returned null data")
                 logInfo(method, "Query returned ${data.size} nodes")
-
-                data.map { node ->
-                    ai.ciris.mobile.shared.ui.screens.MemoryNodeData(
-                        id = node.id,
-                        type = node.type.value,
-                        scope = node.scope.value,
-                        contentPreview = (node.attributes.content ?: "").take(200),
-                        attributesJson = buildString {
-                            appendLine("content: ${(node.attributes.content ?: "").take(500)}")
-                            appendLine("description: ${node.attributes.description}")
-                            appendLine("source: ${node.attributes.source}")
-                            node.attributes.confidence?.let { c -> appendLine("confidence: $c") }
-                        },
-                        createdAt = node.updatedAt?.toString(),
-                        updatedAt = node.updatedAt?.toString()
-                    )
-                }
+                data.map { memoryNodeOf(it.jsonObject) }
             } catch (e: Exception) {
                 logException(method, e)
                 throw e
@@ -14296,25 +14263,9 @@ class CIRISApiClient internal constructor(
                     throw answered(response, "API error: HTTP ${response.status}")
                 }
 
-                val body = response.body()
-                val node = body.`data` ?: throw RuntimeException("API returned null data")
-                logInfo(method, "Fetched node: id=${node.id}, type=${node.type}")
-
-                ai.ciris.mobile.shared.ui.screens.MemoryNodeData(
-                    id = node.id,
-                    type = node.type.value,
-                    scope = node.scope.value,
-                    contentPreview = (node.attributes.content ?: "").take(200),
-                    attributesJson = buildString {
-                        appendLine("content: ${node.attributes.content ?: ""}")
-                        appendLine("description: ${node.attributes.description}")
-                        appendLine("source: ${node.attributes.source}")
-                        node.attributes.confidence?.let { c -> appendLine("confidence: $c") }
-                        node.attributes.category.let { cat -> appendLine("category: $cat") }
-                    },
-                    createdAt = node.updatedAt?.toString(),
-                    updatedAt = node.updatedAt?.toString()
-                )
+                val node = Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["data"] as? JsonObject
+                    ?: throw RuntimeException("API returned null data")
+                memoryNodeOf(node)
             } catch (e: Exception) {
                 logException(method, e)
                 throw e

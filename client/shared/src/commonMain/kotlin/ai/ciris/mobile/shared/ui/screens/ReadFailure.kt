@@ -32,7 +32,8 @@ import androidx.compose.ui.Modifier
 sealed interface ReadFailure {
     val detail: String?
 
-    data class NotOnThisNode(override val detail: String? = null) : ReadFailure
+    /** [because]: the sentence for the reason the device gave, when it gave one. */
+    data class NotOnThisNode(override val detail: String? = null, val because: String? = null) : ReadFailure
 
     /** [because]: the sentence for a cause the device named itself (a 5xx with a reason id), when there is one. */
     data class Failed(override val detail: String?, val because: String? = null) : ReadFailure
@@ -122,7 +123,7 @@ fun ReadFailureBlock(
     val reason = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
     StateBlock(
         state = failure.listState(
-            notOnThisNode = notOnThisNode,
+            notOnThisNode = (failure as? ReadFailure.NotOnThisNode)?.because?.let { localizedString(it) } ?: notOnThisNode,
             failedTitle = localizedString("mobile.state_read_failed"),
             failedBody = localizedString("mobile.state_read_failed_body"),
             said = reason?.let { localizedString(it) }.orEmpty(),

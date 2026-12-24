@@ -4516,26 +4516,13 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(memoryState.error) {
-                    memoryState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
-                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
-                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
-
                 MemoryScreen(
                     memoryState = memoryState,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
                         memoryViewModel.refresh()
                     },
-                    onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
-                        memoryViewModel.search(query)
-                    },
+                    onSearch = { query -> memoryViewModel.search(query) },
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
                         memoryViewModel.updateFilter(filter)
@@ -4548,7 +4535,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
                         memoryViewModel.clearSelection()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onSwitchToGraph = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
                         currentScreen = Screen.GraphMemory

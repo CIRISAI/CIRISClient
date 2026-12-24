@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.AnsweredError
+import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
@@ -55,11 +57,18 @@ class HonestEmptyVsErrorTest {
 
     // ── Memory (CSD-027) and Logs (CSD-029) ──────────────────────────────────
 
+    /** What the device says of itself is no read that failed, and a 404 without a reason is one: every device serves the routes. */
     @Test
-    fun memory_a_refused_query_is_not_no_memories() {
-        assertFalse(memoryShowsEmpty(MemoryScreenState(asked = true, error = "Failed to load memory data: 403")))
-        assertFalse(memoryShowsEmpty(MemoryScreenState()), "nobody has asked yet")
-        assertTrue(memoryShowsEmpty(MemoryScreenState(asked = true)))
+    fun memory_a_failure_is_named_as_the_cards_name_it() {
+        fun word(e: Throwable) = memoryFailureWord(memoryFailure(e))
+        fun answered(status: Int, reason: String?) =
+            AnsweredError("API error: HTTP $status", NodeRefusal(reasonId = reason, detail = null, statusCode = status))
+        assertEquals("error", word(RuntimeException("API error: HTTP 404")))
+        assertEquals("error", word(answered(404, null)))
+        assertEquals("error", word(RuntimeException("Connection refused")))
+        assertEquals("refused", word(answered(403, null)))
+        assertEquals("unknown", memoryFailureWord(ReadFailure.Failed("x", because = "memory.graph_unreadable")))
+        assertEquals("error", memoryFailureWord(ReadFailure.Failed("x", because = "some.other_reason")))
     }
 
     @Test

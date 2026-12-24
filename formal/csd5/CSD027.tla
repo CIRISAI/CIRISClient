@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 76230 distinct states with this model; TLC
+   The Python explorer reaches 95238 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,7 +17,7 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_detail(s) == [s EXCEPT !.r_detail = "pending", !.c_detail_answer = "-", !.c_detail_generated = "-"]
 Ask_results(s) == [s EXCEPT !.r_results = "pending", !.c_results_answer = "-", !.c_results_rows = "-", !.c_results_generated = "-", !.q_results_query = IF s.l_query = "blank" THEN "blank" ELSE "same", !.q_results_scope = s.l_scope, !.q_results_type_filter = s.l_type_filter]
 Ask_stats(s) == [s EXCEPT !.r_stats = "pending", !.c_stats_answer = "-", !.c_stats_types = "-"]
-Ask_timeline(s) == [s EXCEPT !.r_timeline = "pending", !.c_timeline_answer = "-", !.c_timeline_rows = "-", !.c_timeline_generated = "-", !.q_timeline_scope = s.l_scope, !.q_timeline_type_filter = s.l_type_filter, !.q_timeline_range = s.l_range]
+Ask_timeline(s) == [s EXCEPT !.r_timeline = "pending", !.c_timeline_answer = "-", !.c_timeline_rows = "-", !.c_timeline_cut = "-", !.c_timeline_generated = "-", !.q_timeline_scope = s.l_scope, !.q_timeline_type_filter = s.l_type_filter, !.q_timeline_range = s.l_range]
 Toggle_filters_open(s) == [s EXCEPT !.l_filters_open = IF @ = "true" THEN "false" ELSE "true"]
 Drop_detail(s) == [s EXCEPT !.r_detail = "idle", !.c_detail_answer = "-", !.c_detail_generated = "-"]
 Drop_query(s) == [s EXCEPT !.l_query = "blank", !.q_results_query = IF @ \in {"same", "diff"} THEN "diff" ELSE @]
@@ -43,6 +43,7 @@ Init == st =
          r_timeline |-> "idle",
          c_timeline_answer |-> "-",
          c_timeline_rows |-> "-",
+         c_timeline_cut |-> "-",
          c_timeline_generated |-> "-",
          r_results |-> "idle",
          c_results_answer |-> "-",
@@ -66,12 +67,12 @@ Answer_stats ==
     /\ \/ st' = Norm([st EXCEPT !.r_stats = "failed"])
        \/ \E a \in Answers_stats : st' = Norm([st EXCEPT !.r_stats = "ok", !.c_stats_answer = a.answer, !.c_stats_types = a.types])
 
-Answers_timeline == {a \in [answer : {"listed", "declined", "not_kept", "unreadable"}, rows : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.generated = "true")))}
+Answers_timeline == {a \in [answer : {"listed", "declined", "not_kept", "unreadable"}, rows : {"false", "true"}, cut : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.generated = "true"))) /\ ((a.rows = "true") \/ (~(a.cut = "true")))}
 
 Answer_timeline ==
     /\ st.r_timeline = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_timeline = "failed"])
-       \/ \E a \in Answers_timeline : st' = Norm([st EXCEPT !.r_timeline = "ok", !.c_timeline_answer = a.answer, !.c_timeline_rows = a.rows, !.c_timeline_generated = a.generated])
+       \/ \E a \in Answers_timeline : st' = Norm([st EXCEPT !.r_timeline = "ok", !.c_timeline_answer = a.answer, !.c_timeline_rows = a.rows, !.c_timeline_cut = a.cut, !.c_timeline_generated = a.generated])
 
 Answers_results == {a \in [answer : {"listed", "refused", "declined", "not_kept", "unreadable"}, rows : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.generated = "true")))}
 
@@ -293,7 +294,8 @@ Inv_L3_opened_honest_zero ==
     /\ (((st.r_detail = "ok") /\ (st.c_detail_answer = "unreadable")) => st.r_detail = "ok")
     /\ (((st.r_detail = "ok") /\ (st.c_detail_answer = "found")) => st.r_detail = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
+    (((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) /\ (st.c_timeline_cut = "true")) => st.r_timeline = "ok")
+    /\ ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
