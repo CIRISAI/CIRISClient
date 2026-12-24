@@ -3713,7 +3713,7 @@
     "tickets_notes_hint": "Opsional - konteks tambahan",
     "tickets_notes_label": "Catatan",
     "tickets_priority": "Prioritas",
-    "tickets_process_type": "Jenis Proses",
+    "tickets_process_type": "Jenis proses: {type}",
     "tickets_stages_count": "{count} tahap",
     "tickets_stat_completed": "Selesai",
     "tickets_stat_pending": "Tertunda",

@@ -3249,7 +3249,7 @@
     "tickets_notes_hint": "Gợi ý Ghi chú",
     "tickets_notes_label": "Nhãn Ghi chú",
     "tickets_priority": "Ưu tiên",
-    "tickets_process_type": "Loại Quy trình",
+    "tickets_process_type": "Loại quy trình: {type}",
     "tickets_stages_count": "{count} giai đoạn",
     "tickets_stat_completed": "Hoàn thành",
     "tickets_stat_pending": "Chờ xử lý",

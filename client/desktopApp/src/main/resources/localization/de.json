@@ -4083,7 +4083,7 @@
     "tickets_notes_hint": "Optional - zusätzlicher Kontext",
     "tickets_notes_label": "Notizen",
     "tickets_priority": "Priorität",
-    "tickets_process_type": "Prozesstyp",
+    "tickets_process_type": "Prozesstyp: {type}",
     "tickets_stages_count": "{count} Stufen",
     "tickets_stat_completed": "Abgeschlossen",
     "tickets_stat_pending": "Ausstehend",

@@ -3673,7 +3673,7 @@
     "tickets_notes_hint": "ঐচ্ছিক - অতিরিক্ত প্রসঙ্গ",
     "tickets_notes_label": "নোট",
     "tickets_priority": "অগ্রাধিকার",
-    "tickets_process_type": "প্রক্রিয়ার ধরন",
+    "tickets_process_type": "প্রক্রিয়ার ধরন: {type}",
     "tickets_stages_count": "{count}টি পর্যায়",
     "tickets_stat_completed": "সম্পন্ন",
     "tickets_stat_pending": "অপেক্ষমাণ",

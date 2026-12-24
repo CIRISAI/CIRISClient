@@ -3942,7 +3942,7 @@
     "tickets_notes_hint": "Àṣàyàn — àyíká àfikún",
     "tickets_notes_label": "Àwọn Àkíyèsí",
     "tickets_priority": "Ìṣaaju",
-    "tickets_process_type": "Irú Ìlana Iṣẹ́",
+    "tickets_process_type": "Irú ìlana iṣẹ́: {type}",
     "tickets_stages_count": "Àwọn ìpele {count}",
     "tickets_stat_completed": "Ti Parí",
     "tickets_stat_pending": "Ó Ń Dúró",

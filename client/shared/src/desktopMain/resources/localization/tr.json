@@ -3759,7 +3759,7 @@
     "tickets_notes_hint": "İsteğe bağlı - ek bağlam",
     "tickets_notes_label": "Notlar",
     "tickets_priority": "Öncelik",
-    "tickets_process_type": "İşlem Türü",
+    "tickets_process_type": "İşlem türü: {type}",
     "tickets_stages_count": "{count} aşama",
     "tickets_stat_completed": "Tamamlandı",
     "tickets_stat_pending": "Beklemede",

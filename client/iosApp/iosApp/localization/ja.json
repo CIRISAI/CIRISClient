@@ -3780,7 +3780,7 @@
     "tickets_notes_hint": "任意 - 追加のコンテキスト",
     "tickets_notes_label": "メモ",
     "tickets_priority": "優先度",
-    "tickets_process_type": "プロセスタイプ",
+    "tickets_process_type": "プロセスタイプ：{type}",
     "tickets_stages_count": "{count}ステージ",
     "tickets_stat_completed": "完了",
     "tickets_stat_pending": "保留中",

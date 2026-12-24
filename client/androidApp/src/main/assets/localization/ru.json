@@ -3855,7 +3855,7 @@
     "tickets_notes_hint": "Необязательно — дополнительный контекст",
     "tickets_notes_label": "Заметки",
     "tickets_priority": "Приоритет",
-    "tickets_process_type": "Тип процесса",
+    "tickets_process_type": "Тип процесса: {type}",
     "tickets_stages_count": "Этапов: {count}",
     "tickets_stat_completed": "Завершено",
     "tickets_stat_pending": "Ожидает",

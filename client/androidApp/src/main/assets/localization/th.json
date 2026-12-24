@@ -3175,7 +3175,7 @@
     "tickets_notes_hint": "Optional - additional บริบท",
     "tickets_notes_label": "หมายเหตุ",
     "tickets_priority": "ลำดับความสำคัญ",
-    "tickets_process_type": "ประเภทกระบวนการ",
+    "tickets_process_type": "ประเภทกระบวนการ: {type}",
     "tickets_stages_count": "{count} ขั้นตอน",
     "tickets_stat_completed": "เสร็จสมบูรณ์",
     "tickets_stat_pending": "รอดำเนินการ",

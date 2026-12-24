@@ -3533,7 +3533,7 @@
     "tickets_notes_hint": "Необов'язково — додатковий контекст",
     "tickets_notes_label": "Примітки",
     "tickets_priority": "Пріоритет",
-    "tickets_process_type": "Тип процесу",
+    "tickets_process_type": "Тип процесу: {type}",
     "tickets_stages_count": "Етапів: {count}",
     "tickets_stat_completed": "Завершено",
     "tickets_stat_pending": "Очікує",

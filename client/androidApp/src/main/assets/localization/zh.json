@@ -3270,7 +3270,7 @@
     "tickets_notes_hint": "可选 - 附加上下文",
     "tickets_notes_label": "备注",
     "tickets_priority": "优先级",
-    "tickets_process_type": "流程类型",
+    "tickets_process_type": "流程类型：{type}",
     "tickets_stages_count": "{count} 个阶段",
     "tickets_stat_completed": "已完成",
     "tickets_stat_pending": "待处理",

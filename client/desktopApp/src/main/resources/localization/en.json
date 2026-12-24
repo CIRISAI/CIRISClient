@@ -3360,7 +3360,7 @@
     "tickets_notes_hint": "Optional - additional context",
     "tickets_notes_label": "Notes",
     "tickets_priority": "Priority",
-    "tickets_process_type": "Process Type",
+    "tickets_process_type": "Process type: {type}",
     "tickets_stages_count": "{count} stages",
     "tickets_stat_completed": "Completed",
     "tickets_stat_pending": "Pending",

@@ -3876,7 +3876,7 @@
     "tickets_notes_hint": "اختياري - سياق إضافي",
     "tickets_notes_label": "الملاحظات",
     "tickets_priority": "الأولوية",
-    "tickets_process_type": "نوع العملية",
+    "tickets_process_type": "نوع العملية: {type}",
     "tickets_stages_count": "{count} مراحل",
     "tickets_stat_completed": "مكتمل",
     "tickets_stat_pending": "معلق",

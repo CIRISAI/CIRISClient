@@ -4024,7 +4024,7 @@
     "tickets_notes_hint": "Na zaɓi - bayani na ci gaba",
     "tickets_notes_label": "Bayani",
     "tickets_priority": "Fifiko",
-    "tickets_process_type": "Nau'in Tsari",
+    "tickets_process_type": "Nau'in Tsari: {type}",
     "tickets_stages_count": "{count} matakai",
     "tickets_stat_completed": "An Gama",
     "tickets_stat_pending": "Ana Jira",

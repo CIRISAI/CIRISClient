@@ -3736,7 +3736,7 @@
     "tickets_notes_hint": "விரும்பினால் - additional சூழல்",
     "tickets_notes_label": "இல்லைtes",
     "tickets_priority": "முன்னுரிமை",
-    "tickets_process_type": "Process வகை",
+    "tickets_process_type": "செயல்முறை வகை: {type}",
     "tickets_stages_count": "{count} நிலைகள்",
     "tickets_stat_completed": "நிறைவடைந்தது",
     "tickets_stat_pending": "நிலுவையில்",

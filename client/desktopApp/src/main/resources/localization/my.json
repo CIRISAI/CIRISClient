@@ -3966,7 +3966,7 @@
     "tickets_notes_hint": "Optional - additional အကြောင်းအရာ",
     "tickets_notes_label": "မှတ်စုများ",
     "tickets_priority": "ဦးစားပေးမှု",
-    "tickets_process_type": "လုပ်ငန်းစဉ် အမျိုးအစား",
+    "tickets_process_type": "လုပ်ငန်းစဉ် အမျိုးအစား: {type}",
     "tickets_stages_count": "အဆင့် {count} ဆင့်",
     "tickets_stat_completed": "ပြီးဆုံးပြီ",
     "tickets_stat_pending": "ဆိုင်းငံ့နေသည်",

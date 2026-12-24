@@ -3894,7 +3894,7 @@
     "tickets_notes_hint": "Optional - additional संदर्भ",
     "tickets_notes_label": "नोंदी",
     "tickets_priority": "प्राधान्य",
-    "tickets_process_type": "प्रक्रिया प्रकार",
+    "tickets_process_type": "प्रक्रिया प्रकार: {type}",
     "tickets_stages_count": "{count} टप्पे",
     "tickets_stat_completed": "पूर्ण झाले",
     "tickets_stat_pending": "प्रलंबित",

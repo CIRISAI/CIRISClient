@@ -179,6 +179,8 @@ handlers and cannot be tapped. As of 0.5.204:
   drivable modifier; fails on **new** offenders against a baseline (~185)
 - `client/tools/check_disabled_press.py` — a control that can be off gives its
   test modifier the same `enabled`, and no handler of a control that is on is empty
+- `client/tools/check_string_values.py` — a value the code fills into a sentence has
+  a place in it, and no place of a sentence is shown empty
 - `GET /undrivable` — the runtime half: what is tagged-but-not-drivable on the current screen
 - `check_localization_sync.py --server-src` — server-owned strings byte-exact
 

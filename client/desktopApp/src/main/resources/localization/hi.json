@@ -3815,7 +3815,7 @@
     "tickets_notes_hint": "वैकल्पिक - अतिरिक्त संदर्भ",
     "tickets_notes_label": "नोट्स",
     "tickets_priority": "प्राथमिकता",
-    "tickets_process_type": "प्रक्रिया प्रकार",
+    "tickets_process_type": "प्रक्रिया प्रकार: {type}",
     "tickets_stages_count": "{count} चरण",
     "tickets_stat_completed": "पूर्ण",
     "tickets_stat_pending": "लंबित",

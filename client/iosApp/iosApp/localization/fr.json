@@ -4038,7 +4038,7 @@
     "tickets_notes_hint": "Facultatif - contexte supplémentaire",
     "tickets_notes_label": "Notes",
     "tickets_priority": "Priorité",
-    "tickets_process_type": "[EN] Process Type",
+    "tickets_process_type": "Type de processus : {type}",
     "tickets_stages_count": "[EN] {count} stages",
     "tickets_stat_completed": "[EN] Completed",
     "tickets_stat_pending": "[EN] Pending",

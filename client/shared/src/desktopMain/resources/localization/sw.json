@@ -3870,7 +3870,7 @@
     "tickets_notes_hint": "Si lazima - muktadha wa ziada",
     "tickets_notes_label": "Maelezo",
     "tickets_priority": "Kipaumbele",
-    "tickets_process_type": "Aina ya Mchakato",
+    "tickets_process_type": "Aina ya mchakato: {type}",
     "tickets_stages_count": "Hatua {count}",
     "tickets_stat_completed": "Zimekamilika",
     "tickets_stat_pending": "Zinasubiri",

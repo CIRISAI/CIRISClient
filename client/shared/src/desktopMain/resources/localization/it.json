@@ -3805,7 +3805,7 @@
     "tickets_notes_hint": "Facoltativo - contesto aggiuntivo",
     "tickets_notes_label": "Note",
     "tickets_priority": "Priorità",
-    "tickets_process_type": "Tipo di Processo",
+    "tickets_process_type": "Tipo di processo: {type}",
     "tickets_stages_count": "{count} fasi",
     "tickets_stat_completed": "Completati",
     "tickets_stat_pending": "In Attesa",

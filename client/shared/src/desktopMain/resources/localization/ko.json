@@ -4097,7 +4097,7 @@
     "tickets_notes_hint": "선택 사항 - 추가 맥락",
     "tickets_notes_label": "메모",
     "tickets_priority": "우선순위",
-    "tickets_process_type": "프로세스 유형",
+    "tickets_process_type": "프로세스 유형: {type}",
     "tickets_stages_count": "{count}개 단계",
     "tickets_stat_completed": "완료됨",
     "tickets_stat_pending": "대기 중",

@@ -3871,7 +3871,7 @@
     "tickets_notes_hint": "አማራጭ - ተጨማሪ ውጤት",
     "tickets_notes_label": "ተግኖች",
     "tickets_priority": "ቅድሚያ",
-    "tickets_process_type": "የሂደት አይነት",
+    "tickets_process_type": "የሂደት አይነት፦ {type}",
     "tickets_stages_count": "{count} ደረጃዎች",
     "tickets_stat_completed": "ተጠናቋል",
     "tickets_stat_pending": "በመጠባበቅ ላይ",

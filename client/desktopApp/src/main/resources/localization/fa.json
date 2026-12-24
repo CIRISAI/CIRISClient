@@ -3707,7 +3707,7 @@
     "tickets_notes_hint": "اختیاری - توضیحات بیشتر",
     "tickets_notes_label": "الممشاهده کنیدات",
     "tickets_priority": "اولویت",
-    "tickets_process_type": "نوع فرایند",
+    "tickets_process_type": "نوع فرایند: {type}",
     "tickets_stages_count": "{count} مرحله",
     "tickets_stat_completed": "انجام‌شده",
     "tickets_stat_pending": "معلق",

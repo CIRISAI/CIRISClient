@@ -3475,7 +3475,7 @@
     "tickets_notes_hint": "ਵਿਕਲਪਿਕ - ਵਾਧੂ ਸੰਦਰਭ",
     "tickets_notes_label": "ਨੋਟ",
     "tickets_priority": "ਤਰਜੀਹ",
-    "tickets_process_type": "ਪ੍ਰਕਿਰਿਆ ਕਿਸਮ",
+    "tickets_process_type": "ਪ੍ਰਕਿਰਿਆ ਕਿਸਮ: {type}",
     "tickets_stages_count": "{count} ਪੜਾਅ",
     "tickets_stat_completed": "ਮੁਕੰਮਲ",
     "tickets_stat_pending": "ਲੰਬਿਤ",

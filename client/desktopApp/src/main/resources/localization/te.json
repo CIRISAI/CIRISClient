@@ -3950,7 +3950,7 @@
     "tickets_notes_hint": "ఐచ్ఛికం - అదనపు సందర్భం",
     "tickets_notes_label": "లేదుtes",
     "tickets_priority": "ప్రాధాన్యత",
-    "tickets_process_type": "Process రకం",
+    "tickets_process_type": "ప్రక్రియ రకం: {type}",
     "tickets_stages_count": "{count} దశలు",
     "tickets_stat_completed": "పూర్తయిందిd",
     "tickets_stat_pending": "పెండింగ్‌లో",
