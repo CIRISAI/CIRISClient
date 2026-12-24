@@ -298,6 +298,7 @@
   "approval_start_work": "Genehmigen und Arbeit starten",
   "approval_summary": "Prüfen Sie diese Punkte, damit der KI-Assistent weiterarbeiten kann.",
   "approval_summary_with_budget": "Bei {count} davon ist eine Budgetentscheidung nötig, bevor der KI-Assistent handeln kann.",
+  "approval_summary_with_budget_one": "Bei 1 davon ist eine Budgetentscheidung nötig, bevor der KI-Assistent handeln kann.",
   "approval_tool_arguments": "Werte, die der KI-Assistent übergeben will",
   "approval_tool_arguments_omitted": "Die Argumente des KI-Assistenten waren zu groß, um sie hier anzuzeigen.",
   "approval_tool_capabilities": "Was dieses Werkzeug tun kann",
@@ -343,7 +344,7 @@
       "pin_missing": "die ROOT-Erstübernahme muss `claim_pin` enthalten (die Einmal-PIN, die beim Start auf der Konsole dieses Nodes ausgegeben wird)",
       "already_claimed": "Root wurde bereits beansprucht; die Ersteinrichtung ist abgeschlossen",
       "body_invalid": "Die Einrichtungsanfrage konnte nicht gelesen werden, daher wurde nichts beansprucht.",
-      "cohort_invalid": "Dieser Einrichtungsbereich ist diesem Knoten nicht bekannt. Er muss self, family oder community sein.",
+      "cohort_invalid": "Dieses Gerät kann diesem Kreis nicht hinzugefügt werden. Wählen Sie einen anderen.",
       "cohort_missing": "die ROOT-Erstübernahme muss `cohort_scope` enthalten (eines von self|family|community)",
       "no_pending_session": "keine Sitzung wartet: dieses Gerät wurde in den letzten 15 Minuten von keinem anderen Gerät beansprucht, oder seine Sitzung wurde bereits abgeholt",
       "node_code_invalid": "Der Knoten-Code konnte nicht gelesen werden. Prüfen Sie ihn und versuchen Sie es erneut.",
@@ -2117,6 +2118,7 @@
     "adapter_sign_in": "Anmelden",
     "adapter_step_count": "Schritt {current} von {total}",
     "adapter_steps_count": "{count} Schritte",
+    "adapter_steps_count_one": "1 Schritt",
     "adapter_tap_add": "Tippen Sie auf +, um Ihren ersten Adapter hinzuzufügen",
     "adapter_tap_signin": "Tippen Sie unten, um sich über Ihren Browser anzumelden.",
     "adapter_tools": "Bereitgestellte Werkzeuge",
@@ -2169,6 +2171,7 @@
     "audit_result": "Ergebnis:",
     "audit_security": "Sicherheit",
     "audit_showing": "Zeige {count} Einträge",
+    "audit_showing_one": "Zeige 1 Eintrag",
     "audit_signature": "Signatur",
     "audit_tool_execution": "Werkzeugausführung",
     "audit_try_filters": "Versuchen Sie, Ihre Filter anzupassen",
@@ -2327,7 +2330,7 @@
     "consent_not_created_desc": "Ihr Einwilligungsdatensatz wird automatisch nach Ihrer ersten Interaktion mit CIRIS erstellt. Dies gewährleistet eine bedeutungsvolle Beteiligung vor der Einrichtung einer Einwilligungsbeziehung.",
     "consent_partnership_pending": "Partnerschaftsanfrage ausstehend...",
     "consent_patterns": "Muster",
-    "consent_pending_desc": "Ihre Partnerschaftsanfrage wird überprüft. Sie werden benachrichtigt, wenn eine Entscheidung getroffen wurde.",
+    "consent_pending_desc": "Der KI-Assistent hat noch nicht entschieden. Seine Antwort sehen Sie auf dieser Seite.",
     "consent_pending_title": "Partnerschaftsanfrage ausstehend",
     "consent_reason_none": "Kein Grund angegeben",
     "consent_request_partnership": "Partnerschaft anfragen",
@@ -2475,6 +2478,7 @@
     "env_cond_poor": "Schlecht",
     "env_condition": "Zustand",
     "env_context_enrichment": "Kontextanreicherung ({count} Quellen)",
+    "env_context_enrichment_one": "Kontextanreicherung (1 Quelle)",
     "env_delete": "Löschen",
     "env_delete_confirm": "Möchtest du \"{name}\" wirklich löschen?",
     "env_delete_item": "Element löschen",
@@ -2663,7 +2667,7 @@
     "help_a_no_response": "Überprüfen Sie Ihre Netzwerkverbindung und Ihren Gutschriftstand (falls Sie CIRIS Proxy verwenden). Überprüfen Sie, ob Ihr API-Schlüssel gültig ist (falls Sie BYOK verwenden). Überprüfen Sie auf dem Services-Bildschirm, ob alle Dienste fehlerfrei sind.",
     "help_a_tools": "Die Tools hängen von den aktivierten Adaptern ab. Gängige Tools sind Websuche, Wetter, Navigation und Hausautomation. Zeigen Sie verfügbare Tools auf dem Tools-Bildschirm an.",
     "help_a_what_is_ciris": "CIRIS (Core Identity, Integrity, Resilience, Incompleteness, and Signalling Gratitude) ist ein ethischer KI-Assistent, der auf Ihrem Gerät läuft. Er nutzt prinzipiengestützte Entscheidungsfindung, um bei Aufgaben zu helfen und gleichzeitig Transparenz über seine Fähigkeiten und Grenzen zu wahren.",
-    "help_copyright": "© 2024 CIRIS AI. Alle Rechte vorbehalten.",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS ist freie Software unter der GNU AGPL, Version 3.",
     "help_documentation": "Dokumentation anzeigen",
     "help_q_app_slow": "Warum läuft die App langsam?",
     "help_q_attestation": "Was ist Gerätebestätigung?",
@@ -3155,12 +3159,13 @@
     "add_fedid_no_answer_none": "Dieses Gerät wurde erneut gefragt und zeigt noch keine an.",
     "add_fedid_no_answer_unread": "Dieses Gerät wurde erneut gefragt und konnte es nicht sagen.",
     "add_fedid_added": "Ihre Föderations-ID ist hinzugefügt.",
+    "add_fedid_private": "Dieses Gerät bleibt privat.",
     "add_fedid_announce_no_answer": "Es kam keine Antwort zurück, daher ist noch nicht bekannt, ob die Föderation dieses Gerät sehen kann.",
     "add_fedid_announce_not_sent": "Die Ankündigung wurde nicht gesendet, daher wurde nichts bekannt gegeben.",
     "add_fedid_announce_later": "Zum Prüfen oder für einen neuen Versuch: {people} › {share}.",
     "add_fedid_fact_changes_private": "Unter diesem Namen wird eine Föderations-ID ausgestellt und dieses Gerät wird darauf neu verwurzelt; Ihre Anmeldung bleibt erhalten. Dieses Gerät bleibt privat (selbstbezogen). Die alte Wurzel wird abgelöst, nicht wiederhergestellt.",
     "add_fedid_fact_signs": "Wer signiert",
-    "add_fedid_fact_signs_value": "Dieses Gerät in Ihrer Eigentümersitzung: Es stellt den Schlüssel aus und signiert die Neuverwurzelung damit. Diese App hält keine Schlüssel.",
+    "add_fedid_fact_signs_value": "Dieses Gerät, während Sie als sein Eigentümer angemeldet sind. Es erstellt den Schlüssel und signiert damit, dass dieses Gerät Ihnen gehört. Diese App hält keine Schlüssel.",
     "storage_empty": "Dieses Gerät enthält noch nichts.",
     "storage_oldest_approx": "Ältestes (ca.)",
     "storage_newest_approx": "Neuestes (ca.)",
@@ -3805,6 +3810,7 @@
     "scheduler_state_wakeup_desc": "Startet",
     "scheduler_state_work_desc": "Aufgaben normal verarbeiten",
     "scheduler_task_count": "{count} Aufgaben",
+    "scheduler_task_count_one": "1 Aufgabe",
     "scheduler_tasks": "Geplante Aufgaben",
     "scheduler_trigger": "Auslöse-Prompt",
     "scheduler_trigger_hint": "Was CIRIS tun soll, wenn die Aufgabe ausgelöst wird",
@@ -4342,6 +4348,7 @@
     "tools_all_providers": "Alle Anbieter",
     "tools_cost": "Kosten:",
     "tools_count": "{count} Werkzeuge",
+    "tools_count_one": "1 Werkzeug",
     "tools_no_match": "Keine Werkzeuge entsprechen Ihren Filtern",
     "tools_no_tools": "Keine Werkzeuge verfügbar",
     "tools_parameters": "Parameter",
@@ -6024,6 +6031,7 @@
       "none_reported": "Dieses Gerät hat keine Transporte gemeldet.",
       "not_measured": "Noch nicht gemessen",
       "peers": "Peers",
+      "peers_one": "1 Peer",
       "refresh": "Aktualisieren",
       "row": {
         "bytes_in": "Bytes ein",
@@ -6073,7 +6081,7 @@
       "proxy_description": "Lokaler KI-Assistent mit Proxy-Föderationsoberfläche.",
       "proxy_label": "Proxy",
       "server_description": "Vollständiger Föderationsknoten.",
-      "server_disk_gate": "Erfordert ≥256 GB freien Speicher · {available} frei von {required} benötigt",
+      "server_disk_gate": "Benötigt {required} freien Speicherplatz. Frei sind {available}.",
       "server_label": "Server",
       "subtitle": "Wie dieser KI-Assistent an der Föderation teilnimmt. Edge wird bei einer Änderung neu gestartet.",
       "title": "Netzwerkmodus des KI-Assistenten",
@@ -6238,6 +6246,7 @@
       "clear": "Löschen",
       "dismiss": "Verwerfen",
       "event_count": "{count} Ereignisse",
+      "event_count_one": "1 Ereignis",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "Pausieren",
       "reconnect": "Neu verbinden",
@@ -6275,7 +6284,7 @@
       "empty": "Keine Peers zum Visualisieren.",
       "legend": {
         "blocked": "Blockiert",
-        "canonical_hint": "Dickerer Ringumriss = kanonisch (wird mit dem KI-Assistenten ausgeliefert).",
+        "canonical_hint": "Dickerer Ringumriss = kanonisch (einer der öffentlichen CIRIS-Server).",
         "edge_hint": "Kanten-Transparenz spiegelt Erreichbarkeit pro Medium wider.",
         "title": "Vertrauensstatus",
         "trusted": "Vertrauenswürdig",
@@ -6283,7 +6292,8 @@
         "untrusted": "Nicht vertraut"
       },
       "refresh": "Aktualisieren",
-      "summary": "{count} Peers · {canonical} kanonisch"
+      "summary": "{count} Peers · {canonical} kanonisch",
+      "summary_one": "1 Peer · {canonical} kanonisch"
     }
   },
   "network_ops": {
@@ -7410,7 +7420,7 @@
   "claim": {
     "bad_request": "Diese Übernahmeanfrage konnte nicht gelesen werden.",
     "binding_unsigned": "Das Owner-Binding konnte nicht signiert werden, daher wurde das andere Gerät nicht beansprucht.",
-    "cohort_invalid": "Das ist kein Bereich, in den ein Gerät beansprucht werden kann. Er muss self, family oder community sein.",
+    "cohort_invalid": "Das andere Gerät kann diesem Kreis nicht hinzugefügt werden. Wählen Sie einen anderen.",
     "did_not_land": "Dieses Gerät hat noch keinen Eigentümer, daher ist die Übernahme nicht erfolgt. Versuchen Sie es erneut.",
     "no_identity": "noch keine Identität des verantwortlichen Benutzers — erstellen Sie Ihre Föderations-ID (POST /v1/self/identity), bevor Sie die Eigentümerschaft beanspruchen",
     "no_route": "dieser Knoten-Code enthält keine Adresse, die dieses Gerät erreichen kann, und es ist nicht dieses Gerät — scannen Sie den Code im selben Netzwerk wie das neue Gerät, oder geben Sie dessen Adresse an",
@@ -7617,7 +7627,10 @@
   },
   "deferral": {
     "unknown_request": "Dieses Gerät kennt die Anfrage dieses Aufschubs nicht.",
-    "no_identity": "Ihre Entscheidung wurde nicht vermerkt. Sie muss mit Ihrer Föderations-ID signiert werden, und diese ID ist nicht auf diesem Gerät."
+    "no_identity": "Ihre Entscheidung wurde nicht vermerkt. Sie muss mit Ihrer Föderations-ID signiert werden, und diese ID ist nicht auf diesem Gerät.",
+    "refused": "Ihre Entscheidung wurde nicht vermerkt. Dieses Gerät hat sie nicht angenommen.",
+    "store": "Ihre Entscheidung wurde nicht vermerkt. Dieses Gerät konnte sie nicht signieren oder speichern. Versuchen Sie es gleich noch einmal.",
+    "timeout": "Das Signieren Ihrer Entscheidung hat zu lange gedauert, daher ist nicht bekannt, ob sie vermerkt wurde. Die Liste wurde erneut gelesen."
   },
   "binding": {
     "challenge_malformed": "Die Anmeldeprüfung des Raums konnte nicht gelesen werden.",
@@ -7680,7 +7693,7 @@
     "split_engine_awaits_persist": "Dieses Gerät kann auf einem geteilten Home noch nicht für sich selbst signieren."
   },
   "self_identity": {
-    "alias_held": "Dieses Zuhause hält bereits einen Schlüssel mit diesem Namen.",
+    "alias_held": "Dieses Gerät hat bereits einen Schlüssel mit diesem Namen. Wählen Sie einen anderen Namen.",
     "owner_held": "Dieses Gerät hat bereits den Schlüssel seines Eigentümers, daher wurde kein neuer erstellt.",
     "owner_unreadable": "Dieses Gerät konnte nicht feststellen, wem es gehört, daher wurde kein Schlüssel erstellt."
   },

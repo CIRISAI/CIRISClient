@@ -298,6 +298,7 @@
   "approval_start_work": "Aprovar e iniciar o trabalho",
   "approval_summary": "Revise estes itens para desbloquear o assistente de IA.",
   "approval_summary_with_budget": "{count} destes precisam de uma decisão de orçamento antes que o assistente de IA possa agir.",
+  "approval_summary_with_budget_one": "1 destes precisa de uma decisão de orçamento antes que o assistente de IA possa agir.",
   "approval_tool_arguments": "Valores que o assistente de IA pretende passar",
   "approval_tool_arguments_omitted": "Os argumentos do assistente de IA eram grandes demais para serem mostrados aqui.",
   "approval_tool_capabilities": "O que esta ferramenta pode fazer",
@@ -352,7 +353,7 @@
       "pin_missing": "a reivindicação ROOT de primeira execução deve incluir `claim_pin` (o PIN de uso único exibido no console deste nó ao iniciar)",
       "already_claimed": "o ROOT já foi reivindicado; a configuração de primeira execução está encerrada",
       "body_invalid": "A solicitação de configuração não pôde ser lida, portanto nada foi reivindicado.",
-      "cohort_invalid": "Este nó não reconhece esse escopo de configuração. Ele precisa ser self (Apenas eu), family (família) ou community (comunidade)."
+      "cohort_invalid": "Este dispositivo não pode ser adicionado a esse círculo. Escolha outro."
     },
     "link": {
       "ambiguous_handle": "Envie um id de conta ou um endereço de e-mail, não os dois — eles significam coisas diferentes."
@@ -1715,6 +1716,7 @@
     "adapter_sign_in": "Entrar",
     "adapter_step_count": "Etapa {current} de {total}",
     "adapter_steps_count": "{count} etapas",
+    "adapter_steps_count_one": "1 etapa",
     "adapter_tap_add": "Toque em + para adicionar seu primeiro adaptador",
     "adapter_tap_signin": "Toque abaixo para fazer login via navegador.",
     "adapter_tools": "Ferramentas Fornecidas",
@@ -1767,6 +1769,7 @@
     "audit_result": "Resultado:",
     "audit_security": "Segurança",
     "audit_showing": "Mostrando {count} entradas",
+    "audit_showing_one": "Mostrando 1 entrada",
     "audit_signature": "Assinatura",
     "audit_tool_execution": "Execução de Ferramenta",
     "audit_try_filters": "Tente ajustar seus filtros",
@@ -1925,7 +1928,7 @@
     "consent_not_created_desc": "Seu registro de consentimento será criado automaticamente após sua primeira interação com o CIRIS. Isso garante engajamento significativo antes de estabelecer um relacionamento de consentimento.",
     "consent_partnership_pending": "Solicitação de parceria pendente...",
     "consent_patterns": "Padrões",
-    "consent_pending_desc": "Sua solicitação de parceria está sendo revisada. Você será notificado quando uma decisão for tomada.",
+    "consent_pending_desc": "O assistente de IA ainda não decidiu. Você verá a resposta dele nesta página.",
     "consent_pending_title": "Solicitação de Parceria Pendente",
     "consent_reason_none": "Nenhum motivo fornecido",
     "consent_request_partnership": "Solicitar Parceria",
@@ -2073,6 +2076,7 @@
     "env_cond_poor": "Ruim",
     "env_condition": "Condição",
     "env_context_enrichment": "Enriquecimento de Contexto ({count} fontes)",
+    "env_context_enrichment_one": "Enriquecimento de Contexto (1 fonte)",
     "env_delete": "Deletar",
     "env_delete_confirm": "Tem certeza de que deseja deletar \"{name}\"?",
     "env_delete_item": "Deletar Item",
@@ -2302,7 +2306,7 @@
     "help_a_no_response": "Verifique a rede, créditos, chave de API e a tela Serviços.",
     "help_a_tools": "As ferramentas dependem dos adaptadores. Comuns: busca na web, clima, navegação.",
     "help_a_what_is_ciris": "CIRIS é um assistente de IA ético que funciona no seu dispositivo com tomada de decisão principiada.",
-    "help_copyright": "© 2024 CIRIS AI. Todos os direitos reservados.",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS é software livre sob a GNU AGPL, versão 3.",
     "help_documentation": "Ver Documentação",
     "help_q_app_slow": "Por que o aplicativo está lento?",
     "help_q_attestation": "O que é atestação?",
@@ -3018,6 +3022,7 @@
     "scheduler_state_wakeup_desc": "Iniciando",
     "scheduler_state_work_desc": "Processando tarefas normalmente",
     "scheduler_task_count": "{count} tarefas",
+    "scheduler_task_count_one": "1 tarefa",
     "scheduler_tasks": "Tarefas Agendadas",
     "scheduler_trigger": "Prompt de Gatilho",
     "scheduler_trigger_hint": "O que o CIRIS deve fazer quando a tarefa é acionada",
@@ -3555,6 +3560,7 @@
     "tools_all_providers": "Todos os Provedores",
     "tools_cost": "Custo:",
     "tools_count": "{count} ferramentas",
+    "tools_count_one": "1 ferramenta",
     "tools_no_match": "Nenhuma ferramenta corresponde aos seus filtros",
     "tools_no_tools": "Nenhuma ferramenta disponível",
     "tools_parameters": "Parâmetros",
@@ -4564,12 +4570,13 @@
     "add_fedid_no_answer_none": "Este dispositivo foi consultado novamente e ainda não mostra nenhum.",
     "add_fedid_no_answer_unread": "Este dispositivo foi consultado novamente e não soube dizer.",
     "add_fedid_added": "Seu ID de federação foi adicionado.",
+    "add_fedid_private": "Este dispositivo permanece privado.",
     "add_fedid_announce_no_answer": "Nenhuma resposta voltou, então ainda não se sabe se a federação pode ver este dispositivo.",
     "add_fedid_announce_not_sent": "O anúncio não foi enviado, então nada foi divulgado.",
     "add_fedid_announce_later": "Para verificar ou tentar novamente: {people} › {share}.",
     "add_fedid_fact_changes_private": "Um ID de federação é emitido sob este nome e este dispositivo é reancorado nele; seu login é preservado. Este dispositivo permanece privado (com escopo próprio). A raiz antiga é substituída, não restaurada.",
     "add_fedid_fact_signs": "Quem assina",
-    "add_fedid_fact_signs_value": "Este dispositivo, na sua sessão de proprietário: ele emite a chave e assina a reancoragem com ela. Este aplicativo não guarda chaves.",
+    "add_fedid_fact_signs_value": "Este dispositivo, enquanto você está conectado como proprietário dele. Ele cria a chave e assina com ela que este dispositivo é seu. Este aplicativo não guarda chaves.",
     "storage_empty": "Este dispositivo ainda não está armazenando nada.",
     "storage_oldest_approx": "Mais antiga (aprox.)",
     "storage_newest_approx": "Mais recente (aprox.)",
@@ -6024,6 +6031,7 @@
       "none_reported": "Este dispositivo não relatou nenhum transporte.",
       "not_measured": "Ainda não medido",
       "peers": "pares",
+      "peers_one": "1 par",
       "refresh": "Atualizar",
       "row": {
         "bytes_in": "Bytes entrantes",
@@ -6074,7 +6082,7 @@
       "proxy_description": "Assistente de IA local com superfície de federação proxy.",
       "proxy_label": "Proxy",
       "server_description": "Nó de federação completo.",
-      "server_disk_gate": "Requer ≥256 GB de disco livre · {available} livres de {required} necessários",
+      "server_disk_gate": "Precisa de {required} de espaço livre em disco. Há {available} livres.",
       "set_in_settings": "O modo de rede do seu assistente de IA (Cliente, Proxy ou Servidor) é definido em Configurações, junto com o restante da configuração do seu assistente de IA.",
       "server_label": "Servidor",
       "subtitle": "Como este assistente de IA participa da federação. O Edge será reiniciado ao alterar.",
@@ -6238,6 +6246,7 @@
       "clear": "Limpar",
       "dismiss": "Descartar",
       "event_count": "{count} eventos",
+      "event_count_one": "1 evento",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "Pausar",
       "reconnect": "Reconectar",
@@ -6275,7 +6284,7 @@
       "empty": "Sem pares para visualizar.",
       "legend": {
         "blocked": "Bloqueado",
-        "canonical_hint": "Contorno do anel mais grosso = canônico (vem com o assistente de IA).",
+        "canonical_hint": "Contorno do anel mais grosso = canônico (um dos servidores públicos do CIRIS).",
         "edge_hint": "A opacidade da aresta reflete a alcançabilidade por meio.",
         "title": "Estado de confiança",
         "trusted": "Confiável",
@@ -6283,7 +6292,8 @@
         "untrusted": "Não confiável"
       },
       "refresh": "Atualizar",
-      "summary": "{count} pares · {canonical} canônicos"
+      "summary": "{count} pares · {canonical} canônicos",
+      "summary_one": "1 par · canônicos: {canonical}"
     }
   },
   "network_ops": {
@@ -7410,7 +7420,7 @@
   "claim": {
     "bad_request": "Essa solicitação de reivindicação não pôde ser lida.",
     "binding_unsigned": "O vínculo de titularidade não pôde ser assinado, portanto o outro dispositivo não foi reivindicado.",
-    "cohort_invalid": "Esse não é um escopo no qual um dispositivo pode ser reivindicado. Ele precisa ser self (Apenas eu), family (família) ou community (comunidade).",
+    "cohort_invalid": "O outro dispositivo não pode ser adicionado a esse círculo. Escolha outro.",
     "did_not_land": "Este dispositivo ainda não tem proprietário, portanto a reivindicação não aconteceu. Tente novamente.",
     "no_identity": "ainda não há identidade de usuário responsável — crie seu ID de federação (POST /v1/self/identity) antes de reivindicar a titularidade",
     "no_route": "este código de nó não carrega um endereço que este dispositivo possa alcançar, e ele não é este dispositivo — leia o código na mesma rede do novo dispositivo, ou informe seu endereço",
@@ -7617,7 +7627,10 @@
   },
   "deferral": {
     "unknown_request": "Este dispositivo não conhece a solicitação deste adiamento.",
-    "no_identity": "Sua decisão não foi registrada. Ela precisa ser assinada com o seu ID de federação, e esse ID não está neste dispositivo."
+    "no_identity": "Sua decisão não foi registrada. Ela precisa ser assinada com o seu ID de federação, e esse ID não está neste dispositivo.",
+    "refused": "Sua decisão não foi registrada. Este dispositivo não a aceitou.",
+    "store": "Sua decisão não foi registrada. Este dispositivo não conseguiu assiná-la ou salvá-la. Tente novamente em instantes.",
+    "timeout": "Assinar sua decisão demorou demais, portanto não se sabe se ela foi registrada. A lista foi lida novamente."
   },
   "binding": {
     "challenge_malformed": "A verificação de entrada da sala não pôde ser lida.",
@@ -7680,7 +7693,7 @@
     "split_engine_awaits_persist": "Este dispositivo ainda não consegue assinar por si mesmo em um lar dividido."
   },
   "self_identity": {
-    "alias_held": "Esta instância já possui uma chave com esse nome.",
+    "alias_held": "Este dispositivo já tem uma chave com esse nome. Escolha outro nome.",
     "owner_held": "Este dispositivo já tem a chave do seu proprietário, portanto nenhuma nova foi criada.",
     "owner_unreadable": "Este dispositivo não conseguiu ler quem é o seu proprietário, portanto nenhuma chave foi criada."
   },
