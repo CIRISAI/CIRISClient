@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.calls.stage.Arrangement
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.nav.NavTags
+import ai.ciris.mobile.shared.ui.shell.StopEverything
 import ai.ciris.mobile.shared.ui.theme.Ground
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -62,27 +64,33 @@ class CallStagePreviewTest {
 
     @Test
     fun everyStageHasItsControlsAndNobodyIsCutOff() {
+        // Every picture is drawn and judged, so one run names all that is wrong.
+        val wrong = mutableListOf<String>()
+        fun check(ok: Boolean, says: String) { if (!ok) wrong += says }
         val out = System.getenv("CIRIS_CALL_PREVIEW")?.let { File(it) }
         for (s in shots) {
             FirstRunKit.registered.clear()
             FirstRunKit.Scene(s.w, s.h, 1f, s.font) {
                 FirstRunKit.Themed(ground = s.ground) {
                     CompositionLocalProvider(LocalLayoutDirection provides if (s.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                        CallStage(s.view, StageActs())
+                        CallStage(s.view, StageActs(), stop = { StopEverything({}, compact = s.view.compact) })
                     }
                 }
             }.use { scene ->
-                val image = scene.frames(3)
+                // The rooms of the top line, the notice and the controls are measured first, and the tiles follow a few frames later.
+                val image = scene.frames(8)
                 if (out != null) FirstRunKit.writePng(image, File(out, "${s.name}.png"))
                 val tags = FirstRunKit.registered.toMap()
-                for (t in listOf("btn_call_mute", "btn_call_people", "btn_call_chat", "btn_call_more", "btn_call_leave", "btn_call_back", "txt_call_save_state")) {
-                    val b = tags[t] ?: error("${s.name}: $t is not drawn")
-                    assertTrue(b.x >= 0 && b.y >= 0 && b.x + b.w <= s.w && b.y + b.h <= s.h, "${s.name}: $t at $b is off a ${s.w}x${s.h} page")
+                for (t in listOf("btn_call_mute", "btn_call_people", "btn_call_chat", "btn_call_more", "btn_call_leave", "btn_call_back", "txt_call_save_state", NavTags.STOP_TAG)) {
+                    val b = tags[t]
+                    if (b == null) { wrong += "${s.name}: $t is not drawn"; continue }
+                    check(b.x >= 0 && b.y >= 0 && b.x + b.w <= s.w && b.y + b.h <= s.h, "${s.name}: $t at $b is off a ${s.w}x${s.h} page")
                 }
-                for ((t, b) in tags) if (t.startsWith("btn_")) assertTrue(b.w >= 40 && b.h >= 40, "${s.name}: $t is $b, too small to press")
+                for ((t, b) in tags) if (t.startsWith("btn_")) check(b.w >= 40 && b.h >= 40, "${s.name}: $t is $b, too small to press")
                 val rows = tags.keys.count { it.startsWith("row_call_tile_") }
                 assertEquals(rows, tags.keys.filter { it.startsWith("row_call_tile_") }.toSet().size, s.name)
             }
         }
+        assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
     }
 }

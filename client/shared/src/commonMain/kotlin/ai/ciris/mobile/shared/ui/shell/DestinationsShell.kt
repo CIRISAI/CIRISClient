@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -189,7 +190,8 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: () -> Unit,
             .fillMaxWidth()
             .background(t.ground)
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            // The stop is taller than it looks, so the bar is as high as before.
+            .padding(start = 12.dp, end = if (compact) 5.dp else 12.dp, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -219,18 +221,24 @@ internal val LocalShellStage = androidx.compose.runtime.staticCompositionLocalOf
 internal fun StopEverything(onStop: () -> Unit, compact: Boolean) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    Row(
+    // The place to press is larger than what is drawn: 48 dp on a phone, 40 dp where there is a pointer.
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.sizeIn(minWidth = if (compact) 48.dp else 40.dp, minHeight = if (compact) 48.dp else 40.dp).clip(CirisShape.chip)
+            .testableClickable(NavTags.STOP_TAG, localizedString("nav.stop_everything")) { onStop() },
+    ) {
+        Row(
             modifier = Modifier
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
                 .border(CirisShape.hairlineWidth, t.danger.copy(alpha = 0.45f).compositeOver(t.ground), CirisShape.chip)
-                .testableClickable(NavTags.STOP_TAG, localizedString("nav.stop_everything")) { onStop() }
                 .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Glyph(GlyphName.STOP, tint = t.danger, size = 16.dp, contentDescription = localizedString("nav.stop_everything"))
             if (!compact) Text(localizedString("nav.stop_everything"), style = type.label, color = t.danger)
+        }
     }
 }
 

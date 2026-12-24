@@ -218,9 +218,10 @@ fun NoticePlate(
         if (narrow) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = plate.fillMaxWidth().testableVerticalScroll(name = "call_notice").padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = plate.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                NoticeWords(text, Modifier)
+                // Only the words scroll: the act stays in sight.
+                NoticeWords(text, Modifier.weight(1f, fill = false).testableVerticalScroll(name = "call_notice"))
                 if (act != null || more != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { act?.invoke(); more?.invoke() }
             }
         } else {
