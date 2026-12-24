@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.TicketStatsData
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -13,7 +14,10 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.STATUS_TINT
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.StatusChip
+import ai.ciris.mobile.shared.ui.primitives.WholeWordTiles
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.NotDone
 import ai.ciris.mobile.shared.viewmodels.Reading
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -235,36 +240,36 @@ private fun NotDoneLine(result: NotDone, modifier: Modifier = Modifier) {
 @Composable
 private fun TicketStatsRow(stats: TicketStatsData) {
     val semantic = SemanticColors.Default
-    Row(
+    WholeWordTiles(
+        gap = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         StatCard(
             label = localizedString("mobile.tickets_stat_pending"),
             value = stats.pending.toString(),
             color = semantic.pending,
-            modifier = Modifier.weight(1f).testable("stat_tickets_pending", stats.pending.toString())
+            modifier = Modifier.testable("stat_tickets_pending", stats.pending.toString())
         )
         StatCard(
             label = localizedString("mobile.tickets_stat_progress"),
             value = stats.inProgress.toString(),
             color = semantic.info,
-            modifier = Modifier.weight(1f).testable("stat_tickets_in_progress", stats.inProgress.toString())
+            modifier = Modifier.testable("stat_tickets_in_progress", stats.inProgress.toString())
         )
         StatCard(
             label = localizedString("mobile.tickets_stat_completed"),
             value = stats.completed.toString(),
             color = semantic.success,
-            modifier = Modifier.weight(1f).testable("stat_tickets_completed", stats.completed.toString())
+            modifier = Modifier.testable("stat_tickets_completed", stats.completed.toString())
         )
         if (stats.urgent > 0) {
             StatCard(
                 label = localizedString("mobile.tickets_stat_urgent"),
                 value = stats.urgent.toString(),
                 color = semantic.error,
-                modifier = Modifier.weight(1f).testable("stat_tickets_urgent", stats.urgent.toString())
+                modifier = Modifier.testable("stat_tickets_urgent", stats.urgent.toString())
             )
         }
     }
@@ -280,7 +285,7 @@ private fun StatCard(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = color.copy(alpha = 0.1f)
+            containerColor = color.copy(alpha = STATUS_TINT)
         )
     ) {
         Column(
@@ -289,16 +294,18 @@ private fun StatCard(
                 .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // The tile has the colour, the number doesn't: amber and pale green on white can't be read.
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = color
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -445,6 +452,7 @@ private fun TicketCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -452,16 +460,13 @@ private fun TicketCard(
                     Text(
                         text = ticket.ticketId,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     // Urgent badge
                     if (ticket.isUrgent) {
-                        Badge(
-                            containerColor = SemanticColors.Default.error,
-                            modifier = Modifier.testableResting("chip_tickets_ticket_urgent.$id", localizedString("mobile.tickets_urgent"))
-                        ) {
-                            Text(localizedString("mobile.tickets_urgent"), fontSize = 10.sp)
-                        }
+                        val urgent = localizedString("mobile.tickets_urgent")
+                        StatusChip(urgent, SemanticColors.Default.error, Modifier.testableResting("chip_tickets_ticket_urgent.$id", urgent))
                     }
                 }
                 // Expand/collapse icon
@@ -474,10 +479,12 @@ private fun TicketCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Status and type row
-            Row(
+            // Status and type row. It wraps: with large text the three don't fit side by side.
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
             ) {
                 // Status badge
                 StatusBadge(status = ticket.status, tag = "chip_tickets_ticket_status.$id")
@@ -516,7 +523,7 @@ private fun TicketCard(
             )
 
             // Submitted time
-            val submitted = localizedString("mobile.tickets_submitted").replace("{date}", formatTimestamp(ticket.submittedAt))
+            val submitted = localizedString("mobile.tickets_submitted").replace("{date}", messageTime(ticket.submittedAt))
             Text(
                 text = submitted,
                 style = MaterialTheme.typography.bodySmall,
@@ -541,8 +548,8 @@ private fun TicketCard(
                 ticket.deadline?.let {
                     DetailRow(
                         label = localizedString("mobile.tickets_deadline_label"),
-                        value = formatTimestamp(it),
-                        modifier = Modifier.testable("txt_tickets_ticket_deadline.$id", formatTimestamp(it))
+                        value = messageTime(it),
+                        modifier = Modifier.testable("txt_tickets_ticket_deadline.$id", messageTime(it))
                     )
                 }
 
@@ -554,16 +561,16 @@ private fun TicketCard(
                 // Last updated
                 DetailRow(
                     label = localizedString("mobile.tickets_last_updated"),
-                    value = formatTimestamp(ticket.lastUpdated),
-                    modifier = Modifier.testable("txt_tickets_ticket_updated.$id", formatTimestamp(ticket.lastUpdated))
+                    value = messageTime(ticket.lastUpdated),
+                    modifier = Modifier.testable("txt_tickets_ticket_updated.$id", messageTime(ticket.lastUpdated))
                 )
 
                 // Completed at
                 ticket.completedAt?.let {
                     DetailRow(
                         label = localizedString("mobile.tickets_completed"),
-                        value = formatTimestamp(it),
-                        modifier = Modifier.testable("txt_tickets_ticket_completed.$id", formatTimestamp(it))
+                        value = messageTime(it),
+                        modifier = Modifier.testable("txt_tickets_ticket_completed.$id", messageTime(it))
                     )
                 }
 
@@ -573,7 +580,7 @@ private fun TicketCard(
                     Text(
                         text = localizedString("mobile.tickets_notes"),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = it,
@@ -629,10 +636,7 @@ private fun StatusBadge(status: String, tag: String) {
         else -> semantic.inactive
     }
     val text = statusWord(status)
-
-    Badge(containerColor = color, modifier = Modifier.testableResting(tag, text)) {
-        Text(text = text, fontSize = 12.sp)
-    }
+    StatusChip(text, color, Modifier.testableResting(tag, text))
 }
 
 @Composable
@@ -653,22 +657,6 @@ private fun DetailRow(label: String, value: String, modifier: Modifier = Modifie
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium
         )
-    }
-}
-
-private fun formatTimestamp(timestamp: String): String {
-    // Simple format for now - could use kotlinx-datetime for proper formatting
-    return try {
-        if (timestamp.contains("T")) {
-            val parts = timestamp.split("T")
-            val date = parts[0]
-            val time = parts.getOrNull(1)?.substringBefore(".")?.take(5) ?: ""
-            "$date $time"
-        } else {
-            timestamp
-        }
-    } catch (e: Exception) {
-        timestamp
     }
 }
 
@@ -712,7 +700,7 @@ private fun SOPProfilesSection(
             text = localizedString("mobile.tickets_types_title"),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
@@ -807,17 +795,18 @@ private fun SOPCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Info row
-                Row(
+                // Info row. It wraps: the card is narrow, and both lines are longer than in English in most languages.
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Deadline
                     metadata.deadlineDays?.let { days ->
                         Text(
                             text = localizedString("mobile.tickets_days_deadline").replace("{days}", days.toString()),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     // Stages
@@ -924,7 +913,7 @@ private fun CreateTicketForm(
                     Text(
                         text = article,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 

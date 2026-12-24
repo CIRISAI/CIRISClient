@@ -6,12 +6,13 @@ import ai.ciris.mobile.shared.auth.SignOut
 import ai.ciris.mobile.shared.auth.clearSession
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest

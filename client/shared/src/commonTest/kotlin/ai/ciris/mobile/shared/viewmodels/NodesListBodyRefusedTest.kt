@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.NodeProfile
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -21,19 +20,11 @@ class NodesListBodyRefusedTest {
         assertIs<OwnedNodesRead.Failed>(ownedNodesReadFailed(NodeRefusal(null, null, 500)))
     }
 
-    // csd-case: CSD-035 owned.answer=refused
     @Test
-    fun theNodesPageKeepsTheDevicesNoAsANoAndItsRowsUnverified() {
-        val read = assertIs<OwnedNodesRead.Refused>(switcherReadFailed(NodeRefusal("auth.loopback_only", null, 403)))
-        assertEquals("auth.loopback_only", read.refusal.reasonId)
+    fun manageNodesStoresARefusedReadAsFailedSoItsUnverifiedNoteDraws() {
+        val read = switcherReadFailed(NodeRefusal("auth.loopback_only", null, 403))
+        assertIs<OwnedNodesRead.Failed>(read)
         assertEquals(NodesListBody.LIST_UNVERIFIED, nodesListBody(read, listOf(NodeProfile(id = "local", name = "This device", baseUrl = "http://127.0.0.1:4243", isLocal = true))))
-    }
-
-    @Test
-    fun aBare404IsAReadThatFailedBecauseEveryDeviceServesTheRoute() {
-        val read = assertIs<OwnedNodesRead.Failed>(switcherReadFailed(NodeRefusal(null, null, 404)))
-        assertIs<ReadFailure.Failed>(read.failure)
-        assertIs<OwnedNodesRead.Failed>(switcherReadFailed(RuntimeException("reset")))
     }
 
     @Test

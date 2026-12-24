@@ -1,4 +1,15 @@
 {
- "state": "rel08m",
- "tests": []
+ "state": "x4",
+ "tests": [
+  "*TopBarDrawnTest*",
+  "*OnePressTest*",
+  "*LookSettingsDrawnTest*",
+  "*StatusOnAPhoneTest*",
+  "*EnvironmentInfoDrawnTest*",
+  "*AdaptersScreenDrawnTest*",
+  "*AdaptersWireTest*",
+  "*AddFederationIdDrawnTest*",
+  "*IconsDrawnTest*",
+  "*InteractWordsTest*"
+ ]
 }

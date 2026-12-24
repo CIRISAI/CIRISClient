@@ -21,20 +21,10 @@ sealed interface NodeWait {
     /**
      * Nothing usable came from [nodeUrl] for the whole deadline. Rendered as an
      * error with Retry. [detail] is the last read's failure, verbatim, when it
-     * had one (a refused bind has nothing to add, and the gate probe keeps it
-     * in the log). [assistantSilent]: the node's last answer was that its AI
-     * assistant did not answer it, which the error says in the person's words.
+     * had one (the gate probe does; a refused bind has nothing to add).
      */
-    data class TimedOut(
-        val nodeUrl: String,
-        val waitedSeconds: Int,
-        val detail: String? = null,
-        val assistantSilent: Boolean = false,
-    ) : NodeWait
+    data class TimedOut(val nodeUrl: String, val waitedSeconds: Int, val detail: String? = null) : NodeWait
 }
-
-/** The gate probe can't decide yet: the node says an AI assistant is attached that did not answer it. [message] is for the log. */
-class AssistantSilent(message: String) : Exception(message)
 
 /**
  * The numbers for that wait, kept pure so a test can pin them.

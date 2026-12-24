@@ -27,7 +27,7 @@ class ConsentScreenDrawnTest {
     private val partnered = ConsentStreamInfo("partnered", "Partnered", "Mutual growth", learningEnabled = true, requiresApproval = true)
     private val anonymous = ConsentStreamInfo("anonymous", "Anonymous", "Statistics only", learningEnabled = true, identityRemoved = true)
     private val record = ConsentScreenData(
-        hasConsent = true, currentStream = "anonymous",
+        hasConsent = true, currentStream = "anonymous", grantedAt = "2026-12-20T07:00:00Z",
         availableStreams = listOf(temporary, partnered, anonymous),
     )
     private val named = AgentRead.Ok(PartnershipOptionsDto(requiredCategories = listOf("interaction", "preference", "improvement"), revocation = "Can be revoked at any time"))
@@ -76,22 +76,12 @@ class ConsentScreenDrawnTest {
     // csd-case: CSD-054 record.answer=answered
     @Test
     fun withNoRecordThePageClaimsNoStream() {
-        data.value = record.copy(hasConsent = false, currentStream = null)
+        data.value = record.copy(hasConsent = false, currentStream = null, grantedAt = null)
         draw {
             assertEquals("empty", text("state_consent_record"))
             assertTrue(drawn("consent_none"))
             assertFalse(drawn("card_consent_status"), "a status card says a stream, and there is none")
         }
-    }
-
-    /** The day the AI assistant sends is the first consent's and stays through every change, so no stream is said to be so since then. */
-    @Test
-    fun theCurrentStreamIsNamedWithItsEndAndWithNoDayItIsSoSince() = draw { scene ->
-        assertEquals("Anonymous", text("card_consent_status"))
-        val end = "2027-01-07T07:00:00Z"
-        data.value = record.copy(currentStream = "temporary", expiresAt = end)
-        scene.frames(3)
-        assertEquals("Temporary\nExpires: ${ai.ciris.mobile.shared.ceg.messageTime(end)}", text("card_consent_status"))
     }
 
     // csd-case: CSD-054 options=failed

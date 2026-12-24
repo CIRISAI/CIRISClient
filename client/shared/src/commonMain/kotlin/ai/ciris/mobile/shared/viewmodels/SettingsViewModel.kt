@@ -124,6 +124,16 @@ class SettingsViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    // Writes the four choices about the look, one at a time, and knows which of them this device did not keep (CSD-022).
+    private val lookKeeper = LookKeeper(viewModelScope) { choice, value ->
+        runCatching { secureStorage.save(choice.storedAs, value).getOrThrow() }
+            .onFailure { logWarn("lookKeeper", "Not kept on this device: $choice (${it::class.simpleName})") }
+            .isSuccess
+    }
+
+    /** The choices about the look that are gone at the next start of the app; Settings says so under each. */
+    val lookNotKept: StateFlow<Set<LookChoice>> = lookKeeper.notKept
+
     // Live background setting (persisted)
     private val _liveBackgroundEnabled = MutableStateFlow(true)  // Default enabled
     val liveBackgroundEnabled: StateFlow<Boolean> = _liveBackgroundEnabled.asStateFlow()
@@ -300,6 +310,7 @@ class SettingsViewModel(
                     val newValue = value?.toBooleanStrictOrNull() ?: true
                     logInfo("loadDisplaySettings", ">>> Raw value='$value', parsed=$newValue")
                     _liveBackgroundEnabled.value = newValue
+                    lookKeeper.found(LookChoice.LIVE_BACKGROUND, newValue.toString())
                     logInfo("loadDisplaySettings", ">>> Live background state set to: ${_liveBackgroundEnabled.value}")
                 }.onFailure { error ->
                     logWarn("loadDisplaySettings", ">>> Storage get failed: ${error.message}, defaulting to true")
@@ -309,6 +320,7 @@ class SettingsViewModel(
                 // Load color theme
                 secureStorage.get("color_theme").onSuccess { value ->
                     _colorTheme.value = ColorTheme.fromString(value)
+                    lookKeeper.found(LookChoice.THEME, _colorTheme.value.name)
                     logInfo("loadDisplaySettings", ">>> Color theme loaded: ${_colorTheme.value}")
                 }.onFailure {
                     _colorTheme.value = ColorTheme.DEFAULT
@@ -321,6 +333,7 @@ class SettingsViewModel(
                 // Load brightness preference
                 secureStorage.get("brightness_preference").onSuccess { value ->
                     _brightnessPreference.value = BrightnessPreference.fromString(value)
+                    lookKeeper.found(LookChoice.BRIGHTNESS, _brightnessPreference.value.name)
                     logInfo("loadDisplaySettings", ">>> Brightness preference loaded: ${_brightnessPreference.value}")
                 }.onFailure {
                     _brightnessPreference.value = BrightnessPreference.SYSTEM
@@ -330,6 +343,7 @@ class SettingsViewModel(
                 // (let the capability probe decide).
                 secureStorage.get("force_classic_viz").onSuccess { value ->
                     _forceClassicViz.value = value?.toBooleanStrictOrNull() == true
+                    lookKeeper.found(LookChoice.CLASSIC_VIZ, _forceClassicViz.value.toString())
                     logInfo("loadDisplaySettings", ">>> Force classic viz: ${_forceClassicViz.value}")
                 }.onFailure {
                     _forceClassicViz.value = false
@@ -1040,15 +1054,7 @@ class SettingsViewModel(
         logInfo(method, "Setting live background to: $enabled")
 
         _liveBackgroundEnabled.value = enabled
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("live_background_enabled", enabled.toString()).getOrThrow()
-                logDebug(method, "Live background setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist live background setting: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.LIVE_BACKGROUND, enabled.toString())
     }
 
     /**
@@ -1064,15 +1070,7 @@ class SettingsViewModel(
         logInfo(method, "Setting force-classic-viz to: $enabled")
 
         _forceClassicViz.value = enabled
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("force_classic_viz", enabled.toString()).getOrThrow()
-                logDebug(method, "Force-classic-viz setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist force-classic-viz setting: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.CLASSIC_VIZ, enabled.toString())
     }
 
     /**
@@ -1108,15 +1106,7 @@ class SettingsViewModel(
         logInfo(method, "Setting color theme to: $theme")
 
         _colorTheme.value = theme
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("color_theme", theme.name).getOrThrow()
-                logDebug(method, "Color theme setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist color theme setting: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.THEME, theme.name)
     }
 
     /**
@@ -1128,15 +1118,7 @@ class SettingsViewModel(
         logInfo(method, "Setting brightness preference to: $brightness")
 
         _brightnessPreference.value = brightness
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("brightness_preference", brightness.name).getOrThrow()
-                logDebug(method, "Brightness preference setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist brightness preference: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.BRIGHTNESS, brightness.name)
     }
 
     // ========== Location Settings ==========

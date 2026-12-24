@@ -18,6 +18,18 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/KillSwitch.kt
   open_while: 'val armed = HaltArmed\.UNKNOWN'
   blocked_on: 'O1, O13 (the 0.6 halt-status shape: armed vs standing)'
+- id: disarmed-string-in-bundle
+  card: 'no string says a node that is not halted is disarmed, or that all is nominal (§1)'
+  code: 'en.json still carries mobile.constitutional_killswitch_disarmed, "Kill-switch disarmed — all systems nominal", which no screen draws'
+  issue: 'CIRISClient#721'
+  where: client/androidApp/src/main/assets/localization/en.json
+  open_while: '"constitutional_killswitch_disarmed"'
+- id: none-says-registered
+  card: 'on edition 2 the holders are seated by the trust root, and a device that lists none says that nobody is seated'
+  code: 'the line reads "No registered accord holders" (mobile.constitutional_holders_none) on every node: "registered" is what a 0.5.x holder was'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordReadDraw.kt
+  open_while: 'AccordRead\.ANSWERED -> "mobile\.constitutional_holders_none"'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -237,7 +249,7 @@ and its three mirrors; per `AGENTS.md` (Working in `localization/`) the other
 screen-level fallback: `localizedString` already falls back through English to
 the key, and a second fallback would be a second source.
 
-The states of §2.4 draw seven more (en text, each a sentence that says what the
+The states of §2.4 draw six more (en text, each a sentence that says what the
 node did and does not say the thing is safe or absent):
 
 | key | en | drawn when |
@@ -248,11 +260,11 @@ node did and does not say the thing is safe or absent):
 | `mobile.constitutional_holders_refused` | `This device would not list the accord holders. This is not a report that there are none.` | the holders line, in `refused` |
 | `mobile.constitutional_holders_not_judged` | `This device has not judged its accord holders yet. This is not a report that there are none.` | the holders line, in `refused` when the id is `accord.holders_not_judged` |
 | `mobile.constitutional_holders_not_on_node` | `This device does not list its accord holders.` | the holders line, in `not_on_this_node` |
-| `mobile.constitutional_holders_none_seated` | `Nobody is seated as an accord holder on this device.` | the holders line, in `empty` on edition 2, where the trust root seats the holders. An empty registry of a 0.5.x node keeps `mobile.constitutional_holders_none`, `No registered accord holders` (`AccordReadDraw.holdersLineKey`) |
 
-Loading draws the existing `mobile.state_loading`. No key in the bundle calls a
-node that is not halted disarmed, or says that all is nominal: that is the sentence
-§1 forbids.
+Loading draws the existing `mobile.state_loading`. A key exists in the bundle
+that no screen draws, `mobile.constitutional_killswitch_disarmed` ("Kill-switch
+disarmed — all systems nominal"); it is the sentence §1 forbids ("not halted"
+drawn as "disarmed"), and it is a gap below until it is removed.
 
 ### 2.3 What moved to CSD-067
 
@@ -422,9 +434,9 @@ loading sentence for the halt), *answered*, *refused* (the node answered no) and
 `chip_constitutional_family` draws LIVE, NOT CONFIGURED (answered with no family,
 edition 1 only), NOT REPORTED (not served, or an answered 404 off edition 1),
 `mobile.state_loading`, or UNKNOWN (failed or refused); `txt_constitutional_threshold`
-draws the count, the count with no m, `mobile.constitutional_holders_none` or, on
-edition 2, `_none_seated` (answered, empty), `_not_on_node`, `_refused`, `_not_judged`,
-`_error` or `mobile.state_loading`. A refused family reads UNKNOWN, the same words as a failed one;
+draws the count, the count with no m, `mobile.constitutional_holders_none`
+(answered, empty), `_not_on_node`, `_refused`, `_not_judged`, `_error` or
+`mobile.state_loading`. A refused family reads UNKNOWN, the same words as a failed one;
 a refused roster has its own sentence, and one the node has not judged yet
 (`accord.holders_not_judged`, also the state `refused`) has another. The halt read has no refused state in the screen: any failure of it
 is `error`, the UNKNOWN sentence.

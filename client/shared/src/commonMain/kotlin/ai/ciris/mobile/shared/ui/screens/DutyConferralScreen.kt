@@ -42,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.ui.primitives.saysTicked
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -335,15 +337,16 @@ fun DutyConferralScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .saysTicked(verb in duties)
                                 .testableClickable("chk_duty_$verb", enabled = !inProgress && conferrable) {
                                     viewModel.toggleDuty(verb)
                                 },
                         ) {
                             Checkbox(
                                 checked = verb in duties,
-                                onCheckedChange = { if (!inProgress) viewModel.toggleDuty(verb) },
+                                onCheckedChange = null, // The row is the button.
                                 enabled = !inProgress && conferrable,
-                                modifier = Modifier.testableWithHandler("chk_duty_box_$verb", enabled = !inProgress && conferrable) {
+                                modifier = Modifier.minimumInteractiveComponentSize().testableWithHandler("chk_duty_box_$verb", enabled = !inProgress && conferrable) {
                                     viewModel.toggleDuty(verb)
                                 },
                             )

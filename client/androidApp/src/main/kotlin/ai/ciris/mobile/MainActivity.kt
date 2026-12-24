@@ -577,9 +577,6 @@ class MainActivity : ComponentActivity() {
                     // This enables slot-based UI tracking in StartupViewModel
                     PythonRuntime.forwardLogLine(line)
 
-                    // Read after the end of the start that printed it, it lights nothing: the next start would draw it.
-                    if (PythonRuntimeService.endedWhy() != null) continue
-
                     // Check for service startup
                     servicePattern.find(line)?.let { match ->
                         val serviceNum = match.groupValues[1].toIntOrNull() ?: 0

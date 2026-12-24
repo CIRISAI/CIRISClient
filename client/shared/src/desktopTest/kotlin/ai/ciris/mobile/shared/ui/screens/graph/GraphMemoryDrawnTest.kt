@@ -46,10 +46,10 @@ class GraphMemoryDrawnTest {
         fun show(next: GraphDisplayState, counts: GraphStats? = null) { state = next; stats = counts; scene.frames(10) }
     }
 
-    private fun page(width: Int = 900, steps: Page.() -> Unit) {
+    private fun page(width: Int = 900, textSize: Float = 1f, steps: Page.() -> Unit) {
         FirstRunKit.registered.clear()
         val page = Page()
-        FirstRunKit.Scene(width, 700, 1f) {
+        FirstRunKit.Scene(width, 700, 1f, textSize) {
             FirstRunKit.Themed {
                 GraphMemoryScreen(
                     state = page.state, filter = GraphFilter(), stats = page.stats, cylinderLayout = CylinderLayout(), onRefresh = {}, onFilterChange = {},
@@ -127,6 +127,19 @@ class GraphMemoryDrawnTest {
         for (tag in listOf("btn_graph_memory_switch_list", "btn_graph_memory_refresh")) {
             val box = drawn.getValue(tag)
             assertTrue(box.x >= 0 && box.x + box.w <= 360 && box.w >= 40, "$tag: $box")
+        }
+    }
+
+    /** The panel was placed 64 dp down, over the end of a bar that is 80 dp high, and more with larger text. */
+    @Test
+    fun theFiltersOpenUnderTheBarAtEveryTextSize() {
+        for (textSize in listOf(1f, 1.3f, 1.6f, 2f)) for (width in listOf(360, 900)) page(width, textSize) {
+            show(picture, counted)
+            press("btn_graph_memory_toggle_filters")
+            val controls = listOf("switch_list", "toggle_filters", "open_layouts", "refresh").maxOf { drawn.getValue("btn_graph_memory_$it").run { y + h } }
+            // The bar ends 8 dp under its controls, and the panel's own margin above its first line is 12 dp.
+            val panel = drawn.getValue("btn_graph_memory_close_filters").y - 12
+            assertTrue(panel >= controls + 8, "the panel starts at $panel, the bar ends at ${controls + 8}: $width dp, text at $textSize")
         }
     }
 

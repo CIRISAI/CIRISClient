@@ -97,6 +97,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -347,7 +348,10 @@ fun ChatScreen(
             ScreenTopBar(
                 title = {
                     Column {
-                        Text((pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
+                        Text(
+                            (pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") },
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
                         // Who is in it is the room's own row's to say (CSD-110 section 2.3). Until that is read, a pair where
                         // two or more others have written is not called one-to-one. Only a 0.5 node, whose row this app

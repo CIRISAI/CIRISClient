@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 sealed interface NotDone {
     /**
      * The AI assistant said no. [because] is the bundle's sentence for the reason, where it has one; [words] is what the AI
-     * assistant said itself, in its own language, where that sentence doesn't say it.
+     * assistant said itself, in its own language, where it has none.
      */
     data class Declined(val because: String? = null, val words: String? = null) : NotDone
 
@@ -40,7 +40,7 @@ sealed interface NotDone {
          */
         fun of(e: Throwable, known: (String) -> Boolean = ::bundleHas, safe: (String) -> String = { it }): NotDone {
             if (!saidNo(e)) return Unknown
-            if (e is RuntimeActionDeclined) return Declined(e.because, e.message?.takeIf { it.isNotBlank() }?.let(safe))
+            if (e is RuntimeActionDeclined) return Declined(words = e.message?.takeIf { it.isNotBlank() }?.let(safe))
             val said = e as? AnsweredError
             val refusal = said?.refusal ?: e as? NodeRefusal ?: return Declined()
             val named = refusal.reasonId?.takeIf(known)
@@ -60,9 +60,6 @@ sealed interface NotDone {
 
         /** Who may change what the AI assistant is connected to. */
         const val ADMIN_ONLY = "mobile.adapter_admin_only"
-
-        /** A step of an adapter's setup is taken once: what was given then stays, whatever is given now. */
-        const val TAKEN_BEFORE = "mobile.adapter_step_taken"
     }
 }
 
