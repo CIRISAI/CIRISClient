@@ -180,7 +180,7 @@ fun ClaimNodeScreen(
             // ── NodeCode field (paste / QR forms; dashed CIRIS-V1-… accepted) ──
             // Each field drives through the same setter a keystroke uses, and
             // refuses /input while a claim is in flight, as the keyboard does.
-            rememberTextInputDriver("field_claim_node_code", codeInput, enabled = !inFlight) { codeInput = it }
+            rememberTextInputDriver("input_claim_node_code", codeInput, enabled = !inFlight) { codeInput = it }
             OutlinedTextField(
                 value = codeInput,
                 onValueChange = { codeInput = it },
@@ -190,13 +190,13 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("field_claim_node_code", codeInput),
+                    .testable("input_claim_node_code", codeInput),
             )
 
             Spacer(Modifier.height(12.dp))
 
             // ── Claim PIN field (one-time PIN from the node's claim_pin file) ─────────
-            rememberTextInputDriver("field_claim_node_pin", pinInput, enabled = !inFlight, sensitive = true) { pinInput = it }
+            rememberTextInputDriver("input_claim_node_pin", pinInput, enabled = !inFlight, sensitive = true) { pinInput = it }
             OutlinedTextField(
                 value = pinInput,
                 onValueChange = { pinInput = it },
@@ -206,13 +206,13 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("field_claim_node_pin"),
+                    .testable("input_claim_node_pin"),
             )
 
             Spacer(Modifier.height(12.dp))
 
             // ── Display name bound to the founder's federation identity ────────
-            rememberTextInputDriver("field_claim_node_displayname", displayNameInput, enabled = !inFlight) { displayNameInput = it }
+            rememberTextInputDriver("input_claim_node_displayname", displayNameInput, enabled = !inFlight) { displayNameInput = it }
             OutlinedTextField(
                 value = displayNameInput,
                 onValueChange = { displayNameInput = it },
@@ -222,7 +222,7 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("field_claim_node_displayname", displayNameInput),
+                    .testable("input_claim_node_displayname", displayNameInput),
             )
 
             Spacer(Modifier.height(16.dp))

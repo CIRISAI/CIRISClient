@@ -232,7 +232,7 @@ them side by side.
 | `posture_subject_error`, `posture_subject_not_on_this_node` (the inline failure under an unresolved subject) | built from `tagPrefix = "posture_subject"`; the model draws both as `subject = failed` |
 
 ```yaml csd:inputs
-context: [window]
+context: []
 local:
   group:    {type: text}
   wid:      {type: text}
@@ -307,10 +307,12 @@ writes:
     sends: [group, wid, cls, mode]
     row: {family: "watchlist:{id}", verb: attest, scope: federation}
     confirm: true
-  # POST /v1/self/age {band}: the owner session; the node signs the subject's own row at
-  # federation tier (src/claim_remote.rs `set_age_self`, src/safety/age.rs
-  # `emit_age_assurance_signed`). Since 0.6.0 (src/self_age.rs) the row stays at `self`;
-  # the `row:` below is the 0.5 one, whose confirm the screen opens on every node.
+  # POST /v1/self/age {band}: the owner session; the node signs the subject's own row. Since
+  # 0.6.0 it places it at `self` (src/self_age.rs), where CC's cell asks for no confirm
+  # (CSD-147 `record_age`). The `row:` below is the 0.5 one, at federation tier
+  # (src/claim_remote.rs `set_age_self`), and with it the sheet the screen opens on every
+  # node, until it is settled whether a statement that is never undone has a way back
+  # (gap age-asks-first-for-a-row-kept-at-self).
   restate:
     via: {verb: POST, path: /v1/self/age}
     sends: [band_ask]
@@ -326,8 +328,6 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
 instances:
   - {id: honesty, primitive: CardShell, was: banner_child_safety_honesty}
-  # Compact windows have no back arrow here: the shell's own back leaves.
-  - {id: back_row, primitive: CardShell, present: "window = wide"}
   - id: subject
     primitive: StateBlock
     of: subject
@@ -413,7 +413,6 @@ acts:
   # model asks both at once, which draws the same: the posture and the unfalsifiable
   # note are drawn only once the subject has answered.
   - {id: compose, present: "subject = idle", effect: [{ask: subject}, {ask: status}]}
-  - {id: back, present: "window = wide", effect: [{leave: true}], was: btn_child_safety_back}
   - {id: state_adult, present: owner_known, effect: [{set: {band_ask: adult}}, {open: restate_sheet}], was: btn_age_state_adult}
   - {id: state_minor, present: owner_known, effect: [{set: {band_ask: minor}}, {open: restate_sheet}], was: btn_age_state_minor}
   # With a group key the read is asked; with none the code asks nothing and draws
@@ -431,8 +430,13 @@ acts:
 for `watchlist:{id}` attest is `confirm.when: if_widens` and `widens.when:
 by_scope`, and the row lands at federation tier, so it widens and is sent only
 from the sheet's confirm. The age statement is `age_self_declared:band:{band}:{version}`
-attest, the same cell shape, at federation tier, so it is confirmed too. Both
-sheets state what they send under `shows:`.
+attest, the same cell shape. The model reads it at federation tier, where a 0.5 node
+puts it, so it is confirmed too. Since 0.6.0 the row stays at `self`, and by the cell
+alone it would be one press. The cell also says that a withdraw undoes it, which no
+longer holds for a minor band: since 0.6.10 the lowest of a person's own statements is
+what is read, whatever they state or withdraw later. Which of the two decides is open
+(gap `age-asks-first-for-a-row-kept-at-self`). Both sheets state what they send under
+`shows:`.
 
 **The read of a group is about that group.** Typing a different group key drops
 the list and the empty line (the Field's `on_change`), so what is drawn is
@@ -611,18 +615,26 @@ what it serves and 404s the rest.
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
   open_while: 'val canWrite = !state\.watchlistMutating'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ChildSafetyScreen passes btn_child_safety_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_while: '"btn_child_safety_back"'
 - id: adult-statement-said-to-record-nothing
   card: 'since server 0.6.10 stating "18 or older" is recorded and reads `adult`, so a person with no age range on record is told that nothing is on record, and no more'
   code: 'the line goes on: "Stating 18 or older records nothing here, so it reads the same as not answering." (mobile.child_safety_posture_none_recorded), which was true before 0.6.10'
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
   open_while: 'if \(ownStatementOnly\) "mobile\.child_safety_posture_none_recorded"'
+- id: minor-statement-not-said-to-stand
+  card: 'the sheet for "under 18" says that it stands: since server 0.6.10 the lowest of the person''s own statements is what the device reads, whatever they state or withdraw later (section 2.5)'
+  code: 'the sheet says that the record becomes under 18 and nothing about a way back. A later "18 or older" is answered with 200 and drawn as "Your age range is set.", while the posture goes on reading under 18'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
+  open_until: 'child_safety_restate_minor_stands'
+- id: age-asks-first-for-a-row-kept-at-self
+  card: 'a statement of age is one press on a node that keeps its row at self, as every current one does: CC''s cell confirms it only when it widens (CSD/5 L6; CSD-147 record_age). The model keeps the 0.5 placement and its sheet until the question is answered'
+  code: 'both buttons open the three-fact sheet (sheet_age_state) on every node, and only its confirm sends POST /v1/self/age'
+  issue: 'CIRISClient#728'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
+  open_while: 'tagPrefix = "age_state"'
+  blocked_on: 'CIRISConstitution: the cell of age_self_declared says that a withdraw undoes it, and since rc24 a minor band is never undone by the person''s own word; with no way back the sheet would be owed on every node'
+  decides: 'CIRISConstitution (the cell), the owner (the screen)'
 ```
 
 ## 3. Contracts (who)

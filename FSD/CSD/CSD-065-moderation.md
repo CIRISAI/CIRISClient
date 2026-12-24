@@ -83,12 +83,19 @@ owner: CIRISClient
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
   open_while: '"re-read after a no-answer commit failed:'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ModerationScreen passes btn_moderation_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
-  open_while: '"btn_moderation_back"'
+- id: hide-again-not-offered
+  card: 'a person who chose to see a held message or file can have it held again, for themselves (section 2.4)'
+  code: 'nothing calls POST /v1/chat/{room}/items/{item_attestation_id}/hide (served since 0.7.7), so from this app a Reveal is for good'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: '/hide"'
+- id: room-flags-not-read
+  card: 'a moderator''s own list of what is flagged in the room is read from the device (section 2.4)'
+  code: 'nothing calls GET /v1/chat/{room}/flags or GET /v1/chat/{room}/items/{item_attestation_id}/moderation (served since 0.7.7), and no page lists what is flagged'
+  issue: 'CIRISClient#512'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: '/v1/chat/[^"\n]*/flags"'
+  blocked_on: 'CIRISClient#512: a moderator''s acts stay off until they are proven on a real node'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -592,7 +599,6 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: back, effect: [{leave: true}], was: btn_moderation_back}
   - {id: check, effect: [{ask: verdict}], was: btn_load_named_moderator}
   - id: file
     effect:
@@ -662,7 +668,7 @@ parts:
   report:
     inputs: [group_key, verdict, duty, filed, flagged, failed, file_report, flag_subject]
     instances: [
-      moderator, verdict_word, fails_secure, candidate, community, check, screen, back, open_delegation,
+      moderator, verdict_word, fails_secure, candidate, community, check, screen, open_delegation,
       takedown_unavailable, duty, filed_id, message, error, flag, flag_subject, flag_id, allegation, targets, note, file, flag_send]
   ladder:
     inputs: [edition, selection, delegation_id, rung, delegation_pick, preview_result, commit_result, catalogue, delegations, held_rows, dry_run,
@@ -905,6 +911,14 @@ item, `POST /v1/chat/{room}/items/{item_attestation_id}/reveal`. The note beneat
 (`chat_moderation_note_{id}`) gives the flag, or that it was cleared, and any
 appeal's standing. Delegates are refused.
 
+**Hide again (server 0.7.7).** The choice can be taken back: `POST /v1/chat/{room}/items/{item_attestation_id}/hide`
+withdraws this viewer's own consent, and the item is held on their devices again (CC 4.5.13). It opens nothing to
+anybody, so it is one step. The app doesn't offer it yet (gap `hide-again-not-offered`).
+
+**What is flagged in the room (server 0.7.7).** `GET /v1/chat/{room}/flags` lists every flagged item with who flagged
+it, as what and when, and whether it was cleared; `GET /v1/chat/{room}/items/{item_attestation_id}/moderation` reads one
+item. They are for a moderator's own list, which comes with the acts themselves (CIRISClient#512; gap `room-flags-not-read`).
+
 **Appeal and ruling (server 0.5.246, CC 4.5.5).** A flag can be appealed, and a
 reviewer of the room rules on the appeal:
 
@@ -1048,6 +1062,8 @@ today on such a node.
 | `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | not asked: the ladder is not offered on edition 2. The section draws `txt_ladder_not_on_this_node` ("Moderation actions aren't available on this device yet."), no rung, no preview and no commit (CIRISServer#914) |
 | `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | not asked on edition 2. On an edition one node that refuses it: the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
 | `POST /v1/chat/{room}/items/{id}/{flag, clear, reveal}` | **served since 0.7.7** (`src/room_moderation.rs:473-475` there). A flag holds an item only where its signer holds `moderate` in the room | not reached from this screen. A chat and Files draw what a held item says, and Reveal (§2.4); neither draws flag or clear (CIRISClient#512) |
+| `POST /v1/chat/{room}/items/{item_attestation_id}/hide` | **served since 0.7.7** (`src/room_moderation.rs:481`): the viewer's own consents on the item are withdrawn, and it is held again | not called (gap `hide-again-not-offered`) |
+| `GET /v1/chat/{room}/flags`, `GET /v1/chat/{room}/items/{item_attestation_id}/moderation` | **served since 0.7.7** (`src/room_moderation.rs:477`, `:482`), to a member and to a delegate who may read the chat | not called (gap `room-flags-not-read`, CIRISClient#512) |
 | `POST /v1/chat/{room}/items/{id}/{rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
 | `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | not read from this screen on edition 2: a catalogue that lists routes the node does not serve is not taken as an offer. When a node serves the ladder again, it names the member that says so (CIRISServer#914) and the gate reads that member |
 | `GET /v1/vocabulary` | **served, same shape**: `delegation_scope.{all, infra, agency, moderation}` (`src/vocabulary_surface.rs`) | the duty scopes a delegation may carry |

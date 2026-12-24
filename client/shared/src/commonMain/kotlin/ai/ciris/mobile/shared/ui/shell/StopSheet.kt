@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
  *
  * On an agent build it names two facts (what is asked, what stays) and then
  * sends the emergency shutdown. The sheet STAYS OPEN after the press and draws
- * [outcome]: sent or not sent. "Sent" is all this app can say; it cannot yet
- * confirm the assistant has stopped. On a bare node nothing is thinking or
+ * [outcome]: sent, then what the assistant's health says of it, or not sent. It
+ * can be closed from the device's answer on. On a bare node nothing is thinking or
  * acting for the person, so the sheet says so — the button is still there, in
  * the same place, because it always is.
  */
@@ -70,7 +70,7 @@ fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, o
                         StopOutcome.NOT_CONFIRMED ->
                             Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.danger, modifier = Modifier.testable("state_stop_not_confirmed"))
                     }
-                    if (outcome != StopOutcome.SENDING && outcome != StopOutcome.SENT) {
+                    if (outcome != StopOutcome.SENDING) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             CirisTextButton(localizedString("common_close"), tag = "btn_stop_close", onClick = onDismiss)
                         }

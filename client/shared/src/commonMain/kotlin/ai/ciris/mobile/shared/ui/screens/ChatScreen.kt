@@ -42,7 +42,6 @@ import ai.ciris.mobile.shared.viewmodels.CustodyTarget
 import ai.ciris.mobile.shared.viewmodels.FileCustodyViewModel
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.components.ViewerAuthority
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.UserChatViewModel
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.shell.composerImePadding
@@ -137,7 +136,6 @@ private fun String.utf8Size(): Int = encodeToByteArray().size
  *  - ``input_chat_body``        — the composer
  *  - ``btn_chat_send``          — send
  *  - ``btn_chat_refresh``       — re-read the transcript
- *  - ``btn_chat_back``          — back navigation
  *  - ``chat_refusal``           — the typed refusal banner
  *  - ``chat_pair_waiting``      — a pair room still joining (0.5.218): who it waits on, no composer
  */
@@ -160,7 +158,6 @@ fun ChatScreen(
     communityId: String,
     /** Display name: the other member (alias if the peer store has one), or the room's name. */
     contactLabel: String,
-    onBack: () -> Unit,
     /** The room row's `member_count`, for a room; the transcript carries no roster. */
     memberCount: Int? = null,
     /** The contact was removed and the chat stays ([UserChatViewModel.contactEnded]): from here on it is a room. */
@@ -383,21 +380,6 @@ fun ChatScreen(
                                 modifier = Modifier.testable("txt_chat_refresh_reason", why),
                             )
                         }
-                    }
-                },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testableClickable("btn_chat_back") { onBack() },
-                        ) {
-                            Icon(
-                                CIRISIcons.arrowBack,
-                                contentDescription = localizedString("common_back"),
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.width(56.dp))
                     }
                 },
                 actions = {

@@ -91,10 +91,10 @@ peers) **MUST** be `self`; `load` may go wider. A screen that lets an owner
 edit a config key without showing which of those it is cannot warn them.
 
 ```yaml csd:states
-populated: {tag: "proposed:config_sections"}
-empty:     {tag: "proposed:config_empty", renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
-loading:   {tag: "proposed:config_loading", renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
-error:     {tag: "proposed:config_error", renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
+populated: {tag: state_config_settings__populated}
+empty:     {tag: state_config_settings__empty, renders: "ConfigScreen.kt:230-245 — 'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
+loading:   {tag: state_config_settings__loading, renders: "ConfigScreen.kt:136-145 — a progress affordance while `configData.sections` is empty; no sentence"}
+error:     {tag: state_config_settings__error, renders: "ConfigScreen.kt:219-229 — `ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`, so a failed read no longer lands on the search-miss sentence. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -168,7 +168,7 @@ reads:
     via: {verb: GET, path: /v1/config}
     of: []
     carries:
-      kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id}
+      kind: {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id, served_by: node}
       # The node holds at least one setting. A fresh node may hold none: nothing in list_configs promises a row.
       rows: {type: bool, facet: data}
       # The setting drawn is masked (ConfigViewModel.organizeConfigs -> configMasked, ConfigWire.kt): the row's
@@ -397,17 +397,6 @@ it answers, and each key is drawn with its value and its consumption label; a
 press unfolds the key's provenance. What else the answered plane draws, and its
 two write paths, are the draft below.
 
-*The back arrow is a draft.* `ConfigScreen` passes `btn_config_back` as
-`ScreenTopBar`'s `navigationIcon`, and `ScreenTopBar` drops `navigationIcon`
-inside the shell (`ui/shell/ScreenTopBar.kt`, `LocalInsideShell`), which wraps
-this screen, so the button is never drawn; the shell's own arrow leaves.
-Deleting the button closes gap `back-never-drawn`; then delete this fence too.
-
-```yaml csd5-draft
-acts:
-  - {id: back, effect: [{leave: true}]}
-```
-
 *The mesh plane's body and its writes are a draft* (whose: CIRISServer, which
 rebuilds the plane for 0.6; what moves it: the 0.6 routes, read at a pinned
 source). The gated read above stops at "answered". What the Kotlin draws of an
@@ -457,12 +446,6 @@ acts:
 source today, not observed on a node.
 
 ```yaml csd:code_gaps
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ConfigScreen passes btn_config_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
-  open_while: 'testableClickable\("btn_config_back"\)'
 - id: reread-keeps-list
   card: 'a read in flight draws loading and nothing of the previous answer (L3)'
   code: 'the progress affordance is drawn only while sections is empty, so Refresh, a write''s re-read and every opening after the first keep the previous list drawn, with no loading, until the answer; a masked value Show revealed stays revealed through the re-read (ConfigItemRow''s remember(item.key) stays with the row)'
@@ -686,7 +669,8 @@ Transport into Config would lose the typing.
 - *Values keep their type.* The node reads `snap.bool()` / `snap.i64()` without
   coercion, so an edit writes the type the value had (`configValueFor`), not a
   string.
-- *Back arrow* goes to This node. Since superseded: inside the destinations shell the screen's own arrow is never drawn and the shell's arrow leaves (§2.1, gap `back-never-drawn`).
+- *Back arrow* goes to This node. Since superseded: the screen has no arrow of its own any more, and the shell's arrow
+  leaves.
 
 **Still open**
 - No cohort envelope on `GET /v1/config`, and one PUT per key:

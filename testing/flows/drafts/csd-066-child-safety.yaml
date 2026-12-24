@@ -9,9 +9,9 @@ description: >-
   list_enables returns {group_key_id, enables[], honesty{}} and WatchlistEnable
   (watchlist.rs:113-131) carries no attester and no timestamp.
 # Floor: btn_watchlist_enable/_disable/_refresh, input_watchlist_group,
-# input_watchlist_id, class_csam, class_other, mode_alert, mode_enforce and
-# btn_child_safety_back are `testable*` literals in ui/screens/ChildSafetyScreen.kt
-# at v0.5.224.
+# input_watchlist_id, class_csam, class_other, mode_alert and mode_enforce are
+# `testable*` literals in ui/screens/ChildSafetyScreen.kt at v0.5.224; btn_nav_back
+# is the frame's own arrow.
 client: ">=0.5.224"
 
 steps:
@@ -79,6 +79,6 @@ steps:
   - step_id: back_leaves_the_card
     title: Back leaves the Safety tab's card
     do:
-      - click: btn_child_safety_back
+      - click: btn_nav_back
     expect:
       absent: [input_watchlist_group]

@@ -264,7 +264,7 @@ row it replaces (`FSD/CSD5.md` §4). Whether a supersede at the same scope is on
 step is open (§3.2, question 2); the sheets the code draws stay meanwhile (§2).
 
 ```yaml csd:inputs
-context: [window]
+context: []
 local:
   appearance_open: {type: bool}
   icon:  {type: text, lives_while: appearance_open}
@@ -350,7 +350,6 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: back, present: "window = wide", effect: [{leave: true}]}
   - {id: refresh, enabled: "peer != pending", reason: mobile.state_loading, was: btn_federation_peer_detail_refresh,
      effect: [{set: {banner: false}}, {ask: peer}, {ask: sas}]}
   - {id: copy_key, present: body, was: btn_copy_peer_key, effect: []}
@@ -517,12 +516,6 @@ different screen. Left open (§3.2, question 3).
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_while: 'onSaveAppearance|saveAppearance'
   blocked_on: 'CIRISServer: the look of a peer whose id holds a colon has no place to be kept'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'NetworkPeerDetailScreen passes btn_peer_detail_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_while: '"btn_peer_detail_back"'
 ```
 
 ## 3. Contracts (who)

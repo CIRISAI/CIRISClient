@@ -4870,7 +4870,7 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 // A NodeRefusal, so a caller can tell a refusal by id from a node
-                // that does not take the write (a bare 404 on 0.6) without
+                // that does not take the write (a bare 404) without
                 // reading a message. The body is not logged: it may echo the band.
                 throw NodeRefusal.fromBody(response.status.value, raw)
             }

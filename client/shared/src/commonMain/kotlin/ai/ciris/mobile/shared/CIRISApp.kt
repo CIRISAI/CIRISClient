@@ -2995,10 +2995,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
                         currentScreen = Screen.SkillStudio
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
                     // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
                     connectorsSection = {
                         val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
@@ -3229,7 +3225,7 @@ private fun CIRISAppSession(
                     nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
                     // The room's chat, messages and files, beside the call. Nothing here
                     // leaves the call screen: leaving it would end the call.
-                    chat = { onClose ->
+                    chat = { _ ->
                         ChatScreen(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
@@ -3237,7 +3233,6 @@ private fun CIRISAppSession(
                             contactLabel = call.room.contactLabel,
                             memberCount = call.room.memberCount,
                             contactEnded = chatGoesOnWithout(call.room.contactKeyId),
-                            onBack = onClose,
                             custody = fileCustodyViewModel,
                             roomFiles = { room ->
                                 ai.ciris.mobile.shared.viewmodels.FilesViewModel(
@@ -3490,8 +3485,6 @@ private fun CIRISAppSession(
                     contactEnded = chatGoesOnWithout(route.contactKeyId),
                     accept = route.accept,
                     chats = chatsViewModel,
-                    // Back to where the room was opened from (CSD-091).
-                    onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
                     onLeft = { currentScreen = route.from ?: Screen.Contacts },
                     // "Where is this file" on a row that is a file (CSD-107).
@@ -3631,7 +3624,6 @@ private fun CIRISAppSession(
                     // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
                     ladderViewModel = adminLadderViewModel,
                     nodeEdition = nodeCapabilities.edition,
-                    onBack = { currentScreen = Screen.Interact },
                     // The delegate-moderate-duty flow lives on Rules › Delegations
                     // (CSD-001's read view was folded into it, CSD-055).
                     onOpenDelegation = { currentScreen = Screen.Delegations },
@@ -4059,7 +4051,6 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ChildSafety] Rendering child-safety screen")
                 ChildSafetyScreen(
                     viewModel = safetyViewModel,
-                    onBack = { currentScreen = Screen.Interact },
                 )
             }
 
@@ -4676,7 +4667,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Config, clientMode?.isAgent ?: false) ?: homeTarget() },
                     meshConfigViewModel = meshConfigViewModel,
                 )
             }
@@ -5210,7 +5200,6 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
-                    onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
                     onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
                     onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
                     onIssueClick = { url -> uriHandler.openUri(url) },
@@ -5264,7 +5253,6 @@ private fun CIRISAppSession(
             is Screen.NetworkPeerDetail -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeerDetailScreen(
                 apiClient = apiClient,
                 keyId = (currentScreen as Screen.NetworkPeerDetail).keyId,
-                onNavigateBack = { currentScreen = Screen.NetworkPeers },
             )
             Screen.NetworkInterfaces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkInterfacesScreen(
                 apiClient = apiClient,

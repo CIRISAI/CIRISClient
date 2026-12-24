@@ -1843,7 +1843,7 @@ mobile.auth_oauth_hold_expired	client	client	dynamic	-	-	-	-
 mobile.auth_oauth_hold_unknown	client	client	dynamic	-	-	-	-
 mobile.auth_oauth_hold_wrong_provider	client	client	dynamic	-	-	-	-
 mobile.auth_oauth_intent_invalid	client	client	literal	-	29	same	-
-mobile.back	client	client	literal	-	45	differs:7	-
+mobile.back	client	client	dynamic	-	45	differs:7	-
 mobile.backend_choose_node	client	client	literal	-	-	-	-
 mobile.backend_down	client	client	literal	-	-	-	-
 mobile.backend_gave_up	client	client	literal	-	-	-	-

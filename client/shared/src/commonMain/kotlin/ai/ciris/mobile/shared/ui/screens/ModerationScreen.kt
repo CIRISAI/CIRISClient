@@ -13,7 +13,6 @@ import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.AdminLadderState
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
@@ -41,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -114,7 +112,6 @@ fun ModerationScreen(
      * does not know must say so.
      */
     nodeEdition: ai.ciris.mobile.shared.models.capability.NodeEdition,
-    onBack: () -> Unit,
     /** Navigate to the delegation flow (Family → Delegation), if present. */
     onOpenDelegation: (() -> Unit)? = null,
     /**
@@ -138,13 +135,6 @@ fun ModerationScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.moderation_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testableWithHandler("btn_moderation_back") { onBack() }) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->

@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -31,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -89,7 +86,6 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 @Composable
 fun ChildSafetyScreen(
     viewModel: SafetyViewModel,
-    onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     // Which confirm is open, if any: an enable, a disable, or a band restate.
@@ -102,13 +98,6 @@ fun ChildSafetyScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.child_safety_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testableClickable("btn_child_safety_back") { onBack() }) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->

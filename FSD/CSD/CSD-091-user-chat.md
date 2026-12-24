@@ -491,7 +491,7 @@ items under a message's ⋮ (CSD-065) and the files panel's own acts (CSD-007) a
 not followed.
 
 ```yaml csd:inputs
-context: [window]
+context: []
 local:
   draft:         {type: text}
   attached:      {type: bool}
@@ -646,7 +646,6 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: back, present: "window = wide", effect: [{leave: true}]}
   # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
@@ -1080,12 +1079,6 @@ formal model (pinned in `packaging/model/`) and held to it by
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/chat/UserChat.kt
   open_until: 'val reaction'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ChatScreen passes btn_chat_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: '"btn_chat_back"'
 ```
 
 ## 3. Contracts (who)
@@ -1176,7 +1169,7 @@ Sign in; open People, pick a contact, open the chat.
 ```yaml
 expect:
   state: populated
-  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh, btn_chat_back]
+  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh]
 ```
 
 On a room whose peer has never opened it, the transcript carries one system note
@@ -1225,7 +1218,7 @@ expect:
 
 ```yaml
 do:
-  - click: btn_chat_back
+  - click: btn_nav_back
 expect:
   screen: CommunityChats
 ```

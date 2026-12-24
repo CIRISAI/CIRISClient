@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -83,7 +82,6 @@ import kotlinx.datetime.Clock
 fun NetworkPeerDetailScreen(
     apiClient: CIRISApiClient,
     keyId: String,
-    onNavigateBack: () -> Unit,
 ) {
     val viewModel: NetworkPeerDetailViewModel = viewModel(key = "peer_detail_$keyId") {
         NetworkPeerDetailViewModel(apiClient, keyId)
@@ -153,25 +151,6 @@ fun NetworkPeerDetailScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("network.peer_detail.title")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — global 3-state
-                    // overlay handles back there.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_peer_detail_back") { onNavigateBack() },
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back"),
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     IconButton(
                         onClick = { viewModel.refresh() },

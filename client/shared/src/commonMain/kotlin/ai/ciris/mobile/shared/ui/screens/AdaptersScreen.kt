@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh as RefreshIcon
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,7 +72,6 @@ fun AdaptersScreen(
     onImportSkill: () -> Unit = {},
     onSkillStudio: () -> Unit = {},
     onRefresh: () -> Unit,
-    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     // Connectors (CSD-020 §7): the database credentials handed to the SQL
     // adapter through /v1/connectors, drawn under the adapter list.
@@ -91,27 +89,6 @@ fun AdaptersScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_adapters")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — the global 3-state
-                    // overlay button in CIRISApp handles back navigation
-                    // there to avoid the prior "back arrow + signet stacked"
-                    // bug. Wider viewports (tablet/desktop) keep this arrow.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_adapters_back") { onNavigateBack() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back")
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     IconButton(
                         onClick = onRefresh,

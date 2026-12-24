@@ -7,10 +7,8 @@
  "card": "CSD-003",
  "surface": "constitutional",
  "registry_draft": 7,
- "distinct_states": 2802,
- "context": [
-  "window"
- ],
+ "distinct_states": 1401,
+ "context": [],
  "locals": {},
  "reads": {
   "edition": {

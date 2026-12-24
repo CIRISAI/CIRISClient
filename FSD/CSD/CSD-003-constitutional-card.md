@@ -24,12 +24,6 @@ owner: CIRISClient
   issue: 'CIRISClient#721'
   where: client/androidApp/src/main/assets/localization/en.json
   open_while: '"constitutional_killswitch_disarmed"'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ConstitutionalScreen passes btn_constitutional_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt
-  open_while: '"btn_constitutional_back"'
 - id: none-says-registered
   card: 'on edition 2 the holders are seated by the trust root, and a device that lists none says that nobody is seated'
   code: 'the line reads "No registered accord holders" (mobile.constitutional_holders_none) on every node: "registered" is what a 0.5.x holder was'
@@ -300,7 +294,7 @@ again, and a failed read is `error`, never the last answer held as current. A re
 the node did not answer is drawn as that, never as "none" or "not configured".
 
 ```yaml csd:inputs
-context: [window]
+context: []
 reads:
   # GET /v1/federation/conformance (CIRISServer 0.6 src/federation_admin.rs:944). `"edition": 2` is a
   # 0.6 node, no member is 0.5.x, any other number is `other` and is read as unknown (NodeEdition.fromConformance).
@@ -407,7 +401,6 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: back, present: "window = wide", effect: [{leave: true}]}
   - {id: refresh, effect: [{ask: edition}, {ask: family}, {ask: holders}, {ask: halt}]}
   # Edition 1 only (`AccordEditionGate.offersInAppCeremony`). Each leaves for the card that hosts it.
   - {id: open_ceremony, present: ceremonies_offered, effect: [{leave: true}], was: btn_open_accord_ceremony}
@@ -429,7 +422,7 @@ these names.
 | `txt_killswitch_armed_unknown` (also `txt_killswitch_armed`, `txt_killswitch_not_armed`, never drawn today) | `txt_constitutional_armed_unknown` |
 | `note_constitutional_edition` | `txt_constitutional_edition_note` |
 | `btn_open_accord_ceremony`, `btn_open_provision_holder` | `btn_constitutional_open_ceremony`, `btn_constitutional_open_provision` |
-| `btn_constitutional_back`, `btn_constitutional_refresh` | the same |
+| `btn_constitutional_refresh` | the same |
 | `card_accord_holders` | `card_constitutional_holders` |
 | `txt_constitutional_threshold`, which today carries all three of "{n} holders ({m}-of-{n})", "the node did not report how many must agree" and "none" | `state_constitutional_roster` for the list's state, `stat_constitutional_threshold` for the m, `txt_constitutional_threshold_unknown` for the second sentence |
 

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "75ff35492068623ced6ebc597fa4d69c4cd068e1",
+  "commit": "86a018c65a4656e32af35dd61c60ab379b81c919",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -110,9 +110,9 @@
   },
   "model_checked": 86,
   "model_draft": 18,
-  "cases": 1890,
-  "cases_tested": 333,
-  "gaps": 969,
+  "cases": 1898,
+  "cases_tested": 336,
+  "gaps": 968,
   "cards_with_gaps": 104,
   "flows_running": 11,
   "flows_agent": 3,
@@ -504,7 +504,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2802,
+    "states": 1401,
     "parts": 0
    },
    "cases": {
@@ -523,12 +523,6 @@
      "card": "no string says a node that is not halted is disarmed, or that all is nominal (§1)",
      "code": "en.json still carries mobile.constitutional_killswitch_disarmed, \"Kill-switch disarmed — all systems nominal\", which no screen draws",
      "issue": "CIRISClient#721"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "ConstitutionalScreen passes btn_constitutional_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
     },
     {
      "id": "none-says-registered",
@@ -2198,12 +2192,6 @@
      "issue": "CIRISClient#707"
     },
     {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back arrow of its own; the shell's arrow leaves it",
-     "code": "AdaptersScreen passes a back IconButton tagged btn_adapters_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn",
-     "issue": "CIRISClient#734"
-    },
-    {
      "id": "wizard-step-sent-twice",
      "card": "a step of the adapter wizard is sent once, and only when its required fields are filled",
      "code": "AdaptersViewModel.submitWizardStep and initiateOAuthStep ask nothing before they send: two presses before the screen has redrawn, with the button still on, send the step twice",
@@ -2518,12 +2506,6 @@
     "tested": 0
    },
    "gaps": [
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "ConfigScreen passes btn_config_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
-    },
     {
      "id": "reread-keeps-list",
      "card": "a read in flight draws loading and nothing of the previous answer (L3)",
@@ -4164,7 +4146,7 @@
     "parts": 0
    },
    "cases": {
-    "total": 33,
+    "total": 36,
     "tested": 5
    },
    "gaps": [
@@ -5915,10 +5897,16 @@
      "issue": "CIRISClient#722"
     },
     {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "ModerationScreen passes btn_moderation_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
+     "id": "hide-again-not-offered",
+     "card": "a person who chose to see a held message or file can have it held again, for themselves (section 2.4)",
+     "code": "nothing calls POST /v1/chat/{room}/items/{item_attestation_id}/hide (served since 0.7.7), so from this app a Reveal is for good",
+     "issue": "CIRISClient#718"
+    },
+    {
+     "id": "room-flags-not-read",
+     "card": "a moderator's own list of what is flagged in the room is read from the device (section 2.4)",
+     "code": "nothing calls GET /v1/chat/{room}/flags or GET /v1/chat/{room}/items/{item_attestation_id}/moderation (served since 0.7.7), and no page lists what is flagged",
+     "issue": "CIRISClient#512"
     }
    ],
    "flows": [],
@@ -5939,7 +5927,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 197984,
+    "states": 98992,
     "parts": 0
    },
    "cases": {
@@ -5966,16 +5954,22 @@
      "issue": "CIRISClient#722"
     },
     {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "ChildSafetyScreen passes btn_child_safety_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
-    },
-    {
      "id": "adult-statement-said-to-record-nothing",
      "card": "since server 0.6.10 stating \"18 or older\" is recorded and reads `adult`, so a person with no age range on record is told that nothing is on record, and no more",
      "code": "the line goes on: \"Stating 18 or older records nothing here, so it reads the same as not answering.\" (mobile.child_safety_posture_none_recorded), which was true before 0.6.10",
      "issue": "CIRISClient#722"
+    },
+    {
+     "id": "minor-statement-not-said-to-stand",
+     "card": "the sheet for \"under 18\" says that it stands: since server 0.6.10 the lowest of the person's own statements is what the device reads, whatever they state or withdraw later (section 2.5)",
+     "code": "the sheet says that the record becomes under 18 and nothing about a way back. A later \"18 or older\" is answered with 200 and drawn as \"Your age range is set.\", while the posture goes on reading under 18",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "age-asks-first-for-a-row-kept-at-self",
+     "card": "a statement of age is one press on a node that keeps its row at self, as every current one does: CC's cell confirms it only when it widens (CSD/5 L6; CSD-147 record_age). The model keeps the 0.5 placement and its sheet until the question is answered",
+     "code": "both buttons open the three-fact sheet (sheet_age_state) on every node, and only its confirm sends POST /v1/self/age",
+     "issue": "CIRISClient#728"
     }
    ],
    "flows": [
@@ -6011,7 +6005,7 @@
     "parts": 0
    },
    "cases": {
-    "total": 26,
+    "total": 31,
     "tested": 0
    },
    "gaps": [
@@ -6024,8 +6018,8 @@
     {
      "id": "v62-menu-later-bundle-missing",
      "card": "[+ New] on v62 offers a later bundle",
-     "code": "on a v62 node [+ New] does not offer a later bundle; it is not built",
-     "issue": "CIRISClient#736"
+     "code": "on a v62 node [+ New] does not offer a later bundle; it is not built. The device serves it since server 0.7.7 (`accord:canonical:later-root`): POST /v1/ceremony/pipeline/seat-drafts on the new server, POST /v1/accord/canonical/propose, then POST /v1/accord/canonical/voice-draft and POST /v1/accord/canonical/cosign for each holder",
+     "issue": "CIRISClient#721"
     },
     {
      "id": "v62-menu-recovery-missing",
@@ -6146,6 +6140,18 @@
      "card": "a refused read of the pending invocations is the section's `refused` state, and the roster's \"not judged yet\" its `unknown` one; the page's error banner is for a read that failed",
      "code": "the state word of a refused read is `error`, as of a failed one, and the banner comes for a refused family and for a roster the device has not judged yet too",
      "issue": "CIRISClient#699"
+    },
+    {
+     "id": "holder-signs-only-on-the-node",
+     "card": "a holder whose security key is not on the node's own computer signs a drill or a halt on their own device (section 3, `accord:drill:device`, `accord:halt:device`)",
+     "code": "the app calls only POST /v1/accord/drill and POST /v1/accord/halt, which open the key on the node's computer. Nothing calls POST /v1/accord/drill/draft, POST /v1/accord/drill/submit, POST /v1/accord/halt/draft or POST /v1/accord/halt/submit (served since 0.7.7), so a holder with only a phone can raise neither",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "waiting-rows-not-asked",
+     "card": "what waits on a holder (a halt in force, a row short of its voices, a grant to accept) is listed for them (CSD-149 section 2.5), asked of a device that names `accord:waiting`",
+     "code": "nothing calls GET /v1/accord/waiting (served since 0.7.7), so a holder learns that something waits only by opening this page and reading it",
+     "issue": "CIRISClient#721"
     }
    ],
    "flows": [
@@ -7333,7 +7339,7 @@
     {
      "id": "registry-lookup-not-served",
      "card": "a node that declares registry:lookup serves GET /v1/registry/lookup, and the lookup read answers with a record or with no record",
-     "code": "the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup's only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it",
+     "code": "the client asks it (lookupAgentHash), and no host serves it: CIRISServer v0.7.5 mounts no such route and CIRISAgent v3.0.13 has none to forward to, so the lookup's only answer is a bare 404 (`lookup.answer = not_served`). A node can still declare the capability (any conferred namespaced role reaches the list), so the form can be drawn against a node that cannot answer it. Server 0.7.7 and later serve GET /v1/builds/hash/{hash} on every node, which finds a build by its file tree's digest; whether that is the hash a person types here is open (section 3)",
      "issue": "CIRISServer#669"
     },
     {
@@ -7547,7 +7553,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 29956,
+    "states": 14978,
     "parts": 0
    },
    "cases": {
@@ -7620,12 +7626,6 @@
      "card": "0.6: a message with a file shows the file, a reply shows what it answers, and a reaction is read (reactions: the project owner decides whether they are drawn)",
      "code": "CegChatMessage reads file and reply_to and the file's name and size are drawn with no tag; the reply's target is not drawn, and there is no reaction member, so a reaction row is left out",
      "issue": "CIRISClient#718"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "ChatScreen passes btn_chat_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
     }
    ],
    "flows": [
@@ -8382,7 +8382,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 10370,
+    "states": 5185,
     "parts": 0
    },
    "cases": {
@@ -8449,12 +8449,6 @@
      "card": "an icon and a colour chosen for a peer are kept",
      "code": "for an id that holds a `:` the server cannot name the config row and answers PUT /v1/federation/peers/{key_id}/appearance with 500 (src/federation_peers.rs store_sideband at 0.7.8), so the page says that the save failed",
      "issue": "CIRISClient#718"
-    },
-    {
-     "id": "back-never-drawn",
-     "card": "the screen draws no back of its own: inside the shell the shell's arrow leaves",
-     "code": "NetworkPeerDetailScreen passes btn_peer_detail_back as ScreenTopBar's navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn",
-     "issue": "CIRISClient#734"
     }
    ],
    "flows": [
@@ -9965,7 +9959,7 @@
     {
      "id": "registry-build-lookup-not-built",
      "card": "a lookup of a build by version, with an optional project and target, drawing the build record, no build, the registry's could-not-read, its rate limit, or this device not serving it (the draft's read `build`)",
-     "code": "no screen draws this card and the client makes no call for it (CIRISApiClient.kt has no /v1/builds path). CIRISServer v0.7.5 carries GET /v1/builds/{version} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:864-873, :897; src/compose.rs:1149-1155), and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `build` is `via: none` and carries `answer = not_served`",
+     "code": "no screen draws this card and the client makes no call for it. Every node serves GET /v1/builds/{version} since server 0.7.7 (src/registry_legacy.rs, build_by_version) and, for the registry rows themselves, GET /v1/builds/{project}/{version}",
      "issue": "CIRISClient#738"
     },
     {
@@ -9977,7 +9971,7 @@
     {
      "id": "registry-revocation-lookup-not-built",
      "card": "a lookup of whether a target is revoked, \"not revoked\" drawn only as the registry's report (the draft's read `revocation`)",
-     "code": "no screen draws this card and the client makes no call for it. CIRISServer v0.7.5 carries GET /v1/revocation/{id} only where CIRIS_REGISTRY_BUILDS=1 (src/registry_builds.rs:903) and it is not in routes.tsv, so a released node answers it with a 404 and no reason id. So the read `revocation` is `via: none` and carries `answer = not_served`",
+     "code": "no screen draws this card and the client makes no call for it, and none should yet: since server 0.7.7 every node answers GET /v1/revocation/{id} with \"revoked: false\" for any id and reads nothing for it (src/registry_legacy.rs, revocation; the mesh holds no entity revocations), so a page would tell a person that anything they ask about is not revoked. So the read stays `via: none`",
      "issue": "CIRISClient#738"
     },
     {
@@ -10010,7 +10004,7 @@
    },
    "cases": {
     "total": 5,
-    "tested": 2
+    "tested": 5
    },
    "gaps": [
     {

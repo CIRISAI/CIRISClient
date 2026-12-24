@@ -134,19 +134,19 @@ fields:
     type: string
     example: "CIRIS-V1-7QF2-...."
     renders: "the NodeCode field — pasted or scanned; dashed form accepted"
-    tag: field_claim_node_code
+    tag: input_claim_node_code
   - ceg: x_private:claim_pin
     use: emit
     type: string
     example: "XXXX-XXXX"
     renders: "the one-time PIN field. A human reads the PIN from the target node's claim_pin file (its banner names the file, never the PIN); it never travels over HTTP by design"
-    tag: field_claim_node_pin
+    tag: input_claim_node_pin
   - ceg: x_private:owner_display_name
     use: emit
     type: string
     example: "Eric"
     renders: "the display name bound to the founder's federation identity"
-    tag: field_claim_node_displayname
+    tag: input_claim_node_displayname
   - ceg: x_private:cohort_scope
     use: emit
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
@@ -186,7 +186,7 @@ widening order). A node that does not declare it accepts the three
 label for is shown as the node names it.
 
 ```yaml csd:states
-populated: {tag: field_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
+populated: {tag: input_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
 empty:     {tag: card_claim_no_signer, renders: "this device's own node is not running: the form renders but Claim is disabled, and the card says why. A claim form with no signer behind it is an empty form in the only sense that matters here"}
 loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Claiming…' on the button, a spinner in it, and every field disabled"}
 error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned', a transport failure — never folded into one sentence"}
@@ -303,9 +303,9 @@ instances:
   - {id: no_signer, primitive: FieldRow, present: "signer = failed and ownership_result = none", was: card_claim_no_signer}
   # The form is drawn whatever the signer's read said, so it can be filled in while this device's node is started; without the
   # signer Claim is off and `no_signer` above it says why (ClaimNodeScreen.kt:158-172, :244).
-  - {id: node_code, primitive: Field, var: node_code, present: open, enabled: "claim != pending", was: field_claim_node_code}
-  - {id: pin, primitive: Field, var: pin, present: open, enabled: "claim != pending", was: field_claim_node_pin}
-  - {id: display_name, primitive: Field, var: display_name, present: open, enabled: "claim != pending", was: field_claim_node_displayname}
+  - {id: node_code, primitive: Field, var: node_code, present: open, enabled: "claim != pending", was: input_claim_node_code}
+  - {id: pin, primitive: Field, var: pin, present: open, enabled: "claim != pending", was: input_claim_node_pin}
+  - {id: display_name, primitive: Field, var: display_name, present: open, enabled: "claim != pending", was: input_claim_node_displayname}
   - {id: claim_error, primitive: FieldRow, present: "claim_result in [refused, failed]"}
   - {id: anchor_approving, primitive: FieldRow, of: anchor, present: "anchor = pending", was: txt_claim_anchor_approving}
   - {id: anchor_line, primitive: FieldRow, present: "claim_result = claimed and anchor_result in [anchored, refused, not_known]", was: txt_claim_anchor}
@@ -405,7 +405,7 @@ Open the screen with this device's node running.
 ```yaml
 expect:
   state: populated
-  visible: [field_claim_node_code, field_claim_node_pin, field_claim_node_displayname, radio_cohort_self, btn_claim_node_submit]
+  visible: [input_claim_node_code, input_claim_node_pin, input_claim_node_displayname, radio_cohort_self, btn_claim_node_submit]
   absent: [card_claim_no_signer]
 ```
 

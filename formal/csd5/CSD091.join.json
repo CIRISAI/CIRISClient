@@ -7,10 +7,8 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 7,
- "distinct_states": 29956,
- "context": [
-  "window"
- ],
+ "distinct_states": 14978,
+ "context": [],
  "locals": {
   "draft": {
    "type": "text",

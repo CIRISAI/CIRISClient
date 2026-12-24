@@ -214,7 +214,7 @@ class GreyedControlDrawnTest {
         val client = nodeThatNeverAnswers()
         val viewModel = SafetyViewModel(client, node).also { made += it }
         val ladder = AdminLadderViewModel(client, edition = { NodeEdition.EDITION_2 }).also { made += it }
-        draw({ ModerationScreen(viewModel, ladder, NodeEdition.EDITION_2, onBack = {}) }) {
+        draw({ ModerationScreen(viewModel, ladder, NodeEdition.EDITION_2) }) {
             type("input_moderation_community", "wa-comm-1")
             type("input_allegation_type", "spam")
             runsOnce("btn_file_moderation") { node.reports.size }
@@ -342,6 +342,26 @@ class GreyedControlDrawnTest {
             assertTrue(SensitiveInputs.isSensitive("input_kept_secret"))
             assertNull(TestAutomation.inputValue("input_kept_secret"), "a greyed secret")
             assertFalse(TestAutomation.hasInputSink("input_kept_secret"))
+        }
+    }
+
+    /** Enter in the password is another way to press Log in, and does nothing while that is greyed. */
+    @Test
+    fun enterSignsInOnlyWithANameAndAPassword() {
+        val sent = mutableListOf<Pair<String, String>>()
+        draw({
+            LoginScreen(
+                onGoogleSignIn = {}, onLocalLogin = {}, onLocalLoginSubmit = { name, password -> sent += name to password },
+                showLocalLoginForm = true, isFirstRun = false,
+            )
+        }) {
+            type("input_password", "correct horse")
+            mouse("input_password", rim = false)
+            enter()
+            assertEquals(emptyList(), sent, "Enter signed in without a name")
+            type("input_username", "anna")
+            enter()
+            assertEquals(listOf("anna" to "correct horse"), sent)
         }
     }
 

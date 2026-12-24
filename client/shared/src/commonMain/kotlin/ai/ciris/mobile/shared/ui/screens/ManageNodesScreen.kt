@@ -435,23 +435,23 @@ private fun NodesListView(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
                         )
-                        rememberTextInputDriver("field_add_node_code", codeInput) { codeInput = it }
+                        rememberTextInputDriver("input_add_node_code", codeInput) { codeInput = it }
                         OutlinedTextField(
                             value = codeInput,
                             onValueChange = { codeInput = it },
                             label = { Text(localizedString("mobile.manage_nodes_node_code")) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testable("field_add_node_code"),
+                            modifier = Modifier.fillMaxWidth().testable("input_add_node_code"),
                         )
                         // Shown when the code carries no transport hint.
                         if (bootstrap.phase == BootstrapPhase.NEED_URL) {
-                            rememberTextInputDriver("field_add_node_code_url", codeUrlOverride) { codeUrlOverride = it }
+                            rememberTextInputDriver("input_add_node_code_url", codeUrlOverride) { codeUrlOverride = it }
                             OutlinedTextField(
                                 value = codeUrlOverride,
                                 onValueChange = { codeUrlOverride = it },
                                 label = { Text(localizedString("mobile.manage_nodes_node_url")) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testable("field_add_node_code_url"),
+                                modifier = Modifier.fillMaxWidth().testable("input_add_node_code_url"),
                             )
                         }
                         bootstrap.error?.let {
@@ -508,21 +508,21 @@ private fun NodesListView(
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        rememberTextInputDriver("field_add_node_name", urlName) { urlName = it }
+                        rememberTextInputDriver("input_add_node_name", urlName) { urlName = it }
                         OutlinedTextField(
                             value = urlName,
                             onValueChange = { urlName = it },
                             label = { Text(localizedString("mobile.manage_nodes_name")) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testable("field_add_node_name"),
+                            modifier = Modifier.fillMaxWidth().testable("input_add_node_name"),
                         )
-                        rememberTextInputDriver("field_add_node_url", urlInput) { urlInput = it }
+                        rememberTextInputDriver("input_add_node_url", urlInput) { urlInput = it }
                         OutlinedTextField(
                             value = urlInput,
                             onValueChange = { urlInput = it },
                             label = { Text(localizedString("mobile.manage_nodes_node_url")) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testable("field_add_node_url"),
+                            modifier = Modifier.fillMaxWidth().testable("input_add_node_url"),
                         )
                         val save = {
                             viewModel.saveProfile(name = urlName, baseUrl = urlInput)
@@ -680,12 +680,12 @@ private fun NodeRow(
                 )
                 Spacer(Modifier.width(8.dp))
                 if (isEditing) {
-                    rememberTextInputDriver("field_edit_node_name", editName, onValueChange = onEditNameChange)
+                    rememberTextInputDriver("input_edit_node_name", editName, onValueChange = onEditNameChange)
                     OutlinedTextField(
                         value = editName,
                         onValueChange = onEditNameChange,
                         singleLine = true,
-                        modifier = Modifier.weight(1f).testable("field_edit_node_name"),
+                        modifier = Modifier.weight(1f).testable("input_edit_node_name"),
                     )
                 } else {
                     Text(

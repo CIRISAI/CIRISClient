@@ -3,13 +3,12 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.getOAuthProviderName
 import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.isIOS
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.LanguageSelector
 import ai.ciris.mobile.shared.viewmodels.ConnectionStatus
@@ -760,37 +759,9 @@ private fun LocalLoginForm(
     val backText = localizedString("mobile.login_back")
     val credentialsHint = localizedString("mobile.login_credentials_hint")
 
-    // Observe text input requests for test automation
-    val textInputRequest by TestAutomation.textInputRequests.collectAsState()
-
-    // The tags the dispatch below handles. Registration lives HERE, on the
-    // line after the collector, so it cannot be forgotten separately —
-    // check_ui_drivable.py fails the build if a dispatched tag is missing.
-    rememberInputSinks("input_username")
-    rememberInputSinks("input_password", sensitive = true)
-    // Handle incoming text input requests
-    LaunchedEffect(textInputRequest) {
-        textInputRequest?.let { request ->
-            when (request.testTag) {
-                "input_username" -> {
-                    if (request.clearFirst) {
-                        onUsernameChange(request.text)
-                    } else {
-                        onUsernameChange(username + request.text)
-                    }
-                    TestAutomation.clearTextInputRequest()
-                }
-                "input_password" -> {
-                    if (request.clearFirst) {
-                        onPasswordChange(request.text)
-                    } else {
-                        onPasswordChange(password + request.text)
-                    }
-                    TestAutomation.clearTextInputRequest()
-                }
-            }
-        }
-    }
+    val complete = username.isNotBlank() && password.isNotBlank()
+    rememberTextInputDriver("input_username", username, onValueChange = onUsernameChange)
+    rememberTextInputDriver("input_password", password, sensitive = true, onValueChange = onPasswordChange)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -867,7 +838,7 @@ private fun LocalLoginForm(
                 imeAction = ImeAction.Done
             ),
             keyboardActions = KeyboardActions(
-                onDone = { onSubmit() }
+                onDone = { if (complete) onSubmit() }
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -879,7 +850,7 @@ private fun LocalLoginForm(
         // Login button - use testableClickable for programmatic click support
         Button(
             onClick = onSubmit,
-            enabled = username.isNotBlank() && password.isNotBlank(),
+            enabled = complete,
             colors = ButtonDefaults.buttonColors(
                 containerColor = LoginColors.White,
                 contentColor = LoginColors.Primary,
@@ -890,7 +861,7 @@ private fun LocalLoginForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .testableClickable("btn_login_submit", enabled = username.isNotBlank() && password.isNotBlank()) { onSubmit() }
+                .testableClickable("btn_login_submit", enabled = complete) { onSubmit() }
         ) {
             Text(
                 text = loginText,

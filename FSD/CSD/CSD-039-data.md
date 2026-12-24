@@ -1238,8 +1238,8 @@ Sign in on a node with a brain; open Me › your data.
 ```yaml
 expect:
   state: populated
-  visible: [switch_consent, community_consent_state, "proposed:data_row_events_sent"]
-  number: {"proposed:data_row_events_sent": {min: 0}}
+  visible: [switch_consent, community_consent_state, data_row_events_sent]
+  number: {data_row_events_sent: {min: 0}}
 ```
 
 Turn trace capture off: click `switch_consent` (edition 2: it writes `traces.capture` on the node).

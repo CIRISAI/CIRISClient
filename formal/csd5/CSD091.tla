@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 29956 distinct states with this model; TLC
+   The Python explorer reaches 14978 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -38,9 +38,8 @@ Match_room(s) == TRUE
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) == s
 
-Init == st \in {
-        [x_window |-> window0,
-         l_draft |-> "blank",
+Init == st =
+        [l_draft |-> "blank",
          l_attached |-> "false",
          l_files_open |-> "false",
          l_write_refused |-> "false",
@@ -59,8 +58,7 @@ Init == st \in {
          c_room_attach |-> "-",
          c_room_v62 |-> "-",
          c_room_gone |-> "-",
-         sheet |-> "none"] :
-        window0 \in {"compact", "wide"}}
+         sheet |-> "none"]
 
 Answers_room == {a \in [refused : {"false", "true"}, phase : {"open", "invited", "joining", "awaiting", "none", "getting", "not_known"}, invite_refused : {"false", "true"}, any : {"false", "true"}, extras : {"false", "true"}, ops : {"false", "true"}, attach : {"false", "true"}, v62 : {"false", "true"}, gone : {"here", "left", "removed"}] : ((a.gone = "here") \/ (a.refused = "true")) /\ ((~(a.refused = "true")) \/ (((((a.phase = "open") /\ (~(a.invite_refused = "true"))) /\ (~(a.any = "true"))) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.phase = "open") \/ (((~(a.any = "true")) /\ (~(a.ops = "true"))) /\ (~(a.attach = "true")))) /\ ((a.any = "true") \/ (~(a.ops = "true"))) /\ ((a.any = "true") \/ (~(a.extras = "true"))) /\ ((~(a.invite_refused = "true")) \/ ((a.v62 = "true") /\ (a.phase = "open"))) /\ ((~(a.v62 = "true")) \/ ((a.phase # "awaiting") /\ (~(a.attach = "true"))))}
 
@@ -76,12 +74,6 @@ Edit_body ==
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_draft /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_draft = c]}}
-
-Press_back ==
-    /\ st.sheet = "none"
-    /\ (st.x_window = "wide")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
 
 Press_call ==
     /\ st.sheet = "none"
@@ -236,7 +228,6 @@ Press_attachment_open ==
 Next ==
     \/ Answer_room
     \/ Edit_body
-    \/ Press_back
     \/ Press_call
     \/ Press_files
     \/ Press_files_close

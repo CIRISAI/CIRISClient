@@ -1032,28 +1032,9 @@ prints the same):
 | `btn_adapters_finish`, `txt_adapters_signed_in`, `txt_adapters_wizard_declined`, `txt_adapters_wizard_unknown` | none (the error line is untagged; Apply after a sign-in is not built; gap `wizard-tags-not-drawn`) |
 | `btn_adapters_entry`, `btn_adapters_poll`, `btn_adapters_detail_entry`, `btn_adapters_connectors_entry`, `btn_adapters_types_entry` | none, and none is drawn: they are the screen asking |
 
-`btn_adapters_back` is the Kotlin's name and is drafted (below); `btn_submit_manual_url` is the one tag of these files that no block claims (the draft, below).
+`btn_submit_manual_url` is the one tag of these files that no block claims (the draft, below).
 
-**The back arrow is a draft.** The fence below is not checked by the gate,
-which reads only the `id:` it names. `AdaptersScreen` passes its arrow,
-`btn_adapters_back`, as `ScreenTopBar`'s `navigationIcon`, and `ScreenTopBar`
-drops `navigationIcon` inside the shell (`ui/shell/ScreenTopBar.kt:84-106`):
-"two arrows meaning different things in the same corner". The shell wraps every
-signed-in screen, this one included (CIRISApp.kt `showSidebar`, `:2590-2594`;
-`LocalInsideShell provides true`, `:6503-6507`, `:6556-6560`), and its own
-arrow leaves. So the Kotlin's arrow is never drawn, and its width guard
-(`LocalIsCompactWindow`, which nothing provides) never matters. The fence names
-the act so that its tag is accounted for. Deleting the arrow closes gap
-`back-never-drawn`; then delete the fence too.
-
-```yaml csd5-draft
-acts:
-  # AdaptersScreen.kt:91-112. Never drawn: ScreenTopBar drops navigationIcon inside the shell, and the shell wraps
-  # this screen. The shell's own back leaves.
-  - {id: back, effect: [{leave: true}]}
-```
-
-**Two presses are a draft.** The fence below is not checked by the gate either.
+**Two presses are a draft.** The fence below is not checked by the gate.
 It holds two presses inside the wizard, with the text each sends.
 
 *Why it is a draft.* Each is off until something is typed, and a disabled
@@ -1331,12 +1312,6 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_until: '(?s)\A(?=.*mobile\.adapter_url_reason)(?=.*mobile\.adapter_step_required_reason)'
-- id: back-never-drawn
-  card: 'the screen draws no back arrow of its own; the shell''s arrow leaves it'
-  code: 'AdaptersScreen passes a back IconButton tagged btn_adapters_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: 'testableClickable\("btn_adapters_back"\)'
 - id: wizard-step-sent-twice
   card: 'a step of the adapter wizard is sent once, and only when its required fields are filled'
   code: 'AdaptersViewModel.submitWizardStep and initiateOAuthStep ask nothing before they send: two presses before the screen has redrawn, with the button still on, send the step twice'
