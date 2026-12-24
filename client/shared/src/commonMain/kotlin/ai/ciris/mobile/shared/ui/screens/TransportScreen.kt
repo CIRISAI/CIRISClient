@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.TransportScreenState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.testableWithHandler
 
 /**
  * Transport — node transports + serial LoRa (RNode) radio configuration.
@@ -85,6 +87,7 @@ fun TransportScreen(
             TransportCard(
                 title = localizedString("transport.current_transports").ifEmpty { "Current transports" },
                 testTag = "card_transport_current",
+                block = Modifier.testable("state_transport_facts", factsState(state)),
             ) {
                 val identity = state.identity
                 if (state.isLoading && identity == null) {
@@ -105,6 +108,7 @@ fun TransportScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "transport",
+                            refusedTag = null,
                             notOnThisNode = localizedString("mobile.transport_not_on_this_node"),
                             inline = true,
                         )
@@ -155,7 +159,7 @@ fun TransportScreen(
                     Switch(
                         checked = state.radioEnabled,
                         onCheckedChange = onEnabledChange,
-                        modifier = Modifier.testable("toggle_radio_enabled"),
+                        modifier = Modifier.testableWithHandler("toggle_radio_enabled") { onEnabledChange(!state.radioEnabled) },
                     )
                 }
 
@@ -208,20 +212,24 @@ fun TransportScreen(
                 )
 
                 // Honest note: desktop-only activation.
+                val desktopOnly = localizedString("transport.radio_desktop_only").ifEmpty {
+                    "Radio support is desktop-only — a sandboxed mobile node cannot open a serial port. " +
+                        "Apply still persists this configuration; it activates on a desktop node with the radio backend."
+                }
                 Text(
-                    text = localizedString("transport.radio_desktop_only").ifEmpty {
-                        "Radio support is desktop-only — a sandboxed mobile node cannot open a serial port. " +
-                            "Apply still persists this configuration; it activates on a desktop node with the radio backend."
-                    },
+                    text = desktopOnly,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_transport_desktop_only", desktopOnly),
                 )
                 if (!isNodeMode) {
+                    val agentHint = localizedString("transport.agent_mode_hint")
+                        .ifEmpty { "This node is in agent mode; transport config applies to the underlying node." }
                     Text(
-                        text = localizedString("transport.agent_mode_hint")
-                            .ifEmpty { "This node is in agent mode; transport config applies to the underlying node." },
+                        text = agentHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("txt_transport_agent_hint", agentHint),
                     )
                 }
 
@@ -234,13 +242,18 @@ fun TransportScreen(
                     )
                 }
                 state.successMessage?.let { msg ->
-                    Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testable("txt_transport_apply_saved", msg),
+                    )
                 }
 
                 Button(
                     onClick = onApply,
                     enabled = !state.isSaving,
-                    modifier = Modifier.fillMaxWidth().testableClickable("btn_radio_apply") { onApply() },
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_radio_apply", enabled = !state.isSaving) { onApply() },
                 ) {
                     if (state.isSaving) {
                         CircularProgressIndicator(
@@ -257,13 +270,30 @@ fun TransportScreen(
     }
 }
 
+/**
+ * The state the identity block is in, as CSD-031 names it. A refresh is loading and a failed one an error, though the
+ * last answer is still drawn; a counted zero is drawn as any other answer, so it is populated.
+ */
+private fun factsState(state: TransportScreenState): String = when {
+    state.isLoading -> "loading"
+    state.loadFailure != null -> "error"
+    state.identity != null -> "populated"
+    else -> "idle"
+}
+
+/** [block] stands on the card's column: the block's own tag, whose value is its state. */
 @Composable
-private fun TransportCard(title: String, testTag: String, content: @Composable ColumnScope.() -> Unit) {
+private fun TransportCard(
+    title: String,
+    testTag: String,
+    block: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth().testable(testTag),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = block.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
@@ -280,6 +310,7 @@ private fun RadioField(
     numeric: Boolean = false,
     placeholder: String? = null,
 ) {
+    rememberTextInputDriver(testTag, value, onValueChange = onValueChange)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -291,7 +322,7 @@ private fun RadioField(
         } else {
             KeyboardOptions.Default
         },
-        modifier = Modifier.fillMaxWidth().testable(testTag),
+        modifier = Modifier.fillMaxWidth().testable(testTag, value),
     )
 }
 

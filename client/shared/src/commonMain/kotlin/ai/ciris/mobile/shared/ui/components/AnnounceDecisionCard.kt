@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.components
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
@@ -79,6 +80,8 @@ fun AnnounceDecisionCard(
      * instead of issuing a second, unread write (CSD-086 §3).
      */
     showTraceOptIn: Boolean = true,
+    /** The tag of the sentence that says what the answer costs. */
+    costTestTag: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // Emphasise the ON choice: primaryContainer when opting in, the calmer
@@ -106,15 +109,17 @@ fun AnnounceDecisionCard(
             Spacer(Modifier.height(10.dp))
 
             // ── Tradeoff copy (distinct for ON vs OFF) ──────────────────────
+            // The bundle carries both sentences; an English copy here drifted from it
+            // ("your node", "agent services") and is gone (wording pass, #381).
+            val cost = localizedString(
+                if (announce) "mobile.announce_decision_body_on" else "mobile.announce_decision_body_off",
+            )
             Text(
-                // The bundle carries both sentences; an English copy here drifted from it
-                // ("your node", "agent services") and is gone (wording pass, #381).
-                text = localizedString(
-                    if (announce) "mobile.announce_decision_body_on" else "mobile.announce_decision_body_off",
-                ),
+                text = cost,
                 color = onContainer,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
+                modifier = if (costTestTag != null) Modifier.testable(costTestTag, cost) else Modifier,
             )
 
             Spacer(Modifier.height(14.dp))

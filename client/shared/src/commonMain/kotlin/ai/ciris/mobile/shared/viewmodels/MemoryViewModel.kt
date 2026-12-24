@@ -3,11 +3,14 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.MemoryFilter
-import ai.ciris.mobile.shared.ui.screens.MemoryNodeData
+import ai.ciris.mobile.shared.ui.screens.MemoryRead
 import ai.ciris.mobile.shared.ui.screens.MemoryScreenState
 import ai.ciris.mobile.shared.ui.screens.MemoryStatsData
+import ai.ciris.mobile.shared.ui.screens.memoryFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,7 +46,6 @@ class MemoryViewModel(
         }
     }
 
-    private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
     @Suppress("unused")
     private fun logWarn(method: String, message: String) = log("WARN", method, message)
@@ -52,7 +54,10 @@ class MemoryViewModel(
     // State
     private val _state = MutableStateFlow(MemoryScreenState())
     val state: StateFlow<MemoryScreenState> = _state.asStateFlow()
-    private var dataLoadStarted = false
+
+    /** The page's four questions. Each is asked and answered by itself. */
+    private enum class Question { TOTALS, RECENT, FOUND, OPENED }
+    private val reads = mutableMapOf<Question, Job>()
 
     init {
         logInfo("init", "MemoryViewModel initialized (data load deferred until startPolling() called)")
@@ -61,220 +66,100 @@ class MemoryViewModel(
     }
 
     /**
-     * Start memory data loading.
-     * Must be called explicitly when the screen becomes visible.
+     * The page opens. This view model lives as long as the app, so a visit starts with nothing searched, opened or
+     * picked (CIRISClient#701), and asks the totals and the recent list.
      */
     fun startPolling() {
-        val method = "startPolling"
-        if (dataLoadStarted) {
-            logDebug(method, "Data load already started, skipping")
-            return
-        }
-        dataLoadStarted = true
-        logInfo(method, "Starting memory data loading")
-        loadInitialData()
+        logInfo("startPolling", "Starting memory data loading")
+        reads.values.forEach { it.cancel() }
+        _state.value = MemoryScreenState()
+        refresh()
     }
 
     /**
-     * Stop polling (for lifecycle management)
+     * The page closes: nobody is there for what is still out.
      */
     fun stopPolling() {
-        val method = "stopPolling"
-        logInfo(method, "Stopping memory polling")
-        dataLoadStarted = false // Allow restart
+        logInfo("stopPolling", "Stopping memory polling")
+        reads.values.forEach { it.cancel() }
     }
 
     /**
-     * Refresh all memory data
+     * Asks the totals and the recent list again.
      */
     fun refresh() {
-        val method = "refresh"
-        logInfo(method, "Refreshing memory data")
-        loadInitialData()
+        ask(Question.TOTALS, {
+            val stats = apiClient.getMemoryStats()
+            MemoryStatsData(
+                totalNodes = stats.totalNodes,
+                nodesByType = stats.nodesByType,
+                nodesByScope = stats.nodesByScope,
+                recentNodes24h = stats.recentNodes24h
+            )
+        }) { copy(stats = it) }
+        readRecent()
     }
 
     /**
-     * Search for memory nodes
+     * Search for memory nodes, over the scope and the type picked. Without words the last search's answer goes: the
+     * search was cleared, or its words are being changed.
      */
     fun search(query: String) {
-        val method = "search"
         if (query.isBlank()) {
-            logDebug(method, "Empty query, clearing search results")
-            _state.update { it.copy(searchResults = emptyList(), isSearching = false) }
+            drop(Question.FOUND) { copy(found = MemoryRead.Idle) }
             return
         }
-
-        logInfo(method, "Searching for: $query")
-        viewModelScope.launch {
-            _state.update { it.copy(isSearching = true, error = null) }
-
-            try {
-                val results = apiClient.queryMemory(
-                    query = query,
-                    scope = _state.value.filter.scope,
-                    nodeType = _state.value.filter.nodeType,
-                    limit = 50
-                )
-
-                logInfo(method, "Search returned ${results.size} results")
-
-                val displayNodes = results.map { node ->
-                    MemoryNodeData(
-                        id = node.id,
-                        type = node.type,
-                        scope = node.scope,
-                        contentPreview = node.contentPreview,
-                        attributesJson = node.attributesJson,
-                        createdAt = node.createdAt,
-                        updatedAt = node.updatedAt
-                    )
-                }
-
-                _state.update { it.copy(searchResults = displayNodes, isSearching = false) }
-            } catch (e: Exception) {
-                logError(method, "Search failed: ${e::class.simpleName}: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isSearching = false,
-                        error = "Search failed: ${e.message}"
-                    )
-                }
-            }
-        }
+        val filter = _state.value.filter
+        ask(Question.FOUND, { apiClient.queryMemory(query = query, scope = filter.scope, nodeType = filter.nodeType, limit = 50) }) { copy(found = it) }
     }
 
     /**
-     * Update filter and refetch timeline
+     * A filter takes effect at once: the recent list is asked again over it, and a search asked over another scope or
+     * type is let go. The range is the recent list's alone.
      */
     fun updateFilter(newFilter: MemoryFilter) {
-        val method = "updateFilter"
-        logInfo(method, "Filter changed: scope=${newFilter.scope}, type=${newFilter.nodeType}, hours=${newFilter.hours}")
-        _state.update { it.copy(filter = newFilter, searchResults = emptyList()) }
-        viewModelScope.launch { fetchTimeline() }
+        val before = _state.value.filter
+        if (newFilter == before) return
+        logInfo("updateFilter", "Filter changed: scope=${newFilter.scope}, type=${newFilter.nodeType}, hours=${newFilter.hours}")
+        _state.update { it.copy(filter = newFilter) }
+        if (newFilter.scope != before.scope || newFilter.nodeType != before.nodeType) drop(Question.FOUND) { copy(found = MemoryRead.Idle) }
+        readRecent()
     }
 
     /**
-     * Select a node to view details
+     * Open a memory, in place of the lists.
      */
-    fun selectNode(nodeId: String) {
-        val method = "selectNode"
-        logInfo(method, "Selecting node: $nodeId")
-
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
-
-            try {
-                val node = apiClient.getMemoryNode(nodeId)
-                logInfo(method, "Loaded node details: id=${node.id}, type=${node.type}")
-
-                _state.update {
-                    it.copy(
-                        selectedNode = node,
-                        isLoading = false
-                    )
-                }
-            } catch (e: Exception) {
-                logError(method, "Failed to load node: ${e::class.simpleName}: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Failed to load node: ${e.message}"
-                    )
-                }
-            }
-        }
-    }
+    fun selectNode(nodeId: String) = ask(Question.OPENED, { apiClient.getMemoryNode(nodeId) }) { copy(opened = it) }
 
     /**
-     * Clear selected node
+     * Close the memory that is open, or that was to be.
      */
-    fun clearSelection() {
-        val method = "clearSelection"
-        logDebug(method, "Clearing node selection")
-        _state.update { it.copy(selectedNode = null) }
-    }
+    fun clearSelection() = drop(Question.OPENED) { copy(opened = MemoryRead.Idle) }
 
-    /**
-     * Load initial data: stats and timeline
-     */
-    private fun loadInitialData() {
-        val method = "loadInitialData"
-        logDebug(method, "Loading initial data")
-
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-
-            try {
-                // Fetch stats and timeline in parallel
-                val statsJob = viewModelScope.launch { fetchStats() }
-                val timelineJob = viewModelScope.launch { fetchTimeline() }
-
-                statsJob.join()
-                timelineJob.join()
-
-                _state.update { it.copy(isLoading = false) }
-            } catch (e: Exception) {
-                logError(method, "Failed to load initial data: ${e::class.simpleName}: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Failed to load memory data: ${e.message}"
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Fetch memory statistics
-     */
-    private suspend fun fetchStats() {
-        val method = "fetchStats"
-        logDebug(method, "Fetching memory stats")
-
-        try {
-            val stats = apiClient.getMemoryStats()
-            logInfo(method, "Stats: totalNodes=${stats.totalNodes}, recent24h=${stats.recentNodes24h}")
-
-            _state.update {
-                it.copy(
-                    stats = MemoryStatsData(
-                        totalNodes = stats.totalNodes,
-                        nodesByType = stats.nodesByType,
-                        nodesByScope = stats.nodesByScope,
-                        recentNodes24h = stats.recentNodes24h
-                    )
-                )
-            }
-        } catch (e: Exception) {
-            logError(method, "Failed to fetch stats: ${e::class.simpleName}: ${e.message}")
-            // Don't fail the whole load for stats failure
-        }
-    }
-
-    /**
-     * Fetch timeline nodes
-     */
-    private suspend fun fetchTimeline() {
-        val method = "fetchTimeline"
+    private fun readRecent() {
         val filter = _state.value.filter
-        logDebug(method, "Fetching timeline: scope=${filter.scope}, type=${filter.nodeType}, hours=${filter.hours}")
+        ask(Question.RECENT, { apiClient.getMemoryTimeline(hours = filter.hours, scope = filter.scope, nodeType = filter.nodeType) }) { copy(recent = it) }
+    }
 
-        try {
-            val timeline = apiClient.getMemoryTimeline(
-                hours = filter.hours,
-                scope = filter.scope,
-                nodeType = filter.nodeType
-            )
-
-            logInfo(method, "Timeline returned ${timeline.size} nodes")
-
-            _state.update { it.copy(timelineNodes = timeline, error = null) }
-        } catch (e: Exception) {
-            logError(method, "Failed to fetch timeline: ${e::class.simpleName}: ${e.message}")
-            // Don't re-throw - update state with error instead to avoid crashing app
-            _state.update { it.copy(error = "Failed to load timeline: ${e.message}") }
+    /** Asks one of the page's questions. What an earlier ask of it would still answer no longer counts. */
+    private fun <T> ask(question: Question, read: suspend () -> T, put: MemoryScreenState.(MemoryRead<T>) -> MemoryScreenState) {
+        drop(question) { put(MemoryRead.Asking) }
+        reads[question] = viewModelScope.launch {
+            val came = try {
+                MemoryRead.Got(read())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logError("ask", "$question was not read: ${e::class.simpleName}: ${e.message}")
+                MemoryRead.No(memoryFailure(e))
+            }
+            _state.update { it.put(came) }
         }
+    }
+
+    private fun drop(question: Question, put: MemoryScreenState.() -> MemoryScreenState) {
+        reads.remove(question)?.cancel()
+        _state.update { it.put() }
     }
 
     override fun onCleared() {

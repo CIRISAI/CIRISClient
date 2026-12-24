@@ -5,6 +5,8 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.ConnectionStatus
 import ai.ciris.mobile.shared.viewmodels.ServerConnectionViewModel
 import ai.ciris.mobile.shared.viewmodels.recentConnectionTagSuffix
@@ -145,7 +147,10 @@ fun ServerConnectionScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f).testable("txt_server_error", errorMessage)
                             )
-                            IconButton(onClick = { viewModel.clearError() }) {
+                            IconButton(
+                                onClick = { viewModel.clearError() },
+                                modifier = Modifier.testableWithHandler("btn_server_error_close") { viewModel.clearError() },
+                            ) {
                                 Icon(
                                     imageVector = CIRISIcons.close,
                                     contentDescription = "Dismiss",
@@ -176,9 +181,12 @@ fun ServerConnectionScreen(
                             Text(
                                 text = statusMessage ?: "",
                                 color = Color(0xFF388E3C),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testable("txt_server_outcome", statusMessage)
                             )
-                            IconButton(onClick = { viewModel.clearStatus() }) {
+                            IconButton(
+                                onClick = { viewModel.clearStatus() },
+                                modifier = Modifier.testableWithHandler("btn_server_outcome_close") { viewModel.clearStatus() },
+                            ) {
                                 Icon(
                                     imageVector = CIRISIcons.close,
                                     contentDescription = "Dismiss",
@@ -359,14 +367,16 @@ private fun ConnectionStatusCard(
             }
 
             // Connection type badge
+            val place = if (isLocalServer) localizedString("mobile.interact_local")
+                        else localizedString("mobile.interact_remote")
             Surface(
                 shape = RoundedCornerShape(4.dp),
                 color = if (isLocalServer) Color(0xFF10B981).copy(alpha = 0.15f)
-                       else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                       else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                modifier = Modifier.testableResting("chip_server_place", place)
             ) {
                 Text(
-                    text = if (isLocalServer) localizedString("mobile.interact_local")
-                           else localizedString("mobile.interact_remote"),
+                    text = place,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -509,12 +519,11 @@ private fun RemoteConnectionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // URL input field — drivable: /input types through onUrlChange.
-            rememberTextInputDriver("input_server_url", urlInput, onValueChange = onUrlChange)
+            // URL input field
             // The field's input sink: /input on input_server_url had nothing
             // listening, so no gate could type into the screen whose only job
             // is taking a URL (CSD-084 §5, CIRISClient#30's defect class).
-            rememberTextInputDriver("input_server_url", urlInput, !isLoading, onUrlChange)
+            rememberTextInputDriver("input_server_url", urlInput, enabled = !isLoading, onValueChange = onUrlChange)
             OutlinedTextField(
                 value = urlInput,
                 onValueChange = onUrlChange,
@@ -529,7 +538,8 @@ private fun RemoteConnectionCard(
                     imeAction = ImeAction.Go
                 ),
                 keyboardActions = KeyboardActions(
-                    onGo = { if (urlInput.isNotBlank()) onConnect() }
+                    // Enter does what Connect does, and nothing while Connect is greyed.
+                    onGo = { if (!isLoading && urlInput.isNotBlank()) onConnect() }
                 ),
                 leadingIcon = {
                     Icon(CIRISIcons.play, contentDescription = null)
@@ -631,7 +641,8 @@ private fun RecentConnectionItem(
                 ) {
                     Text(
                         text = localizedString("mobile.server_current"),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.testableResting("chip_server_current.$tagSuffix", localizedString("mobile.server_current"))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                         fontSize = 11.sp,
                         color = Color(0xFF10B981)
                     )

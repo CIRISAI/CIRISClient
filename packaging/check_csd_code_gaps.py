@@ -3,6 +3,7 @@
 
     python3 packaging/check_csd_code_gaps.py             # gate: every declared gap is still real
     python3 packaging/check_csd_code_gaps.py --list      # the gaps, card by card
+    python3 packaging/check_csd_code_gaps.py --issues    # ask GitHub: is every issue a gap names still open?
     python3 packaging/check_csd_code_gaps.py --self-test
 
 WHY. A card is written ahead of the code on purpose: the v62 trust-root audit
@@ -19,6 +20,7 @@ block, and this check proves every entry against the tree:
       code: 'InvocationKind has four kinds and no LIFECYCLE_CONFIRMED'
       where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Accord.kt
       open_until: 'LIFECYCLE_CONFIRMED'
+      issue: 'CIRISClient#191'
       blocked_on: 'O1 (0.6 route shapes)'
     ```
 
@@ -31,6 +33,15 @@ block, and this check proves every entry against the tree:
 - The gate FAILS when a gap has closed and the entry is still there. Closing a
   gap means deleting its entry in the same commit, so the list is always the
   list of real mismatches and never a history of old ones.
+- EVERY GAP IS TRACKED: it is fixed, or an issue follows it (the owner's rule, 2026-12-24; before that 979 of 1,021
+  gaps stood in a card and nowhere else, and nobody was going to work them). `issue:` is exactly one reference
+  (`CIRISClient#191`); a `blocked_on` that names one (`CIRISServer#752`) counts too. One issue may hold many gaps, a gap
+  has one home. This check reads no network, so it cannot see an issue closed under its gaps: `--issues` asks GitHub,
+  and .github/workflows/model-drift.yml runs it daily.
+- `cases:` (optional) names the card's cases that come out wrong because of this gap, space-separated (`list=failed list=loading`).
+  The run of the real app against the cards (testing/gate/case_flows.py) then knows a wrong case as this gap's, and calls every
+  other one new; when a case it names comes out right, it says that the gap may have closed. That the names are real cases is
+  checked by testing/test_case_proxy.py, which reads the cards' models; here only the form is.
 - `blocked_on` and `owner` are optional and only rendered, EXCEPT on a day-one card (DAY_ONE below):
   a `blocked_on` that is not a pointer to a tracked item
   (an issue ref `Repo#123`, or `blocked_upstream:<issue>` naming a row of evidence/blocked_upstream.tsv) is an open
@@ -58,7 +69,7 @@ BLOCK_RE = re.compile(r"^```yaml csd:code_gaps[ \t]*\n(.*?)^```", re.S | re.M)
 ENTRY_START = re.compile(r"^- id:\s*(.+?)\s*$")
 FIELD = re.compile(r"^  ([a-z_]+):\s*(.*?)\s*$")
 REQUIRED = ("id", "card", "code", "where")
-OPTIONAL = ("open_while", "open_until", "blocked_on", "owner", "model", "decides", "asked")
+OPTIONAL = ("open_while", "open_until", "issue", "blocked_on", "owner", "model", "decides", "asked", "cases")
 #: The cards a person meets on day one of a new install are the ones that say `day_one: true` in their csd:stage block (marked_day_one). A gap here that waits on an open question
 #: must say WHO decides it and WHEN it was asked, or it is a place to leave a defect: on a 0.6 node the
 #: trace-consent step shipped with `blocked_on: '§6 Q3'`, nobody chased Q3, and this check accepted it.
@@ -67,9 +78,11 @@ OPTIONAL = ("open_while", "open_until", "blocked_on", "owner", "model", "decides
 #: card is prose, and prose is an open question nobody owns ("the question in section 6, number 3"
 #: slipped past a `§6 Qn` pattern): it needs `decides:` and `asked:`.
 ISSUE_REF = re.compile(r"\b[A-Za-z][\w-]*#\d+\b")
+ISSUE = re.compile(r"(CIRIS[A-Za-z]+)#([1-9]\d*)")
 ROW_REF = re.compile(r"\bblocked_upstream:(\d+)\b")
 BLOCKED_UPSTREAM = Path("evidence/blocked_upstream.tsv")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+CASE = re.compile(r"[a-z_]\w*(?:\.\w+)?=\w[\w.:\-]*")
 
 
 class GapError(Exception):
@@ -122,6 +135,9 @@ def parse_card(text: str, name: str) -> list[dict]:
                 raise GapError(f"{name}: gap {e.get('id')!r}: missing {k}")
         if ("open_while" in e) == ("open_until" in e):
             raise GapError(f"{name}: gap {e['id']!r}: give exactly one of open_while / open_until")
+        named = e.get("cases", "").split()
+        if ("cases" in e and not named) or len(set(named)) != len(named) or not all(CASE.fullmatch(c) for c in named):
+            raise GapError(f"{name}: gap {e['id']!r}: `cases:` is `member=outcome` names of this card, space-separated, each once: {e['cases']!r}")
         if e["id"] in seen:
             raise GapError(f"{name}: gap id {e['id']!r} twice")
         seen.add(e["id"])
@@ -176,6 +192,68 @@ def tracked(root: Path, blocked_on: str) -> bool:
     if tsv.exists():
         rows = {ln.split("\t", 1)[0] for ln in tsv.read_text().splitlines() if ln and not ln.startswith("#")}
     return any(m in rows for m in ROW_REF.findall(blocked_on))
+
+
+def home(e: dict) -> tuple[str, int] | None:
+    """(repository, number) of the issue that follows this gap: its `issue:`, else the first one its `blocked_on` names."""
+    m = ISSUE.fullmatch(e.get("issue", "")) or (None if "issue" in e else ISSUE.search(e.get("blocked_on", "")))
+    return (m.group(1), int(m.group(2))) if m else None
+
+
+def tracking_problems(gaps: list[dict]) -> list[str]:
+    out = []
+    for e in gaps:
+        if home(e):
+            continue
+        out.append(f"{e['_card']}: gap {e['id']!r} " + (
+            f"has issue {e['issue']!r}, which is not one reference like `CIRISClient#191`" if "issue" in e else
+            "is tracked nowhere. Fix it and delete the entry, or give it `issue: 'CIRISClient#<number>'` of the issue that follows it"))
+    return out
+
+
+def ask_github(repo: str, number: int) -> str:
+    """'open' | 'closed' | 'missing' | 'a pull request' (it closes when it merges, so it follows nothing) | 'unknown' (GitHub
+    would not say). A public read; a token only raises the hourly limit."""
+    import json, os, urllib.error, urllib.request  # noqa: E401, PLC0415
+    req = urllib.request.Request(f"https://api.github.com/repos/CIRISAI/{repo}/issues/{number}",
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "ciris-client-gate"})
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            answer = json.load(r)
+        return "a pull request" if "pull_request" in answer else answer["state"]
+    except urllib.error.HTTPError as err:
+        return "missing" if err.code in (404, 410) else "unknown"
+    except OSError:
+        return "unknown"
+
+
+def issues(root: Path, ask=ask_github) -> int:
+    """Red when an issue of this repository is closed (or gone) while gaps still name it: then nobody follows them. An
+    upstream issue that is closed is good news and a note: what the gap waited for may have landed."""
+    by: dict[tuple[str, int], list[str]] = {}
+    for e in read_all(root):
+        if h := home(e):
+            by.setdefault(h, []).append(f"{e['_card'][:7]} {e['id']}")
+    bad = unread = 0
+    for (repo, n), names in sorted(by.items()):
+        st = ask(repo, n)
+        if st == "open":
+            continue
+        some = ", ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "")
+        if repo != "CIRISClient" and st in ("closed", "unknown"):
+            unread += st == "unknown"
+            print(f"[NOTE] {repo}#{n} is closed: look whether {some} can be closed now" if st == "closed" else
+                  f"[NOTE] {repo}#{n}: GitHub did not say whether it is open")
+            continue
+        print(f"[FAIL] {repo}#{n} is {st} and {len(names)} gap(s) still name it: {some}. Reopen it, or fix them.")
+        bad += 1
+    print(f"[{'FAIL' if bad else 'OK'}] csd:code_gaps: {sum(map(len, by.values()))} gap(s) follow {len(by)} issue(s)"
+          + (f", {bad} of them not known to be open" if bad else ", none closed under its gaps")
+          + (f"; {unread} upstream could not be read" if unread else ""))
+    return 1 if bad else 0
 
 
 def day_one_problems(root: Path, gaps: list[dict], day_one: tuple[str, ...], need_files: bool) -> list[str]:
@@ -233,6 +311,9 @@ def check(root: Path, listing: bool = False, day_one: tuple[str, ...] | None = N
         print(f"[FAIL] csd:code_gaps: {err}")
         return 1
     bad = 0
+    for msg in tracking_problems(gaps):
+        print(f"[FAIL] {msg}")
+        bad += 1
     for msg in day_one_problems(root, gaps, day_one, need_files):
         print(f"[FAIL] {msg}")
         bad += 1
@@ -240,6 +321,7 @@ def check(root: Path, listing: bool = False, day_one: tuple[str, ...] | None = N
         st, why = status(root, e)
         if listing:
             print(f"{e['_card']}  [{st}] {e['id']}\n    card: {e['card']}\n    code: {e['code']}"
+                  + (f"\n    issue: {'#'.join(map(str, home(e)))}" if home(e) else "")
                   + (f"\n    blocked on: {e['blocked_on']}" if e.get("blocked_on") else ""))
         if st == "closed":
             print(f"[FAIL] {e['_card']}: gap {e['id']!r} has CLOSED ({why}). Delete the entry "
@@ -258,7 +340,8 @@ def check(root: Path, listing: bool = False, day_one: tuple[str, ...] | None = N
     if bad:
         print(f"[FAIL] csd:code_gaps: {bad} of {len(gaps)} entries need attention")
         return 1
-    print(f"[OK] csd:code_gaps: {len(gaps)} open gap(s) on {cards} card(s), each still true of the tree")
+    print(f"[OK] csd:code_gaps: {len(gaps)} open gap(s) on {cards} card(s), each still true of the tree and followed by one of "
+          f"{len({home(e) for e in gaps})} issues")
     return 0
 
 
@@ -280,7 +363,7 @@ def self_test() -> int:
 
     # `day_one: true` in a card's csd:stage marks it day-one; it needs a tracked blocked_on on its gaps like the tuple does
     def marked(flag: str) -> Path:
-        d = tree("- id: g\n  card: 'c'\n  code: 'k'\n  where: src/*.kt\n  open_while: 'A'\n  blocked_on: '§6 Q3'\n")
+        d = tree("- id: g\n  issue: 'CIRISClient#1'\n  card: 'c'\n  code: 'k'\n  where: src/*.kt\n  open_while: 'A'\n  blocked_on: '§6 Q3'\n")
         f = d / CSD_DIR / "CSD-001-x.md"
         f.write_text(f.read_text().replace("owner: t\n", f"owner: t\n{flag}\n"))
         return d
@@ -294,17 +377,24 @@ def self_test() -> int:
           f"{'red/ok, as it must be' if ok_marked else 'WRONG'}")
     if not ok_marked:
         return 1
-    good = "- id: g\n  card: 'C has three'\n  code: 'K has two'\n  where: src/*.kt\n  open_until: '\\bC\\b'\n"
+    good = "- id: g\n  card: 'C has three'\n  code: 'K has two'\n  issue: 'CIRISClient#1'\n  where: src/*.kt\n  open_until: '\\bC\\b'\n"
+    untracked = good.replace("  issue: 'CIRISClient#1'\n", "")
     plants = {
         "a gap whose new marker appeared (open_until matches)": tree(good, "enum class K { A, B, C }\n"),
         "a gap whose old behaviour is gone (open_while no match)":
-            tree("- id: g\n  card: 'c'\n  code: 'k'\n  where: src/*.kt\n  open_while: 'GONE'\n"),
+            tree("- id: g\n  issue: 'CIRISClient#1'\n  card: 'c'\n  code: 'k'\n  where: src/*.kt\n  open_while: 'GONE'\n"),
         "where matches no file": tree(good.replace("src/*.kt", "nope/*.kt")),
         "both open_while and open_until": tree(good + "  open_while: 'A'\n"),
-        "neither open_while nor open_until": tree("- id: g\n  card: 'c'\n  code: 'k'\n  where: src/*.kt\n"),
-        "a missing required key": tree("- id: g\n  card: 'c'\n  where: src/*.kt\n  open_while: 'A'\n"),
+        "neither open_while nor open_until": tree("- id: g\n  issue: 'CIRISClient#1'\n  card: 'c'\n  code: 'k'\n  where: src/*.kt\n"),
+        "a missing required key": tree("- id: g\n  issue: 'CIRISClient#1'\n  card: 'c'\n  where: src/*.kt\n  open_while: 'A'\n"),
+        "a gap tracked nowhere": tree(untracked),
+        "a gap blocked on words, with no issue": tree(untracked + "  blocked_on: 'CIRISServer'\n  decides: 'x'\n  asked: 2026-12-05\n"),
+        "an issue that is not one reference": tree(good.replace("CIRISClient#1", "see #191")),
+        "two issues for one gap": tree(good.replace("CIRISClient#1", "CIRISClient#1, CIRISClient#2")),
         "an unknown key": tree(good + "  note: 'x'\n"),
         "a duplicate id": tree(good + good),
+        "cases that are no case names": tree(good + "  cases: 'the list'\n"),
+        "the same case twice in one gap": tree(good + "  cases: 'list=failed list=failed'\n"),
         "an empty block": tree(""),
         "a line that is not key: value": tree(good + "  just words\n"),
         "a bad regex": tree(good.replace("'\\bC\\b'", "'(['")),
@@ -314,12 +404,13 @@ def self_test() -> int:
         "day-one gap blocked on a blocked_upstream row that does not exist": tree(good + "  blocked_on: 'blocked_upstream:999'\n", upstream="470"),
         "day-one gap with a malformed asked date": tree(good + "  blocked_on: '§6 Q3'\n  decides: 'x'\n  asked: 'last week'\n"),
     }
-    ok = check(tree(good), day_one=d1) == 0 and check(tree(None), day_one=d1) == 0
+    ok = all(check(tree(g), day_one=d1) == 0 for g in (good, None, good + "  cases: 'list=failed groups.kind=refused add=done:user'\n"))
     if not ok:
         print("[self-test FAIL] a clean tree did not pass")
     for what, d in {"day-one gap blocked on an open question with decides + asked":
                     tree(good + "  blocked_on: '§6 Q3'\n  decides: 'CIRISServer'\n  asked: 2026-12-05\n"),
                     "a day-one gap blocked on an issue ref": tree(good + "  blocked_on: 'CIRISServer#921 (falls away later)'\n"),
+                    "a gap whose blocked_on names the issue that follows it": tree(untracked + "  blocked_on: 'CIRISServer#921 (falls away later)'\n"),
                     "a day-one gap blocked on a blocked_upstream row id": tree(good + "  blocked_on: 'blocked_upstream:470'\n", upstream="470"),
                     }.items():
         rc = check(d, day_one=d1)
@@ -329,6 +420,14 @@ def self_test() -> int:
     rc = check(stale, day_one=("CSD-001", "CSD-777"))
     print(f"[self-test] a DAY_ONE card with no file: {'red, as it must be' if rc else 'GREEN — the check missed it'}")
     ok &= rc != 0
+    for what, d, st, red in (("an issue closed under its gap", tree(good), "closed", True), ("an issue that is not there", tree(good), "missing", True),
+                             ("a pull request in an issue's place", tree(good), "a pull request", True),
+                             ("an issue GitHub would not tell about", tree(good), "unknown", True),
+                             ("an open issue", tree(good), "open", False),
+                             ("an upstream issue that closed", tree(good.replace("CIRISClient#1", "CIRISServer#1")), "closed", False)):
+        rc = issues(d, ask=lambda repo, n, st=st: st)
+        print(f"[self-test] --issues, {what}: {('red' if red else 'green') + ', as it must be' if bool(rc) == red else 'WRONG'}")
+        ok &= bool(rc) == red
     for what, d in plants.items():
         rc = check(d, day_one=("CSD-001",))
         print(f"[self-test] {what}: {'red, as it must be' if rc else 'GREEN — the check missed it'}")
@@ -340,10 +439,13 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--issues", action="store_true", help="ask GitHub whether every issue a gap names is still open")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if a.issues:
+        return issues(ROOT)
     return check(ROOT, listing=a.list)
 
 

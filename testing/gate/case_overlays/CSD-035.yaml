@@ -1,0 +1,25 @@
+# The page asks nothing itself: the app asks for the devices when it starts and each time it lands on its home screen
+# (CIRISApp.kt:1512). Opening the page only makes the graph ask the same route once more, for the name in its middle (gap
+# graph-reads-owner-again), and the graph says no state of the read (gap read-state-list-view-only). So every case here is a
+# known gap's today; once that is mended, a case has to pass the home screen between arming the answer and opening the page.
+given:
+  node: device
+merge:
+  inputs:
+    reads:
+      owned:
+        answers:
+          listed:     {real: device, carries: {answer: listed, owner: true, nodes: true}}
+          unclaimed:  {status: 200, body: {owner: null, nodes: []}, carries: {answer: listed, owner: false, nodes: false}}    # auth/bootstrap.rs:1740: no owner, no list
+          off_device: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only], carries: {answer: refused, owner: false, nodes: false}}   # auth/loopback.rs:55
+      # `pin` ("Connect & pin") asks the node at the address the typed code itself carries (NodeSwitcherViewModel.kt:685-725). So a case
+      # needs a code with the run's own address in it. A text that is no node code is refused by the app alone, and nobody is asked.
+      pin:
+        needs: own_code
+        answers:
+          same_node: {real: own_code, carries: {answer: pinned}}
+          other_node:                        # the code of a made-up node, "Case peer": another name and another key than the typed code's
+            status: 200
+            body: {code: CIRIS-V1-AGK6-R3FA-7B4R-XBEO-LE22-RDBA-GUP3-UI2E-SEVY-MKAG-TNSJ-45RT-EHWG-TFPI-5SQP-Q6I3-QSHF-SNNI-RQQD-KH52-ENCJ-CK4G-FADJ-WZE6-OYZS-D3DJ-BVRX-GZBN-MNQX-GZJN-OBSW-K4QA-BFBW-C43F-EBYG-KZLS-GJKA, key_id: csd-case-peer, alias_hint: Case peer,
+                   qr_payload: CIRIS-V1-AGK6R3FA7B4RXBEOLE22RDBAGUP3UI2ESEVYMKAGTNSJ45RTEHWGTFPI5SQPQ6I3QSHFSNNIRQQDKH52ENCJCK4GFADJWZE6OYZSD3DJBVRXGZBNMNQXGZJNOBSWK4QABFBWC43FEBYGKZLSGJKA}
+            carries: {answer: mismatch}

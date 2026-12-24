@@ -4,6 +4,8 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -62,6 +64,7 @@ fun RuntimeScreen(
     adminRefused: Boolean = false,
 ) {
     Scaffold(
+        modifier = Modifier.testable("state_runtime_processor", runtimeReadState(runtimeData, isLoading, isAdmin, adminRefused)),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_runtime_control")) },
@@ -87,16 +90,7 @@ fun RuntimeScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_runtime_refresh") { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
+                    RefreshAction("btn_runtime_refresh", reading = isLoading, onRefresh = onRefresh)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -122,6 +116,7 @@ fun RuntimeScreen(
                     ReadFailureBlock(
                         failure = failure,
                         tagPrefix = "runtime",
+                        refusedTag = "state_runtime_processor__refused",
                         notOnThisNode = localizedString("mobile.runtime_not_on_this_node"),
                     )
                 }
@@ -257,6 +252,7 @@ private fun PipelineControlCard(
                     )
                     Text(
                         text = processorState.uppercase(),
+                        modifier = Modifier.testableResting(tag = "chip_runtime_processor_state", text = processorState.uppercase()),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = when {
@@ -279,7 +275,7 @@ private fun PipelineControlCard(
                     enabled = isAdmin && !isPaused && !isLoading,
                     modifier = Modifier
                         .weight(1f)
-                        .testableClickable("btn_pipeline_pause") { onPause() },
+                        .testableClickable("btn_pipeline_pause", enabled = isAdmin && !isPaused && !isLoading) { onPause() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.warning
                     )
@@ -292,7 +288,7 @@ private fun PipelineControlCard(
                     enabled = isAdmin && isPaused && !isLoading,
                     modifier = Modifier
                         .weight(1f)
-                        .testableClickable("btn_pipeline_resume") { onResume() },
+                        .testableClickable("btn_pipeline_resume", enabled = isAdmin && isPaused && !isLoading) { onResume() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.success
                     )
@@ -305,7 +301,7 @@ private fun PipelineControlCard(
                     enabled = isAdmin && isPaused && !isLoading,
                     modifier = Modifier
                         .weight(1f)
-                        .testableClickable("btn_pipeline_step") { onSingleStep() },
+                        .testableClickable("btn_pipeline_step", enabled = isAdmin && isPaused && !isLoading) { onSingleStep() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.info
                     )
@@ -375,14 +371,16 @@ private fun PipelineStatusCard(
                 StatusMetric(
                     label = localizedString("mobile.runtime_current_step"),
                     value = currentStepPoint?.let { getStepDisplayName(it) } ?: localizedString("mobile.common_none"),
-                    color = colors.info
+                    color = colors.info,
+                    tag = "txt_runtime_step_point",
                 )
 
                 // Step Time
                 StatusMetric(
                     label = localizedString("mobile.runtime_step_time"),
                     value = lastStepTime?.let { localizedString("mobile.runtime_time", mapOf("ms" to it.toString())) } ?: "N/A",
-                    color = colors.success
+                    color = colors.success,
+                    tag = "txt_runtime_step_time",
                 )
 
                 // Tokens
@@ -484,7 +482,7 @@ private fun H3EREPipelineCard(
     modifier: Modifier = Modifier
 ) {
     val colors = SemanticColors.Default
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth().testable("card_runtime_pipeline")) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -864,3 +862,15 @@ data class StepResult(
     val tokensUsed: Int? = null,
     val stepPoint: String? = null
 )
+
+/**
+ * What the runtime's own tag says: how its read stands, by CSD-024's names. `isLoading` is a press's too, and with
+ * nothing read yet the first read is out.
+ */
+private fun runtimeReadState(data: RuntimeData, isLoading: Boolean, isAdmin: Boolean, adminRefused: Boolean): String = when {
+    isLoading -> "loading"
+    data.readFailure != null -> data.readFailure.stateWord()
+    adminRefused -> "refused"
+    isAdmin -> "populated"
+    else -> "loading"
+}

@@ -76,6 +76,28 @@ class NetworkContentFetchTest {
     private val cid = "a".repeat(64)
 
     @Test
+    fun a_fetch_in_flight_is_not_the_peers_being_read() {
+        val server = slowNode()
+        val url = "http://127.0.0.1:${server.address.port}"
+        CIRISApiClient.setLocalNodeUrl(url)
+        try {
+            runBlocking {
+                val vm = NetworkContentViewModel(CIRISApiClient(url)).also { made += it }
+                vm.loadPeers()
+                assertEquals(true, vm.peersLoading.value)
+                awaitThat("the peers' read to end") { !vm.peersLoading.value }
+                vm.selectPeer(peer)
+                vm.setContentId(cid)
+                vm.fetch()
+                assertEquals(listOf(true, false), listOf(vm.fetching.value, vm.peersLoading.value), "going back to the peers shows them")
+                awaitThat("the fetch to end") { !vm.fetching.value }
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun a_second_tap_while_a_fetch_is_in_flight_sends_no_second_post() {
         val server = slowNode()
         val url = "http://127.0.0.1:${server.address.port}"

@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.parseConfigListBody
-import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -129,6 +128,22 @@ class RuntimeGroupReviewTest {
         assertNull(vm.runtimeData.value.cognitiveState)
     }
 
+    /** Both at once said "you may not" over "couldn't be read". */
+    @Test
+    fun runtime_a_read_that_fails_after_a_refusal_is_a_failed_read() {
+        val routes = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
+        routes["POST /v1/system/runtime/state"] = 403 to """{"detail":"Insufficient permissions. Requires admin role or higher."}"""
+        using(Stub(routes)) { client ->
+            val vm = RuntimeViewModel(client).also { made += it }
+            vm.refresh()
+            awaitThat("refusal") { vm.adminRefused.value }
+            routes["POST /v1/system/runtime/state"] = 500 to "{}"
+            vm.refresh()
+            awaitThat("the failed read") { vm.runtimeData.value.readFailure != null }
+            assertFalse(vm.adminRefused.value, "the refusal is no longer the answer")
+        }
+    }
+
     // ── System (CSD-025) ─────────────────────────────────────────────────────
 
     @Test
@@ -157,7 +172,7 @@ class RuntimeGroupReviewTest {
             val vm = SystemViewModel(client).also { made += it }
             vm.setAgentAttached(true)
             vm.loadSystemData()
-            awaitThat("agent half read") { vm.systemData.value.agentAttached && vm.systemData.value.health != null }
+            awaitThat("agent half read") { !vm.systemData.value.channelsLoading }
             assertNotNull(vm.systemData.value.channelsFailure, "a 500 drew as an empty channel list")
             assertNotNull(vm.systemData.value.agentReadFailure, "telemetry 404 must be said, not drawn as zeros")
             assertEquals("WORK", vm.systemData.value.cognitiveState)
@@ -172,8 +187,8 @@ class RuntimeGroupReviewTest {
     ))) { client ->
         val vm = SessionsViewModel(client).also { made += it }
         vm.initiateSession("DREAM")
-        awaitThat("transition settled") { vm.errorMessage.value != null }
-        assertEquals(LocalizationHelper.getString("mobile.sessions_error_forbidden"), vm.errorMessage.value)
+        awaitThat("transition settled") { !vm.isTransitioning.value }
+        assertEquals(TransitionOutcome.Declined("mobile.sessions_error_forbidden"), vm.transition.value)
     }
 
     @Test
@@ -288,6 +303,62 @@ class RuntimeGroupReviewTest {
         } finally {
             node.server.stop(0); agent.server.stop(0)
         }
+    }
+
+    /** Until the re-read has answered, the list is the one from before: the page says it is loading, not that this is it. */
+    @Test
+    fun config_a_save_is_over_once_the_settings_were_read_again() {
+        val answers = java.util.concurrent.Semaphore(1)
+        val routes = object : java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>(mapOf("GET /v1/config" to (200 to nodeConfigMap))) {
+            override fun get(key: String): Pair<Int, String>? {
+                if (key == "GET /v1/config") answers.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS)
+                return super.get(key)
+            }
+        }
+        val stub = Stub(routes, fallback = 200 to """{"key":"k","value":null}""")
+        try {
+            runBlocking {
+                val vm = ConfigViewModel(stub.client(), nodeUrl = { stub.url }).also { made += it }
+                vm.loadConfigs()
+                awaitThat("the first read") { !vm.isLoading.value && vm.configData.value.sections.isNotEmpty() }
+                vm.updateConfig("net.radio.enabled", "false")
+                awaitThat("the save is said") { vm.successMessage.value != null }
+                delay(300)
+                assertTrue(vm.isLoading.value, "the re-read is still out, over the list from before")
+                answers.release()
+                awaitThat("the re-read") { !vm.isLoading.value }
+                assertNull(vm.error.value)
+            }
+        } finally { stub.server.stop(0) }
+    }
+
+    // ── Consent (CSD-054) ────────────────────────────────────────────────────
+
+    /** Between the change and the new record the model still holds the old one, so it goes on saying that it is loading. */
+    @Test
+    fun consent_a_change_of_stream_is_over_once_the_record_was_read_again() {
+        val stub = Stub(emptyMap(), fallback = 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T00:00:00Z","expires_at":null,"last_modified":"2026-12-24T00:00:00Z","impact_score":0.0,"attribution_count":0}""")
+        try {
+            runBlocking {
+                val second = kotlinx.coroutines.CompletableDeferred<ai.ciris.mobile.shared.ui.screens.ConsentScreenData>()
+                var reads = 0
+                val vm = ConsentViewModel(stub.client(), readRecord = {
+                    reads += 1
+                    if (reads == 1) ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "anonymous") else second.await()
+                }).also { made += it }
+                vm.loadConsentData()
+                awaitThat("the first read") { !vm.isLoading.value && vm.consentData.value.currentStream == "anonymous" }
+                vm.changeStream("temporary")
+                awaitThat("the re-read") { reads == 2 }
+                delay(300)
+                assertTrue(vm.isLoading.value, "the re-read is still out, over the record from before")
+                assertEquals("anonymous", vm.consentData.value.currentStream)
+                second.complete(ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "temporary"))
+                awaitThat("its answer") { !vm.isLoading.value }
+                assertEquals("temporary", vm.consentData.value.currentStream)
+                assertNull(vm.writeOutcome.value)
+            }
+        } finally { stub.server.stop(0) }
     }
 
     // ── Environment (CSD-002) ────────────────────────────────────────────────

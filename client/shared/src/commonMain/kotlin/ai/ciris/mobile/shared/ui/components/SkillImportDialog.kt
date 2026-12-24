@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.SkillImportViewModel.ImportPhase
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -155,12 +156,19 @@ fun SkillImportDialog(
                         .fillMaxSize()
                         .padding(paddingValues)
                         .padding(16.dp)
-                        .testableVerticalScroll(),
+                        .testableVerticalScroll()
+                        // The scan's state, while the door is open for one; the result is not a state of it (CSD-015).
+                        .then(
+                            if (phase == ImportPhase.RESULT) Modifier
+                            else Modifier.testable("state_skills_scan_state", scanState(phase, preview, isLoading, error))
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Error display
                     if (error != null) {
                         Card(
+                            // Before a review it is the scan's failure; an import's has no tag of its own yet (CSD-015).
+                            modifier = if (phase == ImportPhase.PASTE) Modifier.testable("state_skills_scan_state__error", error) else Modifier,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
                             )
@@ -198,6 +206,14 @@ fun SkillImportDialog(
             }
         }
     }
+}
+
+/** Which state the scan of the pasted text is in (CSD-015). What this holds of a failure is a sentence, so a refusal says `error` too. */
+private fun scanState(phase: ImportPhase, preview: SkillPreviewData?, isLoading: Boolean, error: String?): String = when {
+    phase == ImportPhase.PREVIEW -> if (preview == null) "loading" else "populated"
+    isLoading -> "loading"
+    error != null -> "error"
+    else -> "idle"
 }
 
 // ============================================================================
@@ -285,7 +301,7 @@ private fun PasteContent(
         enabled = content.isNotBlank() && !isLoading,
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable("btn_skill_analyze") { if (content.isNotBlank() && !isLoading) onPreview() }
+            .testableClickable("btn_skill_analyze", enabled = content.isNotBlank() && !isLoading) { onPreview() }
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -481,7 +497,7 @@ private fun PreviewAsCards(
     ) {
         OutlinedButton(
             onClick = onDismiss,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testableWithHandler("btn_skills_edit_first") { onDismiss() }
         ) {
             Text(localizedString("mobile.skill_import_edit_first"))
         }
@@ -491,7 +507,7 @@ private fun PreviewAsCards(
             enabled = !isLoading && allowed,
             modifier = Modifier
                 .weight(1f)
-                .testableClickable("btn_skill_import_confirm") { if (!isLoading && allowed) onImport() }
+                .testableClickable("btn_skill_import_confirm", enabled = !isLoading && allowed) { onImport() }
         ) {
             if (isLoading) {
                 CircularProgressIndicator(

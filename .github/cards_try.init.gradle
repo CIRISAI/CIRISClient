@@ -1,0 +1,18 @@
+// Which test classes run: those .github/cards_try.json names (globs over the simple or the full name), or one part of all.
+def want = new groovy.json.JsonSlurper().parse(new File(System.getenv('TRY_JSON')))
+def rx = want.tests.collect { g -> java.util.regex.Pattern.compile(g.collect { c -> c == '*' ? '.*' : c == '?' ? '.' : java.util.regex.Pattern.quote(c) }.join('')) }
+def part = (System.getenv('TRY_PART') ?: '').contains('/') ? System.getenv('TRY_PART').split('/').collect { it as int } : null
+allprojects {
+    tasks.withType(Test).configureEach {
+        ignoreFailures = true
+        maxParallelForks = part ? 2 : 1
+        forkEvery = 100
+        include { f ->
+            if (f.directory) return true
+            def full = f.path.replaceAll(/(\$.*)?\.class$/, '').replace('/', '.')
+            def simple = full.substring(full.lastIndexOf('.') + 1)
+            if (part) return Math.floorMod(full.hashCode(), part[1]) == part[0] - 1
+            return (simple.endsWith('Test') || simple.endsWith('Tests')) && rx.any { it.matcher(simple).matches() || it.matcher(full).matches() }
+        }
+    }
+}

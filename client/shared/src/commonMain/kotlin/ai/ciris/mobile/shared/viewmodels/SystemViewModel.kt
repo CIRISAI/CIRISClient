@@ -6,15 +6,17 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.SystemChannelInfo
 import ai.ciris.mobile.shared.ui.screens.SystemScreenData
-import ai.ciris.mobile.shared.ui.screens.SystemServiceInfo
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.knownCognitiveState
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -60,23 +62,16 @@ class SystemViewModel(
     private val _systemData = MutableStateFlow(SystemScreenData())
     val systemData: StateFlow<SystemScreenData> = _systemData.asStateFlow()
 
-    // Loading state
+    // Loading state: a round of reads the screen's opening or the person asked for is out. The timed round keeps the
+    // last answers and is not one.
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    // Error state
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    // Success message
-    private val _successMessage = MutableStateFlow<String?>(null)
-    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     // ── The operator surface — GET /v1/node/state (CIRISServer#356/#369/#370) ──
     //
     // Held as its own StateFlow rather than folded into SystemScreenData: this
-    // reading has FIVE outcomes (loading / unreachable / refused / malformed /
-    // present) and only the last carries a band. Flattening it into the
+    // reading has SIX outcomes (loading / unreachable / refused / failed /
+    // malformed / present) and only the last carries a band. Flattening it into the
     // telemetry blob would give an unreachable node a fabricated healthy zero —
     // the exact collapse FSD/RCA_INGEST_REJECTION_2026-08-05.md is about.
     private val _nodeState = MutableStateFlow<NodeStateReadout>(NodeStateReadout.Loading)
@@ -93,6 +88,10 @@ class SystemViewModel(
     // Auto-refresh job
     private var refreshJob: Job? = null
     private var pollingStarted = false
+
+    // The reads the opening or a press started: what is left of them must not answer into the next visit
+    private var dataJob: Job? = null
+    private var nodeJob: Job? = null
 
     init {
         logInfo("init", "SystemViewModel initialized (data load deferred until startPolling() called)")
@@ -121,105 +120,114 @@ class SystemViewModel(
     }
 
     /**
-     * Load all system data from API.
+     * Load all system data from API: the node's health, and with an AI assistant its overview and its channels, each
+     * drawn as it lands. One read of the overview, and every figure of the agent half from it.
      *
      * Pause and resume are NOT here any more: they were a second door onto
      * `POST /v1/system/runtime/{action}`, with Runtime (CSD-024) the first.
      * One runtime control, in This agent › Runtime; this screen links to it.
      */
-    fun loadSystemData(): Job {
+    fun loadSystemData(): Job = viewModelScope.launch { readSystemData() }
+
+    private suspend fun readSystemData() {
         val method = "loadSystemData"
-        logInfo(method, "Loading system data (agentAttached=$agentAttached)")
+        val attached = agentAttached
+        logInfo(method, "Loading system data (agentAttached=$attached)")
 
-        return viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
+        // Health is the node's as well as the agent's (a folded read). When it fails there is no verdict: none is
+        // made from the AI assistant's service counts. Every node serves the route, so a 404 is a failed read.
+        var healthState: String? = null
+        try {
+            val health = apiClient.getSystemHealth()
+            healthState = knownCognitiveState(health.cognitiveState)
+            _systemData.update {
+                it.copy(health = health.status.takeIf { word -> word.isNotBlank() && word != "unknown" }, healthFailure = null, healthLoading = false)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarn(method, "Failed to load health: ${e.message}")
+            _systemData.update { it.copy(health = null, healthFailure = ReadFailure.of(e).servedEverywhere(), healthLoading = false) }
+        }
+        if (!attached) return
 
-            try {
-                // Health is the node's as well as the agent's (a folded read).
-                val healthResponse = try {
-                    apiClient.getSystemHealth()
-                } catch (e: Exception) {
-                    logWarn(method, "Failed to load health: ${e.message}")
-                    null
-                }
-
-                if (!agentAttached) {
-                    _systemData.value = SystemScreenData(
-                        health = healthResponse?.status,
-                        agentAttached = false,
-                    )
-                    return@launch
-                }
-
-                // The agent half. A failed telemetry read is SAID, never drawn
-                // as zeros (CSD/3 §2.2).
-                val telemetry = runCatching { apiClient.getUnifiedTelemetry() }
-                telemetry.exceptionOrNull()?.let { logWarn(method, "Failed to load telemetry: ${it.message}") }
-
-                val environmentResponse = try {
-                    apiClient.getEnvironmentalMetrics()
-                } catch (e: Exception) {
-                    logWarn(method, "Failed to load environmental metrics: ${e.message}")
-                    null
-                }
-
-                // Channels: a failed read is a failure, not "no channels".
-                val channelsResult = runCatching { apiClient.getChannelsOrThrow() }
-
-                val t = telemetry.getOrNull()
-                val services = t?.services?.map { (name, info) ->
-                    SystemServiceInfo(
-                        name = name,
-                        healthy = info.healthy,
-                        available = info.available,
-                        serviceType = info.serviceType,
-                        capabilities = info.capabilities
-                    )
-                } ?: emptyList()
-
-                val channels = channelsResult.getOrNull()?.channels?.map { channel ->
-                    SystemChannelInfo(
-                        channelId = channel.channelId,
-                        displayName = channel.displayName,
-                        channelType = channel.channelType,
-                        isActive = channel.isActive,
-                        messageCount = channel.messageCount,
-                        lastActivity = channel.lastActivity
-                    )
-                } ?: emptyList()
-
-                _systemData.value = SystemScreenData(
-                    health = healthResponse?.status ?: t?.health,
-                    agentAttached = true,
-                    agentReadFailure = telemetry.exceptionOrNull()?.let { ReadFailure.of(it) },
-                    uptime = t?.uptime,
-                    memoryMb = t?.memoryMb ?: 0,
-                    // `/v1/telemetry/overview` carries no memory percentage; it is
-                    // not drawn rather than drawn as "0% utilized".
-                    memoryPercent = null,
-                    cpuPercent = t?.cpuPercent ?: 0,
-                    diskUsedMb = t?.diskUsedMb ?: 0.0,
-                    carbonGrams = environmentResponse?.carbonGrams ?: 0.0,
-                    energyKwh = environmentResponse?.energyKwh ?: 0.0,
-                    costCents = environmentResponse?.costCents ?: 0.0,
-                    tokensLastHour = environmentResponse?.tokensLastHour ?: 0,
-                    tokens24h = environmentResponse?.tokens24h ?: 0,
-                    cognitiveState = knownCognitiveState(healthResponse?.cognitiveState)
-                        ?: knownCognitiveState(t?.cognitiveState),
-                    services = services,
-                    channels = channels,
-                    channelsFailure = channelsResult.exceptionOrNull()?.let { ReadFailure.of(it) },
+        // The agent half. A failed telemetry read is SAID, never drawn as zeros (CSD/3 §2.2).
+        try {
+            val overview = apiClient.getUnifiedTelemetry().overview
+            _systemData.update {
+                it.copy(
+                    overview = overview, agentReadFailure = null, agentLoading = false,
+                    cognitiveState = healthState ?: overview.stateRead,
                 )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarn(method, "Failed to load telemetry: ${e.message}")
+            _systemData.update {
+                it.copy(overview = null, agentReadFailure = ReadFailure.of(e), agentLoading = false, cognitiveState = healthState)
+            }
+        }
 
-                logInfo(method, "System data loaded: health=${_systemData.value.health}, " +
-                        "services=${services.size}, channels=${channels.size}")
+        // Channels: a failed read is a failure, not "no channels".
+        try {
+            val channels = apiClient.getChannelsOrThrow().channels.map { channel ->
+                SystemChannelInfo(
+                    channelId = channel.channelId,
+                    displayName = channel.displayName ?: channel.channelId,
+                    channelType = channel.channelType,
+                    isActive = channel.isActive,
+                    messageCount = channel.messageCount,
+                )
+            }
+            _systemData.update { it.copy(channels = channels, channelsFailure = null, channelsLoading = false) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarn(method, "Failed to load channels: ${e.message}")
+            _systemData.update { it.copy(channels = emptyList(), channelsFailure = ReadFailure.of(e), channelsLoading = false) }
+        }
+    }
 
-            } catch (e: Exception) {
-                logError(method, "Failed to load system data: ${e::class.simpleName}: ${e.message}")
-                _error.value = "Failed to load system data: ${e.message}"
-            } finally {
-                _isLoading.value = false
+    /**
+     * The opening's reads and a press of Refresh: every block is loading until its own answer lands (CSD/5 L3). What was
+     * asked before is cancelled, a timed read too: its answer is not this round's, or this visit's (CIRISClient#701).
+     */
+    private fun askEverything() {
+        refreshJob?.cancel()
+        dataJob?.cancel()
+        nodeJob?.cancel()
+        _systemData.value = SystemScreenData(agentAttached = agentAttached)
+        _nodeState.value = NodeStateReadout.Loading
+        _isLoading.value = true
+        dataJob = viewModelScope.launch {
+            readSystemData()
+            _isLoading.value = false
+        }
+        nodeJob = loadNodeState()
+        if (pollingStarted) askAgainInTime(dataJob, nodeJob)
+    }
+
+    /** The timed reads, after this round's: 5 s after the last answers, and later when they were slow. */
+    private fun askAgainInTime(firstData: Job?, firstState: Job?) {
+        pollTick = 0
+        refreshJob = viewModelScope.launch {
+            firstData?.join()
+            firstState?.join()
+            val pace = PollPace()
+            while (isActive) {
+                pace.pause(REFRESH_INTERVAL_MS)
+                try {
+                    readSystemData()
+                    pollTick += 1
+                    if (pollTick % NODE_STATE_EVERY_N_POLLS == 0) {
+                        readNodeState()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logError("askAgainInTime", "Error during auto-refresh: ${e.message}")
+                }
             }
         }
     }
@@ -227,36 +235,28 @@ class SystemViewModel(
     /**
      * Read the composed operator surface — `GET /v1/node/state`.
      *
-     * Deliberately does NOT touch [_error]: a node that refuses or cannot be
-     * reached is a STATE this screen renders, not a toast that replaces it.
-     * Routing it through the error banner would once again turn "we could not
-     * ask" into a transient nothing.
+     * A node that refuses or cannot be reached is a STATE this screen renders,
+     * not a toast that replaces it.
      */
-    fun loadNodeState(): Job {
+    fun loadNodeState(): Job = viewModelScope.launch { readNodeState() }
+
+    private suspend fun readNodeState() {
         val method = "loadNodeState"
-        return viewModelScope.launch {
-            val readout = apiClient.getNodeOperatorState()
-            _nodeState.value = readout
-            when (readout) {
-                is NodeStateReadout.Present -> logInfo(
-                    method,
-                    "band=${readout.state.band} " +
-                        "trace_plane=${readout.state.tracePlane?.standing} " +
-                        "ingest=${readout.state.ingest?.standing} " +
-                        "unknown=${readout.state.unknown.size}"
-                )
-                is NodeStateReadout.Unreachable -> logWarn(method, "unreachable: ${readout.detail}")
-                is NodeStateReadout.Refused -> logWarn(
-                    method,
-                    "refused: HTTP ${readout.status} ${readout.detail}"
-                )
-                is NodeStateReadout.NotOffered -> logWarn(
-                    method,
-                    "not offered: this node mounts no /v1/node/state surface"
-                )
-                is NodeStateReadout.Malformed -> logWarn(method, "malformed: ${readout.detail}")
-                is NodeStateReadout.Loading -> Unit
-            }
+        val readout = apiClient.getNodeOperatorState()
+        _nodeState.value = readout
+        when (readout) {
+            is NodeStateReadout.Present -> logInfo(
+                method,
+                "band=${readout.state.band} " +
+                    "trace_plane=${readout.state.tracePlane?.standing} " +
+                    "ingest=${readout.state.ingest?.standing} " +
+                    "unknown=${readout.state.unknown.size}"
+            )
+            is NodeStateReadout.Unreachable -> logWarn(method, "unreachable: ${readout.detail}")
+            is NodeStateReadout.Refused -> logWarn(method, "refused: ${readout.textKey}")
+            is NodeStateReadout.Failed -> logWarn(method, "failed: ${readout.detail}")
+            is NodeStateReadout.Malformed -> logWarn(method, "malformed: ${readout.detail}")
+            is NodeStateReadout.Loading -> Unit
         }
     }
 
@@ -273,32 +273,9 @@ class SystemViewModel(
         pollingStarted = true
         logInfo(method, "Starting auto-refresh polling (interval=${REFRESH_INTERVAL_MS}ms)")
 
-        // Fetch initial data
-        val firstData = loadSystemData()
-        // The operator surface on the FIRST tick, not on the third: an operator
+        // A visit starts with nothing read. The operator surface on the FIRST tick, not on the third: an operator
         // opening this screen must not wait 15 s to learn the plane is dark.
-        pollTick = 0
-        val firstState = loadNodeState()
-
-        refreshJob = viewModelScope.launch {
-            firstData.join()
-            firstState.join()
-            val pace = PollPace()
-            while (isActive) {
-                pace.pause(REFRESH_INTERVAL_MS)
-                try {
-                    loadSystemData().join()
-                    pollTick += 1
-                    if (pollTick % NODE_STATE_EVERY_N_POLLS == 0) {
-                        loadNodeState().join()
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logError(method, "Error during auto-refresh: ${e.message}")
-                }
-            }
-        }
+        askEverything()
     }
 
     /**
@@ -316,24 +293,7 @@ class SystemViewModel(
      * Refresh system data — including the operator surface. An explicit refresh
      * is a human asking "how is this node RIGHT NOW", so it always re-reads it.
      */
-    fun refresh() {
-        loadSystemData()
-        loadNodeState()
-    }
-
-    /**
-     * Clear error state
-     */
-    fun clearError() {
-        _error.value = null
-    }
-
-    /**
-     * Clear success message
-     */
-    fun clearSuccess() {
-        _successMessage.value = null
-    }
+    fun refresh() = askEverything()
 
     override fun onCleared() {
         super.onCleared()

@@ -427,7 +427,8 @@ def build(root: Path) -> dict:
             entries = code_gaps.parse_card(f.read_text(encoding="utf-8"), f.name)
         except code_gaps.GapError as e:
             raise StatusError(f"csd:code_gaps: {e}")
-        gaps[f.name[:7]] = [{"id": e["id"], "card": _public(e["card"]), "code": _public(e["code"])} for e in entries]
+        gaps[f.name[:7]] = [{"id": e["id"], "card": _public(e["card"]), "code": _public(e["code"]),
+                             "issue": "#".join(map(str, h)) if (h := code_gaps.home(e)) else None} for e in entries]
 
     rows = []
     for n in sorted(cards):
@@ -1155,10 +1156,15 @@ function casesCell(c) {
   const cls = c.tested === c.total ? "pass" : c.tested ? "unimplemented" : "notrun";
   return `<span class="pill ${cls}">${num(c.tested)} of ${num(c.total)}</span>`;
 }
+function issueLink(ref) {
+  if (!ref) return "";
+  const [repo, n] = ref.split("#");
+  return `<br><b>Followed in:</b> <a href="https://github.com/CIRISAI/${esc(repo)}/issues/${esc(n)}">${esc(ref)}</a>`;
+}
 function gapsCell(g) {
   if (!g.length) return `<span class="sub">none declared</span>`;
   return `<details><summary>${g.length} gap${g.length > 1 ? "s" : ""}</summary><ul>` +
-    g.map(x => `<li><b>The card says:</b> ${esc(x.card)}<br><b>The code does:</b> ${esc(x.code)}</li>`).join("") + `</ul></details>`;
+    g.map(x => `<li><b>The card says:</b> ${esc(x.card)}<br><b>The code does:</b> ${esc(x.code)}${issueLink(x.issue)}</li>`).join("") + `</ul></details>`;
 }
 function flowLine(r) {
   const run = r.flows.filter(f => f.runs === "every leg").map(f => f.name);

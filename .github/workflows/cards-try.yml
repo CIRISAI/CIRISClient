@@ -1,0 +1,44 @@
+name: cards-try
+
+# A working state of the card pass, compiled and tested on a hosted runner. Lives on the branch ci/cards-check only,
+# which holds nothing but such states and can be deleted at any time.
+# A measurement, not a check: it always ends green and says in its log what failed (lines that start with "TRY|").
+# It reads the repository and writes nothing.
+on:
+  push:
+    branches: [ci/cards-check]
+
+permissions:
+  contents: read
+
+jobs:
+  gradle:
+    name: ${{ matrix.part }}
+    if: "!contains(github.event.head_commit.message, '[whole]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: ['tests'] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with: { packages: platform-tools }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: true }
+      - run: python3 -I .github/cards_try.py "${{ matrix.part }}"
+  whole:
+    name: ${{ matrix.part }}
+    if: "contains(github.event.head_commit.message, '[whole]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: ['1/4', '2/4', '3/4', '4/4', 'android'] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with: { packages: platform-tools }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: true }
+      - run: python3 -I .github/cards_try.py "${{ matrix.part }}"

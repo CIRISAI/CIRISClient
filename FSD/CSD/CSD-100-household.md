@@ -579,7 +579,7 @@ instances:
   - {id: form, primitive: CardShell, present: form_shown, was: card_household_create}
   - {id: name, primitive: Field, var: name, present: form_shown, was: input_household_name}
   - {id: protocol, primitive: Choice, var: protocol, present: form_shown, was: "opt_household_protocol_$choice"}
-  # "How many must sign is counted from who is in it when you form it." (households.create_quorum_note; no tag).
+  # "How many must sign is counted from who is in it when you form it." (households.create_quorum_note).
   - {id: quorum_note, primitive: FieldRow, present: "form_shown and protocol != founder_only"}
   - {id: found_alone, primitive: FieldRow, present: "form_shown and alone", was: household_create_found_alone}
   - {id: founding, primitive: Chip, per: contact, present: "form_shown and not alone", was: "chk_household_founding_$keyId"}
@@ -707,7 +707,7 @@ acts:
     was: btn_household_create_submit
   # ── the household shown ──
   # The household row's press: the roster (CSD-101).
-  - {id: open_members, present: shown, effect: [{leave: true}]}
+  - {id: open_members, present: shown, effect: [{leave: true}], was: household_record}
   - {id: open_receipt, per: household, present: shown, effect: [{set: {receipt_open: true}}]}
   - {id: receipt_close, present: "shown and receipt_open", effect: [{set: {receipt_open: false}}]}
   # Leave: offered under every rule, one step.
@@ -841,76 +841,91 @@ When a gap closes, its entry is deleted in the same commit.
 - id: create-unconfirmed
   card: 'forming a household is a group:roster attest, which CC confirms at every scope: Form it opens the three facts (which household, what changes, who signs) and the node is asked only from its confirm (section 2.3, the sheet create_sheet)'
   code: 'Form it sends POST /v1/families from the button; there is no sheet'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'onClick = \{ onCreate\(name, protocol, if \(foundAlone\) emptyList\(\) else founding\.toList\(\)\) \}'
 - id: leave-confirmed
   card: 'leaving is the person''s own resignation and a way out (membership:{stage} attest at stage resignation, the pinned cell confirm false): one step, no sheet (section 2.3, the act leave)'
   code: 'Leave opens the three-fact sheet (HouseholdAct.Leave through HouseholdsViewModel.request and HouseholdConfirm) and sends from its confirm'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'onLeave = \{ viewModel\.request\(HouseholdAct\.Leave\) \}'
 - id: propose-dissolve-confirmed
   card: 'proposing a dissolve in a household that counts signatures (POST /v1/families/{family_id}/changes/envelope) signs no row and keeps nothing on the node: one press, and the confirm is on the signature (CIRISClient#602; section 2.3, the act dissolve_propose)'
   code: 'Dissolve opens the three-fact sheet whatever the rule, and confirmHouseholdAct sends the proposal from its confirm (ActRoute.PROPOSE); the signature that follows is one press (gap sign-unconfirmed), so today this sheet is the only confirm before it: the fix moves the confirm to Sign first'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'ActRoute\.PROPOSE -> propose\(family, act, null, null\)'
 - id: sign-unconfirmed
   card: 'signing an add or a removal signs the widening or the removal row (v0.5.255 family_rows, cosign): Sign it opens the three facts first (section 2.3, the sheets sign_add_sheet and sign_remove_sheet; CIRISClient#602)'
   code: 'Sign it calls HouseholdsViewModel.sign at the press, whatever the change'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'onSign = if \(!pending\.signedBy\(me\) && !busy\) \(\{ viewModel\.sign\(\) \}\) else null'
 - id: apply-unconfirmed
   card: 'making an add or a removal writes the widening or the removal, the assembler''s own pen signing it: Make the change opens the three facts first (section 2.3, the sheets apply_add_sheet and apply_remove_sheet)'
   code: 'Make the change calls HouseholdsViewModel.apply at the press, whatever the change'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'onClick = \{ viewModel\.apply\(\) \}'
 - id: disabled-says-nothing
   card: 'a control that is drawn and disabled says why: Form it with no name (family.name_empty), Make the change before enough have signed (family.quorum_pending), Open it with nothing pasted (households.change_paste_hint) (section 2.3, the acts create_submit, apply_*, import)'
   code: 'the three buttons are drawn disabled with no sentence beside them'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'enabled = !busy && \(pending\.quorumMet \|\| pending\.signatures\.size >= pending\.required\),'
 - id: row-signatures-dropped
   card: 'a change is carried with every signer''s signatures as the node gave them, the threshold signature and the signatures over the rows the change writes (row_signatures, CIRISServer#908, persist v49 on 0.5.218), and Make the change sends them back, so the node can count a co-signed row (section 2.2)'
   code: 'FamilySignatureDto keeps member_id and the two threshold signatures only; the cosign answer''s row_signatures are dropped on decode, and the carried text, the next cosign and the assemble send signatures without them. At the assemble the node then finds no other signer''s scrub over the row (roster_rows.rs cosignatures_for :62-86 reads only row_signatures), so the widening or removal carries the assembler''s signature alone, which persist judges by the household''s rule (family_api.rs :2182-2190, :2262-2267, :2288-2295): under any rule that counts signatures (a strict majority of two or more members needs at least two) the add, the removal and the role change are refused, the removal and the role change only after the record''s supersede was written (:2244-2250). A dissolve signs no row and is unaffected. Read from source at CIRISServer v0.5.255, not observed on a node'
+  issue: 'CIRISClient#629'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/Family.kt
   open_while: '@SerialName\("mldsa65_signature_base64"\) val mldsa65SignatureBase64: String\? = null,\s*\n\)\s*\n\s*\n/\*\*\s*\n \* `POST /v1/families/\{id\}/changes/envelope`'
 - id: hub-limits-said-on-every-node
   card: 'the limits sentence is said only where it holds, a node that adds directly (0.5.216 and 0.5.217, section 3.2), which GET /v1/self/invites answering an id-less 404 tells (section 2.3, the FieldRow limits)'
   code: 'the household card draws households.limits under every household, on a node that carries invitations too, where a new member and a new role do reach the other members and someone removed can be added back'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'localizedString\("households\.limits"\), style = CirisTheme\.type\.body, color = t\.dim,'
 - id: messages-carried-from-the-roster
   card: 'the hub opens with no message: the notice and the refusal it draws are what this screen''s last act came to (section 2.3, the local result)'
   code: 'the hub shares HouseholdsViewModel with the roster (CSD-101) and does not clear its notice or refusal when it opens, so what the roster''s last act came to ("Invitation sent", "Removed.", a refusal) is drawn on the hub'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'LaunchedEffect\(viewModel\.edition\(\)\) \{ viewModel\.load\(\) \}\s*\n\s*var creating by remember'
 - id: households-not-asked-drawn-as-loading
   card: 'before the households are asked for, the list is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
   code: 'HouseholdsViewModel starts its list as HouseholdsLoad.Loading, so households_loading is drawn before anything is asked'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'MutableStateFlow<HouseholdsLoad>\(HouseholdsLoad\.Loading\)'
 - id: hub-reread-keeps-list
   card: 'asking again drops the last answer first (CSD5.md section 6): a re-read of the households, from Refresh or after an act, draws loading until the node answers'
   code: 'reload sets Loading only when no list is held, so the old household, Leave and Dissolve included, stays drawn under a re-read'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'if \(_load\.value !is HouseholdsLoad\.Loaded\) _load\.value = HouseholdsLoad\.Loading'
 - id: hub-read-no-answer-as-refusal
   card: 'a households read that got no answer (nothing came back, or a 5xx with no reason id) is the failed read, error; refused is the node''s answer with its reason id (section 2.3, the read families)'
   code: 'reload takes every NodeRefusal but an id-less 404 and families.not_in_0_6 as the node''s refusal, so a 502 with no id is drawn as "This device wouldn''t list your households."'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'NotOnThisNode\(e\.message\)\)\s*\n\s*else HouseholdsLoad\.Failed\(ReadFailure\.Failed\(e\.detail \?: e\.reasonId\), e\)'
 - id: hub-read-failure-no-retry
   card: 'a households read that failed or was refused offers Try again, which asks it again (section 2.3, the act retry)'
   code: 'HouseholdsFailure draws the StateBlock with no action: the failed read says "Try refreshing" and nothing on the hub refreshes, since the switcher and its Refresh are drawn only once the list answered'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'StateBlock\(state, tag = tag\)\s*\n\}'
 - id: hub-edition-unknown-drawn-as-loading
   card: 'a node whose conformance answer names an edition this app does not know is its own end of the door, unknown, with a sentence saying so (section 2.3, the StateBlock door)'
   code: 'reload draws HouseholdsLoad.Loading for an edition that is neither one nor two from a node that answered, and asks nothing, so households_loading spins with no end'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'else if \(unreachable\.invoke\(\)\) HouseholdsLoad\.Failed\(ReadFailure\.Failed\(null\)\)\s*\n\s*else HouseholdsLoad\.Loading'
 - id: hub-edition-pending-drawn-as-error
   card: 'while the app''s probe of the edition waits for its first answer the door draws loading; error is only a probe that got no answer (section 2.3, the StateBlock door)'
   code: 'the app''s node capabilities start as NodeCapabilities.UNREACHABLE, the value a failed probe leaves, so before the first answer the hub draws "Couldn''t read this" (households_error)'
+  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'var nodeCapabilities by remember\(effectiveNodeUrl\) \{\s*\n\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
 ```

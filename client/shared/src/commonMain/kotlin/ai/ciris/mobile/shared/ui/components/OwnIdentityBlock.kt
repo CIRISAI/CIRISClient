@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.OwnIdentity
 import ai.ciris.mobile.shared.viewmodels.OwnRename
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -44,6 +45,15 @@ object OwnIdTags {
     const val SAVE = "btn_own_id_rename_save"
     const val CONFIRM_PREFIX = "own_id_rename"
     const val OUTCOME = "txt_own_id_rename_outcome"
+}
+
+/** The name read, as `state_contacts_own_name` says it: a refusal reaches the block as a read that failed. */
+private fun ownNameState(identity: OwnIdentity): String = when {
+    identity.loading -> "loading"
+    identity.readFailed -> "error"
+    identity.name != null -> "populated"
+    identity.keyId != null -> "empty"
+    else -> "idle"
 }
 
 /**
@@ -80,10 +90,12 @@ fun OwnIdentityBlock(
         // draft and the PUT keep the node's name.
         val shownName = ai.ciris.mobile.shared.testing.TestDisplayName.shown(identity.name)
         val name = shownName ?: localizedString(if (identity.readFailed) "mobile.own_id_name_unread" else "mobile.own_id_name_none")
-        Text(
-            name, style = type.title, color = if (shownName != null) t.ink else t.dim,
-            modifier = Modifier.testable(OwnIdTags.NAME, name),
-        )
+        Box(Modifier.testable("state_contacts_own_name", ownNameState(identity))) {
+            Text(
+                name, style = type.title, color = if (shownName != null) t.ink else t.dim,
+                modifier = Modifier.testable(OwnIdTags.NAME, name),
+            )
+        }
         identity.keyId?.let { k ->
             val short = ai.ciris.mobile.shared.ceg.shortKey(k)
             Text(short, style = type.signed, color = t.dim, modifier = Modifier.testable(OwnIdTags.SHORT, short))
@@ -127,7 +139,7 @@ fun OwnIdentityBlock(
                 CirisTextField(tag = OwnIdTags.INPUT, value = draft, onValueChange = onEditDraft, enabled = rename is OwnRename.Editing)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CirisTextButton(localizedString("common_cancel"), tag = "btn_own_id_rename_cancel", onClick = onCancel)
+                    CirisTextButton(localizedString("common_cancel"), tag = "btn_contacts_own_rename_cancel", onClick = onCancel)
                     CirisButton(
                         localizedString("mobile.own_id_rename_save"), tag = OwnIdTags.SAVE, onClick = onSave,
                         enabled = rename is OwnRename.Editing && draft.isNotBlank() && draft.trim() != identity.name,

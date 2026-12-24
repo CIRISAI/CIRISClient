@@ -7,10 +7,10 @@
  "card": "CSD-021",
  "surface": "llm_settings",
  "registry_draft": 7,
- "sum_of_part_states": 91420,
+ "sum_of_part_states": 94660,
  "distinct_states": null,
  "parts": {
-  "add": 23220,
+  "add": 26460,
   "advanced": 4200,
   "page": 15000,
   "sections": 49000
@@ -99,6 +99,14 @@
   "server_pick": {
    "type": "bool",
    "lives_while": "open_add and discovery = ok and discovery.found and discovery.many"
+  },
+  "server_model": {
+   "type": "enum",
+   "values": [
+    "first",
+    "other"
+   ],
+   "lives_while": "open_add and discovery = ok and discovery.found and discovery.many and server_pick"
   }
  },
  "reads": {
@@ -989,6 +997,18 @@
    "present": "server_pick and servers and discovery.many",
    "tags": {
     "root": "card_llm_settings_server_picker"
+   }
+  },
+  {
+   "id": "server_model",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "server_model"
+   },
+   "per": null,
+   "present": "server_pick and servers and discovery.many",
+   "tags": {
+    "root": "opt_llm_settings_server_model.other"
    }
   },
   {

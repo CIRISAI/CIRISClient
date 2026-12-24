@@ -1,12 +1,12 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +20,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,7 +75,6 @@ fun ConfigScreen(
     onUpdateConfig: (String, String) -> Unit,
     onDeleteConfig: (String) -> Unit,
     onRefresh: () -> Unit,
-    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     /**
      * The mesh-config plane. Optional so a host that has not wired it yet still
@@ -86,43 +85,23 @@ fun ConfigScreen(
 ) {
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
     var editingConfig by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val filteredSections = configData.sections
+        .filter { section ->
+            (selectedCategory == null || section.category == selectedCategory) &&
+            (searchQuery.isEmpty() ||
+             section.name.contains(searchQuery, ignoreCase = true) ||
+             section.items.any { it.key.contains(searchQuery, ignoreCase = true) })
+        }
 
     Scaffold(
+        modifier = Modifier.testable(
+            "state_config_settings", configSettingsState(isLoading, configData.readFailure, filteredSections)
+        ),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_configuration")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — the global 3-state
-                    // overlay button in CIRISApp handles back navigation
-                    // there to avoid the prior "back arrow + signet stacked"
-                    // bug. Wider viewports (tablet/desktop) keep this arrow.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_config_back") { onNavigateBack() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back")
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_config_refresh") { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
+                    RefreshAction("btn_config_refresh", reading = isLoading, onRefresh = onRefresh)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -150,13 +129,14 @@ fun ConfigScreen(
                     .padding(paddingValues)
             ) {
                 // Search bar
+                rememberTextInputDriver("input_config_search", searchQuery, onValueChange = onSearchQueryChange)
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .testable("input_config_search"),
+                        .testable("input_config_search", searchQuery),
                     placeholder = { Text(localizedString("mobile.config_search_placeholder")) },
                     leadingIcon = {
                         Icon(
@@ -201,20 +181,13 @@ fun ConfigScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = localizedString("surfaces.mesh_config.self_plane_below"),
+                                    modifier = Modifier.testable("txt_config_self_plane_below"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                     }
-
-                    val filteredSections = configData.sections
-                        .filter { section ->
-                            (selectedCategory == null || section.category == selectedCategory) &&
-                            (searchQuery.isEmpty() ||
-                             section.name.contains(searchQuery, ignoreCase = true) ||
-                             section.items.any { it.key.contains(searchQuery, ignoreCase = true) })
-                        }
 
                     val readFailure = configData.readFailure
                     if (readFailure != null) {
@@ -225,6 +198,11 @@ fun ConfigScreen(
                             ReadFailureBlock(
                                 failure = readFailure,
                                 tagPrefix = "config",
+                                refusedTag = "state_config_settings__refused",
+                                // The device's own store could not be read, and it says so (config.store_unavailable).
+                                namedTag = "state_config_settings__unknown",
+                                // The list is this device's own, with an AI assistant or without one.
+                                notOnThisNode = localizedString("mobile.chat_moderation_not_on_this_node"),
                             )
                         }
                     } else if (filteredSections.isEmpty()) {
@@ -245,7 +223,10 @@ fun ConfigScreen(
                         }
                     } else {
                         items(filteredSections, key = { it.name }) { section ->
+                            // The answered list's own state (CSD-023 `settings`), said by its first section.
+                            val said = if (section === filteredSections.first()) Modifier.testable("state_config_settings__populated") else Modifier
                             ConfigSectionCard(
+                                modifier = said,
                                 section = section,
                                 isExpanded = expandedSections.contains(section.name),
                                 onToggle = { onToggleSection(section.name) },
@@ -357,7 +338,7 @@ private fun ConfigSectionCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("row_config_section.${section.name}", section.name),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -451,7 +432,7 @@ internal fun ConfigItemRow(
     var revealed by remember(item.key) { mutableStateOf(false) }
     val tagKey = configTagKey(item.key)
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("row_config_setting.${item.key}", item.key),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         )
@@ -481,9 +462,11 @@ internal fun ConfigItemRow(
                             color = SemanticColors.Default.warning.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(4.dp)
                         ) {
+                            val sensitive = localizedString("mobile.config_sensitive")
                             Text(
-                                text = localizedString("mobile.config_sensitive"),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                text = sensitive,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .testable("txt_config_sensitive.${item.key}", sensitive),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SemanticColors.Default.warning
                             )
@@ -528,9 +511,11 @@ internal fun ConfigItemRow(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val shown = configValueShown(item, revealed)
+                val masked = item.isSensitive && !revealed
                 Text(
                     text = shown,
-                    modifier = Modifier.padding(8.dp).testable("txt_config_value_$tagKey", text = shown),
+                    modifier = Modifier.padding(8.dp).testable("txt_config_value_$tagKey", text = shown)
+                        .then(if (masked) Modifier.testable("txt_config_value_masked.${item.key}", shown) else Modifier),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 3
@@ -538,10 +523,12 @@ internal fun ConfigItemRow(
             }
 
             // Metadata
+            val changedBy = localizedString("mobile.config_updated")
+                .replace("{date}", item.updatedAt)
+                .replace("{user}", item.updatedBy)
             Text(
-                text = localizedString("mobile.config_updated")
-                    .replace("{date}", item.updatedAt)
-                    .replace("{user}", item.updatedBy),
+                text = changedBy,
+                modifier = Modifier.testable("txt_config_changed_by.${item.key}", changedBy),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -575,6 +562,7 @@ private fun EditConfigDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
+                rememberTextInputDriver("input_config_edit_value", editedValue) { editedValue = it }
                 OutlinedTextField(
                     value = editedValue,
                     onValueChange = { editedValue = it },
@@ -606,7 +594,7 @@ private fun EditConfigDialog(
             TextButton(
                 onClick = { onConfirm(editedValue) },
                 enabled = editedValue != currentValue,
-                modifier = Modifier.testableClickable("btn_config_dialog_save") { onConfirm(editedValue) }
+                modifier = Modifier.testableClickable("btn_config_dialog_save", enabled = editedValue != currentValue) { onConfirm(editedValue) }
             ) {
                 Text(localizedString("mobile.common_save"))
             }
@@ -663,3 +651,12 @@ val CONFIG_CATEGORIES = listOf(
     ConfigCategory("workflow", "Workflow", "Task and workflow settings", SemanticColors.Default.accentTertiary),
     ConfigCategory("telemetry", "Telemetry", "Monitoring and telemetry", Color(0xFFF97316)) // Orange - no direct semantic equivalent
 )
+
+/** What the list's own tag says: how its read stands, by CSD-023's names. `isLoading` is a write's too. */
+private fun configSettingsState(isLoading: Boolean, failure: ReadFailure?, shown: List<ConfigSection>): String = when {
+    isLoading -> "loading"
+    failure is ReadFailure.Failed && failure.because != null -> "unknown"
+    failure != null -> failure.stateWord()
+    shown.isEmpty() -> "empty"
+    else -> "populated"
+}

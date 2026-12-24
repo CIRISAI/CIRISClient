@@ -110,7 +110,7 @@ class ChatComposerOnPhoneTest {
         val vm = androidx.compose.runtime.remember {
             UserChatViewModel(CIRISApiClient(baseUrl = "http://agent.invalid:8080"), { "http://node.invalid:4243" }, OneRoom).also { made += it }
         }
-        ChatScreen(viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", onBack = {}, memberCount = 3)
+        ChatScreen(viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", memberCount = 3)
     }
 
     /** The shell as CIRISApp hosts it on a phone, around [screen]'s content. */

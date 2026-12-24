@@ -67,10 +67,19 @@ fun NetworkInterfacesScreen(
     onIssueClick: (String) -> Unit = {},
 ) {
     val vm = remember { NetworkInterfacesViewModel(apiClient) }
+    val metrics by vm.metrics.collectAsState()
     val rows by vm.transportRows.collectAsState()
     val loading by vm.loading.collectAsState()
     val error by vm.error.collectAsState()
     val readFailure by vm.readFailure.collectAsState()
+    // The read's state, whatever is still drawn; the 10 s read is one too (CSD-048 `list`).
+    val listState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        metrics == null -> "idle"
+        rows.isEmpty() -> "empty"
+        else -> "populated"
+    }
 
     // 10s polling — disposed when the screen leaves composition.
     DisposableEffect(vm) {
@@ -103,40 +112,43 @@ fun NetworkInterfacesScreen(
                 .padding(padding)
                 .testable("screen_federation_interfaces"),
         ) {
-            when {
-                rows.isEmpty() && loading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-                // No snapshot was read: which failure, not "no transports"
-                // with a red line beneath it (CSD-048).
-                rows.isEmpty() && readFailure != null -> {
-                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                        failure = readFailure!!,
-                        tagPrefix = "federation_interfaces",
-                        modifier = Modifier.padding(32.dp),
-                    )
-                }
-                rows.isEmpty() -> {
-                    EmptyTransports(error = null)
-                }
-                else -> {
-                    LazyColumn(
-                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                        state = rememberTestableLazyListState(name = "network_interfaces_list"),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        error?.let { msg ->
-                            item { TransientError(msg) }
+            Box(modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list", listState)) {
+                when {
+                    rows.isEmpty() && loading -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list__loading"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
                         }
-                        items(rows, key = { it.id }) { row ->
-                            TransportCard(row = row, status = vm.statusOf(row))
+                    }
+                    // No snapshot was read: which failure, not "no transports"
+                    // with a red line beneath it (CSD-048).
+                    rows.isEmpty() && readFailure != null -> {
+                        ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                            failure = readFailure!!,
+                            tagPrefix = "federation_interfaces",
+                            refusedTag = "state_federation_interfaces_list__refused",
+                            modifier = Modifier.padding(32.dp),
+                        )
+                    }
+                    rows.isEmpty() -> {
+                        EmptyTransports(error = null)
+                    }
+                    else -> {
+                        LazyColumn(
+                            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                            state = rememberTestableLazyListState(name = "network_interfaces_list"),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            error?.let { msg ->
+                                item { TransientError(msg) }
+                            }
+                            items(rows, key = { it.id }) { row ->
+                                TransportCard(row = row, status = vm.statusOf(row))
+                            }
                         }
                     }
                 }
@@ -231,21 +243,24 @@ private fun TransportCard(row: TransportRow, status: TransportStatus) {
             MetricRow(
                 key = localizedString("network.interfaces.row.bytes_in"),
                 value = "${formatBytes(row.bytesIn)}↑",
+                tag = "stat_federation_interfaces_bytes_in.${row.id}",
             )
             MetricRow(
                 key = localizedString("network.interfaces.row.bytes_out"),
                 value = "${formatBytes(row.bytesOut)}↓",
+                tag = "stat_federation_interfaces_bytes_out.${row.id}",
             )
             MetricRow(
                 key = localizedString("network.interfaces.row.reach"),
                 value = formatReach(row),
+                tag = "stat_federation_interfaces_reach.${row.id}",
             )
         }
     }
 }
 
 @Composable
-private fun MetricRow(key: String, value: String) {
+private fun MetricRow(key: String, value: String, tag: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -267,6 +282,7 @@ private fun MetricRow(key: String, value: String) {
             fontFamily = FontFamily.Monospace,
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = if (tag != null) Modifier.testable(tag, value) else Modifier,
         )
     }
 }

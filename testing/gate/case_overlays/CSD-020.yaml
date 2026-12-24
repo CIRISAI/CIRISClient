@@ -1,0 +1,82 @@
+# CSD-020, the adapters of the AI assistant. Lines are ciris_agent 3.1.1's (the assistant of the test home): files under
+# ciris_engine/logic/, `adapters.py` and `connectors.py` in adapters/api/routes/ (`system/` for the first).
+#
+# The three adapters a fresh assistant has were started with it, and its adapter manager does not hold them
+# (services/runtime/control_service/service.py:814-830, runtime/adapter_manager.py:335-363). So the assistant says no to both
+# presses on them: a reload is a 400 "Failed to unload adapter: Adapter with ID 'api_bootstrap' not found" (adapters.py:1046), and a
+# removal a 200 with `success: false` and the same sentence (:997-1006). `reload=done` says so (blocked) until a home holds an
+# adapter that was added; a removal is only asked of such a one, because a 200 that removed nothing would pass for a removal.
+given:
+  adapter: adapter
+  /v1/system/adapters/{adapter_id}/reload: adapter
+  /v1/system/adapters/{adapter_id}: adapter_added
+  connector: connector
+  /v1/connectors/{connector_id}: connector
+# Not given: /v1/connectors/{connector_id}/test, /v1/system/adapters/{adapter_type}/configure/start. Their `done` has several
+# kinds, the assistant gives one of them here (a test: `failing`, a wizard on home_assistant: `oauth`), and the others would be judged
+# by that one answer.
+merge:
+  inputs:
+    reads:
+      adapters:
+        only_with: agent
+        answers:
+          populated: {real: adapter, carries: {answer: listed, rows: true, reauth: none}}
+          # A list the assistant could not build is a 200 with nothing in it (adapters.py:224-227); a healthy one holds three.
+          empty: {status: 200, body: {data: {adapters: [], total_count: 0, running_count: 0}}, carries: {answer: listed, rows: false, reauth: none}}
+          # An adapter with a sign-in step in its wizard: the `oauth` step of ciris_adapters/home_assistant/manifest.json, told by
+          # runtime/adapter_manager.py:941-990 in the shape of RuntimeAdapterStatus (schemas/runtime/adapter_management.py:88-108).
+          sign_in_offered:
+            status: 200
+            body:
+              data:
+                adapters:
+                  - {adapter_id: home_assistant, adapter_type: home_assistant, is_running: true, loaded_at: "2026-12-24T07:34:41.714468Z", services_registered: [], config_params: null, metrics: null, last_activity: null, tools: [], error: null, needs_reauth: false, reauth_reason: null, has_auth_step: true, auth_step_id: oauth}
+                total_count: 1
+                running_count: 1
+            carries: {answer: listed, rows: true, reauth: offered}
+          # The same adapter without a token: its own words (ciris_adapters/home_assistant/service.py:224-262).
+          sign_in_needed:
+            status: 200
+            body:
+              data:
+                adapters:
+                  - {adapter_id: home_assistant, adapter_type: home_assistant, is_running: true, loaded_at: "2026-12-24T07:34:41.714468Z", services_registered: [], config_params: null, metrics: null, last_activity: null, tools: [], error: null, needs_reauth: true, reauth_reason: "No Home Assistant token configured. Please authenticate.", has_auth_step: true, auth_step_id: oauth}
+                total_count: 1
+                running_count: 1
+            carries: {answer: listed, rows: true, reauth: needed}
+          # The owner's stop: every route but a few answers 423 (adapters/api/middleware/held_allowlist.py:76-81, the sentence of
+          # utils/agent_conditions.py:41). Its id sits inside `detail`, where `keyed_on:` cannot reach: hence a written body.
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false, reauth: none}}
+          # A node whose assistant does not serve the route (srv078 src/proxy.rs:128, plain text).
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false, reauth: none}}
+      detail: {only_with: agent}
+      connectors:
+        only_with: agent
+        answers:
+          empty: {absent: connector, carries: {answer: listed, rows: false}}
+          populated: {real: connector, carries: {answer: listed, rows: true}}
+          # The same list as the assistant writes it (ConnectorInfo, connectors.py:113-123 and :355-377), until a home holds one.
+          populated_written:
+            status: 200
+            body:
+              success: true
+              data: {connectors: [{connector_id: sql_sqlite_1a2b3c4d, connector_type: sql, connector_name: "Test database", status: registered, registered_at: "2026-12-24T07:41:00.000000+00:00", last_tested: null, last_test_result: null, total_requests: 0}], total: 1}
+              message: "Found 1 connector(s)"
+            carries: {answer: listed, rows: true}
+          empty_written: {status: 200, body: {success: true, data: {connectors: [], total: 0}, message: "Found 0 connector(s)"}, carries: {answer: listed, rows: false}}   # for a home that holds one
+          admin_only: {status: 403, body: {detail: "Only administrators can list connectors"}, carries: {answer: admin_only, rows: false}}   # connectors.py:341-345
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false}}
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false}}
+      types: {only_with: agent}
+    writes:
+      reload: {only_with: agent}
+      remove: {only_with: agent}
+      connector_test: {only_with: agent}
+      connector_remove: {only_with: agent}
+      load: {only_with: agent}
+      start: {only_with: agent}
+      restart: {only_with: agent}
+      step: {only_with: agent}
+      authorize: {only_with: agent}
+      complete: {only_with: agent}

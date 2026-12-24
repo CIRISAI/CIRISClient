@@ -2,7 +2,7 @@
 
 **CSD**: CSD-135 · **Standard**: CSD/3 (`CSD.md`); a CSD5 draft in §2.1, walked by `check_csd5_drafts.py` · **Origin**: the owner's request (2026-11-10) to fill the card set with the NodeCore and Registry screens
 **Reads with**: CSD-136 (Library), CSD-137 (News), CSD-139 (Posts), CSD-140 (Media gallery), CSD-141 (Events), CSD-143 (Drafts and sharing wider), CSD-134 (Calls: a `live_stream` is a call, drawn inside its room), CSD-007 (Files, the drive plane), CSD-065 (Moderation, where a report goes), CSD-122 (the reader's acceptance edges, where CC puts a `trust_depth`), CSD-149 (the shell, which places this page)
-**Sources read**: first written against CIRISNodeCore `feat-scale-model-v0.7-fountain` @ `93b94e0` and CIRISServer `origin/main` @ `7af5d4eb` (2026-11-09). Re-read on 2026-12-21 against CIRISServer v0.7.5 (`d8beb4f`), CIRISAgent 3.0.13 (`bd6021b`), CIRISConstitution at this repo's pin (`6fb9daef`; the vendored registry says `1.0-rc24`) and this repo's `client/`. CIRISNodeCore was not re-read: no checkout of it was at hand, so every NodeCore line cited below (`src/compose.rs`, `src/trust_depth.rs`, `src/ingest.rs`, `src/python.rs`) is the first author's reading at `93b94e0`.
+**Sources read**: first written against CIRISNodeCore `feat-scale-model-v0.7-fountain` @ `93b94e0` and CIRISServer `origin/main` @ `7af5d4eb` (2026-11-09). Re-read on 2026-12-21 against CIRISServer v0.7.5 (`d8beb4f`), CIRISAgent 3.0.13 (`bd6021b`), CIRISConstitution at this repo's pin (`6fb9daef`; the vendored registry says `1.0-rc24`) and this repo's `client/`. The CIRISNodeCore lines cited below (`src/compose.rs`, `src/trust_depth.rs`, `src/ingest.rs`, `src/python.rs`) were re-read for CIRISClient#604 at `93b94e0` and at main `6d6a4ac`, which are identical.
 **Flow**: unwritten. No route serves a feed and no screen exists, so every tag is `proposed:`
 
 ```yaml csd:stage
@@ -39,23 +39,24 @@ Falsifiable:
   that node's own consumer policy, and no rule of this document fixes it", and a
   feed is weighted by the reader's own `regard` rows. NodeCore at `93b94e0`
   composes in the order the rows arrive and scores nothing
-  (`compose.rs:1206-1250`). The card draws the rows in the order the node sent
+  (`compose.rs:1207-1253`). The card draws the rows in the order the node sent
   them and says so.
 
 **What this card does not do: set a trust depth.** The brief asked for a
 reader-set depth of 0 to 3. NodeCore's depth is an **admission** setting, not a
 feed filter: `src/trust_depth.rs:8-14` calls it "operator-side local config",
 applied "when admitting inbound content", with defaults client 0, proxy 0,
-server 1. The feed functions take no depth argument. CC puts depth elsewhere: on
-each of the reader's acceptance edges (`trust_depth`, `0..5`, absent read as
-`0`; CC 4.4.3.34, "On the wire"). An admission at a host stands by edges of the
-class `admission`, and a reader's filter is the reader's own `curation` edges
-(CC 4.4.3.34, "A filter is the reader's own edges"). The two do not say the same
-thing, and which one a node reports is open (§6, question 3). On a node a
-person owns, the operator and the reader are the same person, so the depth can
-be shown, but it changes what the node takes in, not what this card hides. This
-card shows the depth the node sends, read-only, and states no number of its
-own. Nothing serves it today.
+server 1. The feed functions take no depth argument. CC's depths are other
+things. The depth a reader sets for a feed rides the reader's own `curation`
+edges (`trust_depth`, `0..5`, absent read as `0`; CC 4.4.3.34, "A filter is the
+reader's own edges"). `admission` edges decide whose profile, code or action
+admissions stand at a host (CC 2.7.11), not what content a node takes in. CC's
+one number per node is the cap on a trust walk, 5 hops by default (CC 4.1.1).
+Whether NodeCore's number is that cap or an intake policy of its own is
+CIRISNodeCore's to say (§6, question 3). On a node a person owns, the operator
+and the reader are the same person, so the depth can be shown, but it changes
+what the node takes in, not what this card hides. This card shows the depth the
+node sends, read-only, and states no number of its own. Nothing serves it today.
 
 ## 2. Surface (what)
 
@@ -125,7 +126,7 @@ fields:
     use: display-only
     type: unconfirmed
     example: 1
-    renders: "'This device takes in content from the people you trust, and from people up to {depth} steps beyond them.', and at 0 'This device takes in content only from the people you trust.' The depth is the one the node sent, read-only. No card sets it yet, so the page draws no way to where it is set. NodeCore calls it the node's admission setting (trust_depth.rs:8-14); CC puts a depth on each acceptance edge (CC 4.4.3.34); which one a node reports is open (section 6, question 3)"
+    renders: "'This device takes in content from the people you trust, and from people up to {depth} steps beyond them.', and at 0 'This device takes in content only from the people you trust.' The depth is the one the node sent, read-only. No card sets it yet, so the page draws no way to where it is set. NodeCore calls it operator config at the intake (trust_depth.rs:8-14); what that number is in CC's terms is open (section 6, question 3)"
     tag: "proposed:lens_feed_trust__depth"
   - ceg: x_private:feed_computed_at
     use: display-only
@@ -152,7 +153,7 @@ loading:   {tag: "proposed:state_feed_entries__loading", renders: "the StateBloc
 error:     {tag: "proposed:state_feed_entries__error", renders: "'Couldn't read this feed.' Drawn only when no answer arrived or it could not be read, never as the empty sentence. Refresh asks again"}
 refused:   {tag: "proposed:state_feed_entries__refused", renders: "the node's sentence for its reason id, never the empty sentence"}
 unknown:   {tag: "proposed:state_feed_entries__unknown", renders: "the node answered that it could not compose this feed: its sentence for the reason id, never the empty sentence and never 'Couldn't read this feed'"}
-not_on_this_node: {tag: "proposed:state_feed_entries__not_on_this_node", renders: "'This device doesn't offer feeds yet.' A 404 with no reason id, which is every node today (section 3); never the empty sentence"}
+not_on_this_node: {tag: "proposed:state_feed_entries__not_on_this_node", renders: "'This device doesn't offer feeds yet.' Any 404 on a feed path, whatever its body, which is every node today (sections 2.1 and 3); never the empty sentence"}
 ```
 
 ### 2.1 The page as a function of its inputs (a CSD5 draft)
@@ -168,8 +169,8 @@ blocks move into gated fences when a screen is built and its Kotlin file is
 named in the view.
 
 **What was read, and what was not.** Everything here was read from source, at
-the versions in the header; NodeCore's lines are the first author's. Nothing was
-observed on a running node, and no node of any version serves a feed to observe.
+the versions in the header. Nothing was observed on a running node, and no node
+of any version serves a feed to observe.
 
 * **One feed at a time.** The page draws the feed picked in `tier`, one of CC
   4.4.3.13's three. The read `entries` is taken over `tier`: picking another
@@ -185,7 +186,9 @@ observed on a running node, and no node of any version serves a feed to observe.
   the feed's `items`, maybe none. `refused`: it declined, by its reason id.
   `unreadable`: it answered that it could not compose the feed, by its reason
   id, and the block draws `unknown` ("the node answered that it could not read
-  its own state"). `not_served`: a 404 with no reason id. `empty` holds only
+  its own state"). `not_served`: the node names no feed word in `features` of
+  GET /v1/federation/conformance (CIRISServer#1067). Until a release names
+  one, it is any 404 on a feed path, whatever its body. `empty` holds only
   under `listed`, which is section 1's second claim in the model. Which reason
   ids mean "could not compose" is the server's to say when it serves the route
   (§6, asks); until then `unreadable` is this draft's name for that answer.
@@ -203,7 +206,7 @@ observed on a running node, and no node of any version serves a feed to observe.
   names, `species` and `biosphere`. An item at one of those, or at NodeCore's
   `planet`, draws its scope in words (`entry_reach`), not as a pill. Folding
   them into `federation`, as the client's `cohortScopeOf` folds them into one
-  circle of its own (`client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt:199-205`),
+  circle of its own (`client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt:209-215`),
   would be the grouping the registry forbids. CIRISConstitution decides (§6, question 5).
 * **`entries.opens`.** A row opens the card written for its kind:
   `encyclopedia_article` CSD-136, `news_article` CSD-137, `blog_post` CSD-139,
@@ -236,8 +239,8 @@ observed on a running node, and no node of any version serves a feed to observe.
   from the signed envelope. A row's label is the item's own words, so the row
   draws the marking where the item carries one (`entry_origin`, a Chip of the
   token the node sent), and draws nothing, never "Not AI", where it carries
-  none. Which member of a feed's answer will carry it is not known: no route
-  serves a feed, and NodeCore was not re-read (§6, asks).
+  none. No member of a composed entry carries it today (`93b94e0` and main
+  `6d6a4ac`, CIRISNodeCore#47), and no route serves a feed.
 * **The order.** The rows are drawn in the order the node sent them, and
   `order` says so above them (section 1). The client re-ranks nothing.
 * **"As of" is a FieldRow.** The registry gives a StateBlock a `freshness`
@@ -260,15 +263,17 @@ observed on a running node, and no node of any version serves a feed to observe.
 - id: feed-screen-not-built
   card: 'a page of the three feeds this node holds (Mine, My communities, Everyone): it reads the picked feed, the draft''s read `entries`, and draws each item with its label, its kind, its scope, its author and its AI marking'
   code: 'no screen draws this card and no client call reads a feed: CIRISApp.kt declares no screen for it, the route map has no feed route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore). So the draft''s read `entries` is `via: none` and carries `kind = not_served`, which is what every node answers today'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_feed_entries'
   blocked_on: 'CIRISServer: NodeCore folds in at Server 1.0 (Cargo.toml, the ciris-node-core line); then a screen here'
 - id: admission-depth-not-read
   card: 'the depth at which this node takes in content, drawn read-only: the draft''s read `depth`, its block and the lens `trust`'
   code: 'no client call reads it and no route serves it: CIRISServer v0.7.5 names no trust depth in src/, and NodeCore at 93b94e0 answers only whether a source would be admitted at a depth (trust_depth.rs). So the draft''s read `depth` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_feed_depth'
-  blocked_on: 'CIRISNodeCore (a read of the depth a node holds) and CIRISConstitution (whether that depth is the node''s or each edge''s, CC 4.4.3.34); section 6, question 3'
+  blocked_on: 'CIRISNodeCore (what the number in trust_depth.rs is), then CIRISServer (a read of it; NodeCore holds no node config); section 6, question 3'
 ```
 
 ```yaml csd5-draft:inputs
@@ -281,7 +286,8 @@ reads:
   # `compose_global_feed`; src/compose.rs at 93b94e0). No server serves it and no client call makes it (section 3).
   # Its answers: `listed`, the feed (an `items` list, maybe empty); `refused`, a refusal by its reason id;
   # `unreadable`, the node's answer that it could not compose the feed, by its reason id (section 1);
-  # `not_served`, a 404 with no reason id, a node without the route, which is every node today.
+  # `not_served`, a node without the route, which is every node today: any 404, whatever its body, until a node
+  # names a feed word in `features` (CIRISServer#1067).
   entries:
     via: none
     gap: feed-screen-not-built
@@ -295,8 +301,8 @@ reads:
       # This item's kind has a card this app opens it with (section 2.1).
       opens: {type: bool, facet: data}
       # This item is marked as made or changed by AI (CC 3.4.14 R1, R2): `content_class:generated` or
-      # `generated_modified`, or an attester whose `identity_type` contains `agent`. Which answer member carries it
-      # is not known yet (section 2.1).
+      # `generated_modified`, or an attester whose `identity_type` contains `agent`. No answer member carries it
+      # yet (section 2.1; CIRISNodeCore#47).
       generated: {type: bool, facet: data}
     where:
       # Only a feed holds items.
@@ -422,11 +428,11 @@ to the node (CIRISAgent `ciris_engine/logic/adapters/api/routes/node_proxy.py`,
 `forward_to_node`, mounted last), and the node, finding its own forwarding
 header on it, answers 404 with the text "no such route on this node or its
 brain" (`src/proxy.rs:127-128`). A node with no AI assistant mounts no fallback
-(`src/compose.rs:1626`) and answers a 404 with no body. Neither carries a
-reason id, so the draft reads either as `not_served`. A route the server serves
-answers a refusal as `{error, reason_id, detail}` (for example
-`src/accord_invoke.rs:91-95`); that envelope is what the draft's
-`keyed_on: reason_id` reads. CIRISAgent 3.0.13 has a transparency feed
+(`src/compose.rs:1626`) and answers a 404 with no body. Neither carries a reason
+id, and the draft reads any 404 on a feed path as `not_served`, whatever its body.
+A route the server serves answers a refusal as `{error, reason_id, detail}` (for
+example `src/accord_invoke.rs:91-95`); that envelope is what the draft's `keyed_on:
+reason_id` reads. CIRISAgent 3.0.13 has a transparency feed
 (`ciris_engine/logic/adapters/api/routes/transparency.py:153`), which is public,
 anonymised statistics of the agent's actions, not content items, and is not this
 card's feed.
@@ -434,9 +440,9 @@ card's feed.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | Local feed | no route; NodeCore library function `compose_local_feed` (`src/compose.rs:1144`), also exported to Python as `local_feed` (`src/python.rs:340`) | CIRISNodeCore; CIRISServer folds NodeCore at Server 1.0 | **missing** |
-| Community feed | no route; `compose_community_feed` (`compose.rs:1181`), Python `community_feed` (`python.rs:359`) | same | **missing.** Its doc names a `cohort` filter (`compose.rs:1176-1178`), but `compose_feed_for_tier` reads only `sub_kind` (`compose.rs:1206-1250`), so the feed mixes every family, community and affiliation the node holds |
+| Community feed | no route; `compose_community_feed` (`compose.rs:1181`), Python `community_feed` (`python.rs:359`) | same | **missing.** Its doc names a `cohort` filter (`compose.rs:1176-1178`), but `compose_feed_for_tier` reads only `sub_kind` (`compose.rs:1207-1253`), so the feed mixes every family, community and affiliation the node holds |
 | Global feed | no route; `compose_global_feed` (`compose.rs:1195`), Python `global_feed` (`python.rs:370`) | same | **missing.** Its scope set is (`species`, `planet`, `federation`); CC 4.4.3.13's is (`species`, `biosphere`, `federation`) |
-| admission depth | no route; `effective_trust_set` / `admits_at_depth` (`src/trust_depth.rs`), Python `python.rs:558`, `:611`. These answer "would this source be admitted at depth N", not "what is this node's depth" | CIRISNodeCore (oracle); the setting itself is node config in NodeCore, and a member of each acceptance edge in CC 4.4.3.34 | **missing**: nothing reads the depth back |
+| admission depth | no route; `effective_trust_set` / `admits_at_depth` (`src/trust_depth.rs`), Python `python.rs:558`, `:611`. These answer "would this source be admitted at depth N", not "what is this node's depth" | CIRISNodeCore (oracle); the setting itself is node config, which NodeCore does not hold (question 3) | **missing**: nothing reads the depth back |
 | report, block, mute from a row | spec only: CIRISNodeCore's `FSD/MEDIA_SHARING.md` §11.3 (`:1265-1280`) lists `report`, `block_actor`, `mute_actor` per feed, `report_to_cohort_moderators` on Community, `submit_for_wa_review` on Global. No such function exists in `src/` | CIRISNodeCore spec; CSD-065 holds the report flow that exists | **missing** |
 
 ## 4. Flow (how)
@@ -491,13 +497,12 @@ Open questions, each with who decides:
    filter would be rows the reader signs, not a view setting. Decides:
    CIRISConstitution for the rows, CIRISNodeCore for the compose that reads
    them, CIRISClient for whether this page draws them.
-3. **Which depth a node reports**, NodeCore's one number per node
-   ("operator-side local config", `trust_depth.rs:8-14`) or the `trust_depth`
-   of each of the reader's `admission` edges (CC 4.4.3.34), and which card sets
-   it. Under CC's reading the depth rides each acceptance edge the reader signs,
-   and CSD-122 already draws `trust_depth` on a licensor edge of that kind; no
-   card draws an `admission` edge. Under NodeCore's it is node config, which no
-   card sets. Decides: CIRISConstitution and CIRISNodeCore.
+3. **What NodeCore's one number per node is** ("operator-side local config",
+   `trust_depth.rs:8-14`): the cap on a trust walk of CC 4.1.1, or an intake
+   policy of its own. CC's `admission` edges are not a second reading of it:
+   they decide whose profile, code or action admissions stand at a host (CC
+   2.7.11). No card sets the number. Decides: CIRISNodeCore; then CIRISServer,
+   at whose intake it is set, serves a read of it (0.7.8 has no such setting).
 4. **Report, block and mute on a row**: what each one writes (CC 4.5.5 says a
    mute changes no row), and whether this page draws them or opens CSD-065.
    Decides: CIRISConstitution for what a mute is, CIRISNodeCore for the
@@ -506,20 +511,21 @@ Open questions, each with who decides:
    ScopePill names a scope by one of the five circles of `context.circle`, and
    CC 2.1's `cohort_scope` has seven values, so two of the Global feed's three
    scopes have no circle to be named by. The draft draws them in words.
-   Decides: CIRISConstitution (the registry).
-6. **`planet` and `biosphere`.** NodeCore's Global feed and
-   `is_promotable_scope` say `planet` (the first author's reading); CC 2.1 closes
+   Decides: CIRISConstitution (the registry; CIRISConstitution#292).
+6. **`planet` and `biosphere`.** NodeCore's Global feed (`compose.rs:1202`) and
+   `is_promotable_scope` (`ingest.rs:2843-2848`) say `planet`; CC 2.1 closes
    `cohort_scope` at seven values with `biosphere`, and CC 3.1.9.7 says `planet`
    is not `biosphere` (on the `goal:{scale}` axis). CC is not of one mind about
    an alias: CC 2.5 says "See CC 4.1 for the `planet` colloquial alias note"
    (`part_2_the_grammar.md:532`), and CC 4.1 has no such note at the pin. The
    client accepts `planet` beside `biosphere`, citing that alias, and folds both
-   into one circle (`ceg/Formatters.kt:194-195`, `:199-205`). Decides:
-   CIRISConstitution, whether `planet` is an alias at all; then CIRISNodeCore,
-   for its feed and its scope check.
+   into one circle (`ceg/Formatters.kt:204-205`, `:209-215`). Decides:
+   CIRISConstitution, whether `planet` is an alias at all
+   (CIRISConstitution#294); then CIRISNodeCore, for its feed and its scope check
+   (CIRISNodeCore#45).
 7. **How a card binds a Contribution payload field** (every field on this card
    but the AI marking is `x_private:` for that reason). Decides:
-   CIRISConstitution.
+   CIRISConstitution (CIRISConstitution#293).
 8. **Which reason ids say the node could not compose a feed**, as against a
    refusal. The draft calls that answer `unreadable`. Decides: CIRISServer,
    when it serves the feeds.
@@ -535,13 +541,13 @@ Open questions, each with who decides:
 Asks, one repo each:
 
 * **CIRISServer**: serve the three feeds once NodeCore folds in (Server 1.0),
-  with a typed answer for "this node does not serve feeds" distinct from a
-  failed read (today a node answers a 404 with no reason id, which the draft
-  reads as `not_served`). The server already has that answer's shape: the
-  routes 0.6 does not carry are mounted on `src/not_in_0_6.rs`, which answers a
-  named 501 with a `reason_id` and a sentence (Households' routes are one such
-  set, `src/compose.rs:1368-1378`), and this card would draw such an answer as
-  `not_on_this_node` by its reason id. Also: refusals in the `{error,
+  and name them by a word in `features` (CIRISServer#1067), so "this node does
+  not serve feeds" is told apart from a failed read (today it is a 404, which
+  the draft reads as `not_served`). The server already has that answer's shape:
+  the routes 0.6 does not carry are mounted on `src/not_in_0_6.rs`, which
+  answers a named 501 with a `reason_id` and a sentence (Households' routes are
+  one such set, `src/compose.rs:1368-1378`), and this card would draw such an
+  answer as `not_on_this_node` by its reason id. Also: refusals in the `{error,
   reason_id, detail}` envelope its other routes use, and a reason id that says
   the node could not compose the feed, distinct from an empty `items` list.
 * **CIRISNodeCore**: implement the `cohort` filter `compose_community_feed`
@@ -549,21 +555,20 @@ Asks, one repo each:
   posts (`post_title`), encyclopedia articles and media, or return the
   `entity_key_id` as the documented fallback the comment at `compose.rs:1273-1274`
   promises (this card draws the not-sent line for a missing label and keeps the id
-  off the row either way); accept `biosphere`, the CC 2.1 and CC 2.5
-  spelling, in `is_promotable_scope` (`src/ingest.rs:2843`) and the Global
-  feed's scope set, since an item at `biosphere` is refused today and would fall
-  out of every feed; and give each item of a composed feed its CC 3.4.14
-  marking (its `content_class:generated` or `generated_modified`, and whether
-  its attester's `identity_type` contains `agent`), so a row can draw it
-  without a second read. The NodeCore lines in this ask are the first author's
-  reading of `93b94e0`, not re-read here; whether a composed item carries its
-  marking today was not read at all.
-* **CIRISNodeCore**: a read of the depth the node holds, so a card can show it,
-  in the shape CIRISConstitution settles (question 3).
+  off the row either way; both CIRISNodeCore#46); accept `biosphere`, the CC 2.1
+  and CC 2.5 spelling, in `is_promotable_scope` (`src/ingest.rs:2843`) and the
+  Global feed's scope set, since an item at `biosphere` is refused today and would
+  fall out of every feed (CIRISNodeCore#45); and give each item of a composed feed
+  its CC 3.4.14 marking (its `content_class:generated` or `generated_modified`,
+  and whether its attester's `identity_type` contains `agent`), so a row can draw
+  it without a second read (CIRISNodeCore#47): no composed item carries its
+  marking today.
+* **CIRISNodeCore**: say what the number in `trust_depth.rs` is, the cap on a
+  trust walk of CC 4.1.1 or an intake policy of its own (question 3).
+  **CIRISServer**: then a read of it, so a card can show it; NodeCore holds no
+  node config.
 * **CIRISConstitution**: say how a card binds a Contribution payload field (every
   field on this card but the AI marking is `x_private:` for that reason); say
   how a ScopePill names a scope at `species` or `biosphere`, which no circle of
-  the registry's `context.circle` names (question 5); say whether a node's
-  admission depth is a setting of the node or the depth of each `admission`
-  edge (question 3); and write the `planet` note CC 2.5 points to in CC 4.1, or
-  take the pointer out (question 6).
+  the registry's `context.circle` names (question 5); and write the `planet`
+  note CC 2.5 points to in CC 4.1, or take the pointer out (question 6).

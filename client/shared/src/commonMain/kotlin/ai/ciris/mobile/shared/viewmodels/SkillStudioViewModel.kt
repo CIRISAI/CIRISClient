@@ -143,7 +143,7 @@ class SkillStudioViewModel(
      * Load a draft from a source URL (ClawHub, GitHub, etc).
      */
     fun loadFromUrl(url: String) {
-        log("INFO", "loadFromUrl", "Loading skill from: $url")
+        log("INFO", "loadFromUrl", "Loading a skill from an address")
         viewModelScope.launch {
             _state.value = SkillStudioScreenState.Loading
             try {

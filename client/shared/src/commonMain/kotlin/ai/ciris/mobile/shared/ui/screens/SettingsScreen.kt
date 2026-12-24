@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Info
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -170,6 +171,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
+        modifier = if (hasAgent) Modifier.testable("state_agent_settings_ai_config", aiConfigState(isLoading, llmConfig)) else Modifier,
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.settings_title")) },
@@ -339,11 +341,10 @@ fun SettingsScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
+                            val aiRoute = aiRouteLine(isCirisProxy, llmConfig)
                             Text(
-                                text = if (isCirisProxy)
-                                    localizedString("mobile.settings_using_proxy")
-                                else
-                                    "${llmConfig?.provider?.replaceFirstChar { it.uppercase() } ?: "-"} / ${llmConfig?.model?.take(20) ?: "-"}",
+                                text = aiRoute,
+                                modifier = Modifier.testable("txt_agent_settings_ai_route", aiRoute),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -529,7 +530,7 @@ fun SettingsScreen(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.fillMaxWidth().testableClickable("btn_rerun_setup") {
+                            modifier = Modifier.fillMaxWidth().testableClickable("btn_rerun_setup", enabled = !isResetting) {
                                 showResetConfirmDialog = true
                             }
                         ) {
@@ -636,16 +637,16 @@ fun SettingsScreen(
                 )
 
                 Card(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testable("card_agent_settings_app_info")
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        InfoRow(localizedString("mobile.settings_version"), "2.1.0 (KMP)")
+                        InfoRow(localizedString("mobile.settings_version"), "2.1.0 (KMP)", tag = "txt_agent_settings_app_version")
                         InfoRow(localizedString("mobile.settings_platform"), "Kotlin Multiplatform")
                         InfoRow(localizedString("mobile.settings_ui"), "Compose Multiplatform")
-                        InfoRow(localizedString("mobile.settings_mode"), if (isCirisProxy) localizedString("mobile.settings_mode_proxy") else localizedString("mobile.settings_mode_byok"))
+                        InfoRow(localizedString("mobile.settings_mode"), if (isCirisProxy) localizedString("mobile.settings_mode_proxy") else localizedString("mobile.settings_mode_byok"), tag = "txt_agent_settings_app_mode")
                     }
                 }
             }
@@ -653,10 +654,25 @@ fun SettingsScreen(
     }
 }
 
+/** What the AI configuration's own tag says: how its read stands, by CSD-022's names. */
+private fun aiConfigState(isLoading: Boolean, config: ai.ciris.mobile.shared.api.LlmConfigData?): String = when {
+    isLoading -> "loading"
+    config == null -> "error"
+    else -> "populated"
+}
+
+/** The line under LLM settings: CIRIS's proxy, or the provider and the model. */
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun aiRouteLine(isCirisProxy: Boolean, config: ai.ciris.mobile.shared.api.LlmConfigData?): String =
+    if (isCirisProxy)
+        localizedString("mobile.settings_using_proxy")
+    else
+        "${config?.provider?.replaceFirstChar { it.uppercase() } ?: "-"} / ${config?.model?.take(20) ?: "-"}"
+
+@Composable
+private fun InfoRow(label: String, value: String, tag: String? = null) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(if (tag != null) Modifier.testable(tag, value) else Modifier),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
@@ -717,7 +733,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                 Switch(
                     checked = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleLiveBackground(it) },
-                    modifier = Modifier.testable("switch_live_background")
+                    modifier = Modifier.testableWithHandler("switch_live_background") { viewModel.toggleLiveBackground(!liveBackgroundEnabled) }
                 )
             }
 
@@ -746,7 +762,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     checked = forceClassicViz,
                     enabled = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleForceClassicViz(it) },
-                    modifier = Modifier.testable("switch_force_classic_viz")
+                    modifier = Modifier.testableWithHandler("switch_force_classic_viz", enabled = liveBackgroundEnabled) { viewModel.toggleForceClassicViz(!forceClassicViz) }
                 )
             }
 
@@ -938,8 +954,11 @@ private fun LocationSection(viewModel: SettingsViewModel) {
         color = MaterialTheme.colorScheme.primary
     )
 
+    // The view model holds a place or none, so a read that is out or failed says `empty` too, as the section draws it;
+    // a failed search, likewise (CSD-022's gap `ground-has-no-states`).
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
+            .testable("state_agent_settings_place_state", if (currentLocationDisplay != null) "populated" else "empty"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
@@ -981,9 +1000,16 @@ private fun LocationSection(viewModel: SettingsViewModel) {
             }
 
             // Typeahead search field
+            rememberTextInputDriver("input_agent_settings_search", locationSearchQuery) { viewModel.searchLocations(it) }
+            // Two letters start a search; the text a pick leaves in the field is not one.
+            val searching = locationSearchLoading || locationSearchResults.isNotEmpty() ||
+                (locationSearchQuery.length >= 2 && locationSearchQuery != selectedLocation?.displayName)
             ExposedDropdownMenuBox(
                 expanded = locationSearchResults.isNotEmpty(),
-                onExpandedChange = { /* Controlled by search results */ }
+                onExpandedChange = { /* Controlled by search results */ },
+                modifier = if (searching) Modifier.testable(
+                    "state_agent_settings_places_state", placesState(locationSearchLoading, locationSearchResults)
+                ) else Modifier
             ) {
                 OutlinedTextField(
                     value = locationSearchQuery,
@@ -992,7 +1018,8 @@ private fun LocationSection(viewModel: SettingsViewModel) {
                     placeholder = { Text(localizedString("mobile.settings_search_city_hint")) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor()
+                        .testable("input_agent_settings_search", locationSearchQuery),
                     singleLine = true,
                     trailingIcon = {
                         if (locationSearchLoading) {
@@ -1001,7 +1028,10 @@ private fun LocationSection(viewModel: SettingsViewModel) {
                                 strokeWidth = 2.dp
                             )
                         } else if (locationSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.clearLocationSearch() }) {
+                            IconButton(
+                                onClick = { viewModel.clearLocationSearch() },
+                                modifier = Modifier.testableWithHandler("btn_agent_settings_clear_search") { viewModel.clearLocationSearch() }
+                            ) {
                                 Icon(
                                     imageVector = CIRISIcons.arrowBack,
                                     contentDescription = "Clear"
@@ -1032,13 +1062,24 @@ private fun LocationSection(viewModel: SettingsViewModel) {
                                     }
                                 }
                             },
-                            onClick = { viewModel.selectLocation(result) }
+                            onClick = { viewModel.selectLocation(result) },
+                            // A found place has no id, and two can share a name: where it is names it.
+                            modifier = Modifier.testableWithHandler(
+                                "mi_agent_settings_pick_place.${result.latitude}_${result.longitude}"
+                            ) { viewModel.selectLocation(result) }
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** What the place search's own tag says: how it stands, by CSD-022's names. */
+private fun placesState(isLoading: Boolean, places: List<LocationResultData>): String = when {
+    isLoading -> "loading"
+    places.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 /**
@@ -1114,7 +1155,7 @@ private fun PreferencesSection() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor()
-                        .testable("dropdown_language")
+                        .testableWithHandler("dropdown_language") { languageExpanded = !languageExpanded }
                 )
                 ExposedDropdownMenu(
                     expanded = languageExpanded,
@@ -1241,7 +1282,14 @@ private fun AgentModeSection(apiClient: CIRISApiClient) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    // The mode is read once, as the section opens: with a status held nothing is out but a switch.
+    val modeState = when {
+        status != null -> "populated"
+        loading -> "loading"
+        errorMsg != null -> "error"
+        else -> "idle"
+    }
+    Column(modifier = Modifier.fillMaxWidth().testable("state_agent_settings_mode_state", modeState)) {
         Text(
             text = localizedString("settings.agent_mode_section.title"),
             style = MaterialTheme.typography.titleMedium,
@@ -1265,14 +1313,16 @@ private fun AgentModeSection(apiClient: CIRISApiClient) {
         val disk = insufficientDisk
         if (disk != null) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = localizedString(
-                    "network.mode_card.insufficient_disk_error",
-                    mapOf(
-                        "available" to settingsHumanGiB(disk.availableBytes),
-                        "required" to settingsHumanGiB(disk.requiredBytes),
-                    ),
+            val declined = localizedString(
+                "network.mode_card.insufficient_disk_error",
+                mapOf(
+                    "available" to settingsHumanGiB(disk.availableBytes),
+                    "required" to settingsHumanGiB(disk.requiredBytes),
                 ),
+            )
+            Text(
+                text = declined,
+                modifier = Modifier.testable("txt_agent_settings_mode_declined", declined),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -1311,7 +1361,7 @@ private fun LocalCommunitiesSection(secureStorage: ai.ciris.mobile.shared.platfo
     LaunchedEffect(store) { store.load() }
     val answer by store.intent.collectAsState()
     val scope = rememberCoroutineScope()
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().testable("card_agent_settings_communities_card")) {
         Text(
             text = localizedString("mobile.settings_local_communities_title"),
             style = MaterialTheme.typography.titleMedium,

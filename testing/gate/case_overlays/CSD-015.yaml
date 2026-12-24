@@ -1,0 +1,35 @@
+# CSD-015, the skills of the AI assistant. Lines are ciris_agent 3.1.1's (the assistant of the test home), in
+# ciris_engine/logic/adapters/api/routes/system/skill_import.py. The node serves none of these routes.
+#
+# Not given: a text for `skill_md` and `draft`. An import answers with one of two kinds (`auto_loaded`, :696-704), the assistant of the
+# test home gives one of them, and the other case would be judged by that one answer.
+given:
+  skill: imported_skill
+  /v1/system/adapters/imported-skills/{module_name}: imported_skill
+merge:
+  inputs:
+    reads:
+      held:
+        only_with: agent
+        answers:
+          empty: {absent: imported_skill, carries: {answer: listed, rows: false}}                 # :727-728
+          populated: {real: imported_skill, carries: {answer: listed, rows: true}}
+          # The same list as the assistant writes it (ImportedSkillInfo, :131-141 and :747-759), until a home holds one.
+          populated_written:
+            status: 200
+            body:
+              skills: [{module_name: imported_shopping_list, original_skill_name: shopping-list, version: 1.0.0, description: "Keeps a shopping list", adapter_path: /home/ada/ciris/adapters/imported_shopping_list, source_url: null}]
+              total: 1
+            carries: {answer: listed, rows: true}
+          empty_written: {status: 200, body: {skills: [], total: 0}, carries: {answer: listed, rows: false}}   # for a home that holds one
+          # The owner's stop: every route but a few answers 423 (middleware/held_allowlist.py:76-81, the sentence of
+          # logic/utils/agent_conditions.py:41). Its id sits inside `detail`, where `keyed_on:` cannot reach: hence a written body.
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false}}
+          # A node whose assistant does not serve the route (srv078 src/proxy.rs:128, plain text).
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false}}
+      scan: {only_with: agent}
+      check: {only_with: agent}
+    writes:
+      import_door: {only_with: agent}
+      import_studio: {only_with: agent}
+      remove: {only_with: agent}

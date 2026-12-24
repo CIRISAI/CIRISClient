@@ -1,0 +1,92 @@
+# CSD-041, what waits for the Wise Authority. Lines are ciris_agent 3.1.1's (the assistant of the test home), under
+# ciris_engine/logic/adapters/api/: `wa.py` and `tickets.py` in routes/. The node serves neither /v1/wa nor /v1/tickets.
+given:
+  deferral: deferral
+  /v1/wa/deferrals/{deferral_id}/resolve: deferral
+  approval: proposal
+  /v1/tickets/{ticket_id}: proposal
+merge:
+  inputs:
+    local:
+      # Any words do (ResolveDeferralRequest.guidance and UpdateTicketRequest.notes are free text: schemas/api/wa.py:194, tickets.py:99).
+      guidance: {example: "Wait until Ada has read the draft."}
+      reason: {example: "Not needed this month."}
+    reads:
+      status:
+        only_with: agent
+        answers:
+          loaded: {real: assistant, carries: {answer: loaded}}   # wa.py:781-791
+          # The owner's stop: every route but a few answers 423 (middleware/held_allowlist.py:76-81, the sentence of
+          # logic/utils/agent_conditions.py:41). Its id sits inside `detail`, where `keyed_on:` cannot reach: hence a written body.
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused}}
+          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined}}   # dependencies/auth.py:338
+          # middleware/rate_limiter.py:309-316
+          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited}}
+          # A node whose assistant does not serve the route (srv078 src/proxy.rs:128, plain text).
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here}}
+      deferrals:
+        only_with: agent
+        answers:
+          empty: {absent: deferral, carries: {answer: listed, rows: false, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}
+          populated: {real: deferral, carries: {answer: listed, rows: true, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}
+          # One plain question as the assistant lists it, until a home holds one: _create_pending_deferral and _build_ui_context
+          # (logic/services/governance/wise_authority/service.py:393-460, :350-391), the profile as a fresh assistant has it.
+          populated_written:
+            status: 200
+            body:
+              data:
+                deferrals:
+                  - deferral_id: "defer_5a1c7e90-6b1f-4c0e-9a55-0d1f0a7b2c11_1798098000.0"
+                    created_at: "2026-12-24T07:40:00+00:00"
+                    deferred_by: ciris_agent
+                    task_id: 5a1c7e90-6b1f-4c0e-9a55-0d1f0a7b2c11
+                    thought_id: th_seed_5a1c7e90
+                    reason: "Should I post the draft to the group before Ada reviews it?"
+                    channel_id: null
+                    user_id: null
+                    priority: low
+                    assigned_wa_id: null
+                    requires_role: null
+                    status: pending
+                    resolution: null
+                    resolved_at: null
+                    question: "Should I post the draft to the group before Ada reviews it?"
+                    context: {task_description: "Post the draft to the group", attempted_action: defer, max_rounds_reached: "False"}
+                    timeout_at: "2026-12-31T07:40:00+00:00"
+                    request_attestation_id: "9f2b6c1d4e8a7053b1c2d3e4f5061728394a5b6c7d8e9f00112233445566778a"
+                    request_row_status: emitted
+                total: 1
+                capabilities: {exact_amendment_text: true, exact_call_approval: true, base_link_approval: true, identity_change_review: true}
+                profile: {status: anchored, profile_digest: a5050dc8f2f25399688bcb1910534da40306a2437cd2e479c32444b9d2a6c05e, proposed_base_link: null}
+              metadata: {timestamp: "2026-12-24T07:41:00+00:00", request_id: 287e8d4d-5cca-4bf6-bf33-743003587ddc, duration_ms: 0}
+            carries: {answer: listed, rows: true, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}
+          empty_written: {status: 200, body: {data: {deferrals: [], total: 0, capabilities: {exact_amendment_text: true, exact_call_approval: true, base_link_approval: true, identity_change_review: true}, profile: {status: anchored, profile_digest: a5050dc8f2f25399688bcb1910534da40306a2437cd2e479c32444b9d2a6c05e, proposed_base_link: null}}}, carries: {answer: listed, rows: false, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}   # for a home that holds one
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}
+          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined, rows: false, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}
+          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited, rows: false, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false, unanchored: false, kind: plain, approvable: false, digest: false, objection: false, wa_edited: false, tool: false, tool_caps: false, tool_args: none}}
+      proposals:
+        only_with: agent
+        answers:
+          empty: {absent: proposal, carries: {answer: listed, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
+          populated: {real: proposal, carries: {answer: listed, rows: true, asks: false, issued: false, exceeded: false, unsigned: false}}
+          empty_written: {status: 200, body: [], carries: {answer: listed, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}   # for a home that holds one
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
+          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
+          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
+      budget: {only_with: agent}
+    writes:
+      # The node will not sign for somebody who is not the device's owner (wa.py:309-323, :373-382; srv078 src/agent_deferral.rs:86).
+      # The assistant puts the id at detail.error.details.reason_id; the app reads it there and at the top (agentRefusal).
+      approve: {only_with: agent, refused: {status: 403, keyed_on: reason_id, reasons: [deferral.resolver_has_no_key]}}
+      reject: {only_with: agent, refused: {status: 403, keyed_on: reason_id, reasons: [deferral.resolver_has_no_key]}}
+      modify: {only_with: agent, refused: {status: 403, keyed_on: reason_id, reasons: [deferral.resolver_has_no_key]}}
+      identity_approve: {only_with: agent}
+      identity_reject: {only_with: agent}
+      grant: {only_with: agent}
+      grant_start: {only_with: agent}
+      # A refusal of these is a sentence without an id (tickets.py:509-521).
+      start: {only_with: agent}
+      decline: {only_with: agent}
+      not_now: {only_with: agent}

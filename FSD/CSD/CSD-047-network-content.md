@@ -192,9 +192,9 @@ instances:
       refused:   "peers = ok and peers.answer = denied"
       empty:     "peers = ok and peers.answer = listed and not peers.rows"
       populated: has_peers
-    was: {error: [federation_content_peers_error, federation_content_peers_not_on_this_node], empty: empty_content_peers}
+    was: {error: [federation_content_peers_error, federation_content_peers_not_on_this_node], empty: empty_content_peers, populated: "peer_pick_row_${peer.keyId}"}
     was_why: "a failed read is one state; ReadFailureBlock draws a 404 in a second block, federation_content_peers_not_on_this_node, and every supported node serves this route, so a 404 here is the same failed read"
-  - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers"}
+  - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers", was: "row_federation_content_peer.${peer.keyId}"}
   # The fetch step: the picked peer, the digest, the timeout, and what the fetch answered.
   - {id: picked, primitive: FieldRow, present: "step = fetch"}
   - {id: content_id, primitive: Field, var: content_id, present: "step = fetch", on_change: [{drop: [content]}], was: input_content_id}
@@ -274,11 +274,8 @@ screen has today, so the five-platform flow keeps driving it. The flow drives
 | `text_content_fetch_error` | `state_federation_content_result__error` (and, drawn under it today, `__refused` and `__not_on_this_node`) |
 | `card_content_result` | `state_federation_content_result__populated` |
 
-Not in the Kotlin today (gap `controls-untagged`): the two blocks' roots and
-their other bodies, the row `row_federation_content_peer.<peer>`, the picked
-peer `txt_federation_content_picked`, the timeout `input_federation_content_timeout`,
-and `btn_federation_content_refresh`, `btn_federation_content_back`,
-`btn_federation_content_change`. `entry` is not a control and draws nothing. A
+Not in the Kotlin today: the two blocks' other bodies, but for
+`state_federation_content_peer_list__loading`. `entry` is not a control and draws nothing. A
 rename touches `testing/flows/csd-047-network-content.yaml`.
 
 ### 2.2 Where the code is behind the card
@@ -292,55 +289,52 @@ a gap means deleting its entry in the same commit.
 - id: content-route-not-served
   card: 'the fetch is answered by this device: a 200 with the bytes, the peer''s miss (CONTENT_MISS) or failure (FETCH_FAILED), or the owner gate''s 401 or 403 (section 2.1)'
   code: 'fetchFederationContent posts to /v1/federation/content/{content_id} on every node without asking the edition, and no node on 0.6 or later serves it: CIRISServer v0.7.5 does not mount it (routes.tsv; capabilities() drops fetch_content, src/federation_surface.rs:36-52), and a node with an AI assistant passes it there and gets it back (src/compose.rs:1612-1626, CIRISAgent v3.0.13 routes/node_proxy.py:102-103 and :218-287, src/proxy.rs:126-129). So content.answer is not_served on every current node'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.post\("\$LOCAL_NODE_URL/v1/federation/content/\$contentId"\)'
   blocked_on: 'CIRISServer: mount POST /v1/federation/content/{content_id} on edition 2, or say it will not return (FSD/SERVER_0_6_REV22_FEDERATION_SURFACE.md section 7 lists fetch_content under "Server, later"; no issue filed yet)'
 - id: absent-route-drawn-as-miss
   card: 'a bare 404 to the fetch is not_on_this_node: this device cannot fetch content by its digest (a sentence the bundle does not hold), never a miss at the peer'
   code: 'mapError draws every failure whose message contains "404" as network.content.error.not_found, "Content not found at this peer. Try a different peer.", so on every node on 0.6 or later every fetch tells the person the peer lacks the bytes and to try another'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: '"404" in raw -> localizedString\("network\.content\.error\.not_found"\)'
 - id: fetch-answers-from-exception-text
   card: 'the fetch''s answers are told apart by what the node sent: refused keyed on `error` (CONTENT_MISS: the peer does not hold these bytes; FETCH_FAILED: the peer did not answer or could not be reached), declined (the owner gate''s 401 or 403: this device''s session is not the owner''s), failed (mobile.state_read_failed)'
-  code: 'fetchFederationContent throws on every status but 2xx with the status and the digest in the message and never reads the body; mapError substring-matches "404" and "503" over that message, so a 64-hex digest that contains either draws not_found or edge_unavailable whatever the status. A 503 draws "Edge unavailable." (network.content.error.edge_unavailable, the name of an internal part), and a 401, a 403, a timeout or no answer draws the raw English exception text'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation content fetch failed: \$\{response\.status\} for \$contentId"\)'
+  code: 'the page is given only the exception''s message; mapError substring-matches "404" and "503" over it, so a 64-hex digest that contains either draws not_found or edge_unavailable whatever the status. A 503 draws "Edge unavailable." (network.content.error.edge_unavailable, the name of an internal part), and a 401, a 403, a timeout or no answer draws the raw English exception text. The client keeps status, `error` and body now (AnsweredError); the page does not read them'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
+  open_while: '"404" in raw'
 - id: content-answer-outlives-its-question
   card: 'the fetch''s answer is about the digest and the peer it was asked for: editing the digest or picking a peer lets go of the result, the error and a fetch still out, whose answer is then not drawn (CSD/5 L11)'
   code: 'setContentId keeps _result and _error; selectPeer clears _result but not _error, so the last peer''s failure is drawn under the new peer; and nothing cancels a fetch in flight, whose answer lands under the digest or peer that replaced it'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkContentViewModel.kt
   open_while: 'fun setContentId\(s: String\) \{\s*_contentIdInput\.value = s\.trim\(\)\s*_contentIdError\.value ='
 - id: fetch-keeps-old-result
   card: 'while a fetch is out the block is loading, and after a failure or a refusal only the error is drawn: nothing of an earlier answer is drawn as this one''s (CSD/5 L3)'
   code: 'fetch() does not clear _result and runApi sets only _error, so the last result card stays drawn while a new fetch is out and under that fetch''s failure (ErrorPanel, then ResultPanel)'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: 'ErrorPanel\(message = mapError\(vmError \?: ""\)\)\s*\}\s*result\?\.let \{ ResultPanel\(it\) \}'
 - id: one-error-for-two-reads
   card: 'each read draws its own failure in its own block: the peer list''s on the pick step, the fetch''s on the fetch step'
   code: 'both reads write the base view model''s one _error: a fetch''s failure is drawn on the pick step as an untagged banner above the list (error?.takeUnless { listUnread }), and a peer-list refresh that failed while peers were held is drawn on the fetch step as text_content_fetch_error before any fetch'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: 'error\?\.takeUnless \{ listUnread \}'
 - id: peer-list-state-from-list
   card: 'the peer list''s state follows its read: idle before the first ask, loading while one is out, error after a failure, empty only for a 200 that listed nobody (CSD/5 L3)'
   code: 'the block is chosen from peers.isEmpty(), loading and readFailure: with no peers held, the empty sentence is also the branch before the first read is out; with peers held, a refresh keeps the old rows drawn while it is out and after it fails, with the failure as an untagged banner above them'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: 'val listUnread = peers\.isEmpty\(\) && readFailure != null'
-- id: peers-refusal-drawn-as-failed
-  card: 'the operator gate''s 401 or 403 to the peer list is the block''s refused state, with a sentence saying this device''s session is not the owner''s'
-  code: 'listFederationPeers throws on every status but 2xx with the status alone and never reads the body, so the gate''s answer is drawn as a read that failed (federation_content_peers_error)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("Federation peer list failed: \$\{response\.status\}"\)'
-  blocked_on: 'CIRISServer#1053 (the gate refuses with no reason_id)'
 - id: fetch-reason
   card: 'Fetch, while disabled, says why: the digest line (network.content.fetch.invalid_id) while the field does not hold 64 hex characters, blank included, and a line of its own while a fetch is out (a sentence the bundle does not hold; the model carries one reason key, the digest line, which is not true of a fetch in flight)'
   code: 'the line is drawn only under a digest that is filled and malformed; with the field blank the disabled button says nothing, and while a fetch is out it shows a spinner and no words (the bundle has no sentence of this screen''s for a fetch in flight)'
+  issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: 'if \(cidError != null\) \{\s*Text\(localizedString\("network\.content\.fetch\.invalid_id"\)\)'
-- id: controls-untagged
-  card: 'every control and line is tagged (section 2.1, Tags): the refresh btn_federation_content_refresh, the back arrow btn_federation_content_back, Change peer btn_federation_content_change, the picked peer txt_federation_content_picked, the timeout input_federation_content_timeout, and the two blocks'' roots state_federation_content_peer_list and state_federation_content_result'
-  code: 'the refresh and the back arrow are bare IconButtons, Change peer a bare TextButton, the picked-peer card, the slider and the spinners register no tag, and neither block has a root tag whose value is its state, so a flow can neither refresh, go back, nor change the timeout'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
-  open_until: '(?s)\A(?=.*btn_federation_content_refresh)(?=.*btn_federation_content_back)(?=.*btn_federation_content_change)(?=.*txt_federation_content_picked)(?=.*input_federation_content_timeout)(?=.*state_federation_content_peer_list)(?=.*state_federation_content_result)'
 ```
 
 **Sentences the bundle does not hold.** The fetch's `not_on_this_node` (this

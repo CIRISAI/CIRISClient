@@ -195,6 +195,23 @@ fun VerifyAgentResult(
 }
 
 
+/** What this device declared, as `state_verify_declared` says it. That it is being asked again is the app's to know, not the screen's. */
+private fun declaredState(state: CapabilityState): String = when (state) {
+    CapabilityState.PRESENT -> "populated"
+    CapabilityState.ABSENT, CapabilityState.UNDECLARED -> "not_on_this_node"
+    CapabilityState.UNDETERMINED -> "unknown"
+    CapabilityState.UNREACHABLE -> "error"
+}
+
+/** What the check came to, as `state_verify_lookup` says it. Every answer without a record or a "no record" reaches the screen as one. */
+private fun lookupState(inFlight: Boolean, result: LookupResult?): String = when {
+    inFlight -> "loading"
+    result == null -> "idle"
+    result is LookupResult.Found -> "populated"
+    result is LookupResult.NotFound -> "empty"
+    else -> "error"
+}
+
 /**
  * The whole surface: a hash field, a check button, and whichever of the four
  * outcomes applies.
@@ -252,6 +269,7 @@ fun VerifyAgentScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .testable("state_verify_declared", declaredState(capabilities.state(Capability.REGISTRY_LOOKUP)))
             .testableVerticalScroll()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -267,7 +285,10 @@ fun VerifyAgentScreen(
         // nothing at all when the capability is PRESENT.
         VerifyAgentCapabilityNotice(capabilities, onRetry = onRetryProbe)
 
-        if (usable) {
+        if (usable) Column(
+            modifier = Modifier.fillMaxWidth().testable("state_verify_lookup", lookupState(inFlight, result)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             rememberTextInputDriver("input_verify_hash", hash) { hash = it; result = null }
             OutlinedTextField(
                 value = hash,

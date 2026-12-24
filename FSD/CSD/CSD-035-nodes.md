@@ -244,13 +244,13 @@ instances:
   # The list: one row per node, with its name, address, key, whether it is pinned and whether this device holds a
   # session on it; the active row says so.
   - {id: node, primitive: ItemRow, per: node, present: "view = list and row_drawn", was: "row_node_${profile.id}"}
-  - {id: edit_name, primitive: Field, untracked: true, per: node, present: "view = list and row_drawn and editing", was: field_edit_node_name}
+  - {id: edit_name, primitive: Field, untracked: true, per: node, present: "view = list and row_drawn and editing", was: input_edit_node_name}
   # The two lines the view model keeps: what went wrong last, and what went right.
   - {id: banner, primitive: CardShell, present: "view = list and banner"}
   - {id: notice, primitive: CardShell, present: "view = list and notice"}
   # Add by node code.
-  - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: field_add_node_code}
-  - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: field_add_node_code_url}
+  - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: input_add_node_code}
+  - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: input_add_node_code_url}
   - id: pin
     primitive: StateBlock
     of: pin
@@ -262,8 +262,8 @@ instances:
       refused:   "pin = ok and pin.answer != pinned"
       populated: "pin = ok and pin.answer = pinned"
   # Add by URL.
-  - {id: url_name, primitive: Field, untracked: true, present: "view = list and url_open", was: field_add_node_name}
-  - {id: url, primitive: Field, var: url, present: "view = list and url_open", was: field_add_node_url}
+  - {id: url_name, primitive: Field, untracked: true, present: "view = list and url_open", was: input_add_node_name}
+  - {id: url, primitive: Field, var: url, present: "view = list and url_open", was: input_add_node_url}
 ```
 
 ```yaml csd:acts
@@ -291,7 +291,7 @@ acts:
   # ── The list ──
   - {id: rename, per: node, present: "view = list and row_drawn and not editing", effect: [{set: {editing: true}}], was: "btn_node_edit_${profile.id}"}
   - {id: rename_save, per: node, present: "view = list and row_drawn and editing", effect: [{set: {editing: false}}], was: "btn_node_save_${profile.id}"}
-  - {id: rename_cancel, per: node, present: "view = list and row_drawn and editing", effect: [{set: {editing: false}}]}
+  - {id: rename_cancel, per: node, present: "view = list and row_drawn and editing", effect: [{set: {editing: false}}], was: "btn_nodes_rename_cancel.${profile.id}"}
   - id: switch
     per: node
     present: "view = list and row_drawn and not editing and not active"
@@ -417,97 +417,98 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: states-not-said
   card: 'the read''s block says its state on one root tag, state_nodes_owned, whose value is the state; the pin''s on state_nodes_pin'
-  code: 'the list draws one tag per state (nodes_loading, nodes_empty, nodes_error, nodes_not_on_this_node, and nodes_list with the value list or list_unverified); the pin''s state is drawn untagged: a spinner inside Connect & pin, and bootstrap.error and the "Identity-pinned" line as plain text'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
-  open_until: '(?s)\A(?=.*state_nodes_owned)(?=.*state_nodes_pin)'
+  code: 'state_nodes_pin says error for a node that serves another key, which is refused, as for a node that did not answer: connectByNodeCode keeps one sentence for either and nothing that tells them apart'
+  issue: 'CIRISClient#702'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
+  open_while: 'error = "Identity mismatch — the node at \$baseUrl is NOT the one this code is for'
 - id: read-state-list-view-only
   card: 'the read''s state and the unverified line are drawn whichever view is open (section 2.1)'
   code: 'both are drawn only in NodesListView; the graph, where the screen opens, draws the fallback after a failed read as the mesh with nothing to say it was not checked'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'if \(view == "graph"\) \{\s*val profiles by viewModel\.profiles\.collectAsState\(\)'
 - id: graph-loading-drawn-as-empty
   card: 'while the first read is out the screen draws loading and no empty sentence (section 2, csd:states)'
   code: 'NodeGraphView draws "No nodes yet — add one to see your mesh." (English in every language) whenever it holds no row, which is so while the first read is in flight'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/NodeGraphView.kt
   open_while: 'No nodes yet — add one to see your mesh\.'
 - id: unowned-drawn-as-list
   card: 'an answer that lists no node (owner null, or no node read) is the empty state, mobile.manage_nodes_empty, with the add panels beneath it'
   code: 'reload always puts this device''s row first, so that answer is drawn as a one-row list, nodes_list = list; nodesListBody is EMPTY only after the person removed every row'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: 'if \(fromGraph\.any \{ it\.isLocal \}\) fromGraph else listOf\(localNodeProfile\(null\)\) \+ fromGraph'
 - id: refused-drawn-as-failed
   card: 'the node''s refusal (403, reason_id auth.loopback_only) is the refused state, drawn with that sentence, and the rows are the fallback, said to be unverified'
   code: 'reload stores every thrown read as Failed (switcherReadFailed), so the refusal is drawn as "Couldn''t read this" with the node''s English message under it'
+  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: '_ownedNodesRead\.value = switcherReadFailed\(e\)'
 - id: bare-404-says-too-old
   card: 'a bare 404 is a read that failed (error): every node this client serves mounts the route'
   code: 'ReadFailure.of reads it as NotOnThisNode, drawn as nodes_not_on_this_node, "This device cannot list the devices you own. It is too old to answer that question."'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'notOnThisNode = localizedString\("mobile\.manage_nodes_owned_not_on_this_node"\)'
 - id: failure-says-refresh
   card: 'the error state draws what could not be read and the unverified line, and asks nothing the screen cannot do'
   code: 'ReadFailureBlock draws mobile.state_read_failed_body, "Nothing here is a reading until this works. Try refreshing.", and this screen has no Refresh: the read is asked again only when the app lands on its home screen'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'tagPrefix = "nodes",'
-- id: error-tag-shared
-  card: 'the error line is its own instance (card_nodes_banner); the read that failed is state_nodes_owned = error (CSD/5 L1)'
-  code: 'the error line and the read''s failure block are both tagged nodes_error, so a flow cannot tell a failed switch or USB write from a failed read'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
-  open_while: 'testable\("nodes_error", msg\)'
 - id: lines-built-in-code
   card: 'the error and notice lines are in the person''s language, from the bundle'
   code: 'switchTo, the USB pair and importNodeListJson write English sentences with the exception''s message in them ("Could not switch to …", "Couldn''t write ciris-nodes.json …", "Saved 3 node(s) …"), and one of them tells the person a node is "reachable over the mesh — switching to it is coming soon"'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: '"Could not switch to \$\{profile\.name\}: \$\{e\.message\}"'
 - id: pin-words-in-code
   card: 'the pin''s three refusals and its failure are each drawn in the person''s language'
   code: 'connectByNodeCode writes them in English with the exception''s message ("That is not a valid node code: …", "Identity mismatch — the node at … is NOT the one this code is for", "Could not reach or verify the node at …")'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: 'Identity mismatch — the node at \$baseUrl is NOT the one this code is for'
 - id: pin-outlives-code-edit
   card: 'editing the code lets the pin''s answer go (CSD/5 L11)'
   code: 'the field only sets codeInput; the bootstrap state is kept, so "Identity-pinned: <name>" stays beside a code that no longer names that node, until the code panel is closed or opened'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'onValueChange = \{ codeInput = it \}'
 - id: override-url-outlives-field
   card: 'the address typed beside a code that carries none is sent with the press it was typed for, and only while it is drawn (CSD/5 L12)'
   code: 'codeUrlOverride is remembered after the field is hidden (the field is drawn only in BootstrapPhase.NEED_URL) and is sent with every later Connect & pin, and baseUrlFor puts it ahead of the address the new code carries; so a second code is checked against the first node''s address and refused as a mismatch (or not reached), with nothing on screen saying which address was asked. It goes only when the list view is left'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'overrideUrl = codeUrlOverride\.trim\(\)\.takeIf \{ it\.isNotBlank\(\) \}'
 - id: disabled-without-reason
   card: 'Connect & pin and Save, disabled, say why (mobile.common_required, "Required", while the code or the address is blank). While a pin is out Connect & pin is not offered and the pin block''s loading stands in its place, so "Required" is never drawn under a code that is filled in'
   code: 'both are greyed with no words; while a pin is out Connect & pin stays drawn (btn_add_node_code_connect), disabled, with a spinner for its label'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_until: 'mobile\.common_required'
-- id: untagged-controls
-  card: 'Rename''s Cancel, and the Close of the error and notice lines, are btn_nodes_rename_cancel.<id>, btn_nodes_banner_close and btn_nodes_notice_close'
-  code: 'the three are drawn with no tag, so a flow cannot press them'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
-  open_until: '(?s)\A(?=.*btn_nodes_rename_cancel)(?=.*btn_nodes_banner_close)(?=.*btn_nodes_notice_close)'
-- id: vertex-close-untagged
-  card: 'the vertex panel''s Close is btn_nodes_vertex_close'
-  code: 'the IconButton is drawn with no tag'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/NodeGraphView.kt
-  open_until: 'btn_nodes_vertex_close'
 - id: graph-reads-owner-again
   card: 'the screen asks the owned-nodes question once, and the graph draws the person from that answer'
   code: 'NodeGraphView asks GET /v1/setup/owned-nodes again each time the graph is composed, for the centre vertex''s label, and a failure is drawn as the generic "You (Fed ID)"'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/NodeGraphView.kt
   open_while: 'c\.getOwnedNodes\(\)\.owner'
 - id: graph-edges-from-other-reads
   card: 'the graph draws the rows of the owned-nodes read; an edge drawn from another read is drawn only beside that read''s answer'
   code: 'the graph draws delegation and consent:replication edges from DelegationsViewModel and ConsentObjectsViewModel as they hold them, with no state of those reads: an unasked or failed read draws no edge, the same as an answer with none'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'delegationsViewModel\.delegations\.collectAsState\(\)\.value'
 - id: graph-words-in-code
   card: 'every word the graph draws is in the person''s language, from the bundle, and names the AI assistant as "AI assistant"'
   code: 'the legend ("Legend", "Node mesh", "you · Fed ID", "node", "agent", "Relationships"), the panel ("active", "Connections", "Set active", "Remove", the Close button''s "Close"), each edge''s category and state names and the empty line are English in code; the legend calls the AI assistant "agent", and the panel''s badge draws the vertex kind''s enum name (FED_ID, NODE, AGENT)'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/NodeGraphView.kt
   open_while: 'LegendIconRow\(NodeVertexKind\.AGENT\.glyph\(\), AgentColor, "agent"\)'
 - id: tabs-words-in-code
   card: 'the toggle''s two labels are in the person''s language, from the bundle'
   code: 'ViewTab is given "Graph" and "List" in English'
+  issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'ViewTab\("Graph", view == "graph"'
 ```
@@ -538,8 +539,8 @@ expect:
   text: {nodes_list: "list"}
 ```
 
-Add a node by URL: click `btn_add_node_by_url`, fill `field_add_node_name` and
-`field_add_node_url`, click `btn_add_node_url_save`.
+Add a node by URL: click `btn_add_node_by_url`, fill `input_add_node_name` and
+`input_add_node_url`, click `btn_add_node_url_save`.
 
 ```yaml
 expect:

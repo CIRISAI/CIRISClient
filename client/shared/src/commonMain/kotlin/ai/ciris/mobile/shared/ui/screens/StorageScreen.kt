@@ -81,7 +81,10 @@ fun StorageScreen(
                 .padding(padding)
                 .padding(16.dp)
                 .testableVerticalScroll()
-                .testable("screen_storage"),
+                .testable("screen_storage")
+                // The two blocks stand in this column with no container of their own; each tag's value is its state.
+                .testable("state_storage_store", storeState(stats, error))
+                .testable("state_storage_disk_read", diskState(mode, diskFailure)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
@@ -157,6 +160,7 @@ fun StorageScreen(
                     ReadFailureBlock(
                         failure = it,
                         tagPrefix = "storage_disk",
+                        refusedTag = "state_storage_disk_read__refused",
                         notOnThisNode = localizedString("mobile.storage_disk_not_on_this_node"),
                         inline = true,
                     )
@@ -172,6 +176,20 @@ enum class StorageGraphState { POPULATED, EMPTY }
 fun storageGraphState(stats: MemoryStatsApiData): StorageGraphState =
     if (stats.totalNodes <= 0 && stats.nodesByType.isEmpty() && stats.nodesByScope.isEmpty()) StorageGraphState.EMPTY
     else StorageGraphState.POPULATED
+
+/** The state the graph store's block is in, as CSD-040 names it. The read is out until it has answered or failed. */
+private fun storeState(stats: MemoryStatsApiData?, error: String?): String = when {
+    stats != null -> if (storageGraphState(stats) == StorageGraphState.EMPTY) "empty" else "populated"
+    error != null -> "error"
+    else -> "loading"
+}
+
+/** The state the disk facts' block is in, as CSD-040 names it. */
+private fun diskState(mode: AgentModeStatus?, failure: ReadFailure?): String = when {
+    mode != null -> "populated"
+    failure != null -> failure.stateWord()
+    else -> "loading"
+}
 
 @Composable
 private fun StorageCard(title: String, testTag: String, content: @Composable ColumnScope.() -> Unit) {

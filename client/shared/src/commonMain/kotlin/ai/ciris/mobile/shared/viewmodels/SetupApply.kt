@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CapacityAnswer
 import ai.ciris.mobile.shared.api.CAPACITY_STANCE_GRANTED
 import ai.ciris.mobile.shared.api.CaptureWrite
@@ -407,6 +408,8 @@ class SetupApplyRunner(
         set(item, ItemOutcome.Working())
         when (item) {
             ApplyItem.JOIN -> return runJoin()
+            // Tried again: a join's session comes from its pickup, and waits on its own bounds.
+            ApplyItem.OWNER_SESSION -> if (present(ApplyItem.JOIN)) return collectJoinSession()
             ApplyItem.AGENT_SETUP -> return runAgentSetup()
             ApplyItem.ANCHOR -> return runAnchor()
             else -> Unit
@@ -927,7 +930,13 @@ class SetupApplyRunner(
             return
         }
         set(ApplyItem.JOIN, ItemOutcome.Done())
-        // The owner session the seat earned, collected once with the pickup the request answered with.
+        collectJoinSession()
+        host.keepOnDevice(flow.state.ownerKeyId)
+    }
+
+    /** The owner session the seat earned, collected with the pickup the request answered with; Try again collects once more. */
+    private suspend fun collectJoinSession() {
+        val flow = host.addDevice
         val ad = flow.state
         val o = when (val r = flow.collectSession()) {
             is AddDeviceFlow.Collect.Collected -> {
@@ -946,7 +955,7 @@ class SetupApplyRunner(
                 }
             }
             is AddDeviceFlow.Collect.Refused -> ItemOutcome.Refused(r.reasonId, r.status, retryable = false)
-            is AddDeviceFlow.Collect.Failed -> ItemOutcome.Failed(retryable = false)
+            is AddDeviceFlow.Collect.Failed -> ItemOutcome.Failed()
             AddDeviceFlow.Collect.NotAvailable -> {
                 // Seated and not signed in, said in words that never tell the person to set the device up again.
                 val notTheirs = ad.nodeOwner == "owned_by_another" || ad.nodeOwner == "refused" || ad.session == "unavailable"
@@ -954,7 +963,6 @@ class SetupApplyRunner(
             }
         }
         if (present(ApplyItem.OWNER_SESSION)) set(ApplyItem.OWNER_SESSION, o)
-        host.keepOnDevice(ad.ownerKeyId)
     }
 
     /**
@@ -1134,6 +1142,8 @@ class SetupApplyRunner(
                 e.statusCode >= 500 && e.reasonId == null -> ItemOutcome.Failed()
                 else -> ItemOutcome.Refused(e.reasonId ?: "http.${e.statusCode}", e.statusCode)
             }
+            // The same answer, thrown by a call that keeps it whole (the native Apple exchange).
+            is AnsweredError -> outcomeOf(e.refusal)
             else -> ItemOutcome.Failed()
         }
 

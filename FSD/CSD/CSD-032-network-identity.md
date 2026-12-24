@@ -75,7 +75,7 @@ forever.
 ```yaml csd:states
 populated: {tag: card_identity_header, renders: "the header with this node's key (and the owner's fed-ID when the node names one), the counts, the capabilities, then this node's code and the Federation ID block"}
 empty:     {tag: text_peer_count_total, renders: "not a whole-card state: a node always has a signer key; 'Peers total: 0' with peer_counts_standing = measured is a real zero"}
-loading:   {renders: "the identity block is loading while the read is out. Today an untagged CircularProgressIndicator over the header of dashes, drawn only while no identity is held (section 2.2, gap states-untagged)"}
+loading:   {renders: "the identity block is loading while the read is out. Today a CircularProgressIndicator over the header of dashes, drawn only while no identity is held (section 2.2, gap states-untagged)"}
 error:     {tag: federation_identity_error, renders: "'Couldn't read this' in place of the header, stats and capabilities. NOT the dismissable banner over a header of dashes. The Kotlin draws federation_identity_not_on_this_node for a 404, which no v0.7.5 node sends at this route (section 2.2, gap not-reported-on-404)"}
 unknown:   {tag: "proposed:state_network_identity_identity__unknown", renders: "the node answered and could not read its own key (signer_key_id null: no mesh runs). Not built: the client's decode refuses the answer and draws the error block (section 2.2, gap identity-answers-drawn-as-failed)"}
 ```
@@ -277,7 +277,7 @@ acts:
   - {id: read_aggregate, present: "code in [ok, failed] and aggregate = idle", effect: [{ask: aggregate}]}
   - {id: read_owner, present: "aggregate in [ok, failed] and owner = idle", effect: [{ask: owner}]}
   # The top bar's refresh (:108-119): asks the four again, in the same order. Disabled while any is out, and it says
-  # why (gap refresh-reason); today a press still goes through while disabled (gap refresh-pressable-while-busy).
+  # why.
   - {id: refresh, enabled: "not busy", reason: mobile.state_loading, effect: [{ask: identity}, {drop: [code, aggregate, owner]}], was: btn_federation_identity_refresh}
   # The "?" beside a key opens or closes it in full.
   - {id: expand, present: has_key, effect: [{toggle: expanded}], was: btn_node_key_expand}
@@ -382,9 +382,9 @@ screen has today (`check_csd5.py --tags CSD-032` prints the same).
 | `federation_id_card_not_on_this_node`, `federation_id_card_error` | `state_network_identity_federation_id__not_on_this_node`, `__error` |
 | `btn_federation_identity_refresh`, `btn_node_key_expand`, `btn_copy_signer_key`, `btn_copy_my_node_code` | `btn_network_identity_refresh`, `btn_network_identity_expand`, `btn_network_identity_copy_key`, `btn_network_identity_copy_code` |
 
-Not in the Kotlin today: the three blocks' roots (`state_network_identity_identity`,
+In the Kotlin under their derived tags: the three blocks' roots (`state_network_identity_identity`,
 `state_network_identity_code_read`, `state_network_identity_federation_id`) and
-their other bodies (gap `states-untagged`). `entry`, `read_code`,
+`state_network_identity_identity__loading`. Their other bodies are not in it. `entry`, `read_code`,
 `read_aggregate` and `read_owner` are not presses and draw nothing. A rename
 touches the draft flow, which names `screen_federation_identity`,
 `card_identity_header`, `text_signer_key_id`, `row_identity_stats`,
@@ -404,68 +404,69 @@ entry in the same commit.
 - id: node-code-v4
   card: 'the node code is CIRIS-V4- over the composite key''s thumbprint; no V1 code converts'
   code: 'NodeCodeCodec encodes CIRIS-V1-'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/platform/util/NodeCodeCodec.kt
   open_while: 'PREFIX = "CIRIS-V1-"'
   blocked_on: '0.6: pending (CIRISServer)'
 - id: states-untagged
   card: 'each of the three blocks is in exactly one state and says which (state_network_identity_identity, state_network_identity_code_read, state_network_identity_federation_id, whose value is the state): the identity read loading while it is out, its failure as soon as it fails, the code read''s failure in the code''s own block'
-  code: 'only a failed identity read (federation_identity_error / _not_on_this_node, from ReadFailureBlock) and a device with no AI assistant (federation_id_card_not_on_this_node) are tagged. Loading is an untagged CircularProgressIndicator over a header of dashes, drawn while the whole chain of four reads is out and no identity is held. A failed identity read is drawn only once all four reads have ended (`identityUnread && !loading`); until then the header of dashes stands under the spinner. A failed code read is the shared dismissable banner, which draws the exception''s own English ("node-code fetch failed: 500 … for http://127.0.0.1:…") over the code card''s dash, and is not drawn at all when the identity read failed too (the banner is suppressed while the identity is unread)'
+  code: 'the view model holds one loading flag for the chain of four reads, so each block''s tag says loading until the last of the four has ended, whichever is out. A failed identity read is drawn only once all four reads have ended (`identityUnread && !loading`); until then the header of dashes stands under the spinner. A failed code read is the shared dismissable banner, which draws the exception''s own English ("node-code fetch failed: 500 … for http://127.0.0.1:…") over the code card''s dash, and is not drawn at all when the identity read failed too (the banner is suppressed while the identity is unread)'
+  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
-  open_until: 'state_network_identity_identity'
+  open_while: 'if \(identityUnread && !loading\)'
 - id: identity-answers-drawn-as-failed
   card: 'an answer whose signer_key_id is null (no mesh runs, CIRISServer src/federation_surface.rs:131-141) is the identity block''s unknown state, and an answer with no peer counts (a caller that is not the node''s operator, :150-157) draws the key, the capabilities and the counts as not read'
   code: 'FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the screen draws "Couldn''t read this" in place of the header (the same defect CSD-031 and CSD-051 record)'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
   open_while: '(?s)val signerKeyId: String,.*val peerCountTotal: Int,'
 - id: not-reported-on-404
   card: 'GET /v1/federation/identity is the node''s and always served (CIRISServer src/federation_surface.rs:112, compose.rs:1533), so a 404 is a read that failed, drawn as the error block'
   code: 'ReadFailure.of reads the 404 in "Federation identity fetch failed: 404 Not Found" as not on this node, and the screen draws mobile.state_not_on_this_node, "This isn''t available here. It belongs to an AI assistant, and this device runs without one.", which is false of a route the node serves itself'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'tagPrefix = "federation_identity",'
 - id: total-dashed-when-canonical-unread
   card: 'under peer_counts_standing store_unavailable the total is a reading and is drawn; only the canonical count is the not-read dash (CIRISServer src/federation_surface.rs:60, :176-179: the canonical records could not be read, peers.len() stands)'
   code: 'peerCountReading draws a number only under measured (or no standing), so store_unavailable draws both counts as the dash'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
   open_while: 'if \(peerCountsStanding == null \|\| peerCountsStanding == "measured"\) count\.toString\(\) else null'
 - id: controls-without-value
   card: 'the "?" and Copy are drawn only beside a key, and the code''s Copy only beside a code the node sent'
-  code: 'all three are drawn in every state the header and the code card are, disabled with no words while there is no key or no code. Their testableClickable is not given `enabled`, so a press or /click while disabled is not refused; it does nothing (each handler checks hasKey or code itself)'
+  code: 'all three are drawn in every state the header and the code card are, disabled with no words while there is no key or no code'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'enabled = hasKey,|enabled = code != null,'
-- id: refresh-reason
-  card: 'Refresh, disabled while a read is out, says why (mobile.state_loading)'
-  code: 'the refresh glyph is disabled while the view model''s chain of four reads is out, with no words'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
-  open_until: 'mobile\.state_loading'
-- id: refresh-pressable-while-busy
-  card: 'Refresh is disabled while a read is out, to a pointer and to /click alike'
-  code: 'the IconButton is given enabled = !loading but its testableClickable is not, and testableClickable adds its own clickable(enabled = true) and automation handler: a press or /click while the chain is out runs viewModel.refresh() again and starts a second chain beside the first (TestAutomation.kt testableClickable: enabled must be the control''s own)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
-  open_while: 'testableClickable\("btn_federation_identity_refresh"\) \{ viewModel\.refresh\(\) \}'
 - id: refresh-keeps-answers
   card: 'Refresh asks again, and until each read answers nothing of its earlier answer is drawn as this one (CSD/5 L3: the model''s ask drops the old answer)'
   code: 'refresh() never clears the identity, the code, the aggregate or the owner: while the reads are out the last answers stay drawn with no loading, and a read that fails leaves its last answer drawn, the identity under the banner and the owner''s fed-ID as the header''s first key'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkIdentityViewModel.kt
   open_while: '(?s)fun refresh\(\) \{\s*viewModelScope\.launch \{\s*_loading\.value = true\s*_error\.value = null\s*try \{'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no key, code or aggregate as this visit''s until this visit''s reads answer'
   code: 'the view model is the app''s (`viewModel { NetworkIdentityViewModel(apiClient) }` with no key, under the app''s ViewModelStoreOwner), so the screen opening again draws the last visit''s answers until this visit''s reads land'
+  issue: 'CIRISClient#701'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'viewModel \{ NetworkIdentityViewModel\(apiClient\) \}'
 - id: federation-id-drawn-initializing
   card: 'the Federation ID block follows the aggregate read: loading while it is out, the keys for an answer, "Identity initializing…" for the AI assistant''s 503, its refusal (the owner''s stop, a 401, a 429), "Couldn''t read this" for a failure, and not on this device for a bare 404'
   code: 'FederationIdCard(null), "Identity initializing…", is drawn before the read, while it is out, for the 503, and for every refusal and failure, which refresh() swallows (runCatching) leaving the last aggregate drawn. Only RouteNotOnThisHost draws not on this device, so a device whose mode is not yet probed, which sends the request, draws a node''s bare 404 as initializing too. federation_id_card_error is a tag ReadFailureBlock can build from the prefix but is never drawn here: the block is only ever given NotOnThisNode'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'FederationIdCard\(federationId = federationId\)'
 - id: code-and-its-uses
   card: 'the code drawn beside the words is one those words are true of. A v0.7.5 node sends two (CIRISServer src/federation_nodecode.rs:87-112): the CIRIS-V4 code (contact_code, while its mesh is up), which POST /v1/contacts takes (:87-88) and the claim refuses (claim_remote.rs:587-595: nodecode::decode reads CIRIS-V1 only, nodecode.rs:46, :398-417; claim.node_code_invalid), and the CIRIS-V1 claim handle (code), which the claim takes and People refuses (contacts_chat.rs:1341-1348, contacts.code_without_pqc_commitment). Open, the client lead to decide: draw the V1 handle under the words it has, or both, each with its use'
   code: 'one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, "Use this code to add this device to your own devices, or to claim it. It is not a contact code". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only ("That is not a valid node code: unsupported NodeCode version"), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/NodeCode.kt
   open_while: 'val shareCode: String get\(\) = contactCode\?\.takeIf \{ it\.isNotBlank\(\) \} \?: code'
   decides: 'CIRISClient (the client lead)'
 - id: qr-placeholder
   card: 'the code is drawn as a QR (QrCode, ui/primitives/QrCode.kt, a real symbol from platform/util/QrEncoder.kt) of the QR payload the node sent with the code drawn (qr_payload with code, contact_qr_payload with contact_code), beside its text'
   code: 'QrPlaceholder draws a 64 dp icon in a frame and encodes nothing, in every state of the code card, before any code is read and after a failed read too'
+  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'QrPlaceholder\(modifier = Modifier\.testable\("img_node_code_qr_placeholder"\)\)'
 ```

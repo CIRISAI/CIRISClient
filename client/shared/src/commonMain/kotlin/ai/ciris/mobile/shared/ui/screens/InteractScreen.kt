@@ -446,7 +446,9 @@ fun InteractScreen(
                 onSettingsClick = onOpenSettings,
                 onLLMSettingsClick = onOpenLLMSettings,
                 onSessionsClick = onOpenSessions,
-                theme = theme
+                theme = theme,
+                // The bar holds the brake, so it says which state the runtime is in (CSD-010).
+                modifier = Modifier.testable("state_interact_runtime", runtimeState(runtimeHold, isConnected))
             )
 
             // What the pause is, said with it (CSD-010): the agent holds its
@@ -468,8 +470,13 @@ fun InteractScreen(
                     note,
                     fontSize = 12.sp,
                     color = theme.textSecondary,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testable("state_interact_runtime", note),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).then(
+                        if (runtimeRefusal != null) Modifier.testable("txt_interact_runtime_refusal", note)
+                        else Modifier.testable(
+                            if (runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED) "state_interact_runtime__populated" else "state_interact_runtime__refused",
+                            note,
+                        )
+                    ),
                 )
             }
 
@@ -498,7 +505,7 @@ fun InteractScreen(
                     refreshing = creditStatus.billingCredentialRefreshing,
                     tag = "btn_interact_refresh_billing_signin",
                     provider = if (ai.ciris.mobile.shared.platform.isIOS()) "Apple" else "Google",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testable("txt_interact_billing_signin"),
                 )
             }
 
@@ -571,6 +578,7 @@ fun InteractScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .testable("state_interact_history__loading")
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -616,6 +624,7 @@ fun InteractScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .testable("state_interact_history", historyState(messages, isLoading))
                 // clipToBounds so the cell viz's graphicsLayer pan/zoom
                 // can't paint outside this Box — otherwise a FG drag
                 // translates the Canvas up into the status bar area.
@@ -673,6 +682,7 @@ fun InteractScreen(
             if (visualizationMode != VisualizationMode.FOREGROUND) {
                 if (messages.isEmpty() && !isLoading) {
                     EmptyStateView(
+                        modifier = Modifier.testable("state_interact_history__empty"),
                         transparentBackground = liveBackgroundEnabled,
                         isDarkMode = isDarkMode,
                     )
@@ -790,7 +800,7 @@ fun InteractScreen(
 
         // Emoji legend dialog
         if (showLegend) {
-            EmojiLegendDialog(onDismiss = { viewModel.toggleLegend() })
+            EmojiLegendDialog(onDismiss = { viewModel.toggleLegend() }, modifier = Modifier.testable("card_interact_legend"))
         }
 
         // Bubble overlay - floats up from bottom-left over the entire screen.
@@ -844,6 +854,23 @@ fun InteractScreen(
             )
         }
     } // End of Box
+}
+
+/** Which state the history's first read is in (CSD-010). A read that failed leaves nothing to tell it by, so it says `empty`, as the screen does. */
+private fun historyState(messages: List<ChatMessage>, isLoading: Boolean): String = when {
+    isLoading -> "loading"
+    messages.isEmpty() -> "empty"
+    else -> "populated"
+}
+
+/**
+ * Which state the runtime read is in (CSD-010). It is asked once the agent is connected and after each press, and one
+ * that failed leaves [hold] as it was: until a first answer it says `loading`, and after one the last answer stands.
+ */
+private fun runtimeState(hold: ai.ciris.mobile.shared.viewmodels.RuntimeHold?, isConnected: Boolean): String = when (hold) {
+    null -> if (isConnected) "loading" else "idle"
+    ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> "refused"
+    else -> "populated"
 }
 
 /**
@@ -927,6 +954,8 @@ private fun EnhancedStatusBar(
             // A blank state is no state: nothing is drawn in its place.
             if (status.isNotBlank()) Surface(
                 onClick = onSessionsClick,
+                modifier = Modifier.testableWithHandler("btn_interact_open_sessions") { onSessionsClick() }
+                    .testable(tag = "btn_interact_open_sessions", text = localizedCognitiveState(status)),
                 shape = RoundedCornerShape(4.dp),
                 color = Color.Transparent
             ) {
@@ -1083,7 +1112,10 @@ private fun NodeSwitcherBadge(
                             fontWeight = FontWeight.Bold,
                         )
                     },
-                    modifier = Modifier.testableClickable("btn_node_claim_entry") {},
+                    modifier = Modifier.testableClickable("btn_node_claim_entry") {
+                        expanded = false
+                        onClaimNode()
+                    },
                     onClick = {
                         expanded = false
                         onClaimNode()
@@ -1163,7 +1195,7 @@ private fun ConsentObjectsCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .testableClickable("btn_consent_peering") { viewModel.runBilateralPeering() },
+                    .testableClickable("btn_consent_peering", enabled = state.canRun) { viewModel.runBilateralPeering() },
             ) {
                 if (state.isRunning) {
                     CircularProgressIndicator(
@@ -2546,7 +2578,7 @@ internal fun ChatInputBarWithBubbles(
                     enabled = enabled && canAttachMore,
                     modifier = Modifier
                         .size(36.dp)
-                        .testableClickable("btn_attach") { onAttach() }
+                        .testableClickable("btn_attach", enabled = enabled && canAttachMore) { onAttach() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.add,
@@ -2608,7 +2640,7 @@ internal fun ChatInputBarWithBubbles(
                             },
                             shape = CircleShape
                         )
-                        .testableClickable("btn_send") { onSend() }
+                        .testableClickable("btn_send", enabled = enabled && hasContent) { onSend() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.send,
@@ -2639,6 +2671,7 @@ private fun AttachmentPreviewStrip(
         files.forEachIndexed { index, file ->
             AttachmentChip(
                 file = file,
+                index = index,
                 onRemove = { onRemove(index) },
                 modifier = Modifier.testable("attachment_chip_$index")
             )
@@ -2652,6 +2685,7 @@ private fun AttachmentPreviewStrip(
 @Composable
 private fun AttachmentChip(
     file: PickedFile,
+    index: Int,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -2683,7 +2717,7 @@ private fun AttachmentChip(
             }
             IconButton(
                 onClick = onRemove,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.dp).testableWithHandler("btn_interact_remove_attachment.$index") { onRemove() }
             ) {
                 Icon(
                     imageVector = CIRISIcons.close,
@@ -3138,6 +3172,7 @@ private fun BubbleNet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testable("card_interact_timeline")
                         .heightIn(max = 200.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {

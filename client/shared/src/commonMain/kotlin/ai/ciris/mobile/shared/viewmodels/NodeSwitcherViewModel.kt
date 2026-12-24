@@ -216,7 +216,7 @@ class NodeSwitcherViewModel(
         PlatformLogger.i(
             TAG,
             "[reload] FINAL node list: ${_profiles.value.size} — " +
-                _profiles.value.joinToString { "${it.name}(local=${it.isLocal}, owned=${it.isOwned})" },
+                _profiles.value.joinToString { "${it.id}(local=${it.isLocal}, owned=${it.isOwned})" },
         )
 
         // Keep the current selection if it's still present, else default to local.
@@ -338,7 +338,7 @@ class NodeSwitcherViewModel(
         _error.value = null
         viewModelScope.launch {
             try {
-                PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.name}' @ ${profile.baseUrl} (local=${profile.isLocal})")
+                PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.id}' @ ${profile.baseUrl} (local=${profile.isLocal})")
                 // The session in hand stays with its node; the profile's own, if it has one, is set below (CSD-084).
                 apiClient.keepSessionWithCurrentNode()
                 apiClient.updateBaseUrl(profile.baseUrl)
@@ -363,7 +363,7 @@ class NodeSwitcherViewModel(
                 PlatformLogger.i(
                     TAG,
                     "[switchTo] active='${profile.id}' — node list (${_profiles.value.size}): " +
-                        _profiles.value.joinToString { "${it.name}(local=${it.isLocal}, active=${it.id == profile.id})" },
+                        _profiles.value.joinToString { "${it.id}(local=${it.isLocal}, active=${it.id == profile.id})" },
                 )
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[switchTo] Failed: ${e.message}", e)
@@ -750,7 +750,7 @@ class NodeSwitcherViewModel(
                     pinnedPubkeyBase64 = decoded.pubkeyEd25519Base64,
                 )
                 upsertSessionProfile(profile)
-                PlatformLogger.i(TAG, "[connectByNodeCode] pinned node '${profile.name}' @ $baseUrl key=${decoded.keyId}")
+                PlatformLogger.i(TAG, "[connectByNodeCode] pinned node '${profile.id}' @ $baseUrl key=${decoded.keyId}")
                 _bootstrap.value = _bootstrap.value.copy(
                     decoded = decoded,
                     pinnedProfile = profile,

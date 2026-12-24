@@ -232,6 +232,7 @@ of any version serves a local item to observe.
 - id: drafts-screen-not-built
   card: 'a list of the owner''s own drafts, bookmarks and observations, each with its kind, title, when it was written, its tags, a Ready to share mark and a Shared with mark (the draft''s read `items`), and Share, which widens one item to a circle the person picks, from a ConfirmSheet (the draft''s write `share`)'
   code: 'no screen draws this card, no client call lists local items and none shares one: CIRISApp.kt declares no screen for it, the route map has no such route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore exports local_feed to Python, src/python.rs:340, and neither build_local_payload nor promote_payload). So the read `items` is `via: none` and carries `kind = not_served`, and the write `share` has no `via:`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_drafts_items'
   blocked_on: 'CIRISServer: NodeCore folds in at Server 1.0 (Cargo.toml, the ciris-node-core line), then routes to list local items and to share one; CIRISNodeCore: a list that carries what a row draws (section 3); then a screen here'

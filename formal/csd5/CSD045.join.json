@@ -97,7 +97,11 @@
     "standings.kind = read or (not standings.partial and not standings.notes and not standings.record and standings.standing = never_declared and standings.authority = not_supplied)",
     "not standings.record or standings.standing in [in_force, lifted]",
     "standings.standing != unreadable or standings.partial or standings.kind != read"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/admin/self"
+   }
   }
  },
  "previews": {},

@@ -42,7 +42,6 @@ import ai.ciris.mobile.shared.viewmodels.CustodyTarget
 import ai.ciris.mobile.shared.viewmodels.FileCustodyViewModel
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.components.ViewerAuthority
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.UserChatViewModel
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.shell.composerImePadding
@@ -137,7 +136,6 @@ private fun String.utf8Size(): Int = encodeToByteArray().size
  *  - ``input_chat_body``        — the composer
  *  - ``btn_chat_send``          — send
  *  - ``btn_chat_refresh``       — re-read the transcript
- *  - ``btn_chat_back``          — back navigation
  *  - ``chat_refusal``           — the typed refusal banner
  *  - ``chat_pair_waiting``      — a pair room still joining (0.5.218): who it waits on, no composer
  */
@@ -160,7 +158,6 @@ fun ChatScreen(
     communityId: String,
     /** Display name: the other member (alias if the peer store has one), or the room's name. */
     contactLabel: String,
-    onBack: () -> Unit,
     /** The room row's `member_count`, for a room; the transcript carries no roster. */
     memberCount: Int? = null,
     /** The contact was removed and the chat stays ([UserChatViewModel.contactEnded]): from here on it is a room. */
@@ -212,6 +209,7 @@ fun ChatScreen(
     val requestState by viewModel.request.collectAsState()
     val readFailed by viewModel.readFailed.collectAsState()
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
+    val leaveRefused by viewModel.leaveRefused.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
     val unsent by viewModel.unsent.collectAsState()
     val roomGone by viewModel.roomGone.collectAsState()
@@ -384,21 +382,6 @@ fun ChatScreen(
                         }
                     }
                 },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testableClickable("btn_chat_back") { onBack() },
-                        ) {
-                            Icon(
-                                CIRISIcons.arrowBack,
-                                contentDescription = localizedString("common_back"),
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     val callRoom = community?.communityId.orEmpty()
                     if (onCall != null && community != null) {
@@ -470,7 +453,7 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("state_chat_invite_not_sent"),
+                        .testable("state_chat_invite_not_sent", "refused"),
                 ) {
                     RequestNotice(
                         line = asked?.takeIf { it.canRetry }?.line,
@@ -504,13 +487,14 @@ fun ChatScreen(
             // A pair that never opened: the refusal, or the silence, is about the request, so that is what is said.
             val requestFailed = asked?.takeIf { it.canRetry && community == null && refusalReasonId != null }
             if (refusalReasonId != null || refusalDetail != null) {
+                val said = listOfNotNull(refusalReasonId?.let { localizedString(it) }, refusalDetail?.takeIf { it.isNotBlank() })
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("chat_refusal"),
+                        .testable("chat_refusal", said.joinToString(" ")),
                 ) {
                     if (requestFailed != null) RequestNotice(requestFailed.line, requestFailed.reason, onRetry = viewModel::requestAgain)
                     else Column(modifier = Modifier.padding(10.dp)) {
@@ -536,12 +520,22 @@ fun ChatScreen(
             }
 
             // ── Transcript ────────────────────────────────────────────────────
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val roomState = chatRoomState(
+                loading = loading,
+                gone = roomGone != null,
+                // The line above is about the room itself (its read, or the request to open it), not about an act: on a message, or Leave.
+                failed = readFailed || (refusalReasonId != null && !leaveRefused && (community == null || joining)),
+                reasonId = refusalReasonId,
+                joining = joining,
+                read = transcriptLoaded,
+                empty = timeline.isEmpty(),
+            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().testable("state_chat_room", roomState)) {
                 when {
                     // A pair room waiting on someone: a state, not an empty chat
                     // and not a refusal. Checked first, because a joining room
                     // has no transcript to load and no messages to show.
-                    joining && refusalReasonId == null && refusalDetail == null -> Box(
+                    joining && (leaveRefused || (refusalReasonId == null && refusalDetail == null)) -> Box(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -879,7 +873,7 @@ fun ChatScreen(
         // NOT a ModalBottomSheet: the Files screen inside opens its own sheets (the file
         // view, its receipt, custody), and a sheet inside a sheet froze the desktop
         // window (Eric, 2026-11-27). RoomPanel keeps every one of those the only sheet.
-        ai.ciris.mobile.shared.ui.primitives.RoomPanel(onDismiss = closePanel) {
+        ai.ciris.mobile.shared.ui.primitives.RoomPanel(onDismiss = closePanel, tag = "btn_chat_files_close") {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(560.dp).testable("chat_room_files_panel")) {
                 ai.ciris.mobile.shared.ui.screens.files.FilesScreen(
                     viewModel = filesVm,
@@ -919,6 +913,28 @@ fun ChatScreen(
     history?.let { h ->
         AttestationHistoryDialog(localizedString("mobile.accord_op_history"), h, viewModel::closeHistory)
     }
+}
+
+/**
+ * The state the room is in, as CSD-091 names it (`room`). A read that is out is `loading`, whatever rows are still
+ * drawn. The quiet read of an open room ([UserChatViewModel.poll]) is not told: the view model does not say that one is out.
+ */
+private fun chatRoomState(
+    loading: Boolean,
+    gone: Boolean,
+    failed: Boolean,
+    reasonId: String?,
+    joining: Boolean,
+    read: Boolean,
+    empty: Boolean,
+): String = when {
+    loading -> "loading"
+    gone -> "refused"
+    failed -> if (reasonId == null || reasonId == ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER) "error" else "refused"
+    joining -> "waiting"
+    !read -> "idle"
+    empty -> "empty"
+    else -> "populated"
 }
 
 /** How often a joining pair room asks the node again — the node's own pair-room cadence is 30 s. */
@@ -1137,7 +1153,7 @@ private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, canRet
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (u.sending) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), "$state: ${u.body}"),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), listOf("$state: ${u.body}", if (u.sending) "" else reason).filter { it.isNotBlank() }.joinToString(" ")),
     ) {
         val ink = if (u.sending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {

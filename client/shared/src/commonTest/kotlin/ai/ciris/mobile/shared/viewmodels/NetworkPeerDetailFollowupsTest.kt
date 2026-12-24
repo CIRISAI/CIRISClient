@@ -194,6 +194,25 @@ class NetworkPeerDetailFollowupsTest {
         assertNull(vm.error.value, "the retry succeeded; the old error is stale")
     }
 
+    // ── The one banner (CSD-104 `banner`) ──────────────────────────────────
+
+    @Test
+    fun theLineThatAChangeMayNotHaveHappenedCanBePutAway() = runTest(dispatcher) {
+        val peers = FakePeers()
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        peers.trustThrows = NodeRefusal(null, "store: timeout", 503)
+        vm.requestTrust(PeerTrustState.TRUSTED); vm.confirmPendingTrust(); advanceUntilIdle()
+        assertTrue(vm.writeNoAnswer.value, "no answer is not a refusal")
+        assertNull(vm.error.value)
+        vm.dismissBanner()
+        assertFalse(vm.writeNoAnswer.value, "its X puts it away")
+        vm.requestTrust(PeerTrustState.TRUSTED); vm.confirmPendingTrust(); advanceUntilIdle()
+        assertTrue(vm.writeNoAnswer.value)
+        vm.refresh(); advanceUntilIdle()
+        assertFalse(vm.writeNoAnswer.value, "what the node said now answers it")
+    }
+
     // ── Batch G: P1–P5 ─────────────────────────────────────────────────────
 
     @Test

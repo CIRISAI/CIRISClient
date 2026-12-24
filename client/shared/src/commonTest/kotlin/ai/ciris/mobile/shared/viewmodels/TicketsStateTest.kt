@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.TicketData
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,17 +22,20 @@ class TicketsStateTest {
 
     @Test
     fun emptyNeverShowsOverAnError() {
-        assertTrue(TicketsScreenState().showsEmpty())
-        assertFalse(TicketsScreenState(error = "Failed to refresh").showsEmpty(), "error and empty must not both render")
-        assertFalse(TicketsScreenState(isLoading = true).showsEmpty())
-        assertFalse(TicketsScreenState(isRefreshing = true).showsEmpty())
-        assertFalse(TicketsScreenState(tickets = listOf(ticket("t1", "pending"))).showsEmpty())
+        assertTrue(TicketsScreenState(list = Reading.Answered(emptyList())).showsEmpty())
+        assertFalse(TicketsScreenState().showsEmpty(), "nothing was read yet: no answer has said that there are no tickets")
+        assertFalse(
+            TicketsScreenState(list = Reading.NotAnswered(ReadFailure.Failed(null))).showsEmpty(),
+            "error and empty must not both render",
+        )
+        assertFalse(TicketsScreenState(list = Reading.Pending).showsEmpty())
+        assertFalse(TicketsScreenState(list = Reading.Answered(listOf(ticket("t1", "pending")))).showsEmpty())
     }
 
     @Test
     fun anOpenedTicketIsReplacedByItsReRead() {
         val listed = TicketsScreenState(
-            tickets = listOf(ticket("t1", "pending"), ticket("t2", "pending")),
+            list = Reading.Answered(listOf(ticket("t1", "pending"), ticket("t2", "pending"))),
             selectedTicket = ticket("t1", "pending"),
         )
         val fresh = ticket("t1", "completed")
@@ -48,14 +52,14 @@ class TicketsStateTest {
      */
     @Test
     fun aLateReReadOfAnotherTicketDoesNotHijackTheSelection() {
-        val rows = listOf(ticket("t1", "pending"), ticket("t2", "pending"))
+        val rows = Reading.Answered(listOf(ticket("t1", "pending"), ticket("t2", "pending")))
         val fresh = ticket("t1", "completed")
 
-        val openedB = TicketsScreenState(tickets = rows, selectedTicket = ticket("t2", "pending")).withTicket(fresh)
+        val openedB = TicketsScreenState(list = rows, selectedTicket = ticket("t2", "pending")).withTicket(fresh)
         assertEquals("t2", openedB.selectedTicket?.ticketId, "B was open; A's late re-read must not replace it")
         assertEquals("completed", openedB.tickets.first { it.ticketId == "t1" }.status, "A's row is still refreshed")
 
-        val closed = TicketsScreenState(tickets = rows, selectedTicket = null).withTicket(fresh)
+        val closed = TicketsScreenState(list = rows, selectedTicket = null).withTicket(fresh)
         assertNull(closed.selectedTicket, "the detail was closed; a late re-read must not reopen it")
     }
 }

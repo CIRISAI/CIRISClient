@@ -8,8 +8,10 @@ import ai.ciris.mobile.shared.models.LoadableAdapterData
 import ai.ciris.mobile.shared.models.LoadableAdaptersData
 import ai.ciris.mobile.shared.models.SelectOptionData
 import ai.ciris.mobile.shared.models.collectedSummary
+import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,7 +80,8 @@ fun AdapterWizardDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.9f),
+                .fillMaxHeight(0.9f)
+                .testable("card_adapters_wizard"),
             shape = MaterialTheme.shapes.large,
             tonalElevation = 6.dp
         ) {
@@ -113,7 +117,10 @@ fun AdapterWizardDialog(
                         if (wizardSession != null) {
                             IconButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.testableClickable("btn_wizard_dismiss") { onDismiss() }
+                                // While a sign-in is out, this X is what stops it (CSD-020 `stop_sign_in`).
+                                modifier = Modifier.testableClickable(
+                                    if (awaitingOAuthCallback) "btn_adapters_stop_sign_in" else "btn_wizard_dismiss"
+                                ) { onDismiss() }
                             ) {
                                 Icon(CIRISIcons.close, contentDescription = localizedString("mobile.common_close"))
                             }
@@ -121,10 +128,11 @@ fun AdapterWizardDialog(
                     }
                 )
 
-                // Content
+                // Content: the catalog, with its state, until a session is open
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(if (wizardSession == null) Modifier.testable("state_adapters_types", typesState(isLoading, loadableAdapters)) else Modifier)
                         .padding(16.dp)
                 ) {
                     when {
@@ -170,7 +178,7 @@ fun AdapterWizardDialog(
                         }
                         else -> {
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().testable("state_adapters_types__error"),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -184,6 +192,14 @@ fun AdapterWizardDialog(
             }
         }
     }
+}
+
+/** What the catalog's own tag says: how the types stand, by CSD-020's names. */
+private fun typesState(isLoading: Boolean, types: LoadableAdaptersData?): String = when {
+    isLoading -> "loading"
+    types == null -> "error"
+    types.adapters.none { it.missingDependencies.isEmpty() } -> "empty"
+    else -> "populated"
 }
 
 @Composable
@@ -222,7 +238,7 @@ private fun TypeSelectionContent(
 
         if (availableAdapters.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).testable("state_adapters_types__empty"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -232,7 +248,7 @@ private fun TypeSelectionContent(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testable("state_adapters_types__populated"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(availableAdapters) { adapter ->
@@ -261,7 +277,10 @@ private fun AdapterTypeCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 80.dp)  // Minimum touch target height
-            .testableClickable("item_adapter_type_${adapter.adapterType}") { onClick() },
+            // Two presses: a type with a wizard starts a session, one without is loaded as it is.
+            .testableClickable(
+                if (adapter.requiresConfiguration) "item_adapter_type_${adapter.adapterType}" else "btn_adapters_pick_load.${adapter.adapterType}"
+            ) { onClick() },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -484,7 +503,8 @@ private fun WizardStepContent(
                     // Confirm step - show collected config summary
                     if (session.collectedConfig.isNotEmpty()) {
                         LazyColumn(
-                            modifier = Modifier.weight(1f),
+                            // No text on the tag: what was collected can hold a password or a token.
+                            modifier = Modifier.weight(1f).testable("txt_adapters_collected"),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(collectedSummary(session.collectedConfig, passwordFields)) { (key, value) ->
@@ -513,7 +533,7 @@ private fun WizardStepContent(
                         onClick = { onSubmit(emptyMap()) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_wizard_confirm") { onSubmit(emptyMap()) },
+                            .testableClickable("btn_wizard_confirm", enabled = !isLoading) { onSubmit(emptyMap()) },
                         enabled = !isLoading
                     ) {
                         Text(localizedString("mobile.adapter_confirm_apply"))
@@ -560,8 +580,7 @@ private fun DiscoveryStepContent(
         ai.ciris.mobile.shared.platform.PlatformLogger.i(
             "DiscoveryStepContent",
             "=== RENDER STATE === items=${discoveredItems.size}, " +
-            "executed=$discoveryExecuted, isLoading=$isLoading" +
-            if (discoveredItems.isNotEmpty()) ", first=${discoveredItems[0].label}, value=${discoveredItems[0].value}" else ""
+            "executed=$discoveryExecuted, isLoading=$isLoading"
         )
     }
 
@@ -624,13 +643,16 @@ private fun DiscoveryStepContent(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val nothingFound = localizedString("mobile.adapter_no_devices")
                                 Text(
-                                    text = localizedString("mobile.adapter_no_devices"),
+                                    text = nothingFound,
+                                    modifier = Modifier.testable("txt_adapters_nothing_found", nothingFound),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 TextButton(
                                     onClick = onRetryDiscovery,
+                                    modifier = Modifier.testableWithHandler("btn_adapters_rescan", enabled = !isLoading) { onRetryDiscovery() },
                                     enabled = !isLoading
                                 ) {
                                     Icon(
@@ -656,6 +678,7 @@ private fun DiscoveryStepContent(
                     )
                 }
                 item {
+                    rememberTextInputDriver("input_manual_url", manualUrl, onValueChange = onManualUrlChange)
                     OutlinedTextField(
                         value = manualUrl,
                         onValueChange = onManualUrlChange,
@@ -663,7 +686,7 @@ private fun DiscoveryStepContent(
                         placeholder = { Text("http://homeassistant.local:8123") },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_manual_url"),
+                            .testable("input_manual_url", manualUrl),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                     )
@@ -673,7 +696,7 @@ private fun DiscoveryStepContent(
                         onClick = onSubmitManualUrl,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_submit_manual_url") { onSubmitManualUrl() },
+                            .testableClickable("btn_submit_manual_url", enabled = manualUrl.isNotBlank() && !isLoading) { onSubmitManualUrl() },
                         enabled = manualUrl.isNotBlank() && !isLoading
                     ) {
                         Text(localizedString("mobile.adapter_connect"))
@@ -756,13 +779,14 @@ private fun ConfigField(
 
         when (field.fieldType) {
             "boolean" -> {
-                // Boolean field: Switch
+                // Boolean field: Switch. A flow presses it, or writes one of the two values it has.
+                rememberTextInputDriver("input_config_${field.name}", value) { if (it == "true" || it == "false") onValueChange(it) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onValueChange(if (value == "true") "false" else "true") }
                         .padding(vertical = 8.dp)
-                        .testable("input_config_${field.name}"),
+                        .testableWithHandler("input_config_${field.name}") { onValueChange(if (value == "true") "false" else "true") },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -783,6 +807,10 @@ private fun ConfigField(
             "select" -> {
                 // Select field: Radio buttons for each option
                 if (field.options.isNotEmpty()) {
+                    // A flow writes the value of one of the options; no other text is taken.
+                    rememberTextInputDriver("input_config_${field.name}", value) { typed ->
+                        if (field.options.any { it.value == typed }) onValueChange(typed)
+                    }
                     Column(
                         modifier = Modifier.testable("input_config_${field.name}"),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -825,12 +853,13 @@ private fun ConfigField(
                     }
                 } else {
                     // Fallback to text field if no options provided
+                    rememberTextInputDriver("input_config_${field.name}", value, onValueChange = onValueChange)
                     OutlinedTextField(
                         value = value,
                         onValueChange = onValueChange,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testable("input_config_${field.name}"),
+                            .testable("input_config_${field.name}", value),
                         singleLine = true,
                         supportingText = field.helpText?.let { { Text(it) } }
                     )
@@ -839,12 +868,15 @@ private fun ConfigField(
             else -> {
                 // Default: Text field for string, integer, password, etc.
                 val isPassword = field.fieldType == "password" || field.name.contains("secret", ignoreCase = true)
+                // A secret: typed into, never read back, so no text on the tag either.
+                if (isPassword) rememberInputSinks("input_config_${field.name}", sensitive = true)
+                rememberTextInputDriver("input_config_${field.name}", value, onValueChange = onValueChange)
                 OutlinedTextField(
                     value = value,
                     onValueChange = onValueChange,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_config_${field.name}"),
+                        .testable("input_config_${field.name}", if (isPassword) null else value),
                     singleLine = field.fieldType != "textarea",
                     visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions = when (field.fieldType) {
@@ -887,7 +919,7 @@ private fun OAuthStepContent(
     LaunchedEffect(oauthUrl, awaitingCallback, isLoading) {
         ai.ciris.mobile.shared.platform.PlatformLogger.i(
             "OAuthStepContent",
-            "[RENDER] oauthUrl=${if (oauthUrl != null) "${oauthUrl.take(80)}..." else "null"}, " +
+            "[RENDER] oauthUrl=${if (oauthUrl != null) "given" else "none"}, " +
             "awaitingCallback=$awaitingCallback, isLoading=$isLoading"
         )
     }
@@ -898,10 +930,6 @@ private fun OAuthStepContent(
             ai.ciris.mobile.shared.platform.PlatformLogger.i(
                 "OAuthStepContent",
                 "=== OPENING BROWSER ==="
-            )
-            ai.ciris.mobile.shared.platform.PlatformLogger.i(
-                "OAuthStepContent",
-                "Full URL: $oauthUrl"
             )
             ai.ciris.mobile.shared.platform.openUrlInBrowser(oauthUrl)
             ai.ciris.mobile.shared.platform.PlatformLogger.i(
@@ -919,8 +947,10 @@ private fun OAuthStepContent(
         if (awaitingCallback) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
+            val waiting = localizedString("mobile.adapter_waiting_auth")
             Text(
-                text = localizedString("mobile.adapter_waiting_auth"),
+                text = waiting,
+                modifier = Modifier.testable("txt_adapters_waiting", waiting),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -938,14 +968,14 @@ private fun OAuthStepContent(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val openBrowser: () -> Unit = {
+                    // The address carries the sign-in's state: it is not logged.
+                    ai.ciris.mobile.shared.platform.PlatformLogger.i("OAuthStepContent", "Manual browser open tapped")
+                    ai.ciris.mobile.shared.platform.openUrlInBrowser(oauthUrl)
+                }
                 TextButton(
-                    onClick = {
-                        ai.ciris.mobile.shared.platform.PlatformLogger.i(
-                            "OAuthStepContent",
-                            "Manual browser open tapped: $oauthUrl"
-                        )
-                        ai.ciris.mobile.shared.platform.openUrlInBrowser(oauthUrl)
-                    }
+                    onClick = openBrowser,
+                    modifier = Modifier.testableWithHandler("btn_adapters_open_browser") { openBrowser() },
                 ) {
                     Text(localizedString("mobile.adapter_open_browser"), style = MaterialTheme.typography.labelSmall)
                 }
@@ -967,7 +997,7 @@ private fun OAuthStepContent(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_oauth_sign_in") { onInitiateOAuth() },
+                    .testableClickable("btn_oauth_sign_in", enabled = !isLoading) { onInitiateOAuth() },
                 enabled = !isLoading
             ) {
                 Text(localizedString("mobile.adapter_sign_in"))
@@ -1010,7 +1040,7 @@ private fun SelectStepContent(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testable("txt_adapters_options", selectOptions.joinToString(",") { it.label }),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(selectOptions) { option ->
@@ -1019,7 +1049,7 @@ private fun SelectStepContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)  // Minimum touch target height
-                            .clickable { fieldValues[option.id] = (!checked).toString() }
+                            .testableClickable("opt_adapters_option.${option.id}", checked.toString()) { fieldValues[option.id] = (!checked).toString() }
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1058,7 +1088,7 @@ private fun SelectStepContent(
             onClick = { submitSelection() },
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable(if (isLastStep) "btn_wizard_complete" else "btn_wizard_next") {
+                .testableClickable(if (isLastStep) "btn_wizard_complete" else "btn_wizard_next", enabled = selectOptions.isNotEmpty()) {
                     submitSelection()
                 },
             enabled = selectOptions.isNotEmpty()
@@ -1095,16 +1125,18 @@ private fun InputStepContent(
             }
         }
 
+        val filled = step.fields.filter { it.required }.all {
+            (fieldValues[it.name] ?: it.defaultValue)?.isNotBlank() == true
+        }
         Button(
             onClick = { onSubmit(fieldValues.toMap()) },
             modifier = Modifier
                 .fillMaxWidth()
                 .testableClickable(
-                    if (isLastStep) "btn_wizard_complete" else "btn_wizard_next"
+                    if (isLastStep) "btn_wizard_complete" else "btn_wizard_next",
+                    enabled = filled
                 ) { onSubmit(fieldValues.toMap()) },
-            enabled = step.fields.filter { it.required }.all {
-                (fieldValues[it.name] ?: it.defaultValue)?.isNotBlank() == true
-            }
+            enabled = filled
         ) {
             Text(if (isLastStep) localizedString("mobile.adapter_complete") else localizedString("mobile.common_next"))
         }

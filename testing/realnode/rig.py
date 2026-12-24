@@ -184,7 +184,53 @@ exec {self.venvbin} "$@" $K --listen 127.0.0.1:{self.port} --bootstrap {','.join
                 if "off" not in str(e).lower() and "visible" not in str(e).lower() and "bounds" not in str(e).lower(): raise
                 self.d.scroll_to(tag); time.sleep(.3)
         return self.d.click(tag)
+class WithAssistant(Dev):
+    """A device whose node is the AI assistant's: `ciris-agent` on its mock model, with its own server folded in (4242, 4243; its own API on 8080).
+    That server starts as shipped and would dial the real network, so this runs only in a closed room (`closed_room()`), on Linux.
+    `ver` names an installed one: venv<ver>/bin/python has the package `ciris-agent`."""
+    def __init__(self, leg, name, test_port, ver):
+        super().__init__(leg, name, 4242, test_port, ver=ver)
+    def env(self, **kw):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("CIRIS_", "HARNESS_", "GITHUB_", "PYTHON")) and "proxy" not in k.lower()}
+        e.update(CIRIS_HOME=str(self.home), CIRIS_DEVICE_CLASS="laptop", CIRIS_MOCK_LLM="true", CIRIS_TRACE_RUN_KIND="qa", PYTHONUNBUFFERED="1", **kw); return e
+    def node_up(self, wait=300, **kw):
+        no_way_out(); log = open(self.dir / "agent.log", "ab"); t = time.monotonic()
+        p = subprocess.Popen([str(R / f"venv{self.c['ver']}/bin/python"), "-m", "ciris_engine.cli", "--adapter", "api", "--port", "8080", "--mock-llm"], stdout=log, stderr=subprocess.STDOUT, env=self.env(**kw), cwd=self.home, start_new_session=True)
+        self._pid("node", p.pid); self.p = p
+        def ready():
+            if p.poll() is not None: raise SystemExit(f"the assistant ended ({p.returncode}): see {self.dir / 'agent.log'}")
+            h = http("GET", "http://127.0.0.1:8080/v1/system/health", timeout=3)[1]; h = h.get("data", h) if isinstance(h, dict) else {}
+            return h.get("initialization_complete") and http("GET", self.url + "/health", timeout=3)[0] == 200
+        until("the assistant and its node", ready, wait); self.say(f"assistant {self.c['ver']} up in {time.monotonic()-t:.0f}s"); return self
+    def node_down(self, sig=signal.SIGTERM):
+        q = self._pid("node")
+        if not q: return
+        os.killpg(q, sig)
+        try: os.waitpid(q, 0)
+        except OSError: pass
+        until("the assistant gone", lambda: not alive(q) and not self.listen_pid(), 60, soft=True); self.say("assistant down")
+    def setup(self, dest="new_id_with_agent", *a, user=None, timeout=300):
+        rec = self.ev / f"{self.name}-setup-{int(time.time())}.json"
+        r = subprocess.run([str(HARN), "run", dest, "--mode", "agent", "--test-url", f"http://127.0.0.1:{self.tp}", "--node-url", self.url, "--agent-url", "http://127.0.0.1:8080", "--username", user or self.user, "--password", PASSWORD,
+                            "--text", "model=mock:llm", "--record", str(rec), "--timeout", "120", "--no-display-name", *a], cwd=W, capture_output=True, text=True, timeout=timeout * 2, env={**os.environ, "HARNESS_MODEL": "mock:llm", "PYTHONPATH": str(W)})
+        (self.ev / (rec.stem + ".txt")).write_text(r.stdout + r.stderr); self.say(f"setup {dest} rc={r.returncode} {(r.stdout + r.stderr).strip().splitlines()[-1:] if r.returncode else ''}")
+        self.not_now(); return 0 if until("shell", lambda: self.has("destination_chats"), 90, soft=True) else (r.returncode or 1)
 import socket
+def closed_room():
+    """From here on this process and all it starts reach this computer and nothing else: a network of its own with only the loopback (Linux; needs root,
+    or a kernel that lets a user make one). Call it first, before anything is started."""
+    import fcntl, struct
+    if not hasattr(os, "unshare"): raise SystemExit("a closed room needs Linux and Python 3.12 or later")
+    os.unshare(os.CLONE_NEWNET if os.geteuid() == 0 else os.CLONE_NEWUSER | os.CLONE_NEWNET)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: fcntl.ioctl(s, 0x8914, struct.pack("16sH14s", b"lo", 0x1 | 0x40, b""))   # the loopback up: SIOCSIFFLAGS
+    no_way_out()
+def no_way_out():
+    """Ends the round if this process could reach anything beyond this computer. The addresses are reserved for documentation: nobody is behind them."""
+    for host in ("192.0.2.1", "198.51.100.1"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try: s.connect((host, 9))                        # no packet is sent: the kernel only looks for a way there
+            except OSError: continue
+        raise SystemExit("this computer's network is within reach: the assistant would dial the real one. Not started")
 def port_free(p):
     """As the app's PortRelease asks: a bind with no SO_REUSEADDR, so TIME_WAIT counts as held. IPv4 where the machine has no IPv6 (a container)."""
     try: s, any_address = socket.socket(socket.AF_INET6), "::"
@@ -210,6 +256,14 @@ def signin(a, user=None):
     if a.has("btn_local_login"): a.tap("btn_local_login")
     until("form", lambda: a.has("input_username"), 20); a.d.input("input_username", user or a.user); a.d.input("input_password", PASSWORD); a.tap("btn_login_submit")
     until("signed in", lambda: a.d.screen() != "Login", 60, soft=True); time.sleep(3); s = a.d.screen(); a.say(f"signed in -> {s}"); return s
+def sign_in_again(a):
+    """From a page before sign-in (the sign-in screen, its form, Server connection) back to the shell, for real; None, or why not."""
+    try:
+        if a.has("btn_server_back") and not a.has("destination_me"): a.tap("btn_server_back")
+        until("the sign-in screen", lambda: a.has("destination_me|btn_local_login|input_username"), 60, .5)
+        if not a.has("destination_me"): signin(a)
+        return None if until("the shell", lambda: a.has("destination_me"), 20, .5, soft=True) else f"signing in again ended on {a.d.screen()!r}"
+    except (SystemExit, DriverError) as e: return f"signing in again: {str(e)[:200]}"
 def reopen(a, **kw):
     a.app_up(**kw); until("first screen", lambda: a.d.screen() not in ("Startup", "", "unknown"), 120); time.sleep(2)
     s = a.d.screen(); a.say(f"app opened on {s}"); return signin(a) if s == "Login" else s

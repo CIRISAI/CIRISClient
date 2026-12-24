@@ -653,7 +653,7 @@ class SettingsViewModel(
             return
         }
 
-        logInfo(method, "Saving BYOK settings: provider=${_llmProvider.value}, model=${_llmModel.value}, baseUrl=${_llmBaseUrl.value}")
+        logInfo(method, "Saving BYOK settings: provider=${_llmProvider.value}, model=${_llmModel.value}, own address=${_llmBaseUrl.value.isNotBlank()}")
 
         viewModelScope.launch {
             _isSaving.value = true
@@ -1089,7 +1089,7 @@ class SettingsViewModel(
             try {
                 val response = apiClient.searchLocations(query = query, limit = 10)
                 _locationSearchResults.value = response.results
-                logDebug(method, "Found ${response.results.size} locations for query: $query")
+                logDebug(method, "Found ${response.results.size} places")
             } catch (e: Exception) {
                 logError(method, "Location search failed: ${e.message}")
                 _locationSearchResults.value = emptyList()
@@ -1104,7 +1104,7 @@ class SettingsViewModel(
      */
     fun selectLocation(location: LocationResultData) {
         val method = "selectLocation"
-        logInfo(method, "Selecting location: ${location.displayName}")
+        logInfo(method, "Selecting a place")
 
         _selectedLocation.value = location
         _locationSearchQuery.value = location.displayName
@@ -1115,7 +1115,7 @@ class SettingsViewModel(
                 val result = apiClient.updateUserLocation(location)
                 if (result.success) {
                     _currentLocationDisplay.value = result.locationDisplay
-                    logInfo(method, "Location saved successfully: ${result.locationDisplay}")
+                    logInfo(method, "The picked place is saved")
                 } else {
                     logError(method, "Failed to save location: ${result.message}")
                     _errorMessage.value = "Failed to save location: ${result.message}"
@@ -1147,7 +1147,7 @@ class SettingsViewModel(
                 val location = apiClient.getCurrentLocation()
                 if (location.configured && location.displayName != null) {
                     _currentLocationDisplay.value = location.displayName
-                    logDebug(method, "Loaded current location: ${location.displayName}")
+                    logDebug(method, "Loaded the saved place")
                 } else {
                     _currentLocationDisplay.value = null
                     logDebug(method, "No location configured")

@@ -320,7 +320,7 @@ class SetupViewModel(
         val url = node.heldSignInUrl(provider, nonce)
         update { it.copy(held = HeldSignInState(HeldSignInPhase.WAITING, provider, url)) }
         val opened = try { openBrowser(url) } catch (e: Exception) { false }
-        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"}, url=$url)")
+        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"})")
         if (!opened) update { it.copy(held = it.held.copy(browserOpened = false)) }
         heldJob = viewModelScope.launch {
             val result = ai.ciris.mobile.shared.auth.collectBrowserSignIn(
@@ -665,7 +665,8 @@ class SetupViewModel(
         reads { it.copy(keysetDir = src, keysetRead = ReadStatus.LOADING, keyset = null) }
         viewModelScope.launch {
             val v = try { node.inspectKeyset(src) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            reads { it.copy(keyset = v, keysetRead = if (v == null) ReadStatus.FAILED else ReadStatus.OK) }
+            // Another folder was named while this one was looked at: its answer would read as that folder's.
+            reads { if (it.keysetDir != src) it else it.copy(keyset = v, keysetRead = if (v == null) ReadStatus.FAILED else ReadStatus.OK) }
         }
     }
 
@@ -1037,7 +1038,6 @@ class SetupViewModel(
         const val OWNER_STANDING_UNREADABLE = "owner_standing_unreadable"
         const val OWNER_STANDING_UNAVAILABLE = "owner_standing_unavailable"
         const val NO_NODE = "no_node"
-        const val ADD_DEVICE_CANCEL_REREADS = 3
         const val ADD_DEVICE_JOIN_IN_FLIGHT = "add_device.join_in_flight"
         const val ADD_DEVICE_UNREACHABLE = "add_device.unreachable"
         const val ADD_DEVICE_OWNER_ROUTE_PENDING = "add_device.owner_route_pending"

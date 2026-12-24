@@ -1,7 +1,7 @@
 # CSD-085 — Claim a node (binding a responsible party to an unowned key)
 
 **CSD**: CSD-085 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, B10 · **Reads against**: `docs/FSD-remote-first-run-claim.md`
-**Flow**: `testing/flows/drafts/csd-085-claim-node.yaml` (floor `>=0.5.224`); its three text fields are not drivable yet and its no-signer step needs the local node stopped mid-flow (see §5)
+**Flow**: `testing/flows/drafts/csd-085-claim-node.yaml` (floor `>=0.5.224`); its no-signer step needs the local node stopped mid-flow (see §5)
 
 ```yaml csd:stage
 stage: building
@@ -134,19 +134,19 @@ fields:
     type: string
     example: "CIRIS-V1-7QF2-...."
     renders: "the NodeCode field — pasted or scanned; dashed form accepted"
-    tag: field_claim_node_code
+    tag: input_claim_node_code
   - ceg: x_private:claim_pin
     use: emit
     type: string
     example: "XXXX-XXXX"
     renders: "the one-time PIN field. A human reads the PIN from the target node's claim_pin file (its banner names the file, never the PIN); it never travels over HTTP by design"
-    tag: field_claim_node_pin
+    tag: input_claim_node_pin
   - ceg: x_private:owner_display_name
     use: emit
     type: string
     example: "Eric"
     renders: "the display name bound to the founder's federation identity"
-    tag: field_claim_node_displayname
+    tag: input_claim_node_displayname
   - ceg: x_private:cohort_scope
     use: emit
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
@@ -170,7 +170,7 @@ fields:
     type: string
     example: "pin_invalid"
     renders: "two DIFFERENT failures with two different remedies: 'Could not connect to that node' (bootstrap.error) and 'The claim was refused' (bootstrap.claimError)"
-    tag: "proposed:txt_claim_error"
+    tag: txt_claim_node_claim_error
 ```
 
 **The cohort picker offers what the node accepts, `self` first.** A claim is
@@ -186,10 +186,10 @@ widening order). A node that does not declare it accepts the three
 label for is shown as the node names it.
 
 ```yaml csd:states
-populated: {tag: field_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
+populated: {tag: input_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
 empty:     {tag: card_claim_no_signer, renders: "this device's own node is not running: the form renders but Claim is disabled, and the card says why. A claim form with no signer behind it is an empty form in the only sense that matters here"}
 loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Claiming…' on the button, a spinner in it, and every field disabled"}
-error:     {tag: "proposed:txt_claim_error", renders: "the node's own refusal — 'pin_invalid', 'already owned', a transport failure — never folded into one sentence"}
+error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned', a transport failure — never folded into one sentence"}
 ```
 
 ### 2.1 What the screen models (CSD/5)
@@ -301,9 +301,11 @@ instances:
   # A minor band on record: the refusal, in place of the form. A card with a title and one sentence; its one Action opens the documentation.
   - {id: refused, primitive: CardShell, slots: [title], present: "ownership_result = adult_required"}
   - {id: no_signer, primitive: FieldRow, present: "signer = failed and ownership_result = none", was: card_claim_no_signer}
-  - {id: node_code, primitive: Field, var: node_code, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_code}
-  - {id: pin, primitive: Field, var: pin, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_pin}
-  - {id: display_name, primitive: Field, var: display_name, present: "signer = ok and open", enabled: "claim != pending", was: field_claim_node_displayname}
+  # The form is drawn whatever the signer's read said, so it can be filled in while this device's node is started; without the
+  # signer Claim is off and `no_signer` above it says why (ClaimNodeScreen.kt:158-172, :244).
+  - {id: node_code, primitive: Field, var: node_code, present: open, enabled: "claim != pending", was: input_claim_node_code}
+  - {id: pin, primitive: Field, var: pin, present: open, enabled: "claim != pending", was: input_claim_node_pin}
+  - {id: display_name, primitive: Field, var: display_name, present: open, enabled: "claim != pending", was: input_claim_node_displayname}
   - {id: claim_error, primitive: FieldRow, present: "claim_result in [refused, failed]"}
   - {id: anchor_approving, primitive: FieldRow, of: anchor, present: "anchor = pending", was: txt_claim_anchor_approving}
   - {id: anchor_line, primitive: FieldRow, present: "claim_result = claimed and anchor_result in [anchored, refused, not_known]", was: txt_claim_anchor}
@@ -318,10 +320,12 @@ acts:
   - {id: refuse_minor, present: "age_seen = ok and age_seen.minor and ownership_result = none", effect: [{set: {ownership_result: adult_required}}]}
   # The refusal's link to the documentation, opened in the browser. Nothing is sent to a node.
   - {id: refused_help, present: "ownership_result = adult_required", effect: []}
+  # Off without the signer, for the reason `no_signer` draws, and while the claim is out, when the button itself reads
+  # `mobile.claim_node_claiming`.
   - id: claim_node
-    present: "signer = ok and open"
-    enabled: "claim != pending"
-    reason: mobile.claim_node_claiming
+    present: open
+    enabled: "signer = ok and claim != pending"
+    reason: mobile.claim_node_no_signer
     was: btn_claim_node_submit
     effect:
       - set: {claim_result: none}
@@ -329,8 +333,8 @@ acts:
         on_ok:      [{set: {claim_result: claimed}}, {ask: session_seen}]
         on_refused: [{set: {claim_result: refused}}]
         on_fail:    [{set: {claim_result: failed}}, {ask: owned}]
-  # Back leaves; Claim another and Continue (to the consent screen) are the buttons of a landed claim. Their own onClick does the work
-  # (the empty lambda of `testableClickable` is the defect named in section 5), so the model has them leave.
+  # Back leaves; Claim another and Continue (to the consent screen) are the buttons of a landed claim. Their own onClick does the work,
+  # and a test's press does the same, so the model has them leave.
   - {id: back, effect: [{leave: true}], was: btn_claim_node_back}
   - {id: another, present: "claim_result = claimed", effect: [{leave: true}], was: btn_claim_node_another}
   - {id: to_consent, present: "claim_result = claimed", effect: [{leave: true}], was: btn_claim_node_to_consent}
@@ -348,8 +352,21 @@ acts:
 - id: claim-no-answer-no-reread
   card: 'a claim that got no answer asks this device''s own node what it holds (GET /v1/setup/owned-nodes) and says what it found; the claim is never re-sent'
   code: 'a claim that got no answer is worded from the exception and nothing is asked; only a claim that landed refreshes the list'
+  issue: 'CIRISClient#680'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: 'Claim failed: \$\{e\.message\}'
+- id: claim-on-while-the-signer-is-asked
+  card: 'Claim is off until this device''s own node has answered that it can sign (`signer = ok`)'
+  code: 'it is off only once the answer was no: while the node is still asked, and when it did not answer, a press starts the claim'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
+  open_while: 'val signerMissing = bootstrap\.localSignerReady == false'
+- id: claim-off-while-blank-says-nothing
+  card: 'a disabled act says why (CSD/5 L5)'
+  code: 'Claim is greyed while the code or the PIN is blank, and no line says that both are needed'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ClaimNodeScreen.kt
+  open_while: 'codeInput\.isNotBlank\(\) && pinInput\.isNotBlank\(\) && !claimed'
 ```
 
 ## 3. Contracts (who)
@@ -357,7 +374,7 @@ acts:
 | value | endpoint | owner | state |
 |---|---|---|---|
 | the cohort scopes the claim may name | `GET {local}/v1/setup/status` → `data.cohort_scopes` (widening order) | CIRISServer 0.5.242 (CIRISServer#666, PR #835) | **unreleased.** Read once the local signer is up (`getNodeCohortScopes`, `NodeSwitcherViewModel.checkLocalSigner`); absent on an older node, which accepts `self`, `family`, `community` |
-| the signed-in person's own age band | `GET {local}/v1/self/age` → `band` (owner session) | CIRISServer 0.6.4+ | live — read on entry and before the claim is sent (`getAgeSelf`, `NodeSwitcherViewModel.ensureClaimAge`). A minor band (`minor`, `under_13`, `13_15`, `16_17`) refuses; `adult` and `unknown` do not. A self-declared adult reads `unknown` on 0.6 today (CIRISClient#379), which claims |
+| the signed-in person's own age band | `GET {local}/v1/self/age` → `band` (owner session) | CIRISServer 0.6.0+ | live — read on entry and before the claim is sent (`getAgeSelf`, `NodeSwitcherViewModel.ensureClaimAge`). A minor band (`minor`, `under_13`, `13_15`, `16_17`) refuses; `adult` and `unknown` do not. A self-declared adult reads `adult` since 0.6.10 and `unknown` before (CIRISClient#379); both claim |
 | is the local signer up | `GET /v1/identity` via `isLocalNodeUp` | CIRISServer `src/compose.rs:3132` (static JSON, a liveness probe) | live — `NodeSwitcherViewModel.kt:839` |
 | the code to claim | `GET /v1/federation/node-code` | CIRISServer `src/federation_nodecode.rs` — `{code, qr_payload, key_id, alias_hint}` | live — `getNodeCode` (`NodeSwitcherViewModel.kt:675`), this device's own code for the other side to scan |
 | the claimed device picks up its session | `POST /v1/setup/claimed-session {claim_pin}` | CIRISServer 0.5.218 (loopback, 15-minute hold) | **not called from this screen.** A claim by another device succeeds WITHOUT a session (`session_pickup: "local"`); the claimed device collects it here. `ClaimRemoteResponse` lacks `cohort_scope`, `owner_binding_attestation_id`, `session_pickup`, `claimer_key_admitted`, `local_directory_updated`, and nothing handles a claim that succeeds with no session. Belongs with the approve-a-new-device pass |
@@ -388,7 +405,7 @@ Open the screen with this device's node running.
 ```yaml
 expect:
   state: populated
-  visible: [field_claim_node_code, field_claim_node_pin, field_claim_node_displayname, radio_cohort_self, btn_claim_node_submit]
+  visible: [input_claim_node_code, input_claim_node_pin, input_claim_node_displayname, radio_cohort_self, btn_claim_node_submit]
   absent: [card_claim_no_signer]
 ```
 
@@ -405,7 +422,7 @@ Enter a NodeCode and a wrong PIN, submit.
 ```yaml
 expect:
   state: error
-  visible: ["proposed:txt_claim_error"]
+  visible: [txt_claim_node_claim_error]
 ```
 
 The refusal text is the bundle's, by `ClaimFailure.messageKey`
@@ -431,27 +448,12 @@ expect:
 
 **Platforms.** Four. wasm has no local signer and should refuse the screen.
 
-**Not tested here — and this is why the stage is `envisioned`.** All three input
-fields are `Modifier.testable(...)` with **no** `rememberInputSinks` anywhere in
-`ClaimNodeScreen.kt`, so `/input` has nothing listening:
-`client/tools/check_ui_drivable.py --list` names `field_claim_node_code`,
-`field_claim_node_pin`, `field_claim_node_displayname` and `btn_claim_node_back`.
-The five-platform gate can open this screen and cannot type into it — which
-means **the only constitutional act in the first-run path has no automated
-coverage at all**.
+**Not tested here.** The three input fields take `/input` and every button takes `/click`
+(CIRISClient#629). The claim itself needs a second, unclaimed node and a PIN read from its
+`claim_pin` file, which no fixture provides; `testing/gate/node_fixture.py` starts one node.
+So **a claim that lands, the only constitutional act in the first-run path, has no automated
+coverage**.
 
-Also untested: the claim itself needs a second, unclaimed node and a PIN read
-from its `claim_pin` file, which no fixture provides; `testing/gate/node_fixture.py`
-starts one node.
-
-**The ask, in order.** (1) `CirisTextField` for all three fields — drivable by
-construction (`ui/primitives/Controls.kt:91`). (2) Tags for the role, the phase
-and the two error kinds. (3) A two-node fixture, or an explicit statement in
-`testing/README.md` that the remote claim is manual. (4) **CIRISServer**: an off-host claim-posture read.
-
-**One open defect.** `btn_claim_node_another` and
-`btn_claim_node_to_consent` pass an empty lambda to `testableClickable`
-(`ClaimNodeScreen.kt:320, 331`) — the real work is in the Button's own
-`onClick`. A `/click` on either registers and does nothing, which is the
-"a no-op click is indistinguishable from success" failure of CIRISClient#28,
-present on two controls.
+**The ask, in order.** (1) Tags for the role, the phase and a connection that failed.
+(2) A two-node fixture, or an explicit statement in `testing/README.md` that the
+remote claim is manual. (3) **CIRISServer**: an off-host claim-posture read.
