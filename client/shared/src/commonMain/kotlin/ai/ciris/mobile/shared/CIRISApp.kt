@@ -5441,7 +5441,6 @@ private fun CIRISAppSession(
                         // AuthAdminDep-gated and unreachable here: having no token is WHY
                         // this screen is showing. So the wipe is client-side.
                         platformLog(TAG, "[INFO][onResetSetup] User initiated device reset — wiping local data")
-                        loginSignIn.outcome = null
                         interactViewModel.resetState()
 
                         // OFF THE UI THREAD. Every actual does synchronous filesystem work —
@@ -5449,8 +5448,8 @@ private fun CIRISAppSession(
                         // this callback runs on Compose's main thread. On a populated install
                         // that freezes the reset screen for seconds and can trip an Android
                         // ANR before any feedback appears, which reads as the reset hanging
-                        // rather than working.
-                        coroutineScope.launch {
+                        // rather than working. While it runs the screen says so and draws nothing to press.
+                        loginSignIn.erase {
                             // STOP THE NODE BEFORE DELETING ITS LIVE FILES (Codex, PR #9).
                             // This used to run after the wipe. On Windows an open SQLite or
                             // log handle makes deletion fail outright; on Unix it succeeds
@@ -5591,14 +5590,14 @@ private fun CIRISAppSession(
                                 // action look like nothing happened at all. The user is
                                 // told, on the screen that tells them, and the session is
                                 // dropped so a half-wiped node cannot be signed back into.
-                                loginSignIn.outcome = LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
                                 settingsViewModel.logout {
                                     currentAccessToken = null
                                     platformLog(TAG, "[WARN][onResetSetup] wipe failed — logged out, staying on Login")
-                                }
+                                }.join()
                                 currentScreen = Screen.Login
                                 // Nothing starts CIRIS here: the supervisor may again.
                                 ai.ciris.mobile.shared.backend.BackendHold.release()
+                                LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
                             } else {
                                 settingsViewModel.logout {
                                     currentAccessToken = null
@@ -5639,7 +5638,8 @@ private fun CIRISAppSession(
                                     } else {
                                         ai.ciris.mobile.shared.platform.AppRestarter.restartApp()
                                     }
-                                }
+                                }.join()
+                                null
                             }
                         }
                     },
