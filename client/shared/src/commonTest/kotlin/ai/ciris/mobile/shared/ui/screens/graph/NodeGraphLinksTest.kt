@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.DelegationDto
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsState
 import ai.ciris.mobile.shared.viewmodels.GrantDirectionState
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -44,6 +45,15 @@ class NodeGraphLinksTest {
         val answered = graph(delegations = listOf(DelegationDto(clientId = "scout", scope = "owner:act-on-behalf")))
         assertEquals(listOf("scout"), answered.vertices.filter { it.kind == NodeVertexKind.AGENT }.map { it.label })
         assertEquals(listOf("Sie > scout"), answered.lines(EdgeCategory.PARTNERSHIP))
+    }
+
+    @Test
+    fun the_arrow_of_a_link_points_the_same_way_where_one_reads_from_the_right() {
+        // The other end's name stands to the right of the arrow, or, in Arabic, to the left of it.
+        assertEquals("→", linkArrow(outgoing = true, LayoutDirection.Ltr))
+        assertEquals("←", linkArrow(outgoing = false, LayoutDirection.Ltr))
+        assertEquals("←", linkArrow(outgoing = true, LayoutDirection.Rtl))
+        assertEquals("→", linkArrow(outgoing = false, LayoutDirection.Rtl))
     }
 
     @Test

@@ -16,6 +16,9 @@ import ai.ciris.mobile.shared.viewmodels.DelegationsViewModel
 import ai.ciris.mobile.shared.viewmodels.DevicePagesWire
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -63,14 +67,20 @@ class NodesPageTest {
         Dispatchers.resetMain()
     }
 
-    private fun nodes() = NodeSwitcherViewModel(CIRISApiClient(wire.url, "tok")).also { made += it }
+    private fun nodes() = NodeSwitcherViewModel(wire.client()).also { made += it }
 
     private fun page(
         vm: NodeSwitcherViewModel = nodes(),
         words: LocalizationManager = FirstRunKit.english,
         delegations: DelegationsViewModel? = null,
-    ) = DevicePageOnScreen(words, height = 2400) {
-        ManageNodesScreen(viewModel = vm, onBack = {}, onClaimNode = {}, delegationsViewModel = delegations)
+        width: Int = 900,
+        height: Int = 2400,
+        textScale: Float = 1f,
+        reads: LayoutDirection = LayoutDirection.Ltr,
+    ) = DevicePageOnScreen(words, width, height, textScale) {
+        CompositionLocalProvider(LocalLayoutDirection provides reads) {
+            ManageNodesScreen(viewModel = vm, onBack = {}, onClaimNode = {}, delegationsViewModel = delegations)
+        }
     }
 
     private fun said(key: String, vararg params: Pair<String, String>) = FirstRunKit.english.getString(key, params.toMap())
@@ -243,7 +253,7 @@ class NodesPageTest {
     }
 
     private fun delegations(answer: suspend () -> List<DelegationDto>) = DelegationsViewModel(
-        CIRISApiClient(wire.url, "tok"),
+        wire.client(),
         api = object : DelegationsApi by NothingElse {
             override suspend fun list() = answer()
         },
@@ -293,7 +303,7 @@ class NodesPageTest {
     @Test
     fun a_device_with_an_address_becomes_the_active_one_and_the_others_say_why_they_wait() {
         DevicePagesWire().use { other ->
-            val api = CIRISApiClient(wire.url, "tok")
+            val api = wire.client()
             val vm = NodeSwitcherViewModel(api).also { made += it }
             page(vm).use { page ->
                 page.settled("populated")
@@ -353,6 +363,99 @@ class NodesPageTest {
         } finally {
             folder.deleteRecursively()
         }
+    }
+
+    @Test
+    fun what_a_press_at_the_end_of_the_list_came_to_is_in_sight() {
+        val folder = Files.createTempDirectory("nodes-usb").toFile()
+        try {
+            val vm = nodes()
+            page(vm, height = 500).use { page ->
+                page.settled("populated")
+                page.press("btn_nodes_view_list")
+                assertFalse(page.inSight("btn_nodes_save_usb"), "the page is longer than this window")
+                page.scrollToEnd()
+                assertTrue(page.inSight("btn_nodes_save_usb"), "and this is where Save to USB is pressed")
+                assertFalse(page.inSight(thisDevice), "with the top of the list scrolled away")
+                vm.saveNodeListToUsb(File(folder, "gone").path)
+                page.await("the line, where the person is looking") { page.inSight("card_nodes_banner") }
+                vm.saveNodeListToUsb(folder.path)
+                page.await("and the good news too") { page.inSight("card_nodes_notice") }
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    // ── on a small phone ─────────────────────────────────────────────────────
+
+    @Test
+    fun every_button_of_the_list_is_there_to_be_read() = page(words = DevicePageOnScreen.german, width = 360).use { page ->
+        page.settled("populated")
+        page.press("btn_nodes_view_list")
+        val ofOneDevice = listOf("switch", "edit", "remove").map { "btn_node_${it}_node-cabin-7" }
+        val ofThePage = listOf("btn_add_node_by_code", "btn_add_node_by_url", "btn_nodes_save_usb", "btn_nodes_restore_usb")
+        for (button in ofOneDevice + ofThePage) {
+            val seen = page.box(button)
+            assertTrue(seen.w > 48 && seen.h <= 48, "$button has its words on one line: $seen")
+        }
+    }
+
+    @Test
+    fun what_is_said_above_the_graph_leaves_it_half_of_the_room() {
+        wire.answers[OWNED] = 500 to ""
+        page(words = DevicePageOnScreen.german, width = 360, height = 640, textScale = 1.6f).use { page ->
+            page.settled("error")
+            assertTrue(page.inSight("nodes_error"))
+            assertTrue(page.box("canvas_nodes_mesh").h > 640 / 3, "the graph: ${page.box("canvas_nodes_mesh")}")
+            page.scrollToEnd("nodes_lines")
+            assertTrue(page.inSight("txt_nodes_links_unread"), "the rest of it is one scroll away")
+            assertFalse(page.inSight("nodes_error"))
+        }
+    }
+
+    @Test
+    fun in_a_low_window_the_end_of_a_devices_panel_can_be_reached_and_the_answer_to_its_button_is_in_sight() =
+        page(words = DevicePageOnScreen.german, width = 360, height = 400, textScale = 1.6f).use { page ->
+            page.settled("populated")
+            page.scrollToEnd("nodes_lines")
+            page.press("node_graph_node_node-cabin-7")
+            assertFalse(page.inSight("btn_graph_node_remove_node-cabin-7"), "the panel is higher than the graph")
+            page.scrollToEnd("nodes_vertex_panel")
+            assertTrue(page.inSight("btn_graph_node_remove_node-cabin-7"))
+            page.press("btn_graph_node_switch_node-cabin-7")
+            page.await("the answer, though the lines were scrolled") { page.inSight("card_nodes_banner") }
+        }
+
+    @Test
+    fun the_person_stays_in_the_middle_of_the_graph_while_the_lines_above_it_come_and_go() {
+        fun DevicePageOnScreen.inTheMiddle(tag: String) {
+            val (graph, vertex) = box("canvas_nodes_mesh") to box(tag)
+            assertTrue(abs((graph.y + graph.h / 2) - (vertex.y + vertex.h / 2)) <= 2, "$tag: $vertex in $graph")
+        }
+        val answer = wire.hold(OWNED)
+        page(height = 900).use { page ->
+            page.await("the read is out") { page.state == "loading" }
+            val before = page.box("canvas_nodes_mesh").h
+            page.inTheMiddle(YOU)
+            answer.countDown()
+            page.settled("populated")
+            assertTrue(page.box("canvas_nodes_mesh").h > before, "the loading above it is gone")
+            page.inTheMiddle("node_graph_node_ada-1a2b3c")
+        }
+    }
+
+    @Test
+    fun where_one_reads_from_the_right_a_press_on_a_device_is_a_press_on_that_device() {
+        wire.answers[OWNED] = 200 to """{"owner":"ada-1a2b3c","nodes":[{"key_id":"home-1","is_self":true},""" +
+            """{"key_id":"cabin-2","is_self":false},{"key_id":"boat-3","is_self":false}]}"""
+        fun places(reads: LayoutDirection) = page(reads = reads).use { page ->
+            page.settled("populated")
+            page.vertices.associateWith { page.box(it).x }
+        }
+        val drawn = places(LayoutDirection.Ltr)
+        assertNotEquals(drawn["node_graph_node_cabin-2"], drawn["node_graph_node_boat-3"], "they stand side by side")
+        assertEquals(drawn, places(LayoutDirection.Rtl), "the picture is the same one, so the places to press are too")
     }
 
     // ── a node by its code ───────────────────────────────────────────────────

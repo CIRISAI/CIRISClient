@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -58,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -287,31 +291,50 @@ fun ManageNodesScreen(
                 else -> localizedString("mobile.manage_nodes_empty")
             }
 
-            if (view == "graph") {
-                val activeId by viewModel.activeProfileId.collectAsState()
-                val isSwitching by viewModel.isSwitching.collectAsState()
-                val delegations = delegationsViewModel?.answered()
-                val consent = if (consentObjectsViewModel != null) {
-                    consentObjectsViewModel.state.collectAsState().value
-                } else {
-                    ConsentObjectsState()
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    // What is said above the graph scrolls on its own and takes at most half of the room, so on a small
-                    // window neither it nor the graph pushes the other out of reach.
-                    val most = maxHeight / 2
-                    Column(Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = most)
-                                .testableVerticalScroll(name = "nodes_graph_lines")
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            NodesLines(viewModel)
+            val delegations = if (view == "graph") delegationsViewModel?.answered() else null
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // What is said stands above the graph and above the list, never at the end of what scrolls: Save to USB is
+                // pressed at the end of the list, Set active on any row, and an answer out of sight reads as none. It scrolls
+                // on its own and takes at most half of the room, so in a small window or in large text it doesn't push the
+                // graph or the list out of reach.
+                val most = maxHeight / 2
+                val said = rememberTestableScrollState(name = "nodes_lines")
+                val banner by viewModel.error.collectAsState()
+                val notice by viewModel.notice.collectAsState()
+                // The outcome of a press stands at its top: a new one brings that back into sight.
+                LaunchedEffect(banner, notice) { said.scrollTo(0) }
+                Column(Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = most)
+                            .verticalScroll(said)
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        NodesLines(viewModel)
+                        if (view == "graph") {
                             OwnedNodesBlock(ownedRead, empty)
+                            // A line that is not there is no "no": this page asks for none of these, so it says which are
+                            // missing.
+                            val unread = localizedString(
+                                if (delegations == null) "mobile.manage_nodes_graph_unread" else "mobile.manage_nodes_graph_unread_consent",
+                            )
+                            Text(
+                                text = unread,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testable("txt_nodes_links_unread", unread),
+                            )
+                        }
+                    }
+                    if (view == "graph") {
+                        val activeId by viewModel.activeProfileId.collectAsState()
+                        val isSwitching by viewModel.isSwitching.collectAsState()
+                        val consent = if (consentObjectsViewModel != null) {
+                            consentObjectsViewModel.state.collectAsState().value
+                        } else {
+                            ConsentObjectsState()
                         }
                         NodeGraphView(
                             profiles = rows,
@@ -325,34 +348,22 @@ fun ManageNodesScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp),
                         )
-                        // A line that is not there is no "no": this page asks for none of these, so it says which are missing.
-                        val unread = localizedString(
-                            if (delegations == null) "mobile.manage_nodes_graph_unread" else "mobile.manage_nodes_graph_unread_consent",
-                        )
-                        Text(
-                            text = unread,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .testable("txt_nodes_links_unread", unread),
+                    } else {
+                        NodesListView(
+                            viewModel = viewModel,
+                            ownedNodesRead = ownedRead,
+                            rows = rows,
+                            empty = empty,
+                            onClaimNode = onClaimNode,
+                            onVerifyAgent = onVerifyAgent,
+                            onAddFederationId = onAddFederationId,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
-            } else {
-                NodesListView(
-                    viewModel = viewModel,
-                    ownedNodesRead = ownedRead,
-                    rows = rows,
-                    empty = empty,
-                    onClaimNode = onClaimNode,
-                    onVerifyAgent = onVerifyAgent,
-                    onAddFederationId = onAddFederationId,
-                    modifier = Modifier.weight(1f),
-                )
             }
         }
     }
@@ -399,6 +410,7 @@ private fun RowScope.ViewTab(
 /**
  * The LIST half of the toggle — the original Manage Nodes CRUD surface, intact.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NodesListView(
     viewModel: NodeSwitcherViewModel,
@@ -443,8 +455,6 @@ private fun NodesListView(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        NodesLines(viewModel)
-
             // ── Node list ────────────────────────────────────────────────────
             // CSD-035 §2.2: loading, empty, a read list and an UNVERIFIED list
             // (the owned-nodes read failed; the rows are the local fallback)
@@ -481,7 +491,7 @@ private fun NodesListView(
             Spacer(Modifier.height(4.dp))
 
             // ── Add actions ──────────────────────────────────────────────────
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val toggleByCode = {
                     showAddByCode = !showAddByCode
                     showAddByUrl = false
@@ -730,16 +740,16 @@ private fun NodesListView(
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { showSaveUsbPicker = true },
-                    modifier = Modifier.weight(1f).testableWithHandler("btn_nodes_save_usb") { showSaveUsbPicker = true },
+                    modifier = Modifier.testableWithHandler("btn_nodes_save_usb") { showSaveUsbPicker = true },
                 ) {
                     Text(localizedString("mobile.manage_nodes_save_usb"))
                 }
                 OutlinedButton(
                     onClick = { showRestoreUsbPicker = true },
-                    modifier = Modifier.weight(1f).testableWithHandler("btn_nodes_restore_usb") { showRestoreUsbPicker = true },
+                    modifier = Modifier.testableWithHandler("btn_nodes_restore_usb") { showRestoreUsbPicker = true },
                 ) {
                     Text(localizedString("mobile.manage_nodes_restore_usb"))
                 }
@@ -766,6 +776,7 @@ private fun NodesListView(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NodeRow(
     profile: NodeProfile,
@@ -819,12 +830,13 @@ private fun NodeRow(
             Text(profile.baseUrl, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             // key_id + pinned/auth status line.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 profile.pinnedKeyId?.let {
                     Text(
                         text = localizedString("mobile.accord_ceremony_key_id_label") + ": ${it.take(20)}…",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
                 StatusChip(
@@ -839,8 +851,8 @@ private fun NodeRow(
                 )
             }
 
-            // Action row.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Action row. It wraps, as the line above it: on a phone the last button had no room left to be seen.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isEditing) {
                     Button(onClick = onSaveEdit, modifier = Modifier.testableWithHandler("btn_node_save_${profile.id}") { onSaveEdit() }) {
                         Text(localizedString("mobile.manage_nodes_save"))

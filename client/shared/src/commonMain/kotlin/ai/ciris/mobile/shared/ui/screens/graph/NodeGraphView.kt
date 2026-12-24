@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.DelegationDto
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsState
@@ -16,12 +17,14 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -61,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
@@ -448,7 +454,6 @@ fun NodeGraphView(
 
     var viewport by remember { mutableStateOf(GraphViewport()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var centered by remember { mutableStateOf(false) }
     var selectedId by remember { mutableStateOf<String?>(null) }
 
     // Drop a stale selection if the mesh changed underneath us.
@@ -462,15 +467,13 @@ fun NodeGraphView(
             .clip(RoundedCornerShape(12.dp))
             .background(GraphColors.Background)
             .onSizeChanged { sz ->
+                // What is in the middle stays there, first of all the person: the lines above the graph come and go, and with
+                // them its height.
+                viewport = viewport.copy(
+                    offsetX = viewport.offsetX + (sz.width - canvasSize.width) / 2f / viewport.scale,
+                    offsetY = viewport.offsetY + (sz.height - canvasSize.height) / 2f / viewport.scale,
+                )
                 canvasSize = sz
-                if (!centered && sz.width > 0 && sz.height > 0) {
-                    // Centre world-origin in the viewport (scale starts at 1f).
-                    viewport = viewport.copy(
-                        offsetX = sz.width / 2f,
-                        offsetY = sz.height / 2f,
-                    )
-                    centered = true
-                }
             },
     ) {
         // ── (No neural/"rings" backdrop here) ───────────────────────────────
@@ -560,8 +563,11 @@ fun NodeGraphView(
             val glyphDp = with(density) { (rPx * 1.1f).toDp() }
             val tagKey = (v.keyId ?: v.id).replace(Regex("[^A-Za-z0-9_-]"), "_")
             Box(
+                // From the left in every language, as the canvas draws: counted from the right, a device's own sign and
+                // tap target would stand on another device.
                 modifier = Modifier
-                    .offset { IntOffset((screenX - rPx).roundToInt(), (screenY - rPx).roundToInt()) }
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset { IntOffset((screenX - rPx).roundToInt(), (screenY - rPx).roundToInt()) }
                     .size(sizeDp)
                     .testableClickable("node_graph_node_$tagKey") { selectedId = v.id },
                 contentAlignment = Alignment.Center,
@@ -611,7 +617,7 @@ fun NodeGraphView(
                 }
             } else {
                 Column(
-                    Modifier.testable("card_nodes_legend_panel").padding(10.dp),
+                    Modifier.testable("card_nodes_legend_panel").testableVerticalScroll(name = "nodes_legend").padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     // Header row doubles as the collapse toggle.
@@ -704,6 +710,12 @@ private fun LegendIconRow(icon: ImageVector, color: Color, label: String) {
     }
 }
 
+/** The arrow before the other end's name: from here to it, or from it to here. The name stands after the arrow, so to its
+ *  left where one reads from the right, and an arrow is not mirrored by itself. */
+internal fun linkArrow(outgoing: Boolean, reads: LayoutDirection): String =
+    if (outgoing == (reads == LayoutDirection.Ltr)) "→" else "←"
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VertexDetailPanel(
     vertex: NodeGraphVertex,
@@ -715,7 +727,8 @@ private fun VertexDetailPanel(
 ) {
     val incident = data.edges.filter { it.source == vertex.id || it.target == vertex.id }
     Column(
-        modifier = Modifier.padding(16.dp),
+        // It scrolls where the graph is lower than it is: its buttons are at its end.
+        modifier = Modifier.testableVerticalScroll(name = "nodes_vertex_panel").padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -777,7 +790,7 @@ private fun VertexDetailPanel(
                 val outgoing = e.source == vertex.id
                 val otherId = if (outgoing) e.target else e.source
                 val other = data.byId[otherId]?.label ?: otherId
-                val arrow = if (outgoing) "→" else "←"
+                val arrow = linkArrow(outgoing, LocalLayoutDirection.current)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(e.category.color()))
                     Text(
@@ -792,7 +805,7 @@ private fun VertexDetailPanel(
         // Node actions (switch / remove) — reuse the existing NodeSwitcher ops.
         vertex.profile?.let { p ->
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!vertex.isActive) {
                     OutlinedButton(
                         onClick = { onSwitchNode(p) },

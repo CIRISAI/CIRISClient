@@ -240,7 +240,7 @@ instances:
   # The graph: one vertex per row, around the person (NodeGraphView). The list is its twin.
   - {id: mesh, primitive: GraphView, present: "view = graph"}
   # Its lines to AI assistants, for consent and for trust are other pages' reads or nobody's: which of them this
-  # picture does not hold is said under it, always.
+  # picture does not hold is said above it, always.
   - {id: links_unread, primitive: FieldRow, present: "view = graph"}
   - {id: legend_panel, primitive: CardShell, present: "view = graph and legend"}
   - {id: vertex_panel, primitive: CardShell, present: "view = graph and selected"}
@@ -346,6 +346,13 @@ holds no single owner, or the one it holds owns nothing it could read. The
 app's own list always holds this device, so that the app has somewhere to
 stand; after such an answer none of it is drawn (`nodesDrawn`), except beside a
 node added this session, where this device stays as the way back.
+
+*Where it is said.* What a press came to (the banner and the notice) and, over
+the graph, the read's block and the links line stand above the graph and above
+the list, never at the end of what scrolls: Save to USB is pressed at the end of
+the list, and an answer out of sight reads as none. They scroll on their own and
+take at most half of the room, so that in large text neither the graph nor the
+list is pushed out of the window.
 
 *The refusal.* A node refuses the read only to a caller off its loopback, with
 `auth.loopback_only` ("This can only be done on the device itself, not over the
