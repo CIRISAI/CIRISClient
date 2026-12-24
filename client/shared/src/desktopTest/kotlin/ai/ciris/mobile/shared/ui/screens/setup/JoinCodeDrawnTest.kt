@@ -41,9 +41,10 @@ class JoinCodeDrawnTest {
         s.frames(20)
     }
 
-    /** The node answers on other threads: draw until [done]. */
+    /** The node answers on other threads: draw until [done], however long the machine takes. */
     private fun until(s: FirstRunKit.Scene, what: String, done: () -> Boolean) {
-        repeat(300) {
+        val end = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < end) {
             s.frames(1)
             if (done()) return
             Thread.sleep(10)

@@ -20,7 +20,10 @@ internal class TaggedPage private constructor(private val scene: ImageComposeSce
 
     operator fun contains(tag: String) = tag in registered
 
-    /** Reads answer on other threads than the scene's: draw until the page has not changed for a while. */
+    /**
+     * Reads answer on other threads than the scene's: draw until the page has not changed for a while. A page also stands
+     * still while an answer is out, so what comes over a socket or after a delay is waited for by [until].
+     */
     fun settle() {
         var last = emptyMap<String, String?>()
         var same = 0
@@ -33,6 +36,17 @@ internal class TaggedPage private constructor(private val scene: ImageComposeSce
             // Longer than a control waits before it says why it is off (REFRESH_REASON_AFTER_MS).
             if (same >= 20) return
         }
+    }
+
+    /** Draw until [done], however long the machine takes, then until the page stands still. */
+    fun until(awaited: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 60_000
+        while (!done()) {
+            assertTrue(System.currentTimeMillis() < end, "$awaited: it didn't come; drawn: ${registered.keys.sorted()}")
+            scene.render().close()
+            Thread.sleep(20)
+        }
+        settle()
     }
 
     fun press(tag: String) {

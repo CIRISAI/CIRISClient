@@ -9,8 +9,11 @@ import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -23,7 +26,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -94,26 +96,41 @@ class ClaimWithoutAnAnswerTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = NodeSwitcherViewModel(CIRISApiClient(url, null), ageBandReader = { "adult" }).also { made += it }
+    /** With the list it reads when it is made already answered: the reads counted here are the claim's. */
+    private fun viewModel() = NodeSwitcherViewModel(CIRISApiClient(url, null), ageBandReader = { "adult" }).also { vm ->
+        made += vm
+        runBlocking { withTimeout(60_000) { vm.ownedNodesRead.first { it != null } } }
+    }
 
     private fun count(what: String) = asked.count { it == what }
 
     private fun <T> page(vm: NodeSwitcherViewModel = viewModel(), read: TaggedPage.() -> T): T =
         TaggedPage.of(content = { ClaimNodeScreen(viewModel = vm, onBack = {}) }, read = read)
 
-    private fun TaggedPage.claimIt() {
+    private fun TaggedPage.fillIn() {
         type("input_claim_node_code", code)
         type("input_claim_node_pin", "1234-5678")
+    }
+
+    /** Fill in, press Claim, and draw until the page has said what came of it. */
+    private fun TaggedPage.claimIt(vm: NodeSwitcherViewModel) {
+        fillIn()
+        until("a device that can sign") { canPress("btn_claim_node_submit") }
         asked.clear()
         press("btn_claim_node_submit")
+        until("what came of the claim") {
+            val now = vm.bootstrap.value
+            !now.inProgress && !now.claimInProgress && now.claimNoAnswer != ClaimAfterNoAnswer.READING && "txt_claim_node_claim_error" in this
+        }
     }
 
     /** What the page says after a claim that wasn't answered, with the owner's list answering [list]. */
     private fun said(list: Pair<Int, String>, answer: Pair<Int, String>? = null): String? {
         claim = answer
+        val vm = viewModel()
         owned = list
-        return page {
-            claimIt()
+        return page(vm) {
+            claimIt(vm)
             assertEquals(1, count("POST /v1/setup/claim-remote"), "the claim leaves this device once: $asked")
             assertEquals(1, count("GET /v1/setup/owned-nodes"), "and its list is read once: $asked")
             assertFalse("btn_claim_node_another" in this, "nothing says it is claimed but the list")
@@ -146,7 +163,8 @@ class ClaimWithoutAnAnswerTest {
 
         fun refused(status: Int, body: String): String? {
             claim = status to body
-            return page { claimIt(); assertEquals(0, count("GET /v1/setup/owned-nodes"), "a no needs no list"); tags["txt_claim_node_claim_error"] }
+            val vm = viewModel()
+            return page(vm) { claimIt(vm); assertEquals(0, count("GET /v1/setup/owned-nodes"), "a no needs no list"); tags["txt_claim_node_claim_error"] }
         }
         assertEquals("claim.target_unreachable", refused(502, """{"error":"english","reason_id":"claim.target_unreachable"}"""))
         assertEquals("claim.node_code_invalid", refused(400, """{"error":"english","reason_id":"claim.node_code_invalid"}"""))
@@ -158,14 +176,13 @@ class ClaimWithoutAnAnswerTest {
     fun claimIsOffUntilThisDeviceCanSignAndUntilBothFieldsAreFilledAndSaysWhy() {
         signer = CountDownLatch(1)
         page {
-            type("input_claim_node_code", code)
-            type("input_claim_node_pin", "1234-5678")
+            fillIn()
             assertFalse(canPress("btn_claim_node_submit"), "the device's own node hasn't said that it can sign")
+            until("why Claim is off") { "btn_claim_node_submit__reason" in this }
             assertEquals("mobile.state_loading", tags["btn_claim_node_submit__reason"])
             assertFalse("card_claim_no_signer" in this, "it hasn't said no either")
             signer.countDown()
-            settle()
-            assertTrue(canPress("btn_claim_node_submit"))
+            until("a device that can sign") { canPress("btn_claim_node_submit") }
             assertFalse("btn_claim_node_submit__reason" in this)
             type("input_claim_node_pin", " ")
             assertFalse(canPress("btn_claim_node_submit"))
@@ -179,9 +196,8 @@ class ClaimWithoutAnAnswerTest {
     fun withoutTheDevicesOwnNodeClaimIsOffAndTheCardSaysWhy() {
         CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:1")
         page {
-            type("input_claim_node_code", code)
-            type("input_claim_node_pin", "1234-5678")
-            assertTrue("card_claim_no_signer" in this, "drawn: ${tags.keys.sorted()}")
+            fillIn()
+            until("the card that says so") { "card_claim_no_signer" in this }
             assertFalse(canPress("btn_claim_node_submit"))
             assertFalse("btn_claim_node_submit__reason" in this, "the card says it once")
         }
@@ -191,15 +207,16 @@ class ClaimWithoutAnAnswerTest {
     fun theNextOpeningStartsAfreshAndClaimsNothing() {
         val vm = viewModel()
         owned = 200 to listing("another-device")
-        page(vm) { claimIt(); assertEquals("mobile.claim_node_no_answer_not_listed", tags["txt_claim_node_claim_error"]) }
+        page(vm) { claimIt(vm); assertEquals("mobile.claim_node_no_answer_not_listed", tags["txt_claim_node_claim_error"]) }
         page(vm) { assertFalse("txt_claim_node_claim_error" in this, "the last visit's outcome is put away: ${tags["txt_claim_node_claim_error"]}") }
         // Another page connected to a device by its code: it stands pinned, and nobody pressed Claim.
         vm.connectByNodeCode(code)
-        repeat(200) { if (vm.bootstrap.value.phase != BootstrapPhase.PINNED) Thread.sleep(50) }
+        repeat(1200) { if (vm.bootstrap.value.phase != BootstrapPhase.PINNED) Thread.sleep(50) }
         assertEquals(BootstrapPhase.PINNED, vm.bootstrap.value.phase, vm.bootstrap.value.error)
         asked.clear()
         page(vm) {
-            assertNull(vm.bootstrap.value.claimError)
+            until("a device that can sign") { vm.localSignerReady.value == true }
+            assertEquals(NodeBootstrapState(), vm.bootstrap.value, "the page starts afresh, and nothing went on by itself")
             assertFalse("txt_claim_node_claim_error" in this)
         }
         assertEquals(0, count("POST /v1/setup/claim-remote"), "$asked")

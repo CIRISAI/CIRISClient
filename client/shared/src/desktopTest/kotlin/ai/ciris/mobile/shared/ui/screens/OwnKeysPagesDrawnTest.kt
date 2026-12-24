@@ -291,6 +291,7 @@ class OwnKeysPagesDrawnTest {
             press("btn_owned_agent_announce_desk")
             press("btn_owned_agents_announce_sheet_confirm")
             assertFalse(canPress("btn_owned_agent_announce_rack"))
+            until("why the other one is off") { "btn_owned_agent_announce_rack__reason" in this }
             assertEquals("mobile.common_loading", tags["btn_owned_agent_announce_rack__reason"])
             out.complete(Unit)
             settle()
