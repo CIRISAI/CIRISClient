@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.FamilyChangeCarry
 import ai.ciris.mobile.shared.models.federation.FamilyDto
 import ai.ciris.mobile.shared.models.federation.FamilySignatureDto
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ActRoute
 import ai.ciris.mobile.shared.ui.screens.Governance
@@ -186,7 +185,7 @@ class HouseholdsViewModel(
             if ((e.statusCode == 404 && e.reasonId == null) || e.reasonId == "families.not_in_0_6") HouseholdsLoad.Failed(ReadFailure.NotOnThisNode(e.message))
             else HouseholdsLoad.Failed(ReadFailure.Failed(e.detail ?: e.reasonId), e)
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[load] failed: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[load] failed: ${e.message}")
             HouseholdsLoad.Failed(ReadFailure.of(e))
         }
         val families = (_load.value as? HouseholdsLoad.Loaded)?.families.orEmpty()
@@ -195,7 +194,7 @@ class HouseholdsViewModel(
             _contacts.value = api.contacts()
             _contactsFailed.value = false
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[load] contacts unreadable: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[load] contacts unreadable: ${e.message}")
             _contactsFailed.value = true
         }
         if (_myKeyId.value == null) {
@@ -244,7 +243,7 @@ class HouseholdsViewModel(
         val next = try {
             api.listInvites(familyId).let { GroupInvitesRead.Loaded(it.invites, it.viewerKeyId) }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[invites] ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[invites] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
             // Households are not in 0.6.0 (501 families.not_in_0_6): the roster goes, and with it Invite. The
             // direct add is no stand-in, so the node is not read as an older one that keeps it.
             if (e is NodeRefusal && e.reasonId == "families.not_in_0_6") {
@@ -332,7 +331,7 @@ class HouseholdsViewModel(
     fun confirmHouseholdAct() {
         val act = _confirming.value as? HouseholdAct.OfHousehold
         if (act == null) {
-            PlatformLogger.w(TAG, "[confirmHouseholdAct] ${_confirming.value?.let { it::class.simpleName }} is not the hub's act; nothing sent")
+            PlatformLogger.w(TAG, "[confirmHouseholdAct] ${_confirming.value} is not the hub's act; nothing sent")
             return
         }
         _confirming.value = null
@@ -357,7 +356,7 @@ class HouseholdsViewModel(
     fun confirmMemberAct() {
         val act = _confirming.value as? HouseholdAct.OfMember
         if (act == null) {
-            PlatformLogger.w(TAG, "[confirmMemberAct] ${_confirming.value?.let { it::class.simpleName }} is not the roster's act; nothing sent")
+            PlatformLogger.w(TAG, "[confirmMemberAct] ${_confirming.value} is not the roster's act; nothing sent")
             return
         }
         _confirming.value = null
@@ -373,7 +372,7 @@ class HouseholdsViewModel(
                 is HouseholdAct.Role -> run(HouseholdNotice.ROLE_CHANGED) { api.changeRole(family.familyId, act.keyId, act.role) }
             }
             ActRoute.PROPOSE -> propose(family, act, act.keyId, (act as? HouseholdAct.Role)?.role)
-            ActRoute.NOT_ALLOWED -> PlatformLogger.w(TAG, "[confirmMemberAct] ${act::class.simpleName} of ${act.keyId} is not this person's to make; nothing sent")
+            ActRoute.NOT_ALLOWED -> PlatformLogger.w(TAG, "[confirmMemberAct] $act is not this person's to make; nothing sent")
         }
     }
 
@@ -543,7 +542,7 @@ class HouseholdsViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[$notice] failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[$notice] failed: ${e.message}")
                 _refusal.value = NodeRefusal(null, null, 0)
                 rereadAfterNoAnswer()
             } finally {

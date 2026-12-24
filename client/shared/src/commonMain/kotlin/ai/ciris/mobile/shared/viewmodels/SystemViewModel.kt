@@ -2,7 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.NodeStateReadout
-import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.SystemChannelInfo
@@ -32,7 +32,9 @@ import kotlinx.coroutines.launch
  * - Auto-refresh polling
  */
 class SystemViewModel(
-    private val apiClient: CIRISApiClient
+    private val apiClient: CIRISApiClient,
+    /** The node's edition, as last read: what its state answer is depends on it (CSD-025 §2.1). */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
 ) : ViewModel() {
 
     companion object {
@@ -71,8 +73,8 @@ class SystemViewModel(
     // ── The operator surface — GET /v1/node/state (CIRISServer#356/#369/#370) ──
     //
     // Held as its own StateFlow rather than folded into SystemScreenData: this
-    // reading has SIX outcomes (loading / unreachable / refused / failed /
-    // malformed / present) and only the last carries a band. Flattening it into the
+    // reading has SEVEN outcomes (loading / unreachable / refused / failed /
+    // malformed / planes / present) and only the last carries a band. Flattening it into the
     // telemetry blob would give an unreachable node a fabricated healthy zero —
     // the exact collapse FSD/RCA_INGEST_REJECTION_2026-08-05.md is about.
     private val _nodeState = MutableStateFlow<NodeStateReadout>(NodeStateReadout.Loading)
@@ -147,7 +149,7 @@ class SystemViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to load health: ${errorForLog(e)}")
+            logWarn(method, "Failed to load health: ${e.message}")
             _systemData.update { it.copy(health = null, healthFailure = ReadFailure.of(e).servedEverywhere(), healthLoading = false) }
         }
         if (!attached) return
@@ -164,7 +166,7 @@ class SystemViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to load telemetry: ${errorForLog(e)}")
+            logWarn(method, "Failed to load telemetry: ${e.message}")
             _systemData.update {
                 it.copy(overview = null, agentReadFailure = ReadFailure.of(e), agentLoading = false, cognitiveState = healthState)
             }
@@ -185,7 +187,7 @@ class SystemViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to load channels: ${errorForLog(e)}")
+            logWarn(method, "Failed to load channels: ${e.message}")
             _systemData.update { it.copy(channels = emptyList(), channelsFailure = ReadFailure.of(e), channelsLoading = false) }
         }
     }
@@ -227,7 +229,7 @@ class SystemViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logError("askAgainInTime", "Error during auto-refresh: ${errorForLog(e)}")
+                    logError("askAgainInTime", "Error during auto-refresh: ${e.message}")
                 }
             }
         }
@@ -243,9 +245,10 @@ class SystemViewModel(
 
     private suspend fun readNodeState() {
         val method = "loadNodeState"
-        val readout = apiClient.getNodeOperatorState()
+        val readout = apiClient.getNodeOperatorState(edition = edition())
         _nodeState.value = readout
         when (readout) {
+            is NodeStateReadout.Planes -> logInfo(method, "read in blocks, without facts: ${readout.planes.unread}")
             is NodeStateReadout.Present -> logInfo(
                 method,
                 "band=${readout.state.band} " +
@@ -253,10 +256,10 @@ class SystemViewModel(
                     "ingest=${readout.state.ingest?.standing} " +
                     "unknown=${readout.state.unknown.size}"
             )
-            is NodeStateReadout.Unreachable -> logWarn(method, "unreachable: ${readout.detail.substringBefore(':')}")
+            is NodeStateReadout.Unreachable -> logWarn(method, "unreachable: ${readout.detail}")
             is NodeStateReadout.Refused -> logWarn(method, "refused: ${readout.textKey}")
-            is NodeStateReadout.Failed -> logWarn(method, "failed: ${readout.detail.substringBefore(':')}")
-            is NodeStateReadout.Malformed -> logWarn(method, "malformed: ${readout.detail.substringBefore(':')}")
+            is NodeStateReadout.Failed -> logWarn(method, "failed: ${readout.detail}")
+            is NodeStateReadout.Malformed -> logWarn(method, "malformed: ${readout.detail}")
             is NodeStateReadout.Loading -> Unit
         }
     }

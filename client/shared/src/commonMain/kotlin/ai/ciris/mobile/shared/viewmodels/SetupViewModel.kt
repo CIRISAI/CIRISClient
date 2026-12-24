@@ -15,7 +15,6 @@ import ai.ciris.mobile.shared.models.ToolDisclosureReport
 import ai.ciris.mobile.shared.models.ValidateLlmRequest
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.getPlatform
@@ -568,7 +567,7 @@ class SetupViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "templates read failed: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "templates read failed: ${e.message}")
             reads { it.copy(templatesRead = ReadStatus.FAILED) }
         }
     }
@@ -588,7 +587,7 @@ class SetupViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "adapters read failed: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "adapters read failed: ${e.message}")
             reads { it.copy(adaptersRead = ReadStatus.FAILED) }
         }
     }

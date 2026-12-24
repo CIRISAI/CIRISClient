@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.refusedBecause
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import androidx.lifecycle.ViewModel
@@ -161,7 +160,7 @@ class SessionsViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to fetch cognitive state: ${errorForLog(e)}")
+            logWarn(method, "Failed to fetch cognitive state: ${e::class.simpleName}: ${e.message}")
             // A failed read is not the last state still holding.
             recordFailure(e)
         }
@@ -216,7 +215,7 @@ class SessionsViewModel(
                 logDebug(method, "Calling apiClient.transitionCognitiveState: targetState=$targetState, reason=$reason")
                 val response = apiClient.transitionCognitiveState(targetState, reason)
 
-                logInfo(method, "Transition response: success=${response.success}, currentState=${response.currentState}")
+                logInfo(method, "Transition response: success=${response.success}, currentState=${response.currentState}, message=${response.message}")
 
                 if (response.success) {
                     // The agent ACCEPTED a request; it did not report an arrival.
@@ -232,7 +231,7 @@ class SessionsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Transition failed: ${errorForLog(e)}")
+                logError(method, "Transition failed: ${e::class.simpleName}: ${e.message}")
                 transitionOutcome(e)
             }
             _transition.value = outcome

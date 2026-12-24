@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AdapterActionData
 import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.RuntimeActionDeclined
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.models.AdapterDetailsData
@@ -14,7 +13,6 @@ import ai.ciris.mobile.shared.models.ConfigStepResultData
 import ai.ciris.mobile.shared.models.DiscoveredItemData
 import ai.ciris.mobile.shared.models.formValues
 import ai.ciris.mobile.shared.models.withoutSecrets
-import ai.ciris.mobile.shared.platform.framesForLog
 import ai.ciris.mobile.shared.ui.screens.AdapterAct
 import ai.ciris.mobile.shared.ui.screens.AdapterActNote
 import ai.ciris.mobile.shared.ui.screens.AdapterDetailRead
@@ -107,8 +105,8 @@ class AdaptersViewModel(
 
     private fun logException(method: String, e: Exception, context: String = "") {
         val contextStr = if (context.isNotEmpty()) " | Context: $context" else ""
-        logError(method, "Exception: ${errorForLog(e)}$contextStr")
-        logError(method, "Stack trace: ${framesForLog(e).take(500)}")
+        logError(method, "Exception: ${e::class.simpleName}: ${e.message}$contextStr")
+        logError(method, "Stack trace: ${e.stackTraceToString().take(500)}")
     }
 
     // State flows
@@ -241,7 +239,7 @@ class AdaptersViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logError(method, "Polling failed: ${errorForLog(e)}")
+                    logError(method, "Polling failed: ${e.message}")
                 }
             }
         }

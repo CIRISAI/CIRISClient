@@ -146,7 +146,7 @@ class InteractSendOutcomeTest {
                 DebugLogBuffer.clear()
                 send(vm, "my sister's birthday")
                 val log = DebugLogBuffer.entries.value.map { it.message }
-                assertTrue(log.any { "Sending message" in it }, "$code: the send is in the log: $log")
+                assertTrue(log.any { "Sending a message of 20 characters" in it }, "$code: the send is in the log, by its length: $log")
                 assertEquals(emptyList(), log.filter { "sister" in it || "'hi" in it }, "$code")
             } finally {
                 agent.server.stop(0)

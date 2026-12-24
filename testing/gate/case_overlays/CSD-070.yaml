@@ -2,6 +2,7 @@
 # So every answer below is an older server's, as 0.5.255 sent it (commons_surface.rs:516 `standing_json`, :136 `err`).
 # "Read" is shut until a cohort key and an action are typed; no 0.7.8 node knows any of them, so the words below are only words.
 # The three writes have no `via:` in the card: no route of 0.7.8 takes them, and their controls come only with an answered standing.
+# The app draws the page's row under More, decisions only on such a device (`servesCommons`), so a run on 0.7.8 cannot open the page.
 merge:
   inputs:
     local:
@@ -9,6 +10,7 @@ merge:
       action: {example: act-8812ab4f}
     reads:
       standing:
+        needs: edition_one
         answers:
           node_unowned:                      # commons_surface.rs:215; the token is under `refusal`, beside `refused: true`
             status: 403

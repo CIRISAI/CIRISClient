@@ -83,7 +83,7 @@ private fun readFileFromUri(context: Context, uri: Uri): Any? {
             sizeBytes = bytes.size.toLong()
         )
     } catch (e: Exception) {
-        PlatformLogger.e("FilePicker", "Failed to read file: ${errorForLog(e)}")
+        PlatformLogger.e("FilePicker", "Failed to read file: ${e.message}")
         null
     }
 }
@@ -141,7 +141,7 @@ private fun streamFromUri(context: Context, uri: Uri): PickedFileStream? {
         open = { (resolver.openInputStream(uri) ?: error("the file is gone")).toByteReadChannel() },
     )
 } catch (e: Exception) {
-    PlatformLogger.e("FilePicker", "Could not open the file: ${errorForLog(e)}")
+    PlatformLogger.e("FilePicker", "Could not open the file: ${e.message}")
     null
     }
 }

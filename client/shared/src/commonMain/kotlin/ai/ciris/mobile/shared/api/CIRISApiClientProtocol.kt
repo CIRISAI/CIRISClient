@@ -228,7 +228,7 @@ interface CIRISApiClientProtocol {
     /**
      * Query environment graph nodes (items in ENVIRONMENT scope)
      */
-    suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData>
+    suspend fun queryEnvironmentItems(): EnvironmentItems
 
     /**
      * Create an environment item. Sends what the person gave and nothing else: a [quantity], [condition] or [notes]
@@ -385,6 +385,9 @@ data class EnvironmentGraphNodeData(
 
     private fun said(attribute: String): String? = attributes[attribute]?.toString()?.takeIf { it.isNotBlank() }
 }
+
+/** The items a device listed. [cut]: its answer held as many nodes as an answer can, so there may be items it left out. */
+data class EnvironmentItems(val items: List<EnvironmentGraphNodeData>, val cut: Boolean = false)
 
 /**
  * Item categories for environment items

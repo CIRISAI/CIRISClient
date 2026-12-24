@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.AuditContextApiData
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.AuditContextLine
 import ai.ciris.mobile.shared.ui.screens.AuditEntryData
@@ -152,8 +151,9 @@ class AuditViewModel(
                     // Debug: Log outcome extraction for troubleshooting
                     val extractedOutcome = entry.context?.outcome ?: "unknown"
                     logDebug(method, "Entry ${entry.id}: action=${entry.action}, " +
-                        "context.outcome=${entry.context?.outcome != null}, " +
-                        "context.result=${entry.context?.result != null}")
+                        "context.outcome=${entry.context?.outcome}, " +
+                        "context.result=${entry.context?.result}, " +
+                        "extractedOutcome=$extractedOutcome")
 
                     // Extract fields from metadata for timeline card display
                     val metadata = asSent(entry.context?.metadata)
@@ -207,7 +207,7 @@ class AuditViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to fetch audit entries: ${errorForLog(e)}")
+                logError(method, "Failed to fetch audit entries: ${e::class.simpleName}: ${e.message}")
                 val why = ReadFailure.of(e)
                 _state.update {
                     if (next) it.copy(nextLoading = false, nextFailure = why) else it.copy(isLoading = false, readFailure = why)
@@ -236,8 +236,8 @@ class AuditViewModel(
             logDebug(method, "Context is null, returning nothing")
             return emptyList()
         }
-        logDebug(method, "Formatting context: description=${context.description != null}, " +
-            "result=${context.result != null}, metadata=${metadata?.keys}")
+        logDebug(method, "Formatting context: description=${context.description}, " +
+            "result=${context.result}, metadata=${metadata?.keys}")
         return try {
             buildList {
                 fun line(labelKey: String, value: String?) { if (value != null) add(AuditContextLine(labelKey, value)) }
@@ -302,7 +302,7 @@ class AuditViewModel(
                 }
             }
         } catch (e: Exception) {
-            logError(method, "Error formatting context: ${errorForLog(e)}")
+            logError(method, "Error formatting context: ${e.message}")
             emptyList()
         }
     }
@@ -391,7 +391,7 @@ class AuditViewModel(
                 else -> null
             }
         } catch (e: Exception) {
-            logError("extractPonderQuestions", "Failed to parse ponder questions: ${errorForLog(e)}")
+            logError("extractPonderQuestions", "Failed to parse ponder questions: ${e.message}")
             null
         }
     }

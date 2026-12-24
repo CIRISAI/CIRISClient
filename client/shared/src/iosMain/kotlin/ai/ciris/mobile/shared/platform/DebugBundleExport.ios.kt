@@ -155,7 +155,7 @@ private fun presentShareSheet(path: String): Boolean = runCatching {
     top.presentViewController(sheet, animated = true, completion = null)
     true
 }.getOrElse {
-    PlatformLogger.w("DebugBundleExport", "[shareFile] share sheet not presented: ${errorForLog(it)}")
+    PlatformLogger.w("DebugBundleExport", "[shareFile] share sheet not presented: ${it::class.simpleName}: ${it.message}")
     false
 }
 

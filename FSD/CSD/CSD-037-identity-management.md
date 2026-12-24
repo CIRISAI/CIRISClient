@@ -202,10 +202,17 @@ read, the model draws the error line and asks no roster (`no_key`); the roster's
 is not this device's own (`CIRISApiClient.LOCAL_NODE_URL`, which the operator can set). The
 node's own key (`GET /v1/federation/self-key-record`, `src/federation_admin.rs:151-190`) is not
 a person's and is never drawn as one, nor is its roster asked for. The error line says which it
-is, in the reader's language: this device has no owner (`mobile.identity_no_owner`), its list of
-your devices was refused or didn't come (`mobile.owned_nodes_read_refused` and
-`mobile.owned_nodes_read_failed`, CSD-133's sentences), or the roster didn't
-(`mobile.state_read_failed`).
+is, in the reader's language: no federation ID is known to own this device
+(`mobile.identity_no_owner`), its list of your devices was refused or didn't come
+(`mobile.owned_nodes_read_refused` and `mobile.owned_nodes_read_failed`, CSD-133's sentences), or
+the roster didn't (`mobile.state_read_failed`).
+
+**No owner named is not no owner.** The device answers `owner: null` when nobody has claimed it,
+and also when its owner's account has no federation ID yet (the person CSD-086 is made for), when
+the binding no longer stands, and when it couldn't read who owns it (CIRISServer 0.7.8,
+`is_steward_bound`, `src/auth/ownership.rs:1457-1477`). So the line says only what is known. While
+no owner is known, for whichever reason, the card above Sign out names no ID and says how the
+person signed in, or only that they are signed in where the login didn't record how.
 
 **The roster's states.** A roster not yet read, being read, unanswered or answered is drawn
 as that. An answered roster with no rows is `empty`, the node's statement. A
@@ -273,7 +280,8 @@ local:
   label_result: {type: enum, values: [none, refused, unknown], keyed_on: reason_id}
 reads:
   # GET /v1/setup/owned-nodes on the device itself, no session (src/auth/bootstrap.rs `owned_nodes` :1753,
-  # route :1867). {owner, nodes}: `owner` is the bound owner's key id, null on an unclaimed node (:1691-1695).
+  # route :1867). {owner, nodes}: `owner` is the bound owner's key id, null when the node names none (:1691-1695): an
+  # unclaimed node, an owner with no federation ID, a binding that no longer stands, or an owner it couldn't read.
   # Loopback only: a caller off the device is refused 403 auth.loopback_only (src/auth/loopback.rs:44-56), an answer
   # with no owner. No answer, or one with no reason id, is `failed`.
   owned:
@@ -325,6 +333,7 @@ instances:
   - {id: self_card, primitive: CardShell, was: identity_self_card}
   - {id: self_key, primitive: FieldRow, was: identity_self_key_id}
   # This device: 'Signed in on this device as ...', and how, when the login recorded it (models/SignInMethod.kt).
+  # With no known owner only that and how, with no ID.
   - {id: this_device, primitive: CardShell, was: identity_this_device}
   - {id: signed_in_as, primitive: FieldRow, was: identity_signed_in_as}
   # The error banner. The drafted writes of section 2.4 draw their refusals and failures in it too.
@@ -716,7 +725,7 @@ the session when there is one; the writes need the owner's session.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the self fed-ID | `GET /v1/setup/owned-nodes` → `owner` | CIRISServer | live: `src/auth/bootstrap.rs:1753` (route `:1867`, loopback, no session; off the device 403 `auth.loopback_only`; `owner` is null on an unclaimed node). `GET /v1/federation/self-key-record` answers the node's OWN key (`src/federation_admin.rs:151-190`), not a person's; this screen does not read it (§2.1) |
+| the self fed-ID | `GET /v1/setup/owned-nodes` → `owner` | CIRISServer | live: `src/auth/bootstrap.rs:1753` (route `:1867`, loopback, no session; off the device 403 `auth.loopback_only`; `owner` is null when the node names none, which is more than an unclaimed node, §2.1). `GET /v1/federation/self-key-record` answers the node's OWN key (`src/federation_admin.rs:151-190`), not a person's; this screen does not read it (§2.1) |
 | the roster | `GET /v1/self/occurrences?identity_key_id=…` | CIRISServer | live: `src/auth/occurrence.rs:209-325`. Who asks decides what they see: the owner's own session sees every row and its label (`audience: "owner"`); anyone else sees only the devices the person announced, and an empty list when there are none, the same answer as an unknown identity (`audience: "public"`). A store failure is 500 `{error}` with no reason id. A public answer is said to be that (`public_note`, §2.1). Which devices are announced is read with `GET /v1/self/contact-code`, not from a flag on the rows |
 | reachable / private on a row | same route, owner session | CIRISServer | **unconfirmed** field name (CIRISClient#78); not drawn |
 | make a device reachable | this device: `POST /v1/federation/announce` (owner-gated, loopback; the RNS announce follows on the next boot). Another device: `POST /v1/self/nodes/{node_key_id}/announce` on the approving side (`src/self_devices.rs:1006`) | CIRISServer | served; not called from this screen (CSD-094 §3) |
@@ -735,7 +744,7 @@ the session when there is one; the writes need the owner's session.
 | `label` on a row | same route; owner-session only | CIRISServer | live; **wired** (`SelfOccurrence.label`; `self_devices::labels_for`) |
 | name a device | `POST /v1/self/occurrence/label` | CIRISServer | live (`src/self_devices.rs:1130-1218`, route `:1550`); **wired**: a first name is §2.1's `label` (a `scores`), a rename §2.3's `relabel` (a `supersedes`). Refusals: 400 `self.label_empty` (1 to 64 characters after trimming) or `self.bad_request`, 404 `self.not_your_device`, 401 or 403 `self.owner_session_required`, 403 `self.delegate_may_not_author` or `self.author_signer_unavailable`, 503 `self.store_unavailable` (`src/self_devices.rs:96-166`) |
 | `hardware_attestation` rendering | already on the wire | CIRISClient | **decoded and not drawn** |
-| sign out of this device | `btn_logout` in the **This device** block: "Signed in on this device as {identity}", plus "via Google/Apple" or "with a password on this node" only when the client recorded the method at sign-in (`models/SignInMethod.kt`) | CIRISClient | **live**: there is no account in CIRIS, only identities, so sign-out lives with the identity it ends. In the destinations shell it opens the shell's confirm (§2.5); Settings keeps a second `btn_logout`, which CIRISAgent#1181's gate drives |
+| sign out of this device | `btn_logout` in the **This device** block: "Signed in on this device as {identity}", plus "via Google/Apple" or "with a password on this node" only when the client recorded the method at sign-in (`models/SignInMethod.kt`); with no known owner the same without the ID | CIRISClient | **live**: there is no account in CIRIS, only identities, so sign-out lives with the identity it ends. In the destinations shell it opens the shell's confirm (§2.5); Settings keeps a second `btn_logout`, which CIRISAgent#1181's gate drives |
 | the node's half of signing out | `POST /v1/auth/logout` | CIRISServer (`src/auth/session.rs:1095-1122`, route `:1325`) | called by `SettingsViewModel.logout` after the stored session is cleared (CSD-022 §3): 204, or 401 `auth.session.missing_bearer` / `auth.session.invalid_token`; a failure is logged and the app lands on Login all the same |
 | sign out from My things (the old grid, deleted in CIRISClient#547) | `btn_my_things_sign_out` in the My things sheet → ConfirmSheet `sheet_sign_out` (`btn_sign_out_confirm` / `_cancel`) with three facts: what is signed out (this device's sign-in; it is revoked, and the app forgets it) · what stays on this device (language and display settings, the devices added; identity, contacts, chats and files are kept) · how to sign back in (Login, the same way; Erase everything is on that screen, CSD-039 section 1.1) | CIRISClient | **gone with the grid** (CIRISClient#547). It ran `auth/SignOut.kt`'s `SignOut`, the ONE sign-out: it stops the chat's polling, runs `SettingsViewModel.logout` (secure storage cleared by `clearSession`, then the node's logout route), drops the in-memory token, which is what resets consent, contacts and chat state in `CIRISApp`, and lands on Login. The same confirm is what both `btn_logout`s (Me › ID, Me › preferences) open first. Pinned: `SignOutOnEveryInstallTest` |
 

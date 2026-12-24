@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.calls.CallFrames
 import ai.ciris.mobile.shared.calls.CallSession
 import ai.ciris.mobile.shared.calls.Layer
 import ai.ciris.mobile.shared.calls.OutgoingFrame
-import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -460,7 +459,7 @@ class CallVideo(
                     keyframeDue = true
                     if (!encodeFailed) {
                         encodeFailed = true
-                        ai.ciris.mobile.shared.platform.PlatformLogger.w("CallVideo", "[video] a frame did not encode: ${errorForLog(e)}")
+                        ai.ciris.mobile.shared.platform.PlatformLogger.w("CallVideo", "[video] a frame did not encode: ${e::class.simpleName}: ${e.message}")
                     }
                 }
             }

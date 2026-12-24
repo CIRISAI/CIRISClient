@@ -11,7 +11,6 @@ import ai.ciris.mobile.shared.models.drive.MediaPolicy
 import ai.ciris.mobile.shared.models.drive.OpenedFile
 import ai.ciris.mobile.shared.models.drive.PolicySource
 import ai.ciris.mobile.shared.models.drive.RenderTier
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PickedFile
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
@@ -581,7 +580,7 @@ class FilesViewModel(
                 PlatformLogger.w(TAG, "readDrive ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                 if (e.reasonId != null) FilesState.Refused(e) else FilesState.Failed(null)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "readDrive failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "readDrive failed: ${e.message}")
                 FilesState.Failed(null)
             }
         }
@@ -624,7 +623,7 @@ class FilesViewModel(
             PlatformLogger.w(TAG, "media policy: ${e.reasonId ?: e.statusCode}")
             PolicySource.BuiltIn(reason = if (e.statusCode == 404 && e.reasonId == null) "not_on_this_node" else (e.reasonId ?: "${e.statusCode}"))
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "media policy unreadable: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "media policy unreadable: ${e.message}")
             PolicySource.BuiltIn(reason = e.message ?: "unreadable")
         }
     }

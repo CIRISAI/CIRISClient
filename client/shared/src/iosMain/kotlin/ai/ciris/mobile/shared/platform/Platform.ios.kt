@@ -48,7 +48,7 @@ actual fun getDeviceDebugInfo(): String {
 
     return buildString {
         appendLine("Platform: iOS ${device.systemVersion}")
-        appendLine("Device: ${device.model}")
+        appendLine("Device: ${device.model} (${device.name})")
         appendLine("CPU: $cpuArch")
         appendLine("App: CIRIS v$appVersion ($buildNumber)")
     }.trim()

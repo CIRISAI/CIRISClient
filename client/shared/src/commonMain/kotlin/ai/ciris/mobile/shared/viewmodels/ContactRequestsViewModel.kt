@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.ContactRequestsApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.ContactRequest
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
 import androidx.lifecycle.ViewModel
@@ -211,7 +210,7 @@ class ContactRequestsViewModel(
             )
         } catch (x: Exception) {
             if (x is kotlinx.coroutines.CancellationException) throw x
-            PlatformLogger.w(TAG, "[load] ${errorForLog(x)}")
+            PlatformLogger.w(TAG, "[load] ${(x as? NodeRefusal)?.reasonId ?: x.message}")
             when {
                 isInviteRouteMissing(x) -> ContactRequestsRead.NotOnThisNode
                 // 0.6 does not serve requests yet: a 503 whose words name
@@ -306,7 +305,7 @@ class ContactRequestsViewModel(
             } catch (x: Exception) {
                 if (x is kotlinx.coroutines.CancellationException) throw x
                 if (e != epoch) return@launch
-                PlatformLogger.w(TAG, "[$what] failed: ${errorForLog(x)}")
+                PlatformLogger.w(TAG, "[$what] failed: ${x.message}")
                 if (v == visit) _notKnown.value = true
                 reload()
             } finally {
