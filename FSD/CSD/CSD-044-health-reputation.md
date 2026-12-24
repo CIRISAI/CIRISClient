@@ -79,7 +79,7 @@ fields:
     use: display-only
     type: "enum[both,local_fallback]"
     example: "both"
-    renders: "a chip, by the token the assistant sent in the answer's `metadata.scope`: 'Scoring service and own score' for both (the fleet's reading, with this assistant's own score beside it), 'Own score only' for local_fallback (the lens did not answer, and only this assistant's own score was sent). Not drawn without an answer."
+    renders: "a chip, by the token the assistant sent in the answer's `metadata.scope`: 'Scoring service and own score' for both (the fleet's reading, with this assistant's own score beside it), 'Own score only' for local_fallback (there is no reading of the lens, and only this assistant's own score was sent). Not drawn without an answer."
     tag: chip_health_reputation_provenance
   - ceg: x_private:local_score
     use: display-only
@@ -146,11 +146,12 @@ reads:
   # :814-826), and never in node mode (refreshCapacity returns at :873-876). CIRISServer v0.7.5 does not serve the path
   # (python/ciris_server/routes.tsv; src/system_data.rs:350-365); a node with a folded assistant passes it to the
   # assistant (src/compose.rs:1612-1626), which answers it (CIRISAgent v3.0.13 routes/my_data.py:1246-1451):
-  #   scored  200, envelope `metadata.scope` "both": the lens's reading for the assistant's template, with this
-  #           assistant's own `local_score` beside it (:1416-1451).
-  #   local   200, envelope `metadata.scope` "local_fallback": the lens did not answer (its 502 or 504, or any error,
-  #           caught at :1366-1377), and the assistant sent its own score in every slot of the fleet shape, five
-  #           factors of one scalar at confidence "low", with `local_score` the same scalar (:1380-1412).
+  #   scored  200, envelope `metadata.scope` "both": the lens's reading for the template the answer names (CSD-004
+  #           section 3.1: not always this assistant's), with this assistant's own `local_score` beside it (:1416-1451).
+  #   local   200, envelope `metadata.scope` "local_fallback": the assistant got no reading of the lens, which was
+  #           silent or answered with anything but a 200 (caught at :1366-1377), and sent its own score in every slot of
+  #           the fleet shape, five factors of one scalar at confidence "low", with `local_score` the same scalar
+  #           (:1380-1412).
   #   denied  401 `{"detail": "Missing authentication token"}` or `"Invalid or expired token"` (auth.py
   #           _extract_token_string :20-28 and get_current_user :170-176), after the app's one renewal (SessionRetry). A
   #           sentence and no reason id, so it is not named `refused` here and nothing is keyed on it.
@@ -188,7 +189,8 @@ instances:
 acts:
   # The app asks when polling starts and again every 15 min (InteractViewModel.startCapacityRefresh); neither is a
   # control of this page, and no tag is drawn for either. CSD-004 writes the same two asks as `entry` and `poll`; the
-  # names differ only so that the two cards derive no tag in common.
+  # names differ only so that the two cards derive no tag in common. The one ask a person makes, Try again after a read
+  # that gave none, is drawn inside CSD-004's block and is its `retry`.
   - {id: provenance_load, present: "mode = agent and capacity = idle", effect: [{ask: capacity}]}
   - {id: provenance_poll, present: "capacity in [ok, failed]", effect: [{ask: capacity}]}
 ```
@@ -218,15 +220,16 @@ Drawn under their derived names: `chip_health_reputation_provenance` and
 The two asks, `provenance_load` and `provenance_poll`, are not controls and draw
 nothing. CSD-004 declares every other tag of the file (its §2.1); its plain draft
 fence names this card's tags only to say that this card declares them, and the
-one below does the same for the four of CSD-004's that carry the surface word.
+one below does the same for the five of CSD-004's that carry the surface word.
 
 ```yaml csd5-draft
-# Not a block of this card and not a draft of one. CSD-004 declares all four.
+# Not a block of this card and not a draft of one. CSD-004 declares all five.
 instances:
   - {id: reading, declared_by: CSD-004}
   - {id: composite, declared_by: CSD-004}
   - {id: category, declared_by: CSD-004}
   - {id: no_assistant, declared_by: CSD-004}
+  - {id: retry, declared_by: CSD-004}
 ```
 
 ```yaml csd:code_gaps
@@ -245,7 +248,7 @@ v3.0.13. Nothing here was observed on a node.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the assistant's capacity reading, its provenance token (`metadata.scope`) and its own `local_score` | `GET /v1/my-data/capacity?scope=both` | CIRISAgent v3.0.13 `routes/my_data.py:1246-1451`, reached on the node's port: the node passes every route it does not serve to its folded assistant (CIRISServer `src/compose.rs:1612-1626`) | live with an AI assistant. **CSD-004 owns the read**: `getCapacity` (`CIRISApiClient.kt:15916`), asked by `InteractViewModel.refreshCapacity` and collected outside the screen's arm (`capacityForCard`, `CIRISApp.kt:2600`), so the route walker sees no call from `Screen.HealthReputation` |
+| the assistant's capacity reading, its provenance token (`metadata.scope`) and its own `local_score` | `GET /v1/my-data/capacity?scope=both` | CIRISAgent v3.0.13 `routes/my_data.py:1246-1451`, reached on the node's port: the node passes every route it does not serve to its folded assistant (CIRISServer `src/compose.rs:1612-1626`) | live with an AI assistant. **CSD-004 owns the read**: `getCapacity` (`CIRISApiClient.kt:15916`), asked by `InteractViewModel.refreshCapacity` and collected outside the screen's arm (`capacityForCard`, `CIRISApp.kt`), so of its calls the route walker sees only the one of CSD-004's Try again |
 | `coherence_standing:{cohort}` for a named cohort | — | CIRISLensCore | **missing** — no route on either host |
 | `manifold_conformity:{cohort}` for a named cohort | — | CIRISLensCore | **missing** |
 | the owner's own stance on capacity analysis | `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live at v0.7.5 (`{scope, for_key, stance, row}`); setup and the Data screen read it (`api/CapacityConsent.kt`); **not called by this page** |
