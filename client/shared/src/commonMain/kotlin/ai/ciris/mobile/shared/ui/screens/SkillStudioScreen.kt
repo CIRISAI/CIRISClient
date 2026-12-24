@@ -731,6 +731,7 @@ private fun SecurityPreviewPlaceholder() {
 
 @Composable
 internal fun SecuritySummaryCard(report: SecurityReport) {
+    val verdict = verdictKey(report)
     val backgroundColor = if (report.safeToImport) {
         SemanticColors.Default.success.copy(alpha = 0.1f)
     } else {
@@ -751,7 +752,7 @@ internal fun SecuritySummaryCard(report: SecurityReport) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = localizedString(verdictKey(report)),
+                    text = localizedString(verdict),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -763,25 +764,32 @@ internal fun SecuritySummaryCard(report: SecurityReport) {
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                SeverityCount(severityText("critical"), report.criticalCount, MaterialTheme.colorScheme.error)
-                SeverityCount(severityText("high"), report.highCount, SemanticColors.Default.warning)
-                SeverityCount(severityText("medium"), report.mediumCount, SemanticColors.Default.info)
-                SeverityCount(severityText("low"), report.lowCount, MaterialTheme.colorScheme.outline)
+            // Nothing was counted in a text that wasn't scanned: four zeros would be a reading nobody took.
+            if (verdict != "mobile.skill_scan_failed") {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    SeverityCount(severityText("critical"), report.criticalCount, MaterialTheme.colorScheme.error)
+                    SeverityCount(severityText("high"), report.highCount, SemanticColors.Default.warning)
+                    SeverityCount(severityText("medium"), report.mediumCount, SemanticColors.Default.info)
+                    SeverityCount(severityText("low"), report.lowCount, MaterialTheme.colorScheme.outline)
+                }
             }
         }
     }
 }
 
-/** What the scan came to, in the bundle's words. The AI assistant's own `summary` says the same in English. */
+/**
+ * What the scan came to, in the bundle's words. The AI assistant's own `summary` says the same in English. A report that
+ * clears nothing and names nothing is what it answers for a text it can't read: no scan was made.
+ */
 internal fun verdictKey(report: SecurityReport): String = when {
     report.safeToImport && report.findings.isEmpty() -> "mobile.skill_security_safe"
     report.safeToImport -> "mobile.skill_security_caution"
     report.criticalCount > 0 -> "mobile.skill_security_danger"
+    report.findings.isEmpty() -> "mobile.skill_scan_failed"
     else -> "mobile.skill_security_blocked"
 }
 

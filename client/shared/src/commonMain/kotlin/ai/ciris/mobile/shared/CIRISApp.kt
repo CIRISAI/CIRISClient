@@ -2863,7 +2863,8 @@ private fun CIRISAppSession(
                             state = heldSkills,
                             removeResult = removeResult,
                             onPaste = { skillImportViewModel.openImportDialog() },
-                            onRemove = { skillImportViewModel.requestRemoval(it) }
+                            onRemove = { skillImportViewModel.requestRemoval(it) },
+                            onRefresh = { skillImportViewModel.fetchImportedSkills() }
                         )
                     },
                     onNavigateBack = {
