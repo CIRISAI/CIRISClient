@@ -125,11 +125,7 @@
     "not standing.refused or (standing.arm = unreadable and not standing.fold and not standing.escalation and not standing.objections and not standing.prices)",
     "standing.arm in [quiet, objected, stood, reversed] or (not standing.fold and not standing.escalation)",
     "not standing.objections or standing.fold or standing.escalation"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/commons/standing"
-   }
+   ]
   }
  },
  "previews": {

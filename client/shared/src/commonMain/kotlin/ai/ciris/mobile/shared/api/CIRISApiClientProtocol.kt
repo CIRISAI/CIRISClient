@@ -231,22 +231,20 @@ interface CIRISApiClientProtocol {
     suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData>
 
     /**
-     * Create an environment item. Sends what the person gave and nothing else: a [quantity], [condition] or [notes]
-     * they left out is not sent. Returns when the item was stored; throws [RuntimeActionDeclined] or [AnsweredError]
-     * when the answer was no, and anything else when it is not known what became of it.
+     * Create an environment item
      */
     suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int?,
-        condition: String?,
+        quantity: Int,
+        condition: String,
         notes: String?
-    )
+    ): EnvironmentGraphNodeData
 
     /**
-     * Delete an environment item by ID. Returns when it is gone, and throws as [createEnvironmentItem] does.
+     * Delete an environment item by ID
      */
-    suspend fun deleteEnvironmentItem(nodeId: String)
+    suspend fun deleteEnvironmentItem(nodeId: String): Boolean
 
     // ===== Runtime Control API =====
 
@@ -362,28 +360,22 @@ data class LocationInfoData(
     val hasCoordinates: Boolean
 )
 
-/** The categories an item is filed under. A node of the environment scope with none of them is not an item (CSD-002). */
-val ENVIRONMENT_CATEGORIES = listOf("want", "need", "have", "can_borrow", "can_barter")
-
 /**
- * Environment graph node (persistent ENVIRONMENT scope).
- *
- * Every property is what the node sent, and null where it sent none: a condition, a quantity or a name filled in here
- * was drawn as something a person had said (CIRISClient#691).
+ * Environment graph node (persistent ENVIRONMENT scope)
  */
 data class EnvironmentGraphNodeData(
     val id: String,
     val type: String,
     val attributes: Map<String, Any>,
-    val createdAt: String?
+    val createdAt: String?,
+    val communityShared: Boolean
 ) {
-    val name: String? get() = said("name")
-    val category: String? get() = said("category")?.takeIf { it in ENVIRONMENT_CATEGORIES }
-    val quantity: Number? get() = attributes["quantity"].let { it as? Number ?: it?.toString()?.trim()?.let { text -> text.toIntOrNull() ?: text.toDoubleOrNull() } }
-    val condition: String? get() = said("condition")
-    val notes: String? get() = said("notes")
-
-    private fun said(attribute: String): String? = attributes[attribute]?.toString()?.takeIf { it.isNotBlank() }
+    // Helper properties for item display
+    val name: String get() = attributes["name"]?.toString() ?: id
+    val category: String get() = attributes["category"]?.toString() ?: "have"
+    val quantity: Int get() = (attributes["quantity"] as? Number)?.toInt() ?: 1
+    val condition: String get() = attributes["condition"]?.toString() ?: "good"
+    val notes: String? get() = attributes["notes"]?.toString()
 }
 
 /**
@@ -409,14 +401,14 @@ enum class ItemCondition(val displayName: String) {
 }
 
 /**
- * Context enrichment cache statistics. Null is a count the answer did not carry.
+ * Context enrichment cache statistics
  */
 data class EnrichmentCacheStatsData(
-    val entries: Int?,
-    val hits: Int?,
-    val misses: Int?,
-    val hitRatePct: Double?,
-    val startupPopulated: Boolean?
+    val entries: Int,
+    val hits: Int,
+    val misses: Int,
+    val hitRatePct: Double,
+    val startupPopulated: Boolean
 )
 
 /**

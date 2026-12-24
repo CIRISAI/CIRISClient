@@ -57,8 +57,6 @@ object RosterTags {
     const val REREAD = "btn_identity_management_poll"
     const val HISTORY = "self_roster_history"
     const val CONFIRM_PREFIX = "confirm_roster_answer"
-    /** The same sheet when it asks for an objection. */
-    const val CONFIRM_OBJECT_PREFIX = "confirm_roster_object"
     fun row(id: String) = "self_roster_row_$id"
     fun kind(id: String) = "text_self_roster_kind_$id"
     fun signatures(id: String) = "text_self_roster_signatures_$id"
@@ -149,34 +147,25 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
         Text(localizedString("mobile.roster_desc"), style = type.body, color = t.dim)
         Spacer(Modifier.height(10.dp))
 
-        Column(Modifier.testable("state_identity_management_roster_list", rosterListState(state, notOnV62))) {
         if (notOnV62) {
             val why = localizedString("mobile.roster_not_on_v62")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.UNAVAILABLE, why))
-            return@Column
+            return@CardShell
         }
         if (state.nodeTooOld) {
             val why = localizedString("mobile.roster_too_old")
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.TOO_OLD, why))
-            return@Column
+            return@CardShell
         }
         state.refusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_refused"), RosterTags.REFUSAL)
         }
-        if (state.readFailed) {
-            StateBlock(
-                ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body")),
-                tag = "state_identity_management_roster_list__error",
-                inline = true,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        if (state.loaded && state.proposals.isEmpty() && state.refusal == null && !state.readFailed) {
+        if (state.loaded && state.proposals.isEmpty() && state.refusal == null) {
             StateBlock(ListState.Empty(localizedString("mobile.roster_empty")), tag = RosterTags.EMPTY, inline = true)
         }
         // Under a refused or failed read the rows would state who agreed and
         // what is waiting as of a read that is no longer true; the VM keeps them.
-        if (state.refusal == null && !state.readFailed) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
+        if (state.refusal == null) state.proposals.forEach { s -> ProposalRow(s, state, labels, viewModel) }
 
         state.answerRefusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_answer_refused"), RosterTags.ANSWER_REFUSAL)
@@ -209,13 +198,12 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
                 )
             }
         }
-        if (state.history.isNotEmpty() && state.refusal == null && !state.readFailed) {
+        if (state.history.isNotEmpty() && state.refusal == null) {
             Spacer(Modifier.height(10.dp))
             Column(modifier = Modifier.fillMaxWidth().testable(RosterTags.HISTORY)) {
                 Text(localizedString("mobile.roster_history_title"), style = type.label, color = t.mute)
                 state.history.forEach { h -> SettledLine(h, labels, state) }
             }
-        }
         }
     }
 
@@ -235,21 +223,9 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
             onConfirm = { viewModel.confirm() },
             onDismiss = { viewModel.dismissConfirm() },
             destructive = !c.assent,
-            tagPrefix = if (c.assent) RosterTags.CONFIRM_PREFIX else RosterTags.CONFIRM_OBJECT_PREFIX,
+            tagPrefix = RosterTags.CONFIRM_PREFIX,
         )
     }
-}
-
-/** The list, as `state_identity_management_roster_list` says it: `loading` while a read is out, though the rows stay drawn. */
-private fun rosterListState(state: SelfRosterUiState, notOnV62: Boolean): String = when {
-    notOnV62 -> "not_on_this_node"
-    state.loading -> "loading"
-    state.nodeTooOld -> "not_on_this_node"
-    state.refusal != null -> "refused"
-    state.readFailed -> "error"
-    !state.loaded -> "idle"
-    state.proposals.isEmpty() -> "empty"
-    else -> "populated"
 }
 
 /** A refusal by id: the bundle's words first, the node's English beneath; the English alone when the id is unknown. */

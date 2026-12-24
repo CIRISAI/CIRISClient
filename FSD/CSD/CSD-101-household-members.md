@@ -492,79 +492,66 @@ Each entry is checked against the tree by `packaging/check_csd_code_gaps.py`.
 - id: role-change-confirmed
   card: 'a role change in a household whose founders decide is group:roster supersede, which the pinned cell takes in one step (it widens nothing and another supersede undoes it): Make founder and Make member send it at the press (section 2.2, the act role)'
   code: 'Make founder and Make member open the three-fact sheet (HouseholdAct.Role through HouseholdsViewModel.request and HouseholdConfirm) and send the change only from its confirm, whatever the rule'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'onRole = \{ role -> viewModel\.request\(HouseholdAct\.Role\('
 - id: propose-confirmed
   card: 'under a rule that counts signatures, proposing an add, a removal or a role change (POST /v1/families/{family_id}/changes/envelope) signs no row: the node answers an envelope to sign and keeps nothing, and the proposer signs it on the hub (CSD-100). A rowless step with a way back is one press (CSD5.md L6; section 2.2, the writes propose_add, propose_remove and propose_role; open question 1)'
   code: 'every proposal from the roster opens the three-fact sheet first (who signs: households.signs_quorum) and is sent from its confirm (HouseholdsViewModel.confirmMemberAct, ActRoute.PROPOSE). The hub puts the proposer''s own signature on with one press (CeremonyBlock onSign, HouseholdsViewModel.sign), so today this sheet is the only confirm before that signature: the fix moves the confirm to the signature on the hub first, and only then takes it off the proposal'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'ActRoute\.PROPOSE -> propose\(family, act, act\.keyId'
 - id: own-key-unread-silent
   card: 'until the owner key is read no row can be told from the person''s own, so no row offers a control, and the roster says why: loading, the failed read, the refusal by its id, or a node that names no owner (section 2.2, the StateBlock own)'
   code: 'HouseholdsViewModel.reload takes every answer of GET /v1/setup/owned-nodes but a key (a refusal, no answer, owner null) as null and says nothing: the rows lose their controls with no sentence, and the bundle has no sentence for the four states'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: '_myKeyId\.value = try \{ api\.myKeyId\(\) \} catch \(e: Exception\) \{ null \}'
 - id: read-failure-no-retry
   card: 'a households read that failed or was refused offers Try again, which asks it again (section 2.2, the act retry)'
   code: 'HouseholdsFailure draws the StateBlock with no action: the failed read says "Try refreshing" (mobile.state_read_failed_body) and nothing on the screen refreshes, since the switcher and its Refresh are drawn only with a household'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'StateBlock\(state, tag = tag\)\s*\n\}'
 - id: refresh-leaves-invitations
   card: 'Refresh asks again for everything the roster reads: the households, the contacts, the invitations of the household shown, and the owner key while none is held (section 2.2, the acts refresh and refresh_all)'
   code: 'the roster''s Refresh is HouseholdsViewModel.load, which reads the households, the contacts and the owner key and not the invitations; they are read again only when the switcher moves or after a write'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'onCreate = null,\s*\n\s*onRefresh = viewModel::load,'
 - id: reread-keeps-roster
   card: 'asking again drops the last answer first (CSD5.md section 6): a re-read of the households, from Refresh or after a write, draws loading until the node answers'
   code: 'reload sets Loading only when no list is held, so the old roster, its controls included, stays drawn under a re-read'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'if \(_load\.value !is HouseholdsLoad\.Loaded\) _load\.value = HouseholdsLoad\.Loading'
 - id: read-no-answer-as-refusal
   card: 'a households read that got no answer (nothing came back, or a 5xx with no reason id) is the failed read, error; refused is the node''s answer with its reason id (section 2.2, the read families)'
   code: 'reload takes every NodeRefusal but an id-less 404 and families.not_in_0_6 as the node''s refusal, so a 502 with no id is drawn as "This device wouldn''t list your households." over "The request was refused (502)."'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'NotOnThisNode\(e\.message\)\)\s*\n\s*else HouseholdsLoad\.Failed\(ReadFailure\.Failed\(e\.detail \?: e\.reasonId\), e\)'
 - id: contacts-pending-drawn-as-empty
   card: 'the add card says who can be picked only once GET /v1/contacts has answered; while it is asked, the card draws loading (section 2.2, the StateBlock candidates)'
   code: 'the contacts are a bare list that starts empty and is kept under a re-read, so the add card draws "There''s nobody to add" (household_member_add_no_contacts) before the first answer, and the previous list under a re-read'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'private val _contacts = MutableStateFlow<List<Contact>>\(emptyList\(\)\)'
 - id: contacts-refusal-drawn-as-failure
   card: 'a refusal of GET /v1/contacts (the node answered no, with its reason id) is its own state of the add card, drawn by the reason; a read that got no answer is error (section 2.2, the StateBlock candidates)'
   code: 'reload folds every exception of the contacts read into contactsFailed, so a refusal and no answer both draw "Couldn''t read your contacts, so there''s nobody to pick from right now." under the same tag as no contacts'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: '_contactsFailed\.value = false\s*\n\s*\} catch \(e: Exception\) \{'
 - id: edition-unknown-drawn-as-loading
   card: 'a node whose conformance answer names an edition this app does not know is its own end of the door, unknown, with a sentence saying so (section 2.2, the StateBlock door)'
   code: 'reload draws HouseholdsLoad.Loading for an edition that is neither one nor two from a node that answered, and asks nothing, so household_members_loading spins with no end; the bundle has no households sentence for it (mobile.delegations_edition_unread says the same of another screen)'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/HouseholdsViewModel.kt
   open_while: 'else if \(unreachable\.invoke\(\)\) HouseholdsLoad\.Failed\(ReadFailure\.Failed\(null\)\)\s*\n\s*else HouseholdsLoad\.Loading'
 - id: edition-pending-drawn-as-error
   card: 'while the app''s probe of the edition waits for its first answer the door draws loading; error is only a probe that got no answer (section 2.2, the StateBlock door)'
   code: 'the app''s node capabilities start as NodeCapabilities.UNREACHABLE, the value a failed probe leaves, so before the first answer the roster draws "Couldn''t read this" (household_members_error)'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'var nodeCapabilities by remember\(effectiveNodeUrl\) \{\s*\n\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
 - id: limits-said-on-every-node
   card: 'the limits sentence and the removal''s "can''t be added back" are said only on a node that adds directly (0.5.216 and 0.5.217, section 3.2), which the invitations route answering an id-less 404 tells (section 2.2, the FieldRow limits)'
   code: 'the roster draws households.limits under every roster, and the removal confirm says households.remove_what ("they can''t be added back") on every node, a node that carries invitations included'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: '\}\s*\n\s*Text\(localizedString\("households\.limits"\), style = type\.body'
 - id: messages-carried-from-the-hub
   card: 'the roster opens with no message: the notice and the refusal it draws are what this screen''s last write came to (section 2.2, the local result)'
   code: 'the roster shares HouseholdsViewModel with the hub (CSD-100) and does not clear its notice or refusal when it opens, so what the hub''s last act came to ("Household formed.", "Signed.", a refusal) is drawn on the roster'
-  issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HouseholdsScreen.kt
   open_while: 'LaunchedEffect\(viewModel\.edition\(\)\) \{ viewModel\.load\(\) \}\s*\n\s*// The invitations of the household shown'
 ```
@@ -585,19 +572,19 @@ none of them there: the edition is the door (§2.2). Each row says its 0.6 state
 | value | endpoint | owner | state |
 |---|---|---|---|
 | which edition the node is | `GET /v1/federation/conformance` → no `edition` member (0.5.x), `"edition": 2` (0.6) | CIRISServer | **live**, asked by the app's own probe and not by this screen; v0.7.5 writes the member (`src/conformance.rs:503`, `:674`) |
-| the roster | `members[{key_id, role, joined_at}]` in the list view | CIRISServer | **live from 0.5.216** (`view`, `:541-571`); the fold, never the raw record. 0.6: pending (CIRISServer#908), 501 `families.not_in_0_6` |
-| the households, and which one is shown | `GET /v1/families?after=` → `{families, resume}` | CIRISServer | **live from 0.5.216** (`:748-792`); the same read the hub makes, through the shared view model, so the switcher here is the switcher there. An id-less 404 is an older node (`household_members_not_on_this_node`). 0.6: pending (CIRISServer#908), 501 `families.not_in_0_6` |
-| add | `POST /v1/families/{id}/members {key_id, role?}` → view + `dek_rewrap` | CIRISServer | **live at 0.5.216 and 0.5.217** (`:858-921`); founder_only founder only; the target must be a registered identity (`check_addable`, `:925-947`); the node re-wraps existing DEKs to them and reports it. **At 0.5.218 it is an alias for the invitation** and answers 202 `{state: "invited"}`, which the client says as an invitation, never "Added" (the write's answer `invited`, §2.2; §3.3). Called only on a node without the invites route. 0.6: pending (CIRISServer#908), not mounted |
-| invite | `POST /v1/families/{id}/invites {key_id, role?}` → 202 `{state: "invited", proposal_id, …, expires_at}` | CIRISServer | **live at 0.5.218** (`family_api.rs::invite` :1121); a founder under founder_only, any member under a quorum (one inviter; the quorum stays on the seating). Sent by `confirmMemberAct()` for `HouseholdAct.Invite` (CSD-106). 0.6: pending (CIRISServer#908), 501 `families.not_in_0_6` |
-| the invitations | `GET /v1/families/{id}/invites` → `{invites: [{proposal_id, invitee_key_id, role, proposer_key_id, proposed_at, expires_at, state, reply_id}], seated_now, dek_rewrap}` | CIRISServer | **live at 0.5.218** (`list_invites` :1195); read on opening the roster and when the switcher moves (`loadInvites`), not by Refresh (gap `refresh-leaves-invitations`). An id-less 404 is an older node: the roster keeps the direct add. A founder's read also seats an accepted invitee of a founder_only household. 0.6: pending (CIRISServer#908), 501 `families.not_in_0_6` |
-| withdraw | `DELETE /v1/families/{id}/invites/{proposal_id}` | CIRISServer | **live at 0.5.218** (`withdraw_invite` :1269); CSD-106's act, drawn on this screen; offered on your own pending rows only; the node refuses anyone else `membership.not_the_proposer`. 0.6: pending (CIRISServer#908), not mounted |
-| remove | `DELETE /v1/families/{id}/members/{key_id}` → view + `removed` | CIRISServer | **live from 0.5.216** (`:969-1004`); the last founder cannot be removed (`family.last_founder`). 0.6: pending (CIRISServer#908), not mounted |
-| role | `POST /v1/families/{id}/members/{key_id}/role {role}` → view | CIRISServer | **live from 0.5.216** (`:1091-1149`); a role is a short non-empty name (`family.bad_role`). 0.6: pending (CIRISServer#908), not mounted |
-| quorum add / remove / role | `POST /v1/families/{id}/changes/envelope {action: add\|remove\|role, key_id, role?}` → `{change_envelope, signing_bytes_base64, required_signatures, signers}` | CIRISServer | **live from 0.5.216** (`:1244-1386`); the node keeps nothing (the client's model, `models/federation/Family.kt:72-76`, citing `family_api.rs:1219-1231`), and the proposal is signed, carried and applied from the hub (cosign / assemble, CSD-100). **At 0.5.218** an `add` is a co-signed widening persist admits only on the joiner's live acceptance (`membership.awaiting_acceptance` at assemble otherwise): the roster offers it as "Propose adding" on an accepted invitation's row (§3.3). 0.6: pending (CIRISServer#908), not mounted |
+| the roster | `members[{key_id, role, joined_at}]` in the list view | CIRISServer | **live from 0.5.216** (`view`, `:541-571`); the fold, never the raw record. 0.6: pending (CIRISServer), 501 `families.not_in_0_6` |
+| the households, and which one is shown | `GET /v1/families?after=` → `{families, resume}` | CIRISServer | **live from 0.5.216** (`:748-792`); the same read the hub makes, through the shared view model, so the switcher here is the switcher there. An id-less 404 is an older node (`household_members_not_on_this_node`). 0.6: pending (CIRISServer), 501 `families.not_in_0_6` |
+| add | `POST /v1/families/{id}/members {key_id, role?}` → view + `dek_rewrap` | CIRISServer | **live at 0.5.216 and 0.5.217** (`:858-921`); founder_only founder only; the target must be a registered identity (`check_addable`, `:925-947`); the node re-wraps existing DEKs to them and reports it. **At 0.5.218 it is an alias for the invitation** and answers 202 `{state: "invited"}`, which the client says as an invitation, never "Added" (the write's answer `invited`, §2.2; §3.3). Called only on a node without the invites route. 0.6: pending (CIRISServer), not mounted |
+| invite | `POST /v1/families/{id}/invites {key_id, role?}` → 202 `{state: "invited", proposal_id, …, expires_at}` | CIRISServer | **live at 0.5.218** (`family_api.rs::invite` :1121); a founder under founder_only, any member under a quorum (one inviter; the quorum stays on the seating). Sent by `confirmMemberAct()` for `HouseholdAct.Invite` (CSD-106). 0.6: pending (CIRISServer), 501 `families.not_in_0_6` |
+| the invitations | `GET /v1/families/{id}/invites` → `{invites: [{proposal_id, invitee_key_id, role, proposer_key_id, proposed_at, expires_at, state, reply_id}], seated_now, dek_rewrap}` | CIRISServer | **live at 0.5.218** (`list_invites` :1195); read on opening the roster and when the switcher moves (`loadInvites`), not by Refresh (gap `refresh-leaves-invitations`). An id-less 404 is an older node: the roster keeps the direct add. A founder's read also seats an accepted invitee of a founder_only household. 0.6: pending (CIRISServer), 501 `families.not_in_0_6` |
+| withdraw | `DELETE /v1/families/{id}/invites/{proposal_id}` | CIRISServer | **live at 0.5.218** (`withdraw_invite` :1269); CSD-106's act, drawn on this screen; offered on your own pending rows only; the node refuses anyone else `membership.not_the_proposer`. 0.6: pending (CIRISServer), not mounted |
+| remove | `DELETE /v1/families/{id}/members/{key_id}` → view + `removed` | CIRISServer | **live from 0.5.216** (`:969-1004`); the last founder cannot be removed (`family.last_founder`). 0.6: pending (CIRISServer), not mounted |
+| role | `POST /v1/families/{id}/members/{key_id}/role {role}` → view | CIRISServer | **live from 0.5.216** (`:1091-1149`); a role is a short non-empty name (`family.bad_role`). 0.6: pending (CIRISServer), not mounted |
+| quorum add / remove / role | `POST /v1/families/{id}/changes/envelope {action: add\|remove\|role, key_id, role?}` → `{change_envelope, signing_bytes_base64, required_signatures, signers}` | CIRISServer | **live from 0.5.216** (`:1244-1386`); the node keeps nothing (the client's model, `models/federation/Family.kt:72-76`, citing `family_api.rs:1219-1231`), and the proposal is signed, carried and applied from the hub (cosign / assemble, CSD-100). **At 0.5.218** an `add` is a co-signed widening persist admits only on the joiner's live acceptance (`membership.awaiting_acceptance` at assemble otherwise): the roster offers it as "Propose adding" on an accepted invitation's row (§3.3). 0.6: pending (CIRISServer), not mounted |
 | who to add | `GET /v1/contacts` | CIRISServer | **live** (`src/contacts_chat.rs`); the only source. The v3 contact code (CSD-092) would let a person find someone first; it is unmerged, so this card picks from existing contacts. v0.7.5 serves it behind the owner gate (`src/contacts_chat.rs:762`) |
 | who "you" are | `GET /v1/setup/owned-nodes` → `owner` | CIRISServer | **live**, on the device itself only (v0.7.5: `src/auth/bootstrap.rs:1867`, behind `require_loopback`, which refuses `auth.loopback_only`) |
 | refusals | `family.unknown_member_key`, `family.already_member`, `family.not_a_member`, `family.last_founder`, `family.readd_unsupported`, `family.bad_role`, `family.not_authorized`, `family.quorum_pending`, … | CIRISServer | **live on 0.5.x**; each named here has an `en.json` key and renders by id (`household_refusal`). 0.6: none, as no route is served |
-| leave / dissolve | `POST /v1/families/{id}/leave`, `DELETE /v1/families/{id}` | CIRISServer | **live on 0.5.x, not called by this card**: the hub's acts (CSD-100). This screen's confirm is `confirmMemberAct()`, which sends only add, invite, withdraw, remove and role, or their proposal (§3.1). 0.6: pending (CIRISServer#908), not mounted |
+| leave / dissolve | `POST /v1/families/{id}/leave`, `DELETE /v1/families/{id}` | CIRISServer | **live on 0.5.x, not called by this card**: the hub's acts (CSD-100). This screen's confirm is `confirmMemberAct()`, which sends only add, invite, withdraw, remove and role, or their proposal (§3.1). 0.6: pending (CIRISServer), not mounted |
 
 ### 3.1 One door per act, one view model for two screens
 
@@ -641,7 +628,8 @@ the quorum stays on the admitting record, expiry 30 days or less).
 
 * **the add control is "Invite someone"** on a node that answers
   `GET /v1/families/{id}/invites`. Picking a contact opens the confirm
-  (household · "{name} gets an invitation. They join only if they accept…" · "You, as a founder" or, under a quorum, "Once they accept,
+  (household · "{name} gets an invitation that lasts 14 days. They join only
+  if they accept…" · "You, as a founder" or, under a quorum, "Once they accept,
   M of N members sign to bring them in") and sends `POST …/invites`.
 * **pending rows** under the members, one per invitation the node reports and
   never counted as members: pending (with "expires {date}" and, on your own,
@@ -724,9 +712,8 @@ arriving from another node.
 2. **Whether households come to 0.6.** CIRISServer v0.7.5 answers 501
    `families.not_in_0_6` on the list, the create, one household and the
    invitations, and mounts no member, role or change route (§3). Decides: the
-   owner's scope call for the 0.6 cut, served by CIRISServer
-   (CIRISServer#908, open; CSD-106 open question 3). Until then the door is
-   the edition and nothing is asked.
+   owner's scope call for the 0.6 cut, served by CIRISServer (CSD-106 open
+   question 3). Until then the door is the edition and nothing is asked.
 3. **The stage.** `testable` rests on a draft flow and on a run of the earlier
    mesh (§5). Decides: the client lead.
 4. **The name sentence.** Whether "A household keeps the name it was formed

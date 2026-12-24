@@ -10,7 +10,7 @@ import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -35,7 +35,6 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -83,6 +82,7 @@ import kotlinx.datetime.Clock
 fun NetworkPeerDetailScreen(
     apiClient: CIRISApiClient,
     keyId: String,
+    onNavigateBack: () -> Unit,
 ) {
     val viewModel: NetworkPeerDetailViewModel = viewModel(key = "peer_detail_$keyId") {
         NetworkPeerDetailViewModel(apiClient, keyId)
@@ -152,16 +152,41 @@ fun NetworkPeerDetailScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("network.peer_detail.title")) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — global 3-state
+                    // overlay handles back there.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_peer_detail_back") { onNavigateBack() },
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back"),
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
                 actions = {
-                    RefreshAction("btn_federation_peer_detail_refresh", reading = loading, onRefresh = { viewModel.refresh() })
+                    IconButton(
+                        onClick = { viewModel.refresh() },
+                        enabled = !loading,
+                        modifier = Modifier.testableClickable("btn_federation_peer_detail_refresh") { viewModel.refresh() },
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh"),
+                        )
+                    }
                 },
             )
         },
     ) { paddingValues ->
-        Box(
-            modifier = Modifier.padding(paddingValues).fillMaxSize()
-                .testable("state_peer_detail_peer", peerReadState(loading, hasPeer = detail != null, detailFailure)),
-        ) {
+        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
             val current = detail
             if (current == null && loading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -179,10 +204,6 @@ fun NetworkPeerDetailScreen(
                             ),
                             tag = "peer_detail_error",
                         )
-                        is PeerDetailFailure.Refused -> StateBlock(
-                            state = ListState.Empty(localizedString(f.textKey), glyph = GlyphName.LOCK),
-                            tag = "state_peer_detail_peer__refused",
-                        )
                         else -> StateBlock(
                             state = ListState.Empty(localizedString("network.peer_detail.not_in_directory"), glyph = GlyphName.INFO),
                             tag = "peer_detail_not_found",
@@ -199,15 +220,11 @@ fun NetworkPeerDetailScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // One banner at a time. That a change may or may not have happened comes before a read that failed.
-                    if (writeNoAnswer || error != null) {
-                        item {
-                            ErrorBanner(
-                                message = if (writeNoAnswer) localizedString("network.peer_detail.write_no_answer") else error.orEmpty(),
-                                onDismiss = { viewModel.dismissBanner() },
-                                tag = "txt_peer_detail_banner", dismissTag = "btn_peer_detail_banner_dismiss",
-                            )
-                        }
+                    if (error != null) {
+                        item { ErrorBanner(message = error!!, onDismiss = { viewModel.clearError() }) }
+                    }
+                    if (writeNoAnswer) {
+                        item { ErrorBanner(message = localizedString("network.peer_detail.write_no_answer"), onDismiss = {}) }
                     }
                     item { PeerHeader(peer = current.peer) }
                     item {
@@ -246,25 +263,6 @@ fun NetworkPeerDetailScreen(
             }
         }
     }
-}
-
-/** What the peer read came to, in one word (CSD-104). */
-private fun peerReadState(loading: Boolean, hasPeer: Boolean, failure: PeerDetailFailure?): String = when {
-    loading -> "loading"
-    hasPeer -> "populated"
-    failure is PeerDetailFailure.Failed -> "error"
-    failure is PeerDetailFailure.Refused -> "refused"
-    failure != null -> "empty"
-    else -> "idle"
-}
-
-/** What the comparison code's read came to, in one word (CSD-104). */
-private fun sasReadState(read: SasRead): String = when (read) {
-    SasRead.Loading -> "loading"
-    SasRead.NotInDirectory -> "empty"
-    is SasRead.RouteAbsent -> "not_on_this_node"
-    is SasRead.Failed -> "error"
-    is SasRead.Ready -> "populated"
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -376,8 +374,8 @@ private fun TrustStateSection(
                     selected = state == currentTrust,
                     onClick = { if (!inFlight) onTrustChange(state) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    modifier = Modifier.testableClickable("btn_trust_${state.wire}", enabled = !inFlight) {
-                        onTrustChange(state)
+                    modifier = Modifier.testableClickable("btn_trust_${state.wire}") {
+                        if (!inFlight) onTrustChange(state)
                     },
                 ) {
                     Text(
@@ -542,7 +540,6 @@ private fun SasVerifySection(
     CardShell(tag = "card_sas_verify", accent = t.brand) {
         Text(localizedString("network.peer_detail.sas_ceremony_title"), style = type.title, color = t.ink)
         Spacer(Modifier.height(8.dp))
-        Column(Modifier.fillMaxWidth().testable("state_peer_detail_sas", sasReadState(read))) {
         when (read) {
             SasRead.Loading -> StateBlock(ListState.Loading, tag = "sas_loading", inline = true)
             SasRead.NotInDirectory -> StateBlock(
@@ -631,7 +628,6 @@ private fun SasVerifySection(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
-        }
         }
     }
 }
@@ -737,9 +733,6 @@ private fun AppearanceSection(
 
             if (expanded) {
                 Spacer(Modifier.height(12.dp))
-                rememberTextInputDriver("input_appearance_icon", draft.icon ?: "") {
-                    onAppearanceChange(draft.copy(icon = it.ifBlank { null }))
-                }
                 OutlinedTextField(
                     value = draft.icon ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(icon = it.ifBlank { null })) },
@@ -750,9 +743,6 @@ private fun AppearanceSection(
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
-                rememberTextInputDriver("input_appearance_fg", draft.fgColor ?: "") {
-                    onAppearanceChange(draft.copy(fgColor = it.ifBlank { null }))
-                }
                 OutlinedTextField(
                     value = draft.fgColor ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(fgColor = it.ifBlank { null })) },
@@ -764,9 +754,6 @@ private fun AppearanceSection(
                     placeholder = { Text("#00d4ff") },
                 )
                 Spacer(Modifier.height(8.dp))
-                rememberTextInputDriver("input_appearance_bg", draft.bgColor ?: "") {
-                    onAppearanceChange(draft.copy(bgColor = it.ifBlank { null }))
-                }
                 OutlinedTextField(
                     value = draft.bgColor ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(bgColor = it.ifBlank { null })) },
@@ -781,7 +768,7 @@ private fun AppearanceSection(
                 Button(
                     onClick = onSave,
                     enabled = !saving && !writeInFlight,
-                    modifier = Modifier.testableClickable("btn_save_appearance", enabled = !saving && !writeInFlight) { onSave() },
+                    modifier = Modifier.testableClickable("btn_save_appearance") { onSave() },
                 ) {
                     if (saving) {
                         CircularProgressIndicator(

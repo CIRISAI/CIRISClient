@@ -7,7 +7,7 @@
  "card": "CSD-103",
  "surface": "community_roster",
  "registry_draft": 7,
- "distinct_states": 289729,
+ "distinct_states": 237985,
  "context": [],
  "locals": {
   "adding": {
@@ -26,14 +26,21 @@
    ],
    "lives_while": "adding"
   },
-  "result": {
+  "refusal": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  },
+  "done": {
    "type": "enum",
    "values": [
     "none",
     "applied",
-    "invited",
-    "refused",
-    "failed"
+    "invited"
    ],
    "lives_while": null
   }
@@ -135,7 +142,7 @@
   "shown": "group = ok and group.kind = shown",
   "legacy": "invites = ok and invites.not_mounted",
   "open_ok": "shown and not group.full",
-  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused) or pending = failed)",
+  "seat_unread": "shown and (seats = failed or (seats = ok and seats.refused))",
   "removal_held": "shown and pending = ok and pending.removal"
  },
  "writes": {
@@ -333,11 +340,9 @@
   {
    "id": "limit_widened",
    "primitive": "FieldRow",
-   "bound_to": {
-    "read": "group"
-   },
+   "bound_to": null,
    "per": null,
-   "present": "shown and group.late",
+   "present": null,
    "tags": {
     "root": "txt_community_roster_limit_widened"
    }
@@ -357,7 +362,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = refused",
+   "present": "refusal = refused",
    "tags": {
     "root": "txt_community_roster_refusal"
    }
@@ -367,7 +372,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = failed",
+   "present": "refusal = failed",
    "tags": {
     "root": "txt_community_roster_write_unknown"
    }
@@ -377,7 +382,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = applied",
+   "present": "done = applied",
    "tags": {
     "root": "txt_community_roster_applied"
    }
@@ -387,7 +392,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = invited",
+   "present": "done = invited",
    "tags": {
     "root": "txt_community_roster_invited"
    }

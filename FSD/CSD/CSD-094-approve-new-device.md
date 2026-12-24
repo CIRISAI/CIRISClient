@@ -165,19 +165,19 @@ those tags are CSD-093's. The tags:
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_identity_management_device_requests` (value: the state) | the same root: `loading`, then `empty` or `populated` once the list answered, `error` or `refused` for a list that did not come; `__error` and `__refused` beside those two, whose text is the sentence; `approve_device_empty` beside the empty sentence |
+| `state_identity_management_device_requests` (value: the state) | the same root: `loading`, `error`, then `empty` or `populated` once the list answered; `approve_device_empty` beside the empty sentence |
 | `card_identity_management_device_card` | `card_approve_device` |
 | `txt_identity_management_device_window` | `text_approve_device_window` (value `open` or `closed`) |
-| `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; Stop accepting is the same |
-| `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | the same |
-| `btn_identity_management_device_retry` | the same, under a list that got no answer and under a refused one |
+| `btn_identity_management_device_open`, `btn_identity_management_device_close` | `btn_approve_device_open`; no Stop accepting |
+| `btn_identity_management_device_show_code`, `txt_identity_management_device_contact_code`, `qr_identity_management_device_contact` | none (gap `open-shows-contact-code`) |
+| `btn_identity_management_device_retry` | none (gap `failed-read-no-retry`) |
 | `btn_identity_management_device_copy_code`, `btn_identity_management_device_share_code`, `txt_identity_management_device_code_line` | the same (CIRISClient#375); Share is drawn only where the platform has a share sheet |
 | `row_identity_management_device_request.<link>` | `approve_device_request_<id>` |
-| `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only; the words are `txt_identity_management_device_words.<id>`, the same) |
-| `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>`, `txt_identity_management_device_reason.<link>` | the same |
+| `code_identity_management_device_match.<link>` | `text_approve_device_code_<id>` (digits only) |
+| `chip_identity_management_device_state.<link>`, `txt_identity_management_device_shown.<link>` | none (gap `six-row-shape`) |
 | `btn_identity_management_device_approve.<link>`, `btn_identity_management_device_deny.<link>` | `btn_approve_device_<id>`, `btn_deny_device_<id>` |
 | `sheet_identity_management_device_approve__confirm`, `__cancel` | `btn_confirm_device_request_confirm`, `btn_confirm_device_request_cancel` (`tagPrefix = CONFIRM_PREFIX`) |
-| `txt_identity_management_device_result` | `text_approve_device_outcome` (value `confirmed`, `denied`, `closed` or `no_answer`) and `approve_device_refusal` |
+| `txt_identity_management_device_result` | `text_approve_device_outcome` (value `approved`, `denied`, `held`) and `approve_device_refusal` |
 | `btn_identity_management_device_poll` | no control: the 3 s read is a timer, nothing is drawn for it |
 
 ```yaml csd:inputs
@@ -302,7 +302,7 @@ instances:
 acts:
   # The card's own 3 s read (awaited, never overlapping); it is not a control and no tag is drawn for it. NOTE: the model's
   # `ask` drops the old answer, so as modelled a read empties the list and closes the sheet. The code keeps the rows and the
-  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6, CIRISConstitution#284).
+  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6).
   - {id: device_poll, effect: [{ask: requests}]}
   # Try again: a list that got no answer, or none with a reason id, is read again by hand.
   - {id: device_retry, present: "requests = failed or (requests = ok and requests.kind = refused)", effect: [{ask: requests}]}
@@ -374,8 +374,7 @@ the source cited beside them.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'a re-read drops the old answer first (CSD/5 L3, and the model''s `ask`); the model therefore draws loading and closes the sheet on every read'
-  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; CIRISConstitution#284 (CSD5 §6)'
-  issue: 'CIRISClient#735'
+  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; raised with CIRISConstitution (CSD5 §6)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ApproveDeviceViewModel.kt
   open_while: '_state.value = _state.value.copy\(loading = true\)'
 ```
@@ -495,9 +494,7 @@ share sheet itself (Android's chooser, iOS's activity sheet) is not run by any t
 
 **The CSD/5 model (§2.1).** `check_csd5.py` walks the card's states and finds no law
 broken. It leaves out what it cannot see (CSD5 §6): the Kotlin tie, the 3 s read's
-timing, what an answer says beyond done, refused or unanswered, and that Share is drawn
-only where the platform has a share sheet (`rememberTextShare`; a card has no key for the
-platform, CIRISClient#735). Read from source, not
+timing, and what an answer says beyond done, refused or unanswered. Read from source, not
 observed on a node: every `where:` clause and all of §3.
 
 **A real run** is CSD-093 §5's: two nodes, A claimed and signed in on this client, B

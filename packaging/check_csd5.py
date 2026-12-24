@@ -68,7 +68,7 @@ IDENT = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 WORD = re.compile(r"^[a-z]+$")
 #: A tag literal handed to one of the functions that register a tag.
 TAG_CALL = re.compile(
-    r"(?:testable|testableResting|testableClickable|testableWithHandler|testableCombinedClickable|testTag|rememberTextInputDriver)\(\s*\"([A-Za-z0-9_$.{}]+)\"")
+    r"(?:testable|testableClickable|testableWithHandler|testableCombinedClickable|testTag|rememberTextInputDriver)\(\s*\"([A-Za-z0-9_$.{}]+)\"")
 TAG_ARG = re.compile(r"\btag\s*=\s*\"([A-Za-z0-9_$.{}]+)\"")
 TAG_PREFIX_ARG = re.compile(r"\btagPrefix\s*=\s*\"([a-z0-9_]+)\"")
 OUTCOMES = ("idle", "pending", "failed", "ok")
@@ -3077,7 +3077,7 @@ BUILDER_BLOCK = re.compile(
     r"return\s+\"([^\"\\\n]*)\"[ \t]*(?://[^\n]*)?\s*\}", re.M)
 TAGCHARS = re.compile(r"^[A-Za-z0-9_$.{}]+$")
 #: The positions TAG_CALL / TAG_ARG / TAG_PREFIX_ARG read, whatever stands in them.
-TAG_OPEN = re.compile(r"\b(?:testable|testableResting|testableClickable|testableWithHandler|testableCombinedClickable|testTag|rememberTextInputDriver)\(\s*|\btag\s*=(?!=)\s*")
+TAG_OPEN = re.compile(r"\b(?:testable|testableClickable|testableWithHandler|testableCombinedClickable|testTag|rememberTextInputDriver)\(\s*|\btag\s*=(?!=)\s*")
 PREFIX_OPEN = re.compile(r"\btagPrefix\s*=(?!=)\s*")
 REF_EXPR = re.compile(r"^(?:(\w+(?:\.\w+)*)\.)?(\w+)(?:\((.*)\))?$", re.S)
 STRICT_LIT = re.compile(r"^\"[A-Za-z0-9_$.{}]+\"$")
@@ -3328,8 +3328,8 @@ def _enclosing_call(src: str, pos: int) -> str | None:
     return None
 
 
-_TESTABLE_FAMILY = {"testable", "testableResting", "testableClickable", "testableWithHandler",
-                    "testableCombinedClickable", "testTag", "rememberTextInputDriver"}
+_TESTABLE_FAMILY = {"testable", "testableClickable", "testableWithHandler", "testableCombinedClickable",
+                    "testTag", "rememberTextInputDriver"}
 FUN_HEAD = re.compile(r"\bfun\s+(?:<[^<>]*>\s*)?((?:[\w<>?,. ]*?\.)?)([A-Za-z_]\w*)\s*\(")
 _CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 _TMPL_SLOT = re.compile(r"\$\{(\w+)\}|\$(\w+)")
@@ -6347,9 +6347,6 @@ def self_test(tlc: str | None = None) -> int:
         case("a tag position read through `testableWithHandler`",
              'fun more() { Modifier.testableWithHandler("btn_SURF_handler") { } }\n',
              "`btn_SURF_handler`")
-        case("a tag position read through `testableResting`",
-             'fun more() { Modifier.testableResting("chip_SURF_shown", "ok") }\n',
-             "`chip_SURF_shown`")
         case("a top-level `const val` in a tag position",
              'const val TOPT = "btn_SURF_top"\nfun more() { Modifier.testable(TOPT) }\n',
              "`btn_SURF_top`")

@@ -97,17 +97,6 @@ class PeopleSupportTest {
     }
 
     @Test
-    fun aDevicesReceiptOffersNoChat() {
-        fun acts(kind: String?) = contactReceipt(
-            Contact(keyId = "k", kind = kind), attesterGloss = PERSON, openChatLabel = "Open chat", scopeNote = "note",
-            onOpenChat = {}, removeLabel = "Remove", onRemove = {},
-        ).acts.map { it.tag }
-        assertEquals(listOf("btn_receipt_act_remove_k"), acts("node"), "no one is behind a device's row")
-        assertEquals(listOf("btn_receipt_act_chat_k", "btn_receipt_act_remove_k"), acts("user"))
-        assertEquals(listOf("btn_receipt_act_chat_k", "btn_receipt_act_remove_k"), acts(null), "no kind says nothing about being a device")
-    }
-
-    @Test
     fun aContactReceiptWithTheGrantEnvelopeFillsAllFiveFactsFromTheWire() {
         val c = json.decodeFromString<ContactListResponse>(ROW_WITH_GRANT).contacts.single()
         val r = contactReceipt(c, attesterGloss = PERSON, openChatLabel = "Open chat", scopeNote = "note", onOpenChat = {})

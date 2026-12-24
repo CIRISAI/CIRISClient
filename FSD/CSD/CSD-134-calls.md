@@ -1366,11 +1366,10 @@ the node means by it, as the server's session read it from the code on 2026-12-2
 reach and a link to none of them, once that has lasted 5,000 ms (`STRANDED_AFTER_MS`).
 Once per spell. It has nothing to do with the room's keys: `epoch` and `reason` were an
 older edge's members, the node sends neither, and this client reads past them
-(`CallStrandedTest`, and the older shape in `call_frames_v1.json`). Up to 0.7.6 nothing
-on the socket takes it back; since 0.7.7 `stranded_over` does (below). Inside edge the
-spell ends when a leg comes up, and what a client is told then is the ordinary `leg_up`:
-edge confirmed that a `leg_up` always follows the end of a spell, and plans no event of
-its own for it.
+(`CallStrandedTest`, and the older shape in `call_frames_v1.json`). Nothing on the socket
+takes it back. Inside edge the spell ends when a leg comes up, and what a client is told
+then is the ordinary `leg_up`: edge confirmed that a `leg_up` always follows the end of a
+spell, and plans no event of its own for it.
 
 | What the socket says | What the screen shows |
 |---|---|
@@ -1379,7 +1378,7 @@ its own for it.
 | then `call_started`, and still no link | The line and Rejoin appear, at once: this client waits no time of its own |
 | `stranded` while a link is up | Nothing, and it is not kept. By the node's rule a link that comes up ends the spell, so a `stranded` read while one is up is already over |
 | `leg_up` or `leg_path_changed` for someone else's node | The line and Rejoin go, and a kept `stranded` is forgotten |
-| `stranded_over` | The same. A node sends it since 0.7.7, with the `leg_up` that ends the spell |
+| `stranded_over` | The same. **0.7.7: pending (CIRISServer)**; read today, so that node needs no new client |
 | someone's sound or picture arrives | The same: their media reaching this device is this device reaching them |
 | the last other person leaves (`attendee_left` with any word but `lost`) | The same: the node's meaning is "has attendees to reach", and with nobody else in the call there is nobody to reach. Someone joining later does not bring the line back; the node says `stranded` again after five seconds if it is so |
 
@@ -1394,8 +1393,7 @@ adds no wait of its own. In a join that takes more than five seconds to be let i
 device that opened the call has someone to reach and no link from its own `stranded` until
 the leg comes up: about 1.4 s by the times of the call below. The device that joined keeps
 its `stranded` while it waits, and draws it only if `call_started` is read before the first
-`leg_up`, for as long as that lasts; a node since 0.7.7 sends it none before it has been
-let in (below). Either way the line goes when the link comes up.
+`leg_up`, for as long as that lasts. Either way the line goes when the link comes up.
 
 **What it was, and the call that showed it.** Until CIRISClient#633 the line was drawn at
 every `stranded`, said the call had lost track of the room's keys, and nothing took it
@@ -1408,15 +1406,15 @@ live-call bar is not drawn for it). Why that join took 6.8 s is open with CIRISS
 CIRISEdge. With a join let in as usual (both legs up 2.6 s after the join) a v0.7.6 node
 sends no `stranded` at all (the server's `call_rejoin` run of 2026-12-22, two nodes).
 
-**What makes a `stranded` rarer or shorter.** Three things. The first two are in server
-0.7.7 (`src/call_routes.rs:670-731`), the third is in no release yet, and this client's
-rule waits for none of them.
+**Pending, and whose.** Three things would make a `stranded` rarer or shorter. None is in
+a release yet, and this client's rule does not wait for them.
 
-* `stranded_over`, sent when a leg comes up after a `stranded` was put: since 0.7.7.
-* The node holding a `stranded` that falls due before it has been let in, or less than
-  5 s after, and sending it only if it still has no leg 5 s after it was let in: since
-  0.7.7. With such a node its rule and this client's agree; with an older one this
-  client's rule covers it alone.
+* `stranded_over`, sent when a leg comes up after a `stranded` was put: **0.7.7: pending
+  (CIRISServer)**.
+* The node holding a `stranded` that falls due before it has been let in, and sending it
+  only if the call is let in and still has no leg 5 s later: **0.7.7: pending
+  (CIRISServer)**. With such a node its rule and this client's agree; with an older one
+  this client's rule covers it alone.
 * The clock's start. Edge's five seconds run from the first tick the node has other
   attendees and no link, whether or not it holds the call's group yet, so a join let in
   after 5 s raises `stranded` with nothing wrong. Edge plans to start the clock only once
@@ -2066,26 +2064,22 @@ Kotlin does another.
 - id: call-rooms-not-listed
   card: '2.3: while in a call the room list is reachable, with the call''s room first and each live call''s count and Join'
   code: 'no room list knows about calls; a live call shows as a ring banner, and as a bar with Join in that room''s chat (CallLiveBar.kt)'
-  issue: 'CIRISClient#509'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'call_rooms'
   owner: 'Eric: the open questions in 2.3'
 - id: ring-notice-stays-macos
   card: 'Ringing: the system notice given for a ring while the app is not in front is taken back when that ring ends'
   code: 'on macOS the notice is posted through AWT from the app''s standing menu-bar icon (MacStandingNotifier) and its clear does nothing: Notification Centre keeps the entry after the ring ended, and AWT has no call to withdraw it. Windows and Linux take it back by removing the ring''s own tray icon (TrayRingNotifier)'
-  issue: 'CIRISClient#531'
   where: client/shared/src/desktopMain/kotlin/ai/ciris/mobile/shared/calls/RingAlerts.desktop.kt
   open_while: 'class MacStandingNotifier'
 - id: rejoin-alert-undrawn
   card: 'L12: a Rejoin sends the kind and the alert of the first join again, and states both at the press'
   code: 'both Rejoin buttons say only Rejoin; the kind is on screen as call_ready, and the alert chosen before the first join is sent again (wantsAlert) and drawn nowhere'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/CallViewModel.kt
   open_while: 'session\.join\(wantsVideo, wantsAlert\)'
 - id: media-no-disclosure
   card: 'L10: each picture (media_call_self, media_call_video_<stream>) is drawn with alt text and an AI-generation disclosure (CC 3.4.14): a camera or a screen, never generated'
   code: 'the pictures carry a contentDescription and no disclosure'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'ai_?[dD]isclosure'
 - id: save-dead-control
@@ -2097,128 +2091,107 @@ Kotlin does another.
 - id: leave-no-answer-no-reread
   card: 'L3: a leave with no answer, or refused, says the node did not confirm it and reads the call again (reach)'
   code: 'CallSession.leave sets leaveUnconfirmed and draws txt_call_left_unconfirmed under the Left line, but does not re-read reach'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
   open_until: 'leaveReread|rereadAfterLeave'
 - id: bar-leave-unconfirmed-unseen
   card: 'L3: a Leave pressed on the call bar that the node did not answer says "left, not confirmed" (txt_call_left_unconfirmed) where the person can see it, as Leave on the call screen does'
   code: 'ActiveCalls.leave leaves, then closes the view model and the bar goes; the screen the person is on shows nothing of an unanswered leave'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/ActiveCall.kt
   open_while: 'a\.call\.leave\(LeaveReason\.LEFT\)'
   model: 'bar_left_unconfirmed'
 - id: call-error-drawn-as-refusal
   card: 'L3: a join with no readable answer is the join block''s error state'
   code: 'a frames socket that does not open is drawn as state_call_refused with call.plumbing, the words of a node refusal; the only cannot-connect line, call_not_connecting, is drawn when there is no call view model, which the Call action never allows'
-  issue: 'CIRISClient#699'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/CallSession.kt
   open_while: 'CallState\.Refused\(PLUMBING\)'
 - id: public-room-call-shown
   card: '0.6: a public room has no call (409 call_room_has_no_key, pending CIRISConstitution#245), so the room offers no Call action'
   code: 'ChatScreen shows btn_chat_call for every room on a node that declares chat:call'
-  issue: 'CIRISClient#740'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(onCall != null && community != null\)'
 - id: state-blocks-untagged
   card: 'the state blocks `access`, `h264` and `join` each say which state they are in by a state tag (state_call_access__idle, state_call_h264__idle, state_call_join__populated)'
   code: 'the choice of voice or video is drawn with no tag for `access` idle, the H.264 card says its state as a value of card_call_h264, and a call with people in it has no tag for `join` populated'
-  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'state_call_(access|h264|join)__'
 - id: tile-tag-joined-in-code
   card: 'a tile is tagged per member (row_call_tile.<member>)'
   code: 'the tag is put together in the code from row_call_tile_ and the member key, so a run that reads the card''s tag for it finds none'
-  issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_while: '"row_call_tile_" \+ a\.member'
 - id: connecting-only-until-ready
   card: '`connecting` is present for the whole of a call (the model holds no ready event, and says so)'
   code: 'txt_call_connecting and txt_call_not_reached are drawn until the node says ready, and not after'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_while: 'else if \(!s\.ready &&'
 - id: relay-row-only-while-relaying
   card: '`relay` is present for the whole of a call'
   code: 'row_call_relay.self is drawn only while this device carries the call for somebody'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_while: 'if \(on && s\.relayingFor > 0\)'
 - id: stage-not-built
   card: '2.8: the people fill the page: everyone, focus or a shared screen; a picked tile; pages; tiles that keep their place'
   code: 'pictures and names stand one under the other in a scrolling column, with no arrangement to choose and no pages'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'btn_call_pin'
 - id: panel-more-people-not-built
   card: '2.8: one panel at a time, with People and More; relaying, the codec, saving and details are in More'
   code: 'there is no People and no More: the relay switch, the H.264 card and the saving lines are in the call itself, and before it'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'card_call_more_sheet'
 - id: notice-not-ranked
   card: '2.8: one notice at a time in a fixed order, the rest counted'
   code: 'every line that is true is drawn, one under the other'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'txt_call_more_notices'
 - id: status-line-and-time
   card: '2.8: one line under the name, ending in the running time'
   code: 'the lines stand in the column, and no time is shown'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'txt_call_clock'
 - id: alert-choices-always-open
   card: '2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there'
   code: 'the three choices are always open, the H.264 card and the saving lines are under them, and that the call ends with the app, on a phone, is not said'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'btn_call_alerts'
 - id: ended-page-not-built
   card: '2.8: after a call the page says how long it was and offers the way back to the chat, on a phone too'
   code: 'the page says why it ended and offers Rejoin; a phone has only the system''s back'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'btn_call_to_chat'
 - id: left-unnamed
   card: '2.8: {who} left the call, with the name'
   code: 'the line says Someone left the call for everybody'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_while: 'memberLeftKey\(reason\)\)'
 - id: contact-added-later-unnamed
   card: '2.8: a contact who is not named yet makes the app read the contacts again'
   code: 'the call names people from the contacts read when the app or People opened, so somebody added later is a piece of their key'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'contacts\.firstOrNull \{ it\.keyId == person \}\?\.aliasOverride'
 - id: decodes-what-is-hidden
   card: '2.8: only what is drawn is decoded'
   code: 'every stream is decoded whether or not its picture is on screen'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/calls/media/CallVideo.kt
   open_until: 'fun setDrawn'
 - id: ring-banner-old-look
   card: '2.8: a ring shows the name, the kind of call and two round buttons'
   code: 'the banner has one sentence and two text buttons'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IncomingCallBanner.kt
   open_until: 'CallRound'
 - id: sharing-unseen-elsewhere
   card: '2.8: while a share lives, the top line and the call bar say so, with Stop beside it'
   code: 'only the call screen says it, under the call''s content, and the bar says nothing of a share'
-  issue: 'CIRISClient#697'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallBar.kt
   open_until: 'txt_call_bar_sharing'
 - id: unread-in-call
   card: '2.8: the Chat control carries the number of new messages while the chat is closed'
   code: 'it reads Chat or Hide chat and counts nothing'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'unread'
 - id: muted-speech-unsaid
   card: '2.8: speaking while muted says so, with Unmute'
   code: 'nothing listens while muted: the sound is dropped before anything looks at it'
-  issue: 'CIRISClient#720'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/CallScreen.kt
   open_until: 'txt_call_talking_muted'
 ```

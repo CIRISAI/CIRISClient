@@ -231,22 +231,14 @@ the PR that builds this.
 - id: notice-update-no-read
   card: 'a newer build of this app is a notice'
   code: 'no route says a newer build exists for this device, so nothing is drawn'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_until: 'notice_update'
   blocked_on: 'CIRISServer'
 - id: notice-stop-refusals-one-sentence
   card: 'each refusal of the resume is drawn with its own sentence (CSD-145 §3.2)'
   code: 'every refusal and every failure is drawn with one sentence, not resumed and nothing changed'
-  issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
   open_while: 'notice.stop.not_resumed'
-- id: resume-says-nothing-while-out
-  card: 'while a resume is out the notice says so (`resuming`), and the button takes no press (L5)'
-  code: 'the button is drawn at half strength and takes no press, and nothing says that the resume is on its way'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/NoticePlace.kt
-  open_while: '\.alpha\(if \(enabled\) 1f else 0\.5f\)'
 ```
 
 ### 6.2 What the ruling leaves open (CSD-149 §6.3, 13)

@@ -371,8 +371,6 @@ class RuntimeViewModel(
         } catch (e: Exception) {
             logError(method, "Failed to fetch runtime state: ${e::class.simpleName}: ${e.message}")
             if (noteRefusal(e)) throw e
-            // The last answer was no refusal: the page says one thing, that it couldn't be read (CSD-024).
-            _adminRefused.value = false
             // Say the read failed, and drop the values it would have refreshed:
             // a failed read must not leave a confident "WORK · queue 0" on
             // screen, whether that came from a default or from the last

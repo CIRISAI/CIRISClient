@@ -55,8 +55,8 @@ enum class RequestStage {
 
 /**
  * The one value the contact's row, the add's line and the chat draw a request from (CSD-005, CSD-091; drawn by
- * `ui/components/ContactRequestLine.kt`). It is held in memory only. A node that keeps requests (from
- * CIRISServer 0.7.7) feeds the same type from its own stages ([ofNode]), and then [nodeRequestId] is set.
+ * `ui/components/ContactRequestLine.kt`). It is held in memory only. A node that keeps requests (0.7.7: pending
+ * (CIRISServer)) feeds the same type from its own stages ([ofNode]), and then [nodeRequestId] is set.
  */
 data class ChatRequestState(
     val stage: RequestStage,

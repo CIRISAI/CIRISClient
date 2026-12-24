@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * **A software check: are the files installed here the ones that were published?** (CSD-052, CIRISClient#638)
  *
- * As the answer carries it: `manifest` for this device (from CIRISServer 0.7.7), `agent_manifest` for the AI
+ * As the answer carries it: `manifest` for this device (0.7.7: pending, CIRISServer), `agent_manifest` for the AI
  * assistant (pending, CIRISAgent). Everything is read leniently: the members inside `files` may still change, so a
  * member that is missing or of another type is null, and what is null is not drawn.
  */

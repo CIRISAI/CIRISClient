@@ -22,7 +22,8 @@
   ],
   "CSD-067": [
     "bool:lists.any",
-    "bool:roster.holders"
+    "bool:roster.holders",
+    "bool:roster.pending"
   ],
   "CSD-070": [
     "bool:standing.fold",

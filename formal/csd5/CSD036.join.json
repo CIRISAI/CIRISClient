@@ -63,11 +63,7 @@
      ]
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/federation/identity"
-   }
+   "where": []
   },
   "agent_mode": {
    "of": [],
@@ -86,20 +82,12 @@
    "where": [
     "agent_mode.kind = read or not agent_mode.disk",
     "agent_mode.kind != read or agent_mode.disk"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/system/agent-mode"
-   }
+   ]
   },
   "aggregate": {
    "of": [],
    "carries": {},
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/system/peers/federation-identity"
-   }
+   "where": []
   },
   "delegations": {
    "of": [],
@@ -115,11 +103,7 @@
      ]
     }
    },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/admin/self"
-   }
+   "where": []
   },
   "fold": {
    "of": [
@@ -151,11 +135,7 @@
     "fold.kind = read or (not fold.any and fold.standing = none_held)",
     "not fold.any or fold.standing in [decided, unrecognised]",
     "fold.any or fold.standing != decided"
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/admin/reader/fold"
-   }
+   ]
   }
  },
  "previews": {},

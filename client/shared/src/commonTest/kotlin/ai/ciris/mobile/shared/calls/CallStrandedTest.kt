@@ -131,7 +131,7 @@ class CallStrandedTest {
         assertFalse(s.call().stranded)
     }
 
-    /** A node that takes it back itself (from CIRISServer 0.7.7) needs no new client. */
+    /** A node that takes it back itself (0.7.7: pending, CIRISServer) needs no new client. */
     @Test fun strandedOverTakesItBack() = runTest {
         assertEquals(CallEvent.StrandedOver, CallEvent.parse(STRANDED_OVER))
         val (s, t) = joined()

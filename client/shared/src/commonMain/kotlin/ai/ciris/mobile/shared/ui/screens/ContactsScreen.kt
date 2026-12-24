@@ -31,7 +31,6 @@ import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.QrScanAction
 import ai.ciris.mobile.shared.ui.primitives.Receipt
 import ai.ciris.mobile.shared.ui.primitives.ReceiptSheet
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.RowFlag
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
@@ -344,7 +343,11 @@ private fun ContactsScreenBody(
                             onClick = { addExpanded = !addExpanded },
                         )
                     }
-                    RefreshAction(PeopleTags.REFRESH, reading = loading, onRefresh = { viewModel.refresh() }) {
+                    IconButton(
+                        onClick = { viewModel.refresh() },
+                        enabled = !loading,
+                        modifier = Modifier.testableWithHandler(PeopleTags.REFRESH, enabled = !loading) { if (!loading) viewModel.refresh() },
+                    ) {
                         Glyph(GlyphName.REFRESH, tint = if (loading) t.mute else t.dim, contentDescription = localizedString("common_refresh"))
                     }
                 },
@@ -864,7 +867,7 @@ internal fun AddContactCard(
         Spacer(Modifier.height(4.dp))
         Text(
             if (emptyState) localizedString("mobile.contacts_empty_body")
-            // From server 0.6 on a line of its own. It names the contact code only, though a CIRIS ID works since 0.6.6 (#718).
+            // 0.6 refuses a bare federation ID (contacts.unknown_fed_id): name only what works.
             else localizedString(if (edition2) "mobile.contacts_add_hint_person" else "mobile.contacts_add_hint"),
             style = type.body, color = t.dim,
         )
@@ -899,10 +902,7 @@ internal fun AddContactCard(
         } else {
             // No camera to scan with: the sentence that says to paste, and no button.
             val paste = localizedString(cameraNoneMessageKey(camera))
-            Text(
-                paste, style = type.body, color = t.dim,
-                modifier = Modifier.padding(top = 6.dp).testable(PeopleTags.SCAN_PASTE, paste).testable(PeopleTags.SCAN_NONE, paste),
-            )
+            Text(paste, style = type.body, color = t.dim, modifier = Modifier.padding(top = 6.dp).testable(PeopleTags.SCAN_PASTE, paste))
         }
 
         // ── The typed refusal ─────────────────────────────────────────────────
@@ -1134,7 +1134,7 @@ internal fun ContactRow(
         // The de-admitted-but-still-consented arm. Said out loud rather than
         // rendered as a normal row, because the grant is real and only the
         // human can retract it.
-        if (contact.projectionMissing) add(RowFlag(localizedString("mobile.contacts_projection_missing"), tag = PeopleTags.projectionMissing(contact.keyId)))
+        if (contact.projectionMissing) add(RowFlag(localizedString("mobile.contacts_projection_missing")))
         if (chatIneligible) add(RowFlag(localizedString("mobile.contacts_chat_not_covered"), tag = PeopleTags.ineligible(contact.keyId)))
         // A device this node can dial, and no person: said under the name, and
         // the row draws no Open chat (CSD-005 `device`).

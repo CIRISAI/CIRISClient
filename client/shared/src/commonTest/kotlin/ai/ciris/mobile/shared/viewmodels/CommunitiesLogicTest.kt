@@ -139,9 +139,9 @@ class CommunitiesLogicTest {
         assertEquals(listOf("r-a"), CommunitiesViewModel.roomsFor(rooms, "community", includePairs = false).map { it.communityId })
     }
 
-    /** People keeps a room of two the node does not call a pair: its page is where the third person is invited and seated. */
+    /** People keeps a room of two the node does not call a pair: it is where the third person is invited and seated. */
     @Test
-    fun peopleKeepsARoomOfTwoThatIsNotAPairAndLeavesOutOnlyThePair() {
+    fun theRosterKeepsARoomOfTwoThatIsNotAPairAndLeavesOutOnlyThePair() {
         val rooms = listOf(
             served071("r-three", "Allotment", people = 3),
             served071("r-two", "chat", people = 2),
@@ -150,7 +150,7 @@ class CommunitiesLogicTest {
         )
         assertEquals(
             listOf("r-three", "r-new", "r-two"),
-            peopleGroups(rooms).map { it.communityId },
+            CommunitiesViewModel.rosterRoomsFor(rooms, "community").map { it.communityId },
         )
     }
 
@@ -226,7 +226,6 @@ class CommunitiesLogicTest {
         )
         assertEquals("community.not_found", refused.reasonId)
         assertIs<CommunityReadFailure.Refused>(CommunitiesViewModel.classify(NodeRefusal(null, "boom", 500)))
-        assertEquals(CommunityReadFailure.Failed, CommunitiesViewModel.classify(RuntimeException("connection reset")), "silence is no refusal")
     }
 
     @Test
@@ -293,8 +292,8 @@ class CommunitiesLogicTest {
      */
     @Test
     fun eachTierIsPlacedOnPeopleAndChats() {
-        assertEquals(ai.ciris.mobile.shared.ShellDestination.PEOPLE, ai.ciris.mobile.shared.destinationOf(Screen.CommunityRoster("r1", "Book club")))
-        assertEquals(ai.ciris.mobile.shared.ShellDestination.PEOPLE, ai.ciris.mobile.shared.destinationOf(Screen.AffiliationsRoster("r1", "Choir")))
+        assertEquals(ai.ciris.mobile.shared.ShellDestination.PEOPLE, ai.ciris.mobile.shared.destinationOf(Screen.CommunityRoster))
+        assertEquals(ai.ciris.mobile.shared.ShellDestination.PEOPLE, ai.ciris.mobile.shared.destinationOf(Screen.AffiliationsRoster))
         assertEquals(ai.ciris.mobile.shared.ShellDestination.CHATS, ai.ciris.mobile.shared.destinationOf(Screen.CommunityChats))
         assertEquals(CohortScope.GLOBAL_COMMUNITIES.cegScope, "community")
         assertEquals(null, CohortScope.LOCAL_COMMUNITY.cegScope, "no wire token is geographic yet, so no room lands in Local community")
@@ -302,8 +301,8 @@ class CommunitiesLogicTest {
 
     @Test
     fun theScreensLightTheirOwnSurfaces() {
-        assertEquals(NavSurface.CommunityRoster, screenToSurface(Screen.CommunityRoster("r1", "Book club")))
-        assertEquals(NavSurface.AffiliationsRoster, screenToSurface(Screen.AffiliationsRoster("r1", "Choir")))
+        assertEquals(NavSurface.CommunityRoster, screenToSurface(Screen.CommunityRoster))
+        assertEquals(NavSurface.AffiliationsRoster, screenToSurface(Screen.AffiliationsRoster))
         assertEquals(NavSurface.CommunityChats, screenToSurface(Screen.CommunityChats))
         assertEquals(NavSurface.AffiliationsChats, screenToSurface(Screen.AffiliationsChats))
     }

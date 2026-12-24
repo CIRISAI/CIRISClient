@@ -72,19 +72,10 @@ fun ItemRow(
     flags: List<RowFlag> = emptyList(),
     receipt: Receipt? = null,
     trailing: (@Composable () -> Unit)? = null,
-    /**
-     * Buttons under the text instead of beside it. [trailing] can take half of the row, and on a phone two worded buttons
-     * would leave the text as little; under it, both keep the row's width.
-     */
-    controls: (@Composable () -> Unit)? = null,
-    /** How many lines the title may take before it is cut. More than one only where the title is a sentence. */
-    titleLines: Int = 1,
     /** Replaces the glyph in the leading tile — for a legacy ImageVector icon until every surface has a glyph. */
     leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onOpenReceipt: ((Receipt) -> Unit)? = null,
-    /** The tag of the [secondary] line, for a card that names that line as a part of its own. */
-    secondaryTag: String? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -129,21 +120,17 @@ fun ItemRow(
                 ) {
                     Text(
                         title, style = type.body, color = t.ink,
-                        maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     for (chip in chips) Box(Modifier.align(Alignment.CenterVertically)) { Chip(chip) }
                 }
                 if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (secondary != null) {
-                    val m = if (secondaryTag != null) Modifier.testable(secondaryTag, secondary) else Modifier
-                    Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
-                }
+                if (secondary != null) Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 for (flag in flags) {
                     val m = if (flag.tag != null) Modifier.testable(flag.tag, flag.text) else Modifier
                     Text(flag.text, style = type.body, color = t.tone(flag.tone), modifier = m)
                 }
-                controls?.invoke()
             }
         },
         trailing = trailing,

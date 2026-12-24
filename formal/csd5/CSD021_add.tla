@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 26460 distinct states with this model; TLC
+   The Python explorer reaches 23220 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -33,7 +33,6 @@ Drop_cloud_model(s) == [s EXCEPT !.l_cloud_model = "none"]
 Drop_cloud_open(s) == [s EXCEPT !.l_cloud_open = "false"]
 Drop_cloud_type(s) == [s EXCEPT !.l_cloud_type = "openai"]
 Drop_providers(s) == [s EXCEPT !.r_providers = "idle", !.c_providers_rows = "-", !.c_providers_tripped = "-"]
-Drop_server_model(s) == [s EXCEPT !.l_server_model = "first"]
 Drop_server_pick(s) == [s EXCEPT !.l_server_pick = "false"]
 Match_providers(s) == TRUE
 Match_capability(s) == TRUE
@@ -48,8 +47,7 @@ Norm(s) ==
         n3 == IF (n2.l_open_add = "true") THEN n2 ELSE Drop_cloud_key(n2)
         n4 == IF (((n3.l_open_add = "true") /\ (n3.r_check = "ok")) /\ (n3.c_check_models \in {"live", "cached"})) THEN n3 ELSE Drop_cloud_model(n3)
         n5 == IF ((((n4.l_open_add = "true") /\ (n4.r_discovery = "ok")) /\ (n4.c_discovery_found = "true")) /\ (n4.c_discovery_many = "true")) THEN n4 ELSE Drop_server_pick(n4)
-        n6 == IF (((((n5.l_open_add = "true") /\ (n5.r_discovery = "ok")) /\ (n5.c_discovery_found = "true")) /\ (n5.c_discovery_many = "true")) /\ (n5.l_server_pick = "true")) THEN n5 ELSE Drop_server_model(n5)
-    IN  n6
+    IN  n5
 
 Init == st =
         [l_open_add |-> "false",
@@ -59,7 +57,6 @@ Init == st =
          l_cloud_key |-> "blank",
          l_cloud_model |-> "none",
          l_server_pick |-> "false",
-         l_server_model |-> "first",
          r_providers |-> "idle",
          c_providers_rows |-> "-",
          c_providers_tripped |-> "-",
@@ -101,13 +98,6 @@ Answer_check ==
     /\ st.r_check = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_check = "failed"])
        \/ \E a \in Answers_check : st' = Norm([st EXCEPT !.r_check = "ok", !.c_check_models = a.models])
-
-Pick_server_model ==
-    /\ st.sheet = "none"
-    /\ (((st.l_server_pick = "true") /\ (((st.l_open_add = "true") /\ (st.r_discovery = "ok")) /\ (st.c_discovery_found = "true"))) /\ (st.c_discovery_many = "true"))
-    /\ TRUE
-    /\ \E v \in {"first", "other"} \ {st.l_server_model} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_server_model = v]}}
 
 Pick_cloud_type ==
     /\ st.sheet = "none"
@@ -226,7 +216,6 @@ Next ==
     \/ Answer_capability
     \/ Answer_discovery
     \/ Answer_check
-    \/ Pick_server_model
     \/ Pick_cloud_type
     \/ Edit_cloud_key
     \/ Pick_cloud_model

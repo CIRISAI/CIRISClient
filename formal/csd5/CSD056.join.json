@@ -7,7 +7,7 @@
  "card": "CSD-056",
  "surface": "billing",
  "registry_draft": 7,
- "distinct_states": 10711,
+ "distinct_states": 2581,
  "context": [],
  "locals": {
   "purchase_result": {
@@ -93,8 +93,7 @@
    },
    "where": [
     "store.answer = listed or not store.rows"
-   ],
-   "via": "local"
+   ]
   }
  },
  "previews": {},
@@ -139,11 +138,10 @@
       {
        "id": "buy",
        "present": "shop and has_packages",
-       "enabled": "purchase != pending",
+       "enabled": null,
        "per": "package",
        "tags": {
-        "root": "btn_billing_buy.<package>",
-        "reason": "btn_billing_buy__reason.<package>"
+        "root": "btn_billing_buy.<package>"
        }
       }
      ]
@@ -153,8 +151,7 @@
    "via": {
     "verb": "POST",
     "path": "/v1/api/billing/google-play/verify"
-   },
-   "in_flight": true
+   }
   },
   "renew": {
    "family": null,

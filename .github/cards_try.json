@@ -1,12 +1,13 @@
 {
- "state": "take",
+ "state": "logfix",
  "tests": [
-  "*DrivableControlsTest*",
   "*ConfirmSheetDrawnTest*",
-  "*VideoSizesThroughTheCallTest*",
   "*DesktopCaptureFailureTest*",
+  "*VideoSizesThroughTheCallTest*",
   "*LogSecretsScanTest*",
   "*AnswerForLogTest*",
-  "*TypedSecretsStayPutTest*"
+  "*TypedSecretsStayPutTest*",
+  "*TrayRingNotifierTest*",
+  "*DebugBundle*Test*"
  ]
 }

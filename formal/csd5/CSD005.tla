@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1263440 distinct states with this model; TLC
+   The Python explorer reaches 858688 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,8 +19,6 @@ Ask_groups(s) == [s EXCEPT !.r_groups = "pending", !.c_groups_kind = "-", !.c_gr
 Ask_invites(s) == [s EXCEPT !.r_invites = "pending", !.c_invites_waiting = "-"]
 Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_names = "-"]
 Open_accept(s) == [s EXCEPT !.sheet = "accept"]
-Open_add_confirm(s) == [s EXCEPT !.sheet = "add_confirm"]
-Open_retry_confirm(s) == [s EXCEPT !.sheet = "retry_confirm"]
 Set_forgot_true(s) == [s EXCEPT !.l_forgot = "true"]
 Set_founding_false(s) == [s EXCEPT !.l_founding = "false"]
 Set_founding_true(s) == [s EXCEPT !.l_founding = "true"]
@@ -52,9 +50,7 @@ Norm(s) ==
     LET n1 == IF (((s.r_contacts = "ok") /\ (~(s.c_contacts_refused = "true"))) /\ (s.c_contacts_rows = "true")) THEN s ELSE Drop_receipt_open(s)
         n2 == IF (n1.r_contacts = "ok") THEN n1 ELSE Drop_forgot(n1)
         n3 == IF (((((n2.r_contacts = "ok") /\ (~(n2.c_contacts_refused = "true"))) /\ (n2.c_contacts_rows = "true")) /\ (n2.r_invites = "ok")) /\ (n2.c_invites_waiting = "true")) \/ n2.sheet # "accept" THEN n2 ELSE Close(n2)
-        n4 == IF (((n3.l_add_open = "true") \/ (((n3.r_contacts = "ok") /\ (~(n3.c_contacts_refused = "true"))) /\ (~((((n3.r_contacts = "ok") /\ (~(n3.c_contacts_refused = "true"))) /\ (n3.c_contacts_rows = "true")) \/ ((((n3.r_contacts = "ok") /\ (~(n3.c_contacts_refused = "true"))) /\ (n3.c_contacts_held = "true")) /\ (~(n3.l_forgot = "true"))))))) /\ (n3.l_add_key # "blank")) \/ n3.sheet # "add_confirm" THEN n3 ELSE Close(n3)
-        n5 == IF ((((n4.r_contacts = "ok") /\ (~(n4.c_contacts_refused = "true"))) /\ (n4.c_contacts_held = "true")) /\ (~(n4.l_forgot = "true"))) \/ n4.sheet # "retry_confirm" THEN n4 ELSE Close(n4)
-    IN  n5
+    IN  n3
 
 Init == st \in {
         [x_window |-> window0,
@@ -116,22 +112,6 @@ Confirm_accept ==
 
 Cancel_accept ==
     /\ st.sheet = "accept"
-    /\ st' \in {Norm(t) : t \in {Close(st)}}
-
-Confirm_add_confirm ==
-    /\ st.sheet = "add_confirm"
-    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Set_result_add_failed(Close(st)))} \cup {Ask_contacts(Drop_add_key(Set_result_added(Close(st))))} \cup {Ask_contacts(Drop_add_key(Set_result_device_code(Close(st))))} \cup {Set_result_add_refused(Close(st))})}
-
-Cancel_add_confirm ==
-    /\ st.sheet = "add_confirm"
-    /\ st' \in {Norm(t) : t \in {Close(st)}}
-
-Confirm_retry_confirm ==
-    /\ st.sheet = "retry_confirm"
-    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Close(st))} \cup {Ask_contacts(Close(st))} \cup {Close(st)})}
-
-Cancel_retry_confirm ==
-    /\ st.sheet = "retry_confirm"
     /\ st' \in {Norm(t) : t \in {Close(st)}}
 
 Edit_add_key ==
@@ -218,7 +198,7 @@ Press_add_submit ==
     /\ st.sheet = "none"
     /\ ((st.l_add_open = "true") \/ (((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (~((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) \/ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))))))
     /\ (st.l_add_key # "blank")
-    /\ st' \in {Norm(t) : t \in {Open_add_confirm(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_contacts(Set_result_add_failed(st))} \cup {Ask_contacts(Drop_add_key(Set_result_added(st)))} \cup {Ask_contacts(Drop_add_key(Set_result_device_code(st)))} \cup {Set_result_add_refused(st)})}
 
 Press_add_open_chat ==
     /\ st.sheet = "none"
@@ -236,7 +216,7 @@ Press_pending_retry ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Open_retry_confirm(st)}}
+    /\ st' \in {Norm(t) : t \in ({Ask_contacts(st)} \cup {Ask_contacts(st)} \cup {st})}
 
 Press_pending_forget ==
     /\ st.sheet = "none"
@@ -280,18 +260,6 @@ Press_receipt_close ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_receipt_open_false(st)}}
 
-Press_receipt_chat ==
-    /\ st.sheet = "none"
-    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true")) /\ (~(((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true"))))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
-Press_receipt_rename ==
-    /\ st.sheet = "none"
-    /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_receipt_open_false(st)}}
-
 Press_remove ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
@@ -305,10 +273,6 @@ Next ==
     \/ Answer_notes
     \/ Confirm_accept
     \/ Cancel_accept
-    \/ Confirm_add_confirm
-    \/ Cancel_add_confirm
-    \/ Confirm_retry_confirm
-    \/ Cancel_retry_confirm
     \/ Edit_add_key
     \/ Press_back
     \/ Press_code_open
@@ -333,8 +297,6 @@ Next ==
     \/ Press_chat_decline
     \/ Press_receipt
     \/ Press_receipt_close
-    \/ Press_receipt_chat
-    \/ Press_receipt_rename
     \/ Press_remove
 Spec == Init /\ [][Next]_st
 

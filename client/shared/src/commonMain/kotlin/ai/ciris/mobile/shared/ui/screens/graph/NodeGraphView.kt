@@ -4,9 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.DelegationDto
-import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsState
 import ai.ciris.mobile.shared.viewmodels.GrantDirectionState
 import androidx.compose.foundation.Canvas
@@ -458,7 +456,6 @@ fun NodeGraphView(
         Canvas(
             modifier = Modifier
                 .matchParentSize()
-                .testable("canvas_nodes_mesh")
                 .pointerInput(data) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         val newScale = (viewport.scale * zoom).coerceIn(0.3f, 3f)
@@ -584,10 +581,7 @@ fun NodeGraphView(
                     )
                 }
             } else {
-                Column(
-                    Modifier.testable("card_nodes_legend_panel").padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Header row doubles as the collapse toggle.
                     Row(
                         modifier = Modifier
@@ -642,8 +636,7 @@ fun NodeGraphView(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(8.dp)
-                        .testable("card_nodes_vertex_panel", v.label),
+                        .padding(8.dp),
                     color = GraphColors.BackgroundLight.copy(alpha = 0.96f),
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                 ) {
@@ -722,10 +715,7 @@ private fun VertexDetailPanel(
                     Text("active", style = MaterialTheme.typography.labelSmall, color = GraphColors.LabelColorMuted)
                 }
             }
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.testableWithHandler("btn_nodes_vertex_close") { onClose() },
-            ) {
+            IconButton(onClick = onClose) {
                 Icon(CIRISIcons.close, contentDescription = "Close", tint = GraphColors.LabelColorMuted)
             }
         }

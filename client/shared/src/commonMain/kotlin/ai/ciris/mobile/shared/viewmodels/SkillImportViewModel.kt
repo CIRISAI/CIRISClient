@@ -19,8 +19,6 @@ import kotlinx.coroutines.launch
  * Three arms so a failed read never renders as "no skills" (CSD/3 §2.2).
  */
 sealed interface ImportedSkillsState {
-    /** Nothing was asked yet. */
-    data object Idle : ImportedSkillsState
     data object Loading : ImportedSkillsState
     data class Loaded(val skills: List<ImportedSkillData>) : ImportedSkillsState
     data class Failed(val failure: ReadFailure) : ImportedSkillsState
@@ -41,7 +39,7 @@ class SkillImportViewModel(
 ) : ViewModel() {
 
     // ===== Imported Skills List =====
-    private val _importedSkills = MutableStateFlow<ImportedSkillsState>(ImportedSkillsState.Idle)
+    private val _importedSkills = MutableStateFlow<ImportedSkillsState>(ImportedSkillsState.Loading)
     val importedSkills: StateFlow<ImportedSkillsState> = _importedSkills.asStateFlow()
 
     /** The skill whose removal is awaiting the person's ConfirmSheet; null when none. */

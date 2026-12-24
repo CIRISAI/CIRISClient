@@ -7,13 +7,13 @@
  "card": "CSD-020",
  "surface": "adapters",
  "registry_draft": 7,
- "sum_of_part_states": 74046,
+ "sum_of_part_states": 73074,
  "distinct_states": null,
  "parts": {
   "connectors": 5184,
   "page": 37440,
   "sheets": 20082,
-  "wizard": 11340
+  "wizard": 10368
  },
  "crossings": [
   "act_result",
@@ -86,14 +86,6 @@
     "ready"
    ],
    "lives_while": "dialog = wizard"
-  },
-  "ticks": {
-   "type": "enum",
-   "values": [
-    "as_served",
-    "changed"
-   ],
-   "lives_while": "dialog = wizard and at = select"
   },
   "wizard_error": {
    "type": "enum",
@@ -1138,18 +1130,6 @@
    "present": "in_wizard and at = select",
    "tags": {
     "root": "txt_adapters_options"
-   }
-  },
-  {
-   "id": "option",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "ticks"
-   },
-   "per": null,
-   "present": "in_wizard and at = select",
-   "tags": {
-    "root": "opt_adapters_option.changed"
    }
   },
   {

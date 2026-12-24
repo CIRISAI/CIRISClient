@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.platform.getAppVersion
 import ai.ciris.mobile.shared.platform.getAppBuildNumber
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
@@ -101,7 +100,7 @@ fun HelpScreen(
             // Welcome header
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth().testable("card_help_welcome"),
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
                     )
@@ -146,7 +145,7 @@ fun HelpScreen(
             // Support links
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth().testable("card_help_support")
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
@@ -187,9 +186,8 @@ fun HelpScreen(
 
             // Version info
             item {
-                val version = "v${getAppVersion()} (${getAppBuildNumber()})"
                 Card(
-                    modifier = Modifier.fillMaxWidth().testable("card_help_about"),
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
@@ -207,8 +205,7 @@ fun HelpScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = version,
-                            modifier = Modifier.testable("txt_help_version", version),
+                            text = "v${getAppVersion()} (${getAppBuildNumber()})",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -232,9 +229,7 @@ private fun HelpSectionCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth()
-            .testableWithHandler("row_help_section.${section.id}") { onToggle() }
-            .testable("row_help_section.${section.id}", localizedString(section.titleKey)),
+        modifier = modifier.fillMaxWidth(),
         onClick = onToggle
     ) {
         Column(
@@ -266,11 +261,9 @@ private fun HelpSectionCard(
             // Content (when expanded)
             if (isExpanded) {
                 HorizontalDivider()
-                val answers = section.items.map { "${localizedString(it.questionKey)}\n${localizedString(it.answerKey)}" }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("txt_help_answer.${section.id}", answers.joinToString("\n"))
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

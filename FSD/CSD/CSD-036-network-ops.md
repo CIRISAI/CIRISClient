@@ -216,7 +216,6 @@ reads:
   #   not_mounted: an id-less 404 (a node older than 0.5.115). A 0.5.x or 0.6 node serves the route.
   # failed: every other non-2xx and every transport failure (ReadFailure.Failed).
   identity:
-    via: {verb: GET, path: /v1/federation/identity}
     of: []
     carries:
       kind: {type: enum, values: [named, unnamed, not_mounted]}
@@ -224,7 +223,6 @@ reads:
   #   read:        a 2xx. The agent's AgentModeStatus has all five members required.
   #   not_mounted: an id-less 404: $baseUrl is a node, which has no such route (a node without an agent).
   agent_mode:
-    via: {verb: GET, path: /v1/system/agent-mode}
     of: []
     carries:
       kind: {type: enum, values: [read, not_mounted]}
@@ -237,13 +235,11 @@ reads:
   # GET {agent}/v1/system/peers/federation-identity (CIRISAgent peers.py:195). A 503 (persist not initialised)
   # is null; every failure is swallowed, so there is nothing to carry.
   aggregate:
-    via: {verb: GET, path: /v1/system/peers/federation-identity}
     of: []
   # GET {node}/v1/admin/self, read once for `owner_delegations` (CIRISServer#676). A refused or unreachable
   # read is OwnerAuthority.NotSupplied, so the model keeps the authority an answer carries and treats every
   # other outcome as one that supplies none (`typed`).
   delegations:
-    via: {verb: GET, path: /v1/admin/self}
     of: []
     carries:
       authority: {type: enum, values: [one, several, none_held, unreadable, not_supplied]}
@@ -254,7 +250,6 @@ reads:
   #   not_mounted: an id-less 404: every 0.6 node (§2.2).
   # failed: nothing readable arrived (ReaderFoldOutcome.Unreachable).
   fold:
-    via: {verb: POST, path: /v1/admin/reader/fold}
     of: [subject]
     carries:
       kind:     {type: enum, values: [read, unreadable, refused, not_mounted]}
@@ -286,7 +281,6 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
-  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/FederationIdCard.kt
 instances:
   - {id: page, primitive: CardShell, was: screen_network_ops}
   - id: identity
@@ -304,7 +298,7 @@ instances:
   - {id: mode_card, primitive: CardShell, was: card_netops_mode}
   - {id: disk_card, primitive: CardShell, present: mode_read, was: card_netops_disk}
   - {id: signer_key, primitive: FieldRow, was: row_netops_signer_key}
-  - {id: federation_id, primitive: CardShell, of: aggregate, present: "aggregate = ok", was: federation_id_card}
+  - {id: federation_id, primitive: CardShell, of: aggregate, present: "aggregate = ok"}
   - id: mode
     primitive: StateBlock
     of: agent_mode
@@ -314,13 +308,13 @@ instances:
       error:            "agent_mode = failed"
       not_on_this_node: "agent_mode = ok and agent_mode.kind = not_mounted"
       populated:        mode_read
-    was: {loading: progress_netops_mode, error: netops_error, not_on_this_node: netops_not_on_this_node, populated: row_netops_mode}
+    was: {loading: progress_netops_mode, error: netops_error, not_on_this_node: netops_not_on_this_node}
   - {id: mode_value, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_mode}
   - {id: server_eligible, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_server_eligible}
   - {id: disk_available, primitive: Metric, of: agent_mode, shown: mode_read, sent: agent_mode.disk, was: row_netops_disk_available}
   - {id: disk_minimum, primitive: Metric, of: agent_mode, shown: mode_read, sent: agent_mode.disk, was: row_netops_disk_minimum}
   - {id: data_dir, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_data_dir}
-  - {id: reader, primitive: CardShell, was: card_reader_policy}
+  - {id: reader, primitive: CardShell}
   - {id: subject, primitive: Field, var: subject, present: "deciding = none", on_change: [{drop: [fold]}], was: input_reader_subject}
   - id: fold
     primitive: StateBlock
@@ -334,20 +328,19 @@ instances:
       unknown:          "fold = ok and fold.kind = unreadable"
       empty:            "folded and fold.standing = none_held"
       populated:        "folded and fold.standing != none_held"
-    was: {error: banner_reader_unreachable, refused: banner_reader_refused, unknown: banner_reader_unreadable}
   - {id: fold_read_reason, primitive: FieldRow, present: "subject = blank"}
   - {id: standing, primitive: Chip, of: fold, present: folded, was: chip_reader_standing}
-  - {id: held, primitive: FieldRow, of: fold, present: folded, was: row_reader_held}
-  - {id: subscription, primitive: FieldRow, of: fold, present: folded, was: row_reader_subscription}
-  - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any", was: "row_reader_judgement_$id"}
-  - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any", was: "chip_reader_decision_$id"}
-  - {id: comparison, primitive: CardShell, of: fold, present: folded, was: card_reader_fold_comparison}
-  - {id: decision_result, primitive: FieldRow, present: "decision_result != none", was: [banner_reader_decision_recorded, banner_reader_decision_refused, banner_reader_decision_unreachable], was_why: "each outcome of the decision is a banner of its own"}
-  - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one", was: row_reader_owner_delegation}
-  - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several", was: "opt_reader_owner_delegation_$i"}
-  - {id: no_delegation, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = none_held", was: text_reader_no_owner_delegation}
-  - {id: delegation_fallback, primitive: FieldRow, present: "deciding != none and typed", was: text_reader_delegation_fallback}
-  - {id: delegation_id, primitive: Field, var: typed_delegation, present: "deciding != none and typed", was: input_reader_delegation_id}
+  - {id: held, primitive: FieldRow, of: fold, present: folded}
+  - {id: subscription, primitive: FieldRow, of: fold, present: folded}
+  - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any"}
+  - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any"}
+  - {id: comparison, primitive: CardShell, of: fold, present: folded}
+  - {id: decision_result, primitive: FieldRow, present: "decision_result != none"}
+  - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one"}
+  - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several"}
+  - {id: no_delegation, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = none_held"}
+  - {id: delegation_fallback, primitive: FieldRow, present: "deciding != none and typed"}
+  - {id: delegation_id, primitive: Field, var: typed_delegation, present: "deciding != none and typed"}
   - {id: reason, primitive: Field, var: reason, present: "deciding != none", was: input_reader_reason}
 ```
 
@@ -367,9 +360,9 @@ acts:
     effect: [{ask: fold}]
     was: btn_reader_fold
   - {id: honour, per: judgement, present: "folded and fold.any and deciding = none",
-     effect: [{set: {deciding: honour}}], was: "btn_reader_honour_$id"}
+     effect: [{set: {deciding: honour}}]}
   - {id: decline, per: judgement, present: "folded and fold.any and deciding = none",
-     effect: [{set: {deciding: decline}}], was: "btn_reader_decline_$id"}
+     effect: [{set: {deciding: decline}}]}
   - id: decide_record
     present: "deciding != none"
     enabled: ready
@@ -384,7 +377,9 @@ acts:
   - {id: decide_cancel, present: "deciding != none", effect: [{set: {deciding: none}}], was: btn_reader_cancel}
 ```
 
-**Old tags.** Each is under `was:` above.
+**Old tags.** The tags the scan can read are under `was:` above. The rest are
+built by a helper from an argument or a `testTag =` named argument, or by
+interpolation, which the scan does not read, so they cannot be listed there.
 Nothing is renamed with this card; the flow and CIRISAgent's five-platform gate
 drive the old names.
 
@@ -406,8 +401,7 @@ drive the old names.
 | `card_reader_fold_comparison` | `card_network_ops_comparison` |
 | `banner_reader_decision_recorded` / `_refused` / `_unreachable` | `txt_network_ops_decision_result` (value `recorded` / `refused` / `failed`) |
 | `row_reader_owner_delegation`, `opt_reader_owner_delegation_{i}`, `text_reader_no_owner_delegation`, `text_reader_delegation_fallback`, `input_reader_delegation_id` | `txt_network_ops_delegation_named`, `opt_network_ops_delegation_pick`, `txt_network_ops_no_delegation`, `txt_network_ops_delegation_fallback`, `input_network_ops_delegation_id` |
-| `card_netops_identity`, `card_netops_mode`, `card_netops_disk`, `federation_id_card` | `card_network_ops_identity_card`, `card_network_ops_mode_card`, `card_network_ops_disk_card`, `card_network_ops_federation_id` |
-| `section_reader_ops` | a wrapper tag, not an instance |
+| `section_reader_ops`, `card_netops_identity`, `card_netops_mode`, `card_netops_disk`, `federation_id_card` | shell, wrapper and layout tags, not instances |
 
 ### 2.2 On a 0.6 node (edition 2)
 
@@ -463,86 +457,72 @@ Measured against the 0.6 server source at `eb88049b` and the agent's 0.6 branch
 - id: reader-not-on-this-node-drawn-as-refusal
   card: 'an id-less 404 is the route not mounted (every 0.6 node): the reader card draws not_on_this_node (ReadFailureBlock), never a refusal and never an empty fold'
   code: 'readerFold folds every non-2xx without a standing into ReaderFoldOutcome.Refused, so a 404 draws banner_reader_refused ("This device refused this read") with the status'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'ReaderFoldOutcome\.NotMounted'
   blocked_on: 'a 0.6 node mounts no /v1/admin/*'
 - id: subject-edit-keeps-fold
   card: 'an answer is about its question (L11): editing the subject drops the fold read for the old subject, and with it the standing, the judgements and their Honour and Decline'
   code: 'the subject field only stores the text; the fold read for the previous subject stays drawn under the new one'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'onValueChange = \{ subject = it \}'
 - id: fold-reread-keeps-old-answer
   card: 'a re-read drops the old answer first (CSD/5 L3): no fold is drawn while the next one is pending'
   code: 'reloadFold sets loading and keeps the previous outcome on screen until the new one arrives, so a fold taken before a decision is drawn after it'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'loading = true\n\s*outcome = apiClient\.readerFold'
 - id: decision-failed-no-reread
   card: 'when no answer came for a decision, the fold is read again (on_fail asks fold), so the screen shows whether it was recorded, not only that it is not known'
   code: 'the decision handler re-reads the fold only after a Recorded answer; after an unreachable one it draws "It is not known whether the decision was recorded" and leaves the old fold until the owner presses Read'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(result is ReaderDecisionOutcome\.Recorded\) reloadFold'
 - id: mode-progress-drawn-at-idle
   card: 'before the mode is asked for, the card is in its own idle state; the progress affordance is drawn only while a read is pending (CSD/5 L3)'
   code: 'progress_netops_mode is drawn whenever there is no answer and no failure, with the value "waiting" before the ask and "loading" during it'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   open_while: 'else -> LinearProgressIndicator\('
 - id: mode-reread-keeps-answer
   card: 'asking for the mode again drops the old answer first: no mode, SERVER-eligibility or disk number is drawn while the read is pending (CSD/5 L3, L11)'
   code: 'NetworkViewModel is shared by the hub and Settings; loadAgentMode keeps the previous status, mode and failure until the new answer arrives, so a second visit draws the first reading under a read in flight'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
   open_until: '^\s*beginModeRead\(\)'
 - id: identity-reread-keeps-answer
   card: 'asking for the identity again drops the old answer first: no signer key and no failure block stand while the read is pending (CSD/5 L3)'
   code: 'loadFederationIdentity keeps the previous address and failure until the new answer arrives'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
   open_until: '^\s*beginIdentityRead\(\)'
 - id: unrecognised-mode-drawn-as-proxy
   card: 'an answer whose mode is absent or not one of client, proxy, server is not a reading of the mode: the mode row is absent and the read is a failure (CC 3.1.9: never inferred)'
   code: 'parseAgentModeStatus maps a missing or unknown mode to PROXY (AgentMode.fromWire), so the row prints PROXY as though the agent had said it'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'mode = AgentMode\.fromWire\(modeStr\)'
 - id: absent-disk-numbers-drawn-as-zero
   card: 'a disk number is drawn only when the answer carried it (CSD/5 L4)'
   code: 'parseAgentModeStatus reads a missing available_disk_bytes as 0 and draws "0 B"'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'data\["available_disk_bytes"\]\?\.jsonPrimitive\?\.longOrNull \?: 0L'
 - id: null-signer-key-drawn-as-failed-read
   card: 'a 0.6 node that answers with signer_key_id null has answered that it cannot name its own key'
   code: 'FederationIdentity.signerKeyId is a non-null String and so are the two peer counts, so a null key, and a stranger''s answer that omits the counts, fail to decode and draw netops_identity_error ("Couldn''t read this")'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
   open_while: 'val signerKeyId: String,'
 - id: identity-unknown-not-drawn
   card: 'a null signer key draws the identity state unknown: the row keeps the not-read glyph and a block says the node answered but could not name its key (tag netops_identity_unknown)'
   code: 'no block of that name exists; once the decode accepts null the row would draw only the glyph, with nothing saying why'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   open_until: 'netops_identity_unknown'
 - id: federation-id-drawn-initializing
   card: 'the Federation ID card is drawn only beside an answer; on a host with no agent the page draws not_on_this_node (as CSD-032), never "initializing"'
   code: 'NetworkOpsScreen draws FederationIdCard unconditionally, so a node-only host, a pending read and a failed read all draw "Identity initializing…", and a failed re-read keeps the old aggregate'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   open_while: '^\s*FederationIdCard\(federationId = federationId\)$'
 - id: identity-not-on-this-node-says-no-agent
   card: 'the identity route''s not_on_this_node says the node is too old to name its own key (needs ciris-server 0.5.115 or newer), never that it runs without an agent'
   code: 'ReadFailureBlock for netops_identity passes no notOnThisNode text, so mobile.state_not_on_this_node is drawn: "It belongs to an agent, and this node runs without one."'
-  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
-  open_while: 'tagPrefix = "netops_identity", refusedTag = null, inline = true\)'
+  open_while: 'tagPrefix = "netops_identity", inline = true\)'
 - id: labels-hard-coded-english
   card: 'every label on the card is a bundle key, as in the 29 locales'
   code: 'NetworkOpsScreen draws "Federation identity", "Signer key", "Agent mode", "Current", "SERVER-eligible", "yes", "no", "Disk budget", "Available", "SERVER minimum", "Data directory" and "CIRISEdge · this node" as English literals'
-  issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   open_while: '"(Federation identity|Signer key|Agent mode|Current|SERVER-eligible|Disk budget|Available|SERVER minimum|Data directory|CIRISEdge · this node)"'
 ```

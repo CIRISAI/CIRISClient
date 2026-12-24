@@ -63,10 +63,6 @@ import androidx.compose.ui.unit.dp
 object CustodyTags {
     const val SHEET = "sheet_file_custody"
     const val CARD = "card_file_custody"
-    /** The three roots whose text is the state's name: the read, and what the answer says of devices (0.5, 0.6). */
-    const val CUSTODY_STATE = "state_files_custody"
-    const val DEVICES_STATE = "state_files_devices"
-    const val V62_DEVICES_STATE = "state_files_devices_v62"
     const val LOADING = "custody_loading"
     const val ERROR = "custody_error"
     const val AWAITING_KEY = "custody_awaiting_key"
@@ -170,7 +166,6 @@ private fun FileCustodyCard(state: CustodyState, onDismiss: () -> Unit, onCheckA
             style = type.label, color = t.mute,
         )
         Spacer(Modifier.height(8.dp))
-        Column(Modifier.fillMaxWidth().testable(CustodyTags.CUSTODY_STATE, custodyReadState(state))) {
         when (state) {
             CustodyState.Closed -> Unit
             is CustodyState.Loading -> StateBlock(ListState.Loading, tag = CustodyTags.LOADING, inline = true)
@@ -202,19 +197,9 @@ private fun FileCustodyCard(state: CustodyState, onDismiss: () -> Unit, onCheckA
                 is CustodyAnswer.V62 -> PopulatedV62(answer.custody)
             }
         }
-        }
         Spacer(Modifier.height(8.dp))
         CirisTextButton(localizedString("common_close"), tag = CustodyTags.CLOSE, onClick = onDismiss)
     }
-}
-
-/** What the read came to, in one word (CSD-107): with a reason id the node refused, without one the read failed. */
-private fun custodyReadState(state: CustodyState): String = when (state) {
-    CustodyState.Closed -> "idle"
-    is CustodyState.Loading -> "loading"
-    is CustodyState.Failed -> if (state.reasonId != null) "refused" else "error"
-    is CustodyState.AwaitingKey -> "waiting"
-    is CustodyState.Ready -> "populated"
 }
 
 @Composable
@@ -222,25 +207,23 @@ private fun Populated(c: FileCustody) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val summary = custodySummary(c)
-    Column(Modifier.fillMaxWidth().testable(CustodyTags.DEVICES_STATE, if (summary is CustodySummary.NoDevices) "empty" else "populated")) {
-        if (summary is CustodySummary.NoDevices) {
-            StateBlock(ListState.Empty(localizedString("mobile.files_custody_no_devices"), glyph = GlyphName.DEVICES), tag = CustodyTags.EMPTY, inline = true)
-        } else {
-            val sentence = when (summary) {
-                is CustodySummary.Exactly -> localizedString(
-                    "mobile.files_custody_on_n_of_m", mapOf("n" to summary.on.toString(), "m" to summary.total.toString()),
-                )
-                is CustodySummary.AtLeast -> localizedString(
-                    "mobile.files_custody_on_at_least_n_of_m",
-                    mapOf("n" to summary.on.toString(), "m" to summary.total.toString(), "unknown" to summary.unknown.toString()),
-                )
-                CustodySummary.NoDevices -> ""
-            }
-            Text(sentence, style = type.body, color = t.ink, modifier = Modifier.testable(CustodyTags.SUMMARY, sentence))
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                c.devices.forEachIndexed { i, device -> DeviceRow(device, custodyDeviceKey(device, i), c.receiptsSupported) }
-            }
+    if (summary is CustodySummary.NoDevices) {
+        StateBlock(ListState.Empty(localizedString("mobile.files_custody_no_devices"), glyph = GlyphName.DEVICES), tag = CustodyTags.EMPTY, inline = true)
+    } else {
+        val sentence = when (summary) {
+            is CustodySummary.Exactly -> localizedString(
+                "mobile.files_custody_on_n_of_m", mapOf("n" to summary.on.toString(), "m" to summary.total.toString()),
+            )
+            is CustodySummary.AtLeast -> localizedString(
+                "mobile.files_custody_on_at_least_n_of_m",
+                mapOf("n" to summary.on.toString(), "m" to summary.total.toString(), "unknown" to summary.unknown.toString()),
+            )
+            CustodySummary.NoDevices -> ""
+        }
+        Text(sentence, style = type.body, color = t.ink, modifier = Modifier.testable(CustodyTags.SUMMARY, sentence))
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            c.devices.forEachIndexed { i, device -> DeviceRow(device, custodyDeviceKey(device, i), c.receiptsSupported) }
         }
     }
 
@@ -327,20 +310,18 @@ private fun Populated(c: FileCustody) {
 private fun PopulatedV62(c: FileCustodyV62) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    Column(Modifier.fillMaxWidth().testable(CustodyTags.V62_DEVICES_STATE, if (c.devices.isEmpty()) "empty" else "populated")) {
-        if (c.devices.isEmpty()) {
-            StateBlock(ListState.Empty(localizedString("mobile.files_custody_v62_none_reported"), glyph = GlyphName.DEVICES), tag = CustodyTags.V62_EMPTY, inline = true)
-        } else {
-            val sentence = c.copiesHere?.let { localizedString("mobile.files_custody_v62_summary", "n", it.toString()) }
-                ?: localizedString("ceg.envelope.not_sent")
-            Text(
-                sentence, style = type.body, color = if (c.copiesHere == null) t.danger else t.ink,
-                modifier = Modifier.testable(CustodyTags.V62_SUMMARY, sentence),
-            )
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                c.devices.forEachIndexed { i, d -> ReportRowV62(d, d.deviceKeyId ?: "idx$i") }
-            }
+    if (c.devices.isEmpty()) {
+        StateBlock(ListState.Empty(localizedString("mobile.files_custody_v62_none_reported"), glyph = GlyphName.DEVICES), tag = CustodyTags.V62_EMPTY, inline = true)
+    } else {
+        val sentence = c.copiesHere?.let { localizedString("mobile.files_custody_v62_summary", "n", it.toString()) }
+            ?: localizedString("ceg.envelope.not_sent")
+        Text(
+            sentence, style = type.body, color = if (c.copiesHere == null) t.danger else t.ink,
+            modifier = Modifier.testable(CustodyTags.V62_SUMMARY, sentence),
+        )
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            c.devices.forEachIndexed { i, d -> ReportRowV62(d, d.deviceKeyId ?: "idx$i") }
         }
     }
     Spacer(Modifier.height(8.dp))

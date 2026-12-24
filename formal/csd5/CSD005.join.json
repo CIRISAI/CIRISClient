@@ -7,7 +7,7 @@
  "card": "CSD-005",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 1263440,
+ "distinct_states": 858688,
  "context": [
   "window",
   "camera"
@@ -158,11 +158,11 @@
  },
  "writes": {
   "add": {
-   "family": "identity:occurrence",
-   "verb": "attest",
-   "scope": "self",
-   "confirm": true,
-   "confirm_mode": "sheet",
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
    "sends": [
     "add_key"
    ],
@@ -171,33 +171,18 @@
    "preview_covers": [],
    "senders": [
     {
-     "id": "add_confirm",
-     "primitive": "ConfirmSheet",
+     "id": "add_submit",
+     "primitive": "Action",
      "tags": {
-      "root": "sheet_contacts_add_confirm",
-      "fact_1": "sheet_contacts_add_confirm__fact_1",
-      "fact_2": "sheet_contacts_add_confirm__fact_2",
-      "fact_3": "sheet_contacts_add_confirm__fact_3",
-      "note": "sheet_contacts_add_confirm__note",
-      "confirm": "sheet_contacts_add_confirm__confirm",
-      "cancel": "sheet_contacts_add_confirm__cancel"
+      "root": "btn_contacts_add_submit"
      },
      "shows": [
       "add_key"
      ],
-     "sent_from": "confirm",
-     "while": "add_card and add_key != blank",
-     "opened_by": [
-      {
-       "id": "add_submit",
-       "present": "add_card",
-       "enabled": "add_key != blank",
-       "per": null,
-       "tags": {
-        "root": "btn_contacts_add_submit"
-       }
-      }
-     ]
+     "sent_from": "action",
+     "present": "add_card",
+     "enabled": "add_key != blank",
+     "per": null
     }
    ],
    "via": {
@@ -206,42 +191,27 @@
    }
   },
   "retry": {
-   "family": "identity:occurrence",
-   "verb": "attest",
-   "scope": "self",
-   "confirm": true,
-   "confirm_mode": "sheet",
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
    "sends": [],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
    "senders": [
     {
-     "id": "retry_confirm",
-     "primitive": "ConfirmSheet",
+     "id": "pending_retry",
+     "primitive": "Action",
      "tags": {
-      "root": "sheet_contacts_retry_confirm",
-      "fact_1": "sheet_contacts_retry_confirm__fact_1",
-      "fact_2": "sheet_contacts_retry_confirm__fact_2",
-      "fact_3": "sheet_contacts_retry_confirm__fact_3",
-      "note": "sheet_contacts_retry_confirm__note",
-      "confirm": "sheet_contacts_retry_confirm__confirm",
-      "cancel": "sheet_contacts_retry_confirm__cancel"
+      "root": "btn_contacts_pending_retry.<pending>"
      },
      "shows": [],
-     "sent_from": "confirm",
-     "while": "has_held",
-     "opened_by": [
-      {
-       "id": "pending_retry",
-       "present": "has_held",
-       "enabled": null,
-       "per": "pending",
-       "tags": {
-        "root": "btn_contacts_pending_retry.<pending>"
-       }
-      }
-     ]
+     "sent_from": "action",
+     "present": "has_held",
+     "enabled": null,
+     "per": "pending"
     }
    ],
    "via": {

@@ -122,37 +122,35 @@ class ConfigViewModel(
      * Load all configurations from API
      */
     fun loadConfigs() {
-        viewModelScope.launch { readConfigs() }
-    }
-
-    /** The read itself. A save and a delete wait for it: until it answered, the list on the page is the old one (CSD-023). */
-    private suspend fun readConfigs() {
         val method = "loadConfigs"
         logInfo(method, "Loading configurations")
-        _isLoading.value = true
-        _error.value = null
 
-        try {
-            val response = apiClient.listConfigs(host = nodeUrl())
-            lastRead = response.configs
-            logDebug(method, "API response received: ${response.configs.size} configs")
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
 
-            // Organize configs into sections
-            val sections = organizeConfigs(response.configs)
-            logInfo(method, "Organized into ${sections.size} sections")
+            try {
+                val response = apiClient.listConfigs(host = nodeUrl())
+                lastRead = response.configs
+                logDebug(method, "API response received: ${response.configs.size} configs")
 
-            _configData.value = ConfigScreenData(
-                sections = sections,
-                totalConfigs = response.total
-            )
-        } catch (e: Exception) {
-            logError(method, "Failed to load configs: ${e::class.simpleName}: ${e.message}")
-            _error.value = "Failed to load configurations: ${e.message}"
-            // Carried in the data the screen already receives, and the
-            // stale list is dropped: the failure is the reading now.
-            _configData.value = ConfigScreenData(readFailure = ReadFailure.of(e))
-        } finally {
-            _isLoading.value = false
+                // Organize configs into sections
+                val sections = organizeConfigs(response.configs)
+                logInfo(method, "Organized into ${sections.size} sections")
+
+                _configData.value = ConfigScreenData(
+                    sections = sections,
+                    totalConfigs = response.total
+                )
+            } catch (e: Exception) {
+                logError(method, "Failed to load configs: ${e::class.simpleName}: ${e.message}")
+                _error.value = "Failed to load configurations: ${e.message}"
+                // Carried in the data the screen already receives, and the
+                // stale list is dropped: the failure is the reading now.
+                _configData.value = ConfigScreenData(readFailure = ReadFailure.of(e))
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
@@ -206,7 +204,7 @@ class ConfigViewModel(
                 )
                 logInfo(method, "Config updated successfully")
                 _successMessage.value = "Configuration \"$key\" updated"
-                readConfigs() // to show the updated value
+                loadConfigs() // Reload to show updated value
             } catch (e: Exception) {
                 logError(method, "Failed to update config: ${e::class.simpleName}: ${e.message}")
                 _error.value = "Failed to update configuration: ${e.message}"
@@ -231,7 +229,7 @@ class ConfigViewModel(
                 apiClient.deleteConfig(key, host = nodeUrl())
                 logInfo(method, "Config deleted successfully")
                 _successMessage.value = "Configuration \"$key\" deleted"
-                readConfigs() // to show it is gone
+                loadConfigs() // Reload to reflect deletion
             } catch (e: Exception) {
                 logError(method, "Failed to delete config: ${e::class.simpleName}: ${e.message}")
                 _error.value = "Failed to delete configuration: ${e.message}"

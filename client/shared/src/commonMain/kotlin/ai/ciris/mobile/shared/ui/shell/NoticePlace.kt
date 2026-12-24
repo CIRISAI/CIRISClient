@@ -156,7 +156,7 @@ private fun StopNoticeRow(notice: StopNotice, state: ResumeState, onResume: () -
                     modifier = Modifier
                         .clip(CirisShape.chip)
                         .border(CirisShape.hairlineWidth, t.brand, CirisShape.chip)
-                        .testableClickable(Notice.NOTICE_RESUME_TAG, label, enabled = enabled) { onResume() }
+                        .testableClickable(Notice.NOTICE_RESUME_TAG, label) { if (enabled) onResume() }
                         .alpha(if (enabled) 1f else 0.5f)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )

@@ -83,27 +83,19 @@ fun NetworkOpsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        OpsCard(
-            title = "Federation identity",
-            testTag = "card_netops_identity",
-            inner = Modifier.testable("state_network_ops_identity", identityState(federationAddress, identityFailure)),
-        ) {
+        OpsCard(title = "Federation identity", testTag = "card_netops_identity") {
             OpsRow(
                 "Signer key",
                 federationAddress?.takeIf { it.isNotBlank() } ?: "—",
                 "row_netops_signer_key",
                 mono = true,
             )
-            identityFailure?.let { ReadFailureBlock(it, tagPrefix = "netops_identity", refusedTag = null, inline = true) }
+            identityFailure?.let { ReadFailureBlock(it, tagPrefix = "netops_identity", inline = true) }
         }
 
         FederationIdCard(federationId = federationId)
 
-        OpsCard(
-            title = "Agent mode",
-            testTag = "card_netops_mode",
-            inner = Modifier.testable("state_network_ops_mode", modeState(loading, modeRead, modeFailure)),
-        ) {
+        OpsCard(title = "Agent mode", testTag = "card_netops_mode") {
             val failure = modeFailure
             when {
                 modeRead != null -> {
@@ -116,7 +108,6 @@ fun NetworkOpsScreen(
                 failure != null -> ReadFailureBlock(
                     failure,
                     tagPrefix = "netops",
-                    refusedTag = null,
                     inline = true,
                     notOnThisNode = localizedString("network_ops.mode_not_on_this_node").let {
                         if (it.isBlank() || it == "network_ops.mode_not_on_this_node") {
@@ -156,36 +147,13 @@ fun NetworkOpsScreen(
 internal fun netopsModeValue(modeRead: ai.ciris.mobile.shared.models.AgentMode?): String =
     modeRead?.wire?.uppercase() ?: NOT_READ
 
-/** The identity read's state, as CSD-036 names it. The view model keeps no flag for this read, so one that has not ended yet is `loading`. */
-private fun identityState(address: String?, failure: ReadFailure?): String = when {
-    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    failure != null -> "error"
-    address != null -> "populated"
-    else -> "loading"
-}
-
-/** The agent-mode read's state, as CSD-036 names it. A re-read is `loading`, also while the last answer is still drawn. */
-private fun modeState(loading: Boolean, modeRead: ai.ciris.mobile.shared.models.AgentMode?, failure: ReadFailure?): String = when {
-    loading -> "loading"
-    modeRead != null -> "populated"
-    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
-    failure != null -> "error"
-    else -> "idle"
-}
-
-/** [inner] is the column's: a card that draws a read carries the read's state block there. */
 @Composable
-private fun OpsCard(
-    title: String,
-    testTag: String,
-    inner: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+private fun OpsCard(title: String, testTag: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().testable(testTag),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = inner.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }

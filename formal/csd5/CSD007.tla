@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 1370111 distinct states with this model; TLC
+   The Python explorer reaches 978653 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -29,8 +29,6 @@ Set_choosing_true(s) == [s EXCEPT !.l_choosing = "true"]
 Set_picker_true(s) == [s EXCEPT !.l_picker = "true"]
 Set_receipt_open_false(s) == [s EXCEPT !.l_receipt_open = "false"]
 Set_receipt_open_true(s) == [s EXCEPT !.l_receipt_open = "true"]
-Set_whole_sent_false(s) == [s EXCEPT !.l_whole_sent = "false"]
-Set_whole_sent_true(s) == [s EXCEPT !.l_whole_sent = "true"]
 Start_add(s) == [s EXCEPT !.w_add = "pending"]
 Drop_add(s) == [s EXCEPT !.w_add = "idle"]
 Drop_choosing(s) == [s EXCEPT !.l_choosing = "false"]
@@ -38,7 +36,6 @@ Drop_file(s) == [s EXCEPT !.r_file = "idle", !.c_file_outcome = "-", !.c_file_di
 Drop_holders(s) == [s EXCEPT !.r_holders = "idle", !.c_holders_refused = "-", !.q_holders_receipt_open = "-"]
 Drop_meta(s) == [s EXCEPT !.r_meta = "idle", !.c_meta_refused = "-", !.q_meta_receipt_open = "-"]
 Drop_receipt_open(s) == [s EXCEPT !.l_receipt_open = "false"]
-Drop_whole_sent(s) == [s EXCEPT !.l_whole_sent = "false"]
 Match_edition(s) == TRUE
 Match_households(s) == TRUE
 Match_drive(s) == TRUE
@@ -49,15 +46,13 @@ Match_holders(s) == (s.q_holders_receipt_open = s.l_receipt_open)
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF (s.w_add \in {"idle", "pending"}) THEN s ELSE Drop_whole_sent(s)
-        n2 == IF ((((n1.x_circle # "federation") /\ ((n1.x_circle \in {"self", "community", "affiliations"}) \/ (((n1.r_households = "ok") /\ (~(n1.c_households_refused = "true"))) /\ (n1.c_households_picked = "true")))) /\ ((n1.r_drive = "ok") /\ (~(n1.c_drive_refused = "true")))) /\ (n1.c_drive_rows = "true")) THEN n1 ELSE Drop_receipt_open(n1)
-        n3 == IF ((((n2.x_circle # "federation") /\ ((n2.x_circle \in {"self", "community", "affiliations"}) \/ (((n2.r_households = "ok") /\ (~(n2.c_households_refused = "true"))) /\ (n2.c_households_picked = "true")))) /\ ((n2.r_drive = "ok") /\ (~(n2.c_drive_refused = "true")))) /\ (n2.c_drive_rows = "true")) THEN n2 ELSE Drop_choosing(n2)
-    IN  n3
+    LET n1 == IF ((((s.x_circle # "federation") /\ ((s.x_circle \in {"self", "community", "affiliations"}) \/ (((s.r_households = "ok") /\ (~(s.c_households_refused = "true"))) /\ (s.c_households_picked = "true")))) /\ ((s.r_drive = "ok") /\ (~(s.c_drive_refused = "true")))) /\ (s.c_drive_rows = "true")) THEN s ELSE Drop_receipt_open(s)
+        n2 == IF ((((n1.x_circle # "federation") /\ ((n1.x_circle \in {"self", "community", "affiliations"}) \/ (((n1.r_households = "ok") /\ (~(n1.c_households_refused = "true"))) /\ (n1.c_households_picked = "true")))) /\ ((n1.r_drive = "ok") /\ (~(n1.c_drive_refused = "true")))) /\ (n1.c_drive_rows = "true")) THEN n1 ELSE Drop_choosing(n1)
+    IN  n2
 
 Init == st \in {
         [x_circle |-> circle0,
          l_add_result |-> "none",
-         l_whole_sent |-> "false",
          l_receipt_open |-> "false",
          l_picker |-> "false",
          l_choosing |-> "false",
@@ -148,19 +143,19 @@ Press_add ==
     /\ st.sheet = "none"
     /\ (st.x_circle = "self")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(st)))}}
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(st))}}
 
 Press_add_household ==
     /\ st.sheet = "none"
     /\ (((st.x_circle = "family") /\ ((st.r_households = "ok") /\ (~(st.c_households_refused = "true")))) /\ (st.c_households_picked = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(st)))}}
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(st))}}
 
 Press_add_room ==
     /\ st.sheet = "none"
     /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(st)))}}
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(st))}}
 
 Press_picker_open ==
     /\ st.sheet = "none"
@@ -178,25 +173,19 @@ Press_pick_room ==
     /\ st.sheet = "none"
     /\ (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.l_choosing = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(Set_choosing_false(st))))}}
-
-Press_last_byte ==
-    /\ st.sheet = "none"
-    /\ (((st.x_circle # "federation") /\ (st.w_add = "pending")) /\ (~(st.l_whole_sent = "true")))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_whole_sent_true(st)}}
+    /\ st' \in {Norm(t) : t \in {Start_add(Set_add_result_none(Set_choosing_false(st)))}}
 
 Press_add_cancel ==
     /\ st.sheet = "none"
     /\ ((st.x_circle # "federation") /\ (st.w_add = "pending"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_holders(Drop_meta(Ask_drive(Drop_add(st))))}}
+    /\ st' \in {Norm(t) : t \in {Drop_add(st)}}
 
 Press_add_status_close ==
     /\ st.sheet = "none"
-    /\ ((st.x_circle # "federation") /\ (((st.l_add_result # "none") \/ (st.w_add \in {"done", "failed"})) \/ ((st.w_add = "idle") /\ (st.l_whole_sent = "true"))))
+    /\ ((st.x_circle # "federation") /\ ((st.l_add_result # "none") \/ (st.w_add \in {"done", "failed"})))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_whole_sent_false(Set_add_result_none(Drop_add(st)))}}
+    /\ st' \in {Norm(t) : t \in {Set_add_result_none(Drop_add(st))}}
 
 Press_open ==
     /\ st.sheet = "none"
@@ -256,7 +245,6 @@ Next ==
     \/ Press_picker_open
     \/ Press_add_room_choose
     \/ Press_pick_room
-    \/ Press_last_byte
     \/ Press_add_cancel
     \/ Press_add_status_close
     \/ Press_open

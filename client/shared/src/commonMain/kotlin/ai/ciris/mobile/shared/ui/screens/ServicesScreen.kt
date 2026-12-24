@@ -4,8 +4,6 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.utils.DisplayNames
 import androidx.compose.animation.AnimatedVisibility
@@ -13,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -46,6 +45,10 @@ import androidx.compose.ui.unit.dp
  * Features:
  * - Service health overview (healthy/unhealthy counts)
  * - Handler-specific and global services listing
+ * - Service priority and circuit breaker status display
+ * - Priority management controls
+ * - Circuit breaker reset functionality
+ * - Service diagnostics
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +94,16 @@ fun ServicesScreen(
                     }
                 },
                 actions = {
-                    RefreshAction("btn_services_refresh", isLoading, onRefresh)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_services_refresh") { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -100,13 +112,12 @@ fun ServicesScreen(
             )
         }
     ) { paddingValues ->
-        if (servicesListState(servicesData, isLoading) == "loading") {
+        if (isLoading && !servicesData.hasReading && servicesData.readFailure == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .testable("services_loading")
-                    .testable("state_services_list", "loading"),
+                    .testable("services_loading"),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
@@ -119,8 +130,7 @@ fun ServicesScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .padding(16.dp)
-                    .testable("services_list")
-                    .testable("state_services_list", servicesListState(servicesData, isLoading)),
+                    .testable("services_list"),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // A failed or absent read is said, and nothing below draws: the
@@ -131,7 +141,6 @@ fun ServicesScreen(
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "services",
-                            refusedTag = "state_services_list__refused",
                             notOnThisNode = localizedString("mobile.services_not_on_this_node"),
                         )
                     }
@@ -141,6 +150,7 @@ fun ServicesScreen(
                 // Service Health Overview
                 item {
                     ServiceHealthOverviewCard(
+                        overallHealth = servicesData.overallHealth,
                         totalServices = servicesData.totalServices,
                         healthyServices = servicesData.healthyServices,
                         unhealthyServices = servicesData.unhealthyServices
@@ -219,19 +229,9 @@ fun ServicesScreen(
     }
 }
 
-/**
- * Which state the service list is in (CSD-016). The read is asked as the page opens, so a page that holds neither an answer nor a failure
- * has it out; a press of Refresh is loading too.
- */
-private fun servicesListState(data: ServicesData, isLoading: Boolean): String = when {
-    isLoading || (!data.hasReading && data.readFailure == null) -> "loading"
-    data.readFailure != null -> data.readFailure.stateWord()
-    data.globalServices.isEmpty() && data.handlerServices.isEmpty() -> "empty"
-    else -> "populated"
-}
-
 @Composable
 private fun ServiceHealthOverviewCard(
+    overallHealth: String,
     totalServices: Int,
     healthyServices: Int,
     unhealthyServices: Int,
@@ -239,7 +239,7 @@ private fun ServiceHealthOverviewCard(
 ) {
     val semantic = SemanticColors.Default
     Card(
-        modifier = modifier.fillMaxWidth().testable("card_services_overview"),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -260,28 +260,36 @@ private fun ServiceHealthOverviewCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
+                // Overall Health
+                HealthMetricItem(
+                    label = localizedString("status.all_operational"),
+                    value = overallHealth.uppercase(),
+                    color = when (overallHealth.lowercase()) {
+                        "healthy" -> semantic.success
+                        "degraded" -> semantic.warning
+                        else -> semantic.error
+                    }
+                )
+
                 // Total Services
                 HealthMetricItem(
                     label = localizedString("mobile.common_all"),
                     value = totalServices.toString(),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.testable("stat_services_total", totalServices.toString())
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
 
                 // Healthy Services
                 HealthMetricItem(
-                    label = localizedString("mobile.services_healthy"),
+                    label = localizedString("status.online"),
                     value = healthyServices.toString(),
-                    color = semantic.success,
-                    modifier = Modifier.testable("stat_services_healthy", healthyServices.toString())
+                    color = semantic.success
                 )
 
                 // Unhealthy Services
                 HealthMetricItem(
-                    label = localizedString("mobile.services_unhealthy"),
+                    label = localizedString("status.offline"),
                     value = unhealthyServices.toString(),
-                    color = if (unhealthyServices > 0) semantic.error else semantic.success,
-                    modifier = Modifier.testable("stat_services_unhealthy", unhealthyServices.toString())
+                    color = if (unhealthyServices > 0) semantic.error else semantic.success
                 )
             }
         }
@@ -314,22 +322,6 @@ private fun HealthMetricItem(
     }
 }
 
-/**
- * What a group of services is called: the type the AI assistant sent, in the person's words. One it could not place
- * (`unknown`) is said to be that, and one this app has no word for is drawn as sent (CSD-016).
- */
-@Composable
-private fun serviceTypeTitle(type: String): String = when (type.lowercase()) {
-    "graph" -> localizedString("mobile.services_type_graph")
-    "infrastructure" -> localizedString("mobile.services_type_infrastructure")
-    "governance" -> localizedString("mobile.nav_governance")
-    "runtime" -> localizedString("nav.surface.runtime")
-    "tool" -> localizedString("nav.surface.tools")
-    "adapter" -> localizedString("nav.surface.adapters")
-    "unknown" -> localizedString("mobile.services_type_unknown")
-    else -> type
-}
-
 @Composable
 private fun ServiceTypeCard(
     serviceType: String,
@@ -339,8 +331,7 @@ private fun ServiceTypeCard(
     onToggleServiceExpanded: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val typeTitle = serviceTypeTitle(serviceType)
-    Card(modifier = modifier.fillMaxWidth().testable("card_services_group.$serviceType", typeTitle)) {
+    Card(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -353,15 +344,14 @@ private fun ServiceTypeCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = typeTitle,
+                    text = DisplayNames.humanizeCategory(serviceType),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = localizedString("mobile.services_count", "n", providers.size.toString()),
+                    text = "${providers.size} provider${if (providers.size != 1) "s" else ""}", // Keep English for technical term
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("stat_services_providers.$serviceType", providers.size.toString())
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -369,7 +359,6 @@ private fun ServiceTypeCard(
                 // Use index to ensure unique serviceId even when display names collide
                 val serviceId = "${serviceType}_${provider.name}_${index}"
                 ServiceProviderRow(
-                    serviceId = serviceId,
                     provider = provider,
                     isExpanded = serviceId in expandedServiceIds,
                     onToggleExpand = { onToggleServiceExpanded(serviceId) }
@@ -381,7 +370,6 @@ private fun ServiceTypeCard(
 
 @Composable
 private fun ServiceProviderRow(
-    serviceId: String,
     provider: ServiceProvider,
     isExpanded: Boolean = false,
     onToggleExpand: () -> Unit = {},
@@ -393,25 +381,25 @@ private fun ServiceProviderRow(
     )
 
     val semantic = SemanticColors.Default
-    // From `healthy`, the one health fact the wire carries.
+    // Colour from `healthy`, the one health fact the wire carries. A breaker
+    // state is shown only if the host ever sends one; it is never derived.
     val statusColor = when (provider.healthy) {
         true -> semantic.success
         false -> semantic.error
         null -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val statusText = when (provider.healthy) {
-        true -> localizedString("mobile.services_healthy")
-        false -> localizedString("mobile.services_unhealthy")
+        true -> localizedString("status.online")
+        false -> localizedString("status.offline")
         null -> NOT_READ
     }
 
-    val serviceName = DisplayNames.humanizeServiceName(provider.name)
-    Column(modifier = modifier.fillMaxWidth().testable("row_services_service.$serviceId", serviceName)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         // Header row (clickable to expand)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .testableClickable("btn_services_toggle.$serviceId") { onToggleExpand() }
+                .clickable { onToggleExpand() }
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -421,7 +409,7 @@ private fun ServiceProviderRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                // Health dot
+                // Circuit breaker status dot
                 Box(
                     modifier = Modifier
                         .size(10.dp)
@@ -431,7 +419,7 @@ private fun ServiceProviderRow(
 
                 // Human-friendly service name
                 Text(
-                    text = serviceName,
+                    text = DisplayNames.humanizeServiceName(provider.name),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -444,8 +432,7 @@ private fun ServiceProviderRow(
                 // Human-friendly status badge
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = statusColor.copy(alpha = 0.2f),
-                    modifier = Modifier.testableResting("chip_services_health.$serviceId", statusText)
+                    color = statusColor.copy(alpha = 0.2f)
                 ) {
                     Text(
                         text = statusText,
@@ -458,7 +445,7 @@ private fun ServiceProviderRow(
                 // Expand chevron
                 Icon(
                     imageVector = CIRISIcons.arrowDown,
-                    contentDescription = localizedString(if (isExpanded) "mobile.common_collapse" else "mobile.common_expand"),
+                    contentDescription = if (isExpanded) "Collapse" else "Expand", // Keep English for accessibility
                     modifier = Modifier
                         .size(20.dp)
                         .rotate(rotationAngle),
@@ -479,15 +466,90 @@ private fun ServiceProviderRow(
                     .padding(start = 18.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Priority, strategy, capabilities and breaker state are not on `GET /v1/system/services` (CIRISAgent#1208).
-                Text(
-                    text = localizedString("mobile.services_details_not_reported"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("services_details_not_reported"),
-                )
+                // Each detail only when the host sent it. None of these is on
+                // `GET /v1/system/services` today, so today none draws — the
+                // old constants (NORMAL / 0 / FALLBACK) drew as if read.
+                provider.priority?.let {
+                    DetailRow(label = "Priority", value = it) // Keep English for technical term
+                }
+                provider.priorityGroup?.let {
+                    DetailRow(label = "Priority Group", value = it.toString()) // Keep English for technical term
+                }
+                provider.strategy?.let {
+                    DetailRow(label = "Strategy", value = DisplayNames.humanizeStrategy(it)) // Keep English for technical term
+                }
+                provider.circuitBreakerState?.let {
+                    DetailRow(label = "Circuit breaker", value = DisplayNames.humanizeStatus(it)) // Keep English for technical term
+                }
+                if (provider.priority == null && provider.priorityGroup == null &&
+                    provider.strategy == null && provider.circuitBreakerState == null &&
+                    provider.capabilities == null
+                ) {
+                    Text(
+                        text = localizedString("mobile.services_details_not_reported"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("services_details_not_reported"),
+                    )
+                }
+
+                // Capabilities (if the host sent any)
+                val capabilities = provider.capabilities.orEmpty()
+                if (capabilities.isNotEmpty()) {
+                    Text(
+                        text = localizedString("mobile.services_capabilities"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        capabilities.take(4).forEach { capability ->
+                            SuggestionChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        text = capability,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            )
+                        }
+                        if (capabilities.size > 4) {
+                            Text(
+                                text = "+${capabilities.size - 4}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DetailRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
@@ -520,7 +582,7 @@ private fun HandlerServicesCard(
             serviceTypes.forEach { (serviceType, providers) ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = serviceTypeTitle(serviceType),
+                        text = DisplayNames.humanizeCategory(serviceType),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -529,7 +591,6 @@ private fun HandlerServicesCard(
                         // Use index to ensure unique serviceId even when display names collide
                         val serviceId = "${handler}_${serviceType}_${provider.name}_${index}"
                         ServiceProviderRow(
-                            serviceId = serviceId,
                             provider = provider,
                             isExpanded = serviceId in expandedServiceIds,
                             onToggleExpand = { onToggleServiceExpanded(serviceId) }
@@ -551,6 +612,7 @@ private fun HandlerServicesCard(
  * Complete services data model
  */
 data class ServicesData(
+    val overallHealth: String = "unknown",
     val totalServices: Int = 0,
     val healthyServices: Int = 0,
     val unhealthyServices: Int = 0,
@@ -562,8 +624,16 @@ data class ServicesData(
     val readFailure: ReadFailure? = null,
 )
 
-/** One service, as the answer gives it: [healthy] is null when the host did not send it (CSD-016). */
+/**
+ * Service provider data. Every field but [name] is null when the host did not
+ * send it — never a constant standing in for a read (CSD-016).
+ */
 data class ServiceProvider(
     val name: String,
+    val priority: String? = null,
+    val priorityGroup: Int? = null,
+    val strategy: String? = null,
+    val circuitBreakerState: String? = null,
+    val capabilities: List<String>? = null,
     val healthy: Boolean? = null,
 )
