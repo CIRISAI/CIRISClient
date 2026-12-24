@@ -2729,6 +2729,8 @@ private fun CIRISAppSession(
             resetCheckResult?.let { checked ->
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
+            // Test mode's pretend call, in place of the app until it is left (CSD-134 §2.8).
+            if (ai.ciris.mobile.shared.ui.screens.pretendCallDrawn()) return@CirisTheme
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
                 ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
                 return@CirisTheme

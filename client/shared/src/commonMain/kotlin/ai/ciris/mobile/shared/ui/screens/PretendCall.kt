@@ -2,11 +2,14 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.calls.stage.clockText
 import ai.ciris.mobile.shared.ui.primitives.OverPicture
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -21,8 +24,23 @@ import androidx.compose.ui.graphics.lerp
  * says PREVIEW, so a picture of it is never taken for a call that took place.
  */
 object PretendCall {
-    /** How many others: read by the host in test mode. */
+    /** How many others: read by the desktop's host in its test-mode branch, beside the UX variants. */
     const val PRETEND_ENV = "CIRIS_TEST_PRETEND_CALL"
+
+    /** As many as the stage's own test walks. */
+    const val MOST = 200
+
+    /** How many others are in the pretend call. Null, as in every app a person has, is no pretend call. */
+    var others: Int? by mutableStateOf(null)
+        private set
+
+    /** Takes [PRETEND_ENV] from [source]: outside test mode nothing is taken, and anything but a number from 0 to [MOST] is no call. */
+    fun load(source: Map<String, String>, testMode: Boolean) {
+        others = if (testMode) source[PRETEND_ENV]?.trim()?.toIntOrNull()?.takeIf { it in 0..MOST } else null
+    }
+
+    /** Leave, or back: the app is there again. */
+    fun over() { others = null }
 
     private val NAMES = listOf("Sam Rivera", "Maya Chen") + ('A'..'Z').map { "Guest $it" }
 
@@ -71,19 +89,30 @@ object PretendCall {
     }
 }
 
-/** The pretend call as a page one can use: panels open, a tile is picked, the arrangement changes. */
+/** The pretend call in place of the app, where test mode asked for one ([PretendCall.load]); false, and nothing drawn, where not. */
 @Composable
-fun PretendCallScreen(n: Int, compact: Boolean, onLeave: () -> Unit) {
-    var view by remember(n, compact) { mutableStateOf(PretendCall.view(n, compact = compact)) }
+fun pretendCallDrawn(): Boolean {
+    val n = PretendCall.others ?: return false
+    PretendCallScreen(n, onLeave = PretendCall::over)
+    return true
+}
+
+/**
+ * The pretend call as a page one can use: a tile is picked, the pages turn, the arrangement, Mute and the camera change,
+ * and Leave and back go to the app. People, Chat and More do nothing: what they open is a real call's.
+ */
+@Composable
+fun PretendCallScreen(n: Int, onLeave: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compact = callIsCompact(maxWidth.value, maxHeight.value)
+    var now by remember(n) { mutableStateOf(PretendCall.view(n)) }
     CallStage(
-        view,
+        now.copy(compact = compact),
         StageActs(
             back = onLeave, leave = onLeave,
-            mute = { view = view.copy(muted = !view.muted) },
-            camera = { view = view.copy(cameraOff = view.cameraOff?.not()) },
-            panel = { view = view.copy(panel = it) },
-            pin = { view = view.copy(pinned = it) },
-            arrange = { view = view.copy(arrangement = it, pinned = null) },
+            mute = { now = now.copy(muted = !now.muted) },
+            camera = { now = now.copy(cameraOff = now.cameraOff?.not()) },
+            pin = { now = now.copy(pinned = it) },
+            arrange = { now = now.copy(arrangement = it, pinned = null) },
         ),
     )
 }
