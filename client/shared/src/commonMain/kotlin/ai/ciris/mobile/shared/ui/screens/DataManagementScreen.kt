@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.declinedBecause
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
@@ -11,7 +13,10 @@ import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.viewmodels.CommunityPeerRead
 import ai.ciris.mobile.shared.viewmodels.DataManagementViewModel
+import ai.ciris.mobile.shared.viewmodels.notBack
+import ai.ciris.mobile.shared.viewmodels.readsCommunityPeer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
@@ -80,6 +85,8 @@ fun DataManagementScreen(
     val wipeSaid = resetSaid(hasAgent, resetClearsAssistantFiles, windows, wipe = true, remote = hostedElsewhere)
     val leftover by viewModel.leftover.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val wasAsked by viewModel.wasAsked.collectAsState()
+    val pageFailure by viewModel.pageFailure.collectAsState()
     val unknownAct by viewModel.unknownAct.collectAsState()
     val capture by viewModel.capture.collectAsState()
     val captureWrite by viewModel.captureWrite.collectAsState()
@@ -88,7 +95,7 @@ fun DataManagementScreen(
     val accordSettings by viewModel.accordSettings.collectAsState()
     val accordFailure by viewModel.accordFailure.collectAsState()
     val communityPeer by viewModel.communityPeer.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
+    val stoppedAfter by viewModel.stoppedAfter.collectAsState()
     val actRefusal by viewModel.actRefusal.collectAsState()
     val isDeletingLensTraces by viewModel.isDeletingLensTraces.collectAsState()
     val lensDeletionResult by viewModel.lensDeletionResult.collectAsState()
@@ -105,8 +112,9 @@ fun DataManagementScreen(
 
     // Load data when screen is first shown, and again when the edition is read:
     // the capture switch is drawn from a different source on edition 2.
+    var entered by remember { mutableStateOf(false) }
     LaunchedEffect(edition) {
-        viewModel.refresh()
+        if (entered) viewModel.refresh() else { entered = true; viewModel.enter() }
     }
 
     // Handle reset success - trigger app restart (signing key preserved)
@@ -185,10 +193,7 @@ fun DataManagementScreen(
     }
 
     Scaffold(
-        modifier = Modifier.testable(
-            "state_data_page",
-            pageState(isLoading, errorMessage != null, accordSettings != null, accordFailure),
-        ),
+        modifier = Modifier.testable("state_data_page", pageState(wasAsked, isLoading, pageFailure)),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_data_management")) },
@@ -244,7 +249,7 @@ fun DataManagementScreen(
                     Text(localizedString("mobile.data_loading"))
                 }
             }
-        } else {
+        } else if (wasAsked) {
             Column(
                 modifier = modifier
                     .fillMaxSize()
@@ -254,16 +259,14 @@ fun DataManagementScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // A read or an act that failed, said where it stays until the
+                // The page's read that failed, said where it stays until the
                 // next refresh — an error with a timer on it is not a state.
-                // A refused Start over or Erase everything is said beside the two, below.
-                errorMessage?.takeIf { actRefusal == null }?.let {
-                    StateBlock(
-                        ListState.Error(title = localizedString("mobile.state_read_failed"), detail = it),
-                        tag = "data_error",
-                        inline = true,
-                    )
-                }
+                // An act that failed says so beside its own control, below.
+                // The one act said here: the device did it, and this app could not go on by itself. What to do now.
+                val stopped = stoppedAfter?.let { notBack(it, tail = emptyList(), desktop = isDesktop(), remote = hostedElsewhere) }
+                val line = if (stopped != null) ListState.Error(localizedString(stopped.headline), stopped.hint?.let { localizedString(it) })
+                    else pageFailure?.inWords()
+                line?.let { StateBlock(it, tag = "data_error", inline = true) }
 
                 // Header
                 Text(
@@ -344,13 +347,11 @@ fun DataManagementScreen(
     }
 }
 
-/**
- * The page read's state, as CSD-039 names it. The error line is a failed act's too (gap act-failure-one-line), so a
- * failed page is told by what only that leaves behind: the line, no settings, and a settings read that failed.
- */
-private fun pageState(loading: Boolean, errorLine: Boolean, settings: Boolean, accordFailure: ReadFailure?): String = when {
+/** The page read's state, as CSD-039 names it. A page nobody has asked for yet is idle, and draws nothing under the bar. */
+private fun pageState(asked: Boolean, loading: Boolean, failure: ReadFailure?): String = when {
     loading -> "loading"
-    errorLine && !settings && accordFailure != null && accordFailure !is ReadFailure.NotOnThisNode -> "error"
+    !asked -> "idle"
+    failure != null -> "error"
     else -> "populated"
 }
 
@@ -372,7 +373,7 @@ private fun DeleteTracesCard(
     captureWriting: Boolean,
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
     onCaptureReread: () -> Unit,
-    communityPeer: ai.ciris.mobile.shared.models.federation.LocalPeerState?,
+    communityPeer: CommunityPeerRead,
     isDeleting: Boolean,
     isLoadingAdapter: Boolean,
     deletionReason: String,
@@ -598,7 +599,9 @@ private fun DeleteTracesCard(
             ) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 if (offer is ai.ciris.mobile.shared.viewmodels.AccordOffer.Failure) {
-                    ReadFailureBlock(failure = offer.failure, tagPrefix = "data_accord", refusedTag = null, inline = true)
+                    // In words only, like the page's own line above.
+                    val failure = (offer.failure as? ReadFailure.Failed)?.copy(detail = null) ?: offer.failure
+                    ReadFailureBlock(failure = failure, tagPrefix = "data_accord", refusedTag = null, inline = true)
                 } else {
                     Button(
                         onClick = onEnableAdapter,
@@ -621,6 +624,8 @@ private fun DeleteTracesCard(
                         Text(if (isLoadingAdapter) localizedString("mobile.data_enabling") else localizedString("mobile.data_enable_accord"))
                     }
                 }
+                // What Enable came to, when the AI assistant didn't take it: a no, or no answer.
+                captureWrite?.let { CaptureWriteLine(it) }
             }
         }
     }
@@ -642,8 +647,9 @@ private fun LensDeletionOutcome(
         return
     }
     if (!r.success) {
+        // The answer's own reason, in the bundle's words where it has them; never a status.
         StateBlock(
-            ListState.Error(title = localizedString("mobile.data_deletion_failed"), detail = r.message),
+            ListState.Error(title = localizedString("mobile.data_deletion_failed"), body = r.refusal?.let { declinedBecause(it) }),
             tag = "data_lens_deletion_refused",
             inline = true,
         )
@@ -696,8 +702,9 @@ private fun CaptureWriteLine(write: ai.ciris.mobile.shared.api.CaptureWrite) {
     val (key, id, word) = when (write) {
         is ai.ciris.mobile.shared.api.CaptureWrite.Done -> Triple("mobile.data_capture_write_done", null, "done")
         is ai.ciris.mobile.shared.api.CaptureWrite.Refused -> {
-            val rid = write.reasonId ?: "http.${write.status}"
-            Triple("mobile.data_capture_write_refused", rid, rid)
+            // An AI assistant can say no in an answer of its own (a 200): there is no id to show then.
+            val rid = write.reasonId ?: "http.${write.status}".takeIf { write.status >= 400 }
+            Triple("mobile.data_capture_write_refused", rid, rid ?: "refused")
         }
         ai.ciris.mobile.shared.api.CaptureWrite.NotServed -> Triple("mobile.data_capture_write_not_served", null, "not_served")
         ai.ciris.mobile.shared.api.CaptureWrite.NoAnswer -> Triple("mobile.data_capture_write_no_answer", null, "no_answer")
@@ -727,7 +734,7 @@ private fun CaptureWriteLine(write: ai.ciris.mobile.shared.api.CaptureWrite) {
  */
 @Composable
 private fun CommunityTrustSection(
-    communityPeer: ai.ciris.mobile.shared.models.federation.LocalPeerState?,
+    communityPeer: CommunityPeerRead,
     capture: ai.ciris.mobile.shared.api.CaptureSetting,
     edition: ai.ciris.mobile.shared.models.capability.NodeEdition,
 ) {
@@ -736,17 +743,21 @@ private fun CommunityTrustSection(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.testable("community_trust_section"),
     ) {
-        Text(
-            text = localizedString("mobile.data_community_trust_title"),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-        )
-        // Community (the directed counterparty) — always known
-        InfoRow(localizedString("mobile.data_community_label"), localizedString("mobile.data_community_canonical"))
+        // On edition 2 nothing names a canonical peer for these traces: only the consent line below stands (CSD-039 §6 O2).
+        if (readsCommunityPeer(edition)) {
+            Text(
+                text = localizedString("mobile.data_community_trust_title"),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            // Community (the directed counterparty) — always known
+            InfoRow(localizedString("mobile.data_community_label"), localizedString("mobile.data_community_canonical"))
+        }
 
-        if (communityPeer != null) {
+        val peer = (communityPeer as? CommunityPeerRead.Answered)?.peer
+        if (peer != null) {
             // Live peer: show trust state organically
-            val isTrusted = communityPeer.trust == trusted
+            val isTrusted = peer.trust == trusted
             Row(
                 modifier = Modifier.fillMaxWidth().testable("community_peer_state"),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -766,7 +777,10 @@ private fun CommunityTrustSection(
                     color = if (isTrusted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
             }
-        } else {
+        } else if (communityPeer == CommunityPeerRead.Failed) {
+            // Not read is not "pending": that is the device's answer that it names none.
+            InfoRow(localizedString("mobile.data_community_peer_label"), localizedString("mobile.state_read_failed"), "txt_data_community_peer_unread")
+        } else if (communityPeer is CommunityPeerRead.Answered) {
             // Pre-lenscore-1.0: graceful pending state
             Text(
                 text = localizedString("mobile.data_community_pending"),

@@ -342,6 +342,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         _initialized = false
     }
 
+    override val shutdownEndsNode: Boolean get() = false
+
     actual override fun isInitialized(): Boolean = _initialized
 
     actual override fun isServerStarted(): Boolean = _serverStarted

@@ -107,25 +107,22 @@ one live owner of that key. A person's word that the circle has a drill is no
 owner-binding, the AI assistant stores it as a graph node in the `environment`
 scope (§3), and the screen reads no `ownership:*` row. Until 2026-12-21 this
 card bound *Have* to `ownership:holds:tool:v1`, display-only, which claimed for
-the family a meaning CC does not give it. The add form still files an item as
-*Have* unless the person changes it (`AddItemDialog` starts its category at
-`"have"`; gap `add-preselects`).
+the family a meaning CC does not give it.
 
 **`mesh_config:{key}` is not bound here.** It is a claim about a node's declared
 configuration; this screen is about a community's things.
 
 ```yaml csd:states
 populated: {tag: state_environment_graph_list, renders: "the chips with their counts, then one card per item. The block's own tag, on the page's scroll list, says it by its value, `populated`"}
-empty:     {tag: state_environment_graph_list__empty, renders: "this device lists no item. Drawn today as a card, 'No items yet. Tap + to add your first item.', which names a control a bare node does not draw (gap empty-says-tap-plus)"}
-loading:   {tag: state_environment_graph_list__loading, renders: "a spinner in place of the rows, and every number an em dash. Drawn today only for the first read, while no rows are held, under chips that read (0) (gap list-state-not-said)"}
-error:     {tag: environment_items_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, or a reply that cannot be read. Under them the exception's English, 'API error: HTTP 503 ...'"}
-refused:   {tag: "proposed:state_environment_graph_list__refused", renders: "the owner's stop (a 423 whose detail.kind says so, notice.stop.text), or, from the node, a session that is not the owner's (a 403, auth.not_the_owner). Drawn today as the error block (gap refusal-drawn-as-failure)"}
+empty:     {tag: state_environment_graph_list__empty, renders: "'This device lists no items.' (mobile.env_none_listed): words that name no control, because a bare node draws no +. Where the answer held as much as one can, 'This list may not be complete. This device may hold more items.' (mobile.env_cut) stands in their place"}
+loading:   {tag: state_environment_graph_list__loading, renders: "a spinner in place of the rows, and every number an em dash"}
+error:     {tag: environment_items_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, or a reply that cannot be read, never the exception's text"}
+refused:   {tag: state_environment_graph_list__refused, renders: "the owner's stop (a 423 whose detail.kind says so, notice.stop.text), or, from the node, a session that is not the owner's (a 403, auth.not_the_owner)"}
 ```
 
 Error and empty are drawn differently: since the list's failure is kept, a read
-that fails draws `environment_items_error` and never the empty card. What is
-still drawn as something else is declared in §2.2. Beside the tags §2.1 derives,
-the screen has older ones: `btn_environment_refresh`, `btn_add_item`,
+that fails draws `environment_items_error` and never the empty card. Beside the
+tags §2.1 derives, the screen has older ones: `btn_environment_refresh`, `btn_add_item`,
 `btn_delete_item_<id>`, `environment_items_error`,
 `environment_items_not_on_this_node`, `enrichment_<key>` and `group_<group>`,
 each claimed in §2.1; `item_<id or name>` on a source's rows, which the gate
@@ -137,9 +134,21 @@ cannot read (§2.1, what the model leaves out); and four that are never drawn
 ```yaml csd:inputs
 context: [mode]
 local:
-  # The add form is open, over the page (EnvironmentInfoScreenState.showAddDialog). What is in it is the csd5-draft fence
-  # below.
+  # The add form is open, over the page (EnvironmentInfoScreenState.showAddDialog).
   adding:        {type: bool}
+  # What the person typed and picked in it. The dialog keeps them only while it is open (AddItemDialog, `remember`).
+  # Nothing is picked or filled in at first: the category is a claim about the item (a need is not a have), and it is
+  # the person's to make, as the condition is, which is sent only when they give one.
+  name:          {type: text, lives_while: adding}
+  category:      {type: enum, values: [none, want, need, have, can_borrow, can_barter], lives_while: adding}
+  condition:     {type: enum, values: [none, new, good, fair, poor, broken], lives_while: adding}
+  # The last add's outcome, drawn in the form until the next Add or until the form closes.
+  #   declined: the AI assistant answered no, with a sentence and no id (403 "Insufficient permissions. Requires ADMIN
+  #     role or higher."), with the framework's list of field errors (422), with the owner's stop (423, `detail.kind`),
+  #     or with the status word `denied` inside a 200 (memory_service.py, memorize): nothing was stored. So does a node
+  #     whose AI assistant has gone since the page asked (501 memory.write_not_on_node).
+  #   unknown: no answer, any other 5xx, or a reply that cannot be read. It is not known whether the item was stored.
+  add_result:    {type: enum, values: [none, declined, unknown], lives_while: adding}
   # The category the chips show (EnvironmentInfoScreenState.selectedCategory; null is All). A view over one answer: it
   # asks nothing and sends nothing.
   filter:        {type: enum, values: [all, want, need, have, can_borrow, can_barter]}
@@ -148,11 +157,12 @@ local:
   # The last remove's outcome, drawn until the next refresh or the next remove.
   #   declined: the AI assistant answered no. Its refusals carry a sentence and no id (403 "Insufficient permissions.
   #     Requires ADMIN role or higher."), or the status word `denied` inside a 200 (memory_service.py, forget); the
-  #     owner's stop (423) carries `detail.kind`.
-  #   unknown: no answer, a 5xx, or a reply that cannot be read. It is not known whether the item was removed.
+  #     owner's stop (423) carries `detail.kind`. A node that has lost its AI assistant since says 501
+  #     memory.write_not_on_node: nothing was removed.
+  #   unknown: no answer, any other 5xx, or a reply that cannot be read. It is not known whether the item was removed.
   remove_result: {type: enum, values: [none, declined, unknown]}
 reads:
-  # POST /v1/memory/query {scope: environment, limit: 100} (CIRISApiClient.queryEnvironmentItems), sent to the node
+  # POST /v1/memory/query {scope: environment, limit: 500} (CIRISApiClient.queryEnvironmentItems), sent to the node
   # (NodeRoutes). With no AI assistant folded the node answers it itself (CIRISServer v0.7.5, src/memory_api.rs,
   # write_without_brain -> query_memory) behind its operator gate (src/auth/operator_gate.rs, require_operator: the
   # node's own host passes, any other caller needs the owner's session). With one folded, the node forwards it
@@ -177,6 +187,10 @@ reads:
       answer: {type: enum, values: [listed, refused, declined], keyed_on: kind}
       # At least one item is listed.
       rows: {type: bool, facet: data}
+      # The answer holds 500 nodes, the most the node sends (src/memory_api.rs, query_memory: `clamp(1, 500)`; the AI
+      # assistant allows 1,000). Neither host says that an answer was cut, so there may be items that did not fit, and
+      # with 500 other nodes of the scope before them it can be all of them.
+      cut: {type: bool, facet: data}
       # This item has notes.
       noted: {type: bool, facet: data}
       # There is more than one of this item.
@@ -188,10 +202,11 @@ reads:
     where:
       # Only a 200 lists nodes (src/memory_api.rs, query_memory; routes/memory.py:369-438).
       - "items.answer = listed or not items.rows"
+      - "items.answer = listed or not items.cut"
       # Notes, a number and a marking are an item's: with no item, none.
       - "items.rows or (not items.noted and not items.several and not items.generated)"
   # GET /v1/system/adapters/context-enrichment?refresh=true (CIRISApiClient.getContextEnrichment), asked only with an
-  # AI assistant attached (EnvironmentInfoViewModel.loadAll): the route is the AI assistant's (CIRISAgent v3.0.13,
+  # AI assistant attached (EnvironmentInfoViewModel.readEnrichment): the route is the AI assistant's (CIRISAgent v3.0.13,
   # routes/system/adapters.py:758, any signed-in session), and the node forwards it.
   #   listed: 200 {data: {entries: {<source>: <what it reported>}, stats: {entry_count, hits, misses, hit_rate_pct,
   #     startup_populated}}}; v3.0.13 always sends the five stats (routes/system/adapters.py:789-800).
@@ -208,6 +223,16 @@ reads:
       # Only a 200 carries entries (routes/system/adapters.py:789-800).
       - "enrichment.answer = listed or not enrichment.entries"
 writes:
+  # POST /v1/memory/store {node: {id, type: concept, scope: environment, attributes: {name, category, and the quantity,
+  # the condition and the notes the person gave}}} (CIRISApiClient.createEnvironmentItem): the AI assistant's
+  # (CIRISAgent v3.0.13, routes/memory.py:328, ADMIN), forwarded by the node. Signs no row, and a remove takes the node
+  # away again (it does not recall what was done with it meanwhile), so one step.
+  add:
+    via: {verb: POST, path: /v1/memory/store}
+    sends: [name, category, condition]
+    row: null
+    confirm: false
+    observed_by: items
   # DELETE /v1/memory/{node_id}?scope=environment (CIRISApiClient.deleteEnvironmentItem): the AI assistant's
   # (CIRISAgent v3.0.13, routes/memory.py:441, ADMIN), forwarded by the node; with no AI assistant the node refuses it
   # 501 memory.write_not_on_node (src/memory_api.rs, write_without_brain), and the screen does not offer it. Signs no
@@ -243,6 +268,8 @@ instances:
   - {id: count, primitive: Metric, of: items, per: category, shown: listed, was: "stat_environment_graph_count.$category"}
   # The number beside the list's heading ("All Items (N)", "Need (N)").
   - {id: listed, primitive: Metric, of: items, shown: listed}
+  # The device may hold items that are not among these: said above the rows, and in the empty card in place of its words.
+  - {id: cut, primitive: FieldRow, of: items, present: "listed and items.cut"}
   - id: list
     primitive: StateBlock
     of: items
@@ -259,7 +286,7 @@ instances:
   # One item: its name is the row's label.
   - {id: item, primitive: ItemRow, of: items, per: item, present: has_rows, was: "row_environment_graph_item.${item.id}"}
   - {id: item_category, primitive: Chip, of: items, per: item, present: has_rows, was: "chip_environment_graph_item_category.${item.id}"}
-  # Only above one ("x3"): one of a thing needs no number (EnvironmentInfoScreen.kt:399).
+  # Only above one ("x3"): one of a thing needs no number (EnvironmentInfoScreen.kt, ItemCard).
   - {id: item_quantity, primitive: FieldRow, of: items, per: item, present: "has_rows and items.several", was: "txt_environment_graph_item_quantity.${item.id}"}
   - {id: item_condition, primitive: FieldRow, of: items, per: item, present: has_rows, was: "txt_environment_graph_item_condition.${item.id}"}
   - {id: item_notes, primitive: FieldRow, of: items, per: item, present: "has_rows and items.noted", was: "txt_environment_graph_item_notes.${item.id}"}
@@ -271,11 +298,12 @@ instances:
   # What the last remove came to.
   - {id: remove_declined, primitive: FieldRow, present: "remove_result = declined"}
   - {id: remove_unknown, primitive: FieldRow, present: "remove_result = unknown"}
-  # The item's name, and that it cannot be brought back.
+  # The item's name, its category and its condition, and that it can't be undone.
   - id: remove_item
     primitive: ConfirmSheet
     while: can_remove
     shows: []
+    was: {confirm: btn_environment_graph_remove_item_confirm, cancel: btn_environment_graph_remove_item_cancel, fact_1: environment_graph_remove_item_fact_1, fact_2: environment_graph_remove_item_fact_2, fact_3: environment_graph_remove_item_fact_3, note: environment_graph_remove_item_note}
     confirm:
       - issue: remove
         on_ok:      [{ask: items}]
@@ -293,6 +321,8 @@ instances:
       refused:   "enrichment = ok and enrichment.answer = refused"
       empty:     "enrichment = ok and enrichment.answer = listed and not enrichment.entries"
       populated: enriched
+    was: {error: [environment_enrichment_error, environment_enrichment_not_on_this_node]}
+    was_why: "ReadFailureBlock's two tags for a read without an answer; every AI assistant serves the route, so the 404 its second tag stands for is drawn as a read that failed"
   - {id: source, primitive: ItemRow, of: enrichment, per: source, present: enriched, was: "row_environment_graph_source.$key"}
   # What the source reported, drawn while the source is open.
   - {id: source_report, primitive: FieldRow, of: enrichment, per: source, present: "enriched and source_open", was: "txt_environment_graph_source_report.$key"}
@@ -301,24 +331,45 @@ instances:
   - {id: cache_hits, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
   - {id: cache_misses, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
   - {id: cache_hit_rate, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
-  # The add form, over the page.
+  # The add form, over the page. The quantity and the notes are sent as they are typed, and not at all when they are
+  # blank (CIRISClient#691).
   - {id: add_form, primitive: CardShell, present: adding}
+  - {id: name, primitive: Field, var: name, present: adding}
+  - {id: category, primitive: Choice, var: category, present: adding, was: [opt_environment_graph_category, "opt_environment_graph_category.$cat"]}
+  - {id: quantity, primitive: Field, untracked: true, present: adding}
+  - {id: condition, primitive: Choice, var: condition, present: adding, was: [opt_environment_graph_condition, "opt_environment_graph_condition.$cond"]}
+  - {id: notes, primitive: Field, untracked: true, present: adding}
+  # What the last add came to.
+  - {id: add_declined, primitive: FieldRow, present: "adding and add_result = declined"}
+  - {id: add_unknown, primitive: FieldRow, present: "adding and add_result = unknown"}
 ```
 
 ```yaml csd:acts
 acts:
-  # Not a press: the screen asks the list when it opens (CIRISApp.kt, Screen.EnvironmentInfo -> startPolling -> loadAll).
+  # Not a press: the screen asks the list when it opens (CIRISApp.kt, Screen.EnvironmentInfo -> startPolling -> readItems).
   - {id: entry, present: "items = idle", effect: [{ask: items}]}
-  # Not a press: with an AI assistant attached, the enrichment is asked with the list, in the same load (loadAll).
+  # Not a press: with an AI assistant attached, the enrichment is asked with the list (readEnrichment).
   - {id: entry_enrichment, present: "mode = agent and enrichment = idle and items != idle", effect: [{ask: enrichment}]}
   - id: refresh
     present: "not adding"
+    slots: [reason]
     enabled: "items != pending and enrichment != pending"
     reason: mobile.common_loading
     effect: [{set: {remove_result: none}}, {ask: items}, {drop: [enrichment]}]
-    was: btn_environment_refresh
+    was: {root: btn_environment_refresh, reason: btn_environment_refresh__reason}
   - {id: add_open, present: "mode = agent and not adding", effect: [{set: {adding: true}}], was: btn_add_item}
   - {id: add_close, present: adding, effect: [{set: {adding: false}}]}
+  - id: add_submit
+    present: adding
+    slots: [reason]
+    enabled: "name != blank and category != none"
+    reason: mobile.env_add_reason
+    effect:
+      - {set: {add_result: none}}
+      - issue: add
+        on_ok:      [{set: {adding: false}}, {ask: items}]
+        on_refused: [{set: {add_result: declined}}]
+        on_fail:    [{set: {add_result: unknown}}, {ask: items}]
   - {id: remove, per: item, present: "can_remove and not adding", effect: [{set: {remove_result: none}}, {open: remove_item}], was: "btn_delete_item_${item.id}"}
   # A source's header opens and closes it.
   - {id: source_toggle, per: source, present: "enriched and not adding", effect: [{toggle: source_open}], was: "enrichment_$key"}
@@ -347,6 +398,8 @@ carries none of the five categories is not an item. The AI assistant keeps its
 identity mappings there (`user_identity:<kind>:<value>`, written when an account
 is linked; CIRISAgent `logic/utils/identity_resolution.py`), and a list of the
 circle's things is not the place to draw an e-mail address or an account id.
+They count against the 500 nodes an answer holds, so where as many came the page
+says that the list may not be complete, and never that the device lists none.
 
 *Removing.* A row's remove opens a sheet that names the item and says it cannot
 be brought back. The AI assistant deletes the node and its edges, and nothing
@@ -364,82 +417,22 @@ group inside a source (a domain of Home Assistant entities) does the same, and
 the model does not follow which group is open. The cache's four counts are
 drawn once the read is answered: v3.0.13 always sends them.
 
-**The add form is a draft.** The fence below is not checked by the gate, which
-reads only the `id:`s it names. It holds the inside of the form: the name, the
-category, the quantity, the condition and the notes, the one write, the two
-outcome lines and the Add button.
-
-*Why it is a draft.* Add is disabled until the name is typed and a category is
-picked, and a disabled Action names the sentence that says why (L5). No string
-of the English bundle says it. The key the fence names, `mobile.env_add_reason`,
-does not exist yet; its English would be "Name the item and pick its category
-first." The gate refuses a `reason:` the bundle does not hold, and this card
-does not write `reason: null`.
-
-*Whose the mismatch is.* The client's: the bundle lacks the string, and the
-Kotlin draws none (gap `add-off-without-reason`).
-
-*What moves it into the gated blocks.* Add the string to the bundle through the
-translate lane. Then move the fence's `local:` and `writes:` into `csd:inputs`,
-its `view:` into `csd:view` and its `acts:` into `csd:acts`, and run the gate.
-
-```yaml csd5-draft
-local:
-  # What the person typed and picked. The dialog keeps them only while it is open (AddItemDialog, `remember`).
-  name:       {type: text, lives_while: adding}
-  # Nothing is picked at first. The category is a claim about the item (a need is not a have), and it is the
-  # person's to make; the Kotlin starts at "have" (gap add-preselects).
-  category:   {type: enum, values: [none, want, need, have, can_borrow, can_barter], lives_while: adding}
-  # The item's condition, sent only when the person gives one; the Kotlin starts at "good".
-  condition:  {type: enum, values: [none, new, good, fair, poor, broken], lives_while: adding}
-  # The last add's outcome, drawn in the form until the next Add or until the form closes.
-  #   declined: the AI assistant answered no, with a sentence and no id (403 "Insufficient permissions. Requires ADMIN
-  #     role or higher."), with the framework's list of field errors (422), with the owner's stop (423, `detail.kind`),
-  #     or with the status word `denied` inside a 200 (memory_service.py, memorize): nothing was stored.
-  #   unknown: no answer, a 5xx, or a reply that cannot be read. It is not known whether the item was stored.
-  add_result: {type: enum, values: [none, declined, unknown], lives_while: adding}
-writes:
-  # POST /v1/memory/store {node: {id, type: concept, scope: environment, attributes: {name, category, quantity,
-  # condition, notes}}} (CIRISApiClient.createEnvironmentItem): the AI assistant's (CIRISAgent v3.0.13,
-  # routes/memory.py:328, ADMIN), forwarded by the node. Signs no row, and a remove takes the node away again (it does
-  # not recall what was done with it meanwhile), so one step.
-  add: {via: {verb: POST, path: /v1/memory/store}, sends: [name, category, condition], row: null, confirm: false, observed_by: items}
-view:
-  - {id: name, primitive: Field, var: name, present: adding}
-  - {id: category, primitive: Choice, var: category, present: adding}
-  - {id: quantity, primitive: Field, untracked: true, present: adding}
-  - {id: condition, primitive: Choice, var: condition, present: adding}
-  - {id: notes, primitive: Field, untracked: true, present: adding}
-  - {id: add_declined, primitive: FieldRow, present: "adding and add_result = declined"}
-  - {id: add_unknown, primitive: FieldRow, present: "adding and add_result = unknown"}
-acts:
-  - id: add_submit
-    present: adding
-    enabled: "name != blank and category != none"
-    reason: mobile.env_add_reason
-    effect:
-      - {set: {add_result: none}}
-      - issue: add
-        on_ok:      [{set: {adding: false}}, {ask: items}]
-        on_refused: [{set: {add_result: declined}}]
-        on_fail:    [{set: {add_result: unknown}}, {ask: items}]
-```
-
-*What the draft says.* Add sends the name, the category, the quantity, the
-condition when one was picked, and the notes when there are any. It signs no row
-and a remove takes the node away again, so it takes one step; a remove does not
-recall what was done with the item meanwhile. The AI assistant's refusals
-carry a sentence and no id, so the outcome is `declined`, drawn in the form as
-one line in the person's language and not as the AI assistant's sentence. No
-answer is `unknown`: it is not known whether the item was stored, and the list is
-read again. After an add that was done the form closes and the list is read
-again, so the new row is the one the node lists and not one built on this
-device. The quantity sent is the one drawn: the Kotlin sends 1 for a blank one
-(gap `blank-quantity-sent-as-one`).
+*Adding.* Nothing is picked or filled in at first, and until the name is typed
+and a category is picked Add is off and says so (`mobile.env_add_reason`). Add
+sends the name, the category, and of the quantity, the condition and the notes
+what the person gave: what they left out is not sent, and is then drawn as not
+given. It signs no row and a remove takes the node away again, so it takes one
+step; a remove does not recall what was done with the item meanwhile.
+The AI assistant's refusals carry a sentence and no id, so the outcome is
+`declined`, drawn in the form as one line in the person's language and not as
+the AI assistant's sentence. No answer is `unknown`: it is not known whether the
+item was stored, and the list is read again. After an add that was done the form
+closes and the list is read again, so the new row is the one the node lists and
+not one built on this device.
 
 **What the model leaves out.** Which rows a category hides: the model follows
 one element of a collection, so the line a category with no item draws ("Nothing
-in this category yet", a key the bundle does not hold) is prose here, and so is
+in this category yet.", `mobile.env_category_empty`) is prose here, and so is
 which group of a source is open. The probe of the install's kind: `clientMode`
 starts unknown, and until the probe answers the screen draws the bare node's
 page and then redraws (CIRISApp.kt, `Screen.EnvironmentInfo`); the model takes
@@ -469,120 +462,6 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: list-state-not-said
-  card: 'the list is in exactly one state and says which (state_environment_graph_list, whose value is the state): idle before the first ask, loading in place of the rows while a read is out, then error, refused, empty or populated'
-  code: 'the spinner is drawn only for the first read, while no rows are held: on a refresh the old rows, the old failure or "No items yet" stay drawn until the new answer, with loading in the block''s tag only. The state the screen is given does not say whether the list was ever asked for, so before the first ask, for a frame, "No items yet" is drawn and the tag says empty'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'if \(state\.isLoading && state\.items\.isEmpty\(\)\)'
-- id: refusal-drawn-as-failure
-  card: 'a 423 whose detail.kind is the owner''s stop, and the node''s 403 for a session that is not the owner''s, are the list''s refused state, each drawn with its sentence (notice.stop.text, auth.not_the_owner)'
-  code: 'queryEnvironmentItems throws on every status but 200 with the status alone in the message, and the view model keeps it as ReadFailure.of(e): a read that failed (environment_items_error), with "API error: HTTP 423 Locked" (English written in code) under it'
-  issue: 'CIRISClient#699'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: 'itemsFailure = ReadFailure\.of\(e\)'
-- id: empty-envelope-drawn-as-empty
-  card: 'empty is a 200 whose data lists no item; a 200 with no data cannot be read and is error'
-  code: 'queryEnvironmentItems turns a 200 with no data into an empty list, which the screen draws as "No items yet"'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'json\["data"\]\?\.jsonArray \?: JsonArray\(emptyList\(\)\)'
-- id: counts-drawn-unread
-  card: 'each category''s number and the heading''s number are drawn only when the list was read (stat_environment_graph_count, stat_environment_graph_listed; CSD/5 L4); otherwise an em dash'
-  code: 'every chip draws categoryCounts[category] ?: 0 and the heading draws state.items.size in every state: "(0)" and "All Items (0)" before the first answer, while it is out, after a read that failed and after a refusal'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'categoryCounts\[category\] \?: 0'
-- id: refresh-off-without-reason
-  card: 'Refresh, off while a read is out, draws the sentence that says so (mobile.common_loading; CSD/5 L5)'
-  code: 'the button is disabled while isLoading or isRefreshing and draws no sentence'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'enabled = !state\.isLoading && !state\.isRefreshing'
-- id: loads-once-per-process
-  card: 'the list is asked each time the screen opens (the entry act, items = idle)'
-  code: 'the view model lives as long as the app and startPolling loads only the first time, so every later opening draws the answer of the first, however old, until the person presses Refresh'
-  issue: 'CIRISClient#701'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: 'Data load already started, skipping'
-- id: unsent-attributes-made-up
-  card: 'a node of the scope that carries none of the five categories is not an item; an item''s quantity (above one), condition and notes are drawn as the node sent them, and one it did not send is drawn as not sent'
-  code: 'EnvironmentGraphNodeData fills a missing category with "have", a missing condition with "good", a missing quantity with 1 and a missing name with the node''s id, so every node of the scope is drawn as a thing the circle has, the AI assistant''s identity mappings (user_identity:<kind>:<value>, an e-mail address or an account id as the name) among them, each with a delete'
-  issue: 'CIRISClient#691'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClientProtocol.kt
-  open_while: 'attributes\["category"\]\?\.toString\(\) \?: "have"'
-- id: empty-says-tap-plus
-  card: 'empty says that this device lists no item, in words that name no control the page does not draw; a category with no item says that of the category'
-  code: 'mobile.env_no_items ("No items yet. Tap + to add your first item.") is drawn for an empty list, where a bare node draws no +, and for a category with no item while others have some'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'localizedString\("mobile\.env_no_items"\)'
-- id: share-switch-made-up
-  card: 'sharing with the community is not built: one line says so (txt_environment_graph_sharing_note) and no control stands for it'
-  code: 'each item draws a disabled switch that is always off (communityShared is false in code, and no member of the answer carries it), with no sentence'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'checked = item\.communityShared'
-- id: writes-splice-the-list
-  card: 'after an add or a remove the list is read again, so a row is drawn or taken away because the node lists it or no longer does; a 200 whose data.status is denied is a refusal'
-  code: 'createEnvironmentItem and deleteEnvironmentItem read the status code alone, and the view model splices the list on this device: a store the AI assistant denied adds a row it does not hold, a denied delete takes away a row it still holds, and neither reads the list again'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: 'items = it\.items \+ newItem|it\.items\.filter \{ item -> item\.id != nodeId \}'
-- id: remove-outcomes-collapsed
-  card: 'a remove the AI assistant declined and one that got no answer are two lines (txt_environment_graph_remove_declined, txt_environment_graph_remove_unknown), each in the person''s language; the earlier line goes when the next remove starts'
-  code: 'deleteEnvironmentItem returns false for every status but 200 and for no answer alike; the view model then draws one English sentence written in code ("Failed to delete item", or the same with the exception''s message), in a card with no tag, and keeps it until the next refresh'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: 'error = "Failed to delete item"'
-- id: remove-sheet-untagged
-  card: 'the remove''s sheet is sheet_environment_graph_remove_item, with __confirm and __cancel; it names the item and says it cannot be brought back'
-  code: 'an AlertDialog with no tag, whose text asks whether to delete the item and says nothing of there being no way back'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_until: 'sheet_environment_graph_remove_item'
-- id: enrichment-failure-silent
-  card: 'with an AI assistant attached, the enrichment says its state (state_environment_graph_enrichment): loading, error, refused, empty or populated; a read that failed is never drawn as a source list with nothing in it'
-  code: 'loadAll catches a failed or refused enrichment read and keeps an empty map and no stats (the catch only logs), so a failure, the owner''s stop and an answer with no source all draw nothing on the page; the block''s tag says error for the first two and empty for the third'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: '(?s)Failed to load context enrichment.{0,120}?Pair\(emptyMap<String, Any>\(\), null\)'
-- id: refresh-keeps-old-sources
-  card: 'a refresh asks the enrichment again (the refresh act drops its answer), and the block says loading while the read is out (state_environment_graph_enrichment); the last answer''s sources and cache counts are not drawn as this one''s'
-  code: 'refresh keeps contextEnrichment and cacheStats until loadAll answers, so the last answer''s sources and counts stay drawn while the new read is out, with loading in the block''s tag only'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: 'it\.copy\(isRefreshing = true, error = null\)'
-- id: enrichment-words-built-in-code
-  card: 'a source''s title and summary, and its header''s open and close labels, are in the person''s language; what a source reported is drawn as its words, never as raw JSON'
-  code: 'getEnrichmentTitle and parseEnrichmentData build English in code ("Home Assistant", "Music Players", "(3 items)", "[v] Success", "4 fields", "JSON data"), the open and close labels are "Collapse" and "Expand", a report the parser cannot read is drawn as raw JSON, and a row''s id is drawn raw when it is opened'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: '"JSON data"|"\[v\] Success"|-> "Home Assistant"'
-- id: add-off-without-reason
-  card: 'Add, disabled until the name is typed and a category picked, draws the sentence that says so (mobile.env_add_reason, a key the bundle does not hold yet; CSD/5 L5)'
-  code: 'the button is disabled while the name is blank, with no sentence, and a category is always picked (gap add-preselects)'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_until: 'env_add_reason'
-- id: add-preselects
-  card: 'nothing is picked at first in the form: the category and the condition are the person''s to give'
-  code: 'AddItemDialog starts at the category "have" and the condition "good", so an item added without a look at either is filed as a thing the circle has, in good condition'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'mutableStateOf\("have"\)|mutableStateOf\("good"\)'
-- id: add-outcomes-collapsed
-  card: 'a store the AI assistant declined and one that got no answer are two lines in the form, each in the person''s language; after no answer the list is read again'
-  code: 'createItem draws "Failed to create item: <message>" (English written in code, with the exception''s text) on the page behind the form, which stays open over it, for a refusal and for no answer alike, and reads nothing again'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/EnvironmentInfoViewModel.kt
-  open_while: 'error = "Failed to create item: \$\{e\.message\}"'
-- id: blank-quantity-sent-as-one
-  card: 'the quantity sent is the quantity drawn'
-  code: 'a blank or unreadable quantity is sent as 1'
-  issue: 'CIRISClient#708'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
-  open_while: 'quantity\.toIntOrNull\(\) \?: 1'
 - id: item-origin-not-drawn
   card: 'an item marked as made by the AI assistant draws the AI mark on its row (chip_environment_graph_item_origin; CC 3.4.14 R1, R2), and an unmarked one draws none and never "Not AI"'
   code: 'no row draws a mark: neither host''s answer carries one (both write updated_by: system for a node stored through the route and for one the AI assistant''s MEMORIZE wrote), and the client reads no member for it'
@@ -605,10 +484,10 @@ fallback, `src/compose.rs:1612-1627`).
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the items | `POST /v1/memory/query` `{scope: "environment", limit: 100}` | CIRISServer `src/memory_api.rs` (`write_without_brain`, `query_memory`) with no AI assistant folded · CIRISAgent `routes/memory.py:369` with one | **live on both.** The node serves it behind its operator gate: its own host, or the owner's session (`src/auth/operator_gate.rs`, `require_operator`). Folded, the AI assistant answers any session, and shows an OBSERVER only the nodes it created or took part in. A node on PostgreSQL reads its graph too (`Graph::of`; the file's header: "0.5 answered 503 on postgres") |
+| the items | `POST /v1/memory/query` `{scope: "environment", limit: 500}` | CIRISServer `src/memory_api.rs` (`write_without_brain`, `query_memory`) with no AI assistant folded · CIRISAgent `routes/memory.py:369` with one | **live on both.** The node serves it behind its operator gate: its own host, or the owner's session (`src/auth/operator_gate.rs`, `require_operator`). Folded, the AI assistant answers any session, and shows an OBSERVER only the nodes it created or took part in. A node on PostgreSQL reads its graph too (`Graph::of`; the file's header: "0.5 answered 503 on postgres") |
 | **add an item** | `POST /v1/memory/store` | CIRISAgent `routes/memory.py:328` (ADMIN) | **the AI assistant's.** A bare node answers `501 memory.write_not_on_node`, and the screen does not offer it there. A store that failed is a 200 whose `data.status` is `denied` (`services/graph/memory_service.py:91`) |
 | **remove an item** | `DELETE /v1/memory/{node_id}?scope=environment` | CIRISAgent `routes/memory.py:441` (ADMIN) | **the AI assistant's,** as for add. It deletes the node and its edges, and nothing restores it; a delete that failed is a 200 with `status: denied` (`memory_service.py:235`) |
-| context enrichment | `GET /v1/system/adapters/context-enrichment?refresh=true` | CIRISAgent `routes/system/adapters.py:758` (any session) | **the AI assistant's,** asked only with one attached (`EnvironmentInfoViewModel.loadAll`); a bare node has no such route. `refresh=true` runs every enrichment tool again before it answers (§6, question 2) |
+| context enrichment | `GET /v1/system/adapters/context-enrichment?refresh=true` | CIRISAgent `routes/system/adapters.py:758` (any session) | **the AI assistant's,** asked only with one attached (`EnvironmentInfoViewModel.readEnrichment`); a bare node has no such route. `refresh=true` runs every enrichment tool again before it answers (§6, question 2) |
 
 **Refusals carry sentences.** The AI assistant's are FastAPI's `{"detail":
 "<sentence>"}` with no id, but for the owner's stop: a 423 with `detail.kind`
@@ -648,7 +527,7 @@ read-only on purpose and its writes are the AI assistant's (`src/memory_api.rs`,
 its header: "Memory READS live on the server; WRITES stay with the agent's
 conscience-gated memory bus", CIRISServer#916 and #917).
 The enrichment is not asked without an AI assistant, and with one, a read that
-fails is now a gap of the client's (`enrichment-failure-silent`), not an ask.
+fails says so on the page.
 
 ## 4. Flow (how)
 
@@ -691,8 +570,17 @@ expect:
   count: {of: "enrichment_*", min: 1}
 ```
 
-*Cannot yet assert:* the remove's sheet, or what a write came to. Neither is
-tagged (§2.2).
+Press one item's delete (`btn_delete_item_<id>`):
+
+```yaml
+expect:
+  visible: [sheet_environment_graph_remove_item]
+```
+
+What a write came to is a line of its own: `txt_environment_graph_remove_declined`
+or `txt_environment_graph_remove_unknown` on the page,
+`txt_environment_graph_add_declined` or `txt_environment_graph_add_unknown` in the
+form.
 
 ## 5. QA plan
 
@@ -724,9 +612,10 @@ not asked these routes. Everything else here, every `where:` and every refusal,
 is read from source. No flow has seen any of it.
 
 **The cases.** The model's cases come from §2.1 (`--cases`, regenerated
-centrally) and run through the case proxy: the 423 and the 403 for the list, the
-200 with `status: denied` for a remove, and no answer. None runs today: no flow
-drives this card.
+centrally): the 423 and the 403 for the list, the 200 with `status: denied` for a
+write, and no answer. `EnvironmentPageTest` answers each over a socket and reads
+what the page holds; `EnvironmentInfoDrawnTest` draws the states and presses the
+controls. No flow drives this card.
 
 **Not tested here.**
 * **That an item is a `need:*` on the wire.** The screen writes a graph node in
@@ -782,20 +671,19 @@ one that writes.
   `ClientMode`); a bare node answers both `501 memory.write_not_on_node`.
 - *Enrichment asked of a bare node.* Not asked without an AI assistant.
 - *A failed list drawn as empty.* A list read that fails draws
-  `environment_items_error` / `_not_on_this_node`, never an empty list. A 200
-  with no data still is (gap `empty-envelope-drawn-as-empty`).
+  `environment_items_error` / `_not_on_this_node`, never an empty list, and so
+  does a 200 with no data.
 - *The Postgres 503.* Gone: a v62 node reads its Postgres graph.
 
-**Still open** (each a gap of §2.2)
-- **A denied write looks done.** CIRISAgent answers `POST /v1/memory/store` and
+- *A denied write looked done.* CIRISAgent answers `POST /v1/memory/store` and
   `DELETE /v1/memory/{id}` with HTTP 200 and `{data: {status: "denied"}}` when
-  the write fails (`memory_service.py:91`, `:235`); the client adds or takes
-  away the row on this device (`writes-splice-the-list`). Needs the client to
-  read `data.status` and the AI assistant to use a status code (§3).
-- `communityShared` is hard-coded `false` with no wire member behind it
-  (`share-switch-made-up`); `?refresh=true` runs every enrichment tool on each
-  load (§6, question 2).
-- The AI assistant's identity mappings are drawn as things the circle has
-  (`unsent-attributes-made-up`, §6 question 1).
+  the write fails (`memory_service.py:91`, `:235`); the client reads
+  `data.status` and reads the list again after a write. A status code for it is
+  the AI assistant's to give (§3).
+- *A switch that shared with nobody* is gone, and so are the AI assistant's
+  identity mappings as things the circle has (§6, question 1).
+
+**Still open**
+- `?refresh=true` runs every enrichment tool on each load (§6, question 2).
 
 **Stage:** building → building.

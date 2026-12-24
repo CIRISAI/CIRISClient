@@ -55,7 +55,7 @@ What the person can do here:
 
 | item | confirmed by | placed |
 |---|---|---|
-| the CIRIS ID (`POST /v1/self/identity`) | this page lists it before Apply and the press starts it (CC 4.5.13); gap `mint-no-confirm` for the four facts it does not show | `key:record` attest, `self` |
+| the CIRIS ID (`POST /v1/self/identity`) | this page lists it before Apply, says under its line what it makes, who gets it and that how to take it back isn't settled (`txt_setup_review_mint_impact`), and the press starts it (CC 4.5.13) | `key:record` attest, `self` |
 | this device joins (`POST /v1/setup/add-device`) | none (no row) | none |
 | the claim | none (the cell does not widen at `self`) | `ownership` authorize, `self` |
 | the age answer | none | `age_self_declared` attest, `self` |
@@ -182,22 +182,24 @@ reads:
   join_seen:
     via: {verb: GET, path: /v1/setup/add-device}
     of: []
-  # Reads the client does not make after a write that got no answer (each a gap below).
+  # What is asked, once, after a write that got no answer (section 2.2): the `ask` in the act's `on_fail`. What it finds is part of
+  # the act's own answer, so no guard names it (section 2.2, "coarser").
+  # A sign-in leaves nothing to read: it is asked once more, and its second answer counts.
   session_seen:
-    via: none
-    gap: session-no-reread
+    via: {verb: POST, path: /v1/auth/login}
     of: []
+  # The client does not make this one, nor `options_seen` (gaps below).
   link_seen:
     via: none
     gap: link-no-reread
     of: []
+  # GET /v1/self/age: the band on record for the person whose session Apply holds.
   age_seen:
-    via: none
-    gap: age-no-reread
+    via: {verb: GET, path: /v1/self/age}
     of: []
+  # GET /v1/config?prefix=net.announce_ownership: kept by the node only once the owner's statement stands at `federation`.
   announce_seen:
-    via: none
-    gap: announce-no-reread
+    via: {verb: GET, path: /v1/config}
     of: []
   options_seen:
     via: {verb: GET, path: /v1/setup/options}
@@ -244,7 +246,7 @@ writes:
   # pair (or the password) onto the owner's account. Its answer has two kinds: linked, or not served (the line goes).
   link:     {via: {verb: POST, path: /v1/auth/oauth/link}, sends: [], row: null, confirm: false, in_flight: true, observed_by: link_seen,
              answers: [linked, not_served]}
-  # POST /v1/self/age, at `self`, for an adult on the new-ID path. Every released 0.6 node takes it (`src/self_age.rs`, since 0.6.0); the code still has an outcome for one that doesn't (gap `age-not-served`).
+  # POST /v1/self/age, at `self`, for an adult on the new-ID path. Every released 0.6 node takes it (`src/self_age.rs`, since 0.6.0).
   record_age: {via: {verb: POST, path: /v1/self/age}, sends: [], row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: self}, entered_at: self, confirm: false, in_flight: true, observed_by: age_seen}
   # POST /v1/federation/announce: the owner signs a NEW owner binding (`delegates_to`) at `federation` and the `self` one stays
   # (src/claim_remote.rs:1821 -> src/auth/ownership.rs:1584-1598, :1706-1725): an authorize, deliberately not a supersede.
@@ -305,7 +307,9 @@ defs:
   r_agent:    "started and mode = agent and agent_result = waiting and complete != pending and not owned and ((claim_result = done and (not has_session or session_result != waiting) and answers_settled) or unclaimed_finish)"
   r_anchor:   "started and has_anchor and anchor_result = waiting and agent_result = done and session_result = done and anchor != pending"
   # Apply is running: an item is in flight (or a read it waits on), or one can start.
-  running: "identity = pending or join = pending or claim = pending or session = pending or link = pending or link_seen = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or grant_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_join or r_session or r_not_sent or r_link or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
+  running: "identity = pending or join = pending or claim = pending or session = pending or link = pending or link_seen = pending or record_age = pending or announce = pending or options = pending or grant = pending or capture = pending or complete = pending or anchor = pending or owner_probe = pending or join_seen = pending or setup_seen = pending or completion = pending or deferrals_seen = pending or r_identity or r_claim or r_join or r_session or r_not_sent or r_link or r_age or r_vis or r_priv or r_score or r_traces or r_agent or r_anchor or (started and has_anchor and anchor_result = waiting and (agent_result in [refused, failed] or (has_session and session_result in [refused, failed])))"
+  # The template the base link is approved for is known: from the approval on (the app may look for the deferral first, section 2.3).
+  anchor_known: "started and has_anchor and (anchor = pending or anchor_result in [done, refused, failed])"
   # Every listed item has settled. "Finish without the claim" leaves the CIRIS ID and the claim as they stand.
   settled_all: "(not has_identity or identity_result != waiting or unclaimed_finish) and (claim_result != waiting or unclaimed_finish) and (not has_session or session_result != waiting) and (not_sent or answers_settled) and (mode = node or agent_result != waiting) and (not has_anchor or anchor_result != waiting)"
   finished: "started and not running and not owned and settled_all"
@@ -334,6 +338,12 @@ instances:
   # The node already has an owner: sign in as that owner (the sign-in card's door, CSD-081), with no second claim.
   - {id: review_owned, primitive: CardShell, present: "started and owned"}
   - {id: review_apply_note, primitive: FieldRow, present: "started and running"}
+  # Under the CIRIS ID's line, before the press that signs it: what it is, who gets its record, and that taking it back isn't settled.
+  - {id: review_mint_impact, primitive: FieldRow, present: "not started and has_identity"}
+  # Under the base link's line (CC 2.7.11): the template's name, version and short digest, and the full digest a tap away.
+  # They are the deferral's own, which `run_anchor` reads before it approves, and they stay when the approval has ended.
+  - {id: review_anchor_template, primitive: FieldRow, present: anchor_known}
+  - {id: review_anchor_digest, primitive: FieldRow, present: anchor_known}
 ```
 
 ```yaml csd:acts
@@ -462,6 +472,10 @@ acts:
   # The assistant's setup: only after its wait ran out (`Check again`), never after no answer (CIRISAgent#1193).
   - {id: retry_agent, present: "started and not running and mode = agent and agent_result = refused and completion = ok and completion.kind = waiting_stopped", effect: [{set: {agent_result: waiting}}, {drop: [completion]}]}
 
+  # The full digest, shown and hidden again, and copied. Nothing is sent.
+  - {id: review_anchor_digest_show, present: anchor_known, effect: []}
+  - {id: review_anchor_digest_copy, present: anchor_known, effect: []}
+
   # ── the ends
   - {id: review_finish_unclaimed, present: "stopped and not claimed", effect: [{set: {unclaimed_finish: true}}, {drop: [owner_probe]}]}
   - {id: review_owner_sign_in, present: "started and owned", effect: [{leave: true}]}
@@ -471,102 +485,18 @@ acts:
 ```
 
 ```yaml csd:code_gaps
-- id: back-only-for-a-taken-name
-  card: 'after a refused CIRIS ID the bar draws Back; the model keeps no reason with a refusal, so it draws it for every one (section 2.1: `review_back`)'
-  code: 'Back is drawn only where another name is the answer: the refusal `self_identity.alias_held` (`ApplyState.nameTaken`). Any other refusal of the CIRIS ID keeps Try again and "Finish without claiming" alone'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
-  open_while: 'backEnabled = a\.nameTaken'
-- id: held-signin-refusal-no-retry
-  card: 'a refused owner session offers Try again (`retry_session`)'
-  code: 'a held browser sign-in the node refused at Apply (`auth.oauth.hold_expired`, `hold_unknown`, `hold_wrong_provider`) offers none: the same one-use hold cannot be redeemed again, and the line says to sign in again'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_while: 'o\.copy\(retryable = false\)'
-- id: mint-no-confirm
-  card: 'the Review page shows the four facts for key:record attest read from the impact lookup in transitions.json (what moves, where it goes, whether it widens, whether it can be undone) before Apply; Apply is the press that signs'
-  code: 'the item''s line names the act ("Make your CIRIS ID") and shows no impact facts'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
-  open_until: 'txt_setup_review_mint_impact'
-- id: age-not-served
-  card: 'POST /v1/self/age is served on a 0.6 node; a 501 `self.age_awaits_persist` is a refusal by id and a bare 404 is a defect, so the model has no not-served outcome for the age (`age_result`)'
-  code: 'ItemOutcome.NotServed for a bare 404 or 501 self.age_awaits_persist, drawn as skipped ("not on this node yet"). Every released 0.6 node has the route and answers neither'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_while: 'AGE_AWAITS_PERSIST -> ItemOutcome\.NotServed'
-- id: capture-not-served
-  card: 'PUT /v1/config/traces.capture is served by the node; a bare 404 is a defect, so the model has no not-served outcome for traces (`traces_result`)'
-  code: 'CaptureWrite.NotServed is drawn as skipped ("not on this node yet"), never as a refusal'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_while: 'CaptureWrite\.NotServed'
-- id: grant-not-served
-  card: 'POST /v1/self/consent/capacity-analysis is served by the node; a bare 404 is a defect, so the model has no not-served outcome for scoring (`scoring_result`)'
-  code: 'CapacityAnswer.NotServed is drawn as skipped ("not on this node yet"), never as a refusal'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_while: 'CapacityAnswer\.NotServed'
-- id: announce-no-reread
-  card: 'an announce that got no answer asks the node whether it was recorded (the owner''s ownership statement at federation), and says what it found'
-  code: 'no answer sets the item to failed and reads nothing'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_until: 'readBackAnnounce'
-- id: claim-held-as-failure
-  card: 'a claim the node answers with a wait token (auth.claim.waits_on_*, auth.claim.held) is a wait, not a failure'
-  code: 'claim-remote hands those back as claim.target_refused with the target reason in target_reason_id; the item is refused, with Try again'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_until: 'auth\.claim\.waits_on'
-- id: age-no-reread
-  card: 'when the age write gets no answer, Apply asks the node what it recorded and says what it found'
-  code: 'no answer sets the item to failed and nothing is asked'
-  issue: 'CIRISClient#734'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_until: 'readBackAge'
 - id: link-no-reread
   card: 'a link that got no answer is read back before the line says it did not land'
   code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
   issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'OwnerLinkAnswer\.Unanswered -> set\(ApplyItem\.SIGN_IN_LINK, ItemOutcome\.Failed'
-- id: session-no-reread
-  card: 'an owner sign-in that got no answer is asked again before the answers after it are marked not sent'
-  code: 'no answer sets the owner session to failed, and every answer after it is not sent (NOT_SENT) until the person presses Try again'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_until: 'readBackSession'
 - id: options-no-reread
   card: 'privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land'
   code: 'SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing'
   issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'SetupOptionsWrite\.NoAnswer -> set\(ApplyItem\.PRIVACY, ItemOutcome\.Failed'
-- id: capture-no-reread
-  card: 'a capture write that got no answer is read back (GET /v1/config/traces.capture) once, and never re-sent'
-  code: 'CaptureWrite.NoAnswer sets the item to failed, not retryable, and reads nothing'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_while: 'CaptureWrite\.NoAnswer -> ItemOutcome\.Failed'
-- id: anchor-digest-not-drawn
-  card: 'before the base link is approved its line shows the template''s name and version and its short digest, the full digest one tap away and copyable (CC 2.7.11, §2.2)'
-  code: 'the item''s line names the act only; the template and digest are kept in ApplyState and not drawn'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/ReviewStep.kt
-  open_until: 'anchorDigest'
-- id: edition-1-trace-consent
-  card: 'there is no edition 1 on this page: 0.5 is retired (2026-12-05), and the traces answer is capture on the node and, when Be scored is answered yes, the one grant'
-  code: 'a node whose edition reads as 1 still gets POST /v1/federation/consent for a Yes'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_while: 'federationConsent\('
-- id: owner-refusal-drawn-as-no-answer
-  card: 'the owner session the node refuses, a wrong password first, is its no (`session_result: refused`) and says its reason; `failed` is no answer'
-  code: 'loginToNode throws a plain RuntimeException for every status that is not a success, which SetupApply.outcomeOf reads as Failed, so the line says that no answer came back'
-  issue: 'CIRISClient#724'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'throw RuntimeException\("node login failed: '
 ```
 
 ### 2.1.1 The sign-in reaches the owner, and the device stays signed in (CIRISClient#436)
@@ -604,9 +534,9 @@ the remember token are state on this host that no peer sees and no row carries (
 `row: null`). CIRISConstitution's model has no state for them and owes none. Its one touch point is
 the existing `node.claim` unclaimed → claimed: a held sign-in is host state while `unclaimed`, written
 onto the owner at the owner binding that makes the node `claimed`. So the `link`, `link_result` and
-`link_seen` cases are this card's own (the page's states, explored here); the eleven no test covers yet
-(the agent-mode refusals and failures, `waiting`, and `link_seen`, a read the client does not make) sit
-in `uncovered_cases_baseline.json` as this client's test debt, not as anything owed by the model.
+`link_seen` cases are this card's own (the page's states, explored here); the four no test covers
+(`link_seen`, a read the client does not make) sit in `uncovered_cases_baseline.json` as this client's
+debt, not as anything owed by the model.
 
 Where the model is coarser than the code: a provider sign-in is one value here, so the item is
 listed for every one; the code lists it only when that sign-in still holds a hold or an ID token
@@ -625,8 +555,25 @@ as done (#365).
 no answer asks the node who owns it (`owner_probe`). An owner found ends Apply on "sign in as the
 owner" (CSD-081's door), with no second claim. No owner means the item did not land, with Try
 again; the read unanswered too stays "not known", with no Try again. The assistant's setup that got
-no answer is read back once (`setup_seen`) and never sent again (CIRISAgent#1193). A grant that got
-no answer is read once (`grant_seen`) and never sent again.
+no answer is read back once (`setup_seen`) and never sent again (CIRISAgent#1193).
+
+The held answers are read back once each, with the write not sent again by itself. An error with no
+reason is read back as silence is, since it doesn't say whether the write landed either.
+
+| the item | what the device is asked | it is there | it isn't |
+|---|---|---|---|
+| the age | `GET /v1/self/age` (`age_seen`) | the band that was sent: done | none on record: "No answer came back, and this device shows that it didn't happen.", with Try again |
+| being visible | `GET /v1/config?prefix=net.announce_ownership` (`announce_seen`) | done | the same, with Try again |
+| scoring | `GET /v1/self/consent/capacity-analysis` (`grant_seen`) | done | the same, and it is never sent again |
+| traces | `GET /v1/config/traces.capture` (`capture_seen`) | done | the same, and it is never sent again |
+
+A read that gets no answer either, or that finds something else (another age band), leaves the line at
+"No answer came back, so this may not have happened."
+
+An owner sign-in that got no answer leaves nothing to read. It is asked once more, 2 s later, before
+the answers behind it are marked not sent, and what comes then counts (`session_seen`); on the
+add-a-device path it is the joined session that is collected once more. A refusal is final at once: a
+wrong password says so, in the sign-in page's own sentence.
 
 **A refused claim is said, never drawn as no answer (CIRISClient#642).** A 4xx is a refusal,
 and so is a 5xx that gives its reason. Apply asks who owns this device before it says anything:
@@ -653,20 +600,42 @@ verifiable yet). The app asks again by itself, 2 s apart and doubling to 30 s, f
 minutes, with the line working. The model has no timer: it has the refusal when the window ran out
 (`completion.kind = waiting_stopped`), and Try again (`retry_agent`), the one re-send there is.
 
+**A claim the device holds is a wait too.** The claim can be answered with a wait token
+(`auth.claim.waits_on_*`, `auth.claim.held`; `claim-remote` hands it back as `claim.target_refused` with
+the token in `target_reason_id`): the device has the claim and can't confirm the owner yet. The line
+stays working while Apply asks who owns the device, 2 s apart and doubling to 30 s, for at most a
+minute. The claim is not sent again meanwhile, because each one signs one more owner binding that never
+goes away. Once the device reads an owner the same claim is sent once more: for the person it belongs to
+it writes nothing and finishes the first run (CIRISServer#1043), and for anybody else it is refused as
+already claimed, which leads to the owner's sign-in. After a minute without an owner the line says "This
+device has your claim and hasn't been able to confirm it yet. Wait a minute, then try again.", with Try
+again. The model has no timer here either: it has that end, a refusal with Try again.
+
 **Where the model is coarser than the code.**
 
 * The claim's refusals `auth.claim.pin_invalid`, `already_claimed` and `wrong_node` have no Try
   again in the code (`CLAIM_FINAL_REFUSALS`); the model offers it on every refusal, which is wider.
 * The owner session that failed because there was no password or token to sign in with
   (`NO_OWNER_SESSION`) has no Try again in the code; the model offers it on every failure.
-* A grant whose one re-read finds it granted is drawn done in the code; the model keeps it failed.
+* A held browser sign-in the node refused (`auth.oauth.hold_expired`, `hold_unknown`,
+  `hold_wrong_provider`) has no Try again in the code: a hold is good for one use, so the same one can't
+  be presented again, and the line says to sign in again. The model offers it on every refusal, which is
+  wider.
+* A write and the read after it are one act here. `done` is also what a write that got no answer comes to
+  when the device has it, and `failed` is what is left when the device doesn't have it or can't say; the
+  `ask` in the act's `on_fail` is that read (`session_seen`, `age_seen`, `announce_seen`, `grant_seen`,
+  `capture_seen`). Its answers as states of their own take the model past what the checker holds.
+* The template's line and its digest are there from the moment the deferral to approve was found; while
+  the app still looks for it, and after a failure that found none, there is no such line. The model
+  draws it for every approval in flight or ended. The full digest and its copy button come with a tap on
+  `review_anchor_digest_show`; the model draws them wherever the line is.
 * `PRIVACY` is listed on every run; the code lists it only when there is
   something to send or keep (the node's options, rough location, a device name).
 * The hardware controls' values are not followed after Apply; the CIRIS ID item uses them.
 * The add-a-device path's request and its match code are CSD-093's, drawn in step 1's section, where
   the request is normally sent; here the join is one write with one outcome (it sends the request only
-  if none is live, then waits for the seat), and its owner session is the `session` item. A request
-  first sent here draws no match code (CSD-093 gap `no-code-when-sent-at-apply`).
+  if none is live, then waits for the seat), and its owner session is the `session` item. While it
+  waits, the code draws CSD-093's digits, words and state line under the item.
 * **The joined session is kept only if it opens the owner's surface (CIRISClient#408).** The order is
   the node's (`src/add_device.rs`): the join seats this device, makes the node the person's
   (`node_owner: bound`), and only then reports `session: waiting`; the app that asked collects it once
@@ -674,11 +643,20 @@ minutes, with the line working. The model has no timer: it has the refusal when 
   the `session` item is done, Apply asks the route that answered 401 on Eric's laptop,
   `GET /v1/self/contact-code?nodes=none` ("Your devices are the owner's own surface"): it asks again
   while the node refuses (2 s doubling, at most a minute), and a session it still refuses is not handed
-  to the app. The item is then `failed` with "This device joined your CIRIS ID. Sign in here with your
-  key." (`mobile.add_device_sign_in_with_key`), and Login shows that sentence instead of "sign in with
+  to the app, and this device stops sending it. The item is then `failed` with "This device joined your
+  CIRIS ID. Sign in here with your key." (`mobile.add_device_sign_in_with_key`), and Login shows that sentence instead of "sign in with
   the same credentials" (`banner_setup_complete_relogin`, `joinedWithoutSessionNotice`). No answer keeps
   the session (the launch check reads it). Tests: `SetupWizardTest.aJoinedSessionTheOwnersSurfaceRefuses…`,
   `aJoinedSessionTheNodeAcceptsAfterAMomentIsKept`, `onlyAJoinWithoutASessionPutsASentenceOnLogin`.
+* **A joined session is not kept for a CIRIS ID recorded as under 18** (CC 3.2, CIRISClient#684;
+  CSD-083 §2.5). Once the session opens the owner's surface, Apply reads the person's own age on record
+  with it (`GET /v1/self/age`). Under 18 it lets the session go, and the `session` item is refused, with
+  no Try again: "This CIRIS ID is recorded as under 18, and the person responsible for a device has to be
+  an adult. You aren't signed in here. On your other device, open My devices and remove this one."
+  (`mobile.add_device_adult_required`). The answers behind it are not sent, the assistant's setup is not
+  sent either, and Login shows the same sentence. No age on record, and no answer, keep the session. The
+  model has this as any refused session, after which the assistant's setup still goes out. Test:
+  `SetupReadBackTest.a_device_that_joined_a_ciris_id_under_18_keeps_no_session_and_sends_nothing_for_it`.
 * **Under 18, Apply does not start** (CC 3.2; Eric 2026-12-11, CIRISClient#357; CSD-083 §2.5). The
   wizard refuses on step 1 and never hands such answers over; this page is still explored for them,
   and for them the press returns to step 1 (`review_refused`). In the code that is
@@ -688,8 +666,7 @@ minutes, with the line working. The model has no timer: it has the refusal when 
   is the "Prefer not to say" answer that also took it.
 
 **A bare 404 is not an outcome in the model** (`CSD5.md` §5.1: a route the node should serve and does
-not is a defect, never a state). The code draws one as "not on this node yet" for the age, scoring
-and traces; each is a gap above (`age-not-served`, `grant-not-served`, `capture-not-served`).
+not is a defect, never a state). The code draws one as the refusal it is, with Try again.
 
 ### 2.3 The base link, once, after the claim
 
@@ -745,7 +722,8 @@ so the model asks for a confirmation showing the template's name, version and di
 held-answer rule reconciles that with Eric's ruling: choosing and installing the template's app
 answers the approval before the claim; the answer is held, signed after the claim, and lapses if no
 claim comes. Two conditions: the line shows the template's name, version and digest before or as the
-row is signed (gap `anchor-digest-not-drawn`), and the held answer covers that digest only. The
+row is signed (under the item's line, from just before the approval is sent, with the short digest in
+it and the full one, exactly as sent, a tap away and copyable), and the held answer covers that digest only. The
 checker binds a held answer to a Choice of the card, and installing the app is no Choice here, so the
 block says `confirm: step` with the signing act `run_anchor` and the item's line as its cost.
 
@@ -757,16 +735,16 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | load one from a folder, after looking | `POST /v1/self/identity/inspect`, then `POST /v1/self/associate` | CIRISServer `src/identity.rs` | live |
 | this device joins a CIRIS ID | `POST /v1/setup/add-device`, `GET /v1/setup/add-device` | CIRISServer `src/add_device.rs` | CSD-093's; cited |
 | the claim PIN | the node's 0600 `claim_pin` file, never a route or a log (CIRISClient#184) | CIRISServer | read from the file only (`ClaimPinFile`) |
-| claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; 0.6 adds wait tokens (gap `claim-held-as-failure`) |
+| claim the node | `POST /v1/setup/claim-remote` → `POST /v1/setup/root` | CIRISServer `src/claim_remote.rs`, `src/auth/bootstrap.rs` | live; a claim it can't confirm yet is answered with a wait token (§2.2) |
 | who owns it already | `GET /v1/setup/owned-nodes`, then `GET /v1/setup/status` | CIRISServer `src/auth/bootstrap.rs` | live |
 | the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
 | the sign-in reaches the owner | `POST /v1/auth/oauth/link` `{provider, hold \| id_token}`; `POST /v1/auth/owner/password` `{password, username?}`; gated on `GET /v1/auth/signin-state` `owner_signin` | CIRISServer (`src/auth/oauth.rs`, `src/auth/remember.rs`) | live since 0.6.11 (CIRISServer#992); loopback only |
-| the age answer | `POST /v1/self/age` | CIRISServer | live since 0.6.0 (`src/self_age.rs`; 0.7.7 `:177`), with the owner's session. `GET /v1/self/age` reads the band back (since 0.6.10 `adult` for an adult, before that `unknown`); the app has that call (`CIRISApiClient.kt:4886`) and Apply doesn't make it (gap `age-no-reread`) |
-| visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is a bare `{error}`. A device that has just joined answers 500 until its ownership is proven (0.7.8: up to 14 s): asked again every 2 s, for half a minute, before it is `failed` |
+| the age answer | `POST /v1/self/age` | CIRISServer | live since 0.6.0 (`src/self_age.rs`; 0.7.7 `:177`), with the owner's session. `GET /v1/self/age` reads the band back (since 0.6.10 `adult` for an adult, before that `unknown`); Apply asks it after a write whose answer says nothing, and for the person a joined device belongs to (§2.2) |
+| visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is 409 `{error, reason_id}`: `federation.announce_refused`, the token of an owner's statement that waits (`auth.claim.waits_on_*`, `auth.claim.held`), or `setup_anonymous_requires_unannounced`; the line says the id's own sentence where the bundle has one, else "This was refused." A device that has just joined answers 500 until its ownership is proven (0.7.8: up to 14 s): asked again every 2 s, for half a minute, before it is read back. The read is the node's own setting, `GET /v1/config?prefix=net.announce_ownership`: the node writes it only once the owner's statement stands at `federation` (0.7.8 `src/claim_remote.rs:1894-1911`). `announced` on `GET /v1/setup/owned-nodes` can't tell: on a device that joined it is true from the join itself |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
 | the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |
 | be scored | `POST` / `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live on 0.6; withdrawing is CSD-039's |
-| share traces | `PUT /v1/config/traces.capture` | CIRISServer | live; the full contract is CSD-039's |
+| share traces | `PUT /v1/config/traces.capture`, read back with `GET` | CIRISServer | live; the full contract is CSD-039's |
 | the assistant's setup | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
 | the base link | `GET /v1/wa/deferrals`, `POST /v1/wa/deferrals/{id}/resolve` | CIRISAgent `routes/wa.py` | live |
 
@@ -790,5 +768,7 @@ Read from source, not observed on a node: every `where:` and branch above. The c
 (`python3 -m testing.gate.first_run`) plans and drives this page from the model; the destinations
 `new_id`, `new_id_with_agent` and `not_claimed` end here (the under-18 refusal ends on step 1, CSD-083). The view model is covered
 by `SetupWizardTest`, the claim's request, its outcomes and its words on a real socket by
-`ClaimRefusalWireTest`, the screens by `SetupScreensTest` (each names the cases it covers with
-`csd-case:`).
+`ClaimRefusalWireTest`, the screens by `SetupScreensTest`, every line's outcome on the drawn page by
+`SetupCompletionCasesTest`, and what is read back, the wait of a held claim, the facts before the press and
+the template's line by `SetupReadBackTest`, whose reads `SetupEndWireTest` holds on a real socket (each
+names the cases it covers with `csd-case:`).

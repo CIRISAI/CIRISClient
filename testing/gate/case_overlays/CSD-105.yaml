@@ -1,40 +1,54 @@
-# 0.7.8 lists its roots in a shape this app does not read yet (gap listing-wire-shape): the one root is drawn without its id,
-# and the bundle it serves is not drawn at all (gap served-bundle-frozen).
 given:
   root: device     # every node holds one root from its start: humanity-accord
   "/v1/trust-root/{root_key_id}": device
+  "/v1/trust-root/{root_key_id}/accept": device
 merge:
   inputs:
     local:
-      seed: {example: '{"version": 3, "family_key_id": "humanity-accord"}'}      # any JSON object opens the confirm (TrustRootViewModel.kt:89); no node ever gets this one
+      # The shortest voice that names a root, without a signature: it opens the confirm (SeedStatements.kt), and a node refuses it.
+      seed: {example: '{"statements": ["d28457a110746365672d67656e657369732d62756e646c652f32a0581fa16d66616d696c795f6b65795f69646f68756d616e6974792d6163636f726440"]}'}
     reads:
       roots:
         answers:
-          one_root:   {real: device, carries: &sound {answer: listed, rows: true, unreadable: false, banner: false, withdrawable: true, eval_error: false, quorum: false, drill: false, holders: false}}
+          one_root:   {real: device, carries: &sound {answer: listed, rows: true, unreadable: false, banner: false, withdrawable: true, acceptable: false, eval_error: false, quorum: false, drill: false, holders: false}}
+          untrusted:       # its owner took the acceptance back: trust_root_api.rs:63-102, owner_accepts from mesh_genesis.rs owner_accepts_root
+            status: 200
+            body: {owner: "urn:ietf:params:oauth:ckt:sha-256:csd-case-owner-AAAAAAAAAAAAAAAAAAAAAAAAAAAA", roots: [{root: humanity-accord, bundle: "00", owner_accepts: false}], entrenched: true, banner: null, held: 1, valid: 1, has_head: true, forks: 0, other_roots: [], statements: 8}
+            carries: {<<: *sound, withdrawable: false, acceptable: true}
           no_genesis:      # a device before its genesis: trust_root_api.rs:86, the banner from persist 63.4.2 genesis/posture.rs:358
             status: 200
             body: {owner: null, roots: [], entrenched: false, banner: "PRE-GENESIS: this node holds no constitutional trust root (anchor leg: no `ceg-genesis-bundle/2` is held: a node before its genesis (CC 2.6.1.11)). It can host a genesis ceremony; until one completes, every operation that resolves authority to the accord root is refused. Do not run an agent against this node.", held: 0, valid: 0, has_head: false, forks: 0, other_roots: [], statements: 0}
             carries: {<<: *sound, rows: false, banner: true, withdrawable: false}
-          off_device: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only], carries: &none {answer: refused, rows: false, unreadable: false, banner: false, withdrawable: false, eval_error: false, quorum: false, drill: false, holders: false}}   # auth/loopback.rs:55
+          off_device: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only], carries: &none {answer: refused, rows: false, unreadable: false, banner: false, withdrawable: false, acceptable: false, eval_error: false, quorum: false, drill: false, holders: false}}   # auth/loopback.rs:55
           older_node: {status: 404, carries: {<<: *none, answer: not_here}}     # before CIRISServer#400: no route, no body
       bundle:
+        also: ["GET /v1/trust-root/bundle"]      # only where the lineage route is a bare 404
         answers:
-          served:     {real: device, carries: {answer: shown}}
-          other_root: {status: 409, keyed_on: reason_id, reasons: [trust_root.bundle_not_in_force], carries: {answer: not_in_force}}   # 0.5.255 trust_root_api.rs:548
-          older_node: {status: 404, carries: {answer: not_here}}
+          served:     {real: device, carries: {answer: shown, head: true}}
+          before_its_genesis: {status: 409, keyed_on: reason_id, reasons: [trust_root.bundle_not_in_force], carries: {answer: not_in_force, head: false}}   # trust_root_api.rs:341
+          older_node: {status: 404, carries: {answer: not_here, head: false}}
     writes:
-      # The app reads the seed before it opens the confirm and sends nothing for a text that is no JSON object: what is typed
-      # here has to be one, else `refused` and `failed` never leave the device.
+      # The app reads the seed before it opens the confirm and sends nothing for a text that lists no signed statements: what
+      # is typed here has to list some, else `refused` and `failed` never leave the device.
       adopt_seed:
         never: "nothing takes a placed statement off this device again"
         refused: {status: 409, keyed_on: reason_id, reasons: [trust_root.import_refused, trust_root.malformed_body]}   # trust_root_api.rs:163
         done:
+          placed:     {status: 200, body: {placed: 1, entrenched: true, banner: null}}       # trust_root_api.rs:156-160
+          waiting:    {status: 200, body: {placed: 0, entrenched: true, banner: null}}       # the voices are kept, and fewer than count (CC 2.6.1.11)
           accepted:   {status: 200, body: {installed: true, accepted: true, posture: null, entrenched: true, banner: null}}       # 0.5.255 trust_root_api.rs:466-478
           known_only: {status: 200, body: {installed: true, accepted: false, posture: null, entrenched: true, banner: null}}      # its two acts apart: installed, and no acceptance written yet
-          unread:     {status: 200, body: {placed: 4, entrenched: true, banner: null}}       # trust_root_api.rs:156-160, which the app reads as two times no (gap import-wire-shape)
-      # The app draws this home's root without its id (gap listing-wire-shape), so until that is read there is no row to press here.
+          unread:     {status: 200, body: {}}                                                # says nothing of what it did
       withdraw:
         then_press: [btn_trust_root_untrust_confirm]       # gap untrust-behind-confirm
-        never: "it ends this home's trust in its only root, and this app can't take it back (gap untrust-way-back-not-offered)"
+        never: "it ends this home's trust in its only root"
         refused: {status: 422, keyed_on: reason_id, reasons: [trust_root.withdraw_failed]}     # trust_root_api.rs:205-210
         done: {status: 200, body: {root_key_id: humanity-accord, withdrawn: true, records_retained: true, entrenched: true, banner: null}}      # :193-202
+      # Its control is drawn where the listing says the root isn't trusted: the answer `untrusted` above.
+      accept:
+        refused:      # :246-277
+          status: 409
+          keyed_on: reason_id
+          reasons: [trust_root.not_held, trust_root.not_in_force, trust_root.no_owner, trust_root.owner_pen_unavailable, trust_root.accept_failed]
+          by_id: {trust_root.not_held: {status: 404}, trust_root.accept_failed: {status: 422}}
+        done: {status: 200, body: {root_key_id: humanity-accord, accepted: true, entrenched: true, banner: null}}      # :236-245

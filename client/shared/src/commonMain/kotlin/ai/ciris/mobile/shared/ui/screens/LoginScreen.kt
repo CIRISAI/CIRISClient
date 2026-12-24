@@ -576,6 +576,8 @@ fun LoginScreen(
                         modifier = Modifier.width(280.dp).padding(top = 8.dp).testable("txt_login_start_over_hint", startOverHint),
                     )
 
+                    HelpLink(color = LoginColors.Accent)
+
                     // Log export lives in the footer, NOT behind an error branch.
                     //
                     // It was error-gated first, and that was wrong. The install this was

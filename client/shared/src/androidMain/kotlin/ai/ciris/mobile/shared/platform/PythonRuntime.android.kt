@@ -403,6 +403,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         serverStarted = false
     }
 
+    override val shutdownEndsNode: Boolean get() = false
+
     actual override fun isInitialized(): Boolean {
         return pythonInitialized
     }

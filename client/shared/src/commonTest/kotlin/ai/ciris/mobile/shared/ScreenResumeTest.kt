@@ -55,9 +55,12 @@ class ScreenResumeTest {
     }
 
     @Test
-    fun a_room_a_files_list_and_me_or_mores_page_return_as_they_were() {
+    fun a_room_a_group_a_files_list_and_me_or_mores_page_return_as_they_were() {
         val carried = listOf(
             room,
+            // The group stands in the route (CSD-103 §1): the page made again is that group's, never another's and never every group's.
+            Screen.CommunityRoster("group-1", "Book club"),
+            Screen.AffiliationsRoster("group-2", "Choir"),
             Screen.Files("family"),
             Screen.MePage(),
             Screen.MePage("devices"),
@@ -70,6 +73,13 @@ class ScreenResumeTest {
     fun a_call_returns_to_its_room() {
         // The call ended with the screen that held it; rejoining is the person's to choose.
         assertEquals(room, resumeTarget(Screen.Call(room), backendAlreadyServing = true))
+    }
+
+    @Test
+    fun a_groups_page_without_its_group_is_people() {
+        for (s in listOf(Screen.CommunityRoster(), Screen.AffiliationsRoster())) {
+            assertEquals(Screen.Contacts, resumeTarget(s, backendAlreadyServing = true), "$s names no group: the list it is opened from")
+        }
     }
 
     @Test

@@ -32,6 +32,15 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "SafetyViewModel"
 
+/** The device's own key could not be read. Never "this device has no identity": a device always has a key, and says so. */
+private const val OWN_KEY_UNREAD = "mobile.safety_own_key_unread"
+
+/** What a press names when a field it needs is blank. The line goes when that field is typed into. */
+private const val COMMUNITY_REQUIRED = "mobile.moderation_community_required"
+private const val SUBJECT_REQUIRED = "mobile.moderation_subject_required"
+private const val ALLEGATION_REQUIRED = "mobile.moderation_allegation_required"
+private const val GROUP_REQUIRED = "mobile.child_safety_group_required"
+private const val WATCHLIST_ID_REQUIRED = "mobile.child_safety_watchlist_id_required"
 
 /**
  * The node calls the Safety card makes (CSD-066 §3), as an interface so the
@@ -112,13 +121,13 @@ internal fun selfAgeStatus(keyId: String, band: String): SafetyStatusResponse {
 /**
  * The sentence under "Your protective posture" (CIRISClient#379). A band is its own line. No band
  * from the 0.5 aggregate read is the protective default that node applies. No band from a 0.6
- * node's `GET /v1/self/age` ([ownStatementOnly]) is neither "adult" nor "treated as a minor": the
- * node reads it for a stated adult too, and gates nothing on it.
+ * node's `GET /v1/self/age` ([ownStatementOnly]) says that nothing is on record, and no more: since
+ * 0.6.10 a stated adult reads `adult` there, and the node gates nothing on the band.
  */
 internal fun postureLineKey(band: AgeBand?, ownStatementOnly: Boolean): String = when (band) {
     AgeBand.ADULT -> "mobile.child_safety_posture_adult"
     AgeBand.MINOR -> "mobile.child_safety_posture_minor"
-    null -> if (ownStatementOnly) "mobile.child_safety_posture_none_recorded" else "mobile.child_safety_posture_unknown"
+    null -> if (ownStatementOnly) "mobile.child_safety_posture_nothing_recorded" else "mobile.child_safety_posture_unknown"
 }
 
 /** [SafetyApi] over the real client. */
@@ -205,17 +214,18 @@ sealed interface WatchlistRead {
 sealed interface WatchlistWriteRefusal {
     data object Unsigned : WatchlistWriteRefusal
     data object NotAHolder : WatchlistWriteRefusal
-    data class Refused(val reasonId: String?, val detail: String?, val status: Int) : WatchlistWriteRefusal
-    data class Failed(val detail: String?) : WatchlistWriteRefusal
+    /** Any other no, as the device gave it: the page makes the sentence of it. */
+    data class Refused(val refusal: NodeRefusal) : WatchlistWriteRefusal
+    data object Failed : WatchlistWriteRefusal
 
     companion object {
         fun of(e: Throwable): WatchlistWriteRefusal = when {
             e is NodeRefusal && e.statusCode == 401 -> Unsigned
             e is NodeRefusal && e.statusCode == 403 -> NotAHolder
             // A 5xx is no answer about whether the change was made, not a refusal.
-            e is NodeRefusal && e.statusCode >= 500 -> Failed(e.detail ?: "HTTP ${e.statusCode}")
-            e is NodeRefusal -> Refused(e.reasonId, e.detail, e.statusCode)
-            else -> Failed(e.message ?: e::class.simpleName)
+            e is NodeRefusal && e.statusCode >= 500 -> Failed
+            e is NodeRefusal -> Refused(e)
+            else -> Failed
         }
     }
 }
@@ -225,9 +235,10 @@ sealed interface AgeRestate {
     data object Idle : AgeRestate
     data class Working(val band: AgeBand) : AgeRestate
     data class Recorded(val band: AgeBand) : AgeRestate
-    data class Failed(val band: AgeBand, val detail: String?) : AgeRestate
+    /** The device said no, and why ([refusal]): nothing was recorded. */
+    data class Failed(val band: AgeBand, val refusal: NodeRefusal) : AgeRestate
     /** The node gave no answer at all: whether the band was recorded is not known. */
-    data class Unanswered(val band: AgeBand, val detail: String?) : AgeRestate
+    data class Unanswered(val band: AgeBand) : AgeRestate
 }
 
 /**
@@ -322,9 +333,11 @@ data class SafetyState(
     val watchlistWriteRefusal: WatchlistWriteRefusal? = null,
 
     // ── Shared ──
+    /** The line under the forms: a key of the bundle, or the device's own words where the bundle has none for its reason. */
     val error: String? = null,
     /** A write got no answer, so it is not known whether it was recorded. Drawn as the `mobile.safety_no_answer` key. */
     val noAnswer: Boolean = false,
+    /** What a write that was taken came to: a key of the bundle. */
     val message: String? = null,
 )
 
@@ -356,9 +369,13 @@ class SafetyViewModel(
      */
     fun probeIdentityAndStatus() {
         // What the last visit read is let go: until this one is answered nobody knows whose posture it is, or what it says.
+        // Its lines too: Moderation and Child safety share this state, and one's line is no answer on the other.
         _state.value = _state.value.copy(
             identityProbed = false, subjectKeyId = null, subjectIsOwner = false, subjectFailure = null,
             ageAssurance = null, postureOwnStatementOnly = false, statusHonesty = null, statusFailure = null,
+            error = null, noAnswer = false, message = null, watchlistWriteRefusal = null,
+            ageRestate = _state.value.ageRestate.takeIf { it is AgeRestate.Working } ?: AgeRestate.Idle,
+            lastFlagId = null, lastModerationAttestationId = null,
         )
         viewModelScope.launch {
             var keyFailure: Throwable? = null
@@ -454,15 +471,15 @@ class SafetyViewModel(
                 PlatformLogger.w(TAG, "restateAgeBand: status=${e.statusCode}")
                 if (e.statusCode >= 500) {
                     // A server error may follow a recorded write: not known, so read again.
-                    _state.value = _state.value.copy(ageRestate = AgeRestate.Unanswered(band, e.detail ?: "HTTP ${e.statusCode}"))
+                    _state.value = _state.value.copy(ageRestate = AgeRestate.Unanswered(band))
                     _state.value.subjectKeyId?.let { loadStatus(it) }
                 } else {
-                    _state.value = _state.value.copy(ageRestate = AgeRestate.Failed(band, e.detail ?: "HTTP ${e.statusCode}"))
+                    _state.value = _state.value.copy(ageRestate = AgeRestate.Failed(band, e))
                 }
             } catch (e: Exception) {
                 // No answer: whether it was recorded is unknown, so read the posture again.
                 PlatformLogger.w(TAG, "restateAgeBand: no answer: ${e::class.simpleName}")
-                _state.value = _state.value.copy(ageRestate = AgeRestate.Unanswered(band, e.message ?: e::class.simpleName))
+                _state.value = _state.value.copy(ageRestate = AgeRestate.Unanswered(band))
                 _state.value.subjectKeyId?.let { loadStatus(it) }
             }
         }
@@ -471,9 +488,14 @@ class SafetyViewModel(
     /**
      * Open the moderation forms for one item, from its menu (a chat message or
      * a file in a room): the community is the room, and the target and flag
-     * subject are the item's AUTHOR key, since moderation acts on keys.
+     * subject are the item's AUTHOR key, since moderation acts on keys. What was typed about
+     * another author, or in another room, is no report on this one, so it doesn't come along.
      */
     fun prefillFromItem(communityKeyId: String, authorKeyId: String) {
+        val s = _state.value
+        if (s.communityKeyId.trim() != communityKeyId || s.targetKeyIdsRaw.trim() != authorKeyId) {
+            _state.value = s.copy(allegationType = "", reportNote = "")
+        }
         setCommunityKeyId(communityKeyId)
         _state.value = _state.value.copy(
             targetKeyIdsRaw = authorKeyId,
@@ -484,24 +506,46 @@ class SafetyViewModel(
         )
     }
 
-    fun setFlagSubject(v: String) { _state.value = _state.value.copy(flagSubjectKeyId = v) }
+    /** The line that named [key] as missing goes once that field is typed into. */
+    private fun SafetyState.named(key: String): SafetyState = if (error == key) copy(error = null) else this
+
+    /**
+     * This device's own key, which goes with every report, flag and watchlist change. Asked again where the visit's own
+     * read of it failed, or is still out. Null when it could not be read then either.
+     */
+    private suspend fun ownKey(): String? = _state.value.selfKeyId ?: try {
+        api.selfKeyId().also { _state.value = _state.value.copy(selfKeyId = it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w(TAG, "own key unreadable: ${e.message}")
+        null
+    }
+
+    fun setFlagSubject(v: String) { _state.value = _state.value.copy(flagSubjectKeyId = v).named(SUBJECT_REQUIRED) }
     fun setFlagClass(v: String) { _state.value = _state.value.copy(flagClass = v) }
     fun setFlagAction(v: String) { _state.value = _state.value.copy(flagAction = v) }
 
     /** Flag or clear [SafetyState.flagSubjectKeyId] in the community (`POST /v1/safety/flag`); a non-moderator is refused by the node. */
     fun flagSubject() {
         val s = _state.value
-        val signer = s.selfKeyId
-        if (signer == null) {
-            _state.value = s.copy(error = "No federation identity on this device yet.")
-            return
+        if (s.flagging) return
+        val missing = when {
+            s.communityKeyId.isBlank() -> COMMUNITY_REQUIRED
+            s.flagSubjectKeyId.isBlank() -> SUBJECT_REQUIRED
+            else -> null
         }
-        if (s.communityKeyId.isBlank() || s.flagSubjectKeyId.isBlank()) {
-            _state.value = s.copy(error = "Community and subject are required.")
+        if (missing != null) {
+            _state.value = s.copy(error = missing, noAnswer = false, message = null)
             return
         }
         _state.value = s.copy(flagging = true, error = null, noAnswer = false, message = null, lastFlagId = null)
         viewModelScope.launch {
+            val signer = ownKey()
+            if (signer == null) {
+                _state.value = _state.value.copy(flagging = false, error = OWN_KEY_UNREAD)
+                return@launch
+            }
             try {
                 val id = api.flagSubject(
                     signerKeyId = signer,
@@ -541,11 +585,11 @@ class SafetyViewModel(
                 namedModeratorLoading = false,
                 namedModeratorVerdict = null,
                 namedModeratorFailure = null,
-            )
+            ).named(COMMUNITY_REQUIRED)
         }
     }
     fun setDuty(d: ModerationDuty) { _state.value = _state.value.copy(selectedDuty = d) }
-    fun setAllegationType(v: String) { _state.value = _state.value.copy(allegationType = v) }
+    fun setAllegationType(v: String) { _state.value = _state.value.copy(allegationType = v).named(ALLEGATION_REQUIRED) }
     fun setTargetKeyIdsRaw(v: String) { _state.value = _state.value.copy(targetKeyIdsRaw = v) }
     fun setReportNote(v: String) { _state.value = _state.value.copy(reportNote = v) }
 
@@ -556,18 +600,24 @@ class SafetyViewModel(
      */
     fun fileModeration() {
         val s = _state.value
-        val signer = s.selfKeyId
-        if (signer == null) {
-            _state.value = s.copy(error = "No federation identity on this device yet.")
-            return
+        if (s.filing) return
+        val missing = when {
+            s.communityKeyId.isBlank() -> COMMUNITY_REQUIRED
+            s.allegationType.isBlank() -> ALLEGATION_REQUIRED
+            else -> null
         }
-        if (s.communityKeyId.isBlank() || s.allegationType.isBlank()) {
-            _state.value = s.copy(error = "Community and allegation type are required.")
+        if (missing != null) {
+            _state.value = s.copy(error = missing, noAnswer = false, message = null)
             return
         }
         val targets = s.targetKeyIdsRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         _state.value = s.copy(filing = true, error = null, noAnswer = false, message = null, lastModerationAttestationId = null)
         viewModelScope.launch {
+            val signer = ownKey()
+            if (signer == null) {
+                _state.value = _state.value.copy(filing = false, error = OWN_KEY_UNREAD)
+                return@launch
+            }
             try {
                 val resp = api.fileModeration(
                     signerKeyId = signer,
@@ -580,7 +630,7 @@ class SafetyViewModel(
                 _state.value = _state.value.copy(
                     filing = false,
                     lastModerationAttestationId = resp.attestationId,
-                    message = "Report filed (${resp.duty}).",
+                    message = "mobile.moderation_report_filed",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -599,7 +649,7 @@ class SafetyViewModel(
     fun loadNamedModerator() {
         val community = _state.value.communityKeyId.trim()
         if (community.isBlank()) {
-            _state.value = _state.value.copy(error = "Enter a community key_id first.")
+            _state.value = _state.value.copy(error = COMMUNITY_REQUIRED)
             return
         }
         readNamedModerator(community, clearError = true)
@@ -615,7 +665,7 @@ class SafetyViewModel(
         val refusal = (e as? NodeRefusal)?.takeIf { it.reasonId != null || it.statusCode in 400..499 }
             ?: return copy(noAnswer = true)
         val id = refusal.reasonId ?: if (refusal.statusCode == 404) "moderation.ladder.not_on_this_node" else "ceremony.refused"
-        val said = LocalizationHelper.getString(id).takeIf { it != id }
+        val said = id.takeIf { LocalizationHelper.getString(it) != it }
         return copy(error = (if (refusal.reasonId == null && refusal.statusCode != 404) refusal.detail else said) ?: said ?: refusal.detail ?: id)
     }
 
@@ -685,10 +735,10 @@ class SafetyViewModel(
                 watchlistHonesty = null,
                 watchlistWriteRefusal = null,
                 message = null,
-            )
+            ).named(GROUP_REQUIRED)
         }
     }
-    fun setWatchlistId(v: String) { _state.value = _state.value.copy(watchlistId = v) }
+    fun setWatchlistId(v: String) { _state.value = _state.value.copy(watchlistId = v).named(WATCHLIST_ID_REQUIRED) }
     fun setWatchlistClass(c: WatchlistClass) { _state.value = _state.value.copy(watchlistClass = c) }
     fun setWatchlistMode(m: WatchlistMode) { _state.value = _state.value.copy(watchlistMode = m) }
     fun setRouteToModerator(v: String) { _state.value = _state.value.copy(routeToModerator = v) }
@@ -697,7 +747,7 @@ class SafetyViewModel(
     fun loadWatchlist() {
         val group = _state.value.watchlistGroupKeyId.trim()
         if (group.isBlank()) {
-            _state.value = _state.value.copy(error = "Enter a group key_id first.")
+            _state.value = _state.value.copy(error = GROUP_REQUIRED)
             return
         }
         // A new read drops the last group's list: a stale "nothing watched"
@@ -733,6 +783,29 @@ class SafetyViewModel(
         }
     }
 
+    /** The field a watchlist change still needs, or null. */
+    private fun SafetyState.watchlistMissing(): String? = when {
+        watchlistGroupKeyId.isBlank() -> GROUP_REQUIRED
+        watchlistId.isBlank() -> WATCHLIST_ID_REQUIRED
+        else -> null
+    }
+
+    /**
+     * Enable or Disable was pressed: [open] its confirm, and only over a change that can be sent. A blank field is named
+     * in the line under the form, and so is this device's own key when it could not be read; then nothing opens.
+     */
+    fun beforeWatchlistChange(open: () -> Unit) {
+        val s = _state.value
+        if (s.watchlistMutating) return
+        val missing = s.watchlistMissing()
+        _state.value = s.copy(error = missing, message = null)
+        if (missing != null) return
+        if (s.selfKeyId != null) return open()
+        viewModelScope.launch {
+            if (ownKey() != null) open() else _state.value = _state.value.copy(error = OWN_KEY_UNREAD)
+        }
+    }
+
     /**
      * **Enable or disable** a per-group watchlist (`POST /v1/safety/watchlist`).
      * Opt-in, default OFF, per-group, NEVER global. `moderate`-gated; CSAM also
@@ -741,13 +814,11 @@ class SafetyViewModel(
      */
     fun setWatchlistEnabled(enabled: Boolean) {
         val s = _state.value
+        if (s.watchlistMutating) return
         val signer = s.selfKeyId
-        if (signer == null) {
-            _state.value = s.copy(error = "No federation identity on this device yet.")
-            return
-        }
-        if (s.watchlistGroupKeyId.isBlank() || s.watchlistId.isBlank()) {
-            _state.value = s.copy(error = "Group and watchlist id are required.")
+        val missing = s.watchlistMissing() ?: OWN_KEY_UNREAD.takeIf { signer == null }
+        if (missing != null || signer == null) {
+            _state.value = s.copy(error = missing)
             return
         }
         val group = s.watchlistGroupKeyId.trim()
@@ -769,7 +840,7 @@ class SafetyViewModel(
                 }
                 _state.value = _state.value.copy(
                     watchlistMutating = false,
-                    message = if (enabled) "Watchlist enabled for this group." else "Watchlist disabled for this group.",
+                    message = if (enabled) "mobile.child_safety_turned_on" else "mobile.child_safety_turned_off",
                 )
                 // What is on now is what the node lists, not what was asked for.
                 loadWatchlist()

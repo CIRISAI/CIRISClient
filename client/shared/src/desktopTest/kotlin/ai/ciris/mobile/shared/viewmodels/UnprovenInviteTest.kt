@@ -119,7 +119,7 @@ class UnprovenInviteTest {
         vm.load()
         awaitThat("the row") { vm.unproven.value.size == 1 }
         val inv = vm.unproven.value.single()
-        vm.requestUnproven(inv, accept = true)
+        vm.requestUnproven(inv)
         delay(200)
         assertTrue(node.answers.isEmpty(), "nothing is sent before the confirm")
         assertNotNull(vm.askingUnproven.value)
@@ -132,7 +132,7 @@ class UnprovenInviteTest {
         awaitThat("the read after the answer") { !vm.busy.value }
 
         // Proven while the sheet is open: it is her invitation now, on her row, and this sheet closes.
-        vm.requestUnproven(inv, accept = true)
+        vm.requestUnproven(inv)
         node.invites = inbox(pair(""","inviter_proven":true""", """"chat_with":"anna-key""""))
         vm.load()
         awaitThat("the sheet to close") { vm.askingUnproven.value == null && vm.unproven.value.isEmpty() }
@@ -160,12 +160,13 @@ class UnprovenInviteTest {
         val vm = ContactRequestsViewModel(api, { node.url }).also { made += it }
         vm.load()
         assertEquals(listOf(inv), vm.unproven.value)
+        fun answer(accept: Boolean) { if (accept) { vm.requestUnproven(inv); vm.confirmUnproven() } else vm.declineUnproven(inv) }
         for (accept in listOf(true, false)) {
             throws = NodeRefusal("membership.expired", null, 410)
-            vm.requestUnproven(inv, accept); vm.confirmUnproven()
+            answer(accept)
             assertEquals("membership.expired", vm.refusal.value?.reasonId)
             throws = RuntimeException("timeout")
-            vm.requestUnproven(inv, accept); vm.confirmUnproven()
+            answer(accept)
             assertTrue(vm.notKnown.value && vm.refusal.value == null, "no answer is not one of the node's reasons")
             assertNull(vm.notice.value)
         }
@@ -174,8 +175,12 @@ class UnprovenInviteTest {
         vm.load()
         assertEquals(listOf(inv), vm.unproven.value)
         throws = null
-        vm.requestUnproven(inv, accept = false); vm.confirmUnproven()
+        // A no is one step: nothing is asked first, and nothing but the no is sent.
+        vm.declineUnproven(inv)
         assertEquals(ContactRequestNotice.UNPROVEN_DECLINED, vm.notice.value)
+        readFails = false
+        vm.load()
+        assertTrue(vm.unproven.value.isEmpty(), "still in the inbox for some seconds, and not offered again")
     }
 
     @Test
@@ -221,7 +226,7 @@ class UnprovenInviteTest {
         assertEquals(2, client.listMyInvites(node.url).unprovenPairRooms.size, "and still waits, apart")
         // Her own, proven, still waits for its sheet when nobody pressed Open chat.
         node.invites = inbox(pair(""","inviter_proven":true""", """"chat_with":"anna-key""""))
-        assertEquals(OpenOutcome.Dropped, opens.open(node.url, "anna-key", OpenWhy.ADD))
+        assertEquals(OpenOutcome.NotAsked, opens.open(node.url, "anna-key", OpenWhy.ADD))
         assertEquals(1, node.chats.size)
     }
 

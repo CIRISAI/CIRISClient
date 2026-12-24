@@ -242,6 +242,8 @@ data class AddDeviceSetupState(
     val cancelOutcome: AddDeviceCancelOutcome? = null,
     /** The node's English when a cancel was refused for another reason (the request stays live). */
     val cancelError: String? = null,
+    /** That refusal's id: its sentence in the person's language comes before the node's English. */
+    val cancelErrorId: String? = null,
     /** The cancel got no answer: it is not known whether the request was withdrawn. The wizard re-reads. */
     val cancelUnsure: Boolean = false,
     /** The re-read after a cancel with no answer found the join still live: the cancel did not land. */
@@ -446,6 +448,9 @@ data class VerifyStatusResponse(
     /** The AI assistant's own software check, the same shape (pending, CIRISAgent). */
     @SerialName("agent_manifest")
     val agentManifest: SoftwareManifest? = null,
+    /** Said by the read, not by the answer: this device answered for itself, so nothing in it is the AI assistant's. */
+    @kotlinx.serialization.Transient
+    val deviceAnswer: Boolean = false,
     /** CIRIS Agent version */
     @SerialName("agent_version")
     val agentVersion: String? = null,
