@@ -20,7 +20,12 @@ sealed class StoreKitPurchaseResult {
     data class Success(val creditsAdded: Int, val newBalance: Int) : StoreKitPurchaseResult()
     object Cancelled : StoreKitPurchaseResult()
     object Pending : StoreKitPurchaseResult()
-    data class Failed(val error: String) : StoreKitPurchaseResult()
+    /** The App Store said no, or its sheet never opened: nothing was charged. */
+    object NotTaken : StoreKitPurchaseResult()
+    /** The App Store gave no answer. */
+    object StoreSilent : StoreKitPurchaseResult()
+    /** Paid, and the credits were not added. [status] is the redeem's HTTP status, 0 for no answer. */
+    data class NotRedeemed(val status: Int) : StoreKitPurchaseResult()
 }
 
 /**
@@ -90,10 +95,10 @@ class StoreKitProductBridge private constructor(
  * Bridge class for StoreKit purchase results from Swift.
  */
 class StoreKitPurchaseResultBridge private constructor(
-    val type: String,  // "success", "cancelled", "pending", "failed"
+    val type: String,  // "success", "cancelled", "pending", "not_taken", "store_silent", "not_redeemed"
     val creditsAdded: Int = 0,
     val newBalance: Int = 0,
-    val errorMessage: String? = null
+    val status: Int = 0
 ) {
     companion object {
         fun success(creditsAdded: Int, newBalance: Int): StoreKitPurchaseResultBridge {
@@ -112,8 +117,16 @@ class StoreKitPurchaseResultBridge private constructor(
             return StoreKitPurchaseResultBridge(type = "pending")
         }
 
-        fun failed(error: String): StoreKitPurchaseResultBridge {
-            return StoreKitPurchaseResultBridge(type = "failed", errorMessage = error)
+        fun notTaken(): StoreKitPurchaseResultBridge {
+            return StoreKitPurchaseResultBridge(type = "not_taken")
+        }
+
+        fun storeSilent(): StoreKitPurchaseResultBridge {
+            return StoreKitPurchaseResultBridge(type = "store_silent")
+        }
+
+        fun notRedeemed(status: Int): StoreKitPurchaseResultBridge {
+            return StoreKitPurchaseResultBridge(type = "not_redeemed", status = status)
         }
     }
 
@@ -122,7 +135,9 @@ class StoreKitPurchaseResultBridge private constructor(
             "success" -> StoreKitPurchaseResult.Success(creditsAdded, newBalance)
             "cancelled" -> StoreKitPurchaseResult.Cancelled
             "pending" -> StoreKitPurchaseResult.Pending
-            else -> StoreKitPurchaseResult.Failed(errorMessage ?: "Unknown error")
+            "not_taken" -> StoreKitPurchaseResult.NotTaken
+            "not_redeemed" -> StoreKitPurchaseResult.NotRedeemed(status)
+            else -> StoreKitPurchaseResult.StoreSilent
         }
     }
 }

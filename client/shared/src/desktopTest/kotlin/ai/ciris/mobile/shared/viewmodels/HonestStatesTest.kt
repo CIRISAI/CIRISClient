@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.CapacityPayloadUnrecognised
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.ClientMode
-import ai.ciris.mobile.shared.ui.screens.BALANCE_NOT_ON_THIS_NODE
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -268,39 +267,30 @@ class HonestStatesTest {
     // ── Billing (CSD-056) ────────────────────────────────────────────────────
 
     @Test
-    fun billing_on_a_node_fabricates_no_balance() = withServer(serving()) { client ->
+    fun billing_on_a_device_that_does_not_bill_fabricates_no_balance() = withServer(serving(fallback = 404 to "")) { client ->
         client.setClientMode(ClientMode.NODE)
-        assertFailsWith<RouteNotOnThisHost> { client.getCredits() }
-
         val vm = BillingViewModel(client).also { made += it }
         vm.loadBalance()
-        awaitThat("billing settles") { vm.currentBalance.value == BALANCE_NOT_ON_THIS_NODE }
-        assertTrue(vm.products.value.isEmpty(), "nothing to buy on a node with no billing")
-        assertNull(vm.errorMessage.value, "a node without billing is not an error")
+        awaitThat("billing settles") { vm.state.value.account is BillingAccount.NotRead }
+        assertIs<ReadFailure.NotOnThisNode>(assertIs<BillingAccount.NotRead>(vm.state.value.account).failure)
+        assertFalse(vm.state.value.shop, "nothing to buy on a device with no billing")
     }
 
     @Test
-    fun billing_offers_its_packages_again_once_a_device_bills() {
-        val server = serving(
-            mapOf(
-                "/v1/api/billing/credits" to (200 to """
-                    {"has_credit":true,"credits_remaining":5,"free_uses_remaining":2,"total_uses":0,"plan_name":"free","purchase_required":false}
-                """.trimIndent())
-            )
-        )
-        withServer(server) { client ->
-            client.setClientMode(ClientMode.NODE)
+    fun billing_reads_the_balance_of_the_device_it_is_on() {
+        val routes = mutableMapOf<String, Pair<Int, String>>()
+        withServer(serving(routes, fallback = 404 to "")) { client ->
             val vm = BillingViewModel(client).also { made += it }
-            val offered = vm.products.value
-            assertTrue(offered.isNotEmpty())
             vm.loadBalance()
-            awaitThat("the visit without billing settles") { vm.currentBalance.value == BALANCE_NOT_ON_THIS_NODE }
-            assertTrue(vm.products.value.isEmpty())
+            awaitThat("the visit without billing settles") { vm.state.value.noBilling }
 
-            client.setClientMode(ClientMode.AGENT)
+            routes["/v1/api/billing/credits"] = 200 to """
+                {"has_credit":true,"credits_remaining":5,"free_uses_remaining":2,"total_uses":0,"plan_name":"free","purchase_required":false}
+            """.trimIndent()
             vm.loadBalance()
-            awaitThat("the balance is read") { vm.currentBalance.value == 7 }
-            assertEquals(offered, vm.products.value, "the same view model, now on a device that bills")
+            awaitThat("the balance is read") { vm.state.value.account is BillingAccount.Read }
+            val credits = assertIs<BillingAccount.Read>(vm.state.value.account).credits
+            assertEquals(5 to 2, credits.creditsRemaining to credits.freeUsesRemaining, "the paid credits and the free uses, not their sum")
         }
     }
 

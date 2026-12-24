@@ -98,7 +98,6 @@ import ai.ciris.api.models.ShutdownRequest as SdkShutdownRequest
 import ai.ciris.api.models.NativeTokenRequest as SdkNativeTokenRequest
 import ai.ciris.api.models.StateTransitionRequest as SdkStateTransitionRequest
 import ai.ciris.api.models.ConfigUpdate as SdkConfigUpdate
-import ai.ciris.api.models.ConsentRequest as SdkConsentRequest
 import ai.ciris.api.models.ConfigValue
 import ai.ciris.api.models.AdapterActionRequest
 import io.ktor.client.*
@@ -140,7 +139,11 @@ import kotlinx.serialization.json.put
 data class AdapterLoadResult(
     val success: Boolean,
     val adapterId: String?,
-    val message: String?
+    val message: String?,
+    /** What the AI assistant answered when it said no; null when it did it, or when nothing readable came back ([noAnswer]). */
+    val refusal: AnsweredError? = null,
+    /** Nothing readable came back: whether the adapter was loaded is NOT known. */
+    val noAnswer: Boolean = false,
 )
 
 /**
@@ -11090,11 +11093,8 @@ class CIRISApiClient internal constructor(
 
     override suspend fun getCredits(): CreditStatusData {
         val method = "getCredits"
-        // AGENT-only: billing/credits is 404 on a bare node. RAISE: this used to
-        // return hasCredit=true, creditsRemaining=0 — a balance in the host's
-        // voice about an account no host was asked about (CSD-056). The Billing
-        // screen renders the raise as "this node doesn't handle billing".
-        if (nodeSkip(method)) throw RouteNotOnThisHost("/v1/api/billing/credits")
+        // Asked on every device: one without an AI assistant answers a bare 404,
+        // and the page says so in its own words (CSD-056).
         logDebug(method, "Fetching credit status")
 
         return try {
@@ -11575,10 +11575,13 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
+                val said = answered(response, "API error: HTTP ${response.status}")
                 return AdapterLoadResult(
                     success = false,
                     adapterId = null,
-                    message = "API error: HTTP ${response.status}"
+                    message = said.message,
+                    refusal = said,
+                    noAnswer = noAnswerFor(said.status, said.refusal.reasonId),
                 )
             }
 
@@ -11586,22 +11589,26 @@ class CIRISApiClient internal constructor(
             val data = body.`data` ?: return AdapterLoadResult(
                 success = false,
                 adapterId = null,
-                message = "API returned null data"
+                message = "API returned null data",
+                noAnswer = true,
             )
 
             logInfo(method, "Adapter load result: success=${data.success}, adapterId=${data.adapterId}")
 
+            val loaded = data.success ?: false
             AdapterLoadResult(
-                success = data.success ?: false,
+                success = loaded,
                 adapterId = data.adapterId,
-                message = data.message
+                message = data.message,
+                refusal = if (loaded) null else AnsweredError("Adapter not loaded", NodeRefusal(null, data.message, response.status)),
             )
         } catch (e: Exception) {
             logException(method, e)
             AdapterLoadResult(
                 success = false,
                 adapterId = null,
-                message = "Error: ${e.message}"
+                message = "Error: ${e.message}",
+                noAnswer = true,
             )
         }
     }
@@ -12486,49 +12493,30 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    suspend fun grantConsent(stream: String, categories: List<String> = emptyList(), reason: String? = null): ConsentGrantData {
+    /**
+     * Change the person's consent stream, or ask for a partnership (stream `partnered`). [stream] and [categories] go out in
+     * the AI assistant's own spelling: one that this app doesn't know must not be sent as another, or left out.
+     */
+    suspend fun grantConsent(stream: String, categories: List<String> = emptyList()) {
         val method = "grantConsent"
-        logInfo(method, "Granting consent: stream=$stream, categories=$categories")
-
-        return try {
-            val streamEnum = try {
-                ai.ciris.api.models.ConsentStream.valueOf(stream.uppercase())
-            } catch (e: IllegalArgumentException) {
-                ai.ciris.api.models.ConsentStream.TEMPORARY
+        logInfo(method, "POST $baseUrl/v1/consent/grant stream=$stream categories=$categories")
+        val client = federationHttpClient()
+        try {
+            val response = client.post("$baseUrl/v1/consent/grant") {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject {
+                    put("user_id", "current_user") // required, and replaced by the session's own
+                    put("stream", stream)
+                    put("categories", JsonArray(categories.map(::JsonPrimitive)))
+                }.toString())
             }
-            val categoryEnums = categories.mapNotNull { cat ->
-                try {
-                    ai.ciris.api.models.ConsentCategory.valueOf(cat.uppercase())
-                } catch (e: IllegalArgumentException) {
-                    null
-                }
-            }
-            val request = SdkConsentRequest(
-                stream = streamEnum,
-                categories = categoryEnums,
-                reason = reason,
-                userId = "current_user" // userId is required
-            )
-            val response = consentApi.grantConsentV1ConsentGrantPost(request, authHeader())
-            logDebug(method, "Response: status=${response.status}")
-
-            if (!response.success) {
-                logError(method, "API returned non-success status: ${response.status}")
-                throw answered(response, "API error: HTTP ${response.status}")
-            }
-
-            val body = response.body()
-            logInfo(method, "Consent granted: userId=${body.userId}, stream=${body.stream}")
-
-            ConsentGrantData(
-                userId = body.userId,
-                stream = body.stream.value,
-                grantedAt = body.grantedAt.toString(),
-                expiresAt = body.expiresAt?.toString()
-            )
+            if (!response.status.isSuccess()) throw answered(response, "API error: HTTP ${response.status.value}")
         } catch (e: Exception) {
             logException(method, e, "stream=$stream")
             throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -12616,33 +12604,6 @@ class CIRISApiClient internal constructor(
                 decidedAt = null,
                 reason = body.message
             )
-        } catch (e: Exception) {
-            logException(method, e)
-            throw e
-        }
-    }
-
-    suspend fun requestPartnership(reason: String? = null) {
-        val method = "requestPartnership"
-        logInfo(method, "Requesting partnership, reason=$reason")
-
-        try {
-            // Use grantConsent with PARTNERED stream to request partnership
-            val request = SdkConsentRequest(
-                stream = ai.ciris.api.models.ConsentStream.PARTNERED,
-                categories = emptyList(),
-                reason = reason ?: "Partnership requested via mobile app",
-                userId = "current_user"
-            )
-            val response = consentApi.grantConsentV1ConsentGrantPost(request, authHeader())
-            logDebug(method, "Response: status=${response.status}")
-
-            if (!response.success) {
-                logError(method, "API returned non-success status: ${response.status}")
-                throw answered(response, "API error: HTTP ${response.status}")
-            }
-
-            logInfo(method, "Partnership request submitted")
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -16036,6 +15997,7 @@ class CIRISApiClient internal constructor(
                     localConsentRevoked = false,
                     noAnswer = noAnswerFor(response.status.value, refusal.reasonId),
                     reasonId = refusal.reasonId,
+                    refusal = answered(response, "API error: HTTP ${response.status}"),
                 )
             }
 
@@ -16044,6 +16006,8 @@ class CIRISApiClient internal constructor(
             logInfo(method, "Deletion result: status=${data?.status}, lensAccepted=${data?.lensRequestAccepted}")
 
             LensDeletionResult(
+                refusal = if (apiResponse.success == true) null
+                    else AnsweredError("Deletion not taken", NodeRefusal(null, data?.message ?: apiResponse.message, response.status.value)),
                 success = apiResponse.success ?: false,
                 agentIdHash = data?.agentIdHash,
                 status = data?.status ?: "unknown",
@@ -16269,11 +16233,14 @@ class CIRISApiClient internal constructor(
                 // 409 capture_switch_is_node_config is an ANSWER (the setting is the
                 // node's), read by member; the agent's message is not kept.
                 val refusal = TraceCaptureWire.readSwitchRefusal(response.status.value, errorBody)
+                val said = answered(response, "API error: HTTP ${response.status}")
                 return AccordSettingsUpdateResult(
                     success = false,
                     message = "API error: HTTP ${response.status}",
                     changes = emptyList(),
                     captureRefusal = refusal,
+                    refusal = said,
+                    noAnswer = noAnswerFor(said.status, said.refusal.reasonId),
                 )
             }
 
@@ -16292,7 +16259,8 @@ class CIRISApiClient internal constructor(
             AccordSettingsUpdateResult(
                 success = false,
                 message = "Error: ${e.message}",
-                changes = emptyList()
+                changes = emptyList(),
+                noAnswer = true,
             )
         } finally {
             client.close()
@@ -18391,13 +18359,6 @@ data class StreamMetadataData(
     val requiresCategories: Boolean
 )
 
-data class ConsentGrantData(
-    val userId: String,
-    val stream: String,
-    val grantedAt: String,
-    val expiresAt: String?
-)
-
 data class ConsentImpactReportData(
     val userId: String,
     val totalInteractions: Int,
@@ -18926,6 +18887,8 @@ data class LensDeletionResult(
     val noAnswer: Boolean = false,
     /** The agent's reason id when it refused with one. */
     val reasonId: String? = null,
+    /** What the agent answered when it said no: the screen says it in words, never as a status. */
+    val refusal: AnsweredError? = null,
 )
 
 /**
@@ -19009,6 +18972,10 @@ data class AccordSettingsUpdateResult(
     val captureRefusal: CaptureSwitchRefusal? = null,
     /** Nothing was sent because nothing was left to send (edition 2 with `consent_given` dropped). */
     val nothingToSend: Boolean = false,
+    /** What the agent answered when it said no. */
+    val refusal: AnsweredError? = null,
+    /** Nothing readable came back: whether the setting was changed is NOT known. */
+    val noAnswer: Boolean = false,
 )
 
 // ===== CIRIS Capacity (Ratchet) Models =====

@@ -276,7 +276,13 @@ interface PurchaseLauncher {
     }
 
     /**
-     * Load available products from the store.
+     * Redeem again, with [authToken], every payment the store has taken whose credits were never added. Each one's
+     * outcome arrives as a purchase's does. iPhone only: Android redeems its own when the app comes back to the front.
+     */
+    fun redeemUnfinished(authToken: String) {}
+
+    /**
+     * Load available products from the store. An empty list with a [getErrorMessage] is a store that did not answer.
      * @param onResult Callback with list of available products
      */
     fun loadProducts(onResult: (List<ProductInfo>) -> Unit) {
@@ -302,32 +308,50 @@ interface PurchaseLauncher {
 }
 
 /**
- * Typed purchase errors for robust error handling and retry logic.
+ * What a purchase came to (CSD-056). Two parties answer one: the platform's store, before any money has moved, and the
+ * redeem, after the store has taken it. Each result says whose answer it is, because what a person must know is whether
+ * they were charged, and nobody may be led to pay twice.
  */
-sealed class PurchaseError {
-    data class AuthRequired(val message: String = "Sign in required") : PurchaseError()
-    data class TokenExpired(val message: String = "Session expired") : PurchaseError()
-    data class ServerError(val statusCode: Int, val message: String) : PurchaseError()
-    data class NetworkError(val message: String) : PurchaseError()
-    data class StoreError(val message: String) : PurchaseError()
-
-    fun toUserMessage(): String = when (this) {
-        is AuthRequired -> "Please sign in to make purchases"
-        is TokenExpired -> "Session expired. Please try your purchase again."
-        is ServerError -> "Server error ($statusCode). Please try again."
-        is NetworkError -> "Network error. Check your connection."
-        is StoreError -> message
-    }
+sealed class PurchaseResultType {
+    /** Paid, and the credits were added. */
+    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
+    /** The person closed the store's sheet. */
+    data object Cancelled : PurchaseResultType()
+    /** The store said no, or its sheet never opened: nothing was charged. */
+    data object NotTaken : PurchaseResultType()
+    /** There was no valid sign-in to redeem with, so the store was never opened: nothing was charged. */
+    data object SignInFirst : PurchaseResultType()
+    /** The store broke off without an answer: whether it took a payment is not known here. */
+    data object StoreSilent : PurchaseResultType()
+    /** The store holds the payment and has not taken it yet: a parent's approval, a slow payment. */
+    data object Pending : PurchaseResultType()
+    /**
+     * Paid, and the redeem answered no: the credits were not added. [credentialLapsed]: its no was about the provider's
+     * token, which a fresh sign-in renews.
+     */
+    data class NotCredited(val credentialLapsed: Boolean = false) : PurchaseResultType()
+    /** Paid, and the redeem gave no answer: the credits may or may not have been added. */
+    data object CreditUnknown : PurchaseResultType()
 }
 
 /**
- * Result of a purchase attempt
+ * A payment the store has taken and whose redeem did not succeed, by the HTTP [status] the redeem was answered with, 0 for
+ * no answer. An answer below 500 is a no; anything else says nothing about the credits.
  */
-sealed class PurchaseResultType {
-    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
-    data class Error(val message: String, val errorType: PurchaseError? = null) : PurchaseResultType()
-    object Cancelled : PurchaseResultType()
-}
+fun notRedeemed(status: Int, credentialLapsed: Boolean = false): PurchaseResultType =
+    if (status in 200..499) PurchaseResultType.NotCredited(credentialLapsed) else PurchaseResultType.CreditUnknown
+
+/** Redeem a payment the store has taken with [ask], through the AI assistant, and say what it came to. */
+suspend fun redeemed(ask: suspend () -> ai.ciris.mobile.shared.api.GooglePlayVerifyData): PurchaseResultType =
+    try {
+        val answer = ask()
+        if (answer.success) PurchaseResultType.Success(answer.creditsAdded, answer.newBalance) else PurchaseResultType.NotCredited()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val status = (e as? ai.ciris.mobile.shared.api.AnsweredError)?.status ?: 0
+        notRedeemed(status, credentialLapsed = ai.ciris.mobile.shared.viewmodels.isBillingCredentialRefusal(e))
+    }
 
 /**
  * Callback for purchase results
@@ -1115,7 +1139,7 @@ private fun CIRISAppSession(
     // Google; iOS with Apple. Names the credential in the credits sentences.
     val billingProvider = if (isIOS()) "Apple" else "Google"
     val billingViewModel: BillingViewModel = viewModel {
-        BillingViewModel(apiClient, nodeRoutes.value, billingProvider)
+        BillingViewModel(apiClient)
     }
 
     // THE ANSWER NOBODY COLLECTED (CIRISClient#59). TokenManager reaches the
@@ -1848,9 +1872,8 @@ private fun CIRISAppSession(
     val consentViewModel: ConsentViewModel = viewModel {
         ConsentViewModel(apiClient)
     }
-    // The person's own consent record (CSD-054) is app-scoped, and its screen
-    // shows the record it holds while it reloads: without this the next
-    // signer-in read the previous owner's stream for the whole reload. Same
+    // The person's own consent record (CSD-054) is app-scoped: without this it
+    // held the previous owner's stream after they had signed out. Same
     // key and condition as the Manage Consent reset above (PR #116): under
     // Home Assistant ingress the token stays null by design and is a session.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
@@ -1896,12 +1919,12 @@ private fun CIRISAppSession(
         NetworkViewModel(apiClient)
     }
 
-    // Set up purchase result callback — routes through handlePurchaseResult for typed error handling
+    // What a purchase came to goes to the Billing page. After that, on an iPhone: a payment the store has taken and nobody
+    // credited is redeemed again whenever a valid sign-in is there (CSD-056; Android does its own on resume).
     LaunchedEffect(purchaseLauncher) {
-        purchaseLauncher?.setOnPurchaseResult { result ->
-            PlatformLogger.i(TAG, " Purchase result: $result")
-            billingViewModel.handlePurchaseResult(result)
-        }
+        val store = purchaseLauncher ?: return@LaunchedEffect
+        store.setOnPurchaseResult { result -> billingViewModel.handlePurchaseResult(result) }
+        ai.ciris.mobile.shared.viewmodels.redeemWhenSignedIn(tokenManager.currentToken, tokenManager::isTokenValid, store)
     }
 
     // Watch startup phase to check first-run when ready
@@ -3791,93 +3814,16 @@ private fun CIRISAppSession(
             }
 
             Screen.Billing -> {
-                val currentBalance by billingViewModel.currentBalance.collectAsState()
-                val products by billingViewModel.products.collectAsState()
-                val isBillingLoading by billingViewModel.isLoading.collectAsState()
-                val billingError by billingViewModel.errorMessage.collectAsState()
-                val billingSessionExpired by billingViewModel.sessionExpired.collectAsState()
-                val billingCredentialStale by billingViewModel.billingCredentialStale.collectAsState()
-                val billingRefreshInProgress by billingViewModel.billingRefreshInProgress.collectAsState()
-                val billingSuccess by billingViewModel.successMessage.collectAsState()
-                val isByokMode by billingViewModel.isByokMode.collectAsState()
+                val billing by billingViewModel.state.collectAsState()
 
-                // Load balance when entering billing screen
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Billing] Loading balance on screen entry")
-                    billingViewModel.loadBalance()
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Billing] Rendering billing screen: " +
-                        "balance=$currentBalance, products=${products.size}, " +
-                        "isByok=$isByokMode, isLoading=$isBillingLoading")
-
-                // Display snackbar for error/success messages
-                LaunchedEffect(billingError) {
-                    if (billingError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Billing] Error: $billingError")
-                    }
-                }
-                LaunchedEffect(billingSuccess) {
-                    if (billingSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Success: $billingSuccess")
-                    }
-                }
+                // Each visit asks anew: nothing the last one read is drawn (CSD-056).
+                LaunchedEffect(purchaseLauncher) { billingViewModel.enter(purchaseLauncher) }
 
                 BillingScreen(
-                    currentBalance = currentBalance,
-                    products = products,
-                    isLoading = isBillingLoading,
-                    errorMessage = billingError,
-                    onProductClick = { product ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Product clicked: ${product.productId}")
-                        billingViewModel.onProductSelected(product) { selectedProduct ->
-                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Launching purchase for: ${selectedProduct.productId}")
-                            if (purchaseLauncher != null) {
-                                billingViewModel.onPurchaseStarted(selectedProduct.productId)
-                                coroutineScope.launch {
-                                    val maxRetries = 2
-                                    var attempt = 0
-
-                                    while (attempt < maxRetries) {
-                                        attempt++
-                                        val oauthToken = tokenManager.ensureValidToken()
-                                        if (oauthToken != null) {
-                                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Token valid, launching purchase (attempt $attempt)")
-                                            purchaseLauncher.launchPurchaseWithAuth(selectedProduct.productId, oauthToken)
-                                            return@launch
-                                        }
-
-                                        if (attempt < maxRetries) {
-                                            PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
-                                            // A purchase needs the BILLING credential: its staleness is
-                                            // a credits state, never a session sign-in (CIRISClient#171,
-                                            // #386). This was on401Error(), the SESSION door.
-                                            tokenManager.onBillingCredentialRejected()
-                                            delay(2000)
-                                        }
-                                    }
-
-                                    PlatformLogger.e("CIRISApp", "[Screen.Billing] All token attempts exhausted ($maxRetries)")
-                                    billingViewModel.onPurchaseError("Please sign in to make purchases")
-                                }
-                            } else {
-                                PlatformLogger.w("CIRISApp", "[Screen.Billing] No purchase launcher available")
-                                billingViewModel.onPurchaseError("In-app purchases not available on this platform")
-                            }
-                        }
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] User triggered refresh")
-                        billingViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    onDismissError = {
-                        billingViewModel.clearError()
-                    },
-                    sessionExpired = billingSessionExpired,
+                    state = billing,
+                    onBuy = billingViewModel::buy,
+                    onRefresh = billingViewModel::refresh,
+                    onNavigateBack = { currentScreen = Screen.Interact },
                     // The same door Interact's 401 path has always opened: drop
                     // the session and go to Login, where the browser sign-in
                     // that mints a fresh token starts (CIRISClient#59). For the
@@ -3892,8 +3838,6 @@ private fun CIRISAppSession(
                             currentScreen = Screen.Login
                         }
                     },
-                    billingCredentialStale = billingCredentialStale,
-                    billingRefreshInProgress = billingRefreshInProgress,
                     onRefreshBillingCredential = refreshBillingCredential,
                     billingProvider = billingProvider,
                 )
@@ -3902,9 +3846,8 @@ private fun CIRISAppSession(
             Screen.Consent -> {
                 val consentData by consentViewModel.consentData.collectAsState()
                 val isConsentLoading by consentViewModel.isLoading.collectAsState()
-                val consentError by consentViewModel.error.collectAsState()
 
-                // Start/stop polling based on screen visibility
+                // Each visit asks anew (CSD-054); leaving stops the poll.
                 DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
                     consentViewModel.startPolling()
@@ -3914,36 +3857,19 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(consentError) {
-                    consentError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
-                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
-
                 ConsentScreen(
                     consentData = consentData,
                     isLoading = isConsentLoading,
-                    onStreamSelect = { streamId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
-                        consentViewModel.changeStream(streamId)
-                    },
-                    onRequestPartnership = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
-                        consentViewModel.requestPartnership()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
-                        consentViewModel.refresh()
-                    },
+                    onStreamSelect = consentViewModel::changeStream,
+                    onRequestPartnership = consentViewModel::requestPartnership,
+                    onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
+                    writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
                     // The partnership queue (CSD-054 §7).
                     partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
                     partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
+                    onTogglePartnershipHistory = consentViewModel::togglePartnershipHistory,
                 )
             }
 

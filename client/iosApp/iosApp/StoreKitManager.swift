@@ -1,3 +1,4 @@
+import CryptoKit
 import StoreKit
 import Foundation
 
@@ -22,8 +23,14 @@ class StoreKitManager: NSObject, ObservableObject {
     // Transaction listener task
     private var transactionListenerTask: Task<Void, Error>?
 
-    // Callback for purchase verification results
-    var onPurchaseVerified: ((Bool, Int, Int, String?) -> Void)?
+    // What a purchase came to that was redeemed later than it was made (redeemUnfinished)
+    var onRedeemedLater: ((PurchaseResult) -> Void)?
+
+    // The transactions whose redeem is out: none is redeemed twice at the same time
+    private var redeeming: Set<UInt64> = []
+
+    // The Apple ID token the app last redeemed with; nil until somebody is signed in
+    private var heldAppleIDToken: String?
 
     // Billing endpoint configuration
     private let billingBaseURL: String
@@ -78,35 +85,19 @@ class StoreKitManager: NSObject, ObservableObject {
     }
 
     /// Purchase a product
-    func purchase(_ product: Product, appleIDToken: String) async throws -> PurchaseResult {
+    func purchase(_ product: Product, appleIDToken: String) async -> PurchaseResult {
         NSLog("[StoreKitManager] Purchasing: \(product.id)")
 
         do {
-            let result = try await product.purchase()
+            // Which account buys stays with the transaction, so that a later redeem credits that one and no other.
+            let account = Self.account(of: appleIDToken)
+            let result = try await product.purchase(options: account.map { [.appAccountToken($0)] } ?? [])
 
             switch result {
             case .success(let verification):
-                NSLog("[StoreKitManager] Purchase succeeded, verifying...")
+                NSLog("[StoreKitManager] Purchase succeeded, redeeming...")
                 let transaction = try checkVerified(verification)
-
-                // Verify with our billing backend
-                let verifyResult = await verifyWithBackend(
-                    transactionID: String(transaction.id),
-                    appleIDToken: appleIDToken
-                )
-
-                if verifyResult.success {
-                    // Finish the transaction only after successful backend verification
-                    await transaction.finish()
-                    NSLog("[StoreKitManager] Transaction finished: \(transaction.id)")
-
-                    onPurchaseVerified?(true, verifyResult.creditsAdded, verifyResult.newBalance, nil)
-                    return .success(creditsAdded: verifyResult.creditsAdded, newBalance: verifyResult.newBalance)
-                } else {
-                    NSLog("[StoreKitManager] Backend verification failed: \(verifyResult.error ?? "unknown")")
-                    onPurchaseVerified?(false, 0, 0, verifyResult.error)
-                    return .failed(error: verifyResult.error ?? "Verification failed")
-                }
+                return await redeem(transaction, appleIDToken: appleIDToken)
 
             case .userCancelled:
                 NSLog("[StoreKitManager] Purchase cancelled by user")
@@ -118,12 +109,77 @@ class StoreKitManager: NSObject, ObservableObject {
 
             @unknown default:
                 NSLog("[StoreKitManager] Unknown purchase result")
-                return .failed(error: "Unknown result")
+                return .storeSilent
             }
+        } catch is Product.PurchaseError {
+            // The App Store's own no: nothing was charged.
+            NSLog("[StoreKitManager] The App Store declined the purchase")
+            return .notTaken
         } catch {
+            // It broke off without an answer: whether it took a payment isn't known here.
             NSLog("[StoreKitManager] Purchase error: \(error)")
-            throw error
+            return .storeSilent
         }
+    }
+
+    /// Redeem again every purchase the App Store has taken whose credits were never added: the redeem failed, the app was
+    /// closed before it, or a parent approved later. StoreKit keeps such a transaction until it is finished, and it is
+    /// finished only once its credits are added. A purchase of another account waits until that one signs in; one from
+    /// before purchases named their account goes to whoever is signed in. Android: BillingManager.processPendingPurchases.
+    func redeemUnfinished(appleIDToken: String) async {
+        heldAppleIDToken = appleIDToken
+        let account = Self.account(of: appleIDToken)
+        for await result in Transaction.unfinished {
+            guard case .verified(let transaction) = result,
+                  Self.productIDs.contains(transaction.productID),
+                  transaction.revocationDate == nil,
+                  transaction.appAccountToken == nil || transaction.appAccountToken == account,
+                  !redeeming.contains(transaction.id) else { continue }
+
+            NSLog("[StoreKitManager] Found an unfinished purchase, redeeming: \(transaction.id)")
+            let outcome = await redeem(transaction, appleIDToken: appleIDToken)
+            onRedeemedLater?(outcome)
+
+            // The token no longer counts: the rest waits for the next sign-in.
+            if case .notRedeemed(let status) = outcome, status == 401 { return }
+        }
+    }
+
+    /// Redeem one purchase with our billing backend. It is finished only once its credits are added.
+    private func redeem(_ transaction: Transaction, appleIDToken: String) async -> PurchaseResult {
+        redeeming.insert(transaction.id)
+        defer { redeeming.remove(transaction.id) }
+
+        let verifyResult = await verifyWithBackend(
+            transactionID: String(transaction.id),
+            appleIDToken: appleIDToken
+        )
+        guard verifyResult.success else {
+            NSLog("[StoreKitManager] Redeem failed: \(verifyResult.error ?? "unknown")")
+            return .notRedeemed(status: verifyResult.httpStatusCode)
+        }
+        await transaction.finish()
+        NSLog("[StoreKitManager] Transaction finished: \(transaction.id)")
+        return .success(creditsAdded: verifyResult.creditsAdded, newBalance: verifyResult.newBalance)
+    }
+
+    /// The signed-in account as the UUID that StoreKit keeps with a purchase, made from the token's `sub`, which is the
+    /// same at every sign-in. nil when the token can't be read.
+    private static func account(of appleIDToken: String) -> UUID? {
+        let parts = appleIDToken.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+        guard let data = Data(base64Encoded: payload),
+              let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let subject = claims["sub"] as? String else { return nil }
+        return NSUUID(uuidBytes: Array(SHA256.hash(data: Data(subject.utf8)))) as UUID
+    }
+
+    /// A transaction arrived from outside the app: redeem it if somebody is signed in, else it waits for the next sign-in.
+    private func redeemIfSignedIn() async {
+        guard let appleIDToken = heldAppleIDToken else { return }
+        await redeemUnfinished(appleIDToken: appleIDToken)
     }
 
     /// Listen for transaction updates (e.g., pending transactions completing)
@@ -156,8 +212,7 @@ class StoreKitManager: NSObject, ObservableObject {
 
                     NSLog("[StoreKitManager] Transaction update: \(transaction.id) - \(transaction.productID)")
 
-                    // Note: We don't auto-verify here because we need the Apple ID token
-                    // The app should handle pending transactions on next launch
+                    await self.redeemIfSignedIn()
                     await MainActor.run {
                         // Set.insert returns (inserted:memberAfterInsert:), which
                         // made this closure non-Void and MainActor.run's result
@@ -267,7 +322,12 @@ enum PurchaseResult {
     case success(creditsAdded: Int, newBalance: Int)
     case cancelled
     case pending
-    case failed(error: String)
+    /// The App Store said no: nothing was charged.
+    case notTaken
+    /// The App Store gave no answer.
+    case storeSilent
+    /// Paid, and the credits were not added. `status` is the redeem's HTTP status, 0 for no answer.
+    case notRedeemed(status: Int)
 }
 
 enum StoreError: Error {
