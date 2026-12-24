@@ -637,17 +637,25 @@ class NodeSwitcherViewModel(
             val refusal = refusalOrNoAnswer(e)
             // No answer: the ID may be there all the same, so this device's list is asked.
             if (refusal == null) reload()
-            return FedIdAdd.NotAdded(refusal)
+            return FedIdAdd.NotAdded(refusal, announceNotSent = announce && refusal == null)
         }
 
         // 3) If the user chose to announce, promote the owner-binding
         //    self→FEDERATION + enable the identity announce. This is UPSTREAM
-        //    of traces/community; takes effect next boot. Non-fatal — a failed
-        //    announce must not undo the (successful) fed-ID upgrade, so it is an
-        //    outcome of its own rather than an error (mirrors first-run handling).
+        //    of traces/community. The federation sees the binding at once; only
+        //    the node's own identity announce waits for its next start. Non-fatal
+        //    — a failed announce must not undo the (successful) fed-ID upgrade, so
+        //    it is an outcome of its own rather than an error (mirrors first-run
+        //    handling).
+        var said = listOf("mobile.fedid_added_private")
         if (announce) {
             try {
                 val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+                // The next start only where the answer promises it, as Share my code says it.
+                said = listOf(
+                    "mobile.add_fedid_added",
+                    if (ann.nextStartAnnounced == true) "mobile.contact_code_reach_done_next_start" else "mobile.contact_code_reach_done",
+                )
                 PlatformLogger.i(
                     TAG,
                     "[upgradeToFedId] announced to federation owner=${ann.owner} " +
@@ -670,11 +678,7 @@ class NodeSwitcherViewModel(
         // "send traces" was told nothing (CSD-086 §3). One write path,
         // read back where it is written; the catch-up points at it.
 
-        _notice.value = if (announce) {
-            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_announced")
-        } else {
-            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_private")
-        }
+        _notice.value = said.joinToString(" ") { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) }
         reload()
         return FedIdAdd.Done
     }
@@ -1199,8 +1203,11 @@ sealed interface FedIdAdd {
     data object Running : FedIdAdd
     /** All that was asked for went through. */
     data object Done : FedIdAdd
-    /** The ID was not made, or this device not re-rooted on it: [refusal], or null where no answer came and it isn't known. */
-    data class NotAdded(val refusal: NodeRefusal?) : FedIdAdd
+    /**
+     * The ID was not made, or this device not re-rooted on it: [refusal], or null where no answer came and it isn't known.
+     * [announceNotSent]: it isn't known, and the chain stopped before the announcement the person had said yes to.
+     */
+    data class NotAdded(val refusal: NodeRefusal?, val announceNotSent: Boolean = false) : FedIdAdd
     /** The ID is added, and the announce did not land: [refusal], or null where no answer came and it isn't known. */
     data class NotAnnounced(val refusal: NodeRefusal?) : FedIdAdd
 }

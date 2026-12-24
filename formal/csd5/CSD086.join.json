@@ -285,7 +285,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "announce_result = refused",
+   "present": "announce_result = refused or (add_result = unknown and announce and not form)",
    "tags": {
     "root": "txt_fedid_notice"
    }
