@@ -3569,7 +3569,6 @@
     "system_queue_depth": "ਕਤਾਰ ਡੂੰਘਾਈ",
     "system_resource": "ਸੋਮਾ ਵਰਤੋਂ",
     "system_resume_confirm": "ਕੀ ਤੁਸੀਂ ਯਕੀਨੀ ਤੌਰ 'ਤੇ ਰਨਟਾਈਮ ਮੁੜ ਸ਼ੁਰੂ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ? ਸੁਨੇਹਾ ਪ੍ਰੋਸੈਸਿੰਗ ਜਾਰੀ ਰਹੇਗੀ।",
-    "system_services_health": "ਸੇਵਾਵਾਂ ਦੀ ਸਿਹਤ ({count} ਸੇਵਾਵਾਂ)",
     "system_token_details": "ਟੋਕਨ ਵਰਤੋਂ ਵੇਰਵੇ",
     "system_uptime": "ਅਪਟਾਈਮ",
     "telemetry_activity": "ਗਤੀਵਿਧੀ (24 ਘੰਟੇ)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 ਦੀ ਉਡੀਕ",
-      "errors": "ਗਲਤੀਆਂ",
-      "peers": "ਪੀਅਰਜ਼",
-      "queue": "ਕਤਾਰ",
-      "transports": "ਟਰਾਂਸਪੋਰਟ"
+      "awaiting_edge_1_0": "Edge 1.0 ਦੀ ਉਡੀਕ"
     },
     "stream": {
       "clear": "ਸਾਫ਼ ਕਰੋ",

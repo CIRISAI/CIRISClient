@@ -4102,7 +4102,6 @@
     "system_queue_depth": "တန်းစီ အနက်",
     "system_resource": "အရင်းအမြစ် အသုံးပြုမှု",
     "system_resume_confirm": "Runtime ကို ဆက်လက်လည်ပတ်ရန် သေချာပါသလား? မက်ဆေ့ချ် ဆောင်ရွက်မှု ဆက်လက်ဖြစ်ပေါ်မည်။",
-    "system_services_health": "ဝန်ဆောင်မှုs Health ({count} ဝန်ဆောင်မှုs)",
     "system_token_details": "တိုကင် Usage Details",
     "system_uptime": "လည်ပတ်ချိန်",
     "telemetry_activity": "လုပ်ဆောင်ivity (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 ကို စောင့်ဆိုင်းနေသည်",
-      "errors": "အမှားများ",
-      "peers": "Peer များ",
-      "queue": "တန်းစီ",
-      "transports": "သယ်ယူပို့ဆောင်ရေးများ"
+      "awaiting_edge_1_0": "Edge 1.0 ကို စောင့်ဆိုင်းနေသည်"
     },
     "stream": {
       "clear": "ရှင်းလင်း",

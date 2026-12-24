@@ -3287,7 +3287,6 @@
     "system_queue_depth": "Queue کی گہرائی",
     "system_resource": "وسائل کا استعمال",
     "system_resume_confirm": "کیا آپ یقینی ہیں کہ آپ رن ٹائم کو دوبارہ شروع کرنا چاہتے ہیں؟",
-    "system_services_health": "خدمات کی صحت ({count} خدمات)",
     "system_token_details": "ٹوکن استعمال کی تفصیلات",
     "system_uptime": "وقت آن لائن",
     "telemetry_activity": "سرگرمی (24 گھنٹے)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 کا انتظار",
-      "errors": "خرابیاں",
-      "peers": "پیئرز",
-      "queue": "قطار",
-      "transports": "ٹرانسپورٹس"
+      "awaiting_edge_1_0": "Edge 1.0 کا انتظار"
     },
     "stream": {
       "clear": "صاف کریں",

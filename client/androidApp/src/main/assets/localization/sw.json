@@ -3995,7 +3995,6 @@
     "system_queue_depth": "Kina cha Foleni",
     "system_resource": "Matumizi ya Rasilimali",
     "system_resume_confirm": "Je, una uhakika unataka kuendelea na runtime? Usindikaji wa ujumbe utaendelea.",
-    "system_services_health": "Afya ya Huduma (huduma {count})",
     "system_token_details": "Maelezo ya Matumizi ya Token",
     "system_uptime": "Muda wa Kuwa Mtandaoni",
     "telemetry_activity": "Shughuli (masaa 24)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Inangoja Edge 1.0",
-      "errors": "Hitilafu",
-      "peers": "Wenza",
-      "queue": "Foleni",
-      "transports": "Usafirishaji"
+      "awaiting_edge_1_0": "Inangoja Edge 1.0"
     },
     "stream": {
       "clear": "Futa",

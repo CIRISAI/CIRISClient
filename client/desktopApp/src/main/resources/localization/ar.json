@@ -4002,7 +4002,6 @@
     "system_queue_depth": "عمق قائمة الانتظار",
     "system_resource": "استخدام الموارد",
     "system_resume_confirm": "هل أنت متأكد من استئناف وقت التشغيل؟ ستستمر معالجة الرسائل.",
-    "system_services_health": "صحة الخدمات ({count} خدمات)",
     "system_token_details": "تفاصيل استخدام الرموز",
     "system_uptime": "وقت التشغيل",
     "telemetry_activity": "النشاط (24 ساعة)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "في انتظار Edge 1.0",
-      "errors": "أخطاء",
-      "peers": "النظراء",
-      "queue": "قائمة الانتظار",
-      "transports": "وسائل النقل"
+      "awaiting_edge_1_0": "في انتظار Edge 1.0"
     },
     "stream": {
       "clear": "مسح",

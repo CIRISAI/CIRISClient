@@ -4000,7 +4000,6 @@
     "system_queue_depth": "रांग खोली",
     "system_resource": "संसाधन वापर",
     "system_resume_confirm": "तुम्हाला खरोखर runtime पुन्हा सुरू करायचे आहे का? संदेश प्रक्रिया चालू राहील.",
-    "system_services_health": "सेवाs Health ({count} सेवाs)",
     "system_token_details": "टोकन Usage Details",
     "system_uptime": "अपटाइम",
     "telemetry_activity": "कृतीivity (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 ची प्रतीक्षा",
-      "errors": "त्रुटी",
-      "peers": "पीयर्स",
-      "queue": "रांग",
-      "transports": "ट्रान्सपोर्ट"
+      "awaiting_edge_1_0": "Edge 1.0 ची प्रतीक्षा"
     },
     "stream": {
       "clear": "साफ करा",

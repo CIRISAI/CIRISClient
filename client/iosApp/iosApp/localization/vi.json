@@ -3323,7 +3323,6 @@
     "system_queue_depth": "Độ sâu Hàng đợi",
     "system_resource": "Tài nguyên",
     "system_resume_confirm": "Xác nhận Tiếp tục",
-    "system_services_health": "Tình trạng dịch vụ ({count} dịch vụ)",
     "system_token_details": "Chi tiết Token",
     "system_uptime": "Thời gian hoạt động",
     "telemetry_activity": "Hoạt động",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Đang chờ Edge 1.0",
-      "errors": "Lỗi",
-      "peers": "Đồng đẳng",
-      "queue": "Hàng đợi",
-      "transports": "Vận chuyển"
+      "awaiting_edge_1_0": "Đang chờ Edge 1.0"
     },
     "stream": {
       "clear": "Xóa",

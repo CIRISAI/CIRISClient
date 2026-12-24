@@ -4059,7 +4059,6 @@
     "system_queue_depth": "Ijinlẹ̀ Ìlà-Ìdúró",
     "system_resource": "Lílo Àwọn Ohun-Ìní",
     "system_resume_confirm": "Ṣé o dájú pé o fẹ́ tún àsìkò-ṣiṣẹ́ bẹ̀rẹ̀? Ìṣiṣẹ́ ìránṣẹ́ yóò tẹ̀síwájú.",
-    "system_services_health": "Ìlera Àwọn Iṣẹ́ Ìrànwọ́ ({count} Iṣẹ́)",
     "system_token_details": "Àlàyé Lílo Àmì",
     "system_uptime": "Àkókò Ìṣiṣẹ́",
     "telemetry_activity": "Ìgbésẹ̀ (wákàtí 24)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Nduro fun Edge 1.0",
-      "errors": "Awọn aṣiṣe",
-      "peers": "Awọn ẹlẹgbẹ",
-      "queue": "Tito",
-      "transports": "Awọn gbigbe"
+      "awaiting_edge_1_0": "Nduro fun Edge 1.0"
     },
     "stream": {
       "clear": "Pa rẹ́",

@@ -3922,7 +3922,6 @@
     "system_queue_depth": "Profondità Coda",
     "system_resource": "Utilizzo Risorse",
     "system_resume_confirm": "Sei sicuro di voler riprendere il runtime? L'elaborazione dei messaggi continuerà.",
-    "system_services_health": "Salute Servizi ({count} Servizi)",
     "system_token_details": "Dettagli Utilizzo Token",
     "system_uptime": "Tempo di Attività",
     "telemetry_activity": "Attività (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "In attesa di Edge 1.0",
-      "errors": "Errori",
-      "peers": "Peer",
-      "queue": "Coda",
-      "transports": "Trasporti"
+      "awaiting_edge_1_0": "In attesa di Edge 1.0"
     },
     "stream": {
       "clear": "Cancella",

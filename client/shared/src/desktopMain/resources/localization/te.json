@@ -4085,7 +4085,6 @@
     "system_queue_depth": "క్యూ లోతు",
     "system_resource": "వనరు వినియోగం",
     "system_resume_confirm": "మీరు రన్‌టైమ్‌ను తిరిగి ప్రారంభించాలనుకుంటున్నారని ఖచ్చితంగా అనుకుంటున్నారా? సందేశ ప్రాసెసింగ్ కొనసాగుతుంది.",
-    "system_services_health": "సేవల ఆరోగ్యం ({count} సేవలు)",
     "system_token_details": "Token Usage వివరాలు",
     "system_uptime": "అప్‌టైమ్",
     "telemetry_activity": "కార్యకలాపాలు (24గం)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 కోసం వేచి ఉంది",
-      "errors": "లోపాలు",
-      "peers": "పీర్‌లు",
-      "queue": "క్యూ",
-      "transports": "ట్రాన్స్‌పోర్ట్‌లు"
+      "awaiting_edge_1_0": "Edge 1.0 కోసం వేచి ఉంది"
     },
     "stream": {
       "clear": "క్లియర్",

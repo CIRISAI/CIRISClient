@@ -3246,7 +3246,6 @@
     "system_queue_depth": "ความลึกของคิว",
     "system_resource": "การใช้งานทรัพยากร",
     "system_resume_confirm": "คุณแน่ใจหรือไม่ว่าต้องการเรซูม runtime?การประมวลผลข้อความจะดำเนินการต่อ",
-    "system_services_health": "บริการs Health ({count} บริการs)",
     "system_token_details": "โทเค็น Usage Details",
     "system_uptime": "เวลาทำงานต่อเนื่อง",
     "telemetry_activity": "กระทำivity (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "รอ Edge 1.0",
-      "errors": "ข้อผิดพลาด",
-      "peers": "พีร์",
-      "queue": "คิว",
-      "transports": "ทรานสปอร์ต"
+      "awaiting_edge_1_0": "รอ Edge 1.0"
     },
     "stream": {
       "clear": "ล้าง",

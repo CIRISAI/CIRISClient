@@ -4257,7 +4257,6 @@
     "system_queue_depth": "큐 깊이",
     "system_resource": "리소스 사용량",
     "system_resume_confirm": "런타임을 재개하시겠습니까? 메시지 처리가 계속됩니다.",
-    "system_services_health": "서비스 상태 ({count}개 서비스)",
     "system_token_details": "토큰 사용량 세부정보",
     "system_uptime": "가동 시간",
     "telemetry_activity": "활동 (24시간)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 대기 중",
-      "errors": "오류",
-      "peers": "피어",
-      "queue": "큐",
-      "transports": "전송"
+      "awaiting_edge_1_0": "Edge 1.0 대기 중"
     },
     "stream": {
       "clear": "지우기",

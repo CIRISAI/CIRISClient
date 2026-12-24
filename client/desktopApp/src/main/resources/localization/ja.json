@@ -3885,7 +3885,6 @@
     "system_queue_depth": "キューの深さ",
     "system_resource": "リソース使用状況",
     "system_resume_confirm": "ランタイムを再開しますか？メッセージ処理が続行されます。",
-    "system_services_health": "サービスヘルス（{count}サービス）",
     "system_token_details": "トークン使用詳細",
     "system_uptime": "稼働時間",
     "telemetry_activity": "アクティビティ（24時間）",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 待機中",
-      "errors": "エラー",
-      "peers": "ピア",
-      "queue": "キュー",
-      "transports": "トランスポート"
+      "awaiting_edge_1_0": "Edge 1.0 待機中"
     },
     "stream": {
       "clear": "クリア",

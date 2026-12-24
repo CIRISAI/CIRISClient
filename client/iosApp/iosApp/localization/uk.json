@@ -3608,7 +3608,6 @@
     "system_queue_depth": "Глибина черги",
     "system_resource": "Використання ресурсів",
     "system_resume_confirm": "Ви впевнені, що хочете відновити середовище виконання? Обробка повідомлень продовжиться.",
-    "system_services_health": "Стан сервісів ({count} сервісів)",
     "system_token_details": "Деталі використання токенів",
     "system_uptime": "Час роботи",
     "telemetry_activity": "Активність (24 год)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Очікування Edge 1.0",
-      "errors": "Помилки",
-      "peers": "Піри",
-      "queue": "Черга",
-      "transports": "Транспорти"
+      "awaiting_edge_1_0": "Очікування Edge 1.0"
     },
     "stream": {
       "clear": "Очистити",

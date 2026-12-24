@@ -3788,7 +3788,6 @@
     "system_queue_depth": "কিউ গভীরতা",
     "system_resource": "সম্পদ ব্যবহার",
     "system_resume_confirm": "আপনি কি রানটাইম পুনরায় শুরু করতে চান? বার্তা প্রক্রিয়াকরণ অব্যাহত থাকবে।",
-    "system_services_health": "সেবাসমূহের স্বাস্থ্য ({count}টি সেবা)",
     "system_token_details": "টোকেন ব্যবহারের বিবরণ",
     "system_uptime": "আপটাইম",
     "telemetry_activity": "কার্যকলাপ (২৪ঘণ্টা)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 প্রতীক্ষারত",
-      "errors": "ত্রুটি",
-      "peers": "পিয়ার্স",
-      "queue": "সারি",
-      "transports": "ট্রান্সপোর্ট"
+      "awaiting_edge_1_0": "Edge 1.0 প্রতীক্ষারত"
     },
     "stream": {
       "clear": "পরিষ্কার করুন",

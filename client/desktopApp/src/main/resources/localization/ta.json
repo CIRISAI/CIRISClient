@@ -3842,7 +3842,6 @@
     "system_queue_depth": "வரிசை ஆழம்",
     "system_resource": "Resource பயன்பாடு",
     "system_resume_confirm": "Runtime-ஐ resume செய்ய விரும்புகிறீர்களா? செய்தி processing தொடரும்.",
-    "system_services_health": "சேவைs நலம் ({count} சேவைs)",
     "system_token_details": "டோக்கன் பயன்பாடு விவரங்கள்",
     "system_uptime": "இயங்கும் நேரம்",
     "telemetry_activity": "செயல்பாடு (24மணி)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 க்காக காத்திருக்கிறது",
-      "errors": "பிழைகள்",
-      "peers": "பீர்கள்",
-      "queue": "வரிசை",
-      "transports": "டிரான்ஸ்போர்ட்ஸ்"
+      "awaiting_edge_1_0": "Edge 1.0 க்காக காத்திருக்கிறது"
     },
     "stream": {
       "clear": "அழி",

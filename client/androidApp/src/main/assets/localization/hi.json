@@ -3939,7 +3939,6 @@
     "system_queue_depth": "कतार गहराई",
     "system_resource": "संसाधन उपयोग",
     "system_resume_confirm": "क्या आप वाकई रनटाइम को फिर से शुरू करना चाहते हैं? संदेश प्रोसेसिंग जारी रहेगी।",
-    "system_services_health": "सेवा स्वास्थ्य ({count} सेवाएं)",
     "system_token_details": "टोकन उपयोग विवरण",
     "system_uptime": "अपटाइम",
     "telemetry_activity": "गतिविधि (24घंटे)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 की प्रतीक्षा",
-      "errors": "त्रुटियाँ",
-      "peers": "पीयर्स",
-      "queue": "कतार",
-      "transports": "ट्रांसपोर्ट"
+      "awaiting_edge_1_0": "Edge 1.0 की प्रतीक्षा"
     },
     "stream": {
       "clear": "साफ़ करें",

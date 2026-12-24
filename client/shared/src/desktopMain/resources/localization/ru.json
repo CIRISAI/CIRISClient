@@ -3960,7 +3960,6 @@
     "system_queue_depth": "Глубина очереди",
     "system_resource": "Использование ресурсов",
     "system_resume_confirm": "Вы уверены, что хотите возобновить среду выполнения? Обработка сообщений продолжится.",
-    "system_services_health": "Здоровье сервисов ({count} сервисов)",
     "system_token_details": "Детали использования токенов",
     "system_uptime": "Время работы",
     "telemetry_activity": "Активность (24ч)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Ожидание Edge 1.0",
-      "errors": "Ошибки",
-      "peers": "Пиры",
-      "queue": "Очередь",
-      "transports": "Транспорты"
+      "awaiting_edge_1_0": "Ожидание Edge 1.0"
     },
     "stream": {
       "clear": "Очистить",

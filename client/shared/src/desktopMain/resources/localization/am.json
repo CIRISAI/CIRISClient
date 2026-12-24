@@ -3966,7 +3966,6 @@
     "system_queue_depth": "የረድፍ ጥልቀት",
     "system_resource": "የገጠር ሀብት አጠቃቀም",
     "system_resume_confirm": "የሩነታይም መቀጠል እርግጠኛ ነዎት? የመልእክት ሂደት ይቀጥላል።",
-    "system_services_health": "አገልግሎቶች ጤና ({count} አገልግሎቶች)",
     "system_token_details": "የቶከን አጠቃቀም ዝርዝሮች",
     "system_uptime": "የሥራ ጊዜ",
     "telemetry_activity": "ተግባር (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Edge 1.0 በመጠባበቅ ላይ",
-      "errors": "ስህተቶች",
-      "peers": "አጋሮች",
-      "queue": "ወረፋ",
-      "transports": "ማጓጓዣዎች"
+      "awaiting_edge_1_0": "Edge 1.0 በመጠባበቅ ላይ"
     },
     "stream": {
       "clear": "አጽዳ",

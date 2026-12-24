@@ -3813,7 +3813,6 @@
     "system_queue_depth": "عمق صف",
     "system_resource": "استخدام الموارد",
     "system_resume_confirm": "آیا مطمئن هستید که می‌خواهید زمان اجرا را از سر بگیرید؟ پردازش پیام‌ها ادامه خواهد یافت.",
-    "system_services_health": "سلامت سرویس‌ها ({count} سرویس)",
     "system_token_details": "جزئیات مصرف توکن",
     "system_uptime": "مدت کارکرد",
     "telemetry_activity": "فعالیت (24 ساعت)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "در انتظار Edge 1.0",
-      "errors": "خطاها",
-      "peers": "همتاها",
-      "queue": "صف",
-      "transports": "حمل‌ونقل‌ها"
+      "awaiting_edge_1_0": "در انتظار Edge 1.0"
     },
     "stream": {
       "clear": "پاک کردن",

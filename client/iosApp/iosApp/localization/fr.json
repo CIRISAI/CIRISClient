@@ -4158,7 +4158,6 @@
     "system_queue_depth": "Profondeur de la File",
     "system_resource": "Utilisation des Ressources",
     "system_resume_confirm": "Êtes-vous sûr de vouloir reprendre l'exécution ? Le traitement des messages continuera.",
-    "system_services_health": "Santé des Services ({count} Services)",
     "system_token_details": "Détails d'Utilisation des Jetons",
     "system_uptime": "Temps de fonctionnement",
     "telemetry_activity": "Activité (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "En attente d'Edge 1.0",
-      "errors": "Erreurs",
-      "peers": "Pairs",
-      "queue": "File",
-      "transports": "Transports"
+      "awaiting_edge_1_0": "En attente d'Edge 1.0"
     },
     "stream": {
       "clear": "Effacer",

@@ -3456,7 +3456,6 @@
     "system_queue_depth": "Profundidade da Fila",
     "system_resource": "Uso de Recursos",
     "system_resume_confirm": "Tem certeza de que deseja retomar o runtime? O processamento de mensagens continuará.",
-    "system_services_health": "Saúde dos Serviços ({count} Serviços)",
     "system_token_details": "Detalhes de Uso de Token",
     "system_uptime": "Tempo de Atividade",
     "telemetry_activity": "Atividade (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Aguardando Edge 1.0",
-      "errors": "Erros",
-      "peers": "Pares",
-      "queue": "Fila",
-      "transports": "Transportes"
+      "awaiting_edge_1_0": "Aguardando Edge 1.0"
     },
     "stream": {
       "clear": "Limpar",

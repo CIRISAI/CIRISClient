@@ -3840,7 +3840,6 @@
     "system_queue_depth": "Kedalaman Antrean",
     "system_resource": "Penggunaan Sumber Daya",
     "system_resume_confirm": "Apakah Anda yakin ingin melanjutkan runtime? Pemrosesan pesan akan dilanjutkan.",
-    "system_services_health": "Kesehatan Layanan ({count} Layanan)",
     "system_token_details": "Detail Penggunaan Token",
     "system_uptime": "Waktu Aktif",
     "telemetry_activity": "Aktivitas (24j)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Menunggu Edge 1.0",
-      "errors": "Kesalahan",
-      "peers": "Peer",
-      "queue": "Antrean",
-      "transports": "Transport"
+      "awaiting_edge_1_0": "Menunggu Edge 1.0"
     },
     "stream": {
       "clear": "Hapus",

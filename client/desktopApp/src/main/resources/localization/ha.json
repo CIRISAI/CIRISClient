@@ -4143,7 +4143,6 @@
     "system_queue_depth": "Zurfin Layuka",
     "system_resource": "Amfani da Albarkatu",
     "system_resume_confirm": "Kune shaku kuna so ku ci gaba da aiki na lokacin aiki? Sarrafa saƙonni zai ci gaba.",
-    "system_services_health": "Lafiyar Sabis ({count} Sabis)",
     "system_token_details": "Bayani Cikakken Token",
     "system_uptime": "Lokacin Aiki",
     "telemetry_activity": "Aiki (24h)",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Ana jiran Edge 1.0",
-      "errors": "Kurakurai",
-      "peers": "Abokai",
-      "queue": "Layi",
-      "transports": "Sufuri"
+      "awaiting_edge_1_0": "Ana jiran Edge 1.0"
     },
     "stream": {
       "clear": "Share",

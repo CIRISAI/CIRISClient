@@ -3435,7 +3435,6 @@
     "system_queue_depth": "Queue Depth",
     "system_resource": "Resource Usage",
     "system_resume_confirm": "Are you sure you want to resume the runtime? Message processing will continue.",
-    "system_services_health": "Services Health ({count} Services)",
     "system_token_details": "Token Usage Details",
     "system_uptime": "Uptime",
     "telemetry_activity": "Activity (24h)",
@@ -6377,11 +6376,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "Awaiting Edge 1.0",
-      "errors": "Errors",
-      "peers": "Peers",
-      "queue": "Queue",
-      "transports": "Transports"
+      "awaiting_edge_1_0": "Awaiting Edge 1.0"
     },
     "stream": {
       "clear": "Clear",

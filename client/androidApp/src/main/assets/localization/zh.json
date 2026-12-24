@@ -3330,7 +3330,6 @@
     "system_queue_depth": "队列深度",
     "system_resource": "资源使用",
     "system_resume_confirm": "确定要恢复运行时吗？消息处理将继续。",
-    "system_services_health": "服务健康（{count} 个服务）",
     "system_token_details": "令牌使用详情",
     "system_uptime": "运行时间",
     "telemetry_activity": "活动（24小时）",
@@ -6229,11 +6228,7 @@
       }
     },
     "stats_strip": {
-      "awaiting_edge_1_0": "等待 Edge 1.0",
-      "errors": "错误",
-      "peers": "对等点",
-      "queue": "队列",
-      "transports": "传输"
+      "awaiting_edge_1_0": "等待 Edge 1.0"
     },
     "stream": {
       "clear": "清除",
