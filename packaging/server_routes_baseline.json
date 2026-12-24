@@ -39,13 +39,6 @@
       ],
       "note": "The 0.5.x registry. AccordViewModel reads GET /v1/accord/holders (served, accord_invoke.rs:187) on edition 2 and this only in the else-branch, which the classifier cannot read as an edition-1 gate; DutyConferralViewModel now reads it on edition 1 only."
     },
-    "GET /v1/accord/events": {
-      "category": "unclassified",
-      "methods": [
-        "CIRISApiClient.listAccordEvents"
-      ],
-      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
-    },
     "GET /v1/accord/family": {
       "category": "unclassified",
       "methods": [
@@ -85,13 +78,6 @@
       "category": "ungated",
       "methods": [
         "CIRISApiClient.getGenesisRemintSource"
-      ],
-      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
-    },
-    "GET /v1/accord/invocations": {
-      "category": "unclassified",
-      "methods": [
-        "CIRISApiClient.getAccordInvocations"
       ],
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
     },
@@ -323,39 +309,12 @@
         "CIRISApiClient.selfStopAccepting"
       ]
     },
-    "POST /v1/chat/{}/items/{}/clear": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.moderateRoomItem",
-        "ClientChatApi.moderateItem",
-        "ClientDrive.moderateItem"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
-    "POST /v1/chat/{}/items/{}/flag": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.moderateRoomItem",
-        "ClientChatApi.moderateItem",
-        "ClientDrive.moderateItem"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
     "POST /v1/chat/{}/items/{}/reconsider": {
       "category": "ungated",
       "methods": [
         "CIRISApiClient.appealRoomItem",
         "ClientChatApi.appealItem",
         "ClientDrive.appealItem"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
-    "POST /v1/chat/{}/items/{}/reveal": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.revealRoomItem",
-        "ClientChatApi.reveal",
-        "ClientDrive.revealItem"
       ],
       "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
@@ -514,5 +473,5 @@
       "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     }
   },
-  "edition2_source": "wheel routes.tsv (/private/tmp/claude-501/-Users-macmini-CIRISClient/04959e2d-cb0f-4ae6-b4c7-f7b2f1219390/scratchpad/job603/wheel/ciris_server/routes.tsv); exact: a listed route is mounted, though it may answer 501"
+  "edition2_source": "routes file routes.tsv"
 }

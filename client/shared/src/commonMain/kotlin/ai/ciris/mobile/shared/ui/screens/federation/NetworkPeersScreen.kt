@@ -7,7 +7,10 @@ import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -113,16 +116,7 @@ fun NetworkPeersScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_peers_refresh") { viewModel.refresh() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh"),
-                        )
-                    }
+                    RefreshAction("btn_federation_peers_refresh", reading = loading, onRefresh = { viewModel.refresh() })
                 },
             )
         },
@@ -159,32 +153,45 @@ fun NetworkPeersScreen(
                 }
             }
 
-            if (listUnread && !loading) {
-                ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                    failure = readFailure!!,
-                    tagPrefix = "federation_peers",
-                    modifier = Modifier.padding(16.dp),
-                )
-            } else if (loading && peers.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else if (peers.isEmpty()) {
-                EmptyState()
-            } else {
-                LazyColumn(
-                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                    state = rememberTestableLazyListState(name = "network_peers_list"),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testable("list_peers"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(peers, key = { it.keyId }) { peer ->
-                        PeerRow(peer = peer, onClick = { onPeerClick(peer.keyId) })
+            // The read's state, whatever is still drawn (CSD-033 `list`).
+            val listState = when {
+                loading -> "loading"
+                readFailure != null -> "error"
+                peers.isEmpty() -> "empty"
+                else -> "populated"
+            }
+            Box(modifier = Modifier.fillMaxSize().testable("state_network_peers_list", listState)) {
+                if (listUnread && !loading) {
+                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                        failure = readFailure!!,
+                        tagPrefix = "federation_peers",
+                        refusedTag = "state_network_peers_list__refused",
+                        modifier = Modifier.padding(16.dp),
+                    )
+                } else if (loading && peers.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().testable("state_network_peers_list__loading"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
                     }
-                    item { Spacer(Modifier.height(80.dp)) } // FAB clearance
+                } else if (peers.isEmpty()) {
+                    EmptyState()
+                } else {
+                    LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "network_peers_list"),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testable("list_peers"),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(peers, key = { it.keyId }) { peer ->
+                            PeerRow(peer = peer, onClick = { onPeerClick(peer.keyId) })
+                        }
+                        item { Spacer(Modifier.height(80.dp)) } // FAB clearance
+                    }
                 }
             }
         }
@@ -242,7 +249,7 @@ private fun FilterRow(
             Switch(
                 checked = showInfra,
                 onCheckedChange = onShowInfraChange,
-                modifier = Modifier.testable("switch_show_infra"),
+                modifier = Modifier.testableWithHandler("switch_show_infra") { onShowInfraChange(!showInfra) },
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -288,6 +295,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .testableWithHandler("btn_network_peers_open_peer.${peer.keyId}") { onClick() }
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -337,7 +345,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
             }
 
             // Trailing: trust pill
-            TrustPill(peer.trust)
+            TrustPill(peer.trust, tag = "chip_network_peers_trust.${peer.keyId}")
         }
     }
 }
@@ -367,7 +375,7 @@ private fun CanonicalChip() {
 }
 
 @Composable
-private fun TrustPill(trust: PeerTrustState) {
+private fun TrustPill(trust: PeerTrustState, tag: String) {
     val (_, color) = trustGlyph(trust)
     val key = when (trust) {
         PeerTrustState.TRUSTED -> "network.peers.trust_trusted"
@@ -377,6 +385,7 @@ private fun TrustPill(trust: PeerTrustState) {
     }
     Box(
         modifier = Modifier
+            .testableResting(tag, localizedString(key))
             .clip(RoundedCornerShape(8.dp))
             .background(color.copy(alpha = 0.15f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -444,17 +453,14 @@ private fun AddPeerSheet(
             singleLine = false,
         )
 
-        // Always render the error Text slot so `text_add_peer_error` is
-        // discoverable by the QA walk-test post-submit even when the error
-        // string hasn't arrived yet on the StateFlow. When there's no error,
-        // we render an empty Text (height 0) — same compose-eagerness pattern
-        // as T-T2 / T-T3.
+        // The slot is always laid out, empty while there is no error; its tag is there only while it says one, so
+        // seeing `text_add_peer_error` means the add did not land (CSD-033 `add_error`).
         Spacer(Modifier.height(8.dp))
         Text(
             text = error.orEmpty(),
             style = MaterialTheme.typography.bodySmall,
             color = CIRISColors.ErrorRed,
-            modifier = Modifier.testable("text_add_peer_error"),
+            modifier = if (error != null) Modifier.testable("text_add_peer_error", error) else Modifier,
         )
 
         Spacer(Modifier.height(12.dp))
@@ -484,7 +490,7 @@ private fun AddPeerSheet(
                 enabled = input.isNotBlank() && !inFlight,
                 modifier = Modifier
                     .weight(1f)
-                    .testableClickable("btn_add_peer_submit") { onSubmit() },
+                    .testableClickable("btn_add_peer_submit", enabled = input.isNotBlank() && !inFlight) { onSubmit() },
             ) {
                 if (inFlight) {
                     CircularProgressIndicator(

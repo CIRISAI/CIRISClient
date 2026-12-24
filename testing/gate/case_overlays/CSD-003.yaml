@@ -1,0 +1,54 @@
+# The kill switch at a glance. The page never asks which edition the node is (the app does, once, before it opens; the card's §2.4 says
+# so), so `edition` has no route here and its cases can't be run from this page.
+# The chip has one tag and the holders' line has one, whatever they say (§2.4), so the runs of family and of the roster show that the
+# line is there, not which sentence it holds. Only the sentence of `threshold_unknown` has a tag of its own beside it.
+merge:
+  inputs:
+    reads:
+      family:
+        answers:
+          absent: {real: device, carries: {kind: absent}}                 # 0.7.8 has no such route: 404, no body
+          live:                                                           # an older server: 0.5.255 accord.rs:1068
+            status: 200
+            body: {family_key_id: humanity-accord, family_name: HUMANITY_ACCORD, consensus_protocol: "quorum:2/3", entrenched: true,
+                   founded_at: "2026-05-01T00:00:00Z", members: [{key_id: A1, role: founder}, {key_id: B1, role: founder}, {key_id: C1, role: founder}]}
+            carries: {kind: live}
+          store_unread: {status: 503, body: {error: "store: database is locked"}, carries: {kind: refused}}    # accord.rs:1072 there: no reason id
+      holders:
+        answers:
+          listed:      {real: device, carries: {kind: listed, any: true, m: false}}       # three, from the shipped root; edition 2 sends no m
+          nobody:      {status: 200, body: {holders: []}, carries: {kind: listed, any: false, m: false}}     # a node before its genesis: persist ask/accord_root.rs:443
+          not_mounted: {status: 404, carries: {kind: not_mounted, any: false, m: false}}  # a 0.6 node without the list
+          not_judged:  {status: 503, keyed_on: reason_id, reasons: [accord.holders_not_judged], carries: {kind: refused, any: false, m: false}}    # accord_invoke.rs:191
+      halt:                                 # accord_halt_status.rs:260-287 (held row), 325-358 (disk latch), 384-405. Said to the app only: nothing is halted
+        answers:
+          clear: {real: device, carries: {standing: clear}}
+          lone:
+            status: 200
+            body: {halted: true, lapsed: false,
+                   halt: {source: held_row, family_key_id: humanity-accord, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5,
+                          received_at: "2026-12-24T07:30:00+00:00", confirmed: false, fuse_remaining_ms: 86000000, latch: null},
+                   latch_path: /home/ciris/HUMANITY_ACCORD_HALT, record: null, releases: [], release_token_path: null, held_read_age_ms: 120, error: null}
+            carries: {standing: lone}
+          confirmed:
+            status: 200
+            body: {halted: true, lapsed: false,
+                   halt: {source: held_row, family_key_id: humanity-accord, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5,
+                          received_at: "2026-12-24T07:30:00+00:00", confirmed: true, fuse_remaining_ms: null, latch: null},
+                   latch_path: /home/ciris/HUMANITY_ACCORD_HALT, record: null, releases: [], release_token_path: null, held_read_age_ms: 120, error: null}
+            carries: {standing: confirmed}
+          lapsed:
+            status: 200
+            body: {halted: false, lapsed: true,
+                   halt: {source: disk_latch, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5, received_at: "2026-12-20T07:30:00+00:00",
+                          fuse_secs: 86400, lapsed_at: "2026-12-21T07:30:00Z", valid_signers: [A1]},
+                   latch_path: /home/ciris/HUMANITY_ACCORD_HALT,
+                   record: {invocation_kind: constitutional, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5, valid_signers: [A1], quorum_threshold: 1,
+                            latched_at: "2026-12-20T07:30:00+00:00", received_at: "2026-12-20T07:30:00+00:00", fuse_secs: 86400},
+                   releases: [], release_token_path: null, held_read_age_ms: 120, error: null}
+            carries: {standing: lapsed}
+          unreadable:
+            status: 200
+            body: {halted: null, lapsed: false, halt: null, latch_path: /home/ciris/HUMANITY_ACCORD_HALT, record: null, releases: [],
+                   release_token_path: null, held_read_age_ms: 120, error: "read halt latch /home/ciris/HUMANITY_ACCORD_HALT: Permission denied (os error 13)"}
+            carries: {standing: unreadable}

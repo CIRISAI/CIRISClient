@@ -17,10 +17,11 @@ A string-literal grep cannot tell a test tag from a localization key
 (`graph_nodes` is both shapes), so a tag counts only where the source USES it as
 a tag:
 
-  * the first argument of `testable` / `testableClickable` / `testableWithHandler`
-    (and of a bare Compose `testTag`)
-  * a `tag =` / `testTag =` / `testTagName =` argument, and a `const val` in a
-    `*Tags` object
+  * the first argument of `testable` / `testableResting` / `testableClickable` /
+    `testableWithHandler` (and of a bare Compose `testTag`)
+  * a `tag =` / `testTag =` / `testTagName =` argument, the same of a part of a
+    helper (`refusedTag =`, `bodyTag =`), and a `const val` in a `*Tags` object
+  * both names of a modifier that takes one of two: `testable(if (form) "x" else "y")`
   * a positional argument in the slot of a helper's tag-named parameter:
     `StatRow("Total", n, "row_storage_total_nodes")` where the helper is
     `fun StatRow(label: String, value: String, testTag: String)`
@@ -65,8 +66,9 @@ STATES_BLOCK = re.compile(r"```yaml csd:states\n(.*?)```", re.S)
 STATE_TAG = re.compile(r'\btag:\s*(?:"([^"]+)"|([^\s,}"]+))')
 
 KT_STRING = r'"((?:[^"\\]|\\.)*)"'
-TAG_CALL = re.compile(r"\.(?:testable(?:Clickable|WithHandler)?|testTag)\(\s*(?:" + KT_STRING + r"|([A-Za-z_][\w.]*))")
-TAG_ARG = re.compile(r"\b(?:tag|testTag|testTagName)\s*=\s*" + KT_STRING)
+TAG_CALL = re.compile(r"\.(?:testable(?:Resting|Clickable|WithHandler)?|testTag)\(\s*(?:" + KT_STRING + r"|([A-Za-z_][\w.]*))")
+TAG_ARG = re.compile(r"\b(?:tag|testTag|testTagName|[a-z]\w*Tag)\s*=\s*" + KT_STRING)
+TAG_EITHER = re.compile(r"\.(?:testable(?:Resting|Clickable|WithHandler)?|testTag)\(\s*if \([^\"\n]*\) " + KT_STRING + " else " + KT_STRING)
 TAG_PARAM = re.compile(r"^(?:tag|testTag|testTagName)$")
 FUN_DECL = re.compile(r"\bfun\s+(?:<[^>]*>\s*)?([A-Z]\w*)\s*\(")
 TAG_PREFIX = re.compile(r"\btagPrefix\s*=\s*" + KT_STRING)
@@ -194,6 +196,9 @@ def source_tags(src: pathlib.Path = SRC) -> tuple[set[str], list[re.Pattern]]:
                 const_refs.add(ref.rsplit(".", 1)[-1])
         for literal in TAG_ARG.findall(text):
             add(literal)
+        for pair in TAG_EITHER.findall(text):
+            for literal in pair:
+                add(literal)
         for prefix in TAG_PREFIX.findall(text):
             for suffix in READ_FAILURE_SUFFIXES:
                 literals.add(prefix + suffix)

@@ -15,7 +15,6 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.screens.files.refusalText
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import androidx.compose.foundation.layout.*
@@ -58,6 +57,7 @@ internal fun IdentityChangeDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isResolving) onDismiss() },
+        modifier = Modifier.testable("card_wise_authority_identity_dialog"),
         title = { Text(identityTitle(change), modifier = Modifier.testable("txt_identity_change_title")) },
         text = {
             Column(
@@ -130,7 +130,7 @@ internal fun IdentityChangeDialog(
                         onClick = { if (subject != null) onResolve("approve", guidance, subject) },
                         enabled = canApprove,
                         colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.success),
-                        modifier = Modifier.weight(1f).testableClickable("btn_identity_approve") {
+                        modifier = Modifier.weight(1f).testableClickable("btn_identity_approve", enabled = canApprove) {
                             if (subject != null) onResolve("approve", guidance, subject)
                         },
                     ) {
@@ -144,7 +144,7 @@ internal fun IdentityChangeDialog(
                         onClick = { if (guidance.isNotBlank()) onResolve("reject", guidance, null) },
                         enabled = canReject,
                         colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.error),
-                        modifier = Modifier.weight(1f).testableClickable("btn_identity_reject") {
+                        modifier = Modifier.weight(1f).testableClickable("btn_identity_reject", enabled = canReject) {
                             if (guidance.isNotBlank()) onResolve("reject", guidance, null)
                         },
                     ) {
@@ -165,7 +165,7 @@ internal fun IdentityChangeDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss, enabled = !isResolving,
-                modifier = Modifier.testableClickable("btn_identity_cancel") { onDismiss() },
+                modifier = Modifier.testableClickable("btn_identity_cancel", enabled = !isResolving) { onDismiss() },
             ) { Text(localizedString("mobile.common_cancel")) }
         },
     )
@@ -302,21 +302,23 @@ internal fun IdentityProfileBanner(meta: DeferralListMeta, onOpenBaseLink: (() -
     }
 }
 
-/** What the last identity resolve did, in the reader's language. */
+/** What the last resolve did, of either dialog, in the reader's language. */
 @Composable
 internal fun IdentityOutcomeNotice(outcome: IdentityResolveOutcome, onDismiss: () -> Unit) {
     val (text, isError) = when (outcome) {
         is IdentityResolveOutcome.Approved -> localizedString("mobile.wa_identity_approved") to false
         IdentityResolveOutcome.Rejected -> localizedString("mobile.wa_identity_rejected") to false
+        IdentityResolveOutcome.PlainApproved -> localizedString("mobile.wa_approved") to false
+        IdentityResolveOutcome.PlainRejected -> localizedString("mobile.wa_rejected") to false
         IdentityResolveOutcome.NotResolved -> localizedString("mobile.wa_identity_not_resolved") to true
-        is IdentityResolveOutcome.Refused -> refusalText(outcome.refusal) to true
-        is IdentityResolveOutcome.Failed ->
-            localizedString("mobile.wa_identity_failed", mapOf("detail" to (outcome.message ?: "?"))) to true
+        is IdentityResolveOutcome.Refused -> (outcome.textKey?.let { localizedString(it) }
+            ?: outcome.refusal.detail?.takeIf { it.isNotBlank() } ?: localizedString("mobile.wa_update_failed")) to true
+        IdentityResolveOutcome.Unknown -> localizedString("mobile.wa_decision_not_known") to true
     }
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.fillMaxWidth().testable("note_identity_outcome"),
+        modifier = Modifier.fillMaxWidth().testable("note_identity_outcome", text),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium)

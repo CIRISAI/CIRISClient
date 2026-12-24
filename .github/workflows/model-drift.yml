@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
 jobs:
   upstream:
@@ -29,3 +30,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Is the model pin CIRISConstitution's newest v1.0-rc* tag?
         run: python3 packaging/check_csd_model.py --upstream
+
+  # Every gap between a card and the code is fixed or followed by an issue (packaging/check_csd_code_gaps.py holds the
+  # reference, offline, in every build). An issue closed while its gaps are still in the cards leaves them to nobody, and
+  # only GitHub knows. An upstream issue that closed is a note: what a gap waited for may be there.
+  gap-issues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is every issue that a card's gap names still open?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 packaging/check_csd_code_gaps.py --issues

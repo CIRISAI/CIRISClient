@@ -132,7 +132,7 @@
    "where": [
     "detail.kind = loaded or detail.voices = unsent",
     "detail.kind = loaded or detail.mods = not_sent",
-    "detail.mods != not_sent or not edition.two"
+    "detail.kind != loaded or detail.mods != not_sent or not edition.two"
    ],
    "via": {
     "verb": "GET",
@@ -911,6 +911,16 @@
    "present": "loaded",
    "tags": {
     "root": "txt_layer_global_communities_appoint_unavailable"
+   }
+  },
+  {
+   "id": "leave_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "loaded",
+   "tags": {
+    "root": "txt_layer_global_communities_leave_note"
    }
   },
   {

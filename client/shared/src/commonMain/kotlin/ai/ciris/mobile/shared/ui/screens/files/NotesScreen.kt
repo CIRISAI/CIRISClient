@@ -57,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 object NotesTags {
+    /** The list's state block (CSD-008 `list`): its text is the state's name and nothing else. */
+    const val LIST_STATE = "state_notes_list"
     const val LIST = "notes_list"
     const val EMPTY = "notes_empty"
     const val LOADING = "notes_loading"
@@ -98,6 +100,8 @@ object NotesTags {
     /** Why Edit and Delete are off on this note, in its receipt. */
     fun opsReason(attestationId: String) = "txt_notes_ops_reason.$attestationId"
     fun row(attestationId: String) = "notes_row_$attestationId"
+    /** A row's second line: the note's words, or where its bytes are when this device cannot open it. */
+    fun bytes(attestationId: String) = "txt_notes_bytes.$attestationId"
 }
 
 /**
@@ -155,7 +159,7 @@ fun NotesScreen(
         containerColor = t.ground,
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().testable(NotesTags.LIST_STATE, notesListState(state))) {
                 when (val s = state) {
                     NotesState.Loading -> StateBlock(ListState.Loading, tag = NotesTags.LOADING)
                     NotesState.Empty -> StateBlock(
@@ -234,9 +238,10 @@ fun NotesScreen(
                                 }
                                 // A note this device cannot open is still a note that exists; say where it is.
                                 if (note.body != null && note.byteState == ByteState.HERE) {
-                                    Text(note.body, style = CirisTheme.type.body, color = t.ink)
+                                    Text(note.body, style = CirisTheme.type.body, color = t.ink, modifier = Modifier.testable(NotesTags.bytes(note.attestationId), note.body))
                                 } else {
-                                    Text(byteStateText(note.byteState), style = CirisTheme.type.body, color = t.dim)
+                                    val where = byteStateText(note.byteState)
+                                    Text(where, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable(NotesTags.bytes(note.attestationId), where))
                                 }
                             }
                         }
@@ -369,6 +374,15 @@ fun NotesScreen(
         )
     }
     custody?.let { FileCustodyHost(it) }
+}
+
+/** The state the notes are in, as CSD-008 names it (`list`). */
+private fun notesListState(state: NotesState): String = when (state) {
+    NotesState.Loading -> "loading"
+    is NotesState.Failed -> "error"
+    is NotesState.Refused -> "refused"
+    NotesState.Empty -> "empty"
+    is NotesState.Listed -> "populated"
 }
 
 /** The line a save leaves beside the field: its words (readable by automation) and its Close. */

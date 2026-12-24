@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 227950 distinct states with this model; TLC
+   The Python explorer reaches 959150 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,8 +16,9 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_family(s) == [s EXCEPT !.r_family = "pending", !.c_family_kind = "-"]
 Ask_halt(s) == [s EXCEPT !.r_halt = "pending", !.c_halt_standing = "-"]
+Ask_invocations(s) == [s EXCEPT !.r_invocations = "pending", !.c_invocations_kind = "-", !.c_invocations_pending = "-"]
 Ask_lists(s) == [s EXCEPT !.r_lists = "pending", !.c_lists_any = "-"]
-Ask_roster(s) == [s EXCEPT !.r_roster = "pending", !.c_roster_kind = "-", !.c_roster_holders = "-", !.c_roster_pending = "-"]
+Ask_roster(s) == [s EXCEPT !.r_roster = "pending", !.c_roster_kind = "-", !.c_roster_holders = "-"]
 Open_announce(s) == [s EXCEPT !.sheet = "announce"]
 Open_cosign(s) == [s EXCEPT !.sheet = "cosign"]
 Open_drill(s) == [s EXCEPT !.sheet = "drill"]
@@ -49,6 +50,7 @@ Drop_target_keys(s) == [s EXCEPT !.l_target_keys = "false"]
 Drop_usb_folder(s) == [s EXCEPT !.l_usb_folder = "blank"]
 Match_family(s) == TRUE
 Match_roster(s) == TRUE
+Match_invocations(s) == TRUE
 Match_halt(s) == TRUE
 Match_lists(s) == TRUE
 
@@ -87,7 +89,9 @@ Init == st =
          r_roster |-> "idle",
          c_roster_kind |-> "-",
          c_roster_holders |-> "-",
-         c_roster_pending |-> "-",
+         r_invocations |-> "idle",
+         c_invocations_kind |-> "-",
+         c_invocations_pending |-> "-",
          r_halt |-> "idle",
          c_halt_standing |-> "-",
          r_lists |-> "idle",
@@ -101,12 +105,19 @@ Answer_family ==
     /\ \/ st' = Norm([st EXCEPT !.r_family = "failed"])
        \/ \E a \in Answers_family : st' = Norm([st EXCEPT !.r_family = "ok", !.c_family_kind = a.kind])
 
-Answers_roster == {a \in [kind : {"listed", "not_mounted", "not_judged"}, holders : {"false", "true"}, pending : {"false", "true"}] : ((a.kind = "listed") \/ ((~(a.holders = "true")) /\ (~(a.pending = "true"))))}
+Answers_roster == {a \in [kind : {"listed", "not_mounted", "not_judged"}, holders : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.holders = "true")))}
 
 Answer_roster ==
     /\ st.r_roster = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_roster = "failed"])
-       \/ \E a \in Answers_roster : st' = Norm([st EXCEPT !.r_roster = "ok", !.c_roster_kind = a.kind, !.c_roster_holders = a.holders, !.c_roster_pending = a.pending])
+       \/ \E a \in Answers_roster : st' = Norm([st EXCEPT !.r_roster = "ok", !.c_roster_kind = a.kind, !.c_roster_holders = a.holders])
+
+Answers_invocations == {a \in [kind : {"listed", "not_mounted", "refused"}, pending : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.pending = "true")))}
+
+Answer_invocations ==
+    /\ st.r_invocations = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_invocations = "failed"])
+       \/ \E a \in Answers_invocations : st' = Norm([st EXCEPT !.r_invocations = "ok", !.c_invocations_kind = a.kind, !.c_invocations_pending = a.pending])
 
 Answers_halt == {a \in [standing : {"clear", "in_force", "unreadable"}] : TRUE}
 
@@ -124,7 +135,7 @@ Answer_lists ==
 
 Confirm_drill ==
     /\ st.sheet = "drill"
-    /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st)))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
 
 Cancel_drill ==
     /\ st.sheet = "drill"
@@ -132,7 +143,7 @@ Cancel_drill ==
 
 Confirm_drill_node ==
     /\ st.sheet = "drill_node"
-    /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st)))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
 
 Cancel_drill_node ==
     /\ st.sheet = "drill_node"
@@ -140,7 +151,7 @@ Cancel_drill_node ==
 
 Confirm_announce ==
     /\ st.sheet = "announce"
-    /\ st' \in {Norm(t) : t \in ({Ask_lists(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st)))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_lists(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
 
 Cancel_announce ==
     /\ st.sheet = "announce"
@@ -148,7 +159,7 @@ Cancel_announce ==
 
 Confirm_halt_sheet ==
     /\ st.sheet = "halt_sheet"
-    /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_roster(Ask_family(Set_write_outcome_halt_sent(Set_dialog_none(Close(st)))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_halt_sent(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
 
 Cancel_halt_sheet ==
     /\ st.sheet = "halt_sheet"
@@ -156,7 +167,7 @@ Cancel_halt_sheet ==
 
 Confirm_cosign ==
     /\ st.sheet = "cosign"
-    /\ st' \in {Norm(t) : t \in ({Ask_roster(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st)))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_invocations(Ask_roster(Set_write_outcome_error(Set_dialog_none(Close(st)))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
 
 Cancel_cosign ==
     /\ st.sheet = "cosign"
@@ -205,17 +216,17 @@ Press_refresh_one ==
     /\ st.sheet = "none"
     /\ (st.l_edition = "one")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_lists(Ask_halt(Ask_roster(Ask_family(st))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_lists(Ask_halt(Ask_invocations(Ask_roster(Ask_family(st)))))}}
 
 Press_refresh_other ==
     /\ st.sheet = "none"
     /\ (st.l_edition = "other")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_halt(Ask_roster(Ask_family(st)))}}
+    /\ st' \in {Norm(t) : t \in {Ask_halt(Ask_invocations(Ask_roster(Ask_family(st))))}}
 
 Press_edition_probed_other ==
     /\ st.sheet = "none"
-    /\ ((((((st.l_edition = "one") /\ (st.r_family = "idle")) /\ (st.r_roster = "idle")) /\ (st.r_halt = "idle")) /\ (st.r_lists = "idle")) /\ (st.l_dialog = "none"))
+    /\ (((((((st.l_edition = "one") /\ (st.r_family = "idle")) /\ (st.r_roster = "idle")) /\ (st.r_invocations = "idle")) /\ (st.r_halt = "idle")) /\ (st.r_lists = "idle")) /\ (st.l_dialog = "none"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_edition_other(st)}}
 
@@ -335,7 +346,7 @@ Press_sheet_close ==
 
 Press_cosign_open ==
     /\ st.sheet = "none"
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
+    /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_dialog_cosign(st)}}
 
@@ -365,7 +376,7 @@ Press_export_dismiss ==
 
 Press_details_open ==
     /\ st.sheet = "none"
-    /\ ((((st.r_family = "ok") /\ (st.c_family_kind = "live")) \/ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ ((st.c_roster_holders = "true") \/ (st.c_roster_pending = "true")))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ (((((st.r_family = "ok") /\ (st.c_family_kind = "live")) \/ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) \/ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true"))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_dialog_details(st)}}
 
@@ -378,6 +389,7 @@ Press_details_close ==
 Next ==
     \/ Answer_family
     \/ Answer_roster
+    \/ Answer_invocations
     \/ Answer_halt
     \/ Answer_lists
     \/ Confirm_drill
@@ -429,6 +441,7 @@ Spec == Init /\ [][Next]_st
 Inv_L11_answer_is_about_its_question ==
     (st.r_family # "idle" => Match_family(st))
     /\ (st.r_roster # "idle" => Match_roster(st))
+    /\ (st.r_invocations # "idle" => Match_invocations(st))
     /\ (st.r_halt # "idle" => Match_halt(st))
     /\ (st.r_lists # "idle" => Match_lists(st))
 Inv_L12_drill_from_drill_shown_is_sent ==
@@ -550,30 +563,37 @@ Inv_L3_holders_honest_zero ==
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")) => st.r_roster = "ok")
 Inv_L2_pending_exactly_one_state ==
     TRUE =>
-    /\ ((st.r_roster = "idle") \/ (st.r_roster = "pending") \/ (st.r_roster = "failed") \/ ((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))) \/ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))) \/ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")))
-    /\ ~((st.r_roster = "idle") /\ (st.r_roster = "pending"))
-    /\ ~((st.r_roster = "idle") /\ (st.r_roster = "failed"))
-    /\ ~((st.r_roster = "idle") /\ ((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))))
-    /\ ~((st.r_roster = "idle") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))))
-    /\ ~((st.r_roster = "idle") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")))
-    /\ ~((st.r_roster = "pending") /\ (st.r_roster = "failed"))
-    /\ ~((st.r_roster = "pending") /\ ((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))))
-    /\ ~((st.r_roster = "pending") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))))
-    /\ ~((st.r_roster = "pending") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")))
-    /\ ~((st.r_roster = "failed") /\ ((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))))
-    /\ ~((st.r_roster = "failed") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))))
-    /\ ~((st.r_roster = "failed") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")))
-    /\ ~(((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))))
-    /\ ~(((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")))
-    /\ ~((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")))
+    /\ ((st.r_invocations = "idle") \/ (st.r_invocations = "pending") \/ (st.r_invocations = "failed") \/ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")) \/ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")) \/ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))) \/ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
+    /\ ~((st.r_invocations = "idle") /\ (st.r_invocations = "pending"))
+    /\ ~((st.r_invocations = "idle") /\ (st.r_invocations = "failed"))
+    /\ ~((st.r_invocations = "idle") /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")))
+    /\ ~((st.r_invocations = "idle") /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")))
+    /\ ~((st.r_invocations = "idle") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))))
+    /\ ~((st.r_invocations = "idle") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
+    /\ ~((st.r_invocations = "pending") /\ (st.r_invocations = "failed"))
+    /\ ~((st.r_invocations = "pending") /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")))
+    /\ ~((st.r_invocations = "pending") /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")))
+    /\ ~((st.r_invocations = "pending") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))))
+    /\ ~((st.r_invocations = "pending") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
+    /\ ~((st.r_invocations = "failed") /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")))
+    /\ ~((st.r_invocations = "failed") /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")))
+    /\ ~((st.r_invocations = "failed") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))))
+    /\ ~((st.r_invocations = "failed") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
+    /\ ~(((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")) /\ ((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")))
+    /\ ~(((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")) /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))))
+    /\ ~(((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")) /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
+    /\ ~(((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")) /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))))
+    /\ ~(((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")) /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
+    /\ ~((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))) /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")))
 Inv_L3_pending_honest_zero ==
     TRUE =>
-    /\ ((st.r_roster = "idle") => st.r_roster = "idle")
-    /\ ((st.r_roster = "pending") => st.r_roster = "pending")
-    /\ ((st.r_roster = "failed") => st.r_roster = "failed")
-    /\ (((st.r_roster = "ok") /\ ((st.c_roster_kind = "not_mounted") \/ (st.c_roster_kind = "not_judged"))) => st.r_roster = "ok")
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (~(st.c_roster_pending = "true"))) => st.r_roster = "ok")
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")) => st.r_roster = "ok")
+    /\ ((st.r_invocations = "idle") => st.r_invocations = "idle")
+    /\ ((st.r_invocations = "pending") => st.r_invocations = "pending")
+    /\ ((st.r_invocations = "failed") => st.r_invocations = "failed")
+    /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "refused")) => st.r_invocations = "ok")
+    /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")) => st.r_invocations = "ok")
+    /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))) => st.r_invocations = "ok")
+    /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
 Inv_L2_canonical_exactly_one_state ==
     (st.l_edition = "one") =>
     /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
@@ -637,6 +657,6 @@ Inv_L3_history_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     (((st.r_halt = "ok") /\ (st.c_halt_standing = "in_force")) => st.r_halt = "ok")
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")) => st.r_roster = "ok")
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")) => st.r_roster = "ok")
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_pending = "true")) => st.r_roster = "ok")
+    /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
+    /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
 ================================================================

@@ -229,6 +229,7 @@ of any version serves a list of media items to observe.
 - id: gallery-items-not-served
   card: 'a grid of the media shared at one circle, filtered by kind: each item drawn with its description and its AI disclosure, or closed with "Not shown: no description", with its class, ratings, content warnings, creator, size and date (the draft''s read `items` and everything drawn from it)'
   code: 'no screen draws this card and no client call lists media items: CIRISApp.kt declares no screen for it, ui/primitives has no Media primitive, the route map has no media-list route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; NodeCore has the builders and ingest functions only, src/ingest.rs:1323-1660 and :3452-3548, and no compose in src/compose.rs lists media items with their payload). So the read `items` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_gallery_items'
   blocked_on: 'CIRISNodeCore: a compose that lists the media items at a circle with their payload fields and the cw_class rows standing on them; then CIRISServer: a route for it (NodeCore folds in at Server 1.0, Cargo.toml, the ciris-node-core line); then a screen here'

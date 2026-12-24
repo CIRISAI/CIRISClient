@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A node that keeps the request (`contacts:connect-request`, 0.7.7: pending, CIRISServer; CIRISClient#646), and one that does not. */
+/** A node that keeps the request (`contacts:connect-request`, from CIRISServer 0.7.7; CIRISClient#646), and one that does not. */
 class KeptRequestsWireTest {
     private val node = PersonRequestNode()
     private val client = CIRISApiClient(node.url)

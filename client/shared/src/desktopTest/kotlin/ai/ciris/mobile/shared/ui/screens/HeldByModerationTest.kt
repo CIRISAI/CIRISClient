@@ -139,7 +139,7 @@ class HeldByModerationTest {
         FirstRunKit.Scene(420, 900, 1f) {
             FirstRunKit.Themed {
                 ChatScreen(
-                    viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", onBack = {}, memberCount = 3,
+                    viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", memberCount = 3,
                     roomFiles = { FilesViewModel(drive(filesAt ?: none), FilesCohort.COMMUNITY, room = it).also { v -> made += v } },
                     onModerateItem = { _, _ -> },
                 )

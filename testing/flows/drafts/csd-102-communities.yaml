@@ -1,13 +1,13 @@
 csd: CSD-102
 flow: csd_102_communities
-title: Found a community on the Neighbours hub, read its rule, and see who signs before leaving
+title: Found a community on the Neighbours hub, read its rule, and read what leaving means
 description: >-
   CSD-102 §4, driven. The governance section sits on the circle's own Rules hub
   (LayerGlobalCommunities), not on a card beside it. A room of one needs no
   contact, so everything here runs on one node: found it under the default rule,
-  read the rule and your role back from the node, and open the leave confirm to
-  see its three facts — then cancel, because leaving is the one act a flow
-  cannot take back.
+  read the rule and your role back from the node, and read what leaving means
+  above its button. Leave itself is not pressed: it is one step, and the one act
+  a flow cannot take back.
 # Floor: no release carries this card yet. Every tag below is a literal in
 # CommunityTags (ui/screens/CommunitiesScreens.kt) except the confirm sheet's,
 # which ConfirmSheet builds by interpolation ("sheet_$tagPrefix",
@@ -33,6 +33,9 @@ steps:
       - input: {input_community_name: "Flow allotment"}
       - click: opt_community_protocol_founder_only
       - click: btn_community_create_submit
+      # founding is confirmed (CC: group:roster attest): what it founds, who is seated, who signs
+      - wait: community_found_fact_3
+      - click: btn_community_found_confirm
     expect:
       screen: LayerGlobalCommunities
       state: populated
@@ -49,20 +52,10 @@ steps:
     expect:
       visible: [btn_community_open_moderation, txt_community_appoint_unavailable]
 
-  - step_id: leave_names_who_signs
-    title: Leave is behind three facts, and cancelling changes nothing
-    do:
-      - click: btn_community_leave
+  - step_id: leaving_says_what_it_means_before_it_is_pressed
+    title: What leaving means stands above its button
     expect:
-      visible: [sheet_community_leave, community_leave_fact_1, community_leave_fact_2, community_leave_fact_3, btn_community_leave_confirm]
-
-  - step_id: cancel_leaves_it_standing
-    title: Cancel returns to the room
-    do:
-      - click: btn_community_leave_cancel
-    expect:
-      visible: [card_community_detail]
-      absent: [sheet_community_leave]
+      visible: [txt_layer_global_communities_leave_note, btn_community_leave]
 
   - step_id: a_node_without_the_route
     title: A node without /v1/communities says so and is not "you are in none"

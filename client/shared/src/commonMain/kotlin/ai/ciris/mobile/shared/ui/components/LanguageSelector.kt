@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.availableLanguages
 import ai.ciris.mobile.shared.localization.currentLanguageInfo
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.SupportedLanguage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +51,7 @@ fun LanguageSelector(
     val languages = availableLanguages()
     var expanded by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier.testable("language_selector")) {
+    Box(modifier = modifier.testableWithHandler("language_selector") { expanded = true }) {
         // Current language button - use Box with background instead of Surface to avoid theming artifacts
         Box(
             modifier = Modifier
@@ -111,6 +112,12 @@ fun LanguageSelector(
         ) {
             languages.forEach { language ->
                 val isSelected = language.code == currentLanguage.code
+                val choose = {
+                    PlatformLogger.i("LanguageSelector", "Language selected: ${language.code} (${language.englishName})")
+                    localization?.setLanguage(language.code)
+                    onLanguageChanged?.invoke(language.code)
+                    expanded = false
+                }
                 DropdownMenuItem(
                     text = {
                         Row(
@@ -131,13 +138,8 @@ fun LanguageSelector(
                             }
                         }
                     },
-                    onClick = {
-                        PlatformLogger.i("LanguageSelector", "Language selected: ${language.code} (${language.englishName})")
-                        localization?.setLanguage(language.code)
-                        onLanguageChanged?.invoke(language.code)
-                        expanded = false
-                    },
-                    modifier = Modifier.testable("language_option_${language.code}")
+                    onClick = choose,
+                    modifier = Modifier.testableWithHandler("language_option_${language.code}") { choose() }
                 )
             }
         }

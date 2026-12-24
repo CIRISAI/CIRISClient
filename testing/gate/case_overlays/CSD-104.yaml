@@ -1,0 +1,43 @@
+# One node another node knows, opened from the peer list. The route takes the peer's own id, which every node a home knows has.
+given:
+  "/v1/federation/peers/{key_id}": peer
+  "/v1/federation/peers/{key_id}/sas": peer
+  "/v1/federation/peers/{key_id}/appearance": peer
+  "/v1/federation/peers/{key_id}/trust": peer
+  option: device                             # the four trust settings: every peer page has them
+tags:
+  banner: [banner_federation_error]          # ErrorBanner, drawn from ui/screens/federation/NetworkIdentityScreen.kt:631 (CSD-032's file)
+  banner_dismiss: [btn_dismiss_error]        # the same, :657
+merge:
+  inputs:
+    local:
+      icon: {example: star}
+      fg: {example: "#00d4ff"}
+      bg: {example: "#1a1a2e"}
+    reads:
+      peer:
+        answers:
+          trusted:   {real: peer, carries: {kind: found, trust: trusted}}
+          not_found: {status: 404, body: {error: peer not found}, carries: {kind: not_found, trust: trusted}}       # federation_peers.rs:600
+          # auth/operator_gate.rs:35 and federation_peers.rs:201: this device itself is never refused, an app that reads another node is.
+          # No reason id, so no reason is looked for
+          not_the_owner: {status: 403, body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}, carries: {kind: refused, trust: trusted}}
+      sas:
+        answers:
+          not_mounted: {real: peer, carries: {kind: not_mounted, verified: false}}       # 0.6 took the route away (federation_peers.rs:785): 404, no body
+          # an older server, 0.5.255 federation_peers.rs:864-962
+          ready:
+            status: 200
+            body: {data: {key_id: "node-9f3c2a71", words: [abandon, ribbon, gravity, orbit, velvet], digits: "482915", verified: null, verified_at: null}}
+            carries: {kind: ready, verified: false}
+          not_in_directory:
+            status: 404
+            body: {error: PEER_SAS_UNAVAILABLE, key_id: "node-9f3c2a71", detail: 'peer key_id not found in federation directory: "node-9f3c2a71"'}
+            carries: {kind: not_in_directory, verified: false}
+    writes:
+      set_trust:
+        then_press: [btn_confirm_block]          # the option pressed is the first one by name, "Blocked", and the app asks before that one: the card's §2 says it stays
+        never: "it blocks a person this home talks to: a newer server leaves their chat and takes nothing from them any more"      # peer_block.rs:83, 567-571
+        refused: {status: 403, keyed_on: reason_id, reasons: [auth.owner_gate.not_owner]}      # contacts_chat.rs:339-345, the gate of peer_block.rs:542
+      save_appearance:                           # `done` is the real node's answer. 0.7.8 says 500 for every id that starts with `urn:` (federation_peers.rs:334, graph_config.rs:1101)
+        refused: {status: 403, keyed_on: none, body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}}      # federation_peers.rs:201-204

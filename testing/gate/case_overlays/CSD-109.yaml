@@ -1,0 +1,32 @@
+# CSD-109 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
+# Server 0.7.8 keeps an ignore: a waiting entry carries `ignore`, an ignored one is listed (contacts_chat.rs:503-556, 618-722).
+# `accept` = held is a 0.5 node's answer (a 2xx with a reason id): 0.7.8 never gives it, so the proxy says it.
+# No home has an invitation whose sender is not proven: no route makes one (rooms/inviter_proof.rs).
+given:
+  request: request_in
+  ignored: request_ignored
+  /v1/contacts/requests/{grant_id}/ignore: request_in
+merge:
+  inputs:
+    reads:
+      requests:
+        answers:
+          populated:  {real: request_in, carries: {kind: listed, waiting: true, ignored: false, ignorable: true}}
+          empty:      {absent: request_in, carries: {kind: listed, waiting: false, ignored: false, ignorable: false}}
+          # contacts_chat.rs:569, a delegated session without the chat-read verb
+          refused:    {status: 403, keyed_on: reason_id, reasons: [contacts.delegation_denied], carries: {kind: refused, waiting: false, ignored: false, ignorable: false}}
+          # a node older than 0.5.237 has no such route: a 404 with no id
+          not_served: {status: 404, carries: {kind: not_served, waiting: false, ignored: false, ignorable: false}}
+    writes:
+      accept:
+        refused: {status: 404, keyed_on: reason_id, reasons: [contacts.unknown_fed_id]}               # contacts_chat.rs:1379
+        done:
+          added: {real: request_in}
+          held:                               # the key it names is still on its way (CSD-005 section 3, "whose key this node does not hold yet")
+            status: 202
+            body: {reason_id: contacts.awaiting_key_body, error: "the key is still on its way", key_id: "urn:ietf:params:oauth:ckt:sha-256:gJ_mKrazbcPvLdLlrA09iuj08KjDuuaAOXFcgItEC24", fed_id: "urn:ietf:params:oauth:ckt:sha-256:gJ_mKrazbcPvLdLlrA09iuj08KjDuuaAOXFcgItEC24", converges_on_its_own: true}
+      ignore:
+        refused: {status: 404, keyed_on: reason_id, reasons: [contacts.request_not_found]}            # contacts_chat.rs:646
+        # a home has one stranger's request, and `accept` = added takes it: so the yes to an ignore is said for the node (661-668)
+        done: {status: 200, body: {state: ignored, grant_attestation_id: "5b8f0c1d2e3a4b5c", ignore_id: "5b8f0c1d2e3a4b5c"}}
+      unignore: {refused: {status: 404, keyed_on: reason_id, reasons: [contacts.request_not_ignored]}}  # contacts_chat.rs:700

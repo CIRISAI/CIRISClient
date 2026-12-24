@@ -260,15 +260,17 @@ class CylinderLayout(
      * @param nodes The nodes to project
      * @param centerX Screen center X
      * @param centerY Screen center Y
+     * @param movedX How far the whole picture was dragged sideways
      * @return Nodes sorted by depth (furthest first for correct z-order)
      */
     fun projectNodes(
         nodes: List<GraphNodeDisplay>,
         centerX: Float,
-        centerY: Float
+        centerY: Float,
+        movedX: Float
     ): List<Pair<GraphNodeDisplay, ProjectedPoint>> {
         return nodes.map { node ->
-            val projected = projectNode(node, centerX, centerY)
+            val projected = projectNode(node, centerX, centerY, movedX)
             node to projected
         }.sortedByDescending { it.second.depth } // Draw furthest first
     }
@@ -276,11 +278,15 @@ class CylinderLayout(
     /**
      * Project a single node to screen coordinates.
      * HORIZONTAL cylinder: rings are vertical slices, rotation spins around X-axis.
+     *
+     * [movedX] moves the point with its ring. Moving [centerX] instead only moves the eye: the rings went
+     * the whole way of a drag and the points about a tenth of it.
      */
     fun projectNode(
         node: GraphNodeDisplay,
         centerX: Float,
-        centerY: Float
+        centerY: Float,
+        movedX: Float
     ): ProjectedPoint {
         // Apply rotation to get 3D position
         // For horizontal cylinder, theta rotates in YZ plane (vertical circle)
@@ -293,7 +299,7 @@ class CylinderLayout(
         // Z = depth (towards/away from viewer)
         val y3d = radius * sin(rotatedTheta)  // Vertical displacement
         val z3d = radius * cos(rotatedTheta)  // Depth
-        val x3d = node.cylinderX - centerX    // Horizontal ring position
+        val x3d = node.cylinderX + movedX - centerX    // Horizontal ring position
 
         // Perspective projection
         val perspectiveFactor = focalLength / (focalLength + z3d)

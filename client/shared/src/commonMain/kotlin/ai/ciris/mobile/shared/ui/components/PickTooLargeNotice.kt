@@ -26,12 +26,18 @@ import androidx.compose.ui.unit.dp
  * can sit inside one; [tag] names it and `<tag>_dismiss` closes it.
  */
 @Composable
-fun PickTooLargeNotice(refusal: PickTooLarge, tag: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun PickTooLargeNotice(
+    refusal: PickTooLarge,
+    tag: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissTag: String = "${tag}_dismiss",
+) {
     val text = localizedString(
         "mobile.files_too_large",
         mapOf("name" to refusal.name, "size" to humanBytes(refusal.sizeBytes), "limit" to humanBytes(refusal.limitBytes)),
     )
-    RefusalNoticeRow(text, tag, onDismiss, modifier)
+    RefusalNoticeRow(text, tag, onDismiss, modifier, dismissTag)
 }
 
 /**
@@ -72,7 +78,7 @@ fun AttachmentRefusalNotice(
 }
 
 @Composable
-private fun RefusalNoticeRow(text: String, tag: String, onDismiss: () -> Unit, modifier: Modifier) {
+private fun RefusalNoticeRow(text: String, tag: String, onDismiss: () -> Unit, modifier: Modifier, dismissTag: String = "${tag}_dismiss") {
     val t = CirisTheme.tokens
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testable(tag, text),
@@ -80,6 +86,6 @@ private fun RefusalNoticeRow(text: String, tag: String, onDismiss: () -> Unit, m
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(text, style = CirisTheme.type.body, color = t.danger, modifier = Modifier.weight(1f))
-        CirisTextButton(label = localizedString("mobile.common_dismiss"), tag = "${tag}_dismiss", onClick = onDismiss)
+        CirisTextButton(label = localizedString("mobile.common_dismiss"), tag = dismissTag, onClick = onDismiss)
     }
 }

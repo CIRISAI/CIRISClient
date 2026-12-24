@@ -20,21 +20,25 @@ sealed interface LogsDownload {
     /**
      * 502 from the NODE, not the agent (CIRISClient#374). On a folded install (agent 3.0 behind a 0.6
      * node) `/v1/telemetry` is a brain prefix the node reverse-proxies; when the agent does not answer,
-     * the node's proxy answers 502 with a plain-text body `upstream <url>: <error>` (CIRISServer
-     * `src/proxy.rs` `gateway_err`). The node is up; the agent behind it is not answering.
+     * the node's proxy answers 502 ([isNodeGatewayRefusal]). The node is up; the agent behind it is not
+     * answering.
      */
     data object AgentNotAnswering : LogsDownload
-    /** Anything else: the status and the agent's own words, when it said any. */
-    data class Failed(val status: Int, val detail: String?) : LogsDownload
+    /** Anything else: the status, the answer's own words when it said any, and its reason id when it named one. */
+    data class Failed(val status: Int, val detail: String?, val reasonId: String? = null) : LogsDownload
 }
 
 /**
- * Is this the node's reverse proxy saying the agent behind it did not answer? Its 502 body is plain
- * text beginning `upstream `. The agent's own 502 (its proxy towards the node) is JSON with a
- * `detail`, and is not this.
+ * Is this the node's reverse proxy saying the agent behind it did not answer? Since 0.7.7 its 502 names itself,
+ * `proxy.agent_not_answering` (CIRISServer#1055); an earlier node sends plain text beginning `upstream `.
+ * The agent's own 502 (its proxy towards the node) is JSON with a `detail`, and is not this; nor is
+ * `proxy.agent_answer_not_passed`, where the agent did answer and the node could not pass it on.
  */
 fun isNodeGatewayRefusal(status: Int, body: String): Boolean =
-    status == 502 && body.trimStart().startsWith("upstream ")
+    status == 502 && (
+        body.trimStart().startsWith("upstream ") ||
+            NodeRefusal.fromBody(status, body).reasonId == "proxy.agent_not_answering"
+        )
 
 /** What a log read is asked of: the brain's `/v1/telemetry/logs`, or the node's own `/v1/node/telemetry/logs`. */
 enum class LogsRoute { BRAIN, NODE_OWN }
@@ -121,6 +125,25 @@ private fun oldestFirst(lines: List<SystemLogApiData>): List<SystemLogApiData> {
 data class OriginLine(val origin: LogOrigin, val line: SystemLogApiData)
 
 /**
+ * The `service` of every line the node wrote, in the AI assistant's answer (CIRISAgent 3.1.1,
+ * `telemetry_logs_reader.py` `NODE_SERVICE`; its `service` filter selects them).
+ */
+const val NODE_SERVICE_AT_AGENT = "ciris_node"
+
+/**
+ * Whose each line is: who wrote it, not who handed it over. The AI assistant's answer holds the
+ * node's lines as well ([NODE_SERVICE_AT_AGENT]), and those are this device's. Where the node's own
+ * route answered with lines they are the same ones a second time, and go. Where it has none (a node
+ * inside the assistant's process, as on every phone, writes no file of its own) or did not answer,
+ * they are the only ones there are.
+ */
+fun linesByWriter(pages: Map<LogOrigin, List<SystemLogApiData>>): Map<LogOrigin, List<SystemLogApiData>> {
+    val (nodes, own) = (pages[LogOrigin.AGENT] ?: return pages).partition { it.service == NODE_SERVICE_AT_AGENT }
+    if (nodes.isEmpty()) return pages
+    return mapOf(LogOrigin.DEVICE to pages[LogOrigin.DEVICE].orEmpty().ifEmpty { nodes }, LogOrigin.AGENT to own)
+}
+
+/**
  * **The one stream** (CIRISClient#477): every origin's page in one list, ordered by time, oldest
  * first, each line keeping its origin, cut to the newest [limit]. A line whose timestamp is not a
  * time sorts as the oldest. The sort is stable, so lines of one origin in one microsecond keep the
@@ -185,6 +208,33 @@ fun parseNodeLogs(raw: String): SystemLogsData {
     val total = (data["total"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: logs.size
     val more = (data["has_more"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
     return SystemLogsData(logs = logs, total = total, hasMore = more)
+}
+
+/**
+ * What a line's writer sent with it, for the open line: who and what it is about, what went wrong, then the rest, by
+ * the writer's own names. A correlation id that is the trace's own is not said twice, a value the audit trail repeats
+ * under a name already said is not either, and an empty value is not said at all.
+ */
+internal fun logDetails(
+    trace: String?,
+    correlation: String?,
+    user: String?,
+    entity: String?,
+    error: Map<String, kotlinx.serialization.json.JsonElement>,
+    rest: Map<String, kotlinx.serialization.json.JsonElement>,
+): Map<String, String> {
+    fun plain(v: kotlinx.serialization.json.JsonElement): String =
+        if (v is kotlinx.serialization.json.JsonNull) "" else (v as? kotlinx.serialization.json.JsonPrimitive)?.content ?: v.toString()
+    val said = linkedMapOf<String, String>()
+    fun say(name: String, value: String?) {
+        if (!value.isNullOrBlank() && value != "{}" && value != "[]" && name !in said) said[name] = value
+    }
+    say("correlation_id", correlation?.takeIf { it != trace })
+    say("user_id", user)
+    say("entity_id", entity)
+    error.forEach { (name, value) -> say(name, plain(value)) }
+    rest.forEach { (name, value) -> if (name != "error_details" || error.isEmpty()) say(name, plain(value)) }
+    return said
 }
 
 /** The two log reads System Logs makes, as an interface so the view model is driven by a fake in tests. */

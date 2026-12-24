@@ -19,7 +19,7 @@ data class PortMapping(
     val applies: String? = null,
     /** The mesh running now, `{enabled, status, …}`, or null when none runs. */
     @SerialName("running") private val runningNow: JsonElement? = null,
-    /** 0.7.7 (CIRISServer, pending): put the question to the person now. Absent on an older node: never put it. */
+    /** From CIRISServer 0.7.7: put the question to the person now. Absent on an older node: never put it. */
     val ask: Boolean? = null,
     /** 0.7.7: what holds, which the switch is drawn from. Absent on an older node: [setting]. */
     val enabled: Boolean? = null,

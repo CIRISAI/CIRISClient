@@ -79,7 +79,11 @@
      "type": "bool"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/agent/history"
+   }
   },
   "runtime": {
    "of": [],
@@ -93,7 +97,11 @@
    },
    "where": [
     "not runtime.forbidden or not runtime.paused"
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
   }
  },
  "previews": {},
@@ -144,7 +152,11 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/agent/interact"
+   }
   },
   "pause": {
    "family": null,
@@ -169,7 +181,11 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
   },
   "resume": {
    "family": null,
@@ -194,7 +210,11 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/runtime/{}"
+   }
   }
  },
  "drawn": [
@@ -385,7 +405,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "runtime_refused != none",
+   "present": "runtime_refused in [pause, resume] or (runtime_refused = unconfirmed and runtime != ok)",
    "tags": {
     "root": "txt_interact_runtime_refusal"
    }

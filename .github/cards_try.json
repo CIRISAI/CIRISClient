@@ -1,13 +1,4 @@
 {
- "state": "logfix",
- "tests": [
-  "*ConfirmSheetDrawnTest*",
-  "*DesktopCaptureFailureTest*",
-  "*VideoSizesThroughTheCallTest*",
-  "*LogSecretsScanTest*",
-  "*AnswerForLogTest*",
-  "*TypedSecretsStayPutTest*",
-  "*TrayRingNotifierTest*",
-  "*DebugBundle*Test*"
- ]
+ "state": "rel08",
+ "tests": []
 }

@@ -69,7 +69,6 @@ class LogsScreenDrawnTest {
                 onFilterChange = {},
                 onSearchChange = {},
                 onToggleAutoScroll = {},
-                onNavigateBack = {},
                 onDownload = onDownload,
                 downloadState = download,
                 onShare = if (canShare) onShare else null,
@@ -117,6 +116,44 @@ class LogsScreenDrawnTest {
     }
 
     @Test
+    fun the_download_line_is_tagged_by_what_it_says() {
+        val kinds = mapOf(
+            LogsDownloadState.Working to "txt_logs_downloading",
+            LogsDownloadState.Saved("Downloads/ciris-logs.zip", 3) to "txt_logs_saved",
+            LogsDownloadState.SavedLocal("Downloads/device.txt", null, LocalCause.NO_AGENT) to "txt_logs_saved",
+            LogsDownloadState.SavedLocal("Downloads/device.txt", null, LocalCause.AGENT_SILENT) to "txt_logs_saved_unanswered",
+            LogsDownloadState.SavedLocal("Downloads/device.txt", null, LocalCause.NOT_OWNER) to "txt_logs_saved_own_only",
+        )
+        for ((state, tag) in kinds) render(withAgent, state) {
+            assertEquals(listOf(tag), registered.keys.filter { it.startsWith("txt_logs_saved") || it == "txt_logs_downloading" }, "$state")
+            assertEquals(registered["logs_download_result"], registered[tag])
+        }
+    }
+
+    @Test
+    fun each_read_says_its_state_and_the_count_waits_for_an_answer() {
+        val both = mapOf(LogOrigin.DEVICE to 1, LogOrigin.AGENT to 1)
+        render(withAgent.copy(answered = both)) {
+            assertEquals("populated", registered["state_logs_device"])
+            assertEquals("populated", registered["state_logs_agent"])
+        }
+        render(withAgent.copy(logs = emptyList(), isLoading = true)) {
+            assertEquals("loading", registered["state_logs_agent"])
+            assertTrue("txt_logs_count" in registered)
+        }
+        // No words are loaded in this test, so the number itself is asked of the rule the line draws from.
+        assertEquals(null, logsCount(withAgent.copy(logs = emptyList(), isLoading = true)))
+        assertEquals(0, logsCount(withAgent.copy(logs = emptyList(), answered = both)))
+        assertEquals(2, logsCount(withAgent))
+        render(deviceOnly.copy(answered = mapOf(LogOrigin.DEVICE to 1))) {
+            assertFalse("state_logs_agent" in registered, "no assistant here, so nothing is said about one")
+        }
+        render(agentSilent.copy(answered = mapOf(LogOrigin.DEVICE to 1), silent = setOf(LogOrigin.AGENT))) {
+            assertEquals("error", registered["state_logs_agent"])
+        }
+    }
+
+    @Test
     fun there_is_no_source_selector() {
         for (state in listOf(deviceOnly, withAgent, agentSilent)) render(state) {
             val source = registered.keys.filter { it.startsWith("dropdown_logs_source") || it.startsWith("menu_logs_source") }
@@ -135,9 +172,9 @@ class LogsScreenDrawnTest {
     @Test
     fun a_silent_agent_is_said_above_the_devices_lines() {
         render(agentSilent) {
-            assertTrue(LogsTags.unread(LogOrigin.AGENT) in registered, "${registered.keys}")
+            assertTrue(LogsTags.UNREAD_AGENT in registered, "${registered.keys}")
             assertTrue(registered.keys.any { it.startsWith("logs_row_msg_") }, "and the device's lines are still drawn")
-            assertFalse(LogsTags.unread(LogOrigin.DEVICE) in registered)
+            assertFalse(LogsTags.UNREAD_DEVICE in registered)
         }
     }
 

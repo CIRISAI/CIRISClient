@@ -1,0 +1,50 @@
+# The switch stands on More, This device. Both More and that page are `MorePage` to the app, and the walk to `MorePage` ends on
+# More itself, where nothing asks for the setting: This device is opened from there, and that is when the page asks.
+#
+# Never answer the router question, and never press the switch: "Allow", or the switch, has the router of whoever runs this open a
+# port. "Not now" and "off" are the same request with another word in it, so no run may send either. The cases of the two writes
+# press the question's own buttons, which stand at the end of a first setup only and not on This device: so both writes wait for a
+# thing no run makes. What a refusal looks like is not told here either.
+opened_by: {press: [nav_more_device]}
+merge:
+  inputs:
+    reads:
+      setting:
+        answers:
+          "off":        {real: device, carries: {kind: served, stored: false, next_boot: false, ask: false, router: none}}
+          # Three answers that draw nothing here on purpose, as before any answer (the card's `terminal`): there is nothing a case could look for.
+          not_the_owner: {status: 403, body: {error: contacts and chat are owner (SYSTEM_ADMIN) surfaces, reason_id: auth.owner_gate.not_owner}, carries: {kind: refused, stored: false, next_boot: false, ask: false, router: none}}      # contacts_chat.rs:339
+          older_node:    {status: 404, carries: {kind: not_served, stored: false, next_boot: false, ask: false, router: none}}      # before 0.6.14: no body
+          on_an_iphone:                       # self_network.rs:66
+            status: 200
+            body: {setting: null, asked: false, enabled: false, ask: false, offered: false, applies: now, running: null}
+            carries: {kind: not_offered, stored: false, next_boot: false, ask: false, router: none}
+          # What the page says of the router, from self_network.rs `view` and `status_of`; the words of `reachability` are edge 47.7.1's.
+          # No port is open for any of them: the answers are written.
+          opened:
+            status: 200
+            body: {setting: true, asked: true, enabled: true, ask: false, offered: true, applies: now, running: {enabled: true, status: mapped, reachability: mapped, cgnat_detected: false, ports: 2, held: 2, pending: 0, failed: 0, no_gateway: 0, remove_failed: 0}}
+            carries: {kind: served, stored: true, next_boot: false, ask: false, router: opened}
+          asking:
+            status: 200
+            body: {setting: true, asked: true, enabled: true, ask: false, offered: true, applies: now, running: {enabled: true, status: pending, reachability: unlikely, cgnat_detected: false, ports: 2, held: 0, pending: 2, failed: 0, no_gateway: 0, remove_failed: 0}}
+            carries: {kind: served, stored: true, next_boot: false, ask: false, router: asking}
+          silent:
+            status: 200
+            body: {setting: true, asked: true, enabled: true, ask: false, offered: true, applies: now, running: {enabled: true, status: no_gateway, reachability: unlikely, cgnat_detected: false, ports: 2, held: 0, pending: 0, failed: 0, no_gateway: 2, remove_failed: 0}}
+            carries: {kind: served, stored: true, next_boot: false, ask: false, router: no_answer}
+          router_says_no:
+            status: 200
+            body: {setting: true, asked: true, enabled: true, ask: false, offered: true, applies: now, running: {enabled: true, status: failed, reachability: unlikely, cgnat_detected: false, ports: 2, held: 0, pending: 0, failed: 2, no_gateway: 0, remove_failed: 0}}
+            carries: {kind: served, stored: true, next_boot: false, ask: false, router: refused}
+          shared:
+            status: 200
+            body: {setting: true, asked: true, enabled: true, ask: false, offered: true, applies: now, running: {enabled: true, status: cgnat, reachability: unlikely, cgnat_detected: true, ports: 2, held: 0, pending: 0, failed: 0, no_gateway: 0, remove_failed: 0}}
+            carries: {kind: served, stored: true, next_boot: false, ask: false, router: shared_address}
+          not_closed:
+            status: 200
+            body: {setting: false, asked: true, enabled: false, ask: false, offered: true, applies: now, running: {enabled: false, status: remove_failed, reachability: unlikely, cgnat_detected: false, ports: 2, held: 0, pending: 0, failed: 0, no_gateway: 0, remove_failed: 2}}
+            carries: {kind: served, stored: false, next_boot: false, ask: false, router: still_open}
+    writes:
+      turn_on:  {needs: router_question, never: &port "it has the router of whoever runs this open a port"}
+      turn_off: {needs: router_question, never: *port}

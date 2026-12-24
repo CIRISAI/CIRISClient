@@ -1379,7 +1379,7 @@ sealed interface CallEvent {
      * the socket takes it back but the next [LegUp], or [StrandedOver] from a node that sends it.
      */
     data object Stranded : CallEvent
-    /** A link came up after a `stranded` (`{"type":"stranded_over"}`; 0.7.7: pending, CIRISServer). Read now, so that node needs no new client. */
+    /** A link came up after a `stranded` (`{"type":"stranded_over"}`; from CIRISServer 0.7.7). Read now, so that node needs no new client. */
     data object StrandedOver : CallEvent
     data class TierChanged(val tier: String) : CallEvent
     data class VideoPaused(val member: String, val reason: String) : CallEvent

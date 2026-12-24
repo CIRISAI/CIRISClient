@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 754 distinct states with this model; TLC
+   The Python explorer reaches 1462 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,6 +15,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
+Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_kind = "-"]
 Ask_nodes(s) == [s EXCEPT !.r_nodes = "pending", !.c_nodes_pair = "-"]
 Open_setup_sheet(s) == [s EXCEPT !.sheet = "setup_sheet"]
 Set_grant_named_false(s) == [s EXCEPT !.l_grant_named = "false"]
@@ -30,11 +31,12 @@ Set_setup_result_refused(s) == [s EXCEPT !.l_setup_result = "refused"]
 Start_revoke(s) == [s EXCEPT !.w_revoke = "pending"]
 Start_setup(s) == [s EXCEPT !.w_setup = "pending"]
 Match_nodes(s) == TRUE
+Match_edition(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF ((s.r_nodes = "ok") /\ (s.c_nodes_pair = "true")) \/ s.sheet # "setup_sheet" THEN s ELSE Close(s)
+    LET n1 == IF (((s.r_nodes = "ok") /\ (s.c_nodes_pair = "true")) /\ ((s.r_edition = "ok") /\ (s.c_edition_kind = "one"))) \/ s.sheet # "setup_sheet" THEN s ELSE Close(s)
     IN  n1
 
 Init == st \in {
@@ -44,6 +46,8 @@ Init == st \in {
          l_revoke_result |-> "none",
          r_nodes |-> "idle",
          c_nodes_pair |-> "-",
+         r_edition |-> "idle",
+         c_edition_kind |-> "-",
          w_setup |-> "idle",
          w_revoke |-> "idle",
          sheet |-> "none"] :
@@ -56,13 +60,20 @@ Answer_nodes ==
     /\ \/ st' = Norm([st EXCEPT !.r_nodes = "failed"])
        \/ \E a \in Answers_nodes : st' = Norm([st EXCEPT !.r_nodes = "ok", !.c_nodes_pair = a.pair])
 
+Answers_edition == {a \in [kind : {"one", "two"}] : TRUE}
+
+Answer_edition ==
+    /\ st.r_edition = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_edition = "failed"])
+       \/ \E a \in Answers_edition : st' = Norm([st EXCEPT !.r_edition = "ok", !.c_edition_kind = a.kind])
+
 Outcome_setup ==
     /\ st.w_setup = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_nodes(Set_setup_result_failed([st EXCEPT !.w_setup = "failed"]))} \cup {Set_grant_named_true(Set_setup_result_answered([st EXCEPT !.w_setup = "done"]))} \cup {Set_grant_named_true(Set_setup_result_refused([st EXCEPT !.w_setup = "done"]))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_edition(Ask_nodes(Set_setup_result_failed([st EXCEPT !.w_setup = "failed"])))} \cup {Set_grant_named_true(Set_setup_result_answered([st EXCEPT !.w_setup = "done"]))} \cup {Set_grant_named_true(Set_setup_result_refused([st EXCEPT !.w_setup = "done"]))})}
 
 Outcome_revoke ==
     /\ st.w_revoke = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_nodes(Set_revoke_result_failed([st EXCEPT !.w_revoke = "failed"]))} \cup {Ask_nodes(Set_grant_named_false(Set_revoke_result_withdrawn([st EXCEPT !.w_revoke = "done"])))} \cup {Ask_nodes(Set_revoke_result_refused([st EXCEPT !.w_revoke = "done"]))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_edition(Ask_nodes(Set_revoke_result_failed([st EXCEPT !.w_revoke = "failed"])))} \cup {Ask_edition(Ask_nodes(Set_grant_named_false(Set_revoke_result_withdrawn([st EXCEPT !.w_revoke = "done"]))))} \cup {Ask_edition(Ask_nodes(Set_revoke_result_refused([st EXCEPT !.w_revoke = "done"])))})}
 
 Confirm_setup_sheet ==
     /\ st.sheet = "setup_sheet"
@@ -82,19 +93,19 @@ Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ (st.r_nodes # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_nodes(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_edition(Ask_nodes(st))}}
 
 Press_setup ==
     /\ st.sheet = "none"
-    /\ ((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true"))
-    /\ (st.w_setup # "pending")
+    /\ (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "one")))
+    /\ (~((st.w_setup = "pending") \/ (st.w_revoke = "pending")))
     /\ st' \in {Norm(t) : t \in {Open_setup_sheet(st)}}
 
 Press_revoke ==
     /\ st.sheet = "none"
     /\ ((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true"))
     /\ ((st.l_grant_named = "true") /\ (~((st.w_setup = "pending") \/ (st.w_revoke = "pending"))))
-    /\ st' \in {Norm(t) : t \in {Start_revoke(Set_setup_result_none(st))}}
+    /\ st' \in {Norm(t) : t \in {Start_revoke(Set_revoke_result_none(Set_setup_result_none(st)))}}
 
 Press_message_dismiss ==
     /\ st.sheet = "none"
@@ -116,6 +127,7 @@ Press_open_data_sharing ==
 
 Next ==
     \/ Answer_nodes
+    \/ Answer_edition
     \/ Outcome_setup
     \/ Outcome_revoke
     \/ Confirm_setup_sheet
@@ -131,6 +143,7 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_nodes # "idle" => Match_nodes(st))
+    /\ (st.r_edition # "idle" => Match_edition(st))
 Inv_L2_nodes_exactly_one_state ==
     TRUE =>
     /\ ((st.r_nodes = "idle") \/ (st.r_nodes = "pending") \/ (st.r_nodes = "failed") \/ ((st.r_nodes = "ok") /\ (~(st.c_nodes_pair = "true"))) \/ ((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")))
@@ -151,10 +164,21 @@ Inv_L3_nodes_honest_zero ==
     /\ ((st.r_nodes = "failed") => st.r_nodes = "failed")
     /\ (((st.r_nodes = "ok") /\ (~(st.c_nodes_pair = "true"))) => st.r_nodes = "ok")
     /\ (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) => st.r_nodes = "ok")
+Inv_L2_door_exactly_one_state ==
+    (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) /\ (~((st.r_edition = "ok") /\ (st.c_edition_kind = "one")))) =>
+    /\ ((st.r_edition = "pending") \/ (st.r_edition = "failed") \/ ((st.r_edition = "ok") /\ (st.c_edition_kind = "two")))
+    /\ ~((st.r_edition = "pending") /\ (st.r_edition = "failed"))
+    /\ ~((st.r_edition = "pending") /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "two")))
+    /\ ~((st.r_edition = "failed") /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "two")))
+Inv_L3_door_honest_zero ==
+    (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) /\ (~((st.r_edition = "ok") /\ (st.c_edition_kind = "one")))) =>
+    /\ ((st.r_edition = "pending") => st.r_edition = "pending")
+    /\ ((st.r_edition = "failed") => st.r_edition = "failed")
+    /\ (((st.r_edition = "ok") /\ (st.c_edition_kind = "two")) => st.r_edition = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) => st.r_nodes = "ok")
     /\ (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) => st.r_nodes = "ok")
     /\ (((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) => st.r_nodes = "ok")
-    /\ ((((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) /\ (st.w_setup = "pending")) => st.w_setup = "pending")
+    /\ (((((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "one"))) /\ (st.w_setup = "pending")) => st.w_setup = "pending")
     /\ ((((st.r_nodes = "ok") /\ (st.c_nodes_pair = "true")) /\ (st.w_revoke = "pending")) => st.w_revoke = "pending")
 ================================================================

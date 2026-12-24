@@ -1,0 +1,59 @@
+# CSD-094 (Approve a new device): the members the prototype proposes; nothing the card says is changed.
+# The page asks the list again every 3 seconds, so an armed answer is drawn at the next one, and the server's own comes back after it.
+# No home has a device that asks to join (given.yaml `joining_device`): its row is written, once per state it can stand in
+# (add_device.rs:223-243, :807-831). The window is closed in those answers: a row already listed can still be decided then.
+given:
+  request: joining_device
+  /v1/self/add-device/{link}/confirm: joining_device
+  /v1/self/add-device/{link}/deny: joining_device
+merge:
+  inputs:
+    reads:
+      requests:
+        answers:
+          no_request: {absent: joining_device, carries: {kind: listed, any: false, open: false}}
+          waiting:    {real: joining_device, carries: {kind: listed, any: true, phase: held}}
+          held:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: held}]}
+            carries: {kind: listed, any: true, open: false, phase: held}
+          confirmed:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: confirmed}]}
+            carries: {kind: listed, any: true, open: false, phase: confirmed}
+          awaiting_voice:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: awaiting_voice, device_key_id: "urn:ietf:params:oauth:ckt:sha-256:csd-case-new-device-AAAAAAAAAAAAAAAAAAAAAAA"}]}
+            carries: {kind: listed, any: true, open: false, phase: awaiting_voice}
+          seated:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: seated, device_key_id: "urn:ietf:params:oauth:ckt:sha-256:csd-case-new-device-AAAAAAAAAAAAAAAAAAAAAAA"}]}
+            carries: {kind: listed, any: true, open: false, phase: seated}
+          denied:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: denied}]}
+            carries: {kind: listed, any: true, open: false, phase: denied}
+          expired:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: expired}]}
+            carries: {kind: listed, any: true, open: false, phase: expired}
+          gone:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: gone}]}
+            carries: {kind: listed, any: true, open: false, phase: gone}
+          failed:
+            status: 200
+            body: {open: false, window_secs_left: null, requests: [{link: 7, digits: "592843", words: [ritual, copper, lemon, orbit, velvet], shown_secs_ago: 5, state: failed, reason_id: add_device.not_this_person, detail: "csd-case"}]}
+            carries: {kind: listed, any: true, open: false, phase: failed}
+          refused: {status: 503, keyed_on: reason_id, reasons: [add_device.no_transport], carries: {kind: refused, any: false, open: false}}   # add_device.rs:2837-2843
+    writes:
+      open_window:
+        first: [device_close]                   # a case before may have left the window open
+        refused: {status: 403, keyed_on: reason_id, reasons: [add_device.owner_pen_unavailable]}          # add_device.rs:2856-2897
+      close_window:
+        first: [device_open]
+        refused: {status: 503, keyed_on: reason_id, reasons: [add_device.no_transport]}                   # add_device.rs:2947-2956
+      approve:
+        refused: {status: 409, keyed_on: reason_id, reasons: [add_device.not_waiting]}                    # add_device.rs:2976
+      deny:
+        refused: {status: 409, keyed_on: reason_id, reasons: [add_device.not_waiting]}                    # add_device.rs:3001

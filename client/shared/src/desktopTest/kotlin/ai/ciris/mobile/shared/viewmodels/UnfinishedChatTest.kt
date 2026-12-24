@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A room left over from a lost attempt (`unfinished_chat`, 0.7.7: pending, CIRISServer; CIRISClient#646). */
+/** A room left over from a lost attempt (`unfinished_chat`, from CIRISServer 0.7.7; CIRISClient#646). */
 class UnfinishedChatTest {
     private val made = mutableListOf<ViewModel>()
     @BeforeTest fun setUp() { Dispatchers.setMain(Dispatchers.Unconfined) }
