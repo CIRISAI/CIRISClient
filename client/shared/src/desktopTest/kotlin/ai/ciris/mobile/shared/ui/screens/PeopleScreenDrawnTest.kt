@@ -34,7 +34,6 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
-import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactOpens
@@ -42,7 +41,6 @@ import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
 import ai.ciris.mobile.shared.viewmodels.PeopleOutcome
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -79,6 +77,7 @@ class PeopleScreenDrawnTest {
         var rows = listOf(Contact(keyId = ANN, servedName = "Ann", identity = ANN, kind = "user"), Contact(keyId = BEN, servedName = "Ben", identity = BEN, kind = "user"))
         var listGate: CompletableDeferred<Unit>? = null
         var listError: Exception? = null
+        var groupsError: Exception? = null
         var inbox = emptyList<InboxInvite>()
         var kept = emptyList<ConnectRequest>()
         var keptError: Exception? = null
@@ -96,6 +95,7 @@ class PeopleScreenDrawnTest {
             listError?.let { throw it }
             return ContactListResponse(contacts = rows, total = rows.size)
         }
+        override suspend fun listRooms(nodeUrl: String): List<CommunityRoom> { groupsError?.let { throw it }; return emptyList() }
         override suspend fun listPeers() = FederationPeerListResponse()
         override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse { added += keyId; return addAnswer(keyId) }
         override suspend fun contactCode(nodeUrl: String, nodes: String?) = throw NodeRefusal(null, null, 0)
@@ -152,14 +152,19 @@ class PeopleScreenDrawnTest {
             look()
         }
         fun gone(tag: String) = assertFalse(TestAutomation.triggerClick(tag), "$tag still takes a press")
-        /** Presses a button that takes no press for a moment after it has come or moved, and draws until [came]. */
-        fun pressOnceItStands(tag: String, came: () -> Boolean = { true }) {
+        /** Draws until [tag] takes a press: some buttons take none for a moment after they have come or moved. */
+        fun stands(tag: String) {
             val end = System.nanoTime() + 20_000_000_000L
             while (RestingElements.isResting(tag)) {
                 assertTrue(System.nanoTime() < end, "$tag never takes a press")
                 Thread.sleep(20)
                 look()
             }
+        }
+        /** Presses [tag] once it [stands], and draws until [came]. */
+        fun pressOnceItStands(tag: String, came: () -> Boolean = { true }) {
+            stands(tag)
+            val end = System.nanoTime() + 20_000_000_000L
             assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
             do { frame(); assertTrue(System.nanoTime() < end, "$tag came to nothing: ${drawn.keys}") } while (!came())
         }
@@ -202,7 +207,7 @@ class PeopleScreenDrawnTest {
         sizes.clear()
         ImageComposeScene(width, 4200, density) {
             FirstRunKit.Themed {
-                CompositionLocalProvider(LocalLocalization provides words) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalLocalization provides words) {
                     ContactsScreen(vm, onBack = {}, onOpenChat = onOpenChat, requests = requests, chats = chats, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}))
                 }
             }
@@ -345,7 +350,7 @@ class PeopleScreenDrawnTest {
                 press(PeopleTags.ADD_SUBMIT)
                 press("btn_contacts_add_confirm")
                 assertEquals(listOf(ANN), node.added, after)
-                assertEquals(AddContactOutcome.ADDED, (vm.outcome.value as? PeopleOutcome.Added)?.how, "$after: ${outcomeLine(vm)}")
+                assertEquals(ai.ciris.mobile.shared.viewmodels.AddContactOutcome.ADDED, (vm.outcome.value as? PeopleOutcome.Added)?.how, "$after: ${outcomeLine(vm)}")
                 node.listGate?.complete(Unit)
             }
         }
@@ -774,6 +779,28 @@ class PeopleScreenDrawnTest {
             pressOnceItStands(ben)
             assertEquals(listOf("prop-ben", "prop-ann", "prop-ben"), node.declined, "one that is meant is taken")
         }
+    }
+
+    /** Not only an answer moves the rows: so do Try again above them, whose section changes, and Add contact, whose card opens there. */
+    @Test
+    fun aSecondPressOnWhatMovesTheRowsDeclinesNobody() {
+        val api = Asks().apply { unproven = listOf(stranger("p")) }
+        val node = Node().apply { inbox = listOf(fromBen()); groupsError = IllegalStateException("reset"); listError = groupsError }
+        val (vm, _) = model(node)
+        val stranger = ContactRequestTags.unprovenDecline("p")
+        val ben = PeopleTags.chatDecline(BEN)
+        people(vm, requestsOf(api)) {
+            stands(stranger)
+            node.groupsError = null
+            pressTwice(PeopleTags.GROUPS_RETRY, stranger)
+            stands(stranger)
+            node.listError = null
+            pressTwice(PeopleTags.LIST_RETRY, stranger, ben) { ben in drawn }
+            stands(stranger)
+            stands(ben)
+            pressTwice(PeopleTags.ADD_OPEN, stranger, ben) { PeopleTags.ADD_KEY in drawn }
+        }
+        assertEquals(emptyList<String>(), api.answers + node.declined)
     }
 
     /**
