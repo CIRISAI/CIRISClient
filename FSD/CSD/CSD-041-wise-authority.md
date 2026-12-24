@@ -44,32 +44,32 @@ fields:
     use: display-only
     type: string
     example: "7f2c91ab"
-    renders: "one row per pending deferral, keyed on the first eight characters"
-    tag: "item_deferral_{first8}"
+    renders: "one row per pending deferral, keyed on its whole id (every id begins `defer_`)"
+    tag: "row_wise_authority_deferral.*"
   - ceg: x_private:deferral_question
     use: display-only
     type: string
     example: "Should I post the draft to #general before Ada reviews it?"
     renders: "the question, falling back to `reason` when the agent sent none"
-    tag: "proposed:txt_wise_authority_question"
+    tag: "txt_wise_authority_question.*"
   - ceg: x_private:deferral_priority
     use: display-only
     type: "enum[low,medium,high]"
     example: "high"
     renders: "a badge with the word: high is red, medium amber, low green"
-    tag: "proposed:chip_wise_authority_priority"
+    tag: "chip_wise_authority_priority.*"
   - ceg: x_private:deferred_by
     use: display-only
     type: string
     example: "datum-v1"
     renders: "wa_from — 'from datum-v1'"
-    tag: "proposed:row_wise_authority_deferral"
+    tag: "row_wise_authority_deferral.*"
   - ceg: x_private:pending_deferrals
     use: display-only
     type: int
     example: 3
     renders: "Pending — 3 (amber when > 0), drawn only from an answer of GET /v1/wa/status (gap status-drawn-without-answer)"
-    tag: "proposed:stat_wise_authority_pending"
+    tag: stat_wise_authority_pending
   - ceg: x_private:deferrals_24h
     use: display-only
     type: unconfirmed
@@ -108,7 +108,7 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: "proposed:state_wise_authority_deferrals__populated", renders: "one card per pending deferral, its priority and its question (falling back to `reason`), under the status card. Nothing marks this state today: wa_deferrals_list is the scroll list of the whole page (card_wise_authority_page)"}
+populated: {tag: "proposed:state_wise_authority_deferrals__populated", renders: "one card per pending deferral, its priority and its question (falling back to `reason`), under the status card. state_wise_authority_deferrals says it by its value; wa_deferrals_list is the scroll list of the whole page (card_wise_authority_page)"}
 empty:     {tag: wa_deferrals_empty, renders: "the surfaceVariant card at WiseAuthorityScreen.kt:273-294, 'No pending deferrals' (mobile.wa_no_pending): a list read that answered and listed none"}
 loading:   {tag: wa_loading, renders: "a 20dp progress affordance beside the 'Pending Deferrals' heading (:263-268). Drawn today only while a press of Refresh is out (gap loading-not-drawn)"}
 error:     {tag: "proposed:state_wise_authority_deferrals__error", renders: "the list could not be read: no answer, a 5xx, the AI assistant's 503 when it has no Wise Authority service (CC 4.3: it is frozen), the node's 502. Not built: a failure keeps the last list, or the empty card, drawn (gap list-outcomes-not-drawn)"}
@@ -513,8 +513,8 @@ instances:
   # every waiting proposal, with their count, drawn when there is at least one. The list is the two answers together.
   - {id: blocked_on_you, primitive: CardShell, present: approvals, was: card_pending_approvals}
   - {id: blocked_count, primitive: Metric, of: deferrals, present: approvals, shown: approvals, was: pill_approval_count}
-  - {id: approval, primitive: ItemRow, per: approval, present: approvals, was: "item_approval_$shortId"}
-  - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_budget_$shortId"}
+  - {id: approval, primitive: ItemRow, per: approval, present: approvals, was: "row_wise_authority_approval.${approval.id}"}
+  - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_wise_authority_approval_budget.${approval.id}"}
   # What the last identity resolve came to (IdentityOutcomeNotice), with its receipts on an approval.
   - {id: outcome, primitive: FieldRow, present: "result != none", was: note_identity_outcome}
   # What the last decision on a proposal came to, when it did not land. Not built (gap proposal-outcome-not-drawn).
@@ -545,9 +545,9 @@ instances:
     was:
       loading: wa_loading
       empty: wa_deferrals_empty
-  - {id: deferral, primitive: ItemRow, of: deferrals, per: deferral, present: d_rows, was: "item_deferral_$deferral"}
-  - {id: priority, primitive: Chip, of: deferrals, per: deferral, present: d_rows}
-  - {id: question, primitive: FieldRow, of: deferrals, per: deferral, present: d_rows}
+  - {id: deferral, primitive: ItemRow, of: deferrals, per: deferral, present: d_rows, was: "row_wise_authority_deferral.${deferral.deferralId}"}
+  - {id: priority, primitive: Chip, of: deferrals, per: deferral, present: d_rows, was: "chip_wise_authority_priority.${deferral.deferralId}"}
+  - {id: question, primitive: FieldRow, of: deferrals, per: deferral, present: d_rows, was: "txt_wise_authority_question.${deferral.deferralId}"}
   # The plain deferral dialog (ResolveDeferralDialog, WiseAuthorityScreen.kt:638-830).
   - {id: resolve_dialog, primitive: CardShell, present: plain_open}
   - {id: ask, primitive: FieldRow, of: deferrals, present: plain_open}
@@ -608,10 +608,10 @@ acts:
     effect: [{ask: status}, {ask: deferrals}, {ask: proposals}]
     was: btn_wa_refresh
   # A deferral's row, in the list or in the "blocked on you" card, opens its dialog.
-  - {id: open_deferral, per: deferral, present: "d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "item_deferral_$deferral"}
-  - {id: open_approval_deferral, per: approval, present: "approvals and d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "item_approval_$shortId"}
+  - {id: open_deferral, per: deferral, present: "d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "btn_wise_authority_open_deferral.${deferral.deferralId}"}
+  - {id: open_approval_deferral, per: approval, present: "approvals and d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "btn_wise_authority_open_approval_deferral.${approval.id}"}
   # A proposal's row opens its dialog and asks its budget state (onApprovalOpened -> loadBudgetState).
-  - {id: open_approval_proposal, per: approval, present: "approvals and p_rows and page_free", effect: [{set: {proposal_open: true, decision_result: none}}, {ask: budget}], was: "item_approval_$shortId"}
+  - {id: open_approval_proposal, per: approval, present: "approvals and p_rows and page_free", effect: [{set: {proposal_open: true, decision_result: none}}, {ask: budget}], was: "btn_wise_authority_open_approval_proposal.${approval.id}"}
   # The profile banner opens the base-link request (baseLinkDeferral): the modelled row, when it is one.
   - {id: open_base_link, present: "d_rows and deferrals.unanchored and deferrals.kind = base_link and page_free", effect: [{set: {deferral_open: true}}], was: btn_identity_open_base_link}
   - {id: outcome_dismiss, present: "result != none and page_free", effect: [{set: {result: none}}], was: btn_identity_outcome_dismiss}
@@ -1004,17 +1004,17 @@ Sign in on a node **with a brain**, as a seated WA; open More › decisions › 
 ```yaml
 expect:
   state: populated
-  count: {of: "item_deferral_*", min: 1}
-  visible: ["proposed:stat_wise_authority_pending", "proposed:txt_wise_authority_question"]
-  number: {"proposed:stat_wise_authority_pending": {min: 1}}
+  count: {of: "row_wise_authority_deferral.*", min: 1}
+  visible: [stat_wise_authority_pending, "txt_wise_authority_question.<deferral>"]
+  number: {stat_wise_authority_pending: {min: 1}}
 ```
 
-Open one and send guidance: click `item_deferral_<first8>`, type into
+Open one and send guidance: click `btn_wise_authority_open_deferral.<deferral>`, type into
 `input_wisdom_guidance`, click `btn_resolution_approve`.
 
 ```yaml
 expect:
-  count: {of: "item_deferral_*", eq: 0}
+  count: {of: "row_wise_authority_deferral.*", eq: 0}
   state: empty
 ```
 

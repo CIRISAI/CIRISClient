@@ -46,13 +46,13 @@ fields:
     type: int
     example: 812
     renders: "812 memories in the picture (graph_nodes): those last changed in the range, as the node listed them, at most 1,000 kept (§2.1)"
-    tag: "proposed:graph_stat_nodes"
+    tag: stat_graph_memory_memory_count
   - ceg: x_private:graph_total_edges
     use: display-only
     type: int
     example: 1930
     renders: "1,930 links between them (graph_edges)"
-    tag: "proposed:graph_stat_edges"
+    tag: stat_graph_memory_link_count
   - ceg: x_private:graph_nodes_by_scope
     use: display-only
     type: "list[string]"
@@ -64,25 +64,25 @@ fields:
     type: "enum[force,timeline,hierarchy,circular,cylinder]"
     example: "cylinder"
     renders: "3D Cylinder — the layout picker (graph_select_layout); the default"
-    tag: "proposed:graph_layout_picker"
+    tag: btn_graph_memory_open_layouts
   - ceg: x_private:graph_time_range_hours
     use: read
     type: int
     example: 168
     renders: "1 week (graph_time_range), the default — the `hours` parameter on the timeline read"
-    tag: "proposed:graph_filter_hours"
+    tag: opt_graph_memory_range.week
   - ceg: x_private:graph_include_metrics
     use: read
     type: bool
     example: false
     renders: "Include telemetry nodes (graph_include_metrics / graph_show_telemetry) — off by default, because TSDB summaries swamp the picture"
-    tag: "proposed:graph_filter_metrics"
+    tag: "opt_graph_memory_telemetry.*"
   - ceg: x_private:graph_selected_node_id
     use: display-only
     type: string
     example: "obs_4a19c2ef01"
     renders: "the selected memory's id and its details panel (graph_node_id)"
-    tag: "proposed:graph_selected_node"
+    tag: txt_graph_memory_opened_id
   - ceg: x_private:graph_simulating
     use: display-only
     type: bool
@@ -94,14 +94,14 @@ fields:
     type: timestamp
     example: "2026-09-25T09:31:29.000Z"
     renders: "Updated: 2026-09-25 09:31:29 (graph_updated) — when the selected memory last changed, the node's updated_at"
-    tag: "proposed:graph_updated"
+    tag: txt_graph_memory_opened_changed
 ```
 
 ```yaml csd:states
-populated: {tag: "proposed:graph_canvas"}
-empty:     {tag: "proposed:graph_empty", renders: "graph_no_data + graph_no_data_desc + graph_try_filter — 'No graph data' and a nudge to widen the filter"}
-loading:   {tag: "proposed:graph_loading", renders: "a centred CircularProgressIndicator with no sentence (`graph_loading`)"}
-error:     {tag: "proposed:graph_error", renders: "an errorContainer banner at the top (`graph_memory_error`), alone: the empty card is drawn only after a read that succeeded (`graphBody`). Its words are one English sentence from the view model, whatever the node answered (gap graph-answers-one-error)"}
+populated: {tag: graph_canvas}
+empty:     {tag: graph_memory_empty, renders: "graph_no_data + graph_no_data_desc + graph_try_filter — 'No graph data' and a nudge to widen the filter"}
+loading:   {tag: graph_loading, renders: "a centred CircularProgressIndicator with no sentence (`graph_loading`)"}
+error:     {tag: graph_memory_error, renders: "an errorContainer banner at the top (`graph_memory_error`), alone: the empty card is drawn only after a read that succeeded (`graphBody`). Its words are one English sentence from the view model, whatever the node answered (gap graph-answers-one-error)"}
 ```
 
 **The failure this card was written for is closed**: a failed read is no longer
@@ -226,10 +226,10 @@ instances:
   # The picture is not the whole range: the node listed more memories than are drawn.
   - {id: cut, primitive: FieldRow, of: graph, present: "drawn and graph.over"}
   # The filter panel (GraphFiltersPanel). A pick takes effect at once: the picture is asked again over it (L11).
-  - {id: range, primitive: Choice, var: range, present: filters_open, on_change: [{ask: graph}]}
+  - {id: range, primitive: Choice, var: range, present: filters_open, on_change: [{ask: graph}], was: {other: [opt_graph_memory_range.6h, opt_graph_memory_range.24h, opt_graph_memory_range.48h]}}
   - {id: telemetry, primitive: Choice, var: telemetry, present: filters_open, on_change: [{ask: graph}]}
   # The layout picker (an AlertDialog of radio rows): a pick closes it.
-  - {id: layout, primitive: Choice, var: layout, present: layout_open, on_change: [{set: {layout_open: false}}]}
+  - {id: layout, primitive: Choice, var: layout, present: layout_open, on_change: [{set: {layout_open: false}}], was: "opt_graph_memory_layout.$layout"}
   # The selected memory (NodeDetailsPanel): its type, its scope, its id, its words and when it last changed.
   - {id: opened_type, primitive: Chip, of: graph, present: "selected and drawn"}
   - {id: opened_scope, primitive: Chip, of: graph, present: "selected and drawn"}
@@ -255,7 +255,7 @@ acts:
   - {id: settle, present: "layout = force", effect: [{toggle: settling}]}
   # A memory of the picture is selected by a tap on its point, and let go by the panel's close (a tap off every
   # point lets it go too: CylinderCanvas and GraphCanvas call onNodeSelected(hitNode?.id), the canvas's gesture).
-  - {id: select, per: memory, present: drawn, effect: [{set: {selected: true}}]}
+  - {id: select, per: memory, present: drawn, effect: [{set: {selected: true}}], was: "btn_graph_memory_select.${node.id}"}
   - {id: close_details, present: selected, effect: [{set: {selected: false}}]}
   # The list view of the same memories (CSD-027).
   - {id: switch_list, effect: [{leave: true}]}
@@ -332,10 +332,10 @@ today, not observed on a node.
   open_while: 'GraphScope\.entries\.forEach \{ scope ->'
 - id: graph-refresh-off-no-reason
   card: 'Refresh is off while the read is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on isLoading and draws no reason, and it carries no tag'
+  code: 'the IconButton is disabled on isLoading and draws no reason'
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'IconButton\(onClick = onRefresh, enabled = !state\.isLoading\)'
+  open_while: 'IconButton\(onClick = onRefresh, enabled = !state\.isLoading, modifier'
 - id: graph-own-bar-in-shell
   card: 'inside the shell the shell''s header names the screen and holds the one back arrow (CSD-149 section 2.1, 1); the screen''s own bar holds only the graph''s controls and the switch to the list'
   code: 'GraphMemoryScreen draws its own bar with a back arrow (common_back) and the title Memory Graph (graph_title), not through ScreenTopBar, so inside the shell there are two back arrows to Memory and two titles'
@@ -407,9 +407,12 @@ expect:
   visible: [txt_graph_memory_opened_id]
 ```
 
-The tags above are the derived ones. Today the Kotlin draws `graph_canvas`,
-`graph_loading`, `graph_memory_empty` and `graph_memory_error` (the `was:`
-entries) and nothing else: no control, count or detail line carries a tag yet.
+The tags above are the derived ones, and the Kotlin draws them, except that the
+picture is `graph_canvas` and three of its states are `graph_loading`,
+`graph_memory_empty` and `graph_memory_error` (the `was:` entries). The points
+are drawn on a canvas, so in test mode the app lays a control over each
+(`btn_graph_memory_select.<memory>`, `MemoryPoints`): it draws nothing, and
+pressing it does what a tap on the point does.
 
 ## 5. QA plan
 
@@ -429,11 +432,10 @@ node yet.
 
 ## 6. Card vs API vs CC — the delta
 
-1. **Tags — four, not none.** `GraphMemoryScreen.kt` draws `graph_canvas`,
-   `graph_loading`, `graph_memory_empty` and `graph_memory_error`. No control
-   (refresh, filters, the range and telemetry picks, the layout picker, play and
-   pause, the switch to the list), no count and no detail line carries one, so
-   a flow can see the states but cannot press anything.
+1. **Tags — closed.** The controls, the two counts, the state of the picture,
+   each memory and the lines of its details carry their tags (§2.1), so a flow
+   can press what a person presses. The counts per scope, the line about the cut
+   and the AI mark are not drawn yet, so they have none.
 2. **Empty and error render together — closed** (`graphBody`), for a first
    read. A re-read that fails still leaves the last picture under the banner
    (`graph-stale-picture`).

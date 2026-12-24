@@ -46,37 +46,37 @@ fields:
     type: string
     example: "SPEAK"
     renders: "SPEAK — the action, colour-coded by severity"
-    tag: "item_audit_entry_${entry.id.take(8)}"
+    tag: "row_audit_entry.${entry.id}"
   - ceg: x_private:audit_actor
     use: display-only
     type: string
     example: "wa-self-88b1"
     renders: "by wa-self-88b1"
-    tag: "proposed:row_audit_actor"
+    tag: "txt_audit_actor.${entry.id}"
   - ceg: x_private:audit_outcome
     use: display-only
     type: "enum[success,failure]"
     example: "success"
     renders: "the outcome chip — success / failure"
-    tag: "proposed:chip_audit_outcome"
+    tag: "chip_audit_entry_outcome.${entry.id}"
   - ceg: x_private:audit_timestamp
     use: display-only
     type: timestamp
     example: "2026-09-04T11:02:19Z"
     renders: "4 Sep, 11:02"
-    tag: "proposed:row_audit_timestamp"
+    tag: "txt_audit_when.${entry.id}"
   - ceg: audit_chain:hash_continuity
     use: display-only
     type: string
     example: "e3b0c44298fc1c149afb…"
     renders: "Hash Chain — e3b0c44298fc1c149afb… (the first 24 characters)"
-    tag: "proposed:row_audit_hash_chain"
+    tag: "txt_audit_hash_chain.${entry.id}"
   - ceg: x_private:audit_integrity
     use: display-only
     type: "enum[intact,not_intact,not_verified]"
     example: "not_intact"
     renders: "Integrity — Intact / Not intact (with the AI assistant's reasons under it) / Not verified, in the open row; nothing when the answer gives no reading the client draws"
-    tag: "txt_audit_integrity_${entry.id.take(8)}"
+    tag: "txt_audit_integrity_${entry.id}"
   - ceg: x_private:audit_log_inclusion
     use: display-only
     type: bool
@@ -88,7 +88,7 @@ fields:
     type: int
     example: 1284
     renders: "Showing 100 of 1,284"
-    tag: "proposed:txt_audit_stats"
+    tag: stat_audit_total
 ```
 
 **`audit_chain:hash_continuity` is RESERVED** — `substrate-self-report` at
@@ -118,7 +118,7 @@ the `transparency_log:*` families are retired (CC 3.4.10, v1.0-rc22) and
 ciris-verify 23.6.0 and later emit none.
 
 ```yaml csd:states
-populated: {tag: "proposed:state_audit_list__populated", renders: "newest first, one card per entry, with the stats bar above. Nothing marks this state today: list_audit_entries is the scroll list of the whole page, drawn in every state"}
+populated: {tag: "proposed:state_audit_list__populated", renders: "newest first, one card per entry, with the stats bar above. state_audit_list says it by its value; list_audit_entries is the scroll list of the whole page, drawn in every state"}
 empty:     {tag: audit_empty, renders: "Nothing has happened here yet. (Not: try adjusting your filters — see §2.1.) The Kotlin draws 'No audit entries found' and 'Try adjusting the filters' (audit_no_entries, audit_try_filters) whether or not a filter is applied (gap empty-blames-the-filters)"}
 loading:   {tag: spinner_audit, renders: "a progress affordance in place of the list; the stats bar is not drawn. The Kotlin draws it only while the first page is out and no row is held, and draws the stats bar over it (gaps rows-kept-under-a-reread, drawn-before-the-first-read)"}
 error:     {tag: audit_error, renders: "Could not read the record. This is NOT a report that nothing happened. The Kotlin draws 'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body) from ReadFailureBlock, with the failure's own English text under them"}
@@ -137,7 +137,8 @@ on **every** node (§3). It was named `unsupported` here; it is the registry's
 
 The required states are told apart by tag now: `spinner_audit` (loading),
 `audit_empty` (empty), `audit_error` and `audit_not_on_this_node` (from
-`ReadFailureBlock`, `AuditScreen.kt:119-127`). Populated has no tag of its own:
+`ReadFailureBlock`, `AuditScreen.kt:119-127`), and the list's own tag,
+`state_audit_list`, says the state it is in, populated included.
 `list_audit_entries` is the scroll list that holds the filters, the spinner,
 the empty block and the rows alike (`AuditScreen.kt:157-163`).
 
@@ -340,23 +341,23 @@ instances:
       not_on_this_node: audit_not_on_this_node
       empty: audit_empty
   # One card per entry (AuditEntryCard, :406-650): when, the action's badge, who acted, the outcome's badge.
-  - {id: entry, primitive: ItemRow, of: entries, per: entry, present: has_rows, was: "item_audit_entry_$entry"}
-  - {id: when, primitive: FieldRow, of: entries, per: entry, present: has_rows}
-  - {id: action, primitive: Chip, of: entries, per: entry, present: has_rows}
-  - {id: actor, primitive: FieldRow, of: entries, per: entry, present: has_rows}
-  - {id: entry_outcome, primitive: Chip, of: entries, per: entry, present: has_rows}
+  - {id: entry, primitive: ItemRow, of: entries, per: entry, present: has_rows, was: "row_audit_entry.${entry.id}"}
+  - {id: when, primitive: FieldRow, of: entries, per: entry, present: has_rows, was: "txt_audit_when.${entry.id}"}
+  - {id: action, primitive: Chip, of: entries, per: entry, present: has_rows, was: "chip_audit_action.${entry.id}"}
+  - {id: actor, primitive: FieldRow, of: entries, per: entry, present: has_rows, was: "txt_audit_actor.${entry.id}"}
+  - {id: entry_outcome, primitive: Chip, of: entries, per: entry, present: has_rows, was: "chip_audit_entry_outcome.${entry.id}"}
   # The open row: what the entry's context says (:510-648), and the hash chain where the entry carries one
   # (:592-594), drawn as the first 24 characters and never as a verdict of its own (section 2; gap
   # chain-shown-without-verification).
-  - {id: details, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded"}
-  - {id: hash_chain, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.chained"}
+  - {id: details, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded", was: "txt_audit_details.${entry.id}"}
+  - {id: hash_chain, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.chained", was: "txt_audit_hash_chain.${entry.id}"}
   # The open row's Integrity line (:583-607): "Intact", "Not intact" or "Not verified" (audit_integrity_intact,
   # audit_integrity_not_intact, audit_integrity_not_verified, auditIntegrityKey :777-782), and nothing when the
   # entry's integrity is `unsaid`.
-  - {id: integrity, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity != unsaid", was: "txt_audit_integrity_$entry"}
+  - {id: integrity, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity != unsaid", was: "txt_audit_integrity_${entry.id}"}
   # Under "Not intact", each of the entry's integrity_warnings as the AI assistant wrote it, in its English
   # (:608-620). One line stands for every line.
-  - {id: integrity_warning, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity = not_intact and entries.warned", was: "txt_audit_integrity_warning_${entry}_$i"}
+  - {id: integrity_warning, primitive: FieldRow, of: entries, per: entry, present: "has_rows and expanded and entries.integrity = not_intact and entries.warned", was: "txt_audit_integrity_warning_${entry.id}_$i"}
   # The next page, under the rows: out, failed, refused, not here, or added. Not built as a block (gap
   # next-page-failure-drawn-as-page-failure).
   - id: next_page
@@ -386,7 +387,7 @@ acts:
   # Load More under the rows (:225-240), while there is more and no read is out.
   - {id: load_more, present: "has_rows and more_left and entries != pending and next != pending", effect: [{ask: next}]}
   # A press of a card opens or closes it (:422).
-  - {id: toggle, per: entry, present: has_rows, effect: [{toggle: expanded}]}
+  - {id: toggle, per: entry, present: has_rows, effect: [{toggle: expanded}], was: "btn_audit_toggle.${entry.id}"}
 ```
 
 **Reading the blocks.** Nothing on this screen writes: it reads one route and
@@ -528,16 +529,16 @@ entry in the same commit.
   open_while: 'value = hash\.take\(24\) \+ "\.\.\."'
 - id: next-page-failure-drawn-as-page-failure
   card: 'the next page has its own block under the rows (state_audit_next_page): loading while it is out, then error, refused or not_on_this_node, the rows held staying drawn'
-  code: 'loadMore shares fetchAuditEntries'' failure: a next page that fails sets the page''s readFailure, so the whole page''s error block is drawn above the rows held and the stats bar is hidden; the spinner drawn while it is out has no tag'
+  code: 'loadMore shares fetchAuditEntries'' failure: a next page that fails sets the page''s readFailure, so the whole page''s error block is drawn above the rows held and the stats bar is hidden'
   issue: 'CIRISClient#726'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
   open_while: 'fetchAuditEntries\(clearExisting = false\)'
 - id: row-tag-not-unique
   card: 'each row is keyed by its entry''s id, so two rows never share a tag (CSD/5 L1)'
-  code: 'a row''s tag keys on the first 8 characters of the id, and the AI assistant''s ids mostly begin audit_: a chain row it has no event id for is audit_<timestamp>_<actor> (routes/audit.py:631), so every such row is tagged item_audit_entry_audit_20, and a row from the graph is audit_<entry_id> or audit_<action>_<entry_id> (logic/services/graph/audit_service/service.py:434, :1171, :1746), so at most two characters of its own reach the tag; rows share tags (read from source). A row a later page repeats (section 7) shares even the whole id, so a press opens both'
+  code: 'a next page''s rows are added as they come, so an entry a later page repeats (section 7) is drawn twice under one tag, and a press opens both'
   issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AuditScreen.kt
-  open_while: 'item_audit_entry_\$\{entry\.id\.take\(8\)\}'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AuditViewModel.kt
+  open_while: 'current\.entries \+ displayEntries'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'the total is "of N total", English built in code; the open row''s label "Storage" is a literal; the row''s summary is prefixed "Questions:", "Tool:" or "Deferred:" in English (AuditEntryData.summaryLine); the context block''s labels are English (formatContextJson); the outcome badge draws the wire word (success, failure, unknown); and the filter toggle''s "Hide Filters" is two bundle words joined in English order'
@@ -609,10 +610,12 @@ agent-only in fact while placed as though it were not.
 Real tags only. The screen's tags are the back button (never drawn, §2.3),
 refresh, load more, the filter toggle, the filter chips (four severities, three
 outcomes, three page sizes from one template) and Clear, the page's scroll list,
-the per-entry row, the open row's Integrity line and its warning lines
-(`txt_audit_integrity_{id}`, `txt_audit_integrity_warning_{id}_{n}`), and the
-four blocks: `spinner_audit`, `audit_empty`, `audit_error`,
-`audit_not_on_this_node`. §2.3 lists what each becomes.
+the per-entry row and its parts (when, action, actor, outcome; open, the
+context and the hash chain), the open row's Integrity line and its warning lines
+(`txt_audit_integrity_{id}`, `txt_audit_integrity_warning_{id}_{n}`), the two
+counts of the stats bar, the two blocks' own tags (`state_audit_list`,
+`state_audit_next_page`), and the four blocks: `spinner_audit`, `audit_empty`,
+`audit_error`, `audit_not_on_this_node`. §2.3 lists what each becomes.
 
 Land on `Audit` from More › the record (`destination_more`, then
 `nav_more_record`, which opens it directly).
@@ -636,7 +639,7 @@ With an AI assistant that has history:
 
 ```yaml
 expect:
-  count: {of: "item_audit_entry_*", min: 1}
+  count: {of: "row_audit_entry.*", min: 1}
 ```
 
 On a device with no AI assistant:
@@ -646,7 +649,7 @@ expect:
   visible: [audit_not_on_this_node]
 ```
 
-Without that tag a run would see zero `item_audit_entry_*` elements, and
+Without that tag a run would see zero `row_audit_entry.*` elements, and
 `count: {eq: 0}` is legal only against an explicit `state: empty` (CSD/3 §3).
 That is the empty-set trap, on the surface whose whole job is the record.
 

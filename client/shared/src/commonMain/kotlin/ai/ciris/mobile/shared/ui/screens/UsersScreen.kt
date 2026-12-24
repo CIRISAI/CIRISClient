@@ -127,6 +127,7 @@ fun UsersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .testable("state_users_list", usersListState(state))
         ) {
             // Search bar
             SearchBar(
@@ -184,18 +185,22 @@ fun UsersScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val total = localizedString("users_count", mapOf("count" to state.pagination.totalItems.toString()))
                     Text(
-                        text = localizedString("users_count", mapOf("count" to state.pagination.totalItems.toString())),
+                        text = total,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("stat_users_total", total)
                     )
+                    val position = localizedString("users_page_count", mapOf(
+                        "page" to state.pagination.page.toString(),
+                        "total" to state.pagination.totalPages.toString()
+                    ))
                     Text(
-                        text = localizedString("users_page_count", mapOf(
-                            "page" to state.pagination.page.toString(),
-                            "total" to state.pagination.totalPages.toString()
-                        )),
+                        text = position,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("txt_users_page_position", position)
                     )
                 }
             }
@@ -272,6 +277,17 @@ fun UsersScreen(
             }
         }
     }
+}
+
+/**
+ * The state the list is in, as CSD-043 names it. A re-read is loading, though the rows held are still drawn. The one
+ * error the view model holds is also a failed read of one account, and is drawn over the list either way.
+ */
+private fun usersListState(state: UsersScreenState): String = when {
+    state.isLoading -> "loading"
+    state.error != null -> "error"
+    state.users.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 @Composable
@@ -463,18 +479,22 @@ private fun UserListItem(
                     // Auth type badge
                     RoleBadge(
                         text = user.authType,
-                        color = getAuthTypeColor(user.authType)
+                        color = getAuthTypeColor(user.authType),
+                        modifier = Modifier.testable("chip_users_user_auth_type.${user.userId}", user.authType.uppercase())
                     )
                     // API Role badge
                     RoleBadge(
                         text = user.apiRole.value,
-                        color = getApiRoleColor(user.apiRole)
+                        color = getApiRoleColor(user.apiRole),
+                        modifier = Modifier.testable("chip_users_user_api_role.${user.userId}", user.apiRole.value.uppercase())
                     )
                     // WA Role badge (if present)
                     user.waRole?.let { waRole ->
+                        val waRoleText = localizedString("users_wa_role", mapOf("role" to waRole.value))
                         RoleBadge(
-                            text = localizedString("users_wa_role", mapOf("role" to waRole.value)),
-                            color = getWaRoleColor(waRole)
+                            text = waRoleText,
+                            color = getWaRoleColor(waRole),
+                            modifier = Modifier.testable("chip_users_user_wa_role.${user.userId}", waRoleText.uppercase())
                         )
                     }
                 }
@@ -483,6 +503,7 @@ private fun UserListItem(
             // Status indicator
             Box(
                 modifier = Modifier
+                    .testable("chip_users_user_active.${user.userId}", (user.isActive == true).toString())
                     .size(12.dp)
                     .clip(CircleShape)
                     .background(
@@ -552,6 +573,8 @@ private fun UserDetailsPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .testable("card_users_details")
+            .testable("state_users_detail", if (isLoading) "loading" else "populated")
             .padding(16.dp)
     ) {
         // Header
@@ -577,7 +600,8 @@ private fun UserDetailsPanel(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp),
+                    .height(200.dp)
+                    .testable("state_users_detail__loading"),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
@@ -607,7 +631,8 @@ private fun UserDetailsPanel(
                         Text(
                             text = email,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("txt_users_detail_email", email)
                         )
                     }
                 }
@@ -616,19 +641,19 @@ private fun UserDetailsPanel(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Details grid
-            DetailRow(label = localizedString("users_user_id"), value = user.userId)
-            DetailRow(label = localizedString("users_auth_type"), value = user.authType)
-            DetailRow(label = localizedString("users_api_role"), value = user.apiRole.value)
+            DetailRow(tag = "txt_users_detail_id", label = localizedString("users_user_id"), value = user.userId)
+            DetailRow(tag = "txt_users_detail_auth_type", label = localizedString("users_auth_type"), value = user.authType)
+            DetailRow(tag = "txt_users_detail_api_role", label = localizedString("users_api_role"), value = user.apiRole.value)
             user.waRole?.let {
-                DetailRow(label = localizedString("users_api_role").replace("API", "WA"), value = it.value)
+                DetailRow(tag = "txt_users_detail_wa_role", label = localizedString("users_api_role").replace("API", "WA"), value = it.value)
             }
             user.waId?.let {
-                DetailRow(label = localizedString("users_api_role").replace("API Role", "WA ID"), value = it)
+                DetailRow(tag = "txt_users_detail_wa_id", label = localizedString("users_api_role").replace("API Role", "WA ID"), value = it)
             }
-            DetailRow(label = localizedString("users_status"), value = if (user.isActive == true) localizedString("users_active") else localizedString("users_inactive"))
-            DetailRow(label = localizedString("users_created"), value = formatTimestamp(user.createdAt.toString()))
+            DetailRow(tag = "txt_users_detail_status", label = localizedString("users_status"), value = if (user.isActive == true) localizedString("users_active") else localizedString("users_inactive"))
+            DetailRow(tag = "txt_users_detail_created", label = localizedString("users_created"), value = formatTimestamp(user.createdAt.toString()))
             user.lastLogin?.let {
-                DetailRow(label = localizedString("users_last_login"), value = formatTimestamp(it.toString()))
+                DetailRow(tag = "txt_users_detail_last_login", label = localizedString("users_last_login"), value = formatTimestamp(it.toString()))
             }
 
             // Permissions
@@ -647,6 +672,7 @@ private fun UserDetailsPanel(
                 ) {
                     user.permissions.forEach { permission ->
                         Surface(
+                            modifier = Modifier.testable("txt_users_detail_permission.$permission", permission),
                             shape = RoundedCornerShape(4.dp),
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
@@ -677,6 +703,7 @@ private fun UserDetailsPanel(
                 ) {
                     customPerms.forEach { permission ->
                         Surface(
+                            modifier = Modifier.testable("txt_users_detail_custom_permission.$permission", permission),
                             shape = RoundedCornerShape(4.dp),
                             color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
@@ -704,6 +731,10 @@ private fun UserDetailsPanel(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .testable(
+                                "txt_users_detail_linked.${account.provider}_${account.externalId}",
+                                listOfNotNull(account.provider.uppercase(), account.accountName).joinToString(" ")
+                            )
                             .padding(vertical = 4.dp),
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant
@@ -737,6 +768,7 @@ private fun UserDetailsPanel(
 
 @Composable
 private fun DetailRow(
+    tag: String,
     label: String,
     value: String,
     modifier: Modifier = Modifier
@@ -744,6 +776,7 @@ private fun DetailRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .testable(tag, value)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

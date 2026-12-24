@@ -58,6 +58,7 @@ internal fun IdentityChangeDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isResolving) onDismiss() },
+        modifier = Modifier.testable("card_wise_authority_identity_dialog"),
         title = { Text(identityTitle(change), modifier = Modifier.testable("txt_identity_change_title")) },
         text = {
             Column(

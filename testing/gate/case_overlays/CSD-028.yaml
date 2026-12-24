@@ -4,7 +4,7 @@ merge:
   inputs:
     reads:
       graph:
-        # the app's Refresh carries no tag (gap `graph-refresh-off-no-reason`); the screen asks each time it opens
+        # the screen asks each time it opens
         asked: [open]
         answers:
           populated:  {real: memory, carries: {answer: listed, rows: true, over: false, generated: false}}

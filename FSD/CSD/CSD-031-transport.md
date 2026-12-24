@@ -385,13 +385,13 @@ prints the same):
 |---|---|
 | `card_transport_page` | `screen_transport` (`:55`), the shell's screen tag |
 | `card_transport_current`, `card_transport_radio` | the same names (`:87`, `:144`) |
-| `state_transport_facts` (value: the state), `__loading`, `__error` | none says the state (gap `facts-state-untagged`); `transport_loading` (`:92`), `transport_error` and `transport_not_on_this_node` (`ReadFailureBlock`, `:105-110`) |
+| `state_transport_facts` (value: the state), `__loading`, `__error` | the same root, never `empty` (gap `facts-state-untagged`); `transport_loading` (`:92`), `transport_error` and `transport_not_on_this_node` (`ReadFailureBlock`, `:105-110`) |
 | `txt_transport_address`, `stat_transport_peers`, `txt_transport_capabilities` | `row_transport_address`, `row_transport_peers`, `row_transport_capabilities` (`:120-136`) |
 | `state_transport_saved` and its states | none: the read-back draws nothing (gap `form-before-read-back`) |
 | `opt_transport_enabled` | `row_radio_enabled` and `toggle_radio_enabled` (`:147`, `:158`) |
 | `input_transport_serial_port`, `_frequency`, `_bandwidth`, `_spreading_factor`, `_coding_rate`, `_tx_power` | `input_radio_serial_port`, `input_radio_frequency`, `input_radio_bandwidth`, `input_radio_spreading_factor`, `input_radio_coding_rate`, `input_radio_tx_power` (`:162-208`) |
-| `txt_transport_desktop_only`, `txt_transport_agent_hint` | none: two untagged lines (`:211-226`; gap `lines-untagged`) |
-| `txt_transport_apply_saved`, `txt_transport_apply_refused`, `txt_transport_apply_unknown` | the untagged saved line (`:236`); `transport_save_error` (`:233`), drawn for a refusal and for no answer alike (gap `apply-outcomes`) |
+| `txt_transport_desktop_only`, `txt_transport_agent_hint` | the same names (`:211-226`) |
+| `txt_transport_apply_saved`, `txt_transport_apply_refused`, `txt_transport_apply_unknown` | the same name for the saved line (`:236`); `transport_save_error` (`:233`), drawn for a refusal and for no answer alike (gap `apply-outcomes`) |
 | `btn_transport_refresh` | the same name (`:78`) |
 | `btn_transport_apply` | `btn_radio_apply` (`:243`) |
 | `sheet_transport_apply_sheet` and its confirm and cancel | none: Apply writes at once (gap `apply-no-sheet`) |
@@ -406,10 +406,10 @@ in the same commit.
 ```yaml csd:code_gaps
 - id: facts-state-untagged
   card: 'the identity block is in exactly one state and says which (state_transport_facts, whose value is the state): idle, loading, error, empty or populated; a measured zero is empty, drawn as "Nobody reachable yet" beside the address (section 2, csd:states)'
-  code: 'no tag carries the block''s state, and a measured zero is drawn as "0 (0 canonical)" in the populated card; there is no empty state'
+  code: 'a measured zero is drawn as "0 (0 canonical)" in the populated card, and the block''s tag then says populated; there is no empty state'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
-  open_until: 'state_transport_facts'
+  open_until: '"empty"'
 - id: idle-drawn-as-unavailable
   card: 'before the first read answers the block is idle, then loading; it guesses at no cause'
   code: 'with no identity, no failure and isLoading not yet set (the first frame, before startPolling''s coroutine runs) the card draws transport.unavailable, "Transport facts unavailable (device degraded?)", a guess at a cause, and the code fallback says "node"'
@@ -472,7 +472,7 @@ in the same commit.
   open_while: '(?s)out \+= TransportViewModel\.KEY_ENABLED to .*TransportViewModel\.KEY_FREQUENCY_HZ to s\.frequencyHz'
 - id: apply-outcomes
   card: 'what Apply came to is one of three lines: saved; refused, with the node''s reason by its id (reason_id, or error: delegation_denied), and the saved values read back; no answer, "it isn''t known what was saved", and the saved values read back (CSD/5 L3)'
-  code: 'a refusal and no answer are both drawn as transport_save_error, "Failed to save radio configuration: API error: HTTP N", English built in code with the exception''s text; nothing is read back, so after a refusal part-way the form shows the person''s values as if none were written. The saved line has no tag, and Refresh clears the error line and leaves the saved one'
+  code: 'a refusal and no answer are both drawn as transport_save_error, "Failed to save radio configuration: API error: HTTP N", English built in code with the exception''s text; nothing is read back, so after a refusal part-way the form shows the person''s values as if none were written. Refresh clears the error line and leaves the saved one'
   issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TransportViewModel.kt
   open_while: 'error = "Failed to save radio configuration: \$\{e\.message\}"'
@@ -495,12 +495,6 @@ in the same commit.
   issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
   open_until: 'mobile\.settings_saving'
-- id: lines-untagged
-  card: 'the desktop-only line is txt_transport_desktop_only and the line drawn with an AI assistant is txt_transport_agent_hint'
-  code: 'both are bare Text with no tag, so a flow cannot assert either (section 5 asks it to assert the hint)'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TransportScreen.kt
-  open_until: '(?s)\A(?=.*txt_transport_desktop_only)(?=.*txt_transport_agent_hint)'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'the saved line ("Radio configuration saved") and the word "canonical" in the peers row are English built in code (section 6, item 6)'
@@ -581,9 +575,9 @@ hint makes the same distinction and is the right model.
    shown on both builds. No change.
 2. **The best tag coverage in this area** — fifteen real tags including the
    only `screen_*` tag on any of the twelve cards, and one per radio field.
-   Loading and error now have tags (`transport_loading`, `transport_error`);
-   what is still missing is a tag that says the state, and the empty state
-   (§2.2, gap `facts-state-untagged`).
+   Loading and error now have tags (`transport_loading`, `transport_error`),
+   and the block's own tag says its state; what is still missing is the empty
+   state (§2.2, gap `facts-state-untagged`).
 3. **The seven-write apply is not atomic, and this one has a physical
    consequence.** `applyRadioConfig` (`TransportViewModel.kt:148`–`170`) issues
    seven independent `PUT /v1/config/{key}` calls in sequence. A failure on

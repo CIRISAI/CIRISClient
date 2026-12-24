@@ -138,7 +138,11 @@ the binding. Naming, not machinery.
 to), per package `item_product_${productId}` and `btn_buy_${productId}`, the
 session banner's `btn_billing_sign_in_again`, and the credits banner's
 `btn_billing_refresh_signin` with `_text` and `_waiting`
-(`BillingCredentialBanner.kt`). §2.1 says which instance each one is. So a
+(`BillingCredentialBanner.kt`). The banners also carry their sentences' own
+names, `txt_billing_session_expired`, `txt_billing_stale_line` and
+`txt_billing_waiting`, and the two blocks say their state:
+`state_billing_account` and `state_billing_packages`.
+§2.1 says which instance each one is. So a
 `count: {of: "item_product_*", min: 1}` is assertable today; the free-use and
 plan rows above are `proposed:`.
 
@@ -580,7 +584,7 @@ a gap means deleting its entry in the same commit.
   open_while: 'localizedString\("auth\.browser_signin\.waiting"\)'
 - id: parts-untagged
   card: 'the balance block is state_billing_account and its value is its state; the free uses are stat_billing_free_uses, the plan txt_billing_plan, the package list state_billing_packages with a row row_billing_package.<id>; the outcome lines are txt_billing_purchase_outcome and txt_billing_renew_outcome; the banners'' sentences are txt_billing_session_expired, txt_billing_stale_line and txt_billing_waiting'
-  code: 'none of these is tagged: the balance card carries only text_billing_balance, and the banners'' sentences carry btn_ tags built from their buttons'' (btn_billing_refresh_signin_text, _waiting)'
+  code: 'the free uses, the plan and the two outcome lines have no tag, because nothing draws them (gaps balance-summed, purchase-outcome-not-said, renew-words-and-outcome); a package''s row is tagged item_product_<id>'
   issue: 'CIRISClient#679'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/BillingScreen.kt
   open_until: '(?s)\A(?=.*state_billing_account)(?=.*stat_billing_free_uses)(?=.*txt_billing_plan)(?=.*state_billing_packages)(?=.*row_billing_package)(?=.*txt_billing_purchase_outcome)(?=.*txt_billing_renew_outcome)'
@@ -665,7 +669,7 @@ CIRISConstitution.
 
 ## 4. Flow (how)
 
-Unwritten: the value rows are untagged (gap `parts-untagged`). A purchase cannot
+Unwritten: the free uses and the plan are not drawn (gap `parts-untagged`). A purchase cannot
 be driven in a flow anyway — Buy opens the platform store's sheet, which no tag
 reaches (§2.1) — so this card's flow will always stop at the balance, the package
 list and Buy, and on a phone with a real store account it must not press Buy. Every `where:` and every branch in §2.1 is **read from

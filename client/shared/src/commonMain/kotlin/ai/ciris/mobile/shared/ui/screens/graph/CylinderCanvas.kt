@@ -309,6 +309,21 @@ private fun CylinderCanvasContent(
             }
         }
     }
+
+    MemoryPoints(
+        nodes = state.nodes,
+        at = { node ->
+            // Read here so that the points follow the picture as it turns
+            @Suppress("UNUSED_VARIABLE")
+            val turned = rotation
+            val point = cylinderLayout.projectNode(node, canvasWidth / 2 + timeOffset, canvasHeight / 2)
+            Offset(point.screenX, point.screenY)
+        },
+        onSelect = { id ->
+            lastInteractionTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+            onNodeSelected(id)
+        }
+    )
 }
 
 /**

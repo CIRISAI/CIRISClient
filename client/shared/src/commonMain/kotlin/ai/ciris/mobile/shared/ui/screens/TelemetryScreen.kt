@@ -8,14 +8,16 @@ import ai.ciris.mobile.shared.models.ExportDestinationCreate
 import ai.ciris.mobile.shared.models.ExportFormat
 import ai.ciris.mobile.shared.models.SignalType
 import ai.ciris.mobile.shared.models.TestResult
+import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.LazyColumnScrollbar
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -141,7 +143,10 @@ fun TelemetryScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .testable("card_telemetry_page")
+                    .testable("state_telemetry_reading", telemetryReadingState(telemetryData, isLoading))
+                    .testable("state_telemetry_destinations", telemetryDestinationsState(telemetryData, isLoading, exportDestinations)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
             // No reading, no metrics. A failed or absent read used to render
@@ -237,7 +242,7 @@ fun TelemetryScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    IconButton(onClick = onAddDestination) {
+                    IconButton(onClick = onAddDestination, modifier = Modifier.testableWithHandler("btn_telemetry_add") { onAddDestination() }) {
                         Icon(
                             imageVector = CIRISIcons.add,
                             contentDescription = localizedString("mobile.common_create"),
@@ -340,7 +345,8 @@ private fun ServicesOverviewCard(
                     color = if (healthyServices == totalServices)
                         SemanticColors.Default.success
                     else
-                        SemanticColors.Default.warning
+                        SemanticColors.Default.warning,
+                    modifier = Modifier.testable("stat_telemetry_services_online", "$healthyServices/$totalServices")
                 )
                 Text(
                     text = localizedString("mobile.telemetry_online"),
@@ -364,7 +370,8 @@ private fun ServicesOverviewCard(
                     text = cognitiveState ?: NOT_READ,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = getCognitiveStateColor(cognitiveState ?: "")
+                    color = getCognitiveStateColor(cognitiveState ?: ""),
+                    modifier = Modifier.testable("txt_telemetry_cognitive_state", cognitiveState ?: NOT_READ)
                 )
                 Text(
                     text = localizedString("mobile.telemetry_state"),
@@ -395,7 +402,8 @@ private fun ResourceUsageCard(
                 label = "CPU", // Keep English for technical term
                 value = "$cpuPercent%",
                 progress = cpuPercent / 100f,
-                color = getUsageColor(cpuPercent)
+                color = getUsageColor(cpuPercent),
+                modifier = Modifier.testable("stat_telemetry_cpu", "$cpuPercent%")
             )
 
             // Memory (assume 4GB max)
@@ -404,7 +412,8 @@ private fun ResourceUsageCard(
                 label = "Memory", // Keep English for technical term
                 value = "$memoryMb MB",
                 progress = memoryPercent / 100f,
-                color = getUsageColor(memoryPercent)
+                color = getUsageColor(memoryPercent),
+                modifier = Modifier.testable("stat_telemetry_memory", "$memoryMb MB")
             )
 
             // Disk — only when the read carried it. `/v1/telemetry/overview`
@@ -475,12 +484,13 @@ private fun ActivityMetricsCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MetricRow("Messages Processed", messagesProcessed.toString()) // Keep English for technical term
-            MetricRow("Tasks Completed", tasksCompleted.toString()) // Keep English for technical term
+            MetricRow("Messages Processed", messagesProcessed.toString(), modifier = Modifier.testable("stat_telemetry_messages", messagesProcessed.toString())) // Keep English for technical term
+            MetricRow("Tasks Completed", tasksCompleted.toString(), modifier = Modifier.testable("stat_telemetry_tasks", tasksCompleted.toString())) // Keep English for technical term
             MetricRow(
                 "Errors", // Keep English for technical term
                 errors.toString(),
-                valueColor = if (errors > 0) SemanticColors.Default.error else Color.Unspecified
+                valueColor = if (errors > 0) SemanticColors.Default.error else Color.Unspecified,
+                modifier = Modifier.testable("stat_telemetry_errors", errors.toString())
             )
         }
     }
@@ -516,7 +526,7 @@ private fun ServiceHealthRow(
     item: ServiceHealthItem,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth().testable("row_telemetry_health.${item.name}", item.status)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -569,7 +579,7 @@ private fun ExportDestinationCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("row_telemetry_destination.${destination.id}", destination.name),
         colors = CardDefaults.cardColors(
             containerColor = if (destination.enabled)
                 MaterialTheme.colorScheme.surface
@@ -599,7 +609,10 @@ private fun ExportDestinationCard(
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = SemanticColors.Default.success,
                             checkedTrackColor = SemanticColors.Default.success.copy(alpha = 0.5f)
-                        )
+                        ),
+                        modifier = Modifier.testableWithHandler(
+                            if (destination.enabled) "btn_telemetry_disable.${destination.id}" else "btn_telemetry_enable.${destination.id}"
+                        ) { onToggle() }
                     )
                     Column {
                         Text(
@@ -616,7 +629,8 @@ private fun ExportDestinationCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testable("txt_telemetry_destination_endpoint.${destination.id}", destination.endpoint)
                         )
                     }
                 }
@@ -624,7 +638,8 @@ private fun ExportDestinationCard(
 
             // Signal chips and format badge
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .testable("chip_telemetry_destination_signals.${destination.id}", destination.signals.joinToString { it.name }),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 destination.signals.forEach { signal ->
@@ -642,7 +657,8 @@ private fun ExportDestinationCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(4.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.testable("chip_telemetry_destination_format.${destination.id}", destination.format.name)
                 ) {
                     Text(
                         text = destination.format.name,
@@ -662,7 +678,7 @@ private fun ExportDestinationCard(
                         SemanticColors.Default.error.copy(alpha = 0.1f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onClearTestResult() }
+                        .testableClickable("btn_telemetry_clear_test.${destination.id}") { onClearTestResult() }
                 ) {
                     Row(
                         modifier = Modifier.padding(8.dp),
@@ -684,7 +700,8 @@ private fun ExportDestinationCard(
                             color = if (result.success)
                                 SemanticColors.Default.success
                             else
-                                SemanticColors.Default.error
+                                SemanticColors.Default.error,
+                            modifier = Modifier.testable("txt_telemetry_test_result.${destination.id}", result.message)
                         )
                         result.latencyMs?.let { latency ->
                             Text(
@@ -703,21 +720,21 @@ private fun ExportDestinationCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onTest) {
+                IconButton(onClick = onTest, modifier = Modifier.testableWithHandler("btn_telemetry_test.${destination.id}") { onTest() }) {
                     Icon(
                         imageVector = CIRISIcons.play,
                         contentDescription = "Test", // Keep English for accessibility
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(onClick = onEdit) {
+                IconButton(onClick = onEdit, modifier = Modifier.testableWithHandler("btn_telemetry_edit.${destination.id}") { onEdit() }) {
                     Icon(
                         imageVector = CIRISIcons.edit,
                         contentDescription = localizedString("mobile.common_edit"),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = onDelete, modifier = Modifier.testableWithHandler("btn_telemetry_delete.${destination.id}") { onDelete() }) {
                     Icon(
                         imageVector = CIRISIcons.delete,
                         contentDescription = localizedString("mobile.common_delete"),
@@ -751,8 +768,27 @@ private fun ExportDestinationDialog(
 
     val isValid = name.isNotBlank() && endpoint.isNotBlank() && signals.isNotEmpty()
 
+    /** What Save sends: the form as it stands. */
+    fun filled(): ExportDestinationCreate {
+        // Only what the chosen type's own fields show is sent (exportAuthFor): a credential left
+        // in a hidden field after the type changed to None never leaves the app.
+        val (sentValue, sentHeader) = ai.ciris.mobile.shared.models.exportAuthFor(authType, authValue, authHeader)
+        return ExportDestinationCreate(
+            name = name,
+            endpoint = endpoint,
+            format = format,
+            signals = signals,
+            authType = authType,
+            authValue = sentValue,
+            authHeader = sentHeader,
+            intervalSeconds = intervalSeconds.toIntOrNull() ?: 60,
+            enabled = enabled
+        )
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.testable("card_telemetry_form"),
         title = {
             Text(if (destination == null) localizedString("mobile.common_create") + " " + localizedString("mobile.telemetry_export") else localizedString("mobile.common_edit") + " " + localizedString("mobile.telemetry_export"))
         },
@@ -764,22 +800,24 @@ private fun ExportDestinationDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Name field
+                rememberTextInputDriver("input_telemetry_name", name) { name = it }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(localizedString("mobile.telemetry_name")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testable("input_telemetry_name", name)
                 )
 
                 // Endpoint field
+                rememberTextInputDriver("input_telemetry_endpoint", endpoint) { endpoint = it }
                 OutlinedTextField(
                     value = endpoint,
                     onValueChange = { endpoint = it },
                     label = { Text(localizedString("mobile.telemetry_endpoint")) },
                     placeholder = { Text("https://otlp.example.com/v1") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testable("input_telemetry_endpoint", endpoint)
                 )
 
                 // Format dropdown
@@ -796,6 +834,8 @@ private fun ExportDestinationDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
+                            .testableWithHandler("opt_telemetry_format") { formatExpanded = !formatExpanded }
+                            .testable("opt_telemetry_format", format.name)
                     )
                     ExposedDropdownMenu(
                         expanded = formatExpanded,
@@ -805,6 +845,10 @@ private fun ExportDestinationDialog(
                             DropdownMenuItem(
                                 text = { Text(f.name) },
                                 onClick = {
+                                    format = f
+                                    formatExpanded = false
+                                },
+                                modifier = Modifier.testableWithHandler("opt_telemetry_format.${f.name.lowercase()}") {
                                     format = f
                                     formatExpanded = false
                                 }
@@ -820,6 +864,7 @@ private fun ExportDestinationDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SignalType.entries.forEach { signal ->
+                    val pick = signalsPick(signal, signals)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -828,6 +873,9 @@ private fun ExportDestinationDialog(
                             checked = signal in signals,
                             onCheckedChange = { checked ->
                                 signals = if (checked) signals + signal else signals - signal
+                            },
+                            modifier = if (pick == null) Modifier else Modifier.testableWithHandler("opt_telemetry_signals.$pick") {
+                                signals = if (signal in signals) signals - signal else signals + signal
                             }
                         )
                         Text(signal.name)
@@ -848,6 +896,8 @@ private fun ExportDestinationDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
+                            .testableWithHandler("opt_telemetry_auth_type") { authTypeExpanded = !authTypeExpanded }
+                            .testable("opt_telemetry_auth_type", authType.name)
                     )
                     ExposedDropdownMenu(
                         expanded = authTypeExpanded,
@@ -859,13 +909,21 @@ private fun ExportDestinationDialog(
                                 onClick = {
                                     authType = a
                                     authTypeExpanded = false
+                                },
+                                modifier = Modifier.testableWithHandler("opt_telemetry_auth_type.${a.name.lowercase()}") {
+                                    authType = a
+                                    authTypeExpanded = false
                                 }
                             )
                         }
                     }
                 }
 
-                // Auth fields (conditional)
+                // Auth fields (conditional). The credential can be typed by a test and is never read back to one.
+                if (authType != AuthType.NONE) {
+                    rememberInputSinks("input_telemetry_secret", sensitive = true)
+                    rememberTextInputDriver("input_telemetry_secret", authValue) { authValue = it }
+                }
                 when (authType) {
                     AuthType.BEARER -> {
                         OutlinedTextField(
@@ -874,7 +932,7 @@ private fun ExportDestinationDialog(
                             label = { Text(localizedString("mobile.telemetry_bearer")) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testable("input_telemetry_secret")
                         )
                     }
                     AuthType.BASIC -> {
@@ -884,17 +942,18 @@ private fun ExportDestinationDialog(
                             label = { Text(localizedString("mobile.telemetry_credentials")) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testable("input_telemetry_secret")
                         )
                     }
                     AuthType.HEADER -> {
+                        rememberTextInputDriver("input_telemetry_header", authHeader) { authHeader = it }
                         OutlinedTextField(
                             value = authHeader,
                             onValueChange = { authHeader = it },
                             label = { Text(localizedString("mobile.telemetry_header_name")) },
                             placeholder = { Text("X-API-Key") },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testable("input_telemetry_header", authHeader)
                         )
                         OutlinedTextField(
                             value = authValue,
@@ -902,20 +961,21 @@ private fun ExportDestinationDialog(
                             label = { Text(localizedString("mobile.telemetry_header_value")) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testable("input_telemetry_secret")
                         )
                     }
                     AuthType.NONE -> {}
                 }
 
                 // Interval field
+                rememberTextInputDriver("input_telemetry_interval", intervalSeconds) { intervalSeconds = it.filter { c -> c.isDigit() } }
                 OutlinedTextField(
                     value = intervalSeconds,
                     onValueChange = { intervalSeconds = it.filter { c -> c.isDigit() } },
                     label = { Text(localizedString("mobile.telemetry_interval")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testable("input_telemetry_interval", intervalSeconds)
                 )
 
                 // Enabled switch
@@ -927,38 +987,28 @@ private fun ExportDestinationDialog(
                     Text(localizedString("mobile.common_enabled"))
                     Switch(
                         checked = enabled,
-                        onCheckedChange = { enabled = it }
+                        onCheckedChange = { enabled = it },
+                        modifier = Modifier.testableWithHandler(
+                            if (enabled) "opt_telemetry_enabled.false" else "opt_telemetry_enabled.true"
+                        ) { enabled = !enabled }
                     )
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    // Only what the chosen type's own fields show is sent (exportAuthFor): a credential left
-                    // in a hidden field after the type changed to None never leaves the app.
-                    val (sentValue, sentHeader) = ai.ciris.mobile.shared.models.exportAuthFor(authType, authValue, authHeader)
-                    onSave(
-                        ExportDestinationCreate(
-                            name = name,
-                            endpoint = endpoint,
-                            format = format,
-                            signals = signals,
-                            authType = authType,
-                            authValue = sentValue,
-                            authHeader = sentHeader,
-                            intervalSeconds = intervalSeconds.toIntOrNull() ?: 60,
-                            enabled = enabled
-                        )
-                    )
-                },
-                enabled = isValid
+                onClick = { onSave(filled()) },
+                enabled = isValid,
+                modifier = Modifier.testableWithHandler(
+                    if (destination == null) "btn_telemetry_save" else "btn_telemetry_save_changes",
+                    enabled = isValid
+                ) { onSave(filled()) }
             ) {
                 Text(localizedString("mobile.common_save"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testableWithHandler("btn_telemetry_cancel") { onDismiss() }) {
                 Text(localizedString("mobile.common_cancel"))
             }
         }
@@ -966,6 +1016,45 @@ private fun ExportDestinationDialog(
 }
 
 // Helper functions
+
+/**
+ * What `state_telemetry_reading` says (CSD-030): the overview's read, by what is held of it. An AI assistant's no is not
+ * told from a failure (ReadFailure), so it is `error`.
+ */
+private fun telemetryReadingState(data: TelemetryData, isLoading: Boolean): String = when {
+    isLoading -> "loading"
+    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    data.readFailure != null -> "error"
+    data.hasReading -> "populated"
+    else -> "loading"
+}
+
+/**
+ * What `state_telemetry_destinations` says (CSD-030). Both reads are asked as the screen opens and by Refresh, and this
+ * screen is told only of the overview's: with nothing held of either, the destinations have not been answered.
+ */
+private fun telemetryDestinationsState(data: TelemetryData, isLoading: Boolean, destinations: List<ExportDestination>): String = when {
+    isLoading -> "loading"
+    data.destinationsFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    data.destinationsFailure != null -> "error"
+    destinations.isNotEmpty() -> "populated"
+    !data.hasReading && data.readFailure == null -> "loading"
+    else -> "empty"
+}
+
+/** The option of `signals` (CSD-030) that these ticked boxes are. */
+private fun signalsOption(ticked: List<SignalType>): String = when {
+    ticked.isEmpty() -> "none"
+    SignalType.TRACES in ticked -> "with_traces"
+    else -> "without_traces"
+}
+
+/** The option a press of this box picks; null where that changes none, or where a box above it picks the same. */
+private fun signalsPick(signal: SignalType, ticked: List<SignalType>): String? {
+    fun after(s: SignalType) = signalsOption(if (s in ticked) ticked - s else ticked + s)
+    val pick = after(signal)
+    return pick.takeIf { it != signalsOption(ticked) && SignalType.entries.first { s -> after(s) == pick } == signal }
+}
 
 private fun getCognitiveStateColor(state: String): Color {
     val semantic = SemanticColors.Default

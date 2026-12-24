@@ -183,7 +183,8 @@ fun WiseAuthorityScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(16.dp)
-                .testable("wa_deferrals_list"),
+                .testable("wa_deferrals_list")
+                .testable("state_wise_authority_deferrals", deferralListState(isLoading, waStatus, deferrals)),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Alerts are off at the OS level, so the ONLY way the operator learns
@@ -386,13 +387,27 @@ fun WiseAuthorityScreen(
     }
 }
 
+/** The status card's word, Online or Offline. A thing to read, not a control. */
+private const val HEALTH_CHIP = "chip_wise_authority_health"
+
+/**
+ * What `state_wise_authority_deferrals` says (CSD-041): the deferral list, as far as this screen is told. One cycle
+ * asks the status first and the list after it, so while no status is held the list has not been answered.
+ */
+private fun deferralListState(isLoading: Boolean, waStatus: WAStatusData?, deferrals: List<DeferralData>): String = when {
+    isLoading -> "loading"
+    deferrals.isNotEmpty() -> "populated"
+    waStatus == null -> "loading"
+    else -> "empty"
+}
+
 @Composable
 private fun WAStatusCard(
     waStatus: WAStatusData?,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("card_wise_authority_status"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -414,7 +429,9 @@ private fun WAStatusCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+                val health = if (waStatus?.serviceHealthy == true) localizedString("telemetry_online") else localizedString("status_offline")
                 Row(
+                    modifier = Modifier.testable(HEALTH_CHIP, health),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -430,7 +447,7 @@ private fun WAStatusCard(
                             )
                     )
                     Text(
-                        text = if (waStatus?.serviceHealthy == true) localizedString("telemetry_online") else localizedString("status_offline"),
+                        text = health,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -447,7 +464,8 @@ private fun WAStatusCard(
                 StatItem(
                     label = "Active WAs",
                     value = waStatus?.activeWAs?.toString() ?: "-",
-                    color = SemanticColors.Default.info
+                    color = SemanticColors.Default.info,
+                    modifier = Modifier.testable("stat_wise_authority_active_was", waStatus?.activeWAs?.toString() ?: "-")
                 )
                 StatItem(
                     label = localizedString("status_pending"),
@@ -455,7 +473,8 @@ private fun WAStatusCard(
                     color = if ((waStatus?.pendingDeferrals ?: 0) > 0)
                         SemanticColors.Default.warning
                     else
-                        SemanticColors.Default.success
+                        SemanticColors.Default.success,
+                    modifier = Modifier.testable("stat_wise_authority_pending", waStatus?.pendingDeferrals?.toString() ?: "-")
                 )
                 StatItem(
                     label = "24h Total",
@@ -491,6 +510,7 @@ private fun WAStatusCard(
                 // Display subscribers as chips in a flow row
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
+                    modifier = Modifier.testable("txt_wise_authority_subscribers", waStatus.subscribers.joinToString()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -553,7 +573,8 @@ private fun DeferralCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testableClickable("item_deferral_${deferral.deferralId.take(8)}") { onClick() },
+            .testableClickable("btn_wise_authority_open_deferral.${deferral.deferralId}") { onClick() }
+            .testable("row_wise_authority_deferral.${deferral.deferralId}"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -576,7 +597,8 @@ private fun DeferralCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(4.dp),
-                    color = priorityColor.copy(alpha = 0.2f)
+                    color = priorityColor.copy(alpha = 0.2f),
+                    modifier = Modifier.testable("chip_wise_authority_priority.${deferral.deferralId}", deferral.priority.uppercase())
                 ) {
                     Text(
                         text = deferral.priority.uppercase(),
@@ -596,7 +618,8 @@ private fun DeferralCard(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testable("txt_wise_authority_question.${deferral.deferralId}", deferral.question ?: deferral.reason)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -647,6 +670,7 @@ private fun ResolveDeferralDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isResolving) onDismiss() },
+        modifier = Modifier.testable("card_wise_authority_resolve_dialog"),
         title = {
             Text(localizedString("wa_resolve"))
         },
@@ -661,7 +685,8 @@ private fun ResolveDeferralDialog(
                 Text(
                     text = deferral.question ?: deferral.reason,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.testable("txt_wise_authority_ask", deferral.question ?: deferral.reason)
                 )
 
                 // What is actually being approved, when this deferral is a

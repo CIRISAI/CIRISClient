@@ -116,7 +116,8 @@ fun BillingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .testable("state_billing_account", accountState(currentBalance, isLoading, billingCredentialStale)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // FIRST, ABOVE THE BALANCE. When the credential is stale the
@@ -128,6 +129,7 @@ fun BillingScreen(
                     SessionExpiredBanner(
                         onSignInAgain = onSignInAgain,
                         tag = "btn_billing_sign_in_again",
+                        modifier = Modifier.testable("txt_billing_session_expired", localizedString("auth.session_expired")),
                     )
                 }
                 // THE CREDITS STATE, NOT THE SESSION ONE (CIRISClient#171).
@@ -135,11 +137,16 @@ fun BillingScreen(
                 // token it spends at the hosted proxy lapsed. The person is
                 // still signed in; the button renews the token and nothing else.
                 if (billingCredentialStale) {
+                    val staleLine = localizedString("mobile.billing_credential_stale", "provider", billingProvider)
+                    val waiting = localizedString("auth.browser_signin.waiting")
                     BillingCredentialBanner(
                         onRefresh = onRefreshBillingCredential,
                         refreshing = billingRefreshInProgress,
                         tag = "btn_billing_refresh_signin",
                         provider = billingProvider,
+                        modifier = Modifier
+                            .testable("txt_billing_stale_line", staleLine)
+                            .then(if (billingRefreshInProgress) Modifier.testable("txt_billing_waiting", waiting) else Modifier),
                     )
                 }
 
@@ -185,7 +192,9 @@ fun BillingScreen(
 
                 // Products section header
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testable("state_billing_packages", packagesState(products, isLoading)),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -274,6 +283,26 @@ fun BillingScreen(
             }
         }
     }
+}
+
+/**
+ * The state the balance block is in, as CSD-056 names it. A refresh is loading, though the last balance is still drawn.
+ * A balance under zero is no balance: a refusal while the billing credential is stale, else an error, because the
+ * number does not say why there is none.
+ */
+private fun accountState(balance: Int, isLoading: Boolean, credentialStale: Boolean): String = when {
+    isLoading -> "loading"
+    balance == BALANCE_NOT_ON_THIS_NODE -> "not_on_this_node"
+    balance >= 0 -> "populated"
+    credentialStale -> "refused"
+    else -> "error"
+}
+
+/** The state the package list is in, as CSD-056 names it, by the same tests the list is drawn by. */
+private fun packagesState(products: List<CreditProduct>, isLoading: Boolean): String = when {
+    products.isNotEmpty() -> "populated"
+    isLoading -> "loading"
+    else -> "empty"
 }
 
 @Composable

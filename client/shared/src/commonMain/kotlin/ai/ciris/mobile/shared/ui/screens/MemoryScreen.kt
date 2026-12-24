@@ -140,6 +140,12 @@ fun MemoryScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .testable(
+                    if (memoryState.selectedNode != null) "state_memory_opened"
+                    else if (memoryState.isSearching || memoryState.searchResults.isNotEmpty()) "state_memory_found"
+                    else "state_memory_recent",
+                    memoryBlockState(memoryState)
+                )
         ) {
             // Search bar
             OutlinedTextField(
@@ -248,6 +254,7 @@ fun MemoryScreen(
                     items(memoryState.searchResults) { node ->
                         MemoryNodeCard(
                             node = node,
+                            found = true,
                             onClick = { onNodeSelect(node.id) }
                         )
                     }
@@ -275,6 +282,7 @@ fun MemoryScreen(
                     items(memoryState.timelineNodes) { node ->
                         MemoryNodeCard(
                             node = node,
+                            found = false,
                             onClick = { onNodeSelect(node.id) }
                         )
                     }
@@ -321,6 +329,21 @@ fun MemoryScreen(
             }
         }
     }
+}
+
+/**
+ * The state of the block the page draws, as CSD-027 names it. A read that is out is loading though the rows held are
+ * still drawn. The page is given one flag and one error for several reads: the recent list is also loading while a
+ * memory is being opened, and a list is in error after any of the reads failed.
+ */
+private fun memoryBlockState(state: MemoryScreenState): String = when {
+    state.selectedNode != null -> "populated"
+    state.isSearching -> "loading"
+    state.searchResults.isNotEmpty() -> if (state.error != null) "error" else "populated"
+    state.isLoading -> "loading"
+    state.error != null -> "error"
+    state.timelineNodes.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 @Composable
@@ -449,7 +472,8 @@ private fun MemoryStatsCard(
                     text = stats.totalNodes.toString(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testable("stat_memory_total", stats.totalNodes.toString())
                 )
             }
 
@@ -479,7 +503,8 @@ private fun MemoryStatsCard(
                                 )
                                 Text(
                                     text = "$type: $count",
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.testable("stat_memory_by_type.$type", "$type: $count")
                                 )
                             }
                         }
@@ -493,6 +518,8 @@ private fun MemoryStatsCard(
 @Composable
 private fun MemoryNodeCard(
     node: MemoryNodeData,
+    /** In a search's answer; else in the recent list. The parts carry their list's name. */
+    found: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -517,7 +544,11 @@ private fun MemoryNodeCard(
                 // Type badge
                 Surface(
                     color = getNodeTypeColor(node.type),
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.testable(
+                        if (found) "chip_memory_found_type.${node.id}" else "chip_memory_recent_type.${node.id}",
+                        node.type.replace("_", " ").uppercase()
+                    )
                 ) {
                     Text(
                         text = node.type.replace("_", " ").uppercase(),
@@ -531,7 +562,11 @@ private fun MemoryNodeCard(
                 Text(
                     text = node.scope,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable(
+                        if (found) "chip_memory_found_scope.${node.id}" else "chip_memory_recent_scope.${node.id}",
+                        node.scope
+                    )
                 )
             }
 
@@ -540,14 +575,22 @@ private fun MemoryNodeCard(
                 text = node.contentPreview,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testable(
+                    if (found) "txt_memory_found_words.${node.id}" else "txt_memory_recent_words.${node.id}",
+                    node.contentPreview
+                )
             )
 
             // Timestamp
             Text(
                 text = node.formattedDate,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable(
+                    if (found) "txt_memory_found_changed.${node.id}" else "txt_memory_recent_changed.${node.id}",
+                    node.formattedDate
+                )
             )
 
             // Click hint
@@ -597,12 +640,12 @@ private fun NodeDetailsCard(
             Divider()
 
             // Node info
-            NodeInfoRow(label = localizedString("memory_label_id"), value = node.id)
-            NodeInfoRow(label = localizedString("memory_label_type"), value = node.type)
-            NodeInfoRow(label = localizedString("memory_label_scope"), value = node.scope)
-            NodeInfoRow(label = localizedString("memory_label_created"), value = node.formattedDate)
+            NodeInfoRow(tag = "txt_memory_opened_id", label = localizedString("memory_label_id"), value = node.id)
+            NodeInfoRow(tag = "txt_memory_opened_type", label = localizedString("memory_label_type"), value = node.type)
+            NodeInfoRow(tag = "txt_memory_opened_scope", label = localizedString("memory_label_scope"), value = node.scope)
+            NodeInfoRow(tag = "txt_memory_opened_created", label = localizedString("memory_label_created"), value = node.formattedDate)
             node.updatedAt?.let { updated ->
-                NodeInfoRow(label = localizedString("memory_label_updated"), value = updated)
+                NodeInfoRow(tag = "txt_memory_opened_changed", label = localizedString("memory_label_updated"), value = updated)
             }
 
             // Attributes
@@ -614,7 +657,7 @@ private fun NodeDetailsCard(
                     fontWeight = FontWeight.Bold
                 )
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testable("txt_memory_opened_attributes", node.attributesJson),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = MaterialTheme.shapes.small
                 ) {
@@ -633,12 +676,13 @@ private fun NodeDetailsCard(
 
 @Composable
 private fun NodeInfoRow(
+    tag: String,
     label: String,
     value: String,
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable(tag, value),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(

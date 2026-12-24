@@ -76,7 +76,7 @@ fields:
     type: string
     example: "ada@example.org"
     renders: "ada@example.org — in the detail sheet only (txt_users_detail_email). Drawn on the row today (gap email-on-the-row)"
-    tag: "proposed:txt_users_detail_email"
+    tag: txt_users_detail_email
   - ceg: "partner_role:{role}"
     bind: {role: community}
     use: display-only
@@ -90,7 +90,7 @@ fields:
     type: "enum[root,authority,observer]"
     example: "authority"
     renders: "a WA-role chip (lowercase on the wire, uppercase in the chip), `WA:AUTHORITY` (mobile.users_wa_role). Drawn today as the bare words WA ROLE, with no role (gap wa-role-chip-drops-role)"
-    tag: "proposed:chip_users_user_wa_role"
+    tag: "chip_users_user_wa_role.*"
   - ceg: x_private:auth_type
     use: display-only
     type: "enum[password,oauth,api_key,certificate]"
@@ -108,13 +108,13 @@ fields:
     type: timestamp
     example: "2026-09-24T19:03:00Z"
     renders: "Last login — 2026-09-24 19:03:00 (detail sheet only, where the AI assistant sent one)"
-    tag: "proposed:txt_users_detail_last_login"
+    tag: txt_users_detail_last_login
   - ceg: x_private:effective_permissions
     use: display-only
     type: "list[string]"
     example: ["send_messages", "resolve_deferrals"]
     renders: "the account's permission list as the AI assistant sent it, one token each (detail sheet only)"
-    tag: "proposed:txt_users_detail_permission"
+    tag: "txt_users_detail_permission.*"
   - ceg: x_private:listed_optin
     use: display-only
     type: unconfirmed
@@ -280,10 +280,10 @@ instances:
   # One card per account (UserListItem): its name, how it signs in, its API role above OBSERVER, its WA role, and
   # whether it is active.
   - {id: user, primitive: ItemRow, of: roster, per: user, present: has_rows, was: "item_user_${user.userId}"}
-  - {id: user_auth_type, primitive: Chip, of: roster, per: user, present: has_rows}
-  - {id: user_api_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.granted"}
-  - {id: user_wa_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.wa"}
-  - {id: user_active, primitive: Chip, of: roster, per: user, present: has_rows}
+  - {id: user_auth_type, primitive: Chip, of: roster, per: user, present: has_rows, was: "chip_users_user_auth_type.${user.userId}"}
+  - {id: user_api_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.granted", was: "chip_users_user_api_role.${user.userId}"}
+  - {id: user_wa_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.wa", was: "chip_users_user_wa_role.${user.userId}"}
+  - {id: user_active, primitive: Chip, of: roster, per: user, present: has_rows, was: "chip_users_user_active.${user.userId}"}
   # The detail sheet over the page (ModalBottomSheet -> UserDetailsPanel), open from the press of a row.
   - {id: details, primitive: CardShell, present: opened}
   - id: detail
@@ -305,9 +305,9 @@ instances:
   - {id: detail_status, primitive: FieldRow, of: detail, present: "opened and found"}
   - {id: detail_created, primitive: FieldRow, of: detail, present: "opened and found"}
   - {id: detail_last_login, primitive: FieldRow, of: detail, present: "opened and found and detail.last_login"}
-  - {id: detail_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.permissions"}
-  - {id: detail_custom_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.custom"}
-  - {id: detail_linked, primitive: FieldRow, of: detail, per: account, present: "opened and found and detail.linked"}
+  - {id: detail_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.permissions", was: "txt_users_detail_permission.$permission"}
+  - {id: detail_custom_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.custom", was: "txt_users_detail_custom_permission.$permission"}
+  - {id: detail_linked, primitive: FieldRow, of: detail, per: account, present: "opened and found and detail.linked", was: "txt_users_detail_linked.${account.provider}_${account.externalId}"}
 ```
 
 ```yaml csd:acts
@@ -405,15 +405,9 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: list-state-not-said
-  card: 'the list is in exactly one state and says which (state_users_list, whose value is the state): idle, loading, error, refused, not_on_this_node, empty or populated'
-  code: 'no tag carries the list''s state: users_loading, users_error, users_empty and users_list are separate tags, and two or three of them are drawn together (the progress bar over the last rows, the error card over the empty sentence; while any read is out with no rows held, users_list is drawn empty beside users_loading, because the empty branch is taken only when nothing is loading)'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_until: '"state_users_list"'
 - id: rows-kept-under-a-reread
   card: 'while the list''s read is out the list is loading and no row, count or page arrow of an earlier answer is drawn (CSD/5 L3); each visit starts with nothing read'
-  code: 'the progress bar is drawn over the rows the view model already holds while a read is out (a refresh, a filter, a search, a page), with the count line and the arrows of the last answer; the view model is the app''s (CIRISApp.kt, viewModel { UsersViewModel(apiClient) }), so a second visit draws the last visit''s rows until its first read lands'
+  code: 'the progress bar is drawn over the rows the view model already holds while a read is out (a refresh, a filter, a search, a page), with the count line and the arrows of the last answer; the view model is the app''s (CIRISApp.kt, viewModel { UsersViewModel(apiClient) }), so a second visit draws the last visit''s rows until its first read lands; with no rows held, users_list is drawn empty beside users_loading, because the empty branch is taken only when nothing is loading'
   issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_while: 'if \(state\.users\.isEmpty\(\) && !state\.isLoading\)'
@@ -528,7 +522,7 @@ entry in the same commit.
   blocked_on: 'CSD-149 (the shell card''s owner): whether this device''s row lists an agent-only card, and how'
 - id: parts-untagged
   card: 'the count is stat_users_total and txt_users_page_position; a row is row_users_user.<id> with chip_users_user_auth_type, chip_users_user_api_role, chip_users_user_wa_role and chip_users_user_active, and its press btn_users_open.<id>; the filters are opt_users_api_role_filter, opt_users_auth_type_filter and opt_users_status_filter; the sheet is card_users_details with state_users_detail and its txt_users_detail_* lines, and its close btn_users_details_close'
-  code: 'the count line, the chips, the status dot, the sheet and its lines register no tag; a row and the filters carry the older item_user_*, chip_api_role_*, chip_auth_type_* and chip_status_* tags, which do not name the surface'
+  code: 'a row and the filters carry the older item_user_*, chip_api_role_*, chip_auth_type_* and chip_status_* tags, which do not name the surface'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
   open_until: '(?s)\A(?=.*stat_users_total)(?=.*row_users_user)(?=.*chip_users_user_auth_type)(?=.*card_users_details)(?=.*state_users_detail)(?=.*opt_users_api_role_filter)'

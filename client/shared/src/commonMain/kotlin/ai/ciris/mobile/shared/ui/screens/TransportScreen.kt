@@ -85,6 +85,7 @@ fun TransportScreen(
             TransportCard(
                 title = localizedString("transport.current_transports").ifEmpty { "Current transports" },
                 testTag = "card_transport_current",
+                block = Modifier.testable("state_transport_facts", factsState(state)),
             ) {
                 val identity = state.identity
                 if (state.isLoading && identity == null) {
@@ -208,20 +209,24 @@ fun TransportScreen(
                 )
 
                 // Honest note: desktop-only activation.
+                val desktopOnly = localizedString("transport.radio_desktop_only").ifEmpty {
+                    "Radio support is desktop-only — a sandboxed mobile node cannot open a serial port. " +
+                        "Apply still persists this configuration; it activates on a desktop node with the radio backend."
+                }
                 Text(
-                    text = localizedString("transport.radio_desktop_only").ifEmpty {
-                        "Radio support is desktop-only — a sandboxed mobile node cannot open a serial port. " +
-                            "Apply still persists this configuration; it activates on a desktop node with the radio backend."
-                    },
+                    text = desktopOnly,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_transport_desktop_only", desktopOnly),
                 )
                 if (!isNodeMode) {
+                    val agentHint = localizedString("transport.agent_mode_hint")
+                        .ifEmpty { "This node is in agent mode; transport config applies to the underlying node." }
                     Text(
-                        text = localizedString("transport.agent_mode_hint")
-                            .ifEmpty { "This node is in agent mode; transport config applies to the underlying node." },
+                        text = agentHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("txt_transport_agent_hint", agentHint),
                     )
                 }
 
@@ -234,7 +239,12 @@ fun TransportScreen(
                     )
                 }
                 state.successMessage?.let { msg ->
-                    Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testable("txt_transport_apply_saved", msg),
+                    )
                 }
 
                 Button(
@@ -257,13 +267,30 @@ fun TransportScreen(
     }
 }
 
+/**
+ * The state the identity block is in, as CSD-031 names it. A refresh is loading and a failed one an error, though the
+ * last answer is still drawn; a counted zero is drawn as any other answer, so it is populated.
+ */
+private fun factsState(state: TransportScreenState): String = when {
+    state.isLoading -> "loading"
+    state.loadFailure != null -> "error"
+    state.identity != null -> "populated"
+    else -> "idle"
+}
+
+/** [block] stands on the card's column: the block's own tag, whose value is its state. */
 @Composable
-private fun TransportCard(title: String, testTag: String, content: @Composable ColumnScope.() -> Unit) {
+private fun TransportCard(
+    title: String,
+    testTag: String,
+    block: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth().testable(testTag),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = block.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }

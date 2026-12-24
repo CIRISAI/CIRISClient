@@ -146,13 +146,16 @@ private fun ApprovalRow(
     approval: PendingApproval,
     onClick: () -> Unit,
 ) {
-    val shortId = approval.id.take(8)
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable("item_approval_$shortId") { onClick() },
+            .testableClickable(
+                if (approval.kind == ApprovalKind.DEFERRAL) "btn_wise_authority_open_approval_deferral.${approval.id}"
+                else "btn_wise_authority_open_approval_proposal.${approval.id}",
+            ) { onClick() }
+            .testable("row_wise_authority_approval.${approval.id}"),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,7 +185,7 @@ private fun ApprovalRow(
                     BudgetChip(
                         amount = amount,
                         currency = currency,
-                        tag = "chip_budget_$shortId",
+                        tag = "chip_wise_authority_approval_budget.${approval.id}",
                     )
                 }
             }
@@ -214,7 +217,7 @@ private fun BudgetChip(amount: String, currency: String, tag: String) {
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = SemanticColors.Default.warning.copy(alpha = 0.18f),
-        modifier = Modifier.testable(tag),
+        modifier = Modifier.testable(tag, "$amount $currency"),
     ) {
         Text(
             text = "$amount $currency",

@@ -49,13 +49,13 @@ fields:
     type: "list[string]"
     example: ["mobile.help_q_data_stored", "mobile.help_a_data_stored"]
     renders: "a question and its answer inside the expanded card; every string is a localization key, so all 29 bundles carry it"
-    tag: "proposed:help_item_{key}"
+    tag: "txt_help_answer.*"
   - ceg: x_private:app_version
     use: display-only
     type: string
     example: "0.5.224"
     renders: "v0.5.224 (1187) — from getAppVersion() / getAppBuildNumber(), the PLATFORM's idea of the version (HelpScreen.kt:208)"
-    tag: "proposed:help_app_version"
+    tag: txt_help_version
   - ceg: x_private:node_version
     use: display-only
     type: unconfirmed
@@ -71,7 +71,7 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: "proposed:help_sections"}
+populated: {tag: help_sections}
 empty:     {tag: "proposed:help_empty", renders: "not reachable — `getHelpSections()` is a compiled-in list, so the populated state is the only one the data can produce"}
 loading:   {tag: "proposed:help_loading", renders: "not reachable — nothing is fetched"}
 error:     {tag: "proposed:help_error", renders: "not reachable — nothing can fail"}
@@ -122,10 +122,10 @@ instances:
   # The welcome card: mobile.help_welcome_title and mobile.help_welcome_desc (HelpScreen.kt:101-128).
   - {id: welcome, primitive: CardShell}
   # One card per compiled-in section, titled from its bundle key, with a chevron (HelpScreen.kt:131-143, :224-277).
-  - {id: section, primitive: ItemRow, per: section}
+  - {id: section, primitive: ItemRow, per: section, was: "row_help_section.${section.id}"}
   # What an opened section draws: each of its questions and its answer, both bundle keys (HelpScreen.kt:261-274,
   # :279-300). One instance stands for the section's three pairs.
-  - {id: answer, primitive: FieldRow, per: section, present: expanded}
+  - {id: answer, primitive: FieldRow, per: section, present: expanded, was: "txt_help_answer.${section.id}"}
   # "Need More Help?" and its two links out of the app (HelpScreen.kt:146-185).
   - {id: support, primitive: CardShell}
   # The about card: mobile.help_about_name, the app's version and build from the platform, and the copyright line
@@ -235,12 +235,6 @@ are what the code does not yet do of what the card asks.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
   open_while: 'if \(isExpanded\) "Collapse" else "Expand"'
   owner: CIRISClient
-- id: parts-untagged
-  card: 'the welcome card is card_help_welcome; a section is row_help_section.<section>, and what an opened section draws is txt_help_answer.<section>; the support card is card_help_support; the about card is card_help_about, with the version line txt_help_version (section 2.1). Section 4 asserts the version is visible and an opened answer is drawn'
-  code: 'the welcome, support and about cards, a section''s card, its questions and answers and the version line register no tag, so a flow can see a section only by its press (item_help_<id>) and can assert neither the version nor an opened answer'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/HelpScreen.kt
-  open_until: '(?s)\A(?=.*card_help_welcome)(?=.*row_help_section)(?=.*txt_help_answer)(?=.*card_help_support)(?=.*card_help_about)(?=.*txt_help_version)'
 ```
 
 ## 3. Contracts (who)
@@ -263,14 +257,14 @@ this card exists for — open More › help.
 expect:
   state: populated
   count: {of: "item_help_*", eq: 5}
-  visible: ["proposed:help_app_version"]
+  visible: [txt_help_version]
 ```
 
 Expand the privacy section: click `item_help_privacy`.
 
 ```yaml
 expect:
-  visible: ["proposed:help_item_mobile.help_q_data_stored"]
+  visible: [txt_help_answer.privacy]
 ```
 
 ## 5. QA plan

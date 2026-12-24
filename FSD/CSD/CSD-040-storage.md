@@ -340,12 +340,6 @@ entry in the same commit.
   issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
   open_while: 'if \(mode == null && !loading\)'
-- id: block-states-untagged
-  card: 'each block says its state on one tag whose value is the state: state_storage_store (idle, loading, error, refused, empty, populated) and state_storage_disk_read (idle, loading, error, refused, not_on_this_node, populated)'
-  code: 'each state the code draws has a tag of its own (storage_loading, storage_error, storage_empty, card_storage_graph; storage_disk_error, storage_disk_not_on_this_node, card_storage_disk), and the states it does not draw (idle, refused, the disk block''s loading) have none, so a flow cannot ask either block which state it is in'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/StorageScreen.kt
-  open_until: '"state_storage_store"'
 - id: read-failed-says-refresh
   card: 'a failed read says only what can be done on this screen; the screen has no refresh (section 2.1, terminal), so the way to read again is to leave Storage and open it again. Open: whether the screen gains a refresh, as CSD-016 and CSD-027 have, or the sentence changes (CIRISClient decides, in this card)'
   code: 'the disk block''s failed read (storage_disk_error) draws ReadFailureBlock''s shared body, mobile.state_read_failed_body ("Nothing here is a reading until this works. Try refreshing."), on a screen with nothing to refresh'
@@ -397,7 +391,7 @@ expect:
   count: {of: "row_storage_type_*", min: 1}
 ```
 
-On a node whose store has no graph (501 `memory.no_graph_backend`), or whose graph could not be counted (503 `memory.graph_unreadable`). Today the code draws either as the error card (§2.2, `refusals-drawn-as-failed`); the model's `refused` state has no tag until the block's state tag lands (`block-states-untagged`):
+On a node whose store has no graph (501 `memory.no_graph_backend`), or whose graph could not be counted (503 `memory.graph_unreadable`). Today the code draws either as the error card, and the block's tag says `error`, never the model's `refused` (§2.2, `refusals-drawn-as-failed`):
 
 ```yaml
 expect:
@@ -477,8 +471,9 @@ persist; the heuristic dates, for the same reason.
   stays `building` until a release carries the tags and the floor can flip.
   The CSD/5 section derives new tags (`check_csd5.py --tags CSD-040`: the
   counters become `stat_storage_*`, the dates and the data directory
-  `txt_storage_*`, each block one `state_storage_*` tag); the Kotlin keeps the
-  old ones under `was:` until the rename, which lands with the flow.
+  `txt_storage_*`); the Kotlin keeps the old ones under `was:` until the rename,
+  which lands with the flow. Each block says its state on its own
+  `state_storage_*` tag.
 * **Copy.** The card's labels ("Graph store", "Total nodes", "On disk"…) are
   English literals in `StorageScreen.kt`, not bundle keys; the empty, failure
   and heuristic lines are keyed. Declared in §2.2 (`words-built-in-code`,
