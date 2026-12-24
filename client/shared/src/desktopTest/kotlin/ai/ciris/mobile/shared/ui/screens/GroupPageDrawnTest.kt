@@ -52,9 +52,11 @@ class GroupPageDrawnTest {
     private fun GroupNode.viewModel(tier: String = "community") = CommunitiesViewModel(CIRISApiClient(url), tier) { url }.also { made += it }
 
     /** The page of the group [ID] over [node], once the group's read has come to [state] and all that follows it is drawn. */
-    private fun onPage(node: GroupNode = GroupNode(), state: String = "populated", moderation: ((String) -> Unit)? = null, test: PageOnNode.(GroupNode) -> Unit) = node.use {
+    private fun onPage(
+        node: GroupNode = GroupNode(), state: String = "populated", moderation: ((String) -> Unit)? = null, height: Int = 6000, test: PageOnNode.(GroupNode) -> Unit,
+    ) = node.use {
         val vm = node.viewModel()
-        PageOnNode { CommunityRosterScreen(vm, ID, moderation) }.use { page ->
+        PageOnNode(height = height) { CommunityRosterScreen(vm, ID, moderation) }.use { page ->
             page.state(GROUP_STATE, state)
             if (state != "loading") page.settled(node)
             page.test(node)
@@ -126,6 +128,66 @@ class GroupPageDrawnTest {
         state(GROUP_STATE, "populated")
         assertTrue(drawn(member("room-me")) && !drawn(member("room-bo")), "the group as it is now: ${tags()}")
         assertEquals(2, node.asked(GroupNode.CONTACTS), "the names are read again with it")
+    }
+
+    /** A quick node answers Refresh before the page has drawn that it is asking: what stands under the group is read again all the same. */
+    @Test
+    fun refreshReadsTheInvitationsAgainHoweverQuickTheNodeIs() = onPage { node ->
+        assertEquals(listOf(1, 1), listOf(node.asked(GroupNode.INVITES), node.asked(GroupNode.HELD)))
+        node[GroupNode.HELD] = Says(body = GroupNode.held(GroupNode.heldRow("row-7", "widening", "room-cy", listOf("room-bo"))))
+        pressAnsweredAtOnce("btn_community_roster_refresh", node)
+        until("who waits is drawn") { drawn(APPROVE) }
+        assertEquals(2, node.asked(GroupNode.INVITES))
+    }
+
+    /** The answer to an act stands where it can be seen, also where the act was pressed at the end of a long page. */
+    @Test
+    fun whatAnActCameToIsInViewWhereverThePageStands() {
+        val many = (1..12).map { GroupNode.member("room-$it", "p$it", "Person $it") }
+        val node = GroupNode()
+        node[GroupNode.GROUP] = Says(body = GroupNode.group(GroupNode.ME, *many.toTypedArray()))
+        node[GroupNode.LEAVE] = GroupNode.no(503, "community.undecided", "not decided yet")
+        onPage(node, height = 640) {
+            scrollDown()
+            assertTrue(inView(CommunityTags.LEAVE), "the way out is at the end of the page")
+            assertFalse(inView("btn_community_roster_refresh"), "and the top of it out of view")
+            press(CommunityTags.LEAVE)
+            until("it is said") { drawn(CommunityTags.WRITE_UNKNOWN) || drawn(CommunityTags.REFUSAL) }
+            assertTrue(inView(CommunityTags.WRITE_UNKNOWN) || inView(CommunityTags.REFUSAL), "said out of view")
+            assertFalse(inView("btn_community_roster_refresh"), "and the page didn't jump to its top")
+        }
+    }
+
+    /**
+     * A 0.5 node takes a removal of oneself for leaving, and names the reader's own row with the invitations, or not at all:
+     * then its owner's key is asked for. Until it is known whose row is whose, none offers Remove.
+     */
+    @Test
+    fun aNodeThatNamesNoRowOffersNoRemoveUntilItIsKnownWhoReads() {
+        val people = GroupNode.olderGroup(GroupNode.member("ada", role = "founder"), GroupNode.member("bo"))
+        val answers = mapOf(
+            "it says who reads" to Says(body = """{"viewer_key_id":"ada","invites":[]}"""),
+            "it doesn't" to Says(body = """{"invites":[]}"""),
+            "it has no invitations" to Says(404),
+            "it broke" to Says(503),
+        )
+        for ((case, says) in answers) {
+            val answer = CountDownLatch(1)
+            val node = GroupNode(edition = 1)
+            node[GroupNode.GROUP] = Says(body = people)
+            node[GroupNode.INVITES] = Says(says.status, says.body, until = answer)
+            node.use {
+                val vm = node.viewModel()
+                PageOnNode { CommunityRosterScreen(vm, ID) }.use { page ->
+                    page.state(GROUP_STATE, "populated")
+                    page.until("the invitations are asked for") { node.asked(GroupNode.INVITES) >= 1 }
+                    page.stays("$case: a Remove nobody can judge yet", ms = 120) { !page.drawn(remove("ada")) && !page.drawn(remove("bo")) }
+                    answer.countDown()
+                    page.until("$case: the others can be removed") { page.drawn(remove("bo")) }
+                    page.stays("$case: and never oneself", ms = 60) { !page.drawn(remove("ada")) }
+                }
+            }
+        }
     }
 
     // csd-case: CSD-103 group.kind=gone
@@ -330,6 +392,7 @@ class GroupPageDrawnTest {
         val answer = CountDownLatch(1)
         node[GroupNode.INVITE] = Says(202, GroupNode.invited("cy"), until = answer)
         ask("cy")
+        assertTrue(english("mobile.invites_community_add_body_contact") in words(), "only a contact can be invited here: ${words()}")
         PageOnNode.assertFacts(
             listOf(
                 "Allotment",
@@ -491,8 +554,10 @@ class GroupPageDrawnTest {
     @Test
     fun someoneWhoAcceptedIsLetInBehindItsOwnQuestion() = onPage(waiting()) { node ->
         press(APPROVE)
+        // They invite nobody: they join. Two people without a name here are told apart by the key, as on their rows.
+        assertEquals(listOf("mobile.invites_confirm_joins", "mobile.community_confirm_who", "mobile.community_confirm_what").map { english(it).uppercase() }, labels(InviteTags.CONFIRM_SEAT))
         PageOnNode.assertFacts(
-            listOf(english("mobile.person_unnamed_title"), "Allotment", english("mobile.invites_seat_confirm_means")), this, InviteTags.CONFIRM_SEAT,
+            listOf(english("mobile.person_unnamed_title") + " · room-cy", "Allotment", english("mobile.invites_seat_confirm_means")), this, InviteTags.CONFIRM_SEAT,
         )
         assertEquals(emptyList(), node.writes)
         node[VOICE] = Says(body = """{"community_id":"$ID","attestation_id":"row-7","leaf":"widening","concluded":true,"voices":["room-bo","room-me"]}""", then = {
@@ -676,6 +741,16 @@ class GroupPageDrawnTest {
         press(CommunityTags.LEAVE)
         state(GROUP_STATE, "gone")
         says(CommunityTags.APPLIED, "mobile.community_left_here")
+    }
+
+    /** Where the node knows nothing of the group any more, the page can't say that the person left: the line of the act does. */
+    @Test
+    fun aLeaveIsSaidAlsoWhereTheNodeForgotTheGroup() = onPage { node ->
+        node[GroupNode.LEAVE] = Says(body = GroupNode.LEFT, then = { node[GroupNode.GROUP] = GroupNode.NOT_IN_IT })
+        press(CommunityTags.LEAVE)
+        state(GROUP_STATE, "gone")
+        says("community_roster_empty", "community.not_found")
+        says(CommunityTags.APPLIED, CommunitiesViewModel.LEFT)
     }
 
     // ── Older messages ───────────────────────────────────────────────────────────────────────────

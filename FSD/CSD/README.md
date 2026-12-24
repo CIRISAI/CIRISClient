@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **104 cards, 937 gaps** today.
+ahead of, or behind, its code: **104 cards, 940 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -118,7 +118,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-103](CSD-103-community-roster-and-rooms.md) | A group's page: who is in it, and its invitations (every kind of group) | `building` | yes | 289,729 | 26 | 23 | **3** | `testing/flows/drafts/csd-103-community-roster.yaml` |
 | [CSD-104](CSD-104-key-verification.md) | Verify someone's key (the peer detail's short-code ceremony) | `building` | yes | 5,185 | 22 | 0 | **9** | `testing/flows/drafts/csd-104-key-verification.yaml` |
 | [CSD-105](CSD-105-trust-root.md) | This device's trust root (the Accord card's detail: posture, adopt a seed, un-trust) | `building` | yes | 881,336 | 18 | 0 | **14** | `testing/flows/drafts/csd-105-trust-root.yaml` |
-| [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,382 | 30 | 27 | **5** | `testing/flows/drafts/csd-106-membership-invites.yaml` |
+| [CSD-106](CSD-106-membership-invites.md) | Invitations to a household or a community (nobody joins without saying yes) | `building` | yes | 24,382 | 30 | 27 | **8** | `testing/flows/drafts/csd-106-membership-invites.yaml` |
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
 | [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | yes | 1,253 | 37 | 15 | **7** | `testing/flows/drafts/csd-109-contact-requests.yaml` |

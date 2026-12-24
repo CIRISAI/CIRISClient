@@ -147,6 +147,7 @@ class MembershipInvitesWireTest {
                 assertTrue(rows[1].isPairRoom)
                 assertNull(rows[1].groupName)
                 assertNull(rows[0].tier, "0.5.218 sends no tier")
+                assertNull(rows[0].privateRoom, "nor whether the group is private")
                 val accepted = api.accept("att-9")
                 assertEquals("accepted", accepted.state)
                 assertEquals("the group's widening", accepted.awaiting)

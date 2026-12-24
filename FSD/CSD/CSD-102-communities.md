@@ -705,6 +705,11 @@ The checks in `FSD/CSD5.md` §6 apply. In addition, on this screen:
 * **An invitation's notice.** The same view model says what an invitation sent
   from the group's page came to; that line is the page's (CSD-103 `invited`) and
   is not drawn on the hub.
+* **What is out of view.** The founding card keeps what was typed and picked while
+  it is scrolled out of a list (`rememberSaveable`), and a signature given for a pasted
+  change (`cosignature`) stands only on the group it was asked on: the page of another
+  one starts without it, however late the answer comes. The model has no scrolling and
+  follows one room.
 * **The edition, once known, never changes.** `load` asks it once per run. Until the read answers the edition is unknown: no rule choice and no member chips are offered, no members are sent, and the model founds with the name alone (`found_node`).
 * **Whether a signature satisfies the rule.** The node's `tally` decides (§5).
 
@@ -760,7 +765,8 @@ Join button (`mobile.invites_ask_member_to_invite`).
 person's contacts (`GET /v1/contacts`, CSD-005) not already in the room and not
 already asked, each by name with its short key under it. A name is the one this
 device knows the contact by, else "Someone you haven't named yet". Typing a full key stays as a fallback beneath
-the list, for someone who is not yet a contact. A contacts read that failed says
+the list. Before 0.6 it also reaches someone who is not a contact yet; from 0.6 on the node invites the
+person's contacts only (403 `community.not_a_contact`), and the card says that they must be one. A contacts read that failed says
 so on the card; it never leaves a bare text field that reads as "type it". A pair
 room has no invite (its roster is fixed). The invite action is on each group's
 own page (CSD-103); the founding card says that the others are invited once the
@@ -787,6 +793,7 @@ pins it.
 | value | route | 0.5 (`communities.rs`) | 0.6 (edition 2) |
 |---|---|---|---|
 | my rooms | `GET /v1/communities` | `list_communities` :1418 → `{communities: [room], total, resume}`; a room is `room_json` :1351 — `community_id, name, kind: pair\|room, tier, cohort_scope, consensus_protocol, founded_at, member_count, my_role, members: [{key_id, role, joined_at}] (member_json :1106), roles: {role: [key_id]}` | served, **different shape** (`list_communities` :280, `room_json` :190): the same `{communities, total, resume: null}`, and a room adds `private`, `my_key_id`, `duty_holders: {duty: [key_id]}`, `call`; `kind` is always `room` (a pair chat is a private room named `chat`), `tier` is always `community`, `consensus_protocol` is `majority`, `my_role` is `founder` or `member`, `joined_at` and `max_people` are null, `members[].key_id` of a private room are room keys, not people. **No `moderators`, `widenings` or `revocations`** |
+| which of them is the person's own notes | `GET /v1/notes` → `self_rooms` | not served: a 0.5 node lists no such room | served (CSD-008 §3). The node lists the notes as a room of one, and nothing in the list says so; asked with the list where it holds a room of one, and that room is left out (`withoutOwnNotes`). Not answered, it stays listed |
 | one room | `GET /v1/communities/{id}` | `read_community` :1497 → `room_json(detail = true)`: adds `moderators: [key_id]`, `widenings`, `revocations`; `community.not_found` 404 for a non-member (:238) | served, same room as the list row (`read_community` :303); 404 `community.not_found` for a room that does not exist and for one the caller is not in (`room_as_member` :166); from 0.6.10 404 `community.left` or `community.removed` for one they were in, and from 0.6.7 409 `community.seating` with `Retry-After` while the room has not seated them yet (CSD-103 §3.2 A2) |
 | found | `POST /v1/communities` `{name, members?, tier?, consensus_protocol?}` | `create_community` :1220 → 201 + `room_json`; `community.name_empty`, `.bad_tier`, `.bad_consensus_protocol` (a quorum's N must equal the founding roster, :1276), `.not_a_contact`; `membership.founding_member_unsigned` 409 for a `members` naming anyone but the founder (§3.3) | served, **different shape** (`create_community` :245): request `{name, members?, tier?, private?}`; `private` defaults true, so a room is private unless asked. The request has no rule and no `cohort_subkind` member: **the node founds every room under its own rule, `majority`** (`rooms.rs` `CONSENSUS`). 201 + `room_json`. Refusals: 400 `community.malformed`, `community.name_empty` (1 to 200 characters), `community.tier_unknown` (a `tier` other than `community`: **nothing can be founded at `affiliations`**); 409 `membership.founding_member_unsigned`; 403 `community.delegate_may_not_author`, `community.author_signer_unavailable`; 409 `rooms.person_record_not_held`; 502 `chat.write_failed`; 503 `chat.store_unavailable` |
 | role | `POST /v1/communities/{id}/members/{key_id}/role` `{role}` | `change_role` :1584 → `applied()` :1114 `{community_id, op, applied, members}` or `community.quorum_pending` | 0.6: not in 0.6.0 (CIRISServer, 2026-12-05): no role change; the next wheel answers 501 `community.changes_not_in_0_6` |

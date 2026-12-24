@@ -12,7 +12,6 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.inviteRowText
 import ai.ciris.mobile.shared.ui.components.invitedGroupName
 import ai.ciris.mobile.shared.ui.components.unprovenInviter
-import ai.ciris.mobile.shared.ui.components.unprovenTitle
 import ai.ciris.mobile.shared.ui.components.unprovenWarning
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
@@ -32,12 +31,15 @@ import ai.ciris.mobile.shared.viewmodels.SeatStatus
 import ai.ciris.mobile.shared.viewmodels.isNoAnswer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,19 +85,30 @@ fun InvitationsInbox(
     val confirming by viewModel.confirming.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.load() }
+    // What an answer came to is news for the visit it was given in. One that arrives while the page is away is still said once.
+    DisposableEffect(Unit) { onDispose { viewModel.clearMessages() } }
 
     Column(
         modifier = Modifier.fillMaxWidth().testable(InviteTags.INBOX_STATE, inboxState(inbox, kind, hubTier)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         refusal?.let {
-            // No answer is not a refusal: it isn't known whether the answer went out (the inbox was read again).
-            val title = if (it.isNoAnswer()) localizedString("mobile.invites_no_answer") else inviteRefusalText(it)
+            // No answer is not a refusal: it isn't known whether the answer went out. That the list was read again is said
+            // only where it was.
+            val title = when {
+                !it.isNoAnswer() -> inviteRefusalText(it)
+                inbox is InboxRead.Loaded -> localizedString("mobile.invites_no_answer")
+                else -> localizedString("mobile.data_act_no_answer")
+            }
             StateBlock(ListState.Error(title = title), tag = InviteTags.INBOX_REFUSAL, inline = true)
         }
         answered?.let { a ->
             if (hubKindOf(a.invite) == kind) {
-                val text = localizedString(if (a.accepted) "mobile.invites_notice_accepted" else "mobile.invites_notice_declined")
+                val text = localizedString(when {
+                    a.accepted -> "mobile.invites_notice_accepted"
+                    a.toldNobody -> "mobile.invites_notice_declined_here"
+                    else -> "mobile.invites_notice_declined"
+                })
                 Text(text, style = type.body, color = t.ok, modifier = Modifier.testable(InviteTags.INBOX_NOTICE, text))
             }
         }
@@ -122,20 +135,30 @@ fun InvitationsInbox(
                     Spacer(Modifier.height(0.dp).testable(InviteTags.INBOX_EMPTY))
                 } else {
                     Text(localizedString("mobile.invites_inbox_title"), style = type.title, color = t.ink)
-                    // Declining is a way out and takes one press (CC 4.5.13), so what it means stands here before it is pressed:
-                    // it is final, and whoever invited is told.
-                    val declining = localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
+                    // Declining is a way out and takes one press (CC 4.5.13), so what it means stands here before it is pressed.
+                    // From 0.6 on a no also holds for whatever the same person sends into that group later; before, a new
+                    // invitation arrived like the first one.
+                    val declining = if (mine.any { it.privateRoom != null }) localizedString("mobile.invites_decline_final")
+                    else localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
                     Text(localizedString("mobile.invites_confirm_means_decline"), style = type.label, color = t.mute)
                     Text(declining, style = type.body, color = t.dim, modifier = Modifier.testable(InviteTags.DECLINE_MEANS, declining))
                     Column(
                         modifier = Modifier.fillMaxWidth().testable(InviteTags.INBOX_LIST, mine.size.toString()),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        // An answered row goes and the next one stands where it stood. A second press meant for the first would
+                        // decline that one for good, so a list that has just changed takes no Decline for a moment.
+                        var stands by remember(mine) { mutableStateOf(false) }
+                        LaunchedEffect(mine) {
+                            delay(DECLINE_AFTER_MS)
+                            stands = true
+                        }
                         for (inv in mine) {
                             InboxRow(
                                 invite = inv,
                                 inviter = inviterOf(inv, nameOf),
                                 busy = busy,
+                                declines = stands,
                                 onAccept = { viewModel.askToAccept(inv) },
                                 onDecline = { viewModel.decline(inv) },
                             )
@@ -187,16 +210,28 @@ private fun LateLoading(tag: String) {
 
 private const val LOADING_LINE_AFTER_MS = 300L
 
-/** Who invited, by the name this person has for them; null where the sender was not proven and claims nobody known here. */
-@Composable
-private fun inviterOf(invite: InboxInvite, nameOf: (String) -> String): String? =
-    if (invite.proven) invite.proposerKeyId?.let(nameOf) ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle() else unprovenInviter(invite)
+/** How long the list of invitations has to stand unchanged before it takes a Decline. */
+private const val DECLINE_AFTER_MS = 700L
 
+/**
+ * Who invited, by the name this person has for them. Null where this device can't tell who it was: an invitation into a
+ * private room names a key of that room and no person, and an unproven one may claim to be from nobody known here.
+ */
+@Composable
+private fun inviterOf(invite: InboxInvite, nameOf: (String) -> String): String? = when {
+    !invite.proven -> unprovenInviter(invite)
+    invite.privateRoom == true -> null
+    else -> invite.proposerKeyId?.let(nameOf) ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InboxRow(
     invite: InboxInvite,
     inviter: String?,
     busy: Boolean,
+    /** The list has stood long enough for a Decline. */
+    declines: Boolean,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
 ) {
@@ -204,12 +239,10 @@ private fun InboxRow(
     val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
     val text = inviteRowText(
         invite,
-        whoInvited = if (inviter == null) {
-            unprovenTitle(invite)
-        } else if (role != null) {
-            localizedString("mobile.invites_row_from", mapOf("who" to inviter, "role" to role))
-        } else {
-            localizedString("mobile.invites_row_from_norole", "who", inviter)
+        whoInvited = when {
+            inviter == null -> localizedString("mobile.invites_row_unknown")
+            role != null -> localizedString("mobile.invites_row_from", mapOf("who" to inviter, "role" to role))
+            else -> localizedString("mobile.invites_row_from_norole", "who", inviter)
         },
         called = { localization?.getString("mobile.invites_group_called", mapOf("group" to it)) ?: it },
     )
@@ -217,20 +250,26 @@ private fun InboxRow(
         glyph = GlyphName.INVITE,
         glyphTint = CirisTheme.tokens.brand,
         title = text.title,
+        titleLines = 2,
         meta = shortKey(invite.groupId, head = 16, tail = 4),
-        secondary = text.secondary,
+        // The whole of what the group is called, however long: it is all that says which group this is.
         flags = listOfNotNull(
-            if (invite.proven) null else RowFlag(unprovenWarning()),
+            text.secondary?.let { RowFlag(it, tone = Tone.DIM) },
+            when {
+                inviter == null -> RowFlag(localizedString("mobile.invites_who_unknown"), tone = if (invite.proven) Tone.DIM else Tone.DANGER)
+                invite.proven -> null
+                else -> RowFlag(unprovenWarning())
+            },
             readableDate(invite.expiresAt)?.let {
                 RowFlag(localizedString("mobile.invites_until", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM)
             },
         ),
         tag = InviteTags.row(invite.proposalId),
-        trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        controls = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 CirisTextButton(
                     localizedString("mobile.invites_decline"), tag = InviteTags.decline(invite.proposalId),
-                    onClick = onDecline, enabled = !busy, danger = true,
+                    onClick = onDecline, enabled = !busy && declines, danger = true,
                 )
                 CirisTextButton(
                     localizedString("mobile.invites_accept"), tag = InviteTags.accept(invite.proposalId),
@@ -268,7 +307,11 @@ private fun AcceptConfirm(
         facts = listOf(
             ConfirmFact(
                 localizedString("mobile.invites_confirm_who"),
-                if (invite.proven) inviter.orEmpty() else "${unprovenTitle(invite)}. ${unprovenWarning()}",
+                when {
+                    inviter == null -> localizedString("mobile.invites_who_unknown")
+                    invite.proven -> inviter
+                    else -> "$inviter. ${unprovenWarning()}"
+                },
             ),
             ConfirmFact(localizedString("mobile.invites_confirm_into"), into),
             ConfirmFact(localizedString("mobile.invites_confirm_means"), means),
@@ -546,6 +589,8 @@ private fun seatApprovedLine(signed: Int?, required: Int?): String =
 @Composable
 fun SeatApproveConfirm(
     name: String,
+    /** Their key as the row shows it, where this device knows no name for them: two such people read alike without it. */
+    key: String?,
     room: String,
     required: Int?,
     onConfirm: () -> Unit,
@@ -554,10 +599,10 @@ fun SeatApproveConfirm(
     ConfirmSheet(
         title = localizedString("mobile.invites_seat_confirm_title", "name", name),
         facts = listOf(
-            ConfirmFact(localizedString("mobile.invites_confirm_who"), name),
-            ConfirmFact(localizedString("mobile.invites_confirm_into"), room),
+            ConfirmFact(localizedString("mobile.invites_confirm_joins"), if (key == null) name else "$name · $key"),
+            ConfirmFact(localizedString("mobile.community_confirm_who"), room),
             ConfirmFact(
-                localizedString("mobile.invites_confirm_means"),
+                localizedString("mobile.community_confirm_what"),
                 if (required != null && required > 1) {
                     localizedString("mobile.invites_seat_confirm_means_quorum", "required", required.toString())
                 } else {
@@ -590,6 +635,11 @@ private fun readableDate(raw: String?): String? =
 @Composable
 internal fun inviteRefusalText(r: NodeRefusal): String {
     val id = r.reasonId
+    // The bundle's own sentences for these two speak of a message, and of somebody's key record.
+    when (id) {
+        "chat.write_failed" -> return localizedString("mobile.invites_answer_not_saved")
+        "chat.store_unavailable" -> return localizedString("mobile.community_list_store_unavailable")
+    }
     if (id != null) {
         val text = localizedString(id)
         if (text != id && text.isNotBlank()) return text

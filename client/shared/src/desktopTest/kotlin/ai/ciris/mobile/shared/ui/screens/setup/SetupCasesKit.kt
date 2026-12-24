@@ -34,10 +34,12 @@ import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.scene.ComposeSceneContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.Json
@@ -113,6 +115,16 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
             node.children.forEach { read(it, here) }
         }
         owners.forEach { read(it.unmergedRootSemanticsNode, within = tag == null) }
+    }
+
+    /** How each text inside [tag] was laid out, from top to bottom. */
+    fun layouts(tag: String): List<TextLayoutResult> = buildList {
+        fun read(node: SemanticsNode, within: Boolean) {
+            val here = within || node.config.getOrNull(SemanticsProperties.TestTag) == tag
+            if (here) node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(this)
+            node.children.forEach { read(it, here) }
+        }
+        owners.forEach { read(it.unmergedRootSemanticsNode, within = false) }
     }
 
     /** The tags that start with [prefix], in the page's own order: a row scrolled out of sight has no place to sort it by. */

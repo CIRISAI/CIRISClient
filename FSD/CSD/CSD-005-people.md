@@ -1141,7 +1141,7 @@ five-platform gate leans on; no tag it drives has changed.
 
 **CSD/5 (§2.1): what is read from source and what was observed.** The `where:`
 clauses on `contacts` and `invites` are read from the 0.5 server source §3 cites; the
-`groups` read is CSD-103's (its §3.2 A1), read from source; the Groups section was drawn on a
+`groups` read is this card's own, its contract stands in CSD-103 §3.2 A1, read from source; the Groups section was drawn on a
 real 0.7.2 node under the destinations shell on 2026-12-19 (CIRISClient#383).
 The 0.6 row shape, the 0.6 add answer and the requests 503 were observed on a real
 0.6 node on 2026-12-02; the rest of §3.1 is read from the 0.6 server source, not run. `check_csd5.py` walks every

@@ -53,6 +53,7 @@ internal class GroupNode(edition: Int = 2) : AutoCloseable {
         this[INVITES] = Says(body = """{"community_id":"$ID","invites":[]}""")
         this[INBOX] = Says(body = inbox())
         this[NOTES] = Says(body = notes())
+        this[OWNER] = Says(body = """{"owner":"ada","nodes":[]}""")
         if (edition == 2) this[HELD] = Says(body = held()) else this[SEATS] = Says(body = """{"decisions":[]}""")
     }
 
@@ -104,6 +105,8 @@ internal class GroupNode(edition: Int = 2) : AutoCloseable {
         const val SEATS = "GET /v1/self/decisions"
         const val INBOX = "GET /v1/self/invites"
         const val NOTES = "GET /v1/notes"
+        /** Whose device this is. */
+        const val OWNER = "GET /v1/setup/owned-nodes"
         const val FOUND = "POST /v1/communities"
         const val INVITE = "POST /v1/communities/$ID/invites"
         const val ADD = "POST /v1/communities/$ID/members"
@@ -145,10 +148,18 @@ internal class GroupNode(edition: Int = 2) : AutoCloseable {
         fun notes(vararg rooms: String) = """{"self_rooms":[${rooms.joinToString(",") { "\"$it\"" }}],"notes":[],"total":0}"""
 
         fun inbox(vararg invites: String) = """{"invitee_key_id":"ada","invites":[${invites.joinToString(",")}],"contact_requests":[]}"""
-        fun invitation(id: String, group: String, from: String = "bo", expires: String? = "2026-12-31T10:00:00Z") =
+
+        /**
+         * One invitation as 0.7.8 writes it for a private group, the kind this app founds: the key that invited is the inviter's in
+         * that group and nobody's own. With [private] false it is a public group's, whose key is Bo's; with null a 0.5 node's
+         * row, which doesn't say.
+         */
+        fun invitation(
+            id: String, group: String, private: Boolean? = true, proven: Boolean? = true, claims: String? = null, expires: String? = "2026-12-31T10:00:00Z",
+        ) =
             """{"proposal_id":"$id","group_kind":"community","group_id":"$id","group_name":"$group","is_pair_room":false,"chat_with":null,
-            "claims_to_be":null,"inviter_proven":true,"superseded":false,"private":true,"role":null,"proposer_key_id":"$from",
-            "proposed_at":"2026-12-24T10:00:00Z","expires_at":${expires.json()}}"""
+            "claims_to_be":${claims.json()},"inviter_proven":$proven,"superseded":false${private?.let { ""","private":$it""" }.orEmpty()},"role":null,
+            "proposer_key_id":"${if (private == true) "key-in-$id" else "bo"}","proposed_at":"2026-12-24T10:00:00Z","expires_at":${expires.json()}}"""
 
         /** A no with its reason id, as `refuse` writes one: [said] in `error`, for whoever looks into it. */
         fun no(status: Int, id: String, said: String = id, retryAfter: Int? = null) =

@@ -3625,8 +3625,10 @@ mobile.invites_accept_go	client	client	literal	-	209	differs:4	-
 mobile.invites_accept_means_community	client	client	literal	-	-	-	-
 mobile.invites_accept_means_family	client	client	literal	-	-	-	-
 mobile.invites_accept_title	client	client	literal	-	-	-	-
+mobile.invites_answer_not_saved	client	client	literal	-	-	-	-
 mobile.invites_ask_member_to_invite	client	client	dynamic	-	-	-	-
 mobile.invites_community_add_body	client	client	dynamic	-	-	-	-
+mobile.invites_community_add_body_contact	client	client	dynamic	-	-	-	-
 mobile.invites_community_invite_reads	client	client	dynamic	-	-	-	-
 mobile.invites_community_invite_submit	client	client	dynamic	-	-	-	-
 mobile.invites_community_invite_title	client	client	dynamic	-	-	-	-
@@ -3634,12 +3636,14 @@ mobile.invites_community_invite_what	client	client	dynamic	-	-	-	-
 mobile.invites_community_seat_limit	client	client	dynamic	-	-	-	-
 mobile.invites_community_signs	client	client	dynamic	-	-	-	-
 mobile.invites_confirm_into	client	client	literal	-	-	-	-
+mobile.invites_confirm_joins	client	client	literal	-	-	-	-
 mobile.invites_confirm_means	client	client	literal	-	-	-	-
 mobile.invites_confirm_means_decline	client	client	literal	-	-	-	-
 mobile.invites_confirm_send	client	client	literal	-	-	-	-
 mobile.invites_confirm_who	client	client	literal	-	-	-	fact
 mobile.invites_confirm_withdraw	client	client	literal	-	120	differs:15	-
 mobile.invites_decline	client	client	literal	-	164	differs:26	-
+mobile.invites_decline_final	client	client	literal	-	-	-	-
 mobile.invites_decline_go	client	client	dynamic	-	164	differs:26	-
 mobile.invites_decline_means	client	client	literal	-	-	-	-
 mobile.invites_decline_title	client	client	dynamic	-	-	-	-
@@ -3660,6 +3664,7 @@ mobile.invites_node_adds_directly	client	client	literal	-	-	-	-
 mobile.invites_not_on_this_node	client	client	literal	-	-	-	-
 mobile.invites_notice_accepted	client	client	literal	-	-	-	-
 mobile.invites_notice_declined	client	client	literal	-	-	-	-
+mobile.invites_notice_declined_here	client	client	literal	-	-	-	-
 mobile.invites_notice_invited	client	client	literal	-	-	-	-
 mobile.invites_notice_invited_until	client	client	dynamic	-	-	-	-
 mobile.invites_notice_seat_awaiting	client	client	dynamic	-	-	-	-
@@ -3678,6 +3683,7 @@ mobile.invites_roster_not_listed	client	client	literal	-	-	-	-
 mobile.invites_roster_read_failed	client	client	literal	-	-	-	-
 mobile.invites_row_from	client	client	literal	-	-	-	-
 mobile.invites_row_from_norole	client	client	literal	-	-	-	-
+mobile.invites_row_unknown	client	client	literal	-	-	-	-
 mobile.invites_seat	client	client	literal	-	-	-	-
 mobile.invites_seat_approve	client	client	literal	-	-	-	-
 mobile.invites_seat_approved	client	client	literal	-	-	-	-
@@ -3694,6 +3700,7 @@ mobile.invites_signs_inviter_founder	client	client	literal	-	-	-	-
 mobile.invites_signs_inviter_quorum	client	client	literal	-	-	-	-
 mobile.invites_signs_proposer	client	client	literal	-	-	-	-
 mobile.invites_until	client	client	literal	-	-	-	-
+mobile.invites_who_unknown	client	client	literal	-	-	-	-
 mobile.invites_withdraw	client	client	literal	-	120	differs:15	-
 mobile.invites_withdraw_title	client	client	literal	-	-	-	-
 mobile.invites_withdraw_what	client	client	literal	-	-	-	-

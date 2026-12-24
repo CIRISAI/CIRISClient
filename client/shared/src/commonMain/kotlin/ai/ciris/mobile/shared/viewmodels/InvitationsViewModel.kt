@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.MembershipInvitesApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.InboxInvite
+import ai.ciris.mobile.shared.models.federation.InviteAnswer
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.InviteSupport
 import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
@@ -63,9 +64,10 @@ data class InviteAnswerAsk(val invite: InboxInvite, val accept: Boolean)
 /**
  * What just happened, said once. [awaiting] is set on an accept: the group
  * still seats them, so the hub says "accepted, waiting for the group" and never
- * "joined" (CSD-106 §6, "Accepted is not joined").
+ * "joined" (CSD-106 §6, "Accepted is not joined"). [toldNobody]: a decline that
+ * stayed on this device.
  */
-data class InviteAnswered(val accepted: Boolean, val invite: InboxInvite, val awaiting: String?)
+data class InviteAnswered(val accepted: Boolean, val invite: InboxInvite, val awaiting: String?, val toldNobody: Boolean = false)
 
 /**
  * **The invitee's inbox** (CSD-106) — every invitation into a household or a
@@ -173,7 +175,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
             try {
                 val answer = if (ask.accept) api.accept(ask.invite.proposalId) else api.decline(ask.invite.proposalId)
                 if (epoch != sessionEpoch) return@launch
-                _answered.value = InviteAnswered(ask.accept, ask.invite, answer.awaiting)
+                _answered.value = InviteAnswered(ask.accept, ask.invite, answer.awaiting, toldNobody = answer.state == InviteAnswer.DECLINED_HERE)
                 reload(epoch)
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
@@ -197,6 +199,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         }
     }
 
+    /** What the last answer came to is said for one visit: the page that drew it calls this as it is left. */
     fun clearMessages() {
         _refusal.value = null
         _answered.value = null

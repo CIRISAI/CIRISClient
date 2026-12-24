@@ -44,6 +44,8 @@ private class FakeInbox(
     var answerError: NodeRefusal? = null,
     /** The answer WAS signed (the row is gone on the node) but the reply never arrived. */
     var lostReply: Exception? = null,
+    /** What a decline came to: `declined_here` is one nobody was told of. */
+    val declined: String = "declined",
 ) : MembershipInvitesApi {
     val calls = mutableListOf<String>()
     override suspend fun myInvites(): InviteInbox {
@@ -58,7 +60,7 @@ private class FakeInbox(
         return InviteAnswer(state = state, proposalId = id, replyId = "r-$id", awaiting = awaiting)
     }
     override suspend fun accept(proposalId: String) = answer("accept", proposalId, "accepted", "the group's widening")
-    override suspend fun decline(proposalId: String) = answer("decline", proposalId, "declined", null)
+    override suspend fun decline(proposalId: String) = answer("decline", proposalId, declined, null)
 }
 
 class InvitationsViewModelTest {
@@ -138,6 +140,23 @@ class InvitationsViewModelTest {
         assertEquals(listOf("decline p1"), api.calls)
         assertFalse(assertNotNull(vm.answered.value).accepted)
         assertTrue(assertIs<InboxRead.Loaded>(vm.inbox.value).invites.isEmpty(), "the row is gone once it was read again")
+        assertFalse(assertNotNull(vm.answered.value).toldNobody)
+    }
+
+    @Test
+    fun aDeclineNobodyWasToldOfIsKnownAsThat() {
+        val vm = loaded(FakeInbox(declined = InviteAnswer.DECLINED_HERE))
+        vm.decline(inboxRow("p1"))
+        assertTrue(assertNotNull(vm.answered.value).toldNobody)
+    }
+
+    /** In a private group the key that invited is one of that group's: it names no person, and is looked up nowhere. */
+    @Test
+    fun aKeyOfAPrivateGroupIsNobodysOwn() {
+        val row = inboxRow("p1", InboxInvite.KIND_COMMUNITY)
+        assertEquals("ada", row.proposerKeyId, "a node that doesn't say: the person's own key")
+        assertEquals("ada", row.copy(privateRoom = false).proposerKeyId)
+        assertNull(row.copy(privateRoom = true).proposerKeyId)
     }
 
     @Test

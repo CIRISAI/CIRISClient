@@ -152,7 +152,8 @@ class CommunitiesViewModel(
     /**
      * The owner's person key (`GET /v1/setup/owned-nodes` → `owner`, the same
      * source the household roster uses), read once, and only when a room's
-     * invitations arrive without the node's own `viewer_key_id` (0.5.218).
+     * invitations arrive without the node's own `viewer_key_id` (0.5.218), or
+     * don't arrive.
      * Null when unreadable: Withdraw then falls back to every pending row.
      */
     val myKeyId: StateFlow<String?> = _myKeyId.asStateFlow()
@@ -236,7 +237,8 @@ class CommunitiesViewModel(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
             }
-            if (epoch == sessionEpoch) _edition.value = e
+            // Two asks can be out at once: one that failed takes away nothing the other has learnt.
+            if (epoch == sessionEpoch && e != ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) _edition.value = e
         }
     }
 
@@ -261,6 +263,7 @@ class CommunitiesViewModel(
 
     /** Open one room: the single-room read carries the appointed moderators and the plane counts. */
     fun select(communityId: String) {
+        if (_selected.value != communityId) clearCosignature()
         _selected.value = communityId
         loadDetail(communityId)
     }
@@ -301,15 +304,20 @@ class CommunitiesViewModel(
      * after the time the node gave. Its sentence stays drawn meanwhile. For the page to run while it is on screen.
      */
     suspend fun followSeating(communityId: String) {
-        val pace = PollPace()
         while (true) {
-            val wait = detail.mapNotNull { seatingWaitMs(it) }.first()
-            pace.pause(wait)
-            if (_selected.value == communityId) loadDetail(communityId, keep = true).join()
+            var wait: Long? = detail.mapNotNull { seatingWaitMs(it) }.first()
+            // From here on: how long the page has been open before says nothing about how fast the node answers.
+            val pace = PollPace()
+            while (wait != null) {
+                pace.pause(wait)
+                if (_selected.value == communityId) loadDetail(communityId, keep = true).join()
+                wait = seatingWaitMs(detail.value)
+            }
         }
     }
 
     fun clearSelection() {
+        clearCosignature()
         _selected.value = null
         _detail.value = CommunityDetailRead.NotAsked
     }
@@ -387,15 +395,16 @@ class CommunitiesViewModel(
             _invites.value = _invites.value + (communityId to GroupInvitesRead.Loading)
             val next = try {
                 val list = apiClient.listCommunityInvites(communityId, nodeUrl())
-                if (list.viewerKeyId.isNullOrBlank() && _myKeyId.value == null) {
-                    _myKeyId.value = runCatching { apiClient.getOwnedNodes(nodeUrl()).owner }.getOrNull()
-                        ?.takeIf { it.isNotBlank() }
-                }
                 GroupInvitesRead.Loaded(list.invites, list.viewerKeyId)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 PlatformLogger.w(tag, "[listCommunityInvites] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
                 GroupInvitesRead.of(e)
+            }
+            // Whatever became of the invitations: the page can't tell the reader's own row without it.
+            if ((next as? GroupInvitesRead.Loaded)?.viewerKeyId.isNullOrBlank() && _myKeyId.value == null) {
+                val mine = ownerKey()
+                if (epoch == sessionEpoch) _myKeyId.value = mine
             }
             if (epoch != sessionEpoch || request != invitesRequest[communityId]) return@launch
             _invites.value = _invites.value + (communityId to next)
@@ -405,6 +414,16 @@ class CommunitiesViewModel(
                 else -> {}
             }
         }
+    }
+
+    /** The owner's person key, or null where the node doesn't say. */
+    private suspend fun ownerKey(): String? = try {
+        apiClient.getOwnedNodes(nodeUrl()).owner?.takeIf { it.isNotBlank() }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w(tag, "[getOwnedNodes] the reader's own key isn't known: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+        null
     }
 
     /** Bumped per read of a room's invitations, so an answer to an older ask is dropped. */
@@ -498,10 +517,12 @@ class CommunitiesViewModel(
             if (epoch != sessionEpoch) return@launch
             if (generation != (pendingGeneration[communityId] ?: 0)) return@launch
             _roomPending.value = _roomPending.value + (communityId to next)
-            // A change the node holds itself waits only as long as the room's own list says so: made, or withdrawn, it goes.
+            // A change the node holds itself waits only as long as the room's own list says so: made, or taken back, it goes.
+            // The list keeps naming a removal whose person has left by themselves since, and it names other people's too.
             val held = _pending.value[communityId]
-            if (held != null && !heldHere(held) && next is RoomPendingRead.Loaded && next.removals.isEmpty()) {
-                _pending.value = _pending.value - communityId
+            if (held != null && !heldHere(held) && next is RoomPendingRead.Loaded) {
+                val here = (_detail.value as? CommunityDetailRead.Loaded)?.room?.takeIf { it.communityId == communityId }?.members?.map { it.keyId }
+                if (next.removals.none { it.voiced && (here == null || it.member in here) }) _pending.value = _pending.value - communityId
             }
         }
     }
@@ -660,7 +681,8 @@ class CommunitiesViewModel(
         }
         act("cosign", communityId) {
             val sig = apiClient.cosignCommunityChange(communityId, envelope, nodeUrl())
-            _cosignature.value = sigJson.encodeToString(JsonElement.serializer(), sig.signature)
+            // It answers what was pasted on this group's card, and is drawn there alone.
+            if (_selected.value == communityId) _cosignature.value = sigJson.encodeToString(JsonElement.serializer(), sig.signature)
         }
     }
 

@@ -1542,8 +1542,8 @@ class CIRISApiClient internal constructor(
     private val UPLOAD_STALL_MS = 120_000L
 
     /**
-     * How long `POST /v1/chat` waits. The node may itself wait 30 s inside it for the other person's keys, so at the
-     * general 30 s the app always gave up first and the reason never arrived (CIRISClient#646).
+     * How long `POST /v1/chat` waits, and an invitation into a group. The node may itself wait 30 s inside either for the
+     * other person's keys, so at the general 30 s the app always gave up first and the reason never arrived (CIRISClient#646).
      */
     private val START_CHAT_TIMEOUT_MS = 90_000L
 
@@ -18021,9 +18021,10 @@ class CIRISApiClient internal constructor(
     private suspend fun communityCall(
         method: String,
         url: String,
+        timeoutMs: Long = 30_000,
         send: suspend (io.ktor.client.HttpClient) -> io.ktor.client.statement.HttpResponse,
     ): String {
-        val client = federationHttpClient()
+        val client = federationHttpClient(timeoutMs)
         return try {
             val response = send(client)
             val raw = response.bodyAsText()
@@ -18091,8 +18092,9 @@ class CIRISApiClient internal constructor(
     /**
      * `POST {nodeUrl}/v1/communities/{id}/invites` `{key_id, role?}` → 202
      * [InviteSent] (CIRISServer 0.5.218, `communities.rs::invite`). One inviter:
-     * a founder under `founder_only`, any member otherwise. A contact grant is
-     * not required. A bare 404 is a node older than 0.5.218 (CSD-106).
+     * a founder under `founder_only`, any member otherwise. From 0.6 on only a
+     * contact can be invited (403 `community.not_a_contact`). A bare 404 is a
+     * node older than 0.5.218 (CSD-106).
      */
     suspend fun inviteCommunityMember(
         communityId: String,
@@ -18107,7 +18109,7 @@ class CIRISApiClient internal constructor(
             put("key_id", keyId)
             role?.let { put("role", it) }
         }
-        val raw = communityCall(method, url) { client ->
+        val raw = communityCall(method, url, START_CHAT_TIMEOUT_MS) { client ->
             client.post(url) {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)

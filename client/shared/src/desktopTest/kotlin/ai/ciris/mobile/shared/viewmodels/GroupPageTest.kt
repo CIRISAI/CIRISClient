@@ -12,6 +12,7 @@ import ai.ciris.mobile.shared.viewmodels.GroupNode.Companion.ID
 import ai.ciris.mobile.shared.viewmodels.GroupNode.Says
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** What one group's page rests on in its view model (CSD-103): whose outcome is said where, and which answer counts. */
 class GroupPageTest {
@@ -148,6 +150,110 @@ class GroupPageTest {
         node[GroupNode.HELD] = Says(body = GroupNode.held())
         loadRoomPending(ID).join()
         assertNull(pending.value[ID], "made or taken back, it waits no longer")
+    }
+
+    /**
+     * The node's list goes on naming a removal whose person has left by themselves, and it names other people's removals too.
+     * Neither is a change of this person's that still waits.
+     */
+    @Test
+    fun aHeldRemovalOfSomebodyWhoLeftNoLongerWaits() = withNode { node ->
+        node[GroupNode.remove("room-bo")] = GroupNode.no(409, "community.quorum_pending", "removal row-1 of room-bo is not counted yet")
+        fun row(member: String, voiced: Boolean) = GroupNode.heldRow("row-$member", "removal", member, listOf("room-me"), voiced = voiced, mayVoice = !voiced)
+        suspend fun hold() {
+            node[GroupNode.GROUP] = Says(body = GroupNode.group())
+            node[GroupNode.HELD] = Says(body = GroupNode.held(row("room-bo", voiced = true)))
+            openPage()
+            removeMember(ID, "room-bo")
+            awaitThat("it is held") { pending.value[ID] != null && !busy.value }
+            loadRoomPending(ID).join()
+            assertTrue(pending.value[ID] != null, "they are still in the group, and the list names it")
+        }
+        hold()
+        node[GroupNode.GROUP] = Says(body = GroupNode.group(GroupNode.ME, GroupNode.SOMEONE))
+        openGroup(ID)
+        awaitThat("the group is read without them") { (detail.value as? CommunityDetailRead.Loaded)?.room?.members?.size == 2 }
+        loadRoomPending(ID).join()
+        assertNull(pending.value[ID], "nobody is left to remove")
+
+        hold()
+        node[GroupNode.HELD] = Says(body = GroupNode.held(row("room-someone-7f3a", voiced = false)))
+        loadRoomPending(ID).join()
+        assertNull(pending.value[ID], "what somebody else wants removed is no change of this person's")
+    }
+
+    /** A signature is given for what was pasted on one group's card: another group's never draws it, however late it comes. */
+    @Test
+    fun aSignatureStandsOnItsOwnGroupsCardAlone() = GroupNode(edition = 1).use { node ->
+        val other = "b2c3d4e5f6071829"
+        val older = GroupNode.olderGroup(GroupNode.member("ada", role = "founder"), GroupNode.member("bo"))
+        node[GroupNode.GROUP] = Says(body = older)
+        node["GET /v1/communities/$other"] = Says(body = older.replace(ID, other))
+        val cosign = "POST /v1/communities/$ID/changes/cosign"
+        val signed = """{"community_id":"$ID","op":"add","signature":{"key_id":"ada","sig":"c2ln"}}"""
+        val vm = CommunitiesViewModel(CIRISApiClient(node.url), "community") { node.url }.also { made += it }
+        runBlocking {
+            vm.openGroup(ID)
+            awaitThat("the group is here") { vm.detail.value is CommunityDetailRead.Loaded && vm.edition.value == NodeEdition.EDITION_1 }
+            node[cosign] = Says(body = signed)
+            vm.cosign(ID, """{"op":"add","key_id":"di"}""")
+            awaitThat("it is signed") { vm.cosignature.value != null && !vm.busy.value }
+            vm.openGroup(other)
+            assertNull(vm.cosignature.value, "the other group's card starts empty")
+
+            vm.openGroup(ID)
+            val answer = CountDownLatch(1)
+            node[cosign] = Says(body = signed, until = answer)
+            vm.cosign(ID, """{"op":"add","key_id":"di"}""")
+            awaitThat("it is out") { node.asked(cosign) == 2 }
+            vm.openGroup(other)
+            answer.countDown()
+            awaitThat("it is answered") { !vm.busy.value }
+            assertNull(vm.cosignature.value, "a late signature belongs to the card it was asked on")
+        }
+    }
+
+    /** Two asks for the node's edition can be out at once. One that fails takes away nothing the other has learnt. */
+    @Test
+    fun aLateFailureDoesNotForgetTheNodesEdition() = withNode { node ->
+        val conformance = "GET /v1/federation/conformance"
+        val slow = CountDownLatch(1)
+        node[conformance] = Says(503, until = slow)
+        openGroup(ID)
+        awaitThat("the first ask is out") { node.asked(conformance) == 1 }
+        node[conformance] = Says(body = """{"edition":2}""")
+        openGroup(ID)
+        awaitThat("the second is answered") { edition.value == NodeEdition.EDITION_2 }
+        slow.countDown()
+        awaitThat("the first is answered too") { node.idle }
+        kotlinx.coroutines.delay(50)
+        assertEquals(NodeEdition.EDITION_2, edition.value)
+    }
+
+    /**
+     * Still being seated, the group is asked for again after the time the node gave, however long the page had been open
+     * before that.
+     */
+    @Test
+    fun seatingIsFollowedInTheNodesOwnTime() = withNode { node ->
+        openPage()
+        // The page has been open for a while: this clock says 25 s, and none of it is the node's answer.
+        val clock = kotlin.time.TestTimeSource()
+        ai.ciris.mobile.shared.platform.PollPace.clock = clock
+        try {
+            kotlinx.coroutines.coroutineScope {
+                val follows = launch { followSeating(ID) }
+                clock += 25.seconds
+                node[GroupNode.GROUP] = GroupNode.no(409, CommunitiesViewModel.SEATING, retryAfter = 1)
+                openGroup(ID)
+                awaitThat("they are being seated") { CommunitiesViewModel.seatingWaitMs(detail.value) != null }
+                val before = node.asked(GroupNode.GROUP)
+                kotlinx.coroutines.withTimeout(15_000) { while (node.asked(GroupNode.GROUP) < before + 2) kotlinx.coroutines.delay(20) }
+                follows.cancel()
+            }
+        } finally {
+            ai.ciris.mobile.shared.platform.PollPace.clock = kotlin.time.TimeSource.Monotonic
+        }
     }
 
     /** What a leave came to: everywhere, on this device so far, or nothing at all for the person's own notes. */

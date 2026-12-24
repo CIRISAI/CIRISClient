@@ -95,19 +95,32 @@ access is decided by the roster (CC 5.2), so a person seated later gets earlier 
 fact because a ConfirmSheet has three fact slots, and it is said for every room, pair
 rooms excepted (a pair has no invite).
 
-**An inviter nobody proved is not named as a contact** (CIRISClient#646; `inviter_proven` null or
-false, which a node says since 0.7.7). The row and the sheet say "Someone who says they are {who}",
-{who} from `claims_to_be` alone, with "This device can't tell whether it's really them." on both,
-and no key is looked up for it. Where this device knows no name for the claim the row and the sheet
-say "Someone wants to connect", never "Someone you haven't named yet". **A decline is told to whoever invited**, and the inbox
-says so before it is pressed: "They will be told that you declined."
+**Who invited is named only where this device can tell** (`inviterOf`, `InvitesScreens.kt`). There are three cases:
+
+* *The row names a person.* A node before 0.6 names the inviter's own key, and a later one does for a public
+  group. The title is "{who} invited you", {who} the name this device has for them, else "Someone you haven't
+  named yet".
+* *The inviter is not proven* (CIRISClient#646; `inviter_proven` null or false, which a node says since 0.7.7) and
+  is not named as a contact. The row and the sheet say "Someone who says they are {who}", {who} from
+  `claims_to_be` alone, with "This device can't tell whether it's really them." on both, and no key is looked up
+  for it.
+* *Nobody can be named.* The group is private (the row's `private`; every group this app founds is), so the key in
+  the row is the one the inviter has in that group alone; or the inviter is not proven and this device knows no
+  name for the claim. The title is "You're invited to a group", "This device can't tell who invited you." stands
+  under the group's name, and the sheet says the same for who invites. Neither says "Someone you haven't named
+  yet", which is what a contact without a name is called, nor "Someone wants to connect", which is a contact
+  request. The sealed invitation does carry the person; the node's list doesn't pass it on (gap
+  `inviter-not-named`).
 
 **What a group is called is the inviter's own words** (CIRISClient#646). `group_name` on an
 invitation is free text, proven inviter or not, so it never stands where a name this app vouches
 for would: the row's title is who invited ("Ada invited you as Member"), and under it "The group's
 name, as they wrote it: “Allotment”". Everywhere it is drawn it is in quotation marks it cannot
 close, on one line, at most 60 characters, without control, direction or hidden characters, as
-plain text and never a link (`ui/components/StrangersWords.kt`). It is looked up nowhere.
+plain text and never a link (`ui/components/StrangersWords.kt`). It is looked up nowhere. The row
+shows all of it, over as many lines as it takes: it is what says which group this is. The two
+answers stand under the text over the row's whole width, so on a small phone neither the name nor a
+button's word is cut.
 
 **Accept is behind a ConfirmSheet with three facts; Decline takes one step.**
 The sheet names *who invites you* (the inviter, by your contact's name for them
@@ -122,9 +135,16 @@ is a way out: the same row family at stage `decline` has `confirm` false (CC
 4.5.13, `packaging/model/`; settled for every invitation, 2026-12-02), so
 Decline sends at the press and no sheet stands in front of it. What it means is
 said once, above the invitations, before anything is pressed (`decline_means`):
-it is final, joining later takes a new invitation, it is signed with the
-person's own key, and whoever invited is told. A
-declined invitation is final for that invitation; inviting again is a new one.
+it is final for this invitation, it is signed with the person's own key, and it is sent to
+whoever invited. What follows from it depends on the node, and the line says which.
+Before 0.6 an invitation sent again is a new one and arrives like the first:
+"joining would take a new one". From 0.6 on the node shows this person no later
+invitation by the same inviter into that group: "If the same person invites you to
+this group again, this device won't show it." (CC 3.1.3.2 calls asking again a new
+proposal: gap `declined-inviter-stays-silent`.) A node that can't sign for the person at
+that moment drops the invitation on this device alone and tells nobody (`state:
+declined_here`, §3.2 R2); the notice then says "Declined on this device. Nobody was
+told."
 Withdrawing an invitation you sent is also a way out and also one step
 (`membership:{stage}` withdraw: `confirm` false); the code asks a confirm there
 too (gap `withdraw-confirmed`). "Propose adding", on an accepted row of a
@@ -154,7 +174,7 @@ fields:
     use: display-only
     type: string
     example: "Ada invited you as Member · Until 15 Oct 2026"
-    renders: "the invitee's inbox row: 'Ada invited you as Member' as its title, the group's short id, 'The group's name, as they wrote it: “Allotment”' (left out when the row has none), and 'Until {date}'. The group, the inviter, the role and the expiry come from the proposal row as GET /v1/self/invites sends it; nothing is inferred from a roster the invitee cannot read"
+    renders: "the invitee's inbox row: as its title who invited, where the row names a person ('Ada invited you as Member'; 'Ada invited you' where it has no role, as from 0.6 on), else 'You're invited to a group' with 'This device can't tell who invited you.' under it; the group's short id; 'The group's name, as they wrote it: “Allotment”' in full (left out when the row has none); 'Until {date}'; and under them Decline and Accept. The group, the inviter, the role and the expiry come from the proposal row as GET /v1/self/invites sends it; nothing is inferred from a roster the invitee cannot read"
     tag: "invitation_row_*"
   - ceg: x_private:membership_acceptance
     use: emit
@@ -166,7 +186,7 @@ fields:
     use: emit
     type: string
     example: "att-9"
-    renders: "Decline, one step, signed with the invitee's own key. 'What declining means' stands above the rows before it is pressed: 'Final. This invitation can't be accepted later; joining would take a new one. Signed with your own key. They will be told that you declined.' The notice is 'Declined.'; the row goes on the re-read"
+    renders: "Decline, one step, signed with the invitee's own key. What declining means stands above the rows before it is pressed: 'Final: this invitation can't be accepted later. If the same person invites you to this group again, this device won't show it. Your no is signed with your own key and sent to whoever invited you.'; on a node before 0.6 'Final. This invitation can't be accepted later; joining would take a new one. Signed with your own key. They will be told that you declined.' The notice is 'Declined.', or 'Declined on this device. Nobody was told.' where the node says so; the row goes on the re-read"
     tag: "btn_invitation_decline_*"
   - ceg: x_private:membership_invitation_pending
     use: display-only
@@ -255,6 +275,15 @@ should believe of today's build until the gaps close.
   *An answer in flight.* Accept, Decline and Withdraw are disabled while an
   answer is being sent and draw no reason; the model sends instantly (`CSD5.md` §6
   item 1).
+  *A pause before Decline.* Decline takes a press once the list of invitations has
+  stood unchanged for 0.7 s. An answered row goes and the next one comes to stand
+  where it stood, and a second press meant for the first would decline that one for
+  good. The model has no time.
+  *Which words a decline has.* The line above the rows goes by whether the node says
+  `private` on them, the notice by the answer's `state`; the model has one of each.
+  *One visit.* What an answer came to is said for the visit it was given in, and one
+  that arrives while the page is away is said at the next (`clearMessages`, called as
+  the page is left). The model has no visits.
   *More than one invitation.* A `per:` instance is checked for one row; two rows
   do not interfere because the proposal id is in each tag.
   *Which household or room a roster belongs to.* Each has its own list; the model
@@ -396,7 +425,8 @@ instances:
     was: {loading: invitations_loading, error: invitations_error, refused: invitations_error, not_on_this_node: invitations_not_on_this_node, empty: invitations_empty, populated: invitations_list}
   - {id: invite, primitive: ItemRow, of: inbox, per: invite, present: here, was: "invitation_row_$proposalId"}
   - {id: invite_until, primitive: FieldRow, of: inbox, per: invite, present: "here and inbox.expires", was: "invitation_expires_$proposalId"}
-  # What declining means, once above the rows, before a Decline is pressed: it is final, and whoever invited is told.
+  # What declining means, once above the rows, before a Decline is pressed: it is final, it is sent to whoever invited, and
+  # from 0.6 on a later invitation by the same person into that group isn't shown either.
   - {id: decline_means, primitive: FieldRow, present: here}
   - {id: answer_refusal, primitive: FieldRow, present: "hub and refusal != none", was: invitation_refusal}
   - {id: answered, primitive: FieldRow, present: "hub and notice != none", was: invitation_notice}
@@ -590,16 +620,26 @@ node.** The exact shapes are §3.2.
   Withdraw (the route is not mounted). The notice after sending ("Invitation
   sent. They join only if they accept.") is the only trace.
 * **The inbox row is thinner.** `group_kind` is always `community`; `role` is
-  always null (the row says "{who} invited you", never "as Member"); there is no
+  always null (a row never says "as Member"); there is no
   `tier`, so a row is drawn on both community hubs; the household hub never
   has one. `proposal_id` is the room's id, and `proposer_key_id` is the inviting
-  voice: in a private room (the default) a room key, not the person, so "Who
-  invites you" can only say "Someone you haven't named yet", with the short key
-  under it, also where the person is a contact. A pair room's
-  row also carries `chat_with` (the opener's person key), `superseded` and
-  `private`, and `contact_requests` lists the people waiting for an answer
-  (empty before 0.6.5). **Open (CIRISServer):**
-  whether a group invitation will carry the inviting person's key.
+  voice: in a private room (the default) a key of that room, which names nobody
+  here, also where the person is a contact. The client takes it for a person's
+  only where the row doesn't say `private: true`
+  (`InboxInvite.proposerKeyId`), so the row and the sheet say that this device
+  can't tell who invited, and draw no key of theirs; the small line under the title
+  is the group's own id. A pair room's
+  row also carries `chat_with` (the opener's person key) and `superseded`, and
+  `contact_requests` lists the people waiting for an answer
+  (empty before 0.6.5). **Read at 0.7.8:** the sealed invitation carries the
+  inviting person (`inviter_person`, `src/rooms.rs:1623`, sent from 0.7.7), and the
+  inbox doesn't pass it on (`src/membership_invites.rs:143-175`): gap
+  `inviter-not-named`.
+* **A no holds for the same inviter.** The node keeps who was declined in a room and
+  shows no later proposal of theirs there, unless the person has been in the room
+  since (`invitation_held`, `src/rooms/leave.rs:222-250` at 0.7.8; CIRISServer#1035).
+  An inviter turned down learns nothing of it on their own screen either: the no
+  reaches their device and no route shows it (gap `sent-invitations-not-listed`).
 * **Two clocks, and the sheet comes before both.** Read from CIRISServer
   e06b8e71 (`src/communities.rs` `invite`, `src/rooms.rs` `INVITE_TTL_S` /
   `PROPOSAL_TTL_MS`, `src/membership_invites.rs`): the invite's 202 carries
@@ -677,6 +717,27 @@ node.** The exact shapes are §3.2.
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_while: 'InvitationsInbox\(inv, InboxInvite\.KIND_COMMUNITY, nameOf'
+- id: inviter-not-named
+  card: 'the person invited sees who sent each invitation, by the name this device has for them (section 1), from 0.6 on too'
+  code: 'in a private group (every group this app founds) the inbox row''s proposer_key_id is a key the inviter has in that group alone, so the row says "You''re invited to a group" and "This device can''t tell who invited you.", also where the inviter is a contact. The sealed invitation carries the person (inviter_person, src/rooms.rs:1623 at 0.7.8, sent from 0.7.7); GET /v1/self/invites doesn''t pass it on (src/membership_invites.rs:143-175)'
+  issue: 'CIRISClient#742'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/MembershipInvite.kt
+  open_until: 'inviter_person'
+  blocked_on: 'CIRISServer, followed in CIRISClient#742: the inbox row carries the inviting person of a private group'
+- id: declined-inviter-stays-silent
+  card: 'a declined invitation is final for that invitation, and asking again is a new proposal (CC 3.1.3.2), which the person invited sees and answers'
+  code: 'a node from 0.6 on shows no later proposal by somebody who was declined in that room (invitation_held, src/rooms/leave.rs:222-250 at 0.7.8, whose note says to look at it again once a person can block somebody, CIRISServer#1035); the inbox can only say so before a Decline is pressed'
+  issue: 'CIRISClient#742'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
+  open_while: 'mobile\.invites_decline_final'
+  blocked_on: 'CIRISServer#1035: a new proposal after a decline is shown, now that a person can block somebody'
+- id: sent-invitations-not-listed
+  card: 'the person who invited sees the invitation waiting until it is answered or expires (section 1)'
+  code: 'from 0.6 on GET /v1/communities/{id}/invites is always empty (src/communities.rs:740-751 at 0.7.8), and a decline is kept on the inviter''s device without a route that shows it, so the group''s page says that sent invitations aren''t listed there'
+  issue: 'CIRISClient#742'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InvitesScreens.kt
+  open_while: 'mobile\.invites_roster_not_listed'
+  blocked_on: 'CIRISServer, followed in CIRISClient#742: a route that lists a room''s sent invitations and what became of them'
 - id: withdraw-confirmed
   card: 'withdrawing an invitation you sent is a way out and takes one step (the pinned cell is membership:{stage} withdraw, confirm false)'
   code: 'the household roster and the community roster each open a three-fact ConfirmSheet before Withdraw sends (the draft fence above has the block)'
@@ -767,8 +828,8 @@ marked) answers: 401 `auth.owner_gate.missing_bearer`, 401 `auth.owner_gate.inva
 
 * **R1 `GET /v1/self/invites`.** No request. 200 `{invitee_key_id, invites: [{proposal_id, group_kind, group_id, group_name, is_pair_room, chat_with, superseded, private, role, proposer_key_id, proposed_at, expires_at}], contact_requests}`.
   `proposal_id` and `group_id` are both the room's id; `group_kind` is always `"community"`; `role` is always null; `proposer_key_id` is the inviting voice (a room key in a private room, the person in a public one); `chat_with` (the opener's person key) is set on a pair room's row only; `superseded` is true on a pair invitation that lost a both-opened race; since 0.7.7 a row also has `claims_to_be` (the person a pair invitation names) and `inviter_proven` (true, false, or null while that isn't known), and `chat_with` and `superseded` are set only where it is true (`src/membership_invites.rs:147-161`); `proposed_at` is the arrival time, `expires_at` the held proposal's own expiry, else the arrival plus 7 days; there is no `tier`. `contact_requests` holds the people waiting for an answer (since 0.6.5), as `GET /v1/contacts/requests` lists them. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 `chat.store_unavailable` ("The inbox is not readable.").
-* **R2 `POST /v1/self/invites/{proposal_id}/accept` and `…/decline`.** `{proposal_id}` is the room id. No body. 200 `{state: "accepted"|"declined", proposal_id, reply_id, group_kind: "community", group_id, awaiting}`; `awaiting` is `"the group's widening"` on accept and null on decline. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 404 `membership.invite_not_found`, 409 `rooms.person_record_not_held`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`.
-* **R3 `POST /v1/communities/{id}/invites`** (and `…/members`). Request `{key_id, role?, introduction?: [hex]}`; `introduction` is the invitee's `rows_hex` from R6. 202 `{state: "invited", proposal_id, group_kind: "community", group_id, invitee_key_id, role, expires_at}`: `proposal_id` is the envelope's id, `role` is echoed, `expires_at` is two hours out. Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 400 `community.malformed`, 404 `community.not_found`, 400 `membership.invitee_malformed`, 409 `membership.invitee_has_no_binding_key`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 409 `rooms.person_record_not_held`, 502 `chat.write_failed`, 503 `chat.store_unavailable`. Since 0.7.7 also 409 `community.already_member` and 403 `community.not_a_contact` (`src/communities.rs:577-595`); an older 0.6 node tests neither. An id the bundle has no sentence for draws the generic line (`mobile.community_act_failed`) with the node's detail (`RefusalLine`, `CommunitiesScreens.kt`).
+* **R2 `POST /v1/self/invites/{proposal_id}/accept` and `…/decline`.** `{proposal_id}` is the room id. No body. 200 `{state: "accepted"|"declined"|"declined_here", proposal_id, reply_id, group_kind: "community", group_id, awaiting}`; `awaiting` is `"the group's widening"` on accept and null on decline. `declined_here` (0.7.7) is a decline by a person whose key can't sign at that moment: the invitation is dropped on this device, `reply_id` is null and nobody is told (`src/membership_invites.rs:178-215` at 0.7.8). Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 404 `membership.invite_not_found`, 409 `membership.answered_on_another_device`, 409 `rooms.person_record_not_held`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`; an accept also 409 `block.inviter_refused` and `block.refusal_undecided` and 503 `block.refusal_unreadable` (a blocked inviter's invitation can still be declined). The bundle's sentences for `chat.write_failed` and `chat.store_unavailable` speak of a message and of a key record; for an answer the inbox says "Your answer couldn't be saved." and "This device couldn't read its chat store just now. Try again shortly." (`inviteRefusalText`).
+* **R3 `POST /v1/communities/{id}/invites`** (and `…/members`). Request `{key_id, role?, introduction?: [hex]}`; `introduction` is the invitee's `rows_hex` from R6. 202 `{state: "invited", proposal_id, group_kind: "community", group_id, invitee_key_id, role, expires_at}`: `proposal_id` is the envelope's id, `role` is echoed, `expires_at` is two hours out. The node may wait up to 30 s inside the call for the invitee's device rows; the client waits 90 s for its answer (`START_CHAT_TIMEOUT_MS`). Refusals: the owner gate, `community.delegate_may_not_author`, `community.author_signer_unavailable`, 400 `community.malformed`, 404 `community.not_found`, 400 `membership.invitee_malformed`, 409 `membership.invitee_has_no_binding_key`, 400 `membership.binding_key_malformed`, 413 `mailbox.envelope_invalid`, 503 `membership.no_mesh`, 503 `membership.mailbox_unavailable`, 409 `rooms.person_record_not_held`, 502 `chat.write_failed`, 503 `chat.store_unavailable`. Since 0.7.7 also 409 `community.already_member` and 403 `community.not_a_contact` (`src/communities.rs:577-595`); an older 0.6 node tests neither. An id the bundle has no sentence for draws the generic line (`mobile.community_act_failed`) with the node's detail (`RefusalLine`, `CommunitiesScreens.kt`).
 * **R4 `GET /v1/communities/{id}/invites`.** 200 `{community_id, invites: []}`, always empty: an invitation is an envelope the inviter's node does not keep. Refusals: the owner gate, 403 `community.delegation_denied`, 404 `community.not_found`.
 * **R5 `GET /v1/families/{id}/invites`** (at `eb88049b`; v0.7.5 answers 501 `families.not_in_0_6`, CIRISServer#908). 200 `{family_id, invites: [{proposal_id, voices}], total}`: the household's held widenings, each with the keys that have voiced it. No `state`, `invitee_key_id`, `proposer_key_id`, `expires_at`, `seated_now`, `viewer_key_id`. Refusals: 503 `family.store_unavailable`, 404 `family.not_found` for a non-member; the household routes' own gate (CSD-100). `POST …/invites`, `POST …/members`, `DELETE …/invites/{id}`, `POST …/changes/cosign`, `POST …/changes/assemble`: 501 `families.awaits_persist_family_scope`.
 * **R6 `GET /v1/self/device-rows`.** 200 `{key_id, rows_hex: [hex]}`: the signed rows that introduce this person's device to another node. Refusals: the owner gate, `membership.delegate_may_not_answer`, `membership.author_signer_unavailable`, 503 with the rooms layer's reason id ("No device rows.").

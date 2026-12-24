@@ -714,6 +714,8 @@ class SetupWizardTest {
             r.node.exchange = { throw RecordingSetupNode.refusal(401, "auth.oauth.token_expired") }
             r.vm.holdProviderSignIn("apple", "old-token", "sub", null, "Ada")
             r.vm.setAge(AgeAnswer.ADULT)
+            // Only a device with an assistant asks whether one is wanted.
+            if (agent) r.vm.edit { it.copy(agent = it.agent.copy(wantsAssistant = false)) }
             assertEquals(ItemOutcome.Refused("auth.oauth.token_expired", 401), r.applied().outcome(ApplyItem.OWNER_SESSION), "assistant=$agent")
         }
         // No token and no session: not sent, said.
