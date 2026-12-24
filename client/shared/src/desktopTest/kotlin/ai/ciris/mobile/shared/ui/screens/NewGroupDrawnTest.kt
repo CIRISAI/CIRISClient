@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.ceg.PersonNames
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.QrCameraAccess
+import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.ui.screens.PageOnNode.Companion.english
@@ -159,5 +160,25 @@ class NewGroupDrawnTest {
         press(place.refresh)
         until("$place: the group is in the list") { "Choir" in words(place.row("e5f6")) }
         assertEquals(1, node.sent(GroupNode.FOUND).size, "$place: asked once")
+    }
+
+    /** People is one list, and what is scrolled out of it is taken apart: the card is there again, with its name, when it comes back. */
+    @Test
+    fun theCardOnPeopleKeepsItsNameWhileItIsOutOfView() {
+        val node = GroupNode()
+        node[GroupNode.CONTACTS] = Says(body = GroupNode.contacts(*Array(40) { "person-$it" to "Person $it" }))
+        fun PageOnNode.scroll(direction: String) {
+            TestAutomationState.requestScroll("", direction, 100_000, "people")
+            until("the list is scrolled") { TestAutomationState.scrollRequests.value == null }
+        }
+        on(Place.PEOPLE, node, height = 700) {
+            press(PeopleTags.GROUP_NEW)
+            type(CommunityTags.CREATE_NAME, "Choir")
+            scroll("down")
+            until("it is out of view") { !drawn(CommunityTags.CREATE_CARD) }
+            scroll("up")
+            until("it is back") { drawn(CommunityTags.CREATE_CARD) }
+            assertEquals("Choir", text(CommunityTags.CREATE_NAME))
+        }
     }
 }
