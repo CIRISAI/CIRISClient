@@ -2969,6 +2969,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Reloading adapter: $adapterId")
                         adaptersViewModel.reloadAdapter(adapterId)
                     },
+                    onAskRemove = adaptersViewModel::clearActNote,
                     onRemoveAdapter = { adapterId ->
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Removing adapter: $adapterId")
                         adaptersViewModel.removeAdapter(adapterId)
@@ -2999,6 +3000,7 @@ private fun CIRISAppSession(
                             tests = connectorsVm.tests.collectAsState().value,
                             removeRefused = connectorsVm.removeRefused.collectAsState().value,
                             onTest = { id -> connectorsVm.test(id) },
+                            onAskRemove = connectorsVm::clearRemoval,
                             onRemove = { id -> connectorsVm.remove(id) },
                         )
                     },

@@ -124,7 +124,7 @@ class AdaptersViewModel(
     private val _listFailure = MutableStateFlow<ReadFailure?>(null)
     val listFailure: StateFlow<ReadFailure?> = _listFailure.asStateFlow()
 
-    /** What the last reload or removal came to when it was not done, until the next one or a refresh. */
+    /** What the last reload or removal came to when it was not done, until the next reload, the question before a removal, or a refresh. */
     private val _actNote = MutableStateFlow<AdapterActNote?>(null)
     val actNote: StateFlow<AdapterActNote?> = _actNote.asStateFlow()
 
@@ -295,6 +295,11 @@ class AdaptersViewModel(
      */
     fun reloadAdapter(adapterId: String) = act(AdapterAct.RELOAD, adapterId) { apiClient.reloadAdapter(adapterId) }
 
+    /** The person is asked before a removal: what the last reload or removal came to is no longer said. */
+    fun clearActNote() {
+        _actNote.value = null
+    }
+
     /**
      * Remove an adapter from the runtime
      */
@@ -397,7 +402,7 @@ class AdaptersViewModel(
         }
     }
 
-    /** The values of the last step that was sent: an adapter's words are drawn without the secrets among them. */
+    /** The values of the last step that was sent: an adapter's words are drawn without the secrets among them, and another answer is told by them. */
     private var sentLast: Map<String, String> = emptyMap()
 
     /**
@@ -500,12 +505,34 @@ class AdaptersViewModel(
         }
     }
 
-    /** Sends an answer to the step the person is on, unless the session has moved since: then it goes on from there. */
+    /**
+     * Sends an answer to the step the person is on, unless the session has moved since: then the step was taken, and with the
+     * same answer it goes on from there.
+     */
     private fun takeStep(answer: (ConfigSessionData) -> JsonObject) {
         press { mine, now, session ->
-            goOn(mine, (if (now.mayHaveMoved) readMoved(session) else null) ?: afterStep(mine, session, answer(session)))
+            val given = answer(session)
+            val moved = if (now.mayHaveMoved) readMoved(session) else null
+            when {
+                moved == null -> goOn(mine, afterStep(mine, session, given))
+                asText(given) == sentLast -> goOn(mine, moved)
+                else -> goOnUnchanged(mine, moved)
+            }
         }
     }
+
+    /**
+     * The step was taken with something else than the person gives now. That stays: nothing takes a step back. The person is
+     * told so where the session stands, and nothing is applied before they have read it.
+     */
+    private suspend fun goOnUnchanged(mine: Int, session: ConfigSessionData) {
+        val stuck = answerTo { if (session.pastItsLastStep) draw(mine) { it.on(session) } else arrive(mine, session) }
+            .exceptionOrNull()?.let { NotDone.of(it) } as? NotDone.Declined
+        throw RuntimeActionDeclined(stuck?.words.orEmpty(), stuck?.because ?: NotDone.TAKEN_BEFORE)
+    }
+
+    private fun asText(answer: JsonObject): Map<String, String> =
+        answer.mapValues { (_, value) -> (value as? JsonPrimitive)?.content.orEmpty() }
 
     /**
      * Sends [answer] and says where the session stands after it. The answer to a step doesn't tell, so the session is read,
@@ -513,7 +540,7 @@ class AdaptersViewModel(
      */
     private suspend fun afterStep(mine: Int, session: ConfigSessionData, answer: JsonObject): ConfigSessionData {
         logInfo("afterStep", "Submitting step ${session.currentStepIndex} of session ${session.sessionId}, fields=${answer.keys}")
-        sentLast = answer.mapValues { (_, value) -> (value as? JsonPrimitive)?.content.orEmpty() }
+        sentLast = asText(answer)
         val taken = answerTo { take(session, answer) }
         taken.exceptionOrNull()?.takeIf { saidNo(it) }?.let { throw it }
         stopIfLeft(mine)
@@ -585,7 +612,8 @@ class AdaptersViewModel(
         press { mine, now, session ->
             draw(mine) { it.copy(found = null) }
             val moved = if (now.mayHaveMoved) readMoved(session) else null
-            if (moved != null) return@press goOn(mine, moved)
+            // The address that was sent before was taken: there is nothing to scan for any more.
+            if (moved != null) return@press goOnUnchanged(mine, moved)
             val found = take(session, NOTHING).discoveredItems
             draw(mine) { it.copy(found = found) }
         }
