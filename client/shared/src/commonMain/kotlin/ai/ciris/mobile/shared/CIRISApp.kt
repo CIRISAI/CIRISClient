@@ -4200,6 +4200,10 @@ private fun CIRISAppSession(
                 val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
                 val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
                 val editingDestination by telemetryViewModel.editingDestination.collectAsState()
+                val destinationsLoading by telemetryViewModel.destinationsLoading.collectAsState()
+                val writingDestination by telemetryViewModel.writing.collectAsState()
+                val destinationWriteOutcome by telemetryViewModel.writeOutcome.collectAsState()
+                val testingDestination by telemetryViewModel.testing.collectAsState()
                 val testResult by telemetryViewModel.testResult.collectAsState()
 
                 // Start/stop polling and load destinations based on screen visibility
@@ -4232,8 +4236,12 @@ private fun CIRISAppSession(
                     },
                     // Export destinations
                     exportDestinations = exportDestinations,
+                    destinationsLoading = destinationsLoading,
+                    writing = writingDestination,
+                    writeOutcome = destinationWriteOutcome,
                     showDestinationDialog = showDestinationDialog,
                     editingDestination = editingDestination,
+                    testing = testingDestination,
                     testResult = testResult,
                     onAddDestination = {
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
@@ -4247,9 +4255,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
                         telemetryViewModel.deleteDestination(id)
                     },
-                    onToggleDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
-                        telemetryViewModel.toggleDestinationEnabled(id)
+                    onSetDestinationEnabled = { id, enabled ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Setting destination $id enabled=$enabled")
+                        telemetryViewModel.setDestinationEnabled(id, enabled)
                     },
                     onTestDestination = { id ->
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
@@ -4259,6 +4267,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
                         telemetryViewModel.saveDestination(dest)
                     },
+                    onClearWriteOutcome = { telemetryViewModel.clearWriteOutcome() },
                     onDismissDialog = {
                         PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
                         telemetryViewModel.dismissDestinationDialog()

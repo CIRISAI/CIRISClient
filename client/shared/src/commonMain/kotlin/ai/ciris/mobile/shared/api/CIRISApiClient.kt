@@ -9378,34 +9378,28 @@ class CIRISApiClient internal constructor(
                 throw answered(response, "API error: HTTP ${response.status}")
             }
 
-            val body = response.body()
-            val data = body.`data` ?: throw RuntimeException("API returned null data")
-
-            val healthyServices = data.healthyServices ?: 0
-            val degradedServices = data.degradedServices ?: 0
-            val cpuPercent = data.cpuPercent ?: 0.0
-            val memoryMb = data.memoryMb ?: 0.0
-            val messagesProcessed24h = data.messagesProcessed24h ?: 0
-            val tasksCompleted24h = data.tasksCompleted24h ?: 0
-            val errors24h = data.errors24h ?: 0
+            // From the body itself: a member that was not sent stays null, never a 0.
+            val data = ai.ciris.mobile.shared.models.parseTelemetryOverview(response.response.bodyAsText())
 
             logInfo(method, "Telemetry: uptime=${data.uptimeSeconds}s, state=${data.cognitiveState}, " +
-                    "services=${healthyServices}/${healthyServices + degradedServices}, " +
-                    "cpu=${cpuPercent}%, memory=${memoryMb}MB")
+                    "services=${data.healthyServices}/${data.totalServices}, " +
+                    "cpu=${data.cpuPercent}%, memory=${data.memoryMb}MB")
 
             TelemetryResponse(
                 data = TelemetryData(
                     agent_id = "",
                     uptime_seconds = data.uptimeSeconds,
-                    cognitive_state = data.cognitiveState,
-                    services_online = healthyServices,
-                    services_total = healthyServices + degradedServices,
+                    cognitive_state = data.stateRead,
+                    services_online = data.healthyServices,
+                    services_total = data.totalServices,
                     services = emptyMap(),
-                    cpu_percent = cpuPercent,
-                    memory_mb = memoryMb,
-                    messages_processed_24h = messagesProcessed24h,
-                    tasks_completed_24h = tasksCompleted24h,
-                    errors_24h = errors24h
+                    cpu_percent = data.cpuPercent,
+                    memory_mb = data.memoryMb,
+                    disk_used_mb = data.diskUsedMb,
+                    messages_processed_24h = data.messagesProcessed24h,
+                    tasks_completed_24h = data.tasksCompleted24h,
+                    errors_24h = data.errors24h,
+                    tokens_24h = data.tokens24h
                 )
             )
         } catch (e: Exception) {
@@ -15850,8 +15844,8 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
+                // Not the body: a 422 repeats what was sent, and the credential may be in it.
+                logError(method, "API returned non-success status: ${response.status}")
                 throw answered(response, "API error: HTTP ${response.status}")
             }
 
@@ -15869,9 +15863,10 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * Update an existing export destination.
+     * Update an existing export destination: only what [update] names changes, and with [clearCredential] the stored
+     * credential goes too ([ai.ciris.mobile.shared.models.updateBody]).
      */
-    suspend fun updateExportDestination(destinationId: String, update: ExportDestinationUpdate): ExportDestination {
+    suspend fun updateExportDestination(destinationId: String, update: ExportDestinationUpdate, clearCredential: Boolean = false): ExportDestination {
         val method = "updateExportDestination"
         logInfo(method, "Updating export destination: $destinationId")
 
@@ -15887,14 +15882,14 @@ class CIRISApiClient internal constructor(
             val response = client.put("$baseUrl/v1/telemetry/export/destinations/$destinationId") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
-                setBody(update)
+                setBody(ai.ciris.mobile.shared.models.updateBody(update, clearCredential))
             }
 
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
+                // Not the body: a 422 repeats what was sent, and the credential may be in it.
+                logError(method, "API returned non-success status: ${response.status}")
                 throw answered(response, "API error: HTTP ${response.status}")
             }
 
@@ -15912,9 +15907,10 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * Delete an export destination.
+     * Delete an export destination. THROWS what the answer was: a no ([AnsweredError]) and no answer are told apart by
+     * the caller, and used to be the same `false`.
      */
-    suspend fun deleteExportDestination(destinationId: String): Boolean {
+    suspend fun deleteExportDestination(destinationId: String) {
         val method = "deleteExportDestination"
         logInfo(method, "Deleting export destination: $destinationId")
 
@@ -15926,7 +15922,7 @@ class CIRISApiClient internal constructor(
             }
         }
 
-        return try {
+        try {
             val response = client.delete("$baseUrl/v1/telemetry/export/destinations/$destinationId") {
                 authHeader()?.let { header("Authorization", it) }
             }
@@ -15934,23 +15930,22 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
-                return false
+                logError(method, "API returned non-success status: ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             logInfo(method, "Deleted export destination: $destinationId")
-            true
         } catch (e: Exception) {
             logException(method, e)
-            false
+            throw e
         } finally {
             client.close()
         }
     }
 
     /**
-     * Test connectivity to an export destination.
+     * Test connectivity to an export destination: what the AI assistant said the endpoint did. THROWS when the AI
+     * assistant said no to the test, and when it did not answer: neither is the endpoint failing.
      */
     suspend fun testExportDestination(destinationId: String): TestResult {
         val method = "testExportDestination"
@@ -15972,14 +15967,8 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                logError(method, "API returned non-success status: ${response.status}, body=$errorBody")
-                return TestResult(
-                    success = false,
-                    statusCode = response.status.value,
-                    message = "API error: HTTP ${response.status}",
-                    latencyMs = null
-                )
+                logError(method, "API returned non-success status: ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: TestResultApiResponse = response.body()
@@ -15989,12 +15978,7 @@ class CIRISApiClient internal constructor(
             data
         } catch (e: Exception) {
             logException(method, e)
-            TestResult(
-                success = false,
-                statusCode = null,
-                message = "Error: ${e.message}",
-                latencyMs = null
-            )
+            throw e
         } finally {
             client.close()
         }
