@@ -54,7 +54,7 @@ jobs:
           HEAP: ${{ inputs.heap }}
           TARGET: ${{ matrix.target }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           mkdir -p "$RUNNER_TEMP/seen"
           back="-XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:-G1PeriodicGCInvokesConcurrent -XX:MinHeapFreeRatio=5 -XX:MaxHeapFreeRatio=15"
           ( while :; do date -u +%T; sysctl -n vm.swapusage; vm_stat | grep -E 'free|compressor'; ps -Ao rss,comm | sort -rn | head -3; sleep 60; done ) > "$RUNNER_TEMP/seen/memory.log" 2>&1 &
@@ -64,10 +64,11 @@ jobs:
             "-Pkotlin.native.jvmArgs=-Xmx$HEAP $back -Xlog:gc:file=$RUNNER_TEMP/seen/gc-%p.log:uptime" \
             ":shared:linkReleaseFramework$TARGET"
           rc=$?
-          kill "$watch"
+          # The watcher may be gone already: the first run linked both frameworks (95 and 101 minutes) and then failed here, on this line.
+          kill "$watch" 2> /dev/null || true
           echo "the largest heaps after a collection, per JVM:"
-          for f in "$RUNNER_TEMP"/seen/gc-*.log; do echo "$f"; grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\)' "$f" | sort -t'>' -k2 -n | tail -n 3; done
-          grep -E 'total' "$RUNNER_TEMP/seen/memory.log" | sort -u | tail -n 3
+          for f in "$RUNNER_TEMP"/seen/gc-*.log; do echo "$f"; grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\)' "$f" | sort -t'>' -k2 -n | tail -n 3 || true; done
+          grep -E 'total' "$RUNNER_TEMP/seen/memory.log" | sort -u | tail -n 3 || true
           exit "$rc"
       - uses: actions/upload-artifact@v4
         if: always()
