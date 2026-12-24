@@ -48,8 +48,12 @@ steps:
 
   - step_id: refresh_stays_on_the_card
     title: Refresh re-reads both halves without leaving the card
+    description: >-
+      While the record is read again only `consent_loading` stands, and the list
+      starts at its top once it is there, so the section is scrolled to again.
     do:
       - click: btn_consent_refresh
+      - scroll_to: partnership_section
     expect:
       screen: Consent
       visible: [partnership_section]

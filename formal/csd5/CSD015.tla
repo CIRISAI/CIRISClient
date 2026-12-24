@@ -505,8 +505,11 @@ Inv_L3_scan_state_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     (((st.l_studio = "editing") /\ (((st.r_held = "ok") /\ (st.c_held_answer = "listed")) /\ (st.c_held_rows = "true"))) => st.r_held = "ok")
     /\ (((((st.l_studio = "checking") /\ (st.r_check = "ok")) /\ (st.c_check_answer = "checked")) /\ (st.c_check_errors = "true")) => st.r_check = "ok")
+    /\ ((((st.l_studio = "checking") /\ (st.r_check = "ok")) /\ (st.c_check_answer = "checked")) => st.r_check = "ok")
     /\ ((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) => st.r_scan = "ok")
     /\ (((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (st.c_scan_report = "true")) => st.r_scan = "ok")
     /\ ((((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (st.c_scan_report = "true")) /\ (st.c_scan_findings = "true")) => st.r_scan = "ok")
     /\ (((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (~(st.c_scan_report = "true"))) => st.r_scan = "ok")
+    /\ ((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) => st.r_scan = "ok")
+    /\ (((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (st.l_source_url # "blank")) => st.r_scan = "ok")
 ================================================================

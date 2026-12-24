@@ -173,7 +173,7 @@ private fun relayDetail(s: SetupUiState): String {
     ).joinToString(" ")
 }
 
-/** Seconds, or minutes from two on, in the form the person's language has for that number. */
+/** Seconds, or minutes from two on. */
 @Composable
 private fun timeFigure(seconds: Double): String {
     val language = currentLanguageInfo().code
@@ -183,18 +183,7 @@ private fun timeFigure(seconds: Double): String {
         "ru" -> seconds == 1.0 || seconds % 1.0 != 0.0
         else -> seconds == 1.0
     }
-    // Ukrainian and Arabic have a form of their own for a few: 0,5 and 4 секунди, 4 ثوانٍ.
-    val few = when (language) {
-        "uk" -> false
-        "ar" -> false
-        else -> false
-    }
-    val unit = when {
-        one -> "mobile.setup_privacy_unit_second"
-        few -> "mobile.setup_privacy_unit_seconds_few"
-        else -> "mobile.setup_privacy_unit_seconds"
-    }
-    return localizedString(unit, mapOf("n" to figure(seconds, language)))
+    return localizedString(if (one) "mobile.setup_privacy_unit_second" else "mobile.setup_privacy_unit_seconds", mapOf("n" to figure(seconds, language)))
 }
 
 @Composable
@@ -226,8 +215,8 @@ private fun privateSummary(s: SetupUiState): String {
 }
 
 /**
- * "Share its traces?" starts unanswered. On the agent step, or under Private's Advanced where there is no agent step.
- * "Be scored" is asked only after a yes, and only where there is an agent: a device without one refuses every grant.
+ * "Share its traces?" starts unanswered; "be scored" is asked only after a yes. On the agent step, or under
+ * Private's Advanced where there is no agent step.
  */
 @Composable
 internal fun TracesQuestions(s: SetupUiState, env: SetupEnv, onAgent: Boolean) {
@@ -241,7 +230,7 @@ internal fun TracesQuestions(s: SetupUiState, env: SetupEnv, onAgent: Boolean) {
     )
     if (t.share == true) {
         ChoiceYesNo(
-            tag = SetupTags.AGENT_SCORED,
+            tag = if (onAgent) SetupTags.AGENT_SCORED else SetupTags.PRIVATE_SCORED,
             question = localizedString("mobile.setup_traces_scored"),
             value = t.beScored,
             onChange = { v -> env.vm.edit { it.copy(traces = it.traces.copy(beScored = v)) } },

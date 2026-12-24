@@ -25,8 +25,7 @@ pace: {step_s: 1.0, end_s: 3.0}
 devices:
   app: {destination: group_member_invited}
 stills:
-  # CSD-103's `group` answered: Community members, after the presses that reach it, with the group's section (the
-  # card's read is the one group; today's app reads the tier's list, gap `one-group-per-page`).
+  # CSD-103's `group` answered: Community members, after the presses that reach it, with the group's section.
   - {name: members, device: app, after: CSD-103.group, caption: "the group's members, from the AI assistant's chat"}
   # CSD-103's `contacts` answered: "Invite someone" pressed, the contacts to pick from.
   - {name: picker, device: app, after: CSD-103.contacts, caption: "Invite someone: the contacts to pick from"}

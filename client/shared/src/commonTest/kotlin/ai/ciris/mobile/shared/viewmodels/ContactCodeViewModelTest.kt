@@ -318,7 +318,7 @@ class ContactCodeViewModelTest {
 
         vm.makeThisDeviceReachable()
         assertEquals(listOf(NODE_URL), api.announceCalls)
-        assertEquals(MakeReachableState.Done("next_boot"), vm.makeReachable.value)
+        assertEquals(MakeReachableState.Done(nextStartAnnounced = false), vm.makeReachable.value, "the node promised no next start")
         assertIs<ContactCodeState.Ready>(vm.contactCode.value, "once a device is announced the code is re-read and shown")
     }
 
@@ -361,14 +361,14 @@ class ContactCodeViewModelTest {
         // Every node serves the route, so a 404 with no reason id is "did not answer".
         val vm = vm(FakeContacts(codeError = { NodeRefusal(null, null, 404) }))
         vm.openContactCode()
-        assertEquals(ContactCodeState.Failed(null, null), vm.contactCode.value)
+        assertEquals(ContactCodeState.Failed, vm.contactCode.value)
     }
 
     @Test
     fun a404WithAnIdIsARefusalNotAnOldNode() {
         val vm = vm(FakeContacts(codeError = { NodeRefusal("self.owner_session_required", "sign in", 404) }))
         vm.openContactCode()
-        assertEquals(ContactCodeState.Failed("self.owner_session_required", "sign in"), vm.contactCode.value)
+        assertEquals(ContactCodeState.Refused("self.owner_session_required"), vm.contactCode.value)
     }
 
     @Test

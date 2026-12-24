@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 3708 distinct states with this model; TLC
+   The Python explorer reaches 603204 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,15 +15,22 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_enrichment(s) == [s EXCEPT !.r_enrichment = "pending", !.c_enrichment_answer = "-", !.c_enrichment_entries = "-"]
-Ask_items(s) == [s EXCEPT !.r_items = "pending", !.c_items_answer = "-", !.c_items_rows = "-", !.c_items_noted = "-", !.c_items_several = "-", !.c_items_generated = "-"]
+Ask_items(s) == [s EXCEPT !.r_items = "pending", !.c_items_answer = "-", !.c_items_rows = "-", !.c_items_cut = "-", !.c_items_noted = "-", !.c_items_several = "-", !.c_items_generated = "-"]
 Open_remove_item(s) == [s EXCEPT !.sheet = "remove_item"]
+Set_add_result_declined(s) == [s EXCEPT !.l_add_result = "declined"]
+Set_add_result_none(s) == [s EXCEPT !.l_add_result = "none"]
+Set_add_result_unknown(s) == [s EXCEPT !.l_add_result = "unknown"]
 Set_adding_false(s) == [s EXCEPT !.l_adding = "false"]
 Set_adding_true(s) == [s EXCEPT !.l_adding = "true"]
 Set_remove_result_declined(s) == [s EXCEPT !.l_remove_result = "declined"]
 Set_remove_result_none(s) == [s EXCEPT !.l_remove_result = "none"]
 Set_remove_result_unknown(s) == [s EXCEPT !.l_remove_result = "unknown"]
 Toggle_source_open(s) == [s EXCEPT !.l_source_open = IF @ = "true" THEN "false" ELSE "true"]
+Drop_add_result(s) == [s EXCEPT !.l_add_result = "none"]
+Drop_category(s) == [s EXCEPT !.l_category = "none"]
+Drop_condition(s) == [s EXCEPT !.l_condition = "none"]
 Drop_enrichment(s) == [s EXCEPT !.r_enrichment = "idle", !.c_enrichment_answer = "-", !.c_enrichment_entries = "-"]
+Drop_name(s) == [s EXCEPT !.l_name = "blank"]
 Drop_source_open(s) == [s EXCEPT !.l_source_open = "true"]
 Match_items(s) == TRUE
 Match_enrichment(s) == TRUE
@@ -31,19 +38,28 @@ Match_enrichment(s) == TRUE
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF (((s.r_enrichment = "ok") /\ (s.c_enrichment_answer = "listed")) /\ (s.c_enrichment_entries = "true")) THEN s ELSE Drop_source_open(s)
-        n2 == IF ((((n1.x_mode = "agent") /\ (n1.r_items = "ok")) /\ (n1.c_items_answer = "listed")) /\ (n1.c_items_rows = "true")) \/ n1.sheet # "remove_item" THEN n1 ELSE Close(n1)
-    IN  n2
+    LET n1 == IF (s.l_adding = "true") THEN s ELSE Drop_name(s)
+        n2 == IF (n1.l_adding = "true") THEN n1 ELSE Drop_category(n1)
+        n3 == IF (n2.l_adding = "true") THEN n2 ELSE Drop_condition(n2)
+        n4 == IF (n3.l_adding = "true") THEN n3 ELSE Drop_add_result(n3)
+        n5 == IF (((n4.r_enrichment = "ok") /\ (n4.c_enrichment_answer = "listed")) /\ (n4.c_enrichment_entries = "true")) THEN n4 ELSE Drop_source_open(n4)
+        n6 == IF ((((n5.x_mode = "agent") /\ (n5.r_items = "ok")) /\ (n5.c_items_answer = "listed")) /\ (n5.c_items_rows = "true")) \/ n5.sheet # "remove_item" THEN n5 ELSE Close(n5)
+    IN  n6
 
 Init == st \in {
         [x_mode |-> mode0,
          l_adding |-> "false",
+         l_name |-> "blank",
+         l_category |-> "none",
+         l_condition |-> "none",
+         l_add_result |-> "none",
          l_filter |-> "all",
          l_source_open |-> "true",
          l_remove_result |-> "none",
          r_items |-> "idle",
          c_items_answer |-> "-",
          c_items_rows |-> "-",
+         c_items_cut |-> "-",
          c_items_noted |-> "-",
          c_items_several |-> "-",
          c_items_generated |-> "-",
@@ -53,12 +69,12 @@ Init == st \in {
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_items == {a \in [answer : {"listed", "refused", "declined"}, rows : {"false", "true"}, noted : {"false", "true"}, several : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (((~(a.noted = "true")) /\ (~(a.several = "true"))) /\ (~(a.generated = "true"))))}
+Answers_items == {a \in [answer : {"listed", "refused", "declined"}, rows : {"false", "true"}, cut : {"false", "true"}, noted : {"false", "true"}, several : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.answer = "listed") \/ (~(a.cut = "true"))) /\ ((a.rows = "true") \/ (((~(a.noted = "true")) /\ (~(a.several = "true"))) /\ (~(a.generated = "true"))))}
 
 Answer_items ==
     /\ st.r_items = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_items = "failed"])
-       \/ \E a \in Answers_items : st' = Norm([st EXCEPT !.r_items = "ok", !.c_items_answer = a.answer, !.c_items_rows = a.rows, !.c_items_noted = a.noted, !.c_items_several = a.several, !.c_items_generated = a.generated])
+       \/ \E a \in Answers_items : st' = Norm([st EXCEPT !.r_items = "ok", !.c_items_answer = a.answer, !.c_items_rows = a.rows, !.c_items_cut = a.cut, !.c_items_noted = a.noted, !.c_items_several = a.several, !.c_items_generated = a.generated])
 
 Answers_enrichment == {a \in [answer : {"listed", "refused"}, entries : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.entries = "true")))}
 
@@ -81,6 +97,28 @@ Pick_filter ==
     /\ TRUE
     /\ \E v \in {"all", "want", "need", "have", "can_borrow", "can_barter"} \ {st.l_filter} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_filter = v]}}
+
+Edit_name ==
+    /\ st.sheet = "none"
+    /\ (st.l_adding = "true")
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_name /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_name = c]}}
+
+Pick_category ==
+    /\ st.sheet = "none"
+    /\ (st.l_adding = "true")
+    /\ TRUE
+    /\ \E v \in {"none", "want", "need", "have", "can_borrow", "can_barter"} \ {st.l_category} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_category = v]}}
+
+Pick_condition ==
+    /\ st.sheet = "none"
+    /\ (st.l_adding = "true")
+    /\ TRUE
+    /\ \E v \in {"none", "new", "good", "fair", "poor", "broken"} \ {st.l_condition} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_condition = v]}}
 
 Press_entry ==
     /\ st.sheet = "none"
@@ -112,6 +150,12 @@ Press_add_close ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_adding_false(st)}}
 
+Press_add_submit ==
+    /\ st.sheet = "none"
+    /\ (st.l_adding = "true")
+    /\ ((st.l_name # "blank") /\ (st.l_category # "none"))
+    /\ st' \in {Norm(t) : t \in ({Ask_items(Set_add_result_unknown(Set_add_result_none(st)))} \cup {Ask_items(Set_adding_false(Set_add_result_none(st)))} \cup {Set_add_result_declined(Set_add_result_none(st))})}
+
 Press_remove ==
     /\ st.sheet = "none"
     /\ (((((st.x_mode = "agent") /\ (st.r_items = "ok")) /\ (st.c_items_answer = "listed")) /\ (st.c_items_rows = "true")) /\ (~(st.l_adding = "true")))
@@ -136,11 +180,15 @@ Next ==
     \/ Confirm_remove_item
     \/ Cancel_remove_item
     \/ Pick_filter
+    \/ Edit_name
+    \/ Pick_category
+    \/ Pick_condition
     \/ Press_entry
     \/ Press_entry_enrichment
     \/ Press_refresh
     \/ Press_add_open
     \/ Press_add_close
+    \/ Press_add_submit
     \/ Press_remove
     \/ Press_source_toggle
     \/ Press_group_toggle
@@ -149,6 +197,11 @@ Spec == Init /\ [][Next]_st
 Inv_L11_answer_is_about_its_question ==
     (st.r_items # "idle" => Match_items(st))
     /\ (st.r_enrichment # "idle" => Match_enrichment(st))
+Inv_L12_add_from_add_submit_shown_is_sent ==
+    (st.sheet = "none" /\ (st.l_adding = "true") /\ ((st.l_name # "blank") /\ (st.l_category # "none"))) =>
+    /\ ((st.l_adding = "true"))
+    /\ ((st.l_adding = "true"))
+    /\ ((st.l_adding = "true"))
 Inv_L4_count_honest_number ==
     (TRUE /\ ((st.r_items = "ok") /\ (st.c_items_answer = "listed"))) => (st.r_items = "ok")
 Inv_L4_listed_honest_number ==
@@ -214,7 +267,8 @@ Inv_L4_cache_misses_honest_number ==
 Inv_L4_cache_hit_rate_honest_number ==
     (((st.r_enrichment = "ok") /\ (st.c_enrichment_answer = "listed")) /\ ((st.r_enrichment = "ok") /\ (st.c_enrichment_answer = "listed"))) => (st.r_enrichment = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((((st.r_items = "ok") /\ (st.c_items_answer = "listed")) /\ (st.c_items_rows = "true")) => st.r_items = "ok")
+    ((((st.r_items = "ok") /\ (st.c_items_answer = "listed")) /\ (st.c_items_cut = "true")) => st.r_items = "ok")
+    /\ ((((st.r_items = "ok") /\ (st.c_items_answer = "listed")) /\ (st.c_items_rows = "true")) => st.r_items = "ok")
     /\ ((((st.r_items = "ok") /\ (st.c_items_answer = "listed")) /\ (st.c_items_rows = "true")) => st.r_items = "ok")
     /\ (((((st.r_items = "ok") /\ (st.c_items_answer = "listed")) /\ (st.c_items_rows = "true")) /\ (st.c_items_several = "true")) => st.r_items = "ok")
     /\ ((((st.r_items = "ok") /\ (st.c_items_answer = "listed")) /\ (st.c_items_rows = "true")) => st.r_items = "ok")

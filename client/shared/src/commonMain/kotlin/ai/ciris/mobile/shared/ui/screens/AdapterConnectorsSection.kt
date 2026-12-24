@@ -15,8 +15,10 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.viewmodels.withoutDetail
 import ai.ciris.mobile.shared.ui.theme.Tone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -40,6 +43,7 @@ object ConnectorTags {
     const val LOADING = "adapters_connectors_loading"
     const val EMPTY = "adapters_connectors_empty"
     const val ADMIN_ONLY = "adapters_connectors_admin_only"
+    const val POPULATED = "state_adapters_connectors__populated"
     /** ReadFailureBlock prefix: `adapters_connectors_error` / `adapters_connectors_not_on_this_node`. */
     const val FAILURE_PREFIX = "adapters_connectors"
     fun row(i: Int) = "adapters_connector_$i"
@@ -95,7 +99,7 @@ fun AdapterConnectorsSection(
                 tag = ConnectorTags.ADMIN_ONLY, inline = true,
             )
             is ConnectorsList.Failed -> ReadFailureBlock(
-                failure = list.failure,
+                failure = list.failure.withoutDetail(),
                 tagPrefix = ConnectorTags.FAILURE_PREFIX,
                 refusedTag = "state_adapters_connectors__refused",
                 notOnThisNode = localizedString("adapters.connectors_not_on_this_node"),
@@ -107,14 +111,16 @@ fun AdapterConnectorsSection(
                     tag = ConnectorTags.EMPTY, inline = true,
                 )
             } else {
-                list.connectors.forEachIndexed { i, c ->
-                    ConnectorCard(
-                        i = i, c = c,
-                        test = tests[c.connectorId], testing = c.connectorId in tests && tests[c.connectorId] == null,
-                        refused = removeRefused[c.connectorId],
-                        onTest = { onTest(c.connectorId) },
-                        onRemove = { confirmRemove = c },
-                    )
+                Column(Modifier.testable(ConnectorTags.POPULATED), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.connectors.forEachIndexed { i, c ->
+                        ConnectorCard(
+                            i = i, c = c,
+                            test = tests[c.connectorId], testing = c.connectorId in tests && tests[c.connectorId] == null,
+                            refused = removeRefused[c.connectorId],
+                            onTest = { onTest(c.connectorId) },
+                            onRemove = { confirmRemove = c },
+                        )
+                    }
                 }
             }
         }
@@ -178,19 +184,22 @@ private fun ConnectorCard(
             testing -> StateBlock(ListState.Loading, tag = ConnectorTags.testing(c.connectorId), inline = true)
             test != null -> ConnectorTestLine(i, test)
         }
-        refused?.let { r ->
-            when (r) {
-                AgentRead.AdminOnly -> Text(localizedString("adapters.connectors_admin_only"), style = type.body, color = t.danger,
-                    modifier = Modifier.testable(ConnectorTags.removeDeclined(c.connectorId)))
-                is AgentRead.Failed -> ReadFailureBlock(
-                    r.failure, tagPrefix = "adapters_connector_remove_$i", refusedTag = null,
-                    modifier = Modifier.testable(ConnectorTags.removeUnknown(c.connectorId)), inline = true,
-                )
-                is AgentRead.Ok -> Unit
-            }
+        refused?.let { NotDone.of(it) }?.let { note ->
+            NotDoneLine(
+                note,
+                declined = localizedString("mobile.adapter_remove_declined", mapOf("name" to c.connectorName)),
+                unknown = localizedString("mobile.invites_no_answer"),
+                declinedTag = ConnectorTags.removeDeclined(c.connectorId),
+                unknownTag = ConnectorTags.removeUnknown(c.connectorId),
+            )
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CirisTextButton(localizedString("adapters.connector_test"), tag = ConnectorTags.test(i), onClick = onTest, enabled = !testing)
+            OffReason("btn_connector_test_$i", off = testing, reason = localizedString("mobile.setup_testing"))
             CirisTextButton(localizedString("mobile.common_remove"), tag = ConnectorTags.remove(i), onClick = onRemove, danger = true)
         }
     }
@@ -200,10 +209,13 @@ private fun ConnectorCard(
 private fun ConnectorTestLine(i: Int, read: AgentRead<ConnectorTestOutcome>) {
     val tag = ConnectorTags.testResult(i)
     when (read) {
-        AgentRead.AdminOnly -> StateBlock(
-            ListState.Empty(localizedString("adapters.connectors_admin_only"), glyph = GlyphName.LOCK), tag = tag, inline = true,
+        AgentRead.AdminOnly, is AgentRead.Failed -> NotDoneLine(
+            NotDone.of(read) ?: NotDone.Unknown,
+            declined = localizedString("adapters.connector_test_declined"),
+            unknown = localizedString("mobile.data_act_no_answer"),
+            declinedTag = tag,
+            unknownTag = tag,
         )
-        is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, refusedTag = null, inline = true)
         is AgentRead.Ok -> {
             val (text, tone) = when (val o = read.value) {
                 is ConnectorTestOutcome.Passed -> localizedString(

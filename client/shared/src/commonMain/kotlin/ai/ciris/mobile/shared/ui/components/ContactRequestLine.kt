@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.subtitleKey
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.viewmodels.ChatRequestState
+import ai.ciris.mobile.shared.viewmodels.RequestActFailed
 import ai.ciris.mobile.shared.viewmodels.RequestStage
 import androidx.compose.runtime.Composable
 
@@ -14,12 +15,23 @@ import androidx.compose.runtime.Composable
 class RequestWords(val line: String, val reason: String?, val tone: Tone, val canRetry: Boolean, val canCancel: Boolean = false)
 
 /**
- * Why, in the bundle's words for the node's reason, else the node's own sentence. One of the node's `connect.*` ids this
- * bundle does not have yet is left out: its line stands without it, and an id is not a sentence.
+ * Why, in the bundle's words for the node's reason, else the node's own sentence. An id the bundle has no sentence for is
+ * left out: its line stands without it, and an id is not a sentence.
  */
 @Composable
 private fun reasonOf(state: ChatRequestState): String? =
-    state.reasonId?.let { id -> localizedString(id).takeIf { it != id } ?: state.detail ?: id.takeIf { !it.startsWith("connect.") } }
+    state.reasonId?.let { id -> reasonSentence(id) ?: state.detail?.takeIf { it.isNotBlank() } }
+
+/**
+ * What a Cancel or Try now that did not go through says: not made, and why the device said no; or that nobody knows.
+ * [onList]: beside the list of people, which was read again after it.
+ */
+@Composable
+fun requestActFailedWords(failed: RequestActFailed?, onList: Boolean = true): String? = when {
+    failed == null -> null
+    !failed.answered -> localizedString(if (onList) "mobile.invites_no_answer" else "mobile.data_act_no_answer")
+    else -> listOfNotNull(localizedString("mobile.community_act_failed"), reasonSentence(failed.reasonId) ?: failed.detail).joinToString(" ")
+}
 
 /** Null where there is nothing to say. [who] is the person's name, or null when this device knows none. */
 @Composable

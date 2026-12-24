@@ -101,3 +101,11 @@ data class LocalPeerState(
     @SerialName("last_seen")
     val lastSeen: Instant? = null,
 )
+
+/** What a trust change was answered with. */
+data class PeerTrustAnswer(
+    /** The peer as this device has it now. */
+    val peer: LocalPeerState,
+    /** Whether the word that was chosen is kept (`block.label_kept`, server 0.7.8). A device that doesn't say so kept it. */
+    val labelKept: Boolean = true,
+)

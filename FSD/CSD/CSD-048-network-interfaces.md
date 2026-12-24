@@ -28,9 +28,9 @@ answer to this card's one read keeps the family names of 0.5 and keys them by
 the name of an edge counter instead of by medium, and it names reachability
 among the fields it has no source for (§3.2). On every such node the true
 drawing is "this node counts nothing per medium" (§2.1, `not_on_this_node`),
-and the rows of the mission are drawn only from a 0.5.x node. The code does not
-tell the two answers apart yet: it draws the counter names as transports
-(§6.1). What the tile is for on those nodes is open (§6.3, question 1).
+and the rows of the mission are drawn only from a 0.5.x node. The screen tells
+the two answers apart by what the answer says of itself (§3.2). What the tile is
+for on those nodes is open (§6.3, question 1).
 
 ## 2. Surface (what)
 
@@ -60,17 +60,18 @@ fields:
     use: display-only
     type: float
     example: 0.75
-    renders: "the mean of the per-peer ratios the node sent for that medium, with the number of peers it is taken over; an em dash and no number when the node sent none. The code draws the words 'Not yet measured' there (section 6.1)"
+    renders: "the mean of the per-peer ratios the node sent for that medium, with the number of peers it is taken over; an em dash and no number when the node sent none"
     tag: "card_transport_{id}"
 ```
 
 ```yaml csd:states
 populated: {tag: card_transport_tcp, renders: "one row per medium a per-medium answer names; tcp on a 0.5.x node that carries tcp traffic"}
-empty:     {tag: empty_interfaces, renders: "a per-medium answer that names no medium. The bundle's sentence is 'No transports configured.', which says more than the node did (section 6.1)"}
-loading:   {tag: state_federation_interfaces_list__loading, renders: "a read is out. Today drawn only while no rows are held (section 6.1)"}
-error:     {tag: federation_interfaces_error, renders: "no answer, a 404 or a 5xx, or a body that does not decode: 'Couldn't read this', never the empty sentence. The code draws a 404 in a second block, federation_interfaces_not_on_this_node, and draws the gate's 401 or 403 here too (section 6.1)"}
-refused:   {tag: "proposed:state_federation_interfaces_list__refused", renders: "the operator gate answered 401 or 403 to a caller that is off the node's host and holds no owner session. Not built: drawn today as the error block (section 6.1)"}
-not_on_this_node: {tag: "proposed:state_federation_interfaces_list__not_on_this_node", renders: "the node answered and counts nothing per medium: every node on 0.6 or later. Not built: the code draws the node's counter names as rows (section 6.1)"}
+empty:     {tag: empty_interfaces, renders: "a per-medium answer that names no medium: 'This device reported no transports.' (network.interfaces.none_reported)"}
+loading:   {tag: state_federation_interfaces_list__loading, renders: "a read is out: the first, and every refresh. The read every 10 s leaves what is drawn until it has ended (section 6.1, poll-keeps-answer)"}
+error:     {tag: federation_interfaces_error, renders: "no answer, a 404 or a 5xx, or a body that does not decode: 'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), never the empty sentence, and no row of an earlier answer"}
+refused:   {tag: state_federation_interfaces_list__refused, renders: "the operator gate answered 401 or 403 to a caller that is off the node's host and holds no owner session: auth.not_signed_in, auth.session_expired or auth.not_the_owner (section 3.3)"}
+not_on_this_node: {tag: state_federation_interfaces_list__not_on_this_node, renders: "the node answered and counts nothing per medium: every node on 0.6 or later. 'This device doesn't count traffic for each transport.' (network.interfaces.not_counted), and no row"}
+idle:      {tag: state_federation_interfaces_list__idle, renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -105,10 +106,7 @@ for that medium. That is L4, carried in part from CIRISConstitution
 (`kind`), where a `not_sent` fact is not a value. A figure the node did not
 send keeps its line and draws the not-read glyph, an em dash, never a zero:
 that is the registry's Metric, and the client has the glyph (`NOT_READ`,
-`ui/screens/ReadFailure.kt:54`). The code draws `0 B` for a byte figure that
-was not sent. For reachability it draws the words "Not yet measured"
-(`network.interfaces.not_measured`): no number, and a promise of one that the
-answer does not make (§6.1).
+`ui/screens/ReadFailure.kt:69`), which each of the three draws.
 
 Reachability is the mean of the per-peer ratios the node sent for that medium,
 drawn with the number of peers it is taken over. It is a projection of what was
@@ -120,7 +118,7 @@ draws one of its own (§6.1; §6.3, question 2).
 ```yaml csd:inputs
 reads:
   # GET /v1/federation/metrics at the node's own address, with the session's bearer when there is one
-  # (`getFederationMetrics`, CIRISApiClient.kt:3417-3438). The route is the node's (CIRISServer v0.7.5 routes.tsv; no AI
+  # (`getFederationMetrics`, CIRISApiClient.kt:3572-3594). The route is the node's (CIRISServer v0.7.5 routes.tsv; no AI
   # assistant serves it). The operator gate stands in front of it (src/auth/operator_gate.rs:35-47): a caller on the
   # node's own host passes, any other needs the owner's session.
   #   denied      the gate's answer to a caller off the host: 401 `{"error": "missing bearer session token"}` or
@@ -178,7 +176,7 @@ instances:
       empty:            "listed and not metrics.rows"
       populated:        has_rows
     was: {error: [federation_interfaces_error, federation_interfaces_not_on_this_node], empty: empty_interfaces}
-    was_why: "a failed read is one state; the code draws a 404 in a second block, federation_interfaces_not_on_this_node, and every supported node serves this route, so a 404 here is the same failed read"
+    was_why: "ReadFailureBlock has a second tag, for a route the device does not serve. Every supported node serves this one, so a 404 is a read that failed (Reading.servedEverywhere) and the second tag is never drawn"
   # One row per medium the answer names. The three figures are on every row; each shows a number only when the node
   # sent one for that medium (L4).
   - {id: transport, primitive: ItemRow, of: metrics, per: transport, present: has_rows, was: "card_transport_${row.id}"}
@@ -201,14 +199,14 @@ refresh is drawn in every one of them. The way back out is the shell's
 (CSD-149), not this card's.
 
 **What the model does not follow** (`CSD5.md` §6). Time: the 10 s between two
-polls, and two reads in flight at once. More than one row: a `per:` instance is
-checked for one medium, and the key in the tag keeps two rows apart. The words
-of a sentence and the format of a figure. Asking again drops the answer first,
-so between two answers of the 10 s read the model draws `loading`. The code
-keeps the rows there, and for a timed read the code is right: the model cannot
+polls. More than one row: a `per:` instance is checked for one medium, and the
+key in the tag keeps two rows apart. The words of a sentence and the format of a
+figure. Asking again drops the answer first, so between two answers of the 10 s
+read the model draws `loading`. The code does so for the person's refresh and
+keeps the rows for a timed read, and there the code is right: the model cannot
 say so (§6.1, `poll-keeps-answer`; §6.3, question 3). Past its background
 grace the app holds every request until it is visible again, a call aside
-(`AppVisibilityGate`, `CIRISApiClient.kt:250-271`), so the 10 s read does not
+(`AppVisibilityGate`, `CIRISApiClient.kt:255-275`), so the 10 s read does not
 leave then.
 
 **Tags.** This card renames nothing in the Kotlin; `was:` records what the
@@ -218,12 +216,11 @@ screen has today.
 |---|---|
 | `screen_federation_interfaces` | `card_federation_interfaces_page` |
 | `btn_federation_interfaces_refresh` | the same |
-| `federation_interfaces_error`, `federation_interfaces_not_on_this_node` | `state_federation_interfaces_list__error` |
+| `federation_interfaces_error` | `state_federation_interfaces_list__error` |
 | `empty_interfaces` | `state_federation_interfaces_list__empty` |
 | `card_transport_${row.id}` | `row_federation_interfaces_transport.<transport>` |
 
-Not in the Kotlin today: the block's `__idle`, `__refused`,
-`__not_on_this_node` and `__populated` bodies. `entry` and `poll` are not
+The block's other bodies carry their derived names. `entry` and `poll` are not
 controls and draw nothing.
 
 A rename touches the draft flow and two other repositories' tag lists, which
@@ -244,10 +241,10 @@ server's own FSD restates a 0.5 key at v0.7.5, the table cites it.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the snapshot | `GET /v1/federation/metrics` → `{data: {transport_bytes_in_total, transport_bytes_out_total, peer_reachability_ratio, …}}` | CIRISServer: `src/federation_surface.rs:104-115` (the router, behind `require_operator`), `:183-185` (the handler: 200 for every caller the gate lets through), `:190-258` (the body). Listed in v0.7.5's `routes.tsv`. CIRISAgent v3.0.13 declares no such path and proxies the node's federation prefix (`routes/node_proxy.py:103`) | live: `getFederationMetrics` (`CIRISApiClient.kt:3417-3438`, the node's address), called at `NetworkInterfacesViewModel.kt:84` (the open and the refresh) and `:97` (the poll, every 10 s) |
+| the snapshot | `GET /v1/federation/metrics` → `{data: {transport_bytes_in_total, transport_bytes_out_total, peer_reachability_ratio, …}}` | CIRISServer: `src/federation_surface.rs:104-115` (the router, behind `require_operator`), `:183-185` (the handler: 200 for every caller the gate lets through), `:190-258` (the body). Listed in v0.7.5's `routes.tsv`. CIRISAgent v3.0.13 declares no such path and proxies the node's federation prefix (`routes/node_proxy.py:103`) | live: `getFederationMetrics` (`CIRISApiClient.kt:3572-3594`, the node's address), called at `NetworkInterfacesViewModel.kt:94` (the open, the refresh, and the poll every 10 s: one loop, so one read is out at a time) |
 
 The client's own comment says the node has served this route since
-ciris-server 0.5.115 (`CIRISApiClient.kt:3418`), below the oldest node the app
+ciris-server 0.5.115 (`CIRISApiClient.kt:3573`), below the oldest node the app
 supports (0.5.168, `compat/matrix.json`). On the 0.6 line it came back at rev
 22, in a build that still called itself 0.5.255 (CIRISServer
 `FSD/SERVER_0_6_REV22_FEDERATION_SURFACE.md`, §1 and §6), so before any build
@@ -265,23 +262,23 @@ card's.
 | `transport_bytes_in_total` | keyed by medium: application envelope bytes by transport id (the server's FSD restates this 0.5 key at v0.7.5, its §3) | `{}`, or `{"mesh_row_received_bytes": n}`: body bytes of rows received (`src/federation_surface.rs:81`, folded at `:193-199`) |
 | `transport_bytes_out_total` | keyed by medium | `{}`, or `{"mesh_row_served_bytes": n}`: body bytes of rows served (`:82`) |
 | `peer_reachability_ratio` | keyed `"{peer_key_id}:{medium}"` (`src/federation_surface.rs:222` at 0.5.217) | always `{}` and named in `unsourced` (`:83`, `:90-95`, `:204`). "47 keeps no per-peer ratio" (the server's FSD, §3) |
-| what says which shape this is | neither member on the right: the client's model of the answer, written against 0.5, has no field for them (`models/federation/FederationMetrics.kt`) | `unsourced` (`:204`) and `metrics_totals` (`:214`). `plane_note` is on both lines, with different words |
+| what says which shape this is | neither member on the right | `unsourced` (`:204`) and `metrics_totals` (`:214`). `plane_note` is on both lines, with different words |
 | a figure per medium | live | **0.6: pending (CIRISServer#1054)**. Edge 47 keeps its counters by node, link and peer (`src/mesh_runtime.rs:1288-1306`), not by medium |
 
-The screen is to tell the two apart by what the node says of itself, never by
-its version string: the answer's own `metrics_totals` member, or the `edition`
-the node reports at the conformance route (AGENTS.md, "Editions"). Neither is
-read by this screen today (§6.1). The version string would not tell them apart anyway:
-the build that restored the route still called itself 0.5.255 (the server's
-FSD, its example body).
+The screen tells the two apart by what the node says of itself, never by its
+version string: the answer's own `metrics_totals` member (`namesTransports`,
+`models/federation/FederationMetrics.kt`). The version string would not tell
+them apart anyway: the build that restored the route still called itself 0.5.255
+(the server's FSD, its example body).
 
 The server's note wrote the restored shape for a reader that adds up each
 family's values: "The client sums each family's values … so its totals read the
 47 counters without a change" (§2 of that FSD). That holds for the Queue tile
 (CSD-049). This screen does not sum. It takes each key of the two byte families
-as the name of a medium, and the note does not speak of that reader.
+as the name of a medium, a reader the note does not speak of; so from an answer
+with `metrics_totals` it takes no key at all.
 
-On a 0.5.x node `collateTransports` (`NetworkInterfacesViewModel.kt:127-163`)
+On a 0.5.x node `collateTransports` (`NetworkInterfacesViewModel.kt:124-168`)
 takes the medium of a reachability key as what follows the peer key's `:`, so a
 peer and medium pair is never its own row (`|` was the retired agent route's
 separator, and is still read).
@@ -325,13 +322,13 @@ The app meets this gate only when it reaches the node at an address that is
 not loopback, which in practice is a node on another machine. On a desktop that
 is `CIRIS_NODE_URL` naming one
 (`desktopApp/src/main/kotlin/ai/ciris/desktop/Main.kt:133-136`, kept in
-`LOCAL_NODE_URL`, `CIRISApiClient.kt:463`). The web build is given the page's
+`LOCAL_NODE_URL`, `CIRISApiClient.kt:518`). The web build is given the page's
 origin as its node (`shared/src/wasmJsMain/kotlin/Main.kt:74-82`); where its
 read of this route goes was not followed for this pass.
 
 A 401 is sent again once when the session changed while the read was out
 (`SessionRetry`, installed on every client the API class makes,
-`CIRISApiClient.kt:233-249`, `:266-271`). What this card draws is the answer
+`CIRISApiClient.kt:246-253`, `:270-275`). What this card draws is the answer
 that stands after that.
 
 The handler itself has no refusal and nothing in it is a stub; the server's
@@ -367,9 +364,15 @@ expect:
   absent: [empty_interfaces]
 ```
 
-On a node on 0.6 or later the card expects `not_on_this_node` and no
-`card_transport_*`. No flow can assert that until the state is built: its tag
-is still proposed (§2).
+On a node on 0.6 or later:
+
+```yaml
+expect:
+  visible: [state_federation_interfaces_list__not_on_this_node]
+  absent: [empty_interfaces, federation_interfaces_error]
+```
+
+and no `card_transport_*`. The draft flow has no step for this yet (§5).
 
 ## 5. QA plan
 
@@ -377,11 +380,10 @@ Flow written (`testing/flows/drafts/csd-048-network-interfaces.yaml`, floor `>=0
 
 **Before the flow is promoted.** Its optional step runs when at least one
 `card_transport_*` is drawn, and then expects `card_transport_tcp`. On a node
-on 0.6 or later that has booked a row counter, the rows drawn are the counter
-rows of §6.1: the step runs and fails, because no such node draws a tcp row. On
-one that has booked none the step is skipped, and the flow is green over the
-empty sentence. Neither says anything about a medium. The step needs a node
-that reports per medium, or it goes while no node does. The flow's description
+on 0.6 or later no such card is drawn, so the step is skipped and the flow is
+green without a word about a medium. The step needs a node that reports per
+medium, or it gives way to one that asserts `not_on_this_node` (§4) while no
+node does. The flow's description
 also cites two server lines of 0.5 (`:697`, `:222`); the file is 258 lines at
 v0.7.5.
 
@@ -390,7 +392,7 @@ asserts tcp. No row can be asserted on a node on 0.6 or later: it names no
 medium.
 
 **Not tested here.** RSSI / SNR rows (no node reports them yet; the view model
-sets both to null, `NetworkInterfacesViewModel.kt:159-160`, so that text is
+sets both to null, `NetworkInterfacesViewModel.kt:156-157`, so that text is
 never drawn).
 
 **Observed on a node, and read from source.** Nothing in this card was
@@ -415,12 +417,13 @@ two say what the carried facts mean, and follow the client's own collation
 0.5.217 and was not read again; the server's FSD at v0.7.5 restates the byte
 families' 0.5 key (the transport id), not the reachability key.
 
-**Unit tests.** `NetworkScreensHonestyTest` (commonTest) holds the `:`
-separator of the reachability key for this view model, and, on a probe of the
-base view model every Network screen shares (not this one), that a failed
-primary read is recorded and a later success clears it. No test gives this view
-model an answer in the 0.6 shape, a refusal, or a read that fails while rows
-are held.
+**Unit tests.** `NetworkFiguresPageTest` (desktop) opens this screen, and the
+Queue's (CSD-049), on a device that answers over a socket: a per-medium answer
+with a figure missing, an answer in the 0.7.8 shape, one that names no medium,
+one read at open, nothing of an earlier answer while a refresh is out and after
+it failed, a 404 and the gate's refusals, and a timed read that leaves the
+answer standing until it has ended. `NetworkScreensHonestyTest` (commonTest)
+holds the `:` separator of the reachability key.
 
 ## 6. Delta — card vs API vs CC
 
@@ -434,9 +437,8 @@ are held.
   named in both CSDs.
 * **One row per medium — fixed, for a per-medium answer.** The reachability
   key's separator is `:`, so rows do not multiply per peer.
-* **Error is not empty — fixed while no rows are held.** A read that fails
-  while no rows are held draws the read-failure block. One that fails while
-  rows are held leaves them on screen under the exception's text (§6.1).
+* **Error is not empty — fixed.** A read that fails draws the read-failure
+  block and no row of an earlier answer.
 
 ### 6.1 What the code does today
 
@@ -444,54 +446,12 @@ Each entry is checked against the tree by `check_csd_code_gaps.py`, and is
 deleted in the commit that closes it.
 
 ```yaml csd:code_gaps
-- id: tokens-drawn-as-transports
-  card: 'a row is a medium, and only a per-medium answer names one. An answer keyed by counter name (every node on 0.6 or later) draws not_on_this_node, state_federation_interfaces_list__not_on_this_node, and no row'
-  code: 'collateTransports takes every key of the two byte families as a transport id, so on a node on 0.6 or later the screen draws up to two cards named mesh_row_received_bytes and mesh_row_served_bytes, and the empty sentence when the node has booked neither counter'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_until: 'state_federation_interfaces_list__not_on_this_node'
-- id: missing-bytes-drawn-as-zero
-  card: 'a byte figure shows a number only when the node named that medium in that family (CSD/5 L4), and the not-read glyph, an em dash, when it did not'
-  code: 'collateTransports reads a medium missing from transport_bytes_in_total or transport_bytes_out_total as 0, and the card draws 0 B'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
-  open_while: '\?: 0L'
-- id: reach-not-sent-drawn-in-words
-  card: 'a reachability figure the node did not send draws the not-read glyph, an em dash, as the registry''s Metric has it'
-  code: 'formatReach draws network.interfaces.not_measured, Not yet measured: no number, and a promise of one that the answer does not make'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_while: 'network\.interfaces\.not_measured'
-- id: bare-404-drawn-as-not-on-this-node
-  card: 'a 404 with no reason id on this route is a failed read and draws the error state: every supported node serves the route'
-  code: 'ReadFailureBlock draws a 404 as federation_interfaces_not_on_this_node with mobile.state_not_on_this_node, which says the thing belongs to an AI assistant and this device runs without one; that is not true of a route the node serves'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_while: 'tagPrefix = "federation_interfaces"'
-- id: failed-reread-keeps-rows
-  card: 'a read that fails draws the error state and no row (CSD/5 L3, whose named break is the last answer left on screen under an error). For a timed read that fails, section 6.3 question 3 is open; exception text over old rows is neither answer'
-  code: 'after a failed poll or refresh the last rows stay, with the exception text in an untagged card above them (TransientError); the next read clears that text when it starts, so on a node that keeps failing it goes and comes back every 10 s'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_while: 'TransientError'
-- id: refresh-keeps-rows
-  card: 'the person''s refresh is a read like the first: while it is out the block is loading, and no row of the earlier answer is drawn as the answer (CSD/5 L3)'
-  code: 'refreshNow goes straight to the read and keeps the rows, and the screen draws its progress indicator only while no rows are held, so after a press of refresh the old rows stay and nothing says a read is out'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
-  open_while: 'fun refreshNow\(\) \{\s+viewModelScope\.launch \{\s+runRead\("getFederationMetrics"\)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
-  code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. What a timed read that fails leaves on screen is the gap failed-reread-keeps-rows'
+  code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. A timed read that fails draws the error state and no row, as the model has it (section 6.3 question 3)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
-  open_while: 'runRead\("getFederationMetrics:auto"\)'
-- id: empty-drawn-before-the-first-read
-  card: 'before the first read is asked the block is idle; the empty sentence is drawn only for an answer (CSD/5 L3)'
-  code: 'with no rows, no read in flight and no failure the screen draws empty_interfaces, which is the first frame, before refreshNow has set the loading flag, while the block''s root says idle'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_until: 'state_federation_interfaces_list__idle'
+  open_while: 'while \(isActive\) \{\s*// A timed read keeps[^\n]*\n\s*_transports\.value = readingOf \{'
 - id: status-word-is-the-clients
   card: 'a row draws what the node sent: the medium, its two byte figures and its reachability. The node sends no status for a medium and the row draws none'
   code: 'statusOf grades each row Active, Idle, Degraded or Unknown from the cumulative byte totals and a 0.5 cut on the mean reachability, and the card draws that word twice, beside the name and under the label Status, with a coloured dot; Idle (no bytes either way, reachability at or above the cut) is drawn in red'
@@ -499,40 +459,22 @@ deleted in the commit that closes it.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_while: 'labelForStatus\(status\)'
   blocked_on: 'section 6.3 question 2 (the client lead): whether a word this device derives belongs on the row'
-- id: two-reads-at-open
-  card: 'the screen asks once when it is composed'
-  code: 'the composition calls refreshNow and startAutoRefresh together and the loop reads at once, so two reads go out at open, and the first to end clears the loading flag while the other is still out'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_while: 'vm\.refreshNow\(\)\s+vm\.startAutoRefresh'
-- id: empty-sentence-says-configured
-  card: 'the empty state says what the node said: it reported no transport'
-  code: 'network.interfaces.empty reads No transports configured, a statement about configuration that the answer does not make'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/desktopMain/resources/localization/en.json
-  open_while: 'No transports configured'
 ```
 
 Outside the model, and so not a gap of it: the card draws bytes in with an up
-arrow and bytes out with a down arrow (`NetworkInterfacesScreen.kt:233`,
-`:237`); the label "Reach %" is followed by a value that carries its own `%`,
-and the value is put together in code with no plural, so one peer reads
-"(1 peers)" (`:308`); the error block's detail line is the exception's own
-English, outside the bundle (`ui/screens/ReadFailure.kt:60`, drawn by
-`ui/primitives/StateBlock.kt:159-160`, shared by every screen that draws a
-read-failure block); and the view model's comments still describe the
-reachability key as `{peer_key_id}|{transport}` and cite a server line of 0.5
-(`NetworkInterfacesViewModel.kt:24-26`, `:60-61`, `:133-134`).
+arrow and bytes out with a down arrow (`NetworkInterfacesScreen.kt:209`,
+`:214`); and the label "Reach %" is followed by a value that carries its own
+`%`, and the value is put together in code with no plural, so one peer reads
+"(1 peers)" (`:288`).
 
-### 6.2 Sentences the bundle does not have
+### 6.2 The two sentences of its own
 
-Two states of §2.1 have no true sentence in `en.json`. They are listed here and
-not added by this card.
+Two states of §2.1 say something no other screen's sentence says.
 
-| state | what it has to say | today |
+| state | sentence | why not the one that was there |
 |---|---|---|
-| `not_on_this_node` | this device does not count traffic for each transport | no key. The shared `mobile.state_not_on_this_node` is about a device with no AI assistant, which is not this |
-| `empty` | this device reported no transport | `network.interfaces.empty`, "No transports configured." |
+| `not_on_this_node` | "This device doesn't count traffic for each transport." (`network.interfaces.not_counted`) | the shared `mobile.state_not_on_this_node` is about a device with no AI assistant, which is not this |
+| `empty` | "This device reported no transports." (`network.interfaces.none_reported`) | `network.interfaces.empty`, "No transports configured.", is a statement about configuration that the answer does not make |
 
 `refused` needs no new sentence: §3.3 names the three the bundle has.
 
@@ -559,7 +501,8 @@ not added by this card.
    or leaves the read out of its model. CSD-005, CSD-091 and CSD-094 carry the
    same gap (CIRISConstitution#284). This card follows them for a read that is
    out: the rows stay. Still open for this screen is a timed read that fails.
-   As modelled it draws the error state and no row. The other answer is the
+   As modelled, and as the code does, it draws the error state and no row. The
+   other answer is the
    last rows under a line that says when they were read and that the last read
    failed; the registry names a `freshness` slot on StateBlock and gives it no
    meaning, and this answer carries no time to put in it. A third answer is
@@ -595,11 +538,9 @@ not added by this card.
    so the tile can be redrawn or removed (§6.3, question 1). It also needs one
    member that says what the byte families are keyed by: today that is said
    only in the prose of `plane_note`, and a client can infer it from
-   `metrics_totals` being there. The rest is this repo's: the server's FSD
+   `metrics_totals` being there, which is what this screen does. The server's FSD
    leaves the move of the client's reads to the client (its §7, "move the
-   metrics reads to the 47 tokens … or keep summing the families"), so the
-   counter names drawn as transports are a client defect (§6.1,
-   `tokens-drawn-as-transports`), not the server's.
+   metrics reads to the 47 tokens … or keep summing the families").
 3. **CIRISConstitution#284: the `freshness` slot of StateBlock has no meaning in
    the registry** (`manifests/ui_primitives.json`, the StateBlock entry's `slots`),
    and no card can say "the last answer stands while the next is asked" (§6.3,

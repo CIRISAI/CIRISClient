@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 105 distinct states with this model; TLC
+   The Python explorer reaches 130 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -33,8 +33,8 @@ Match_runtime(s) == TRUE
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
-    LET n1 == IF ((s.r_runtime # "ok") \/ (s.c_runtime_answer = "paused")) THEN s ELSE Drop_stepped(s)
-        n2 == IF ((n1.r_runtime # "ok") \/ (n1.c_runtime_answer = "paused")) THEN n1 ELSE Drop_next_step(n1)
+    LET n1 == IF ((s.r_runtime # "ok") \/ (s.c_runtime_answer \in {"paused", "throttled"})) THEN s ELSE Drop_stepped(s)
+        n2 == IF ((n1.r_runtime # "ok") \/ (n1.c_runtime_answer \in {"paused", "throttled"})) THEN n1 ELSE Drop_next_step(n1)
         n3 == IF (((n2.r_runtime = "ok") /\ (n2.c_runtime_answer = "paused")) /\ (n2.l_next_step # "thinking")) \/ n2.sheet # "step_sheet" THEN n2 ELSE Close(n2)
     IN  n3
 
@@ -46,7 +46,7 @@ Init == st =
          c_runtime_answer |-> "-",
          sheet |-> "none"]
 
-Answers_runtime == {a \in [answer : {"running", "paused", "forbidden", "signed_out", "held", "not_here"}] : TRUE}
+Answers_runtime == {a \in [answer : {"running", "paused", "forbidden", "signed_out", "held", "throttled", "not_here"}] : TRUE}
 
 Answer_runtime ==
     /\ st.r_runtime = "pending"
@@ -55,7 +55,7 @@ Answer_runtime ==
 
 Confirm_step_sheet ==
     /\ st.sheet = "step_sheet"
-    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_act_note_unconfirmed(Close(st))))} \cup {Set_next_step_thinking(Set_stepped_true(Close(st)))} \cup {Set_next_step_dispatch(Set_stepped_true(Close(st)))} \cup {Ask_runtime(Set_act_note_step_declined(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_stepped_false(Set_act_note_unconfirmed(Close(st)))))} \cup {Set_next_step_thinking(Set_stepped_true(Close(st)))} \cup {Set_next_step_dispatch(Set_stepped_true(Close(st)))} \cup {Set_next_step_unknown(Set_stepped_true(Close(st)))} \cup {Ask_runtime(Set_act_note_step_declined(Close(st)))})}
 
 Cancel_step_sheet ==
     /\ st.sheet = "step_sheet"
@@ -101,7 +101,7 @@ Press_step ==
     /\ st.sheet = "none"
     /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer = "paused")) /\ (st.l_next_step = "thinking"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_act_note_unconfirmed(Set_act_note_none(st))))} \cup {Set_next_step_thinking(Set_stepped_true(Set_act_note_none(st)))} \cup {Set_next_step_dispatch(Set_stepped_true(Set_act_note_none(st)))} \cup {Ask_runtime(Set_act_note_step_declined(Set_act_note_none(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_stepped_false(Set_act_note_unconfirmed(Set_act_note_none(st)))))} \cup {Set_next_step_thinking(Set_stepped_true(Set_act_note_none(st)))} \cup {Set_next_step_dispatch(Set_stepped_true(Set_act_note_none(st)))} \cup {Set_next_step_unknown(Set_stepped_true(Set_act_note_none(st)))} \cup {Ask_runtime(Set_act_note_step_declined(Set_act_note_none(st)))})}
 
 Press_step_ask ==
     /\ st.sheet = "none"
@@ -127,27 +127,27 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_runtime # "idle" => Match_runtime(st))
 Inv_L2_processor_exactly_one_state ==
     TRUE =>
-    /\ ((st.r_runtime = "idle") \/ (st.r_runtime = "pending") \/ (st.r_runtime = "failed") \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})) \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")) \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
+    /\ ((st.r_runtime = "idle") \/ (st.r_runtime = "pending") \/ (st.r_runtime = "failed") \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})) \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")) \/ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
     /\ ~((st.r_runtime = "idle") /\ (st.r_runtime = "pending"))
     /\ ~((st.r_runtime = "idle") /\ (st.r_runtime = "failed"))
     /\ ~((st.r_runtime = "idle") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})))
-    /\ ~((st.r_runtime = "idle") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})))
+    /\ ~((st.r_runtime = "idle") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})))
     /\ ~((st.r_runtime = "idle") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")))
     /\ ~((st.r_runtime = "idle") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
     /\ ~((st.r_runtime = "pending") /\ (st.r_runtime = "failed"))
     /\ ~((st.r_runtime = "pending") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})))
-    /\ ~((st.r_runtime = "pending") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})))
+    /\ ~((st.r_runtime = "pending") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})))
     /\ ~((st.r_runtime = "pending") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")))
     /\ ~((st.r_runtime = "pending") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
     /\ ~((st.r_runtime = "failed") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})))
-    /\ ~((st.r_runtime = "failed") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})))
+    /\ ~((st.r_runtime = "failed") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})))
     /\ ~((st.r_runtime = "failed") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")))
     /\ ~((st.r_runtime = "failed") /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
-    /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})))
+    /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})))
     /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")))
     /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
-    /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")))
-    /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
+    /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")))
+    /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
     /\ ~(((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")) /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")))
 Inv_L3_processor_honest_zero ==
     TRUE =>
@@ -155,7 +155,7 @@ Inv_L3_processor_honest_zero ==
     /\ ((st.r_runtime = "pending") => st.r_runtime = "pending")
     /\ ((st.r_runtime = "failed") => st.r_runtime = "failed")
     /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"running", "paused"})) => st.r_runtime = "ok")
-    /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held"})) => st.r_runtime = "ok")
+    /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer \in {"forbidden", "held", "throttled"})) => st.r_runtime = "ok")
     /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer = "signed_out")) => st.r_runtime = "ok")
     /\ (((st.r_runtime = "ok") /\ (st.c_runtime_answer = "not_here")) => st.r_runtime = "ok")
 Inv_L4_queue_depth_honest_number ==

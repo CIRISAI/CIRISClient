@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.models.DeletionVerification
 import ai.ciris.mobile.shared.models.ErasureFailure
 import ai.ciris.mobile.shared.models.ErasureOutcome
 import ai.ciris.mobile.shared.models.TraceErasureResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -137,6 +138,21 @@ class DataErasureControllerTest {
         assertIs<ReceiptCheckState.Checked>(s)
         assertFalse(s.verdict.valid)
         assertTrue(s.keyNotCurrent, "proof names agent-k1; the agent checks only agent-k2")
+    }
+
+    @Test
+    fun aVerdictStillOutDoesNotLandOnceItsTextIsGone() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        val be = FakeBackend(verify = { p -> answer.await(); DeletionVerification(valid = true, deletionId = p.deletionId) })
+        val c = DataErasureController(be, this)
+        c.checkReceipt(proof)
+        advanceUntilIdle()
+        assertIs<ReceiptCheckState.Working>(c.receiptCheck.value)
+        c.clearReceiptCheck()
+        answer.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(ReceiptCheckState.Idle, c.receiptCheck.value, "the text it was taken over is no longer there")
+        assertEquals(1, be.verifyCalls)
     }
 
     @Test

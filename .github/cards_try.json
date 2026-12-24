@@ -1,15 +1,20 @@
 {
- "state": "p15mut",
+ "state": "x8",
  "tests": [
-  "*SetupWizardTest*",
-  "*AddDeviceSetupTest*",
-  "*SetupCompletionCasesTest*",
-  "*SetupReadBackTest*",
-  "*AddThisDeviceCasesTest*",
-  "*SetupPagesCasesTest*",
-  "*HidingCostsDrawnTest*",
-  "*LaunchWiringTest*",
-  "*ClaimNodeMinorRefusalTest*",
-  "*ModerationCatalogueTest*"
+  "*NodePlanesTest*",
+  "*HonestEmptyVsErrorTest*",
+  "*LogsDownload*",
+  "*LogsOneStreamTest*",
+  "*LogsScreenDrawnTest*",
+  "*LogsShareTest*",
+  "*NetworkOpsModeReadTest*",
+  "*SlowNodeReadsTest*",
+  "*TelemetryHonestStateTest*",
+  "*TelemetryPageTest*",
+  "*NetworkScreensHonestyTest*",
+  "*NetworkHubPageTest*",
+  "*AnsweredNoWireTest*",
+  "*SystemPageTest*",
+  "*RuntimeGroupReviewTest*"
  ]
 }

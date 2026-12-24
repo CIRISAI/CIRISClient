@@ -84,6 +84,12 @@ Press_connectors_entry ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_connectors(st)}}
 
+Press_connectors_again ==
+    /\ st.sheet = "none"
+    /\ ((st.r_adapters \in {"ok", "failed"}) /\ (st.r_connectors \in {"ok", "failed"}))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_connectors(st)}}
+
 Press_connector_test ==
     /\ st.sheet = "none"
     /\ (((((st.r_adapters \in {"ok", "failed"}) /\ (st.r_connectors = "ok")) /\ (st.c_connectors_answer = "listed")) /\ (st.c_connectors_rows = "true")) /\ (st.l_dialog = "closed"))
@@ -121,6 +127,7 @@ Next ==
     \/ Pick_free_dialog
     \/ Pick_free_tested
     \/ Press_connectors_entry
+    \/ Press_connectors_again
     \/ Press_connector_test
     \/ Press_free_ask_adapters
     \/ Press_free_drop_adapters
