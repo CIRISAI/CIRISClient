@@ -366,7 +366,12 @@ class InteractViewModel(
         healthJob = null
         trustPollJob?.cancel()
         trustPollJob = null
-        setSelection(null)  // The detail that was open was asked for again and again as well.
+        // The detail that was open was asked for again and again as well. Dropped here and not by setSelection, which also
+        // starts such reads: a page that only signs a person out calls none of their routes.
+        selectionPollJob?.cancel()
+        selectionPollJob = null
+        _selectionKind.value = null
+        _selectionDetail.value = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
