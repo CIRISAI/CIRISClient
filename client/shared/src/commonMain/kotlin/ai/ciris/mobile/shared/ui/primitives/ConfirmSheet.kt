@@ -71,8 +71,8 @@ fun ConfirmSheet(
     outcome: (@Composable () -> Unit)? = null,
 ) {
     val fault = confirmFactsFault(facts, allowTwoFacts)
-    // With `+`: packaging/check_csd5.py takes a literal that holds the prefix for one of the sheet's tags.
-    LaunchedEffect(title, fault) { if (fault != null) PlatformLogger.e("ConfirmSheet", "$fault: sheet_" + tagPrefix) }
+    // The prefix stands outside the text: the card check reads every string that names it as a tag.
+    LaunchedEffect(title, fault) { if (fault != null) PlatformLogger.e("ConfirmSheet", fault + ", sheet " + tagPrefix) }
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     ModalBottomSheet(

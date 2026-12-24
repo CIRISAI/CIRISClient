@@ -92,9 +92,9 @@ edit a config key without showing which of those it is cannot warn them.
 
 ```yaml csd:states
 populated: {tag: state_config_settings__populated}
-empty:     {tag: state_config_settings__empty, renders: "'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
-loading:   {tag: state_config_settings__loading, renders: "a progress affordance in place of the whole body while the list is read, or a change or a delete is out; no sentence"}
-error:     {tag: state_config_settings__error, renders: "`ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
+empty:     {tag: config_empty, renders: "'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
+loading:   {tag: config_loading, renders: "a progress affordance in place of the whole body while the list is read, or a change or a delete is out; no sentence"}
+error:     {tag: config_error, renders: "`ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)

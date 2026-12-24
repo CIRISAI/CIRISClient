@@ -267,7 +267,8 @@ class DirectConnectTest {
     @Test
     fun setupAsksOnceAfterApplyAndNoOtherScreenNamesIt() {
         val src = listOf("src", "shared/src", "client/shared/src").map(::File).first { File(it, "commonMain/kotlin").isDirectory }
-        val names = Regex("direct_connect|DirectConnect|PortMapping|port-mapping")
+        // "Takes effect the next time CIRIS starts." was written for this setting and says so of any other (PrivateStep.kt).
+        val names = Regex("direct_connect(?!_next_start)|DirectConnect|PortMapping|port-mapping")
         val files = src.listFiles()!!.filter { it.name.endsWith("Main") }.flatMap { it.walkTopDown().filter { f -> f.extension == "kt" } }
         assertTrue(files.size > 100, "read ${files.size} files")
         assertEquals(

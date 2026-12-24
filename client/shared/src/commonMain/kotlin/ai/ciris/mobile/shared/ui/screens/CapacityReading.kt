@@ -22,10 +22,10 @@ sealed interface CapacityReading {
         val localScore: Double?
     }
 
-    /** The scoring service did not answer the AI assistant, which sent its own score in every slot (`local_fallback`). */
+    /** The AI assistant got no reading from the scoring service and sent its own score in every slot (`local_fallback`). */
     data class OwnScoreOnly(override val localScore: Double?) : Answered
 
-    /** The scoring service's reading for the AI assistant's template (`both`). */
+    /** The scoring service's reading for the AI assistants of one [template], which the answer names (`both`). */
     data class Scored(
         val composite: Double,
         val fragilityIndex: Double?,
@@ -36,6 +36,8 @@ sealed interface CapacityReading {
         val iInc: Double,
         val s: Double,
         override val localScore: Double?,
+        /** The answer's `agent_name`: not always this AI assistant's own template. Null when it names none. */
+        val template: String?,
     ) : Answered
 }
 
@@ -54,6 +56,7 @@ internal fun capacityReading(data: CapacityData): CapacityReading = when (data.s
         iInc = data.iInc,
         s = data.s,
         localScore = data.localScore,
+        template = data.agentName.takeIf { it.isNotBlank() },
     )
     "local_fallback" -> CapacityReading.OwnScoreOnly(data.localScore)
     else -> CapacityReading.NotRead(ReadFailure.Failed(null))

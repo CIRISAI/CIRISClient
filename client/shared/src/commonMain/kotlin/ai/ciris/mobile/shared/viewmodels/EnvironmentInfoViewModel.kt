@@ -45,6 +45,8 @@ data class EnvironmentInfoScreenState(
     val location: LocationInfoData? = null,
     /** The items listed. Null until the list was read, and again while it is read anew: then nothing is known of it. */
     val items: List<EnvironmentGraphNodeData>? = null,
+    /** The device may hold items that are not among [items]. */
+    val itemsCut: Boolean = false,
     /** The list is being read. */
     val isLoading: Boolean = false,
     /** The items read failed — said, never drawn as "no items" (CSD-002, CSD/3 §2.2). */
@@ -233,11 +235,11 @@ class EnvironmentInfoViewModel(
     private fun readItems() {
         val method = "readItems"
         itemsJob?.cancel()
-        _state.update { it.copy(items = null, isLoading = true, itemsFailure = null) }
+        _state.update { it.copy(items = null, itemsCut = false, isLoading = true, itemsFailure = null) }
         itemsJob = viewModelScope.launch {
             try {
-                val items = apiClient.queryEnvironmentItems()
-                _state.update { it.copy(items = items, isLoading = false) }
+                val answer = apiClient.queryEnvironmentItems()
+                _state.update { it.copy(items = answer.items, itemsCut = answer.cut, isLoading = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

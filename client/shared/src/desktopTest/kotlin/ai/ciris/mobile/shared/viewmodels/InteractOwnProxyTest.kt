@@ -46,7 +46,7 @@ class InteractOwnProxyTest {
                     sends.incrementAndGet()
                     200 to """{"data":{"message_id":"srv-1","response":"hi","state":"WORK","processing_time_ms":5}}"""
                 }
-                "/v1/wa/status" -> { afterTheCredits.incrementAndGet(); 404 to """{"detail":"Not Found"}""" }
+                "/v1/wa/deferrals" -> { afterTheCredits.incrementAndGet(); 404 to """{"detail":"Not Found"}""" }
                 else -> 404 to """{"detail":"Not Found"}"""
             }
             val bytes = out.toByteArray()
