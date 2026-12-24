@@ -38,13 +38,11 @@ merge:
       queue:
         only_with: agent
         answers:
-          empty:      {real: assistant, carries: {answer: answered, rows: false, metrics: true}}
-          waiting:                                                                                          # routes/partnership.py:452-468, schemas/consent/core.py:240-254
+          empty:                                                                                            # routes/partnership.py:452-468
             status: 200
-            body: {success: true, message: "Found 1 pending partnership requests", error: null, data: {total: 1, by_status: {normal: 1, warning: 0, critical: 0}, requests: [
-              {user_id: csd-case, task_id: partnership_csd-case_1, categories: [interaction, preference, improvement], reason: null, channel_id: unknown,
-               created_at: "2026-12-24T07:00:00Z", age_hours: 1.5, aging_status: normal, priority: normal, notes: null}]}}
-            carries: {answer: answered, rows: true, metrics: true}
+            body: {success: true, message: "Found 0 pending partnership requests", error: null, data: {total: 0, by_status: {normal: 0, warning: 0, critical: 0}, requests: []}}
+            carries: {answer: answered, rows: false, metrics: true}
+          waiting:    {real: partnership_request, carries: {answer: answered, rows: true, metrics: true}}   # another account's, as the test home makes it
           admin_only: {status: 403, body: {detail: "Only administrators can view pending partnerships"}, carries: {answer: admin_only, rows: false, metrics: false}}      # routes/partnership.py:83-99, :447
           stopped:    {status: 423, body: *stopped, carries: {answer: refused, rows: false, metrics: false}}
           no_session: {status: 401, body: *no_token, carries: {answer: declined, rows: false, metrics: false}}

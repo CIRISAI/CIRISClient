@@ -3,7 +3,7 @@ routes: A is set up in the app; S (the relay's owner), B to E, H, I and J are pe
 back before each run, because a case that the node says yes to uses a thing up. ids.json in it: what the rows of each thing carry in their tags.
 A device with the AI assistant is kept as it was set up; what its pages list is made at every start (`assistants_things`), as a restart forgets some of it."""
 from legs import *
-import base64, tarfile
+import base64, secrets, tarfile
 HOLDS = ("contact", "chat", "message", "group", "note", "file", "request_sent", "request_waiting", "request_in", "request_ignored", "invite", "chat_invite", "unfinished_chat", "contact_new",
          "device", "second_node", "setting", "peer")
 
@@ -115,6 +115,20 @@ def assistants_things(a):
         a.say(f"{what}: {n}")
     one_by_one("deferral", [f"$defer {q}" for q in ASKS], "/v1/wa/deferrals", "deferrals")
     one_by_one("proposal", [f"$tool create_ticket {json.dumps({'goal_description': w})}" for w in WORK], "/v1/tickets?status_filter=blocked", "tickets")
+    # another account of this assistant, which asks to partner
+    word = secrets.token_urlsafe(18); post("the other account", "/v1/users", {"username": "second.account", "password": word, "api_role": "OBSERVER"})
+    st, r = http("POST", a.url + "/v1/auth/login", body={"username": "second.account", "password": word}); own = r.get("access_token") or (r.get("data") or {}).get("access_token")
+    if not own: raise SystemExit(f"the other account: signing in answered {st}")
+    st, r = http("POST", a.url + "/v1/consent/grant", own, {"user_id": "second.account", "stream": "partnered", "categories": ["interaction", "preference", "improvement"], "reason": "I would like us to learn from each other."})
+    if st != 200 or not count("/v1/partnership/pending", "requests"): raise SystemExit(f"partnership_request: {st} {json.dumps(r)[:300]}")
+    # more than one page (100) of the assistant's own record: each of the two writes an entry of its own
+    def entries(): b = a.api("GET", "/v1/audit/entries?limit=1")[1]; return (b.get("data") or b).get("total") or 0
+    n = entries()
+    while n < 105:
+        for do in ("pause", "resume"): post("long_record", f"/v1/system/runtime/{do}", {"reason": "a longer record"}); time.sleep(1.1)
+        if (m := entries()) <= n: raise SystemExit(f"long_record: the record stays at {n} entries")
+        n = m; time.sleep(1.1)
+    a.say(f"long_record: {n} entries")
 
 if __name__ == "__main__":
     leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); make(leg, ver, base, tp)

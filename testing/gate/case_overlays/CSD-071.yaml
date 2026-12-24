@@ -7,9 +7,9 @@ merge:
       entries:
         only_with: agent
         answers:
-          listed:                               # a new device's record holds one entry, "agent_configured"
-            real: assistant
-            carries: {answer: listed, rows: true, more: false, chained: true, integrity: intact, warned: false}
+          listed:                               # the test home's record is longer than one page of 100
+            real: long_record
+            carries: {answer: listed, rows: true, more: true, chained: true, integrity: intact, warned: false}
           none:                                 # audit.py:955 with a filter nothing matches
             status: 200
             body: {data: {entries: [], total: 0, offset: 0, limit: 100, integrity_checked: true}, metadata: {timestamp: "2026-12-01T09:00:00+00:00", request_id: null, duration_ms: 0}}
@@ -37,7 +37,7 @@ merge:
       next:
         only_with: agent
         asked: [load_more]                      # "Load More" is there only while a first page of 100 entries is not all of them
-        needs: long_record                      # a new device's record holds one entry
+        needs: long_record
         answers:
           listed:     {real: long_record, carries: {answer: listed, more: false}}
           stopped:    {status: 423, keyed_on: *kind, reasons: *owner, words: *says, body: *stopped, carries: {answer: refused, more: false}}

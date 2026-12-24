@@ -13,14 +13,14 @@ file:         {made: "a file in the group, and one in the notes"}
 request_sent: {made: "a contact request this person sent, which has arrived and nobody has answered"}
 request_waiting: {made: "a contact request this person sent that has not left: the other person's device is off"}
 request_in:   {made: "a request from a stranger, not answered yet"}
-request_ignored: {todo: true, made: "a second stranger's request that this person ignored. On the stranger's node: POST /v1/contacts {key_id: <this person's contact code>}. Then here, once GET /v1/contacts/requests lists it: POST /v1/contacts/requests/<its grant_attestation_id>/ignore {}"}
+request_ignored: {made: "a second stranger's request that this person ignored. On the stranger's node: POST /v1/contacts {key_id: <this person's contact code>}. Then here, once GET /v1/contacts/requests lists it: POST /v1/contacts/requests/<its grant_attestation_id>/ignore {}"}
 invite:       {made: "an invitation from that stranger to a group of theirs, not answered yet"}
 chat_invite:  {made: "an invitation to a chat from a contact, not answered yet"}
 device:       {made: "this device itself, in the list of the person's own devices"}
 peer:         {made: "another node this node knows", rows: ["peer_row_<peer>"]}
 unannounced:  {todo: true, made: "a device that does not announce itself, so nobody can reach it by a code. A home of its own, as setup leaves it: on the device itself, as its owner, POST /v1/setup/options {announce: false, shaping: <shaping.default_position of GET /v1/setup/options>, relay: false, anonymous: false}; then the node is stopped and started again (the mesh reads the choice as it starts). GET /v1/self/contact-code then has no available_nodes"}
-unfinished_chat: {todo: true, made: "a chat begun here that nobody came to, and no request works on any more. As request_waiting is made: POST /v1/contacts {key_id: <the code of a person whose device is off>}, POST /v1/chat {key_id: <their key id>, connect_request: true}. Then its request is cancelled: GET /v1/contacts/connect-requests, DELETE /v1/contacts/connect-requests/<that request_id>; the room stays (connect_requests.rs:2224), and GET /v1/communities lists it with unfinished_chat: true"}
-contact_new:  {todo: true, made: "a contact with no chat and no invitation either way: POST /v1/contacts {key_id: <a further person's contact code>}, and nothing more"}
+unfinished_chat: {made: "a chat begun here that nobody came to, and no request works on any more. As request_waiting is made: POST /v1/contacts {key_id: <the code of a person whose device is off>}, POST /v1/chat {key_id: <their key id>, connect_request: true}. Then its request is cancelled: GET /v1/contacts/connect-requests, DELETE /v1/contacts/connect-requests/<that request_id>; the room stays (connect_requests.rs:2224), and GET /v1/communities lists it with unfinished_chat: true"}
+contact_new:  {made: "a contact with no chat and no invitation either way: POST /v1/contacts {key_id: <a further person's contact code>}, and nothing more"}
 # ── a device with the AI assistant (routes of the assistant, asked with the owner's session on the device's own address) ──
 assistant:       {made: "the AI assistant itself, as it runs from its start: at work, in the mode `proxy`, with the built-in stand-in as its AI model, asked with its owner's session", only_with: agent}
 adapter:         {made: "the adapters a fresh assistant started with: accordmetrics, api and cirisverify, all running", only_with: agent}
@@ -41,8 +41,8 @@ source:          {made: "an adapter that reports what is around, switched on. Wi
 service:         {made: "one of the assistant's own services, running from its start (35 of them)", only_with: agent}
 tool:            {made: "one of the tools the assistant has from its start (12 of them)", only_with: agent}
 place:           {made: "where the person says they are, kept by the assistant: POST /v1/setup/location {\"city\": \"Paris\", \"region\": \"Île-de-France\", \"country\": \"France\", \"country_code\": \"FR\", \"latitude\": 48.85341, \"longitude\": 2.3488, \"timezone\": \"Europe/Paris\"}", only_with: agent, todo: true}
-setting:      {todo: true, made: "a setting of its own that nothing reads, first in the list and hidden behind dots because of its name: PUT /v1/config/aaa.case_secret {\"value\": \"one\", \"reason\": \"a test home's own setting\"}, as the owner. `aaa` is what its section and its rows have in their tags. Every node also holds net.announce_ownership and transport.port_mapping, which no case may change"}
-long_record:  {todo: true, only_with: agent, made: "more than one page (100 entries) in the assistant's own record: 51 times, as the owner, POST /v1/system/runtime/pause {\"reason\": \"a longer record\"} and then POST /v1/system/runtime/resume {\"reason\": \"a longer record\"}; each of the two writes one entry"}
+setting:      {made: "a setting of its own that nothing reads, first in the list and hidden behind dots because of its name: PUT /v1/config/aaa.case_secret {\"value\": \"one\", \"reason\": \"a test home's own setting\"}, as the owner. `aaa` is what its section and its rows have in their tags. Every node also holds net.announce_ownership and transport.port_mapping, which no case may change"}
+long_record:  {only_with: agent, made: "more than one page (100 entries) in the assistant's own record: 51 times, as the owner, POST /v1/system/runtime/pause {\"reason\": \"a longer record\"} and then POST /v1/system/runtime/resume {\"reason\": \"a longer record\"}; each of the two writes one entry"}
 own_code:     {todo: true, made: "this device's own node code with the address the app uses in this run in it: the code of GET /v1/federation/node-code with only its address changed (the app's NodeCodeCodec.kt describes the form). No request makes it: the run has to build it and type it, another text each time"}
 router_question: {todo: true, made: "not for a run to make: the router question of a first setup, still open. Its \"Allow\" and \"Not now\" stand at the end of a first setup and nowhere else, and no case may press \"Allow\""}
 edition_one:
@@ -51,14 +51,12 @@ edition_one:
   # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
   made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"
 partnership_request:
-  todo: true
   only_with: agent
   # Of another account: the setup leaves the owner partnered already, and the page itself asks after the signed-in person's own request, which
-  # ends it once the assistant has decided (logic/services/governance/consent/partnership.py:164-187). Not tried: whether that account can sign in.
+  # ends it once the assistant has decided (logic/services/governance/consent/partnership.py:164-187).
   made: "a request to partner that another account of this assistant sent. As the owner: POST /v1/users {username, password, api_role: OBSERVER}. Then POST /v1/auth/login {username, password}, and with that session POST /v1/consent/grant {user_id: <anything>, stream: partnered, categories: [interaction, preference, improvement], reason: <words>}"
 second_node:
-  todo: true
-  # Not tried. Its ownership stands at `self`, so it is a node its owner has not made known, and it has no name (claim_remote.rs:470-660).
+  # Its ownership stands at `self`, so it is a node its owner has not made known, and it has no name (claim_remote.rs:470-660).
   made: "another node this person owns, not made known and without a name. Start a second node with a home of its own, unclaimed. At its own address: GET /v1/federation/node-code -> code, and GET /v1/setup/status -> data.claim_pin_file, the file that holds its PIN. As the owner, at the owner's node: POST /v1/setup/claim-remote {node_code: <that code>, claim_pin: <the PIN>, cohort_scope: self, target_url: <the second node's address>}"
 joining_device:
   todo: true
