@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.AccordHaltStatusResponse
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.PageThread
@@ -13,6 +14,7 @@ import ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
+import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -151,12 +154,32 @@ class AccordPageDrawnTest {
             assertEquals(words("accord_history_halt_not_in_force"), text("txt_accord_history_standing.$HALT"))
             assertEquals(waits, text("txt_accord_history_standing.$VOICE"))
             assertFalse(has("txt_accord_history_standing.$DRILL"), "a drill has nothing to add")
-
-            // No device of today takes a second voice from here, so none is asked for.
-            scene.press("card_menu_$VOICE")
-            scene.until("the row has no menu") { has("mi_op_view_$VOICE") }
-            assertFalse(has("mi_op_cosign_$VOICE"))
             assertFalse(has("accord_error"), text("accord_error"))
+        }
+    }
+
+    /**
+     * No device of today takes a second voice from here, so none is asked for. A voice that waits is drawn in both lists and its
+     * two menus have one name, so each list is opened alone; the menu's last act is waited for before one is said to be missing.
+     */
+    // csd-case: CSD-067 invocations.kind=listed
+    @Test
+    fun coSignIsNotOfferedWhereNoRouteTakesAVoice() {
+        val waiting = """{"invocations":[${counted(confirming, VOICE, false, "\"$one\"", 2)}],"halt_standing":"…"}"""
+        for ((list, invocations, listed) in listOf(
+            Triple("state_accord_pending", waiting, events()),
+            Triple("state_accord_history", """{"invocations":[],"halt_standing":"…"}""", events(confirming)),
+        )) {
+            answers["GET /v1/accord/invocations"] = 200 to invocations
+            answers["GET /v1/accord/events"] = listed
+            FirstRunKit.registered.clear()
+            page { scene, _ ->
+                assertEquals("populated", text(list))
+                assertEquals("empty", text(if (list == "state_accord_pending") "state_accord_history" else "state_accord_pending"))
+                scene.press("card_menu_$VOICE")
+                scene.until("$list: the row's menu isn't whole") { has("mi_op_view_$VOICE") && has("mi_op_recant_$VOICE") }
+                assertFalse(has("mi_op_cosign_$VOICE"), "$list offers a voice nobody takes")
+            }
         }
     }
 
@@ -215,6 +238,33 @@ class AccordPageDrawnTest {
             answers["GET /v1/accord/halt-status"] = 500 to ""
             vm.refresh()
             scene.until("an unread halt isn't said") { text("accord_error") == words("accord_read_failed") }
+        }
+    }
+
+    /** No sentence calls a device that isn't halted disarmed, or all of it nominal: the one that has the word says what an unread switch is not. */
+    @Test
+    fun noSentenceCallsADeviceThatIsNotHaltedDisarmed() {
+        val bundles = File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        assertEquals(emptyList(), bundles.filter { "\"constitutional_killswitch_disarmed\"" in it.readText() }.map { it.name })
+        val english = Regex("""(?i)"([a-z0-9_]+)": "[^"]*(?:disarmed|nominal)[^"]*"""").findAll(bundles.first { it.name == "en.json" }.readText())
+        assertEquals(listOf("constitutional_killswitch_unknown"), english.map { it.groupValues[1] }.toList())
+    }
+
+    /** The instant a lone halt ends is the person's own time of day, on both pages that say it, and never the wire's. */
+    @Test
+    fun theEndOfALoneHaltIsSaidInThePersonsOwnTime() {
+        val wire = "2026-12-27T05:00:00+00:00"
+        val body = """{"halted":true,"lapsed":false,"halt":{"invocation_id":"$HALT","received_at":"2026-12-20T07:00:00Z","confirmed":false,"lapses_at":"$wire"},"record":null}"""
+        val said = words("constitutional_halt_lone_lapses", "time" to rosterTimeText(wire))
+        assertFalse(wire in said || "T05" in said, said)
+        answers["GET /v1/accord/halt-status"] = 200 to body
+        page { _, _ -> assertEquals(said, text("txt_accord_halt_standing")) }
+        FirstRunKit.registered.clear()
+        val halted = Json { ignoreUnknownKeys = true }.decodeFromString(AccordHaltStatusResponse.serializer(), body)
+        FirstRunKit.Scene(1000, 2600, 1f) { FirstRunKit.Themed { ConstitutionalScreen(haltStatus = halted) } }.use { scene ->
+            scene.frames(5)
+            assertEquals(said, text("txt_killswitch_halted")?.substringAfter("\n"))
         }
     }
 

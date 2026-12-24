@@ -307,7 +307,7 @@ class SafetyPagesDrawnTest {
         override suspend fun commit(op: LadderRung, request: AdminLadderCommitRequest): AdminOpOutcome = throw RuntimeException("reset")
     }
 
-    private fun secondLook(answer: (CompletableDeferred<AdminPreviewOutcome>) -> Unit, state: String) {
+    private fun secondLook(answer: (CompletableDeferred<AdminPreviewOutcome>) -> Unit, state: String, said: String) {
         val again = CompletableDeferred<AdminPreviewOutcome>()
         val viewModel = safety(Device())
         val ladder = AdminLadderViewModel(client(), NoAnswer(again)) { NodeEdition.EDITION_1 }.also { made += it }
@@ -320,20 +320,22 @@ class SafetyPagesDrawnTest {
                 ladder.setReason("because")
                 ladder.commit()
             }
-            until("asked again without a word") { text("state_moderation_held_rows_line") == "loading" }
+            until("asked again without a word") { text("state_moderation_held_rows_line__loading") == words("moderation.ladder.second_look_asking") }
+            assertEquals("loading", text("state_moderation_held_rows_line"))
             answer(again)
             until("how it stands isn't said") { text("state_moderation_held_rows_line") == state }
+            until("no sentence for it") { text("state_moderation_held_rows_line__$state") == words(said) }
             assertTrue(has("txt_moderation_commit_error"), "that the commit got no answer is still so")
-            words("moderation.ladder.second_look_asking"); words("moderation.ladder.second_look_read"); words("moderation.ladder.second_look_unread")
         }
     }
 
     // csd-case: CSD-065 held_rows=ok
     @Test
     fun theSecondLookAfterARungWithNoAnswerSaysThatItWasRead() =
-        secondLook({ it.complete(AdminPreviewOutcome.Ok(AdminPreviewResponse(selectionHash = "h-2"))) }, "populated")
+        secondLook({ it.complete(AdminPreviewOutcome.Ok(AdminPreviewResponse(selectionHash = "h-2"))) }, "populated", "moderation.ladder.second_look_read")
 
     // csd-case: CSD-065 held_rows=failed
     @Test
-    fun theSecondLookThatFailedSaysSo() = secondLook({ it.completeExceptionally(RuntimeException("reset")) }, "error")
+    fun theSecondLookThatFailedSaysSo() =
+        secondLook({ it.completeExceptionally(RuntimeException("reset")) }, "error", "moderation.ladder.second_look_unread")
 }
