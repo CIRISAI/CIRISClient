@@ -285,7 +285,9 @@ private fun formatReach(row: TransportRow): String {
         NOT_READ
     } else {
         val pct = (ratio * 100).roundToInt()
-        "$pct% ($count ${localizedString("network.interfaces.peers")})"
+        val peers = if (count == 1) localizedString("network.interfaces.peers_one")
+            else "$count ${localizedString("network.interfaces.peers")}"
+        "$pct% ($peers)"
     }
 }
 

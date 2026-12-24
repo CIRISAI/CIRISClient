@@ -324,7 +324,8 @@ private fun AdapterTypeCard(
                 )
                 if (adapter.requiresConfiguration) {
                     Text(
-                        text = localizedString("mobile.adapter_steps_count", "count", adapter.stepCount.toString()),
+                        text = if (adapter.stepCount == 1) localizedString("mobile.adapter_steps_count_one")
+                            else localizedString("mobile.adapter_steps_count", "count", adapter.stepCount.toString()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
