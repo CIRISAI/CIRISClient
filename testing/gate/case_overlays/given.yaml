@@ -5,18 +5,22 @@
 # `only_with: agent`: only a device with the AI assistant has it, from its start or because the run makes it there. `todo: true`: no home has
 # it yet; `made` says how one would.
 contact:      {made: "a second person, on a node of their own, who is a contact"}
-chat:         {made: "the two-person chat with that contact, both in it"}
+chat:         {made: "the two-person chat with that contact, both in it", rows: ["row_community_chats_room.<room>"]}
 message:      {made: "a message each way in that chat"}
-group:        {made: "a group this person founded, with the contact in it", rows: ["row_contacts_group.<group>", "row_community_chats_room.<room>"]}
+group:        {made: "a group this person founded, with the contact in it", rows: ["row_contacts_group.<group>"]}
 note:         {made: "a note to oneself"}
 file:         {made: "a file in the group, and one in the notes"}
 request_sent: {made: "a contact request this person sent, which has arrived and nobody has answered"}
 request_waiting: {made: "a contact request this person sent that has not left: the other person's device is off"}
 request_in:   {made: "a request from a stranger, not answered yet"}
+request_ignored: {todo: true, made: "a second stranger's request that this person ignored. On the stranger's node: POST /v1/contacts {key_id: <this person's contact code>}. Then here, once GET /v1/contacts/requests lists it: POST /v1/contacts/requests/<its grant_attestation_id>/ignore {}"}
 invite:       {made: "an invitation from that stranger to a group of theirs, not answered yet"}
 chat_invite:  {made: "an invitation to a chat from a contact, not answered yet"}
 device:       {made: "this device itself, in the list of the person's own devices"}
 peer:         {made: "another node this node knows", rows: ["peer_row_<peer>"]}
+unannounced:  {todo: true, made: "a device that does not announce itself, so nobody can reach it by a code. A home of its own, as setup leaves it: on the device itself, as its owner, POST /v1/setup/options {announce: false, shaping: <shaping.default_position of GET /v1/setup/options>, relay: false, anonymous: false}; then the node is stopped and started again (the mesh reads the choice as it starts). GET /v1/self/contact-code then has no available_nodes"}
+unfinished_chat: {todo: true, made: "a chat begun here that nobody came to, and no request works on any more. As request_waiting is made: POST /v1/contacts {key_id: <the code of a person whose device is off>}, POST /v1/chat {key_id: <their key id>, connect_request: true}. Then its request is cancelled: GET /v1/contacts/connect-requests, DELETE /v1/contacts/connect-requests/<that request_id>; the room stays (connect_requests.rs:2224), and GET /v1/communities lists it with unfinished_chat: true"}
+contact_new:  {todo: true, made: "a contact with no chat and no invitation either way: POST /v1/contacts {key_id: <a further person's contact code>}, and nothing more"}
 # ── a device with the AI assistant (routes of the assistant, asked with the owner's session on the device's own address) ──
 assistant:       {made: "the AI assistant itself, as it runs from its start: at work, in the mode `proxy`, with the built-in stand-in as its AI model, asked with its owner's session", only_with: agent}
 adapter:         {made: "the adapters a fresh assistant started with: accordmetrics, api and cirisverify, all running", only_with: agent}

@@ -519,6 +519,7 @@ reads:
   # Answers: {self_rooms, files, total}, files being file:v1 rows in rooms (observed on a
   # 0.6 node, 2026-12-02); there is no drive object.
   drive:
+    via: {verb: GET, path: /v1/drive}
     of: []
     carries:
       refused: {type: bool}
@@ -538,6 +539,7 @@ reads:
   # blob_no_candidate_holder (a large file's parts are still arriving on this node); each is the named wait
   # with Check again, worded for a key or for parts by its id.
   file:
+    via: {verb: GET, path: "/v1/files/{attestation_id}"}
     of: []
     carries:
       outcome: {type: enum, values: [opened, waiting, refused]}
@@ -678,7 +680,7 @@ instances:
       refused:   "file = ok and file.outcome = refused"
       waiting:   "file = ok and file.outcome = waiting"
       populated: opened
-    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: file_too_large, waiting: file_awaiting_key}
+    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: file_too_large, waiting: file_awaiting_key, populated: [file_preview_text, file_not_rendered]}
     was_why: "the sheet drew a failed open and bytes that do not hash to the digest (file_unreadable) as two tags; both are a read that could not be used, so the model has one error state"
   - {id: digest, primitive: FieldRow, of: file, present: opened, was: [file_digest_verified, file_digest_not_sent], was_why: "the sheet drew one tag for a matching digest and another for none sent; the model has one line whose words follow file.digest"}
   - {id: policy, primitive: FieldRow, of: file, present: "opened and file.builtin", was: file_policy_builtin}
@@ -748,7 +750,7 @@ acts:
   # The Stop of the write in flight: present only while it is pending, one step (L13).
   - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}]}
   - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed])", effect: [{drop: [add]}, {set: {add_result: none}}]}
-  - {id: open, per: file, present: has_rows, effect: [{ask: file}]}
+  - {id: open, per: file, present: has_rows, effect: [{ask: file}], was: "files_row_$attestationId"}
   - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}], was: btn_file_check_again}
   - {id: close, present: "file != idle", effect: [{drop: [file]}], was: btn_file_close}
   - {id: receipt, per: file, present: has_rows, effect: [{set: {receipt_open: true}}, {ask: meta}, {ask: holders}]}

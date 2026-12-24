@@ -1,0 +1,47 @@
+# CSD-103 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
+# The page is the group's one page, opened from its row on People. It asks its reads as it opens; Refresh asks the list of groups
+# (GET /v1/communities), not this group (gap `one-group-per-page`), so the group's own read is asked by opening.
+# Not given: POST /v1/communities/{community_id}/members. Add is for a node from before invitations; ciris-server 0.7.8 serves
+# the invites route, so the app never draws it.
+# A removal in this group of two answers 409 community.quorum_pending every time (rooms.rs:9414-9444, `removal.voices_needed` null),
+# and an invitation takes a contact's key, which only the home knows: the yes to both is the proxy's, in the node's own shape.
+given:
+  group: group
+  member: group
+  /v1/communities/{community_id}: group
+  /v1/communities/{community_id}/invites: group
+  /v1/communities/{community_id}/members/{key_id}: group
+  /v1/chat/{community_id}/pending: group
+merge:
+  inputs:
+    local:
+      # the key is typed; a press on a contact would only write that contact's key into the same field
+      picked: {example: none}
+    reads:
+      group:
+        asked: [open]
+        answers:
+          # `group.own` is left out: one of the two rows is the person's own and one is not
+          shown:   {real: group, carries: {kind: shown, late: false, full: false, needs: false}}
+          gone:    {status: 404, keyed_on: reason_id, reasons: [community.not_found], carries: {kind: gone, late: false, full: false, own: false, needs: false}}      # communities.rs:277
+          refused: {status: 403, keyed_on: reason_id, reasons: [community.delegation_denied], carries: {kind: refused, late: false, full: false, own: false, needs: false}}   # communities.rs:56
+      invites: {asked: [open]}
+      pending: {asked: [open]}
+    writes:
+      remove:
+        refused: {status: 404, keyed_on: reason_id, reasons: [community.not_a_member]}            # rooms.rs:9392
+        done:                                 # communities.rs:776-782
+          status: 200
+          body: {community_id: "group-CASEumBFemBgBfbphcknvswGbZf72f-3O6lV3BwRkaw", op: remove, key_id: "urn:ietf:params:oauth:ckt:sha-256:gJ_mKrazbcPvLdLlrA09iuj08KjDuuaAOXFcgItEC24", attestation_id: "5b8f0c1d2e3a4b5c"}
+      invite:
+        refused: {status: 403, keyed_on: reason_id, reasons: [community.not_a_contact]}           # communities.rs:707
+        done:                                 # communities.rs:717-729
+          status: 202
+          body:
+            state: invited
+            proposal_id: "7d1f0a9b8c6e5d4f"
+            group_kind: community
+            group_id: "group-CASEumBFemBgBfbphcknvswGbZf72f-3O6lV3BwRkaw"
+            invitee_key_id: "urn:ietf:params:oauth:ckt:sha-256:gJ_mKrazbcPvLdLlrA09iuj08KjDuuaAOXFcgItEC24"
+            role: null
+            expires_at: "2099-01-07T07:28:12.062+00:00"

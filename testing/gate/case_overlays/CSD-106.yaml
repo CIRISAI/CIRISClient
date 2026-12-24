@@ -1,0 +1,35 @@
+# CSD-106 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
+# The page: "a community invitation is drawn above the rooms on Chats (ChatsScreen.kt), the inbox a person can reach" (section 2). The
+# hub the card's surface names (LayerFamily) is opened by no press (its gap `household-inbox-not-reached`).
+#
+# Left out:
+#   roster (10), withdraw (3), seat_propose (3), approve_seat (3)   the inviter's side: a room's list of invitations is always empty
+#                          (communities.rs:737-751), 0.7.8 has no withdraw and no household route, and no home holds a seat to approve
+#   seats (5)              GET /v1/self/decisions answers 501 self.decisions_not_in_0_6 whatever is asked
+about: {circle: community}
+given:
+  invite: invite
+  /v1/self/invites/{proposal_id}/accept: invite
+  /v1/self/invites/{proposal_id}/decline: invite
+merge:
+  surface: {screen: CommunityChats}
+  inputs:
+    reads:
+      inbox:
+        asked: [open]                 # InvitesScreens.kt:87, as the page opens
+        answers:
+          populated: {real: invite, carries: {kind: listed, place: both, affil: false, expires: true}}
+          empty:     {absent: invite, carries: {kind: listed, place: none, affil: false, expires: false}}
+          refused:   {status: 403, keyed_on: reason_id, reasons: [membership.delegate_may_not_answer], carries: {kind: refused, place: none, affil: false, expires: false}}   # membership_invites.rs:47
+          older:     {status: 404, carries: {kind: not_mounted, place: none, affil: false, expires: false}}       # the card's own words: a bare 404, a node before 0.5.218
+    writes:
+      accept:
+        refused: {status: 409, keyed_on: reason_id, reasons: [membership.answered_on_another_device]}      # membership_invites.rs:226
+      # the app still asks first where the card has one press (gap `decline-confirmed`, CIRISClient#719)
+      decline:
+        refused: {status: 404, keyed_on: reason_id, reasons: [membership.invite_not_found]}                # rooms.rs:7758
+        then_press: [btn_invitation_answer_decline_confirm]
+        # a home has one invitation to a group, and `accept` = done takes it: so the yes to a decline is said for the node (232-240)
+        done:
+          status: 200
+          body: {state: declined, proposal_id: "group-CASEumBFemBgBfbphcknvswGbZf72f-3O6lV3BwRkaw", reply_id: "7d1f0a9b8c6e5d4f", group_kind: community, group_id: "group-CASEumBFemBgBfbphcknvswGbZf72f-3O6lV3BwRkaw", awaiting: null}

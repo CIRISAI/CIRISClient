@@ -83,7 +83,11 @@
     "not drive.refused or not drive.rows",
     "not drive.withheld or drive.rows",
     "not drive.limited or drive.rows"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/drive"
+   }
   },
   "file": {
    "of": [],
@@ -114,7 +118,11 @@
     "file.outcome = opened or file.digest = not_sent",
     "file.outcome = opened or not file.builtin",
     "file.outcome = opened or not file.extra"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/files/{}"
+   }
   },
   "meta": {
    "of": [
