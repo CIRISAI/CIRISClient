@@ -114,7 +114,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         ("BrowserSignIn.kt", "delay(intervalMs)"),
         ("AttachedBackendStop.kt", "delay(pollMs)"),
         ("MyDevicesScreen.kt", "delay(after)"),
-        ("AdaptersViewModel.kt", "delay(1000)"),
+        ("AdaptersViewModel.kt", "delay(everyMs)"),
         ("SetupAdapterWizard.kt", "delay(1000)"),
         ("BillingViewModel.kt", "delay(2000)"),
         ("InteractViewModel.kt", "kotlinx.coroutines.delay(stopRereadEveryMs)"),

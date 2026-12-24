@@ -47,6 +47,7 @@ import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.localization.createLocalizationResourceLoader
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
@@ -2910,50 +2911,46 @@ private fun CIRISAppSession(
             // Screen.Adapters: out of the screen switch for the same reason as the call's screen below.
             val adaptersScreenContent: @Composable () -> Unit = {
                 val adaptersList by adaptersViewModel.adapters.collectAsState()
-                val isAdaptersConnected by adaptersViewModel.isConnected.collectAsState()
                 val isAdaptersLoading by adaptersViewModel.isLoading.collectAsState()
-                val adaptersStatusMessage by adaptersViewModel.statusMessage.collectAsState()
                 val adaptersOperationInProgress by adaptersViewModel.operationInProgress.collectAsState()
                 val adaptersListFailure by adaptersViewModel.listFailure.collectAsState()
-                // Wizard state
-                val showWizardDialog by adaptersViewModel.showWizardDialog.collectAsState()
-                val loadableAdapters by adaptersViewModel.loadableAdapters.collectAsState()
-                val wizardSession by adaptersViewModel.wizardSession.collectAsState()
-                val wizardError by adaptersViewModel.wizardError.collectAsState()
-                val wizardLoading by adaptersViewModel.wizardLoading.collectAsState()
-                val discoveredItems by adaptersViewModel.discoveredItems.collectAsState()
-                val discoveryExecuted by adaptersViewModel.discoveryExecuted.collectAsState()
+                val adapterActNote by adaptersViewModel.actNote.collectAsState()
+                val adapterWizard by adaptersViewModel.wizard.collectAsState()
                 // Expansion state
                 val expandedAdapterIds by adaptersViewModel.expandedAdapterIds.collectAsState()
                 val adapterDetails by adaptersViewModel.adapterDetails.collectAsState()
+                // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
+                val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
+                    ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
+                        ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
+                    )
+                }
 
-                PlatformLogger.d("CIRISApp", "[Screen.Adapters] Rendering adapters screen: " +
-                        "adapters=${adaptersList.size}, connected=$isAdaptersConnected, " +
-                        "isLoading=$isAdaptersLoading, operationInProgress=$adaptersOperationInProgress")
-
-                // Fetch adapters immediately and start polling when screen is visible
+                // A visit of the page: it asks at once and then again and again, and starts with nothing of the last one.
                 DisposableEffect(Unit) {
                     PlatformLogger.i("CIRISApp", "[Screen.Adapters] Fetching adapters and starting polling")
-                    adaptersViewModel.fetchAdapters()  // Immediate fetch on screen entry
-                    adaptersViewModel.startPolling()   // Then poll for updates
+                    adaptersViewModel.startPolling()
+                    connectorsVm.startVisit()
                     onDispose {
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Stopping adapter polling")
                         adaptersViewModel.stopPolling()
+                        connectorsVm.startVisit()
                     }
                 }
-
-                // Log status messages
-                LaunchedEffect(adaptersStatusMessage) {
-                    if (adaptersStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Status: $adaptersStatusMessage")
-                    }
+                // The connectors stand under the list's answer, and are asked for when they are first drawn: not by the
+                // section itself, which leaves the screen and comes back whenever the list scrolls.
+                val connectorsShown = ai.ciris.mobile.shared.ui.screens.adaptersBody(adaptersList.size, isAdaptersLoading, adaptersListFailure) !=
+                    ai.ciris.mobile.shared.ui.screens.AdaptersBody.LOADING
+                LaunchedEffect(connectorsShown) {
+                    if (connectorsShown && !adaptersViewModel.isLoading.value) connectorsVm.loadOnce()
                 }
 
                 AdaptersScreen(
                     adapters = adaptersList,
                     listFailure = adaptersListFailure,
-                    isConnected = isAdaptersConnected,
-                    isLoading = isAdaptersLoading || adaptersOperationInProgress,
+                    isLoading = isAdaptersLoading,
+                    isActing = adaptersOperationInProgress,
+                    actNote = adapterActNote,
                     expandedAdapterIds = expandedAdapterIds,
                     adapterDetails = adapterDetails,
                     onToggleExpanded = { adapterId ->
@@ -2983,6 +2980,7 @@ private fun CIRISAppSession(
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] User triggered refresh")
                         adaptersViewModel.refresh()
+                        connectorsVm.refresh()
                     },
                     onImportSkill = {
                         // CSD-015: the paste door lives on the Skills card now
@@ -2995,14 +2993,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
                         currentScreen = Screen.SkillStudio
                     },
-                    // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
                     connectorsSection = {
-                        val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
-                            ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
-                                ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
-                            )
-                        }
-                        LaunchedEffect(Unit) { connectorsVm.load() }
                         ai.ciris.mobile.shared.ui.screens.AdapterConnectorsSection(
                             list = connectorsVm.list.collectAsState().value,
                             tests = connectorsVm.tests.collectAsState().value,
@@ -3013,63 +3004,24 @@ private fun CIRISAppSession(
                     },
                 )
 
-                // Adapter wizard dialog - show when dialog is open OR when there's an error to display
-                val currentOauthUrl by adaptersViewModel.oauthUrl.collectAsState()
-                val awaitingOAuthCallback by adaptersViewModel.awaitingOAuthCallback.collectAsState()
-                val selectOptions by adaptersViewModel.selectOptions.collectAsState()
-
-                if (showWizardDialog || wizardError != null) {
-                    AdapterWizardDialog(
-                        loadableAdapters = loadableAdapters,
-                        wizardSession = wizardSession,
-                        isLoading = wizardLoading,
-                        error = wizardError,
-                        discoveredItems = discoveredItems,
-                        discoveryExecuted = discoveryExecuted,
-                        oauthUrl = currentOauthUrl,
-                        awaitingOAuthCallback = awaitingOAuthCallback,
-                        selectOptions = selectOptions,
-                        onSelectType = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected type: $adapterType")
-                            adaptersViewModel.startWizard(adapterType)
-                        },
-                        onLoadDirectly = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Loading directly: $adapterType")
-                            adaptersViewModel.loadAdapterDirectly(adapterType)
-                        },
-                        onSubmitStep = { stepData ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting step with ${stepData.size} fields")
-                            adaptersViewModel.submitWizardStep(stepData)
-                        },
-                        onSelectDiscoveredItem = { item ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected discovered item: ${item.label}")
-                            adaptersViewModel.selectDiscoveredItem(item)
-                        },
-                        onSubmitManualUrl = { url ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting manual URL: $url")
-                            adaptersViewModel.submitManualUrl(url)
-                        },
-                        onRetryDiscovery = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Retrying discovery")
-                            adaptersViewModel.executeDiscoveryStep()
-                        },
-                        onInitiateOAuth = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Initiating OAuth")
-                            adaptersViewModel.initiateOAuthStep()
-                        },
-                        onCheckOAuthStatus = {
-                            adaptersViewModel.checkOAuthOnResume()
-                        },
-                        onBack = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Back pressed")
-                            adaptersViewModel.wizardBack()
-                        },
-                        onDismiss = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Dialog dismissed")
-                            adaptersViewModel.closeWizard()
-                        }
+                val wizardActions = remember(adaptersViewModel) {
+                    AdapterWizardActions(
+                        onSelectType = adaptersViewModel::startWizard,
+                        onLoadDirectly = adaptersViewModel::loadAdapterDirectly,
+                        onSubmitFields = adaptersViewModel::submitWizardStep,
+                        onSubmitSelection = adaptersViewModel::submitSelection,
+                        onConfirm = adaptersViewModel::confirmWizard,
+                        onApply = adaptersViewModel::applyConfiguration,
+                        onSelectDiscoveredItem = adaptersViewModel::selectDiscoveredItem,
+                        onSubmitManualUrl = adaptersViewModel::submitManualUrl,
+                        onRescan = adaptersViewModel::executeDiscoveryStep,
+                        onSignIn = adaptersViewModel::initiateOAuthStep,
+                        onCheckSignIn = adaptersViewModel::checkOAuthOnResume,
+                        onBack = adaptersViewModel::wizardBack,
+                        onDismiss = adaptersViewModel::closeWizard,
                     )
                 }
+                adapterWizard?.let { AdapterWizardDialog(it, wizardActions) }
             }
             // Screen.WiseAuthority: out of the screen switch for the same reason as the call's screen below.
             val wiseAuthorityScreenContent: @Composable () -> Unit = {

@@ -11,7 +11,7 @@ import kotlin.test.fail
 
 /** A device on a real socket, with its AI assistant behind it: it answers as told, can keep an answer back, and counts what it was sent. */
 internal class StubbedDevice : AutoCloseable {
-    data class Sent(val method: String, val path: String, val body: String) {
+    data class Sent(val method: String, val path: String, val body: String, val query: String? = null) {
         val call get() = "$method $path"
     }
 
@@ -26,7 +26,7 @@ internal class StubbedDevice : AutoCloseable {
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = threads
         createContext("/") { ex ->
-            val sent = Sent(ex.requestMethod, ex.requestURI.path, ex.requestBody.readBytes().decodeToString())
+            val sent = Sent(ex.requestMethod, ex.requestURI.path, ex.requestBody.readBytes().decodeToString(), ex.requestURI.query)
             calls += sent
             try {
                 while (keeps(sent)) Thread.sleep(5)
@@ -49,7 +49,9 @@ internal class StubbedDevice : AutoCloseable {
     val client = CIRISApiClient(url, "tok")
 
     /** Every call so far that [call] names, as "POST /v1/…". */
-    fun sent(call: String): List<Sent> = synchronized(calls) { calls.filter { it.call == call } }
+    fun sent(call: String): List<Sent> = sent { it.call == call }
+
+    fun sent(which: (Sent) -> Boolean): List<Sent> = synchronized(calls) { calls.filter(which) }
 
     /** The calls that change something, in their order. */
     fun writes(): List<String> = synchronized(calls) { calls.map { it.call }.filterNot { it.startsWith("GET ") } }
