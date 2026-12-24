@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,8 +32,8 @@ internal object SystemPlaneTags {
     fun unreadable(block: String): String = "txt_system_plane_unreadable.$block"
 }
 
-/** A line of a card: what it is about and what the device says of it, or, without a [value], a sentence. */
-private data class Fact(val name: String, val value: String? = null)
+/** A line of a card: what it is about and what the device says of it, or, without a [value], a sentence. A [long] value stands under its name, not beside it. */
+private data class Fact(val name: String, val value: String? = null, val long: Boolean = false)
 
 /**
  * What an edition-2 device says of itself, a card for each block it sent (CSD-025 §2.1): a title over lines of fact and
@@ -62,7 +63,7 @@ private fun <T : Any> PlaneCard(block: String, title: String, plane: NodePlane<T
                     listOfNotNull(
                         Fact(localizedString("operator_ui.part_unread")),
                         // The device's own reason, as it sent it: it has no other words for it, and no id.
-                        plane.why?.let { Fact(localizedString("mobile.trust_root_banner_label"), it) },
+                        plane.why?.let { Fact(localizedString("mobile.trust_root_banner_label"), it, long = true) },
                     ),
                 )
             }
@@ -77,26 +78,29 @@ private fun FactLines(tag: String, lines: List<Fact>) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         lines.forEach { fact ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = fact.name,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (fact.value != null) {
-                    Text(
-                        text = fact.value,
-                        modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.End,
-                    )
-                }
+                // Measured first, so the name has all the room the value leaves.
+                if (fact.value != null && !fact.long) ValueText(fact.value, Modifier.padding(start = 12.dp).widthIn(max = 200.dp), TextAlign.End)
             }
+            if (fact.value != null && fact.long) ValueText(fact.value)
         }
     }
 }
+
+@Composable
+private fun ValueText(value: String, modifier: Modifier = Modifier, align: TextAlign? = null) = Text(
+    text = value,
+    modifier = modifier,
+    style = MaterialTheme.typography.bodySmall,
+    fontWeight = FontWeight.Medium,
+    textAlign = align,
+)
 
 @Composable
 private fun nodeLines(node: NodeFacts): List<Fact> = listOfNotNull(
