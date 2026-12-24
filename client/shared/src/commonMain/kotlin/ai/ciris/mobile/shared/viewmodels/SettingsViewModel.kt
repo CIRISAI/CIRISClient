@@ -817,14 +817,13 @@ class SettingsViewModel(
     // ========== Logout ==========
 
     /**
-     * Logout - clears all tokens and notifies for navigation. The job ends with it, also where it failed and [onComplete] was
-     * not called.
+     * Logout - clears all tokens and notifies for navigation.
      */
-    fun logout(onComplete: () -> Unit = {}): kotlinx.coroutines.Job {
+    fun logout(onComplete: () -> Unit = {}) {
         val method = "logout"
         logInfo(method, "Starting logout process")
 
-        return viewModelScope.launch {
+        viewModelScope.launch {
             try {
                 // The session leaves secure storage: the access token (a
                 // failure throws), then the refresh token, user info and the

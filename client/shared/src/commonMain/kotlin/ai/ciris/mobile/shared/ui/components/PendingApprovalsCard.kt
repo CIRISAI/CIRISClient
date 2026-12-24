@@ -112,10 +112,10 @@ fun PendingApprovalsCard(
             Spacer(Modifier.height(4.dp))
 
             Text(
-                text = when {
-                    budgetCount == 1 -> localizedString("approval_summary_with_budget_one")
-                    budgetCount > 1 -> localizedString("approval_summary_with_budget", "count", budgetCount.toString())
-                    else -> localizedString("approval_summary")
+                text = if (budgetCount > 0) {
+                    localizedString("approval_summary_with_budget", "count", budgetCount.toString())
+                } else {
+                    localizedString("approval_summary")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

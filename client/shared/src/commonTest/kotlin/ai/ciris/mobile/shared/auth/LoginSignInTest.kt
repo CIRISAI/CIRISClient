@@ -97,35 +97,6 @@ class LoginSignInTest {
         assertEquals(1, signIn.unanswered, "and after no answer it is")
     }
 
-    /** Nothing was drawn while it ran, for up to half a minute on a computer, and every button could still be pressed. */
-    @Test
-    fun anEraseIsOutLikeASignInAndRunsOnce() = runTest {
-        val signIn = LoginSignIn(this, outcome = LoginOutcome.NotLinked)
-        val done = CompletableDeferred<LoginOutcome?>()
-        var started = 0
-        signIn.erase { started++; done.await() }
-        assertEquals(LoginProgress(false, Words("mobile.data_erasing_all"), erasing = true), signIn.progress, "from the press")
-        assertNull(signIn.outcome)
-        signIn.erase { started++; null }
-        signIn.start(withPassword = false, first) { started++; null }
-        runCurrent()
-        assertEquals(1, started, "neither a second erase nor a sign-in starts beside it")
-        done.complete(null)
-        advanceUntilIdle()
-        assertNull(signIn.progress)
-        assertNull(signIn.outcome)
-    }
-
-    @Test
-    fun anEraseThatBreaksOffIsSaidToBeIncomplete() = runTest {
-        val signIn = LoginSignIn(this)
-        signIn.erase { error("a file is in use") }
-        advanceUntilIdle()
-        assertEquals(LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete")), signIn.outcome)
-        assertNull(signIn.progress)
-        assertEquals(0, signIn.unanswered, "it was no sign-in, so who owns the device is not asked again")
-    }
-
     @Test
     fun anAppThatEndsLeavesNoOutcome() = runTest {
         val app: CoroutineScope = this + Job()

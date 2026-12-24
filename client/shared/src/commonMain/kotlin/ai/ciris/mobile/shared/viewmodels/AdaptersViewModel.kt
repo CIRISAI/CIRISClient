@@ -642,7 +642,7 @@ class AdaptersViewModel(
      * Submit the current wizard step with field values.
      */
     fun submitWizardStep(stepData: Map<String, String>) = takeStep { session ->
-        session.currentStep?.let { formValues(it, stepData, session.collectedConfig) } ?: NOTHING
+        session.currentStep?.let { formValues(it, stepData) } ?: NOTHING
     }
 
     /**

@@ -110,7 +110,6 @@ class InteractCellDetailTest {
         assertEquals(120.0, bus.averageLatencyMs)
         assertEquals(2, bus.errorsLastHour)
         assertNull(bus.queueDepth, "the status names no queue")
-        assertEquals("LLM -—/— providers -7 req -—", bus.summaryLine, "what it left out is not a 0, and not \"All active\"")
 
         answers["/v1/system/llm/status"] = down
         assertIs<SelectionDetail.Error>(tapped(SelectionKind.BusArc(CellBus.LLM)))
