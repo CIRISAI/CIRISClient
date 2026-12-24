@@ -217,7 +217,7 @@ old agent, also ended with nothing.
 | platform | after a file is written |
 |---|---|
 | Android | Share opens the system chooser on a copy under the app's cache (`<cache>/logs/`), through the `<package>.logs` FileProvider. The saved file is also in Downloads. An Android host that does not declare the provider draws no Share (CIRISAgent declares it since 2.17.0; this repo's `androidApp` does) |
-| iOS | Share presents `UIActivityViewController` (AirDrop, Mail, Messages, Save to Files) on a copy written under the app's temporary directory, never Documents, from the key window's top view controller, anchored for iPad. The shared library presents it itself; the host has nothing to call. It is the only way a file leaves the app: Documents is not visible in Files, and the host will not turn on `UIFileSharingEnabled` because the node's home is there |
+| iOS | Share presents `UIActivityViewController` (AirDrop, Mail, Messages, Save to Files) on a copy written under the app's temporary directory, never Documents, from the key window's top view controller, anchored for iPad. The shared library presents it itself; the host has nothing to call. Where the app keeps `UIFileSharingEnabled` off (CIRISAgent's, because the node's home is in Documents) it is the only way a file leaves the app: Files doesn't list the folder, and the result line names the app and the file alone. This repository's app has it on, and the line says where Files lists the copy: Files app › iPhone › CIRIS › the file (`placeOnIphone`) |
 | desktop | no share sheet. The saved path is shown, and Show in folder opens the folder |
 | the web | nothing can be saved; the screen says so |
 
@@ -395,10 +395,10 @@ the last row is visible after a refresh, not that the animation ran.
   open_while: 'error = "Failed to load logs'
 - id: ios-saved-copy-not-reachable
   card: 'the result line names a place the person can reach (§2.3)'
-  code: 'on iOS the downloaded file is written to the app''s Documents, which Files does not show, and the result line prints that path. Share (§2.4) is the way out'
+  code: 'on an iPhone whose app keeps UIFileSharingEnabled off (CIRISAgent''s), Files does not list the app''s folder, so the line names the app and the file alone and Share (§2.4) is the way out. Saving through the system''s own sheet, where the person picks the folder, would name a place'
   issue: 'CIRISClient#713'
-  where: client/shared/src/iosMain/kotlin/ai/ciris/mobile/shared/platform/DebugBundleExport.ios.kt
-  open_while: 'actual fun saveFileCopy[^\n]*\n[^\n]*NSDocumentDirectory'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/platform/DebugBundleExport.kt
+  open_while: 'if \(!listed\) return'
 ```
 
 ## 7. Review — runtime group
