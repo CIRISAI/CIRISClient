@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand
 import ai.ciris.mobile.shared.ui.primitives.SchoolBand
 import ai.ciris.mobile.shared.ui.primitives.StepFlow
 import ai.ciris.mobile.shared.ui.primitives.StepMissing
+import ai.ciris.mobile.shared.ui.screens.HelpLink
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.LlmValidationResult
 import ai.ciris.mobile.shared.viewmodels.OwnerSession
@@ -241,7 +242,10 @@ internal fun SetupStep(
         showNext = showNext,
         hero = if (hero) ({ SchoolBand() }) else null,
         heroContinues = bandContinues,
-        content = content,
+        content = {
+            content()
+            HelpLink()
+        },
     )
 }
 

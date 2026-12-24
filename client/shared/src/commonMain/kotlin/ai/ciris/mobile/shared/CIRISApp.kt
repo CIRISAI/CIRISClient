@@ -2729,7 +2729,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-                ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
                 return@CirisTheme
             }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
@@ -4179,7 +4179,8 @@ private fun CIRISAppSession(
                     onNavigateBack = {
                         platformLog(TAG, "[Screen.Help] Navigating back to Interact")
                         currentScreen = Screen.Interact
-                    }
+                    },
+                    deviceVersion = nodeVersion,
                 )
             }
 
@@ -6553,7 +6554,8 @@ private fun CIRISAppSession(
                 destinationsBack(currentScreen, hasAgentNow)
             }
             if (!showSidebar) {
-                mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
+                // Help opens over these pages: there is no More to find it under yet (CSD-042).
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize()) }
             } else {
                 // ─── The destinations shell (CSD-149, CIRISClient#543): the app's one shell (CIRISClient#547) ───
                 // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf).

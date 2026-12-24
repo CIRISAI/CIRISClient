@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2 distinct states with this model; TLC
+   The Python explorer reaches 3 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,38 +14,58 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
+Set_shown_false(s) == [s EXCEPT !.l_shown = "false"]
+Set_shown_true(s) == [s EXCEPT !.l_shown = "true"]
 Toggle_expanded(s) == [s EXCEPT !.l_expanded = IF @ = "true" THEN "false" ELSE "true"]
+Drop_expanded(s) == [s EXCEPT !.l_expanded = "false"]
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
-Norm(s) == s
+Norm(s) ==
+    LET n1 == IF (s.l_shown = "true") THEN s ELSE Drop_expanded(s)
+    IN  n1
 
 Init == st =
-        [l_expanded |-> "false",
+        [l_shown |-> "false",
+         l_expanded |-> "false",
          sheet |-> "none"]
+
+Press_open ==
+    /\ st.sheet = "none"
+    /\ (~(st.l_shown = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_shown_true(st)}}
 
 Press_toggle ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_shown = "true")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Toggle_expanded(st)}}
 
 Press_report ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_shown = "true")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_docs ==
     /\ st.sheet = "none"
-    /\ TRUE
+    /\ (st.l_shown = "true")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_back ==
+    /\ st.sheet = "none"
+    /\ (st.l_shown = "true")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_shown_false(st)}}
+
 Next ==
+    \/ Press_open
     \/ Press_toggle
     \/ Press_report
     \/ Press_docs
+    \/ Press_back
 Spec == Init /\ [][Next]_st
 
 ================================================================
