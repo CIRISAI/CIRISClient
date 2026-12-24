@@ -176,7 +176,8 @@ private fun AnchorFacts(a: ApplyState) {
 
 /**
  * Apply in flight, stopped, or done. The bar keeps no Back while the node is being written to, nor after, but for a
- * CIRIS ID that was refused ([ApplyState.identityRefused]): there it leads to the name.
+ * CIRIS ID that was refused ([ApplyState.identityRefused]), where it leads to the name, and for a request to the other
+ * device that ended ([ApplyState.joinEnded]), where it leads to the code.
  */
 @Composable
 private fun Applying(s: SetupUiState, env: SetupEnv) {
@@ -210,7 +211,7 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
         nextLabel = localizedString("mobile.setup_apply_open"),
         showNext = finished,
         onNext = { env.onFinished(env.vm.takeOwnerSession()) },
-        backEnabled = a.identityRefused,
+        backEnabled = a.identityRefused || a.joinEnded,
     ) {
         Column {
             a.items.forEach { item ->

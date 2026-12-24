@@ -5905,6 +5905,9 @@ private fun CIRISAppSession(
                             // Hold a STABLE reconfiguring state while the runtime
                             // reloads and :4243 rebinds — no Setup↔Startup↔Interact↔Login cycle.
                             reconfiguring = true
+                            // This run of setup is over, and so are its answers. A device it left without an owner opens
+                            // setup again after the hold: on the first step, not on this run's finished page.
+                            setupViewModel.resetState()
                             currentScreen = Screen.Startup
                         }
                     },

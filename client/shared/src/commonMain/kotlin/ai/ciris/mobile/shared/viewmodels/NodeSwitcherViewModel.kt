@@ -936,7 +936,7 @@ class NodeSwitcherViewModel(
     internal suspend fun sendClaim(profile: NodeProfile, targetNodeCode: String, claimPin: String, cohortScope: String) {
         run {
             if (ensureClaimAge() == ClaimAgeGate.ADULT_REQUIRED) {
-                PlatformLogger.i(TAG, "[claimAdmin] not started: an adult is required")
+                PlatformLogger.i(TAG, "[claimAdmin] not started")
                 _bootstrap.value = _bootstrap.value.copy(claimInProgress = false)
                 return
             }
