@@ -2743,11 +2743,12 @@ private fun CIRISAppSession(
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
-            // HealthReputationScreen renders the same StateFlow that drives
+            // HealthReputationScreen renders the same read that drives
             // the cell-viz dials. Anti-Goodhart constraint per FSD-002 §4.7:
             // operator-facing render only; never re-injected into the agent
             // context.
-            val capacityForCard by interactViewModel.cellVizState.collectAsState()
+            val capacityForCard by interactViewModel.capacity.collectAsState()
+            LaunchedEffect(clientMode, activeProfileId) { if (clientMode?.isAgent == true) interactViewModel.askCapacityUnlessHeld() }
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
             // Ringing (CSD-134; CIRISServer 0.5.255): while signed in to a node that serves
@@ -5178,7 +5179,8 @@ private fun CIRISAppSession(
             // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
             Screen.HealthReputation -> {
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
-                    state = capacityForCard,
+                    reading = capacityForCard,
+                    noAssistant = clientMode?.isNode == true,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }

@@ -16168,7 +16168,7 @@ class CIRISApiClient internal constructor(
             // composite of 0.00 and five factors at 0.00 under the live marker
             // because the fetch "succeeded" (CSD-004). Reading a missing value
             // as a zero is a score where there is none: an unrecognised payload
-            // RAISES, and the caller's local-only path takes over. Reconciling
+            // RAISES, and the page says the read failed. Reconciling
             // the two shapes is CIRISServer#659.
             val composite = data.compositeScore
             val c = factors?.C?.score
@@ -16187,8 +16187,8 @@ class CIRISApiClient internal constructor(
             CapacityData(
                 agentName = data.agentName ?: "",
                 compositeScore = composite,
-                fragilityIndex = data.fragilityIndex ?: 0.0,
-                category = data.category ?: "moderate",
+                fragilityIndex = data.fragilityIndex,
+                category = data.category,
                 c = c,
                 iInt = iInt,
                 r = r,
@@ -16199,6 +16199,7 @@ class CIRISApiClient internal constructor(
                 cached = data.cached ?: false,
                 localScore = data.localScore,
                 localCategory = data.localCategory,
+                scope = apiResponse.metadata?.scope,
             )
         } finally {
             client.close()
@@ -19060,7 +19061,14 @@ data class AccordSettingsUpdateResult(
 data class CapacityApiResponse(
     val success: Boolean? = null,
     val data: CapacityPayload? = null,
-    val message: String? = null
+    val message: String? = null,
+    val metadata: CapacityEnvelopePayload? = null,
+)
+
+/** The envelope's word on whose numbers `data` holds: `both`, or `local_fallback` when the scoring service did not answer. */
+@Serializable
+data class CapacityEnvelopePayload(
+    val scope: String? = null,
 )
 
 @Serializable
@@ -19118,14 +19126,14 @@ data class CapacityMetadataPayload(
 )
 
 /**
- * User-facing CIRIS capacity reading. All five factor scores are in [0, 1]
- * and safe to feed directly into visual dials.
+ * User-facing CIRIS capacity reading, as the answer gives it. A factor is signed
+ * (CC 3.1.8.1), so what feeds a visual dial is clamped there and not here.
  */
 data class CapacityData(
     val agentName: String,
     val compositeScore: Double,
-    val fragilityIndex: Double,
-    val category: String,  // high_capacity | healthy | moderate | high_fragility
+    val fragilityIndex: Double?,
+    val category: String?,  // high_capacity | healthy | moderate | high_fragility
     val c: Double,          // Core identity / Consistency
     val iInt: Double,       // Integrity
     val r: Double,          // Resilience / Reliability
@@ -19138,6 +19146,8 @@ data class CapacityData(
     val localScore: Double? = null,
     /** This-occurrence category; null when the request was scope=fleet. */
     val localCategory: String? = null,
+    /** Whose numbers these are, by the answer's own word (`metadata.scope`); null when it does not say. */
+    val scope: String? = null,
 )
 
 // ===== Data Management API Models =====

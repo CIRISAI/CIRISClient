@@ -28,8 +28,8 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
-import ai.ciris.mobile.shared.ui.nav.NavSurface
-import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 
@@ -38,11 +38,11 @@ import ai.ciris.mobile.shared.platform.rememberTestableScrollState
  * proper card in the new Epistemic Commons nav (2.9.4 promotion: moved out
  * of the InteractScreen badge popup).
  *
- * Data source: `InteractViewModel.cellVizState: StateFlow<CellVizState>`,
+ * Data source: `InteractViewModel.capacity: StateFlow<CapacityReading>`,
  * which already polls `/v1/my-data/capacity?scope=both`. The caller (the
  * app shell) hoists that flow and passes the current value here — no new
- * fetch path. See `graph/CellVizState.kt` for the data model and the
- * §5a TODO in CELL_VIZ_REDESIGN for the local-vs-fleet split rationale.
+ * fetch path. Every number is the answer's own; where there is no answer
+ * there is a dash and the reason, never a number of this app's (CSD-004).
  *
  * **Anti-Goodhart constraint** (FSD-002 §4.7): capacity scores are an
  * **operator-facing render** only. The agent itself never reads its own
@@ -52,13 +52,13 @@ import ai.ciris.mobile.shared.platform.rememberTestableScrollState
  * Federation-signed capacity attestations (the full `capacity:*` namespace
  * per FSD-002 §3.5.4 — cohort-conformity, manifold-conformity, distributive
  * access, etc.) ship in a later 2.9.X patch when CIRISLensCore#25 closes.
- * The card pins that as a "Federation attestations" sub-section gated by
- * the substrate issue so users see the architecture even though local+fleet
- * gives them the score number today.
+ * No route serves one today, so this page names none.
  */
 @Composable
 fun HealthReputationScreen(
-    state: CellVizState,
+    reading: CapacityReading,
+    /** The probed mode names no AI assistant here. False while the mode is not known: that is not "none". */
+    noAssistant: Boolean = false,
     onIssueClick: (String) -> Unit = {},
 ) {
     val scroll = rememberTestableScrollState()
@@ -79,7 +79,7 @@ fun HealthReputationScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // Title + category pill
-            HealthHeader(state)
+            HealthHeader(if (noAssistant) CapacityReading.Idle else reading)
 
             // CSD-044: CC 4.3 rule 2 says reputation is "relative and positional,
             // never a single global score". This card is placed in three circles
@@ -94,30 +94,43 @@ fun HealthReputationScreen(
                 modifier = Modifier.testable("txt_capacity_not_per_circle"),
             )
 
-            // Composite score hero
-            CompositeScoreHero(state)
+            if (noAssistant) {
+                // Nothing is asked and nothing is scored: one line, and no dash that looks like a number on its way (CSD-004).
+                Text(
+                    text = localizedString("surfaces.health_reputation.no_assistant"),
+                    color = CIRISColors.TextPrimary,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.testable("txt_health_reputation_no_assistant"),
+                )
+            } else {
+                // Composite score hero
+                CompositeScoreHero(reading)
 
-            // Five-factor breakdown
-            Text(
-                text = "Five-factor breakdown",
-                color = CIRISColors.TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.0.sp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            FactorRow("C", "Core identity", factorReading(state, state.c), "Consistency — no contradictions, identity stable.")
-            FactorRow("I_int", "Integrity", factorReading(state, state.iInt), "All traces signed and chain-verified.")
-            FactorRow("R", "Resilience", factorReading(state, state.r), "No drift from baseline behavior.")
-            FactorRow("I_inc", "Incompleteness awareness", factorReading(state, state.iInc), "Calibrated and defers when unsure.")
-            FactorRow("S", "Sustained coherence", factorReading(state, state.s), "Ethical faculties passing; σ-maturity climbing with use.")
+                // Five-factor breakdown
+                Text(
+                    text = localizedString("surfaces.health_reputation.factors"),
+                    color = CIRISColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.0.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                FactorRow("C", localizedString("surfaces.health_reputation.factor_c"), reading.scored { it.c }, localizedString("surfaces.health_reputation.factor_c_about"))
+                FactorRow("I_int", localizedString("surfaces.health_reputation.factor_i_int"), reading.scored { it.iInt }, localizedString("surfaces.health_reputation.factor_i_int_about"))
+                FactorRow("R", localizedString("surfaces.health_reputation.factor_r"), reading.scored { it.r }, localizedString("surfaces.health_reputation.factor_r_about"))
+                FactorRow("I_inc", localizedString("surfaces.health_reputation.factor_i_inc"), reading.scored { it.iInc }, localizedString("surfaces.health_reputation.factor_i_inc_about"))
+                FactorRow("S", localizedString("surfaces.health_reputation.factor_s"), reading.scored { it.s }, localizedString("surfaces.health_reputation.factor_s_about"))
+            }
 
             // The σ-maturity explainer (lifted from the old popup)
-            CapacityMaturityNote(state)
+            CapacityMaturityNote()
 
-            // Federation-attestations sub-section (LensCore merged in-tree)
-            Spacer(Modifier.height(8.dp))
-            FederationAttestationsSection(state = state)
+            // Whose numbers these are, or why there are none
+            if (!noAssistant) {
+                Spacer(Modifier.height(8.dp))
+                ReadingSection(reading)
+            }
 
             // Spec link
             Row(
@@ -131,7 +144,7 @@ fun HealthReputationScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Read the full spec",
+                    text = localizedString("surfaces.health_reputation.spec"),
                     color = CIRISColors.AccentCyan,
                     fontSize = 13.sp,
                 )
@@ -141,34 +154,34 @@ fun HealthReputationScreen(
 }
 
 @Composable
-private fun HealthHeader(state: CellVizState) {
+private fun HealthHeader(reading: CapacityReading) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = NavSurface.HealthReputation.label,
+            text = localizedString("nav.surface.health_reputation"),
             color = CIRISColors.TextPrimary,
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
-        CategoryPill(category = if (state.isPreFetch) "pending" else state.category)
+        (reading as? CapacityReading.Scored)?.category?.takeIf { it.isNotBlank() }?.let { CategoryPill(it) }
     }
 }
 
+/** The category the scoring service named, and only while its reading is held (CSD-004). One this app has no word for is drawn as sent. */
 @Composable
 private fun CategoryPill(category: String) {
-    val (bg, fg, label) = when (category.lowercase()) {
-        "high_capacity" -> Triple(CIRISColors.SignetTeal.copy(alpha = 0.15f), CIRISColors.SignetTeal, "HIGH CAPACITY")
-        "healthy" -> Triple(CIRISColors.SignetTeal.copy(alpha = 0.15f), CIRISColors.SignetTeal, "HEALTHY")
-        "moderate" -> Triple(CIRISColors.BusTool.copy(alpha = 0.15f), CIRISColors.BusTool, "MODERATE")
-        "high_fragility" -> Triple(CIRISColors.StatusWarn.copy(alpha = 0.15f), CIRISColors.StatusWarn, "HIGH FRAGILITY")
-        "pending" -> Triple(CIRISColors.BusTool.copy(alpha = 0.15f), CIRISColors.BusTool, "WARMING UP")
-        else -> Triple(CIRISColors.TextDim.copy(alpha = 0.15f), CIRISColors.TextDim, category.uppercase())
+    val (fg, label) = when (category.lowercase()) {
+        "high_capacity" -> CIRISColors.SignetTeal to localizedString("surfaces.health_reputation.category_high_capacity")
+        "healthy" -> CIRISColors.SignetTeal to localizedString("surfaces.health_reputation.category_healthy")
+        "moderate" -> CIRISColors.BusTool to localizedString("surfaces.health_reputation.category_moderate")
+        "high_fragility" -> CIRISColors.StatusWarn to localizedString("surfaces.health_reputation.category_high_fragility")
+        else -> CIRISColors.TextDim to category
     }
     Box(
         modifier = Modifier
             .testableResting(tag = "chip_health_reputation_category", text = label)
             .clip(RoundedCornerShape(50))
-            .background(bg)
+            .background(fg.copy(alpha = 0.15f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
@@ -182,8 +195,11 @@ private fun CategoryPill(category: String) {
 }
 
 @Composable
-private fun CompositeScoreHero(state: CellVizState) {
-    val hasLocal = state.localScore != null
+private fun CompositeScoreHero(reading: CapacityReading) {
+    val scored = reading as? CapacityReading.Scored
+    val answered = reading as? CapacityReading.Answered
+    val composite = reading.scored { it.composite }
+    val own = answered?.localScore?.let { scoreWord(it) } ?: NOT_READ
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -196,49 +212,44 @@ private fun CompositeScoreHero(state: CellVizState) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "COMPOSITE SCORE",
-                        color = CIRISColors.TextDim,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (state.isPreFetch) "—" else fmt(state.compositeScore),
-                        color = CIRISColors.TextPrimary,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.testable("stat_health_reputation_composite", if (state.isPreFetch) "—" else fmt(state.compositeScore)),
-                    )
-                    if (!state.isPreFetch && hasLocal) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            // Fleet only from a federation read; after the local
-                            // fallback the composite IS the local score, and
-                            // printing it as "Fleet" would claim a read.
-                            text = "Local: ${fmt(state.localScore!!)} · Fleet: " +
-                                (if (state.federationDataPresent) fmt(state.compositeScore) else "—"),
-                            color = CIRISColors.TextSecondary,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.testable("stat_health_reputation_local", fmt(state.localScore!!)),
-                        )
-                    }
-                }
+            Column {
+                Text(
+                    text = localizedString("surfaces.health_reputation.composite"),
+                    color = CIRISColors.TextDim,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = composite,
+                    color = CIRISColors.TextPrimary,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.testable("stat_health_reputation_composite", composite),
+                )
+                Spacer(Modifier.height(2.dp))
+                // The AI assistant's own score, as its answer gives it (CSD-044): never a reckoning of this app's.
+                Text(
+                    text = localizedString("surfaces.health_reputation.own_score", "n", own),
+                    color = CIRISColors.TextSecondary,
+                    fontSize = 11.sp,
+                    modifier = Modifier.testable("stat_health_reputation_local", own),
+                )
+            }
+            // Whose numbers the answer carries, by its own word (`metadata.scope`); without an answer nobody's.
+            if (answered != null) {
+                val scope = localizedString(
+                    if (scored != null) "surfaces.health_reputation.scope_both" else "surfaces.health_reputation.scope_local"
+                )
                 Surface(
                     color = CIRISColors.SignetTeal.copy(alpha = 0.18f),
                     shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.testableResting(tag = "chip_health_reputation_provenance", text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY"),
+                    modifier = Modifier.testableResting(tag = "chip_health_reputation_provenance", text = scope),
                 ) {
                     Text(
-                        text = if (hasLocal) "LOCAL + FLEET" else "FLEET ONLY",
+                        text = scope,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp,
@@ -247,9 +258,9 @@ private fun CompositeScoreHero(state: CellVizState) {
                     )
                 }
             }
-            if (!state.isPreFetch) {
+            if (scored != null) {
                 LinearProgressIndicator(
-                    progress = { state.compositeScore.coerceIn(0f, 1f) },
+                    progress = { scored.composite.toFloat().coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -258,20 +269,15 @@ private fun CompositeScoreHero(state: CellVizState) {
                     trackColor = CirisTheme.tokens.sunken,
                 )
             }
-            // FRAGILITY — only when measurably elevated, and restored here.
-            //
-            // The redesigned hero ended at the progress bar and nothing in this
-            // file read `fragilityIndex` any more, while the API and
-            // InteractViewModel still populate it. That silently removed the
-            // only precise elevated-fragility warning on this surface — an
-            // unbounded risk signal, dropped by a layout change.
-            if (!state.isPreFetch && state.fragilityIndex > 1.2f) {
-                Spacer(Modifier.height(4.dp))
+            // FRAGILITY — only when measurably elevated, and only from the
+            // reading that sent it: an index from an earlier answer says
+            // nothing about one that failed (CSD-004).
+            val fragility = scored?.fragilityIndex
+            if (fragility != null && fragility > 1.2) {
                 Text(
-                    text = "Fragility index: ${fmt2(state.fragilityIndex)}",
+                    text = localizedString("surfaces.health_reputation.fragility", "n", scoreWord(fragility)),
                     color = CIRISColors.StatusWarn,
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
                     modifier = Modifier.testable("txt_fragility_elevated"),
                 )
             }
@@ -283,8 +289,8 @@ private fun CompositeScoreHero(state: CellVizState) {
 private fun FactorRow(
     symbol: String,
     title: String,
-    /** The formatted reading, or null when the factor was not read. */
-    score: String?,
+    /** The factor as sent, or "—" when it was not read. */
+    score: String,
     description: String,
 ) {
     Surface(
@@ -331,9 +337,9 @@ private fun FactorRow(
                 )
             }
             Text(
-                text = score ?: "—",
-                modifier = Modifier.testable("factor_value_${symbol.lowercase()}", score ?: "—"),
-                color = if (score != null) CIRISColors.AccentCyan else CIRISColors.TextDim,
+                text = score,
+                modifier = Modifier.testable("factor_value_${symbol.lowercase()}", score),
+                color = if (score != NOT_READ) CIRISColors.AccentCyan else CIRISColors.TextDim,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
@@ -343,7 +349,7 @@ private fun FactorRow(
 }
 
 @Composable
-private fun CapacityMaturityNote(state: CellVizState) {
+private fun CapacityMaturityNote() {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -363,7 +369,7 @@ private fun CapacityMaturityNote(state: CellVizState) {
                 fontSize = 14.sp,
             )
             Text(
-                text = "σ-maturity tracks behavioral stability over time. As the agent completes interactions, sustained coherence confidence climbs.",
+                text = localizedString("surfaces.health_reputation.maturity"),
                 color = CIRISColors.TextDim,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -372,15 +378,12 @@ private fun CapacityMaturityNote(state: CellVizState) {
     }
 }
 
-/** Which state the one capacity read is in (CSD-004). Until an answer or a failure this holds nothing that says whether it was asked. */
-private fun readingState(state: CellVizState): String = when {
-    state.isPreFetch -> "loading"
-    state.federationDataPresent -> "populated"
-    else -> "error"
-}
-
+/**
+ * Which state the one capacity read is in, and what that means (CSD-004's `reading`): what the answer is and nothing more.
+ * It says nothing about detectors, because no answer of this route does.
+ */
 @Composable
-private fun FederationAttestationsSection(state: CellVizState) {
+private fun ReadingSection(reading: CapacityReading) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -389,140 +392,41 @@ private fun FederationAttestationsSection(state: CellVizState) {
             .border(1.dp, CirisTheme.tokens.hairline, RoundedCornerShape(10.dp))
             .padding(14.dp)
             .testable("card_federation_capacity_attestations")
-            .testable("state_health_reputation_reading", readingState(state)),
+            .testable("state_health_reputation_reading", reading.stateWord()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Federation attestations",
-                color = CIRISColors.TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            if (state.isPreFetch) {
-                Surface(
-                    color = CIRISColors.BusTool.copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(4.dp),
-                ) {
-                    Text(
-                        text = "WARMING UP",
-                        color = CIRISColors.BusTool,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.0.sp,
-                        modifier = Modifier
-                            .testable("federation_capacity_warming_up")
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            } else if (!state.federationDataPresent) {
-                // THE FETCH FINISHED; IT DID NOT SUCCEED. refreshCapacity()
-                // clears isPreFetch in its catch branch too, after computing a
-                // local score from service health — so keying LIVE on
-                // `!isPreFetch` announced federation detectors precisely when
-                // the federation call had failed.
-                Surface(
-                    color = CIRISColors.BusTool.copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(4.dp),
-                ) {
-                    Text(
-                        text = "LOCAL ONLY",
-                        color = CIRISColors.BusTool,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.0.sp,
-                        modifier = Modifier
-                            .testable("federation_capacity_local_only")
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            } else {
-                Surface(
-                    color = CIRISColors.SignetTeal.copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(4.dp),
-                ) {
-                    Text(
-                        text = "LIVE",
-                        color = CIRISColors.SignetTeal,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.0.sp,
-                        modifier = Modifier
-                            .testable("federation_capacity_live")
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        }
         Text(
-            text = when {
-                state.isPreFetch ->
-                    "Node capacity detectors warming up. Sustained coherence and manifold conformity readings will appear once initial metrics settle."
-                !state.federationDataPresent ->
-                    "Federation capacity standing is UNAVAILABLE — /v1/my-data/capacity did not answer, so the score above is a local " +
-                        "service-health estimate. Manifold conformity and distributive access detectors are not reporting."
-                else ->
-                    "Active federation capacity standing (capacity:sustained_coherence:v1). Coherence ratchet, manifold conformity, and distributive access detectors running in node core."
-            },
-            color = CIRISColors.TextDim,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
+            text = localizedString("surfaces.health_reputation.source"),
+            color = CIRISColors.TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
         )
+        when (reading) {
+            CapacityReading.Idle -> Unit
+            CapacityReading.Loading ->
+                StateBlock(ListState.Loading, tag = "state_health_reputation_reading__loading", inline = true)
+            is CapacityReading.NotRead -> ReadFailureBlock(
+                // Without the exception's own words: they are English, and a time-out's name the route.
+                failure = (reading.failure as? ReadFailure.Failed)?.copy(detail = null) ?: reading.failure,
+                tagPrefix = "federation_capacity",
+                refusedTag = "state_health_reputation_reading__refused",
+                inline = true,
+            )
+            is CapacityReading.OwnScoreOnly ->
+                ReadingLine(localizedString("surfaces.health_reputation.unknown"), "state_health_reputation_reading__unknown")
+            is CapacityReading.Scored ->
+                ReadingLine(localizedString("surfaces.health_reputation.populated"), "federation_capacity_live")
+        }
     }
 }
 
-/**
- * One factor as drawn: its value only when the five factors were READ from the
- * federation, otherwise null ("—").
- *
- * Before a fetch [CellVizState] holds DEFAULT (1.0 everywhere), and after a
- * failed or local-only fetch the factors are still those defaults. The hero
- * already drew "—" pre-fetch while five rows drew 1.00 under it — the screen
- * asserted `min(1,1,1,1,1) = —` (CSD-044). A factor nobody measured is not 1.00.
- */
-internal fun factorReading(state: CellVizState, score: Float): String? =
-    if (state.isPreFetch || !state.federationDataPresent) null else fmt(score)
-
-// Integer-math formatter — String.format is JVM-only in commonMain.
-private fun fmt(v: Float): String {
-    val hundredths = (v.coerceIn(0f, 1f) * 100f + 0.5f).toInt()
-    val whole = hundredths / 100
-    val frac = hundredths % 100
-    val fracStr = if (frac < 10) "0$frac" else "$frac"
-    return "$whole.$fracStr"
-}
-
-// Same formatter for unbounded values like fragility (capped at 9.99 for display).
-private fun fmt2(v: Float): String {
-    val capped = v.coerceIn(0f, 9.99f)
-    val hundredths = (capped * 100f + 0.5f).toInt()
-    val whole = hundredths / 100
-    val frac = hundredths % 100
-    val fracStr = if (frac < 10) "0$frac" else "$frac"
-    return "$whole.$fracStr"
-}
-
-/**
- * Deprecated overload — kept as the no-arg path for callers wired up before
- * the state-hoisted version landed. Renders a Coming Soon placeholder; new
- * callers should use the [state]-taking overload above.
- *
- * Once the CIRISApp.kt rewire wires every callsite through the state-hoisted
- * shape, delete this overload.
- */
-/**
- * Deprecated overload — kept as the no-arg path for callers wired up before
- * the state-hoisted version landed. Renders the live card with default state.
- */
-@Deprecated(
-    message = "Use the overload that takes CellVizState — the score now ships as a real card.",
-    replaceWith = ReplaceWith("HealthReputationScreen(state, onIssueClick)"),
-)
 @Composable
-fun HealthReputationScreen(onIssueClick: (String) -> Unit = {}) {
-    HealthReputationScreen(
-        state = CellVizState(),
-        onIssueClick = onIssueClick,
+private fun ReadingLine(text: String, tag: String) {
+    Text(
+        text = text,
+        color = CIRISColors.TextDim,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        modifier = Modifier.testable(tag, text),
     )
 }
