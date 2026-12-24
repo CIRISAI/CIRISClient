@@ -98,8 +98,11 @@ persist aggregate (`GET /v1/system/peers/federation-identity`), which no bare
 node serves, so on one it is neither asked nor drawn. The node's own signer key
 is the Identity card above it, which the node serves. With an AI assistant the
 card is drawn beside that read's answer and not without one: the keys, or
-"Identity initializing…" for the assistant's own 503. A refusal or a failure
-draws no card, so that line never stands for a state that will not resolve.
+"Identity initializing…" for the assistant's own 503. A key the answer doesn't
+carry is no reason to say so: the transport key, which CIRISAgent v3.1.1 never
+sends (`routes/system/peers.py:219` asks for the aggregate without one), is the
+not-read dash. A refusal or a failure draws no card, so "Identity initializing…"
+never stands for a state that will not resolve.
 
 ```yaml csd:states
 populated: {tag: screen_network_hub, renders: "the transport hub with its tiles"}
@@ -367,10 +370,11 @@ comment in §2.1 on what a read answers.
 
 **Unit tests.** `NetworkHubPageTest` (desktop) opens the hub on a device that
 answers over a socket: the key, with and without the peer counts, and its copy;
-a device that names no key; a read that failed; the assistant's identity, its
-503, and each answer that draws no card; no ask before an AI assistant is known
-to be there; a second visit that starts with no answer; an icon on the copy
-control and on every tile; and room for the copy control beside a long key.
+a device that names no key; a read that failed; the assistant's identity, with a
+dash for the transport key it doesn't send, its 503, and each answer that draws
+no card; no ask before an AI assistant is known to be there; a second visit that
+starts with no answer; an icon on the copy control and on every tile; and room
+for the copy control beside a long key.
 
 **The recommendation, so it is on the record.** `layer-global-commons` should
 route to `LayerHubScreen(scope = GLOBAL_COMMONS)` like its four siblings, and

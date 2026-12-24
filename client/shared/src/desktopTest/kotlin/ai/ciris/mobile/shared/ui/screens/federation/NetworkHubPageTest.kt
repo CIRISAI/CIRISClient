@@ -142,6 +142,8 @@ class NetworkHubPageTest {
             assertFalse(has(ID_CARD), "it has not answered yet")
             device.holds = { false }
             until("its identity") { has(ID_CARD) }
+            // It sends no transport key, in this answer or a later one, so "Identity initializing…" would stand there for good.
+            assertEquals(NOT_READ, text(ID_KEY))
             press(ID_COPY)
             assertTrue("ciris-agent-bootstrap" in it.clipboard.held.toString(), "${it.clipboard.held}")
         }
@@ -227,6 +229,9 @@ class NetworkHubPageTest {
         const val COPY = "btn_network_identity_copy"
         const val ID_CARD = "federation_id_card"
 
+        /** The card's first line: the assistant's transport key. */
+        const val ID_KEY = "federation_id_key"
+
         /** On the card only beside an identity; without one the card says "Identity initializing…". */
         const val ID_COPY = "federation_id_copy"
 
@@ -234,7 +239,8 @@ class NetworkHubPageTest {
             """{"data":{"capabilities":["metrics"],"crate_version":"47.7.1",${if (counts) """"peer_count_canonical":0,"peer_count_total":0,""" else ""}"server_version":"0.7.8","signer_key_id":${keyId?.let { "\"$it\"" }}}}"""
 
         val HELD = 200 to """{"data":{"aggregate":{"aggregate_version":1,"key_id":"ciris-agent-bootstrap","pqc_key_id":null,
-            "ed25519_pubkey_b64":"kZ8LeTWamqanch76C2g/me+5CVBSbSjmDVh8epkyOiE=","did_key":null},"node_code_key_id":"agent-e424cf301b6c",
+            "ed25519_pubkey_b64":"kZ8LeTWamqanch76C2g/me+5CVBSbSjmDVh8epkyOiE=","reticulum_x25519_pubkey_b64":null,
+            "reticulum_ed25519_pubkey_b64":null,"did_key":null},"node_code_key_id":"agent-e424cf301b6c",
             "node_code_pubkey_ed25519_base64":"doZ2dmvNfvnef/73L942IPWXDW2qsMS6S+cH9QY09Bo="},"metadata":{"timestamp":"2026-12-24T07:36:35Z"}}"""
     }
 }
