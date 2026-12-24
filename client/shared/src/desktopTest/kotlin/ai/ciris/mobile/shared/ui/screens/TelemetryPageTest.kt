@@ -96,7 +96,7 @@ class TelemetryPageTest {
         )
     }
 
-    private class Hand(val frames: () -> Unit) {
+    private class Hand(val until: (() -> Boolean) -> Unit, val frames: () -> Unit) {
         fun press(tag: String) {
             assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${FirstRunKit.registered.keys}")
             frames()
@@ -114,7 +114,7 @@ class TelemetryPageTest {
         FirstRunKit.registered.clear()
         FirstRunKit.Scene(500, 2400, 1f) { Page(vm) }.use { scene ->
             scene.frames(12)
-            Hand { scene.frames(12) }.steps()
+            Hand(scene::framesUntil) { scene.frames(12) }.steps()
         }
     }
 
@@ -260,6 +260,8 @@ class TelemetryPageTest {
             press("btn_telemetry_refresh")
             assertTrue("telemetry_loading" in on && "stat_telemetry_services_online" !in on, "${on.keys}")
             assertFalse(TestAutomation.triggerClick("btn_telemetry_refresh"), "off while the read is out")
+            until { "btn_telemetry_refresh__reason" in on }
+            assertEquals("mobile.state_loading", text("btn_telemetry_refresh__reason"), "and says why")
             fake.answerOverview = { throw answeredNo(423, """{"detail":{"kind":"stopped_by_owner","message":"stopped"}}""") }
             gate.complete(Unit)
             frames()

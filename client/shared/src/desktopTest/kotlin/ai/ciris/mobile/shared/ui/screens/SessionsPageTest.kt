@@ -70,9 +70,11 @@ class SessionsPageTest {
         assertEquals("WORK", vm.currentState.value.state)
         vm.stopPolling()
         device.hold = CountDownLatch(1)
+        val before = device.askedFor(health)
         vm.startPolling()
         assertEquals(CognitiveStateReading(), vm.currentState.value, "the last visit's state is no answer to this one")
         assertTrue(vm.isLoading.value)
+        awaitThat("this visit's read, before the 3 seconds of a timed one", ms = 2_500) { device.askedFor(health) > before }
     }
 
     @Test

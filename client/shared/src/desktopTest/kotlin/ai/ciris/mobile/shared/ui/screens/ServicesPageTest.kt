@@ -89,17 +89,26 @@ class ServicesPageTest {
     // csd-case: CSD-016 services=failed
     // csd-case: CSD-016 services.answer=refused
     // csd-case: CSD-016 services.answer=declined
+    // csd-case: CSD-016 services.answer=limited
     // csd-case: CSD-016 services.answer=not_here
     @Test
     fun a_no_an_absent_route_and_a_failure_are_three_things() {
         val stopped = """{"detail":{"kind":"stopped_by_owner","message":"This agent was stopped by its owner","since":"2026-12-24T07:00:00Z"}}"""
-        for ((answer, word) in listOf((423 to stopped) to "refused", (401 to """{"detail":"Invalid session token"}""") to "refused", (404 to "") to "not_on_this_node", (502 to "") to "error"))
-            reading(answer) { _, vm ->
-                vm.startPolling()
-                awaitThat("the answer ${answer.first}") { !vm.isLoading.value }
-                assertEquals(word, vm.servicesData.value.readFailure?.stateWord(), "${answer.first}")
-                assertFalse(vm.servicesData.value.hasReading)
-            }
+        val tooMany = """{"detail":"Too many requests. Please wait 5 seconds before retrying.","error":"rate_limit_exceeded","retry_after":5}"""
+        for ((answer, word, why) in listOf(
+            Triple(423 to stopped, "refused", "notice.stop.text"),
+            Triple(401 to """{"detail":"Invalid session token"}""", "refused", "auth.session_expired"),
+            Triple(429 to tooMany, "refused", "mobile.state_too_many_requests"),
+            Triple(404 to "", "not_on_this_node", null),
+            Triple(502 to "", "error", null),
+        )) reading(answer) { _, vm ->
+            vm.startPolling()
+            awaitThat("the answer ${answer.first}") { !vm.isLoading.value }
+            val failure = vm.servicesData.value.readFailure
+            assertEquals(word, failure?.stateWord(), "${answer.first}")
+            assertEquals(why, (failure as? ReadFailure.Refused)?.textKey, "each no has its own sentence: ${answer.first}")
+            assertFalse(vm.servicesData.value.hasReading)
+        }
     }
 
     // ── The page, drawn ─────────────────────────────────────────────────────

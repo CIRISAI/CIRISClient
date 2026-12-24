@@ -92,6 +92,16 @@ class HealthReputationPageTest {
         }
     }
 
+    /** The next read of the round, after one that answered: the score goes, and its category and its fragility index with it. */
+    @Test
+    fun a_later_read_that_failed_takes_the_held_score_away() = asking(scored) { device, vm, _ ->
+        vm.startPolling()
+        awaitThat("the reading") { vm.capacity.value is CapacityReading.Scored }
+        device.routes[route] = 500 to "{}"
+        vm.refreshCapacity()
+        assertEquals("error", vm.capacity.value.stateWord())
+    }
+
     /** A device that answers with no AI assistant is not asked, and does not warm up for ever. */
     @Test
     fun without_an_ai_assistant_nothing_is_asked_and_one_that_comes_later_is_asked_at_once() = asking(scored, mode = ClientMode.NODE) { device, vm, client ->

@@ -239,6 +239,17 @@ class SystemPageTest {
         assertEquals("mobile.interact_state_work", text("chip_system_cognitive_state"))
     }
 
+    /** The same for the figures: "3h 12m" and "12%" written by this screen would look right in English, and stay English in every language. */
+    @Test
+    fun the_time_it_has_run_and_every_unit_are_the_bundles() = drawn({ Page(read) }) {
+        assertEquals("mobile.services_healthy", text("chip_system_verdict"))
+        assertEquals("mobile.unit_hours_minutes", text("stat_system_uptime"))
+        assertEquals(
+            listOf("mobile.unit_percent", "mobile.setup_privacy_unit_mb", "mobile.unit_kg", "mobile.unit_kwh", "mobile.unit_dollars"),
+            listOf("cpu", "memory", "carbon", "energy", "cost").map { text("stat_system_$it") },
+        )
+    }
+
     @Test
     fun a_small_figure_is_rounded_and_not_cut_off_or_written_with_an_exponent() {
         assertEquals(listOf("0.02", "0.0002", "0.001", "12.0", "-0.4"),

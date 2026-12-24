@@ -856,7 +856,8 @@ class InteractViewModel(
         startCapacityRefresh()
     }
 
-    private suspend fun refreshCapacity() {
+    /** One read of the round. Not private for the test of a later read that failed: that one is 15 minutes away. */
+    internal suspend fun refreshCapacity() {
         val method = "refreshCapacity"
         // AGENT-only: a bare node serves no such route and has nothing to score (CSD-004), so nothing is asked.
         if (apiClient.isNodeMode()) {
