@@ -187,6 +187,25 @@ class VerifyAgentDrawnTest {
         }
     }
 
+    /** A device too old to say what it can do says that, and promises nothing of a newer one: in every language it is one sentence. */
+    // csd-case: CSD-087 caps=ok
+    @Test
+    fun aDeviceTooOldToSayPromisesNoNewerOne() {
+        FirstRunKit.Scene(420, 900, 1f) {
+            FirstRunKit.Themed { VerifyAgentScreen(capabilities = NodeCapabilities.UNDECLARED, nodeUrl = "n", onLookup = { LookupResult.NotFound }, onBack = {}) }
+        }.use { scene ->
+            scene.frames(3)
+            assertEquals("not_on_this_node", text("state_verify_declared"))
+            assertEquals(words("verify_undeclared_body"), text("state_verify_declared__not_on_this_node"))
+        }
+        val bundles = File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" && f.name != "manifest.json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        for (bundle in bundles) {
+            val said = Regex(""""verify_undeclared_body": "([^"]*)"""").find(bundle.readText())?.groupValues?.get(1).orEmpty()
+            assertTrue(said.isNotBlank() && said.count { it in ".。।။።۔" } <= 1, "${bundle.name}: $said")
+        }
+    }
+
     // csd-case: CSD-087 lookup.answer=not_served
     @Test
     fun aRouteTheDeviceDoesNotServeIsSaidAsThat() {
