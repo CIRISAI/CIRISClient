@@ -139,7 +139,11 @@ import kotlinx.serialization.json.put
 data class AdapterLoadResult(
     val success: Boolean,
     val adapterId: String?,
-    val message: String?
+    val message: String?,
+    /** What the AI assistant answered when it said no; null when it did it, or when nothing readable came back ([noAnswer]). */
+    val refusal: AnsweredError? = null,
+    /** Nothing readable came back: whether the adapter was loaded is NOT known. */
+    val noAnswer: Boolean = false,
 )
 
 /**
@@ -11563,10 +11567,13 @@ class CIRISApiClient internal constructor(
 
             if (!response.success) {
                 logError(method, "API returned non-success status: ${response.status}")
+                val said = answered(response, "API error: HTTP ${response.status}")
                 return AdapterLoadResult(
                     success = false,
                     adapterId = null,
-                    message = "API error: HTTP ${response.status}"
+                    message = said.message,
+                    refusal = said,
+                    noAnswer = noAnswerFor(said.status, said.refusal.reasonId),
                 )
             }
 
@@ -11574,22 +11581,26 @@ class CIRISApiClient internal constructor(
             val data = body.`data` ?: return AdapterLoadResult(
                 success = false,
                 adapterId = null,
-                message = "API returned null data"
+                message = "API returned null data",
+                noAnswer = true,
             )
 
             logInfo(method, "Adapter load result: success=${data.success}, adapterId=${data.adapterId}")
 
+            val loaded = data.success ?: false
             AdapterLoadResult(
-                success = data.success ?: false,
+                success = loaded,
                 adapterId = data.adapterId,
-                message = data.message
+                message = data.message,
+                refusal = if (loaded) null else AnsweredError("Adapter not loaded", NodeRefusal(null, data.message, response.status)),
             )
         } catch (e: Exception) {
             logException(method, e)
             AdapterLoadResult(
                 success = false,
                 adapterId = null,
-                message = "Error: ${e.message}"
+                message = "Error: ${e.message}",
+                noAnswer = true,
             )
         }
     }
@@ -16042,6 +16053,7 @@ class CIRISApiClient internal constructor(
                     localConsentRevoked = false,
                     noAnswer = noAnswerFor(response.status.value, refusal.reasonId),
                     reasonId = refusal.reasonId,
+                    refusal = answered(response, "API error: HTTP ${response.status}"),
                 )
             }
 
@@ -16050,6 +16062,8 @@ class CIRISApiClient internal constructor(
             logInfo(method, "Deletion result: status=${data?.status}, lensAccepted=${data?.lensRequestAccepted}")
 
             LensDeletionResult(
+                refusal = if (apiResponse.success == true) null
+                    else AnsweredError("Deletion not taken", NodeRefusal(null, data?.message ?: apiResponse.message, response.status.value)),
                 success = apiResponse.success ?: false,
                 agentIdHash = data?.agentIdHash,
                 status = data?.status ?: "unknown",
@@ -16275,11 +16289,14 @@ class CIRISApiClient internal constructor(
                 // 409 capture_switch_is_node_config is an ANSWER (the setting is the
                 // node's), read by member; the agent's message is not kept.
                 val refusal = TraceCaptureWire.readSwitchRefusal(response.status.value, errorBody)
+                val said = answered(response, "API error: HTTP ${response.status}")
                 return AccordSettingsUpdateResult(
                     success = false,
                     message = "API error: HTTP ${response.status}",
                     changes = emptyList(),
                     captureRefusal = refusal,
+                    refusal = said,
+                    noAnswer = noAnswerFor(said.status, said.refusal.reasonId),
                 )
             }
 
@@ -16298,7 +16315,8 @@ class CIRISApiClient internal constructor(
             AccordSettingsUpdateResult(
                 success = false,
                 message = "Error: ${e.message}",
-                changes = emptyList()
+                changes = emptyList(),
+                noAnswer = true,
             )
         } finally {
             client.close()
@@ -19008,6 +19026,8 @@ data class LensDeletionResult(
     val noAnswer: Boolean = false,
     /** The agent's reason id when it refused with one. */
     val reasonId: String? = null,
+    /** What the agent answered when it said no: the screen says it in words, never as a status. */
+    val refusal: AnsweredError? = null,
 )
 
 /**
@@ -19091,6 +19111,10 @@ data class AccordSettingsUpdateResult(
     val captureRefusal: CaptureSwitchRefusal? = null,
     /** Nothing was sent because nothing was left to send (edition 2 with `consent_given` dropped). */
     val nothingToSend: Boolean = false,
+    /** What the agent answered when it said no. */
+    val refusal: AnsweredError? = null,
+    /** Nothing readable came back: whether the setting was changed is NOT known. */
+    val noAnswer: Boolean = false,
 )
 
 // ===== CIRIS Capacity (Ratchet) Models =====
