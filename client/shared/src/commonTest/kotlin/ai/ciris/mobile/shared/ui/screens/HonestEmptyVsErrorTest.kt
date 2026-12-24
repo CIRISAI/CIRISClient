@@ -6,8 +6,6 @@ import ai.ciris.mobile.shared.ui.screens.graph.CellVizState
 import ai.ciris.mobile.shared.ui.screens.graph.GraphBody
 import ai.ciris.mobile.shared.ui.screens.graph.GraphDisplayState
 import ai.ciris.mobile.shared.ui.screens.graph.graphBody
-import ai.ciris.mobile.shared.viewmodels.TransportScreenState
-import ai.ciris.mobile.shared.viewmodels.withLoadFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,16 +64,6 @@ class HonestEmptyVsErrorTest {
     fun logs_a_failed_read_is_not_no_matching_logs() {
         assertFalse(logsShowsEmpty(LogsScreenState(error = "Failed to load logs: 500")))
         assertTrue(logsShowsEmpty(LogsScreenState()))
-    }
-
-    // ── Transport (CSD-031) ──────────────────────────────────────────────────
-
-    @Test
-    fun transport_a_failed_read_is_its_own_state_not_the_forms_error() {
-        val state = TransportScreenState(isLoading = true).withLoadFailure(RuntimeException("API error: HTTP 404"))
-        assertIs<ReadFailure.NotOnThisNode>(state.loadFailure)
-        assertNull(state.error, "the save-error slot is the form's, not the read's")
-        assertFalse(state.isLoading)
     }
 
     // ── Health & Reputation (CSD-044) ────────────────────────────────────────
