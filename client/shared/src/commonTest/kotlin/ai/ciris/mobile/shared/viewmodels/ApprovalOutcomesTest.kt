@@ -24,7 +24,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -124,8 +126,10 @@ class ApprovalOutcomesTest {
         )
     }
 
-    private fun page(api: Api, sink: Sink = Sink()) =
+    /** An open page polls without an end, and runTest runs what is left until nothing is: a test that fails lets go of it too. */
+    private fun TestScope.page(api: Api, sink: Sink = Sink()) =
         WiseAuthorityViewModel(api, ApprovalNotifier(sink, InMemoryNotifiedApprovalStore()))
+            .also { vm -> backgroundScope.coroutineContext.job.invokeOnCompletion { vm.viewModelScope.cancel() } }
 
     // ── The reads ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -145,7 +149,6 @@ class ApprovalOutcomesTest {
         api.status = { throw noAnswer }
         vm.startPolling(); runCurrent()
         assertNull(vm.waStatus.value, "nor is the one before it, after a read that failed")
-        vm.viewModelScope.cancel()
     }
 
     // csd-case: CSD-041 deferrals=failed
@@ -218,7 +221,6 @@ class ApprovalOutcomesTest {
         gate.complete(emptyList()); runCurrent()
         assertFalse(vm.isLoading.value)
         assertEquals(emptyList(), vm.deferrals.value)
-        vm.viewModelScope.cancel()
     }
 
     // ── A decision on a deferral ─────────────────────────────────────────────────────────────────────────────
@@ -445,6 +447,5 @@ class ApprovalOutcomesTest {
         gate.complete(true); runCurrent()
         vm.startPolling(); runCurrent()
         assertEquals(IdentityResolveOutcome.PlainApproved, vm.identityOutcome.value)
-        vm.viewModelScope.cancel()
     }
 }
