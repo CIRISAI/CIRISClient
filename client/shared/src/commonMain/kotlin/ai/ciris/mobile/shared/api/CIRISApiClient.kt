@@ -14308,7 +14308,7 @@ class CIRISApiClient internal constructor(
             hours: Int = 24,
             scope: String? = null,  // null = ALL SCOPES (multi-scope cylinder)
             nodeType: String? = null,
-            limit: Int = 1000,
+            limit: Int = MEMORIES_DRAWN,
             includeMetrics: Boolean = false  // Exclude telemetry by default for performance
         ): GraphDataResponse {
             val method = "getGraphData"
@@ -14342,9 +14342,11 @@ class CIRISApiClient internal constructor(
                     throw answered(timelineResponse, "API error: HTTP ${timelineResponse.status}")
                 }
 
-                val timelineBody: ai.ciris.api.models.SuccessResponseTimelineResponse = timelineResponse.body()
-                val timelineData = timelineBody.`data` ?: throw RuntimeException("API returned null data")
-                val nodes = timelineData.memories.take(limit)
+                val data = Json.parseToJsonElement(timelineResponse.bodyAsText()).jsonObject["data"] as? JsonObject
+                    ?: throw RuntimeException("API returned null data")
+                val timelineData = jsonConfig.decodeFromJsonElement(ai.ciris.api.models.TimelineResponse.serializer(), data)
+                val listed = timelineData.memories
+                val nodes = listed.take(limit) // newest first
 
                 // Edges now included in timeline response (batch fetched on server)
                 val edges = timelineData.edges
@@ -14367,7 +14369,8 @@ class CIRISApiClient internal constructor(
 
                 GraphDataResponse(
                     nodes = nodes,
-                    edges = visibleEdges
+                    edges = visibleEdges,
+                    cut = isCut(data) || listed.size > limit
                 )
             } catch (e: Exception) {
                 logException(method, e)
@@ -18776,7 +18779,9 @@ data class MemoryStatsApiData(
  */
 data class GraphDataResponse(
     val nodes: List<ai.ciris.api.models.GraphNode>,
-    val edges: List<ai.ciris.api.models.GraphEdge>
+    val edges: List<ai.ciris.api.models.GraphEdge>,
+    /** The range holds more memories than these (CIRISClient#627). */
+    val cut: Boolean = false
 )
 
 // ===== Tickets Data Models =====

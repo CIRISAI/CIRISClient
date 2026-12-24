@@ -50,9 +50,10 @@ class HonestEmptyVsErrorTest {
 
     @Test
     fun graph_memory_a_failed_read_is_not_also_empty() {
-        assertEquals(GraphBody.FAILED, graphBody(GraphDisplayState(error = "Failed to load graph: 500")))
-        assertEquals(GraphBody.EMPTY, graphBody(GraphDisplayState()))
-        assertEquals(GraphBody.LOADING, graphBody(GraphDisplayState(isLoading = true)))
+        assertEquals(GraphBody.FAILED, graphBody(GraphDisplayState(asked = true, failure = ReadFailure.Failed("API error: HTTP 500"))))
+        assertEquals(GraphBody.IDLE, graphBody(GraphDisplayState()), "nobody has asked yet")
+        assertEquals(GraphBody.EMPTY, graphBody(GraphDisplayState(asked = true)))
+        assertEquals(GraphBody.LOADING, graphBody(GraphDisplayState(asked = true, isLoading = true)))
     }
 
     // ── Memory (CSD-027) and Logs (CSD-029) ──────────────────────────────────

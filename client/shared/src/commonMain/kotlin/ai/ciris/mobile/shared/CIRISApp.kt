@@ -4547,10 +4547,12 @@ private fun CIRISAppSession(
                 val graphFilter by graphMemoryViewModel.filter.collectAsState()
                 val graphStats by graphMemoryViewModel.stats.collectAsState()
 
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
                     graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
                     graphMemoryViewModel.loadGraphData()
+                    // The next visit asks again: it does not open on this one's picture.
+                    onDispose { graphMemoryViewModel.dropPicture() }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
@@ -4598,8 +4600,8 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
                         graphMemoryViewModel.stopSimulation()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
+                    onSwitchToList = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Switching to the memory list")
                         currentScreen = Screen.Memory
                     }
                 )
