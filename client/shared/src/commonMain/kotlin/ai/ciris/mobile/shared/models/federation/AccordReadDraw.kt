@@ -23,15 +23,24 @@ object AccordReadDraw {
         else -> "mobile.constitutional_family_not_on_node"
     }
 
-    /** The holders line when no roster is listed. */
-    fun holdersLineKey(read: AccordRead): String = when (read) {
+    /**
+     * The holders line when no roster is listed. On edition 2 the trust root seats the holders, so a device that lists
+     * none says that nobody is seated; "registered" is what a holder was on the earlier mesh.
+     */
+    fun holdersLineKey(read: AccordRead, edition: NodeEdition): String = when (read) {
         AccordRead.ASKING -> "mobile.state_loading"
         AccordRead.FAILED -> "mobile.constitutional_holders_error"
         AccordRead.REFUSED -> "mobile.constitutional_holders_refused"
         AccordRead.NOT_ON_NODE -> "mobile.constitutional_holders_not_on_node"
         AccordRead.NOT_JUDGED -> "mobile.constitutional_holders_not_judged"
-        AccordRead.ANSWERED -> "mobile.constitutional_holders_none"
+        AccordRead.ANSWERED ->
+            if (edition == NodeEdition.EDITION_2) "mobile.constitutional_holders_none_seated"
+            else "mobile.constitutional_holders_none"
     }
+
+    /** The Accord screen's roster when the node listed nobody: the same two facts as [holdersLineKey]. */
+    fun rosterEmptyKey(edition: NodeEdition): String =
+        if (edition == NodeEdition.EDITION_2) "mobile.constitutional_holders_none_seated" else "mobile.accord_holders_empty"
 
     /**
      * The one sentence a section of the Accord screen draws instead of its list, or

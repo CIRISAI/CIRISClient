@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.viewmodels.AccordRead
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
@@ -31,15 +32,28 @@ class AccordReadDrawTest {
 
     @Test
     fun theHoldersLineIsNoneOnlyForAnAnsweredRead() {
-        for (r in AccordRead.entries) {
-            val key = AccordReadDraw.holdersLineKey(r)
-            if (r == AccordRead.ANSWERED) assertEquals("mobile.constitutional_holders_none", key)
-            else assertNotEquals("mobile.constitutional_holders_none", key, "$r")
+        for (e in NodeEdition.entries) {
+            val none = if (e == NodeEdition.EDITION_2) "mobile.constitutional_holders_none_seated" else "mobile.constitutional_holders_none"
+            for (r in AccordRead.entries) {
+                val key = AccordReadDraw.holdersLineKey(r, e)
+                if (r == AccordRead.ANSWERED) assertEquals(none, key, "$e")
+                else assertFalse(key.startsWith("mobile.constitutional_holders_none"), "$r $e: $key")
+            }
+            assertEquals("mobile.constitutional_holders_error", AccordReadDraw.holdersLineKey(AccordRead.FAILED, e))
+            assertEquals("mobile.constitutional_holders_refused", AccordReadDraw.holdersLineKey(AccordRead.REFUSED, e))
+            assertEquals("mobile.constitutional_holders_not_on_node", AccordReadDraw.holdersLineKey(AccordRead.NOT_ON_NODE, e))
+            assertEquals("mobile.constitutional_holders_not_judged", AccordReadDraw.holdersLineKey(AccordRead.NOT_JUDGED, e))
         }
-        assertEquals("mobile.constitutional_holders_error", AccordReadDraw.holdersLineKey(AccordRead.FAILED))
-        assertEquals("mobile.constitutional_holders_refused", AccordReadDraw.holdersLineKey(AccordRead.REFUSED))
-        assertEquals("mobile.constitutional_holders_not_on_node", AccordReadDraw.holdersLineKey(AccordRead.NOT_ON_NODE))
-        assertEquals("mobile.constitutional_holders_not_judged", AccordReadDraw.holdersLineKey(AccordRead.NOT_JUDGED))
+    }
+
+    /** Edition 2's holders are seated by the trust root: neither page speaks of a registry there. */
+    @Test
+    fun nobodyIsSaidToBeUnregisteredWhereHoldersAreSeated() {
+        for (key in listOf(
+            AccordReadDraw.holdersLineKey(AccordRead.ANSWERED, NodeEdition.EDITION_2),
+            AccordReadDraw.rosterEmptyKey(NodeEdition.EDITION_2),
+        )) assertEquals("mobile.constitutional_holders_none_seated", key)
+        assertEquals("mobile.accord_holders_empty", AccordReadDraw.rosterEmptyKey(NodeEdition.EDITION_1))
     }
 
     @Test
