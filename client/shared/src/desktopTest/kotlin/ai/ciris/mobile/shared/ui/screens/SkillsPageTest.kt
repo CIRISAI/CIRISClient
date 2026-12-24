@@ -312,9 +312,18 @@ class SkillsPageTest {
             assertFalse(says(word("mobile.skill_import_analyzing")))
             press("btn_skill_import_close")
 
+            // Confirmed once more while it is out: not sent again. Asked about once more: the question goes with the skill.
+            press("btn_delete_skill_imported_weather")
+            press("btn_skill_remove_confirm")
+            until("the question to close") { "btn_skill_remove_confirm" !in this }
+            press("btn_delete_skill_imported_weather")
+            until("the question") { "btn_skill_remove_confirm" in this }
+
             agent.answer(list, carried())
             out.countDown()
             untilText("state_skills_held_list", "empty")
+            until("no question about a skill that is gone") { "btn_skill_remove_confirm" !in this }
+            assertEquals(listOf(remove), agent.writes(), "sent once")
             assertFalse("txt_skills_remove_declined" in this || "txt_skills_remove_unknown" in this)
         }
     }

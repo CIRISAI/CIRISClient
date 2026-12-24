@@ -243,17 +243,25 @@ class SkillImportViewModel(
         _pendingRemoval.value = null
     }
 
+    /** The removals that are out, by module: none is sent twice. */
+    private val removing = mutableSetOf<String>()
+
     /** The person confirmed: `DELETE /v1/system/adapters/imported-skills/{module}`. Whatever it came to, the list is read again. */
     fun confirmRemoval() {
         val skill = _pendingRemoval.value ?: return
         _pendingRemoval.value = null
         _removeResult.value = null
+        if (!removing.add(skill.moduleName)) return // the one that is out tells what came of it
         viewModelScope.launch {
             try {
                 apiClient.deleteImportedSkill(skill.moduleName)
+                // Asked about again meanwhile: it is gone, so there is nothing left to ask.
+                if (_pendingRemoval.value?.moduleName == skill.moduleName) _pendingRemoval.value = null
             } catch (e: Exception) {
                 if (e is CancellationException && !currentCoroutineContext().isActive) throw e
                 _removeResult.value = AssistantSaid.of(e)
+            } finally {
+                removing -= skill.moduleName
             }
             fetchImportedSkills()
         }
