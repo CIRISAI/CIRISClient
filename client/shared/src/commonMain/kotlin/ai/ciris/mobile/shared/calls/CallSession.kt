@@ -458,15 +458,17 @@ class CallSession(
                 }
                 is CallEvent.MemberMustUpdate -> {
                     PlatformLogger.i(TAG, "[member] must update member=${event.member ?: "-"} node=${event.node ?: "-"}")
-                    call.copy(mustUpdate = call.mustUpdate + (event.member ?: event.node.orEmpty()))
+                    val who = event.member ?: event.node.orEmpty()
+                    call.named(who, event.person).copy(mustUpdate = call.mustUpdate + who)
                 }
                 is CallEvent.MemberInOtherCall -> {
                     PlatformLogger.i(TAG, "[member] in another call member=${event.member ?: "-"} node=${event.node ?: "-"}")
-                    call.copy(inOtherCall = call.inOtherCall + (event.member ?: event.node.orEmpty()))
+                    val who = event.member ?: event.node.orEmpty()
+                    call.named(who, event.person).copy(inOtherCall = call.inOtherCall + who)
                 }
                 is CallEvent.MemberWaits -> {
                     PlatformLogger.i(TAG, "[member] waits member=${event.member ?: "-"} cause=${event.cause ?: "-"}")
-                    if (event.member == null) call.copy(othersWait = true) else call.copy(waits = call.waits + event.member)
+                    if (event.member == null) call.copy(othersWait = true) else call.named(event.member, event.person).copy(waits = call.waits + event.member)
                 }
                 is CallEvent.OwnMediaWithheld -> {
                     PlatformLogger.w(TAG, "[media] own media withheld stream=${event.stream?.take(12) ?: "-"}")
@@ -1388,15 +1390,15 @@ sealed interface CallEvent {
      */
     data class NewCallWanted(val why: String?) : CallEvent
 
-    /** Someone in the room cannot join this call until their app is updated (`member_must_update`). */
-    data class MemberMustUpdate(val member: String?, val node: String?) : CallEvent
+    /** Someone in the room cannot join this call until their app is updated (`member_must_update`). [person] is their fed-ID, where the node knows it. */
+    data class MemberMustUpdate(val member: String?, val node: String?, val person: String? = null) : CallEvent
     /** Someone in the room is in another call (`member_in_other_call`). */
-    data class MemberInOtherCall(val member: String?, val node: String?) : CallEvent
+    data class MemberInOtherCall(val member: String?, val node: String?, val person: String? = null) : CallEvent
     /**
      * Someone is waiting to be let into this call (`member_waits {member, cause}`); with no
      * [member], some people are, and the node does not say who.
      */
-    data class MemberWaits(val member: String?, val cause: String?) : CallEvent
+    data class MemberWaits(val member: String?, val cause: String?, val person: String? = null) : CallEvent
 
     /** The node is holding back some of what this device sends: its uplink is slow (`own_media_withheld`). */
     data class OwnMediaWithheld(val stream: String?) : CallEvent
@@ -1559,10 +1561,10 @@ sealed interface CallEvent {
                 "call_started" -> CallStarted
                 "first_sound" -> FirstSound(o.l("asked_ms"), o.l("let_in_ms"), o.l("heard_ms"))
                 "start_a_new_call" -> NewCallWanted(o.s("why"))
-                "member_must_update" -> if (o.s("member") != null || o.s("node") != null) MemberMustUpdate(o.s("member"), o.s("node")) else null
-                "member_in_other_call" -> if (o.s("member") != null || o.s("node") != null) MemberInOtherCall(o.s("member"), o.s("node")) else null
+                "member_must_update" -> if (o.s("member") != null || o.s("node") != null) MemberMustUpdate(o.s("member"), o.s("node"), o.s("person")) else null
+                "member_in_other_call" -> if (o.s("member") != null || o.s("node") != null) MemberInOtherCall(o.s("member"), o.s("node"), o.s("person")) else null
                 // `member: null` is the node's own way of saying "some people, not named".
-                "member_waits" -> MemberWaits(o.s("member"), o.s("cause"))
+                "member_waits" -> MemberWaits(o.s("member"), o.s("cause"), o.s("person"))
                 "own_media_withheld" -> OwnMediaWithheld(o.s("stream"))
                 "own_media_resumed" -> OwnMediaResumed(o.l("withheld_ms"))
                 "target_bitrate" -> TargetBitrate(o.l("bps"))

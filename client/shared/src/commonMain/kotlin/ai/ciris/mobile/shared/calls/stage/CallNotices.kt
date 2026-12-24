@@ -79,7 +79,8 @@ fun rank(s: CallState.InCall, facts: NoticeFacts): List<Notice> = buildList {
     if (!s.videoAllowed) add(Notice(NoticeKind.VIDEO_LIMITED, detail = s.videoMaxPeople?.toString()))
     if (s.ownMediaWithheld) add(Notice(NoticeKind.OWN_WITHHELD))
     s.mustUpdate.forEach { add(Notice(NoticeKind.MUST_UPDATE, it)) }
-    s.inOtherCall.forEach { add(Notice(NoticeKind.IN_OTHER_CALL, it)) }
+    // Of someone the ring found busy its own line says it, under the name or in People: it is said once (CSD-134 §2.7).
+    s.inOtherCall.filter { s.rung[it] != RungState.BUSY }.forEach { add(Notice(NoticeKind.IN_OTHER_CALL, it)) }
     s.waits.forEach { add(Notice(NoticeKind.MEMBER_WAITS, it)) }
     if (s.othersWait) add(Notice(NoticeKind.MEMBERS_WAIT))
     s.attendees.values.forEach { a -> a.videoPaused?.takeIf { it.isNotEmpty() }?.let { add(Notice(NoticeKind.PAUSED, a.member, it)) } }
