@@ -650,8 +650,8 @@ again. The model has no timer here either: it has that end, a refusal with Try a
 * The hardware controls' values are not followed after Apply; the CIRIS ID item uses them.
 * The add-a-device path's request and its match code are CSD-093's, drawn in step 1's section, where
   the request is normally sent; here the join is one write with one outcome (it sends the request only
-  if none is live, then waits for the seat), and its owner session is the `session` item. While it
-  waits, the code draws CSD-093's digits, words and state line under the item.
+  if none is live, then waits for the seat), and its owner session is the `session` item. A request
+  first sent here draws no match code (CSD-093 gap `no-code-when-sent-at-apply`).
 * **The joined session is kept only if it opens the owner's surface (CIRISClient#408).** The order is
   the node's (`src/add_device.rs`): the join seats this device, makes the node the person's
   (`node_owner: bound`), and only then reports `session: waiting`; the app that asked collects it once

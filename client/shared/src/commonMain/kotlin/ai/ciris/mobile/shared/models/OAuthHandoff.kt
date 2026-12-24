@@ -71,15 +71,13 @@ data class HeldHandoff(
 /**
  * The node's terminal error body on the OAuth hand-off endpoint, e.g.
  * `{"reason_id":"auth.oauth.store_unavailable","status":"..."}`. Human message
- * is derived from [reasonId] client-side; a flow parked as failed also carries
- * the node's own words in [error], for a reason this app has no sentence for.
+ * is derived from [reasonId] client-side (the body carries no prose).
  */
 @Serializable
 data class OAuthHandoffError(
     @SerialName("reason_id")
     val reasonId: String? = null,
     val status: String? = null,
-    val error: String? = null,
 )
 
 /**
@@ -107,7 +105,7 @@ sealed class OAuthHandoffPoll {
     data class Held(val held: HeldHandoff) : OAuthHandoffPoll()
 
     /** The node reported a terminal failure for this flow. Stop and show it. */
-    data class Failed(val reasonId: String?, val status: String?, val own: String? = null) : OAuthHandoffPoll()
+    data class Failed(val reasonId: String?, val status: String?) : OAuthHandoffPoll()
 
     companion object {
         private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -127,7 +125,7 @@ sealed class OAuthHandoffPoll {
             if (statusCode == 204) return Pending
             val err = runCatching { json.decodeFromString(OAuthHandoffError.serializer(), body) }.getOrNull()
             if (statusCode in 200..299) {
-                if (err?.status == "failed") return Failed(err.reasonId, err.status, err.error)
+                if (err?.status == "failed") return Failed(err.reasonId, err.status)
                 // A held sign-in carries no access_token, so it is read before the session shape: read as a session
                 // it was Unclear, and the next poll was told the flow had expired (the node hands it over once).
                 if (err?.status == "held") {
@@ -136,7 +134,7 @@ sealed class OAuthHandoffPoll {
                 return runCatching { Ready(json.decodeFromString(OAuthHandoff.serializer(), body)) }
                     .getOrDefault(Unclear)
             }
-            return if (err?.reasonId != null) Failed(err.reasonId, err.status, err.error) else Unclear
+            return if (err?.reasonId != null) Failed(err.reasonId, err.status) else Unclear
         }
     }
 }

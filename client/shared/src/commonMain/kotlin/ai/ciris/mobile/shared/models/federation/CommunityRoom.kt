@@ -235,10 +235,6 @@ data class CommunityChangeApplied(
     @SerialName("key_id")
     val keyId: String? = null,
     val members: List<CommunityRoomMember> = emptyList(),
-    /** What a leave came to (0.6): `left`, `left_here`, `declined`, `invitation_dropped`, or `own_notes`, where nothing changed. */
-    val state: String? = null,
-    /** False: the leave is made on this device, and the others see it when it can reach them (0.6). */
-    val everywhere: Boolean = true,
 )
 
 /**

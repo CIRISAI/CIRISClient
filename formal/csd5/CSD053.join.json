@@ -7,7 +7,7 @@
  "card": "CSD-053",
  "surface": "manage_consent",
  "registry_draft": 7,
- "distinct_states": 1462,
+ "distinct_states": 754,
  "context": [
   "window"
  ],
@@ -51,29 +51,11 @@
     "verb": "GET",
     "path": "/v1/setup/owned-nodes"
    }
-  },
-  "edition": {
-   "of": [],
-   "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "one",
-      "two"
-     ]
-    }
-   },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/federation/conformance"
-   }
   }
  },
  "previews": {},
  "defs": {
   "populated": "nodes = ok and nodes.pair",
-  "edition_one": "edition = ok and edition.kind = one",
   "busy": "setup = pending or revoke = pending"
  },
  "writes": {
@@ -102,16 +84,15 @@
      },
      "shows": [],
      "sent_from": "confirm",
-     "while": "populated and edition_one",
+     "while": "populated",
      "opened_by": [
       {
        "id": "setup",
-       "present": "populated and edition_one",
-       "enabled": "not busy",
+       "present": "populated",
+       "enabled": "setup != pending",
        "per": null,
        "tags": {
-        "root": "btn_manage_consent_setup",
-        "reason": "btn_manage_consent_setup__reason"
+        "root": "btn_manage_consent_setup"
        }
       }
      ]
@@ -138,8 +119,7 @@
      "id": "revoke",
      "primitive": "Action",
      "tags": {
-      "root": "btn_manage_consent_revoke",
-      "reason": "btn_manage_consent_revoke__reason"
+      "root": "btn_manage_consent_revoke"
      },
      "shows": [],
      "sent_from": "action",
@@ -217,33 +197,13 @@
    }
   },
   {
-   "id": "door",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "edition"
-   },
-   "per": null,
-   "present": "populated and not edition_one",
-   "tags": {
-    "root": "state_manage_consent_door",
-    "loading": "state_manage_consent_door__loading",
-    "error": "state_manage_consent_door__error",
-    "not_on_this_node": "state_manage_consent_door__not_on_this_node"
-   },
-   "states": {
-    "loading": "edition = pending",
-    "error": "edition = failed",
-    "not_on_this_node": "edition = ok and edition.kind = two"
-   }
-  },
-  {
    "id": "running",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "setup"
    },
    "per": null,
-   "present": "populated and edition_one and setup = pending",
+   "present": "populated and setup = pending",
    "tags": {
     "root": "txt_manage_consent_running"
    }

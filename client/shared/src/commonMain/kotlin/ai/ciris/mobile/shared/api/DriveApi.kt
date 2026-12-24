@@ -82,13 +82,6 @@ interface DriveApi {
     suspend fun appealItem(roomId: String, itemId: String, grounds: String?, outcome: String?): Unit =
         throw UnsupportedOperationException("appealItem")
 
-    /**
-     * What a withdraw does on this node: `withdraw_effect`, which `GET /v1/chat/{room}/messages` of the file's own room
-     * carries and no drive route does (CSD-007 section 2.1). Null: the answer has no such member.
-     */
-    suspend fun readWithdrawEffect(roomId: String): ai.ciris.mobile.shared.models.chat.WithdrawEffect? =
-        throw UnsupportedOperationException("readWithdrawEffect")
-
     /** `DELETE /v1/files/{id}`: withdraw; author only. */
     suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?): Unit =
         throw UnsupportedOperationException("withdrawFile")
@@ -201,7 +194,6 @@ class ClientDrive(
     override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer =
         if (v62) CustodyAnswer.V62(client.readFileCustodyV62(attestationId, nodeUrl()))
         else CustodyAnswer.V5(client.readFileCustody(attestationId, cohort, roomId, nodeUrl = nodeUrl()))
-    override suspend fun readWithdrawEffect(roomId: String) = client.listChatMessages(roomId, nodeUrl()).withdrawEffect
     override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) =
         client.withdrawFile(attestationId, cohort, roomId, nodeUrl())
     override suspend fun revealItem(roomId: String, itemId: String) =

@@ -9,7 +9,7 @@ merge:
       content_id: {example: &digest 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08}      # of the four bytes "test"
     reads:
       peers:
-        asked: [open]          # the page asks as it opens
+        asked: [open]          # the page asks as it opens; its refresh has no tag yet (gap controls-untagged)
         answers:
           known:    {real: peer, carries: {answer: listed, rows: true}}
           nobody:   {status: 200, body: {peers: [], total: 0}, carries: {answer: listed, rows: false}}                  # federation_peers.rs:531
@@ -22,13 +22,11 @@ merge:
             status: 200
             body: {data: {content_id: *digest, content_type: null, payload_base64: dGVzdA==, size_bytes: 4, fetched_at: "2026-12-01T09:00:00+00:00"}}
             carries: {answer: fetched}
-          miss:                              # :657-666
+          miss:                              # :657-666. FETCH_FAILED (:667-690) comes with a 503 and is another sentence: an answer has one status and one text for all its ids
             status: 404
             keyed_on: error
             reasons: [CONTENT_MISS, FETCH_FAILED]
             words: Content not found at this peer      # network.content.error.not_found, the app's own for a miss
             body: {content_id: *digest, peer_key_id: node-9f3c2a71, reason: not held}
-            by_id:                           # :667-690, and network.content.error.not_answered
-              FETCH_FAILED: {status: 503, words: "The peer didn't answer in time, or couldn't be reached", body: {detail: "transport error: link timed out"}}
             carries: {answer: refused}
           not_the_owner: {status: 403, body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}, carries: {answer: declined}}      # :604

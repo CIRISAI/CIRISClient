@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.platform
 
-import ai.ciris.mobile.shared.backend.HomeHeldBy
 import java.io.File
 import java.time.Instant
 import kotlin.math.abs
@@ -26,22 +25,15 @@ import kotlinx.serialization.json.jsonPrimitive
  * only; nothing here ends a process.
  */
 internal object HomeHolder {
-    /** Who has a home open: which program, and its process. As text, the words for a log and an error's detail. */
-    data class Holder(val by: HomeHeldBy, val pid: Long) {
-        override fun toString() = (if (by == HomeHeldBy.ASSISTANT) "the AI assistant" else "another CIRIS") + " (process $pid)"
-    }
-
     /** Who has [home] open, in words for a log and an error's detail; null when nobody is known to. */
-    fun of(home: File, startOf: (Long) -> Started = ::started): String? = who(home, startOf)?.toString()
-
-    fun who(home: File, startOf: (Long) -> Started = ::started): Holder? {
+    fun of(home: File, startOf: (Long) -> Started = ::started): String? {
         read(File(home, "run/ciris-agent.json"))?.let { f ->
             val pid = f.number("pid")?.toLong()
             val began = f.number("started")
             if (pid != null) when (val s = startOf(pid)) {
                 Started.NotRunning -> Unit
-                Started.Unknown -> return Holder(HomeHeldBy.ASSISTANT, pid)
-                is Started.At -> if (began == null || abs(s.epochSeconds - began) < 3.0) return Holder(HomeHeldBy.ASSISTANT, pid)
+                Started.Unknown -> return "the AI assistant (process $pid)"
+                is Started.At -> if (began == null || abs(s.epochSeconds - began) < 3.0) return "the AI assistant (process $pid)"
             }
         }
         read(File(home, "data/serving.json"))?.let { f ->
@@ -49,9 +41,9 @@ internal object HomeHolder {
             val served = f.text("started_at")?.let { runCatching { Instant.parse(it) }.getOrNull() }
             if (pid != null && served != null) when (val s = startOf(pid)) {
                 Started.NotRunning -> Unit
-                Started.Unknown -> return Holder(HomeHeldBy.ANOTHER_CIRIS, pid)
+                Started.Unknown -> return "another CIRIS (process $pid)"
                 // The process that serves began before it served; a later one with its pid did not.
-                is Started.At -> if (s.epochSeconds <= served.toEpochMilli() / 1000.0 + 1.0) return Holder(HomeHeldBy.ANOTHER_CIRIS, pid)
+                is Started.At -> if (s.epochSeconds <= served.toEpochMilli() / 1000.0 + 1.0) return "another CIRIS (process $pid)"
             }
         }
         return null

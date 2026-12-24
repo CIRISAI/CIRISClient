@@ -1,6 +1,6 @@
 # CSD-085 (Claim a node): the members the prototype proposes; nothing the card says is changed.
 # A claim leaves this device only after the app has read the typed code itself and got the same code back from the address it names
-# (NodeSwitcherViewModel.kt:734-792): with made-up words nothing is sent. So every claim needs another node that runs and is nobody's yet,
+# (NodeSwitcherViewModel.kt:699-757): with made-up words nothing is sent. So every claim needs another node that runs and is nobody's yet,
 # and that node's own code and PIN in the fields, which no fixed `example:` can hold.
 # Left open: the approval of a template's base link and the reads around it come only after a claim that landed on an assistant.
 merge:

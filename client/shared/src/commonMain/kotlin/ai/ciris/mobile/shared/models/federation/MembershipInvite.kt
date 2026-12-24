@@ -150,12 +150,6 @@ data class InboxInvite(
      * When present, each community hub shows only its own tier's invitations.
      */
     val tier: String? = null,
-    /**
-     * Whether the group is a private room, as every group is that this app founds. A node from 0.6 on says it on every
-     * row; null is a node that doesn't. In a private room everybody has a key of that room alone, so the key that
-     * invited names nobody.
-     */
-    @SerialName("private") val privateRoom: Boolean? = null,
 ) {
     /** Proven, or a node that does not say. Null and false are alike. */
     val proven: Boolean get() = inviterProven == true
@@ -163,11 +157,10 @@ data class InboxInvite(
     /**
      * **THE PERSON, ONLY WHERE THE NODE PROVED THEM.** Anybody can write another person's key into an invitation, so
      * what an unproven one says ([claimsToBe]) is a CLAIM and these two are null: no
-     * path that matches an invitation to a contact, or names its sender, can take the claim for the person. The key that
-     * invited is a person's only outside a private room ([privateRoom]).
+     * path that matches an invitation to a contact, or names its sender, can take the claim for the person.
      */
     val chatWith: String? get() = claimedChatWith.takeIf { proven }
-    val proposerKeyId: String? get() = claimedProposerKeyId.takeIf { proven && privateRoom != true && it.isNotBlank() }
+    val proposerKeyId: String? get() = claimedProposerKeyId.takeIf { proven && it.isNotBlank() }
 
     companion object {
         const val KIND_FAMILY = "family"
@@ -187,8 +180,7 @@ data class InviteInbox(
 /**
  * `POST /v1/self/invites/{proposal_id}/{accept,decline}` → `{state, proposal_id,
  * reply_id, group_kind, group_id, awaiting}`. `awaiting` is set on an accept:
- * the group's widening still has to seat them. [state] is `accepted`, `declined`
- * or [DECLINED_HERE].
+ * the group's widening still has to seat them.
  */
 @Serializable
 data class InviteAnswer(
@@ -198,12 +190,7 @@ data class InviteAnswer(
     @SerialName("group_kind") val groupKind: String? = null,
     @SerialName("group_id") val groupId: String? = null,
     val awaiting: String? = null,
-) {
-    companion object {
-        /** The invitation is dropped on this device and nobody was told: the person had no key to answer with. */
-        const val DECLINED_HERE = "declined_here"
-    }
-}
+)
 
 /** `DELETE …/invites/{proposal_id}` → `{state: "withdrawn", proposal_id, withdrawal_id}`. */
 @Serializable

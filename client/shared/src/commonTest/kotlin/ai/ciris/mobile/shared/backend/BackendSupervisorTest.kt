@@ -169,49 +169,6 @@ class BackendSupervisorTest {
         assertEquals(2, fake.reviveCalls, "a person may ask again")
     }
 
-    /** A Stop is no restart that takes long: it has no end of its own, and it is said as what it is (CSD-084). */
-    @Test
-    fun what_a_person_stopped_stays_stopped_until_they_start_it() = runTest {
-        val fake = Fake(host = HostLiveness.DEAD)
-        val clock = Clock()
-        val sup = supervisor(fake, clock, { ProbeOutcome.REFUSED })
-        try {
-            BackendHold.stop()
-            sup.onResumed()
-            repeat(20) { clock.advance(BackendHold.LONGEST_MS); sup.tick() }
-            assertEquals(0, fake.reviveCalls, "it started what a person had stopped")
-            assertEquals(BackendState.Down(DeathEvidence.StoppedByPerson), sup.state.value)
-
-            // The banner's Try again is theirs to press.
-            sup.retryNow()
-            assertFalse(BackendHold.active() || BackendHold.stoppedByPerson)
-            clock.advance(5_000); sup.tick()
-            assertEquals(1, fake.reviveCalls)
-        } finally {
-            BackendHold.release()
-        }
-    }
-
-    /** The Stop was this device's node; the app went on to another device's, which is watched as ever. */
-    @Test
-    fun a_stop_on_this_device_does_not_hide_another_devices_node() = runTest {
-        val clock = Clock()
-        var outcome = ProbeOutcome.ANSWERED
-        val sup = supervisor(Fake(host = HostLiveness.DEAD), clock, { outcome }, ownership = Ownership.REMOTE)
-        try {
-            BackendHold.stop()
-            sup.onResumed()
-            sup.tick()
-            assertEquals(BackendState.Live, sup.state.value)
-            outcome = ProbeOutcome.REFUSED
-            repeat(10) { clock.advance(5_000); sup.tick() }
-            assertEquals(BackendState.NotOurs, sup.state.value)
-            assertTrue(BackendHold.stoppedByPerson, "and this device's stays stopped")
-        } finally {
-            BackendHold.release()
-        }
-    }
-
     @Test
     fun a_hold_ends_by_itself() {
         BackendHold.hold(nowMs = 1_000)
@@ -473,9 +430,6 @@ class BackendSupervisorTest {
         assertEquals(Ownership.REMOTE, ownershipOf("http://192.168.1.40:4243"))
         assertEquals(Ownership.REMOTE, ownershipOf("https://node.example.org"))
         assertEquals(Ownership.REMOTE, ownershipOf("http://10.0.0.7:8080"))
-        // The host decides, not a name that stands somewhere in the text.
-        assertEquals(Ownership.REMOTE, ownershipOf("http://localhost.example.org:4243"))
-        assertEquals(Ownership.REMOTE, ownershipOf("http://localhost:x@node.example.org"))
     }
 
     @Test

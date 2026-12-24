@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.api
 
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.federation.PeeringRequest
 import ai.ciris.mobile.shared.models.federation.PeeringResponse
@@ -26,12 +25,6 @@ interface PeeringApi {
     /** `GET {localNodeUrl}/v1/setup/owned-nodes` — the node pair the card defaults from. */
     suspend fun ownedNodes(): OwnedNodesDto
 
-    /**
-     * `GET {nodeUrl}/v1/federation/conformance` — which mesh node A is on. From edition 2 on the peering POST answers 501
-     * (`federation.peering_not_in_0_6`), so it is asked before a set-up is offered. Unread is [NodeEdition.UNKNOWN].
-     */
-    suspend fun edition(nodeUrl: String): NodeEdition
-
     /** `GET {nodeUrl}/v1/federation/self-key-record`, as [token]. */
     suspend fun selfKeyRecord(nodeUrl: String, token: String?): SignedKeyRecord
 
@@ -42,8 +35,6 @@ interface PeeringApi {
 /** [PeeringApi] over the real client. */
 class ClientPeeringApi(private val client: CIRISApiClient) : PeeringApi {
     override suspend fun ownedNodes(): OwnedNodesDto = client.getOwnedNodes()
-
-    override suspend fun edition(nodeUrl: String): NodeEdition = client.getNodeCapabilities(nodeUrl).edition
 
     override suspend fun selfKeyRecord(nodeUrl: String, token: String?): SignedKeyRecord =
         client.getSelfKeyRecord(nodeUrl, token)

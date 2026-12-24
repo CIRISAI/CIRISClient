@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,10 +35,10 @@ import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -70,23 +71,38 @@ fun MemoryScreen(
     onFilterChange: (MemoryFilter) -> Unit,
     onNodeSelect: (String) -> Unit,
     onClearSelection: () -> Unit,
+    onNavigateBack: () -> Unit,
     onSwitchToGraph: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var showFilters by remember { mutableStateOf(false) }
-    // The answer on screen was to other words: it goes when they change (CSD-027).
-    val editSearch: (String) -> Unit = { words ->
-        if (words != searchQuery) {
-            searchQuery = words
-            onSearch("")
-        }
-    }
 
     Scaffold(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_memory_explorer")) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_memory_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
                 actions = {
                     // Graph view toggle
                     TextButton(
@@ -105,12 +121,16 @@ fun MemoryScreen(
                             if (showFilters) localizedString("settings_hide") else localizedString("graph_filters")
                         )
                     }
-                    RefreshAction(
-                        "btn_memory_refresh",
-                        reading = memoryState.stats is MemoryRead.Asking || memoryState.recent is MemoryRead.Asking,
-                        onRefresh = onRefresh,
-                        reason = localizedString("mobile.common_loading"),
-                    )
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !memoryState.isLoading,
+                        modifier = Modifier.testableClickable("btn_memory_refresh", enabled = !memoryState.isLoading) { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -124,17 +144,17 @@ fun MemoryScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .testable(
-                    if (memoryState.opened !is MemoryRead.Idle) "state_memory_opened"
-                    else if (memoryState.found !is MemoryRead.Idle) "state_memory_found"
+                    if (memoryState.selectedNode != null) "state_memory_opened"
+                    else if (memoryState.isSearching || memoryState.searchResults.isNotEmpty()) "state_memory_found"
                     else "state_memory_recent",
                     memoryBlockState(memoryState)
                 )
         ) {
             // Search bar
-            rememberTextInputDriver("input_memory_search", searchQuery) { editSearch(it) }
+            rememberTextInputDriver("input_memory_search", searchQuery) { searchQuery = it }
             OutlinedTextField(
                 value = searchQuery,
-                onValueChange = editSearch,
+                onValueChange = { searchQuery = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -155,8 +175,14 @@ fun MemoryScreen(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(
-                            onClick = { editSearch("") },
-                            modifier = Modifier.testableClickable("btn_memory_clear_search") { editSearch("") }
+                            onClick = {
+                                searchQuery = ""
+                                onSearch("")
+                            },
+                            modifier = Modifier.testableClickable("btn_memory_clear_search") {
+                                searchQuery = ""
+                                onSearch("")
+                            }
                         ) {
                             Icon(CIRISIcons.close, contentDescription = localizedString("interact_clear"))
                         }
@@ -170,7 +196,7 @@ fun MemoryScreen(
                 )
             )
 
-            // The filters and the totals: one block that takes at most half
+            // The filters, the error and the stats: one block that takes at most half
             // of what is left and scrolls inside it. Above a list that took everything,
             // open filters left a phone's list no height (the #427 pattern;
             // check_scroll_reach.py). Everything below it is weighted to match.
@@ -179,133 +205,140 @@ fun MemoryScreen(
             if (showFilters) {
                 MemoryFiltersSection(
                     filter = memoryState.filter,
+                    stats = memoryState.stats,
                     onFilterChange = onFilterChange
                 )
             }
 
-            // The totals: a number only once the device answered with it
-            MemoryStatsCard(stats = (memoryState.stats as? MemoryRead.Got)?.answer)
-            } // memory_header
-
-            // One memory, or the search's answer, or the recent list: each in place of the next.
-            val rest = Modifier.weight(1f).fillMaxWidth()
-            val found = memoryState.found
-            val recent = memoryState.recent
-            if (memoryState.opened !is MemoryRead.Idle) {
-                // A memory's details are as long as its attributes: they scroll.
-                Column(rest.testableVerticalScroll(name = "memory_node")) {
-                    OpenedMemoryCard(opened = memoryState.opened, onClose = onClearSelection)
-                }
-            } else if (found !is MemoryRead.Idle) {
-                when {
-                    found is MemoryRead.Got && found.answer.memories.isEmpty() -> {
-                        val none = localizedString("mobile.memory_none_match")
-                        Box(rest.testable("state_memory_found__empty", none), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = none,
-                                modifier = Modifier.padding(32.dp),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    found is MemoryRead.Got -> {
-                        val count = found.answer.memories.size.toString()
-                        MemoryListHeading(localizedString("mobile.memory_search_results", "count", count))
-                        if (found.answer.cut) MemoryCutLine("txt_memory_found_cut", localizedString("mobile.memory_found_cut", "count", count))
-                        // One column, so a list: a drivable lazy list, which a grid of one is not.
-                        LazyColumn(
-                            state = rememberTestableLazyListState(name = "memory_results"),
-                            modifier = rest
-                                .padding(horizontal = 8.dp)
-                                .testable("memory_list"),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(8.dp)
-                        ) {
-                            items(found.answer.memories) { node ->
-                                MemoryNodeCard(
-                                    node = node,
-                                    found = true,
-                                    onClick = { onNodeSelect(node.id) }
-                                )
-                            }
-                        }
-                    }
-                    found is MemoryRead.No -> Column(rest.testableVerticalScroll(name = "memory_failure")) {
-                        ReadFailureBlock(
-                            failure = found.failure,
-                            tagPrefix = "state_memory_found_",
-                            refusedTag = "state_memory_found__refused",
-                            namedTag = "state_memory_found__unknown".takeIf { memoryFailureWord(found.failure) == "unknown" },
-                        )
-                    }
-                    else -> Box(rest.testable("state_memory_found__loading"), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else when (recent) {
-                is MemoryRead.Idle -> Unit
-                is MemoryRead.Asking -> Box(rest.testable("memory_loading"), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-                is MemoryRead.No -> Column(rest.testableVerticalScroll(name = "memory_failure")) {
-                    ReadFailureBlock(
-                        failure = recent.failure,
-                        tagPrefix = "state_memory_recent_",
-                        refusedTag = "state_memory_recent__refused",
-                        namedTag = "state_memory_recent__unknown".takeIf { memoryFailureWord(recent.failure) == "unknown" },
+            // Error message
+            memoryState.error?.let { error ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testable("memory_error", error),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-                is MemoryRead.Got -> if (recent.answer.memories.isEmpty()) {
-                    // Only after a read that SUCCEEDED: "No memories" under a refusal
-                    // would say the refusal was an empty memory (CSD-027).
-                    Box(
-                        modifier = rest.testable("memory_empty"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(32.dp)
-                        ) {
-                            Text(
-                                text = localizedString("memory_no_memories"),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = localizedString("memory_no_memories_desc"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = localizedString("memory_try_graph"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+            }
+
+            // Statistics summary
+            if (memoryState.stats != null) {
+                MemoryStatsCard(stats = memoryState.stats)
+            }
+            } // memory_header
+
+            // Content area - either selected node details or search results
+            if (memoryState.selectedNode != null) {
+                // Node details view
+                // A node's details are as long as its attributes: they scroll.
+                Column(Modifier.weight(1f).fillMaxWidth().testableVerticalScroll(name = "memory_node")) {
+                    NodeDetailsCard(
+                        node = memoryState.selectedNode,
+                        onClose = onClearSelection
+                    )
+                }
+            } else if (memoryState.searchResults.isNotEmpty()) {
+                // Search results
+                Text(
+                    text = localizedString("memory_search_results").replace("{count}", memoryState.searchResults.size.toString()),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                // One column, so a list: a drivable lazy list, which a grid of one is not.
+                LazyColumn(
+                    state = rememberTestableLazyListState(name = "memory_results"),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .testable("memory_list"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(8.dp)
+                ) {
+                    items(memoryState.searchResults) { node ->
+                        MemoryNodeCard(
+                            node = node,
+                            found = true,
+                            onClick = { onNodeSelect(node.id) }
+                        )
                     }
-                } else {
-                    MemoryListHeading(localizedString("memory_recent"))
-                    if (recent.answer.cut) MemoryCutLine("txt_memory_recent_cut", localizedString("mobile.memory_cut", "count", recent.answer.memories.size.toString()))
-                    LazyColumn(
-                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                        state = rememberTestableLazyListState(name = "memory_list"),
-                        modifier = rest
-                            .padding(horizontal = 8.dp)
-                            .testable("memory_list"),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(8.dp)
+                }
+            } else if (memoryState.timelineNodes.isNotEmpty()) {
+                // Timeline view
+                Text(
+                    text = localizedString("memory_recent"),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                LazyColumn(
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    state = rememberTestableLazyListState(name = "memory_list"),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .testable("memory_list"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(8.dp)
+                ) {
+                    items(memoryState.timelineNodes) { node ->
+                        MemoryNodeCard(
+                            node = node,
+                            found = false,
+                            onClick = { onNodeSelect(node.id) }
+                        )
+                    }
+                }
+            } else if (memoryState.isLoading) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth().testable("memory_loading"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else if (memoryShowsEmpty(memoryState)) {
+                // Empty state — only after a read that SUCCEEDED. A refused
+                // query is the error card above, alone; "No memories" under it
+                // would say the refusal was an empty memory (CSD-027).
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth().testable("memory_empty"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(32.dp)
                     ) {
-                        items(recent.answer.memories) { node ->
-                            MemoryNodeCard(
-                                node = node,
-                                found = false,
-                                onClick = { onNodeSelect(node.id) }
-                            )
-                        }
+                        Text(
+                            text = localizedString("memory_no_memories"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = localizedString("memory_no_memories_desc"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = localizedString("memory_try_graph"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -313,40 +346,26 @@ fun MemoryScreen(
     }
 }
 
-@Composable
-private fun MemoryListHeading(text: String) = Text(
-    text = text,
-    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    style = MaterialTheme.typography.titleMedium,
-    fontWeight = FontWeight.Bold
-)
-
-/** A list that is not the whole of what was asked says so (CIRISClient#627). */
-@Composable
-private fun MemoryCutLine(tag: String, said: String) = Text(
-    text = said,
-    modifier = Modifier.padding(horizontal = 16.dp).testable(tag, said),
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
-)
-
-/** The state of the block the page draws, as CSD-027 names it. */
+/**
+ * The state of the block the page draws, as CSD-027 names it. A read that is out is loading though the rows held are
+ * still drawn. The page is given one flag and one error for several reads: the recent list is also loading while a
+ * memory is being opened, and a list is in error after any of the reads failed.
+ */
 private fun memoryBlockState(state: MemoryScreenState): String = when {
-    state.opened !is MemoryRead.Idle -> readWord(state.opened) { "populated" }
-    state.found !is MemoryRead.Idle -> readWord(state.found) { if (it.memories.isEmpty()) "empty" else "populated" }
-    else -> readWord(state.recent) { if (it.memories.isEmpty()) "empty" else "populated" }
-}
-
-private fun <T> readWord(read: MemoryRead<T>, got: (T) -> String): String = when (read) {
-    is MemoryRead.Idle -> "idle"
-    is MemoryRead.Asking -> "loading"
-    is MemoryRead.Got -> got(read.answer)
-    is MemoryRead.No -> memoryFailureWord(read.failure)
+    state.selectedNode != null -> "populated"
+    state.isSearching -> "loading"
+    state.searchResults.isNotEmpty() -> if (state.error != null) "error" else "populated"
+    state.isLoading -> "loading"
+    state.error != null -> "error"
+    !state.asked -> "idle"
+    state.timelineNodes.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 @Composable
 private fun MemoryFiltersSection(
     filter: MemoryFilter,
+    stats: MemoryStatsData?,
     onFilterChange: (MemoryFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -372,14 +391,6 @@ private fun MemoryFiltersSection(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
-                    selected = filter.scope == null,
-                    onClick = { onFilterChange(filter.copy(scope = null)) },
-                    label = { Text(localizedString("mobile.common_all")) },
-                    modifier = Modifier.testableClickable("chip_memory_scope_all") {
-                        onFilterChange(filter.copy(scope = null))
-                    }
-                )
                 getMemoryScopes().forEach { scope ->
                     FilterChip(
                         selected = filter.scope == scope.value,
@@ -449,11 +460,9 @@ private fun MemoryFiltersSection(
 
 @Composable
 private fun MemoryStatsCard(
-    /** Null until the device answered with them. */
-    stats: MemoryStatsData?,
+    stats: MemoryStatsData,
     modifier: Modifier = Modifier
 ) {
-    val total = stats?.totalNodes?.toString() ?: NOT_READ
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -476,16 +485,16 @@ private fun MemoryStatsCard(
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = total,
+                    text = stats.totalNodes.toString(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testable("stat_memory_total", total)
+                    modifier = Modifier.testable("stat_memory_total", stats.totalNodes.toString())
                 )
             }
 
             // Nodes by type (horizontal chips)
-            if (stats != null && stats.nodesByType.isNotEmpty()) {
+            if (stats.nodesByType.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -530,8 +539,6 @@ private fun MemoryNodeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scope = memoryScopeWords(node.scope)
-    val changed = memoryTimeWords(node.updatedAt)
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -569,12 +576,12 @@ private fun MemoryNodeCard(
 
                 // Scope
                 Text(
-                    text = scope,
+                    text = node.scope,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testableResting(
                         if (found) "chip_memory_found_scope.${node.id}" else "chip_memory_recent_scope.${node.id}",
-                        scope
+                        node.scope
                     )
                 )
             }
@@ -591,14 +598,14 @@ private fun MemoryNodeCard(
                 )
             )
 
-            // When it last changed
+            // Timestamp
             Text(
-                text = changed,
+                text = node.formattedDate,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testable(
                     if (found) "txt_memory_found_changed.${node.id}" else "txt_memory_recent_changed.${node.id}",
-                    changed
+                    node.formattedDate
                 )
             )
 
@@ -613,9 +620,8 @@ private fun MemoryNodeCard(
 }
 
 @Composable
-private fun OpenedMemoryCard(
-    /** It is being asked for, it came, or it did not and why: it can be closed in each. */
-    opened: MemoryRead<MemoryNodeData>,
+private fun NodeDetailsCard(
+    node: MemoryNodeData,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -649,66 +655,40 @@ private fun OpenedMemoryCard(
 
             Divider()
 
-            when (opened) {
-                is MemoryRead.Got -> MemoryDetails(opened.answer)
-                is MemoryRead.No -> ReadFailureBlock(
-                    failure = opened.failure,
-                    tagPrefix = "state_memory_opened_",
-                    refusedTag = "state_memory_opened__refused",
-                    namedTag = "state_memory_opened__unknown".takeIf { memoryFailureWord(opened.failure) == "unknown" },
+            // Node info
+            NodeInfoRow(tag = "txt_memory_opened_id", label = localizedString("memory_label_id"), value = node.id)
+            NodeInfoRow(tag = "txt_memory_opened_type", label = localizedString("memory_label_type"), value = node.type)
+            NodeInfoRow(tag = "txt_memory_opened_scope", label = localizedString("memory_label_scope"), value = node.scope)
+            NodeInfoRow(tag = "txt_memory_opened_created", label = localizedString("memory_label_created"), value = node.formattedDate)
+            node.updatedAt?.let { updated ->
+                NodeInfoRow(tag = "txt_memory_opened_changed", label = localizedString("memory_label_updated"), value = updated)
+            }
+
+            // Attributes
+            if (node.attributesJson.isNotEmpty()) {
+                Divider()
+                Text(
+                    text = localizedString("memory_attributes"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                else -> Box(
-                    Modifier.fillMaxWidth().padding(24.dp).testable("state_memory_opened__loading"),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    modifier = Modifier.fillMaxWidth().testable("txt_memory_opened_attributes", node.attributesJson),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.small
                 ) {
-                    CircularProgressIndicator()
+                    Text(
+                        text = node.attributesJson,
+                        modifier = Modifier.padding(8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp
+                    )
                 }
             }
         }
     }
 }
-
-/** A memory's own values, each as the device sent it, and as not sent where it sent none. */
-@Composable
-private fun MemoryDetails(node: MemoryNodeData) {
-    NodeInfoRow(tag = "txt_memory_opened_id", label = localizedString("memory_label_id"), value = node.id)
-    NodeInfoRow(tag = "txt_memory_opened_type", label = localizedString("memory_label_type"), value = node.type)
-    NodeInfoRow(tag = "txt_memory_opened_scope", label = localizedString("memory_label_scope"), value = memoryScopeWords(node.scope))
-    NodeInfoRow(tag = "txt_memory_opened_created", label = localizedString("memory_label_created"), value = memoryTimeWords(node.createdAt))
-    NodeInfoRow(tag = "txt_memory_opened_changed", label = localizedString("memory_label_updated"), value = memoryTimeWords(node.updatedAt))
-
-    // Attributes
-    val attributes = node.attributesJson.ifBlank { NOT_READ }
-    Divider()
-    Text(
-        text = localizedString("memory_attributes"),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold
-    )
-    Surface(
-        modifier = Modifier.fillMaxWidth().testable("txt_memory_opened_attributes", attributes),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            text = attributes,
-            modifier = Modifier.padding(8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp
-        )
-    }
-}
-
-/** Who a memory was filed for, in the person's words; the device's own word for a scope this app does not know. */
-@Composable
-internal fun memoryScopeWords(scope: String): String = getMemoryScopes().firstOrNull { it.value == scope }?.label ?: scope
-
-/** A time the device sent, as day and time; "Unknown" where it sent none. */
-@Composable
-private fun memoryTimeWords(sent: String?): String =
-    sent?.let { "${it.substringBefore("T")} ${it.substringAfter("T").substringBefore(".").substringBefore("Z")}" }
-        ?: localizedString("memory_label_unknown")
 
 @Composable
 private fun NodeInfoRow(
@@ -782,29 +762,28 @@ private data class ScopeOption(val value: String, val label: String)
 
 // Data classes
 
-/** What one of the page's questions came to. */
-sealed interface MemoryRead<out T> {
-    /** Not asked: nothing is known of it, and nothing is claimed. */
-    data object Idle : MemoryRead<Nothing>
-    data object Asking : MemoryRead<Nothing>
-    data class Got<T>(val answer: T) : MemoryRead<T>
-    data class No(val failure: ReadFailure) : MemoryRead<Nothing>
-}
-
-/** The memories of a range, newest first, or those a search found. [cut]: the device holds more of them than these. */
-data class MemoryList(val memories: List<MemoryNodeData>, val cut: Boolean = false)
-
 /**
- * State for the Memory screen: its four questions, and the filter two of them are asked over.
+ * State for the Memory screen
  */
+/**
+ * Pure: does [state] draw "No memories"? Only for a read that SUCCEEDED and
+ * found nothing. A refused query is the error card, alone (CSD-027).
+ */
+internal fun memoryShowsEmpty(state: MemoryScreenState): Boolean =
+    state.asked && state.selectedNode == null && state.searchResults.isEmpty() && state.timelineNodes.isEmpty() &&
+        !state.isLoading && state.error == null
+
 data class MemoryScreenState(
-    val stats: MemoryRead<MemoryStatsData> = MemoryRead.Idle,
-    val recent: MemoryRead<MemoryList> = MemoryRead.Idle,
-    /** A search's answer, in place of the recent list. */
-    val found: MemoryRead<MemoryList> = MemoryRead.Idle,
-    /** The memory that was opened, in place of the lists. */
-    val opened: MemoryRead<MemoryNodeData> = MemoryRead.Idle,
+    val searchResults: List<MemoryNodeData> = emptyList(),
+    val timelineNodes: List<MemoryNodeData> = emptyList(),
+    val selectedNode: MemoryNodeData? = null,
+    val stats: MemoryStatsData? = null,
+    val isLoading: Boolean = false,
+    val isSearching: Boolean = false,
+    val error: String? = null,
     val filter: MemoryFilter = MemoryFilter(),
+    /** The device was asked at least once. Before that "No memories" would be a claim nobody checked. */
+    val asked: Boolean = false
 )
 
 /**
@@ -837,4 +816,15 @@ data class MemoryNodeData(
     val attributesJson: String = "",
     val createdAt: String? = null,
     val updatedAt: String? = null
-)
+) {
+    val formattedDate: String
+        get() = try {
+            createdAt?.let {
+                val date = it.substringBefore("T")
+                val time = it.substringAfter("T").substringBefore(".").substringBefore("Z")
+                "$date $time"
+            } ?: LocalizationHelper.getString("memory_label_unknown")
+        } catch (e: Exception) {
+            createdAt ?: LocalizationHelper.getString("memory_label_unknown")
+        }
+}

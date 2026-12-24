@@ -59,8 +59,8 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(pendingCoscrubs\.isEmpty\(\) && !loading\) \{'
 - id: history-absent-drawn-as-none
-  card: 'on a node of the earlier mesh too, the history section is error when a read failed, and says "nothing withdrawn, superseded, or recanted yet" only when the node answered empty'
-  code: 'on edition 1 the outcome of the events read is not drawn, a failure and a bare 404 included, and the section draws accord_history_empty for any empty history'
+  card: 'the history section says it is not available here on a node whose events this app does not read (edition 2), error when a read failed, and "nothing withdrawn, superseded, or recanted yet" only when the node answered empty'
+  code: 'the events read is swallowed on failure, a bare 404 included, and the section draws accord_history_empty for any empty history'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_while: 'if \(!hasHistory\) \{'
@@ -71,8 +71,8 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
   open_while: '\[refresh\] (canonical-servers|canonical-withdrawals|pending-coscrubs): \$\{e\.message\}"\)\s*emptyList\(\)'
 - id: events-failure-keeps-last-lists
-  card: 'on a node of the earlier mesh too, a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it'
-  code: 'on edition 1 the failure is logged only, and the drills and announcements of the last answer stay on the screen'
+  card: 'a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it'
+  code: 'the events read is caught and logged, and the drills and announcements of the last answer stay on the screen'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
   open_while: '\[refresh\] events: \$\{e\.message\}'
@@ -100,6 +100,12 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
   open_until: 'sheet_accord_cosign__confirm'
+- id: holder-sheet-disabled-no-reason
+  card: 'the dialog''s button, disabled until a holder is chosen from the roster and the USB folder is filled, draws a reason by cause: the roster sentence when the node listed no holders, mobile.accord_sign_as_holder_needed otherwise'
+  code: 'the button is disabled and draws no reason'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AttestationSheets.kt
+  open_until: 'accord_sign_as_holder_needed'
 - id: menu-items-disabled-no-reason
   card: 'found_accord and confer_duty are absent unless their condition holds (L5: an act that is not the reader''s is absent, a disabled one says why)'
   code: 'both are drawn disabled in a [+ New] menu, with no reason, when family is null or non-null respectively'
@@ -134,12 +140,24 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'v1/accord/final-genesis'
   blocked_on: 'O1, O2'
-- id: earlier-mesh-acts-in-english
-  card: 'every notice and every refusal of the page is a sentence in the person''s language, and none names a status'
-  code: 'the acts only an edition 1 node serves (a drill''s count, announce, concur, admit, the canonical servers, the CI keys, the re-mint) compose theirs in English in the view model, and most read the status out of the error''s text'
-  issue: 'CIRISClient#732'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
-  open_while: 'msg\.contains\("401"\) \|\| msg\.contains\("403"\)'
+- id: cosign-offered-where-it-cannot-land
+  card: 'Co-sign is offered on an invocation only when the device can take another holder''s voice for it'
+  code: 'every pending invocation offers it. Server 0.7.8 lists a resumption short of voices among them (GET /v1/accord/invocations) and has no route that takes a second voice, so the press can only fail there'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/Attestation.kt
+  open_while: 'AttOp\.Cosign -> att\.status == AttStatus\.Pending &&'
+- id: history-read-and-not-drawn
+  card: 'on a device that lists its accord''s history (`accord:history`, from server 0.7.7) the section draws what the answer holds'
+  code: 'the app reads GET /v1/accord/events there and keeps the drills and announcements, and the section still says "This isn''t available on this device yet." for every node but the earlier mesh''s'
+  issue: 'CIRISClient#721'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/AccordReadDraw.kt
+  open_while: 'if \(edition == NodeEdition\.EDITION_1\) null else "mobile\.attestation_unavailable"'
+- id: refused-invocations-say-error
+  card: 'a refused read of the pending invocations is the section''s `refused` state, and the roster''s "not judged yet" its `unknown` one; the page''s error banner is for a read that failed'
+  code: 'the state word of a refused read is `error`, as of a failed one, and the banner comes for a refused family and for a roster the device has not judged yet too'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt
+  open_while: 'AccordRead\.FAILED, AccordRead\.REFUSED -> "error"'
 - id: holder-signs-only-on-the-node
   card: 'a holder whose security key is not on the node''s own computer signs a drill or a halt on their own device (section 3, `accord:drill:device`, `accord:halt:device`)'
   code: 'the app calls only POST /v1/accord/drill and POST /v1/accord/halt, which open the key on the node''s computer. Nothing calls POST /v1/accord/drill/draft, POST /v1/accord/drill/submit, POST /v1/accord/halt/draft or POST /v1/accord/halt/submit (served since 0.7.7), so a holder with only a phone can raise neither'
@@ -323,7 +341,7 @@ fields:
     use: display-only
     type: "enum[constitutional,notify,drill,lifecycle:confirmed,lifecycle:active,unknown]"
     example: "constitutional"
-    renders: "the kind badge on an invocation card, with the CC 4.2.1.2 per-kind treatment: five kinds, and a kind this app has not heard of drawn as unknown, never as a notify. The invocations list is served on edition one, and on edition 2 from 0.7.7 on, where a row that waits for no more voices is in the history and not here"
+    renders: "the kind badge on an invocation card, with the CC 4.2.1.2 per-kind treatment: five kinds, and a kind this app has not heard of drawn as unknown, never as a notify. The invocations list is served on edition one, and on edition 2 from 0.7.7 on"
     tag: "card_invocation_${inv.invocationId}"
     assert:
       one_of: {card_invocation_kind: [CONSTITUTIONAL, NOTIFY, DRILL, LIFECYCLE_CONFIRMED, REACTIVATED, UNKNOWN]}
@@ -333,12 +351,6 @@ fields:
     example: 1
     renders: "1 of m signatures — pending (m = a strict majority of N, both from the node). Counted rows only: lifecycle confirmed/active, later bundles, re-binds. A fire is one holder and never shows pending (persist edition2/halt.rs:4-7, :31-45)"
     tag: "proposed:txt_invocation_quorum"
-  - ceg: x_private:accord_history
-    use: display-only
-    type: string
-    example: "2026-12-24 07:30"
-    renders: "one card per row the node lists (halt, drill, notice, a voice for confirming or ending a halt), newest first: its kind, when it was signed, who signed it, and its count, which is one holder for the first three. A halt also says whether this device reads it as in force (CC 3.3.4)"
-    tag: "row_accord_history_row.${ev.rowId}"
   - ceg: "hardware_custody:{platform}"
     bind: {platform: yubikey_5_fips}
     use: display-only
@@ -355,8 +367,8 @@ fields:
   - ceg: x_private:read_error
     use: display-only
     type: string
-    example: "Some of this page could not be read. Each part says so in its own place."
-    renders: "the error banner, in the error tone: after a read that failed, or an act the node declined, in the sentence for its reason. Never a status and never an exception's text"
+    example: "accord read failed: 503"
+    renders: "the error banner, in the error tone"
     tag: accord_error
 ```
 
@@ -399,7 +411,7 @@ record states `hardware_class` + `pq_custody: removable_offline` + `chain`
 populated: {tag: "card_accordfamily_${family.familyKeyId}", renders: "the family card, the holder roster under it, the trust-root row (CSD-105), the seats of the bundle in force (canonical by the bundle's count), held counted rows short of their count, and history (v62: CC 4.2.1 line 90; persist edition2/genesis.rs:513)"}
 empty:     {tag: txt_accord_family_empty, renders: "No accord family established on this device yet."}
 loading:   {tag: "proposed:spinner_accord_section", renders: "each section header carries its own progress affordance; sections do not print their empty sentence while loading"}
-error:     {tag: accord_error, renders: "\"Could not read the accord. This is not a report that there is no halt.\" (mobile.accord_read_failed) while the halt itself is unread, and \"Some of this page could not be read. Each part says so in its own place.\" (mobile.accord_read_partly_failed) otherwise. A read the node refused, or a roster it has not judged yet, raises no banner: its section says it"}
+error:     {tag: accord_error, renders: "Could not read the accord. This is NOT a report that there is no halt."}
 ```
 
 **All four are real now.** `accord_error` (`AccordScreen.kt`, the `Banner`) is a
@@ -408,7 +420,7 @@ the screen, and every empty sentence is tagged: `txt_accord_family_empty`
 (the one that matters most: "this node has no accord" and "this node could not
 tell us about its accord" are, on a kill switch, opposite facts), `txt_accord_holders_empty`,
 `txt_accord_pending_empty`, `accord_canonical_empty`, `accord_coscrub_empty`,
-`accord_history_empty` (edition one) and `txt_accord_history_empty` (every other node).
+`accord_history_empty`.
 
 `loading` is genuinely handled — `SectionHeader(title, loading)` suppresses each
 section's empty sentence while the read is in flight (`:330`, `:404`) — and each
@@ -453,15 +465,6 @@ card (`mobile.accord_binding_reactivated`
 `AccordInvocationKindTest`: every kind has a distinct badge and a distinct
 binding note, and a resumption is never notify's.
 
-**A voice short of its count does not say what the count would do.** A confirmation and
-a resumption are counted statements, and since 0.7.7 a node lists one from its first
-voice on. Until its count is met it has done nothing, so its card says "Waiting for more
-holders: 1 of 2 have signed. Until then it changes nothing." (`mobile.accord_voice_waiting`)
-and not "the named halt is ENDED". Only such rows stand under "Pending co-signs" on
-edition 2 (`AccordReadDraw.waitsForVoices`): a halt, a drill and a notice are one holder's
-act and wait for nobody, and the history lists them. A halt that isn't in force on this
-device keeps its badge there and loses the halt's colours.
-
 **One deviation stays, and it is the wire's.** CC 4.2.1.2 says a consumer
 switches on the four kinds *byte-exactly, with no case-fold*; the registered
 spellings are lowercase (CIRISConstitution#112, the `.v2` label).
@@ -478,12 +481,11 @@ Localized: `"Back"` on the back button
 (`mobile.common_back`), the two save-handler notices
 (`mobile.accord_coscrub_saved` / `_save_failed`) and the copied-partial notice
 (`mobile.accord_coscrub_copied`); `ConstitutionalScreen.kt` is covered in CSD-003
-§2.2. So are the page's error banner after a load, and what a halt, a drill, an
-announcement and a concurrence say when the node declines them: the bundle's sentence for
-its reason, else the node's own words, else `mobile.accord_declined_no_reason`.
-**Open** (gap `earlier-mesh-acts-in-english`): `AccordViewModel.kt` still composes some 25
-notices and errors of the edition 1 acts as English literals (`"Withdrew … from the trust
-root."`, the 401/403 sentences).
+§2.2. **Open:** `AccordViewModel.kt` composes ~25 notices and errors as
+English literals (`"Couldn't load the accord: …"`, `"Withdrew … from the trust
+root."`, the 401/403 sentences) — a view model cannot call the composable
+`localizedString`, so the fix is the shape `ProvisionAccordHolderViewModel`
+uses (a key plus detail, localized by the screen), applied to every notice.
 The halt notices are keys now: `mobile.accord_halt_raised_notice` (one holder's signature
 took effect; a strict majority then confirms or resumes it) and `mobile.accord_halt_confirmed_notice`
 (raised and confirmed by a strict majority; it stays until the holders resume), The node's 200 for a halt or a drill is read as its `latched` member
@@ -508,8 +510,8 @@ screen (`nodeEdition`); the screen never asks it. CC's registry has no `edition`
 key, so the blocks hold it as a local that is `one` or, once the app has handed over an
 edition 2 or an unread one, `other`; the code treats those two alike
 (`AccordEditionGate`). Per edition, `where:` says what the node can send and the screen
-asks: three of the earlier mesh's four lists on edition one only, and the family as not
-served on `other`.
+asks: the earlier mesh's lists on edition one only, and the family as not served on
+`other`.
 
 **How to read the blocks.** The blocks state what the screen does when it is right.
 Where the code does something else, the entry in `csd:code_gaps` (top of this file)
@@ -527,28 +529,25 @@ one fact that one of them is open: each retired on v62 and offered only to editi
 blocks model the holder chosen from the roster and the USB folder; the PIN field exists
 and is not modelled, and no write lists it. The optional PKCS#11 module path is not
 modelled because it is never required. (e) The dialog button is also disabled while a
-write is in flight (`busy`: "A change is being sent."), which the blocks do not model. (f) The code closes a holder
+write is in flight (`busy`), which the blocks do not model. (f) The code closes a holder
 dialog at the press, before the answer; the blocks close it when the answer comes. The
 end state is the same. (g) The four earlier-mesh lists (canonical servers, withdrawals,
 pending co-scrubs, events) are one read, so the blocks cannot show one failing while
-another answers (gaps `list-failure-drawn-as-empty`, `events-failure-keeps-last-lists`). On
-`other` the same read is the events alone.
+another answers (gaps `list-failure-drawn-as-empty`, `events-failure-keeps-last-lists`).
 (h) The roster has one read here and two routes: `GET /v1/accord/holders` on edition 2,
 `GET /v1/accord-holders` on edition one and while the edition is not read. The app asks
 one of them, never both. The invocations list is a read of its own, answered apart from
 the roster. (i) The invocation card of each kind (CC 4.2.1.2) is drawn where the node
-lists it: on edition one, and on edition 2 from 0.7.7 on, there under "Pending co-signs"
-while it waits for a voice and in the history always. (j) A row of the history takes the
-count of a voice from the invocations read; while that one hasn't answered the count reads
-"1 of ?".
+lists it: on edition one, and on edition 2 from 0.7.7 on.
 
 **Where the code differs from the blocks.** Each is a `csd:code_gaps` entry (top of this
-file): on edition one the canonical, co-scrub and history sections and the failed-list reads
+file): the canonical, co-scrub and history sections and the failed-list reads
 (`canonical-empty-while-asking`, `coscrub-empty-unanswered`, `history-absent-drawn-as-none`,
 `list-failure-drawn-as-empty`, `events-failure-keeps-last-lists`); the holder dialogs send
-at one button with no confirm sheet (`holder-sheet-no-confirm-*`); `found_accord` and
-`confer_duty` are drawn disabled with no reason (`menu-items-disabled-no-reason`), where the
-blocks have them absent.
+at one button with no confirm sheet (`holder-sheet-no-confirm-*`) and a disabled button
+with no reason (`holder-sheet-disabled-no-reason`); `found_accord` and `confer_duty` are
+drawn disabled with no reason (`menu-items-disabled-no-reason`), where the blocks have
+them absent.
 
 ```yaml csd:inputs
 context: []
@@ -593,7 +592,7 @@ reads:
   # The holders in force. The app asks one of two routes (AccordViewModel.kt:266-276). `via:` is the one of
   # edition 2: GET /v1/accord/holders, open, served since 0.6.0 (src/accord_invoke.rs:198 at 0.7.8), 200
   # {holders: [{identity_ref, …}]}, and 503 `accord.holders_not_judged` while the node cannot read its root
-  # lane (`not_judged`), never an empty list for that and the route's only refusal. On edition one, and while the edition is not read, it is
+  # lane (`not_judged`), never an empty list for that. On edition one, and while the edition is not read, it is
   # GET /v1/accord-holders (0.5.217 src/accord.rs:2601: {holders, threshold}), which a 0.6 node does not mount.
   # A bare 404 on either is `not_mounted`, an answer.
   roster:
@@ -609,8 +608,7 @@ reads:
   # 0.7.6: not mounted, a bare 404 (`not_mounted`). Since 0.7.7 (src/accord_waiting.rs:553): open, every halt,
   # drill, notice and lifecycle row the node holds, those that have their count too. `refused`: 409
   # `accord.history_waiting` (it waits for a row, and names it) and 503 `accord.history_not_read`, never an empty
-  # list for either. `pending` is a row in the list that still waits for a voice: any on edition one, and on edition 2
-  # a confirmation or a resumption short of its count (the rest of the list is history, `AccordReadDraw.waitsForVoices`).
+  # list for either. `pending` is a row in the list.
   invocations:
     of: []
     via: {verb: GET, path: /v1/accord/invocations}
@@ -627,26 +625,18 @@ reads:
     via: {verb: GET, path: /v1/accord/halt-status}
     carries:
       standing: {type: enum, values: [clear, in_force, unreadable]}
-  # The history, on both editions, and with it the earlier mesh's lists. On edition 2 it is GET /v1/accord/events
-  # alone: open, 200 {events: [{row_id, invocation_kind, signer, signer_holder, asserted_at, withdrawn, …}]}, every halt,
-  # drill, notice and lifecycle row the node holds, oldest first; 409 `accord.history_waiting` and 503
-  # `accord.history_not_read` (`refused`), never an empty list for either; 0.6.0 to 0.7.6 do not mount it, a bare 404
-  # (`not_mounted`). On edition one it stands for four reads drawn as three sections: GET /v1/accord/canonical/servers,
-  # /canonical/pending and /canonical/withdrawals (loopback-only; no other node is asked them,
-  # AccordEditionGate.readsEarlierMeshRoster) and the events, with drills and announcements in place of the rows. There
-  # the four are one read, so the blocks cannot show one failing while another answers (that is gaps
-  # `list-failure-drawn-as-empty` and `events-failure-keeps-last-lists`). `any` is a row in any of them, `standing` a row
-  # that says more than its kind: a halt (`in_force_here`), or a voice short of its count.
+  # The earlier mesh's lists, drawn as three sections and read as one, on edition one only:
+  # GET /v1/accord/canonical/servers, /canonical/pending and /canonical/withdrawals (loopback-only) and
+  # GET /v1/accord/events. An edition 2 node is not asked the first three
+  # (AccordEditionGate.readsEarlierMeshRoster); it is asked the events, and nothing of that answer is drawn
+  # (`history_not_here` below), so the blocks do not ask `lists` there. The four
+  # are one read, so the blocks cannot show one failing while another answers (that is gaps
+  # `list-failure-drawn-as-empty` and `events-failure-keeps-last-lists`). `any` is a row in any of them.
   lists:
     of: []
     via: {verb: GET, path: /v1/accord/events}
     carries:
-      kind:     {type: enum, values: [listed, not_mounted, refused], keyed_on: reason_id}
-      any:      {type: bool}
-      standing: {type: bool, facet: data}
-    where:
-      - "lists.kind = listed or not lists.any"
-      - "lists.any or not lists.standing"
+      any: {type: bool}
 writes:
   # POST /v1/accord/drill. Loopback, no session; the node opens the holder's hardware key, signs and
   # puts the row (0.6: server owner's word, next wheel, §3). CC cell
@@ -688,10 +678,8 @@ writes:
     row: {family: "accord:invoke:constitutional:{halt_id}", verb: attest, scope: federation}
     confirm: true
 defs:
-  lists_any: "lists = ok and lists.kind = listed and lists.any"
-  lists_none: "lists = ok and lists.kind = listed and not lists.any"
   # An accord card of some kind is drawn: the op menu on it offers View details.
-  a_card: "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and roster.holders) or (invocations = ok and invocations.kind = listed and invocations.pending) or lists_any"
+  a_card: "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and roster.holders) or (invocations = ok and invocations.kind = listed and invocations.pending) or (lists = ok and lists.any)"
   roster_listed: "roster = ok and roster.kind = listed"
   has_holders: "roster = ok and roster.kind = listed and roster.holders"
   invocations_listed: "invocations = ok and invocations.kind = listed"
@@ -704,8 +692,7 @@ defs:
   # False only after a halt or drill was accepted and the halt read has not answered yet.
   halt_standing_known: "not (write_outcome = halt_sent and halt != ok)"
   edition_one: "edition = one"
-  # What a read's failure is, never its refusal: a no with its reason is drawn in the section it is about.
-  any_failed: "family = failed or roster = failed or invocations = failed or halt = failed or lists = failed"
+  any_failed: "family = failed or roster = failed or invocations = failed or (invocations = ok and invocations.kind = refused) or halt = failed or (edition = one and lists = failed)"
 ```
 
 ```yaml csd:view
@@ -722,8 +709,7 @@ instances:
   - {id: halt_in_force, primitive: FieldRow, present: "write_outcome = halt_sent and halt = ok and halt.standing = in_force", was: accord_notice}
   - {id: halt_recorded, primitive: FieldRow, present: "write_outcome = halt_sent and halt = ok and halt.standing = clear", was: accord_notice}
   - {id: halt_reading, primitive: FieldRow, present: "write_outcome = halt_sent and (halt = pending or halt = failed or (halt = ok and halt.standing = unreadable))", was: accord_notice}
-  # The one error banner, after a read that failed and after an act that was declined or got no answer. A read the node
-  # refused, or a roster it has not judged, raises none.
+  # The one error banner. The code sets it from a failed or refused chain and from a refused write.
   - {id: error, primitive: FieldRow, present: "write_outcome = error or any_failed", was: accord_error}
   # The halt banner: one state for each outcome of the halt read. A read that failed or that the node
   # could not answer is drawn as unknown, never as no halt, and a standing halt is drawn from the
@@ -768,8 +754,7 @@ instances:
       empty:            "roster_listed and not roster.holders"
       populated:        has_holders
   - {id: holder, primitive: ItemRow, of: roster, per: holder, present: has_holders, was: "row_accord_holder.${h.keyId}"}
-  # A refused list and a failed one have the same sentence (`mobile.accord_section_error`) and the same tag; the state
-  # word on the section tells them apart.
+  # A refused list and a failed one have the same sentence (`mobile.accord_section_error`) and the same tag.
   - id: pending
     primitive: StateBlock
     of: invocations
@@ -783,8 +768,7 @@ instances:
       empty:            "invocations_listed and not invocations.pending"
       populated:        has_pending
   - {id: invocation, primitive: ItemRow, of: invocations, per: invocation, present: has_pending, was: "row_accord_invocation.${inv.invocationId}"}
-  # The binding sentence under an invocation (CC 4.2.1.2): one per kind, exhaustive in the code. Under a voice short of
-  # its count it is how many have signed (`mobile.accord_voice_waiting`), not what the counted statement does.
+  # The binding sentence under an invocation (CC 4.2.1.2): one per kind, exhaustive in the code.
   - {id: binding, primitive: FieldRow, of: invocations, per: invocation, present: has_pending, was: "txt_invocation_binding_${inv.invocationId}"}
   # The earlier mesh's three lists, on edition one only: 0.6 is not asked them.
   - id: canonical
@@ -793,46 +777,38 @@ instances:
     present: edition_one
     was: {empty: accord_canonical_empty}
     states:
-      idle:             "lists = idle"
-      loading:          "lists = pending"
-      error:            "lists = failed"
-      refused:          "lists = ok and lists.kind = refused"
-      not_on_this_node: "lists = ok and lists.kind = not_mounted"
-      empty:            lists_none
-      populated:        lists_any
+      idle:      "lists = idle"
+      loading:   "lists = pending"
+      error:     "lists = failed"
+      empty:     "lists = ok and not lists.any"
+      populated: "lists = ok and lists.any"
   - id: coscrub
     primitive: StateBlock
     of: lists
     present: edition_one
     was: {empty: accord_coscrub_empty}
     states:
-      idle:             "lists = idle"
-      loading:          "lists = pending"
-      error:            "lists = failed"
-      refused:          "lists = ok and lists.kind = refused"
-      not_on_this_node: "lists = ok and lists.kind = not_mounted"
-      empty:            lists_none
-      populated:        lists_any
-  # The history: on edition one the withdrawn canonicals, the drills and the announcements; on every other node each row
-  # the node lists (`accord:history`, 0.7.7, src/accord_waiting.rs:552), newest first. A node without the route says
-  # that it isn't available on this device yet (`AccordReadDraw.historyNoteKey`), never that it holds none; "none" is
-  # `mobile.accord_history_none_here`, and on edition one `mobile.accord_history_empty`.
+      idle:      "lists = idle"
+      loading:   "lists = pending"
+      error:     "lists = failed"
+      empty:     "lists = ok and not lists.any"
+      populated: "lists = ok and lists.any"
+  # Events (drills and announcements) are not mounted on 0.6.0 to 0.7.6; from 0.7.7 on a node serves them
+  # (src/accord_waiting.rs:552) and names `accord:history`. On an edition 2 node the section says that it isn't
+  # available on this device yet (`AccordReadDraw.historyNoteKey`), never that the node lists none: the app asks
+  # the events there too (`AccordViewModel.readEvents`) and draws nothing of the answer.
   - id: history
     primitive: StateBlock
     of: lists
-    was: {empty: [accord_history_empty, txt_accord_history_empty], error: txt_accord_history_error, refused: txt_accord_history_error, not_on_this_node: txt_accord_history_not_here}
-    was_why: "edition one draws its own sentence for none under the older name; every other node's list has the second"
+    present: edition_one
+    was: {empty: accord_history_empty}
     states:
-      idle:             "lists = idle"
-      loading:          "lists = pending"
-      error:            "lists = failed"
-      refused:          "lists = ok and lists.kind = refused"
-      not_on_this_node: "lists = ok and lists.kind = not_mounted"
-      empty:            lists_none
-      populated:        lists_any
-  - {id: history_row, primitive: ItemRow, of: lists, per: event, present: "not edition_one and lists_any", was: "row_accord_history_row.${ev.rowId}"}
-  # A halt: in force or not, as this device reads it (CC 3.3.4). A voice short of its count: how many have signed.
-  - {id: history_standing, primitive: FieldRow, of: lists, per: event, present: "not edition_one and lists_any and lists.standing", was: "txt_accord_history_standing.${ev.rowId}"}
+      idle:      "lists = idle"
+      loading:   "lists = pending"
+      error:     "lists = failed"
+      empty:     "lists = ok and not lists.any"
+      populated: "lists = ok and lists.any"
+  - {id: history_not_here, primitive: FieldRow, present: "not edition_one", was: txt_accord_history_not_here}
   # The View details dialog on any card.
   - {id: details, primitive: CardShell, per: card, present: "dialog = details", was: "accord_details_${att.id}"}
   - {id: coscrub_export, primitive: FieldRow, present: export_held, was: accord_coscrub_export}
@@ -868,8 +844,8 @@ instances:
     was: [input_scrub_usb_drill, input_scrub_usb_announce, input_scrub_usb_halt]
     was_why: "one field, and the code names it after the dialog it is drawn in"
   # The holder dialogs. Each is the code's HardwareScrubSheet: one dialog that names the act, carries
-  # the holder's inputs and has one button, disabled until they are filled, with the reason over it. CC's
-  # cell for all four writes is confirmed, so that button opens
+  # the holder's inputs and has one button, disabled until they are filled (gap
+  # holder-sheet-disabled-no-reason). CC's cell for all four writes is confirmed, so that button opens
   # a confirm sheet that states what is sent, and the sheets below are that confirm (gaps
   # holder-sheet-no-confirm-*). A write that gets no answer (or a 5xx with no reason id) is an unknown outcome, neither drawn as done nor as refused, and halt and drill stay off until the halt re-read answers: the
   # screen re-reads what the write touches (halt for a halt or a drill, the lists for an announce, the
@@ -926,9 +902,9 @@ instances:
 acts:
   # Entry and every write's refresh: every read the screen makes, asked again. No control draws it; the
   # view model asks at open and after each write (`AccordViewModel.firstLoad`, `refresh`).
-  # On `other` the lists are the events alone.
+  # On 0.6 the earlier mesh's lists are not asked.
   - {id: refresh_one,   present: "edition = one",   effect: [{ask: family}, {ask: roster}, {ask: invocations}, {ask: halt}, {ask: lists}]}
-  - {id: refresh_other, present: "edition = other", effect: [{ask: family}, {ask: roster}, {ask: invocations}, {ask: halt}, {ask: lists}]}
+  - {id: refresh_other, present: "edition = other", effect: [{ask: family}, {ask: roster}, {ask: invocations}, {ask: halt}]}
   # The app hands the screen the edition it probed when the node URL was set, before any read. A node
   # it reads as edition one is the starting state; this is the other.
   - id: edition_probed_other
@@ -952,36 +928,26 @@ acts:
   # the card means each absent.
   - {id: open_found,  prefix: mi, present: "menu and edition_one and not (family = ok and family.kind = live)", effect: [{set: {menu: false}}, {leave: true}]}
   - {id: open_confer, prefix: mi, present: "menu and edition_one and family = ok and family.kind = live", effect: [{set: {menu: false}}, {leave: true}]}
-  # Inside the holder dialogs: the one button, disabled until a holder is chosen, the USB folder and the PIN are filled
-  # and what the act itself needs is there. One reason at a time stands over it: a write in flight
-  # (`mobile.change_being_sent`), a roster with nobody to choose (the picker's own sentence: still asking, not read, not
-  # listed here, not judged, none), then `mobile.accord_sign_as_holder_needed`, a blank token label
-  # (`mobile.accord_key_label_needed`), and last a blank drill id or message (`mobile.accord_form_incomplete`).
-  - {id: drill_submit,    present: "dialog = drill and edition = one",    enabled: drill_ready,    slots: [reason], reason: mobile.accord_sign_as_holder_needed, effect: [{open: drill}], was: {root: btn_scrub_submit_drill, reason: btn_scrub_submit_drill__reason}}
-  - {id: drill_node_submit, present: "dialog = drill and edition = other", enabled: drill_node_ready, slots: [reason], reason: mobile.accord_sign_as_holder_needed, effect: [{open: drill_node}], was: {root: btn_scrub_submit_drill, reason: btn_scrub_submit_drill__reason}}
-  - {id: announce_submit, present: "dialog = announce", enabled: announce_ready, slots: [reason], reason: mobile.accord_sign_as_holder_needed, effect: [{open: announce}], was: {root: btn_scrub_submit_announce, reason: btn_scrub_submit_announce__reason}}
-  - {id: halt_submit,     present: "dialog = halt",     enabled: halt_ready,     slots: [reason], reason: mobile.accord_sign_as_holder_needed, effect: [{open: halt_sheet}], was: {root: btn_scrub_submit_halt, reason: btn_scrub_submit_halt__reason}}
-  - {id: cosign_submit,   present: "dialog = cosign",   enabled: cosign_ready,   slots: [reason], reason: mobile.accord_sign_as_holder_needed, effect: [{open: cosign}]}
+  # Inside the holder dialogs: the one button, disabled until a holder is chosen and the USB folder is
+  # filled. It is present when the roster lists a holder; when it lists none the note above says why.
+  - {id: drill_submit,    present: "dialog = drill and edition = one and has_holders",    enabled: drill_ready,    reason: mobile.accord_sign_as_holder_needed, effect: [{open: drill}]}
+  - {id: drill_node_submit, present: "dialog = drill and edition = other and has_holders", enabled: drill_node_ready, reason: mobile.accord_sign_as_holder_needed, effect: [{open: drill_node}]}
+  - {id: announce_submit, present: "dialog = announce and has_holders", enabled: announce_ready, reason: mobile.accord_sign_as_holder_needed, effect: [{open: announce}]}
+  - {id: halt_submit,     present: "dialog = halt and has_holders",     enabled: halt_ready,     reason: mobile.accord_sign_as_holder_needed, effect: [{open: halt_sheet}]}
+  - {id: cosign_submit,   present: "dialog = cosign and has_holders",   enabled: cosign_ready,   reason: mobile.accord_sign_as_holder_needed, effect: [{open: cosign}]}
   - id: sheet_close
     present: "dialog in [drill, announce, halt, cosign]"
     effect: [{set: {dialog: none}}]
     was: [btn_scrub_cancel_drill, btn_scrub_cancel_announce, btn_scrub_cancel_halt]
     was_why: "one way out, and the code names it after the dialog it is drawn in"
-  # On edition one only: no later node takes another holder's voice for a held row this way (`AccordEditionGate.takesConcurrence`).
-  - {id: cosign_open, per: invocation, present: "edition_one and has_pending and has_holders", effect: [{set: {dialog: cosign}}]}
+  - {id: cosign_open, per: invocation, present: "has_pending and has_holders", effect: [{set: {dialog: cosign}}]}
   # Inside a 0.5.x sheet.
   - id: earlier_pick
     present: "dialog = earlier"
     effect: [{set: {target_keys: true}}]
     was: ["mi_target_admit_$n", "mi_target_canonical_$n"]
     was_why: "the node is picked in two of the 0.5.x sheets, and the code names the list after the sheet"
-  - id: earlier_partial
-    present: "dialog = earlier"
-    slots: [reason]
-    reason: mobile.accord_sign_as_holder_needed
-    effect: [{set: {dialog: none, export_held: true}}]
-    was: {root: [btn_scrub_submit_admit, btn_scrub_submit_canonical, btn_scrub_submit_bless_ci], reason: [btn_scrub_submit_admit__reason, btn_scrub_submit_canonical__reason, btn_scrub_submit_bless_ci__reason]}
-    was_why: "`earlier` stands for any 0.5.x sheet, and the code names each one's button"
+  - {id: earlier_partial, present: "dialog = earlier", effect: [{set: {dialog: none, export_held: true}}]}
   - id: earlier_close
     present: "dialog = earlier"
     effect: [{set: {dialog: none}}]
@@ -1021,7 +987,7 @@ says the route writes. Where the three disagree the card does not choose.
 **Tags.** The blocks derive `prefix_accord_instance` tags. Where the code has an older
 one the instance says `was:`. These have none to name, because the code builds them
 outside `AccordScreen.kt` (`NewAttestationMenu` in `Attestation.kt`,
-`CosignSheet` in `AttestationSheets.kt`), so a flow that drives
+`HardwareScrubSheet` in `AttestationSheets.kt`), so a flow that drives
 them today keeps the code's name until the rename lands with the flows
 (`testing/flows/drafts/csd-067-*.yaml`, CIRISAgent, CEWPOS):
 
@@ -1030,7 +996,7 @@ them today keeps the code's name until the rename lands with the flows
 | `mi_accord_open_drill`, `mi_accord_open_announce`, `mi_accord_open_halt` | `mi_new_drill`, `mi_new_announce`, `mi_new_halt` |
 | `mi_accord_open_admit`, `_open_add_canonical`, `_open_bless_ci`, `_open_remint`, `_open_rescrub`, `_open_cosign_paste`, `_open_found`, `_open_confer` | `mi_new_admit_node`, `mi_new_add_canonical`, `mi_new_bless_ci_workers`, `mi_new_remint_trust_root`, `mi_new_rescrub_trust_root`, `mi_new_cosign_paste`, `mi_new_found_accord`, `mi_new_confer_duty` |
 | the `holder_pick` and `usb_folder` instances (derived tags), in the concurrence dialog | `dd_scrub_holder_cosign_<id>`, `input_scrub_usb_cosign_<id>` (the PIN field, `input_scrub_pin_*`, is not modelled) |
-| `btn_accord_cosign_submit` and its `__reason`, in the concurrence dialog | `btn_scrub_submit_cosign_<id>`, `btn_scrub_submit_cosign_<id>__reason` |
+| `btn_accord_drill_submit` (and `_announce_`, `_halt_`, `_cosign_`) | `btn_scrub_submit_<drill\|announce\|halt\|cosign_<id>>` |
 | `sheet_accord_drill` (and `_announce`, `_halt_sheet`, `_cosign`), with `__confirm` and `__cancel` | none: the code has no confirm sheet (gap `holder-sheet-no-confirm`) |
 | `btn_accord_sheet_close`, in the concurrence dialog | `btn_scrub_cancel_cosign_<id>` |
 | `btn_accord_details_open.<card>`, `btn_accord_cosign_open.<invocation>` | `card_<kind>_<id>` (the card itself, pressed), `mi_op_cosign_<id>` (in the card's menu) |
@@ -1074,9 +1040,9 @@ answer 200 with an empty list; `GET /v1/accord/yubikey-status` answers 200
 | halt status | `GET /v1/accord/halt-status` | CIRISServer 0.5.217 `src/accord.rs:2617`; 0.6 `src/accord_halt_status.rs:53` | **0.6: served, same path, no edition pick.** Open by design (the handler checks no session; observed). Always 200. The members this screen reads (CSD-003 §3.1 has the rest): `halted` (`true`, `false` or `null`; null = the node cannot read its own latch, never false), `lapsed` (can be true while `halted` is null), and `halt`, which carries `invocation_id`, `received_at` and `confirmed` (a bool on both sources); a disk latch adds `valid_signers`, `confirmation` (an object or null) and, for a lone halt, `lapses_at` (a lapsed latch carries `lapsed_at` instead); a held row carries `family_key_id`. `record` is the disk latch's record whenever a latch file is readable, whatever the held row says, and null otherwise; this screen draws nothing from it. The halt is drawn from `halt`, one state for each outcome of the read. **live, called** — `getAccordHaltStatus` from `AccordViewModel.loadOnce` |
 | the family | `GET /v1/accord/family` | `src/accord.rs:2628` | **v62: retired** — no family row; the holders of the bundle in force replace it. **0.6: pending (CIRISServer)**: not mounted today (a bare 404; `src/accord.rs` mounts halt-status and rows only). The server owner's survey does not say whether it returns for 0.6.0; decides: Eric / CIRISServer (O17). A node that does not serve it is drawn as not on this node; "no accord family established" is drawn only when a 0.5.x node answered that there is none. **live** |
 | the holder roster | `GET /v1/accord-holders` (0.5.x); `GET /v1/accord/holders` (0.6) | `src/accord.rs:2601` | **v62:** re-pointed at the bundle's holders. **0.6 (served since 0.6.0, `src/accord_invoke.rs:198` at 0.7.8):** `GET /v1/accord/holders`, open like halt-status, 200 `{holders: [{identity_ref, hardware_class, pq_custody, record}]}`, the holders in force as this node reads the bundle; 503 `accord.holders_not_judged` when the root lane cannot be read, never an empty list for that (drawn "not judged yet", `txt_accord_holders_not_judged`; no threshold on this route). No A1/B1/C1 labels: a holder is its key reference. The halt and drill dialog lists holders by `identity_ref` (short form, the `urn:…ckt:sha-256:` prefix stripped before truncating) and sends the chosen one as `identity_ref`; `key_id` in that body is a text field for the holder's own label, which the app does not read from the node and does not store today (0.6 does not promise it per device); the client sends `usb` only, never `mldsa_seed`; the node mints the invocation id, so there is no drill-id field on 0.6. A bare 404 is `not_mounted`, an answer: a 0.6 node gives it on `GET /v1/accord-holders`, which the app asks while the edition is not read (`AccordViewModel.kt:266-276`). **live** |
-| pending invocations | `GET /v1/accord/invocations` | `src/accord.rs:2658`; 0.7.8 `src/accord_waiting.rs:553` | **v62:** re-implemented over persist's `accord_history`. **0.6: served since 0.7.7**, open like halt-status: 200 `{invocations: [{invocation_kind, invocation_id, quorum_met, valid_signers, quorum_threshold, roster_member_ids, …}], halt_standing}`, every halt, drill, notice and lifecycle row the node holds, those that have their count too (a halt, drill or notice has a threshold of 1; a lifecycle row short of its count also carries `who_may_voice`). 409 `accord.history_waiting` with `waits_on` (the row it waits for; ask again) and 503 `accord.history_not_read` are refusals, never an empty list. 0.6.0 to 0.7.6: not mounted; the bare 404 is `not_mounted`. Asked apart from the roster (`AccordViewModel.readRosterAndPending`). On edition 2 "Pending co-signs" draws only a row that waits for another holder (`AccordReadDraw.waitsForVoices`: a lifecycle row, or one of a kind the app doesn't know, whose `quorum_met` is false); the rest is history. An error that names no reason is a failed read, never a refusal. **live** |
-| history (drills, announces) | `GET /v1/accord/events` | `src/accord.rs:2618` | **v62:** re-implemented over persist's statement door. **0.6: served since 0.7.7** (`src/accord_waiting.rs:552`), open: 200 `{since_ms, events, drills, announcements, halt_standing}`, with the two refusals of the row above; 0.6.0 to 0.7.6: not mounted (a bare 404). The app asks it on every edition (`AccordViewModel.readEvents`). On edition 2 it draws `events`, newest first: each row's kind, who signed it (`signer`, `signer_holder`), when (`asserted_at`), for a halt whether this device reads it as in force (`in_force_here`), and that a row was withdrawn (`withdrawn`; `null` is "can't tell" and stays untold). A refusal, a failure and a bare 404 are said as what they are, and a 200 without `events` is a failed read. The earlier mesh sends `drills` and `announcements` alone: there a failure is swallowed and drawn as "nothing withdrawn, superseded, or recanted yet" (gap `history-absent-drawn-as-none`). **live** |
-| concur on an invocation | `POST /v1/accord/invocation/concur` | `src/accord.rs:2654` | **v62:** re-implemented; a concurrence is a holder's statement over a counted row. **0.6: not mounted** (no concur route up to 0.7.8: a halt latches on one signature, and a drill or notify has no count; a lifecycle row short of its count, which a node lists from 0.7.7 on, is voiced through `POST /v1/accord/rows`), so Cosign isn't offered there (`AccordEditionGate.takesConcurrence`). **live** — `concurInvocation` from `AccordViewModel.concur`, behind the card's Cosign op and `CosignSheet`, on edition one |
+| pending invocations | `GET /v1/accord/invocations` | `src/accord.rs:2658`; 0.7.8 `src/accord_waiting.rs:553` | **v62:** re-implemented over persist's `accord_history`. **0.6: served since 0.7.7**, open like halt-status: 200 `{invocations: [{invocation_kind, invocation_id, quorum_met, valid_signers, quorum_threshold, roster_member_ids, …}], halt_standing}`, every halt, drill, notice and lifecycle row the node holds, those that have their count too (a halt, drill or notice has a threshold of 1; a lifecycle row short of its count also carries `who_may_voice`). 409 `accord.history_waiting` with `waits_on` (the row it waits for; ask again) and 503 `accord.history_not_read` are refusals, never an empty list. 0.6.0 to 0.7.6: not mounted; the bare 404 is `not_mounted`. Asked apart from the roster (`AccordViewModel.kt:295-312`). **live** |
+| history (drills, announces) | `GET /v1/accord/events` | `src/accord.rs:2618` | **v62:** re-implemented over persist's statement door. **0.6: served since 0.7.7** (`src/accord_waiting.rs:552`), open: 200 `{since_ms, events, drills, announcements, halt_standing}`, with the two refusals of the row above; 0.6.0 to 0.7.6: not mounted (a bare 404). The app asks it on every edition (`AccordViewModel.readEvents`) and draws it on edition one only: on edition 2 the section says it isn't available (`txt_accord_history_not_here`). It swallows a failure and draws "nothing withdrawn, superseded, or recanted yet" on edition one (gap `history-absent-drawn-as-none`). **live** |
+| concur on an invocation | `POST /v1/accord/invocation/concur` | `src/accord.rs:2654` | **v62:** re-implemented; a concurrence is a holder's statement over a counted row. **0.6: not mounted** (no concur route up to 0.7.8: a halt latches on one signature, and a drill or notify has no count; a lifecycle row short of its count, which a node lists from 0.7.7 on, is voiced through `POST /v1/accord/rows`). **live** — `concurInvocation` from `AccordViewModel.concur`, behind the card's Cosign op and `CosignSheet` |
 | raise a halt | `POST /v1/accord/halt` | `src/accord.rs:2616` | **v62:** re-implemented; one holder, no count. **0.6: served on the loopback router, no session; from the network 403 `{error, reason_id: "auth.loopback_only"}` (server owner's word, next wheel).** Body `{key_id, usb \| mldsa_seed, identity_ref?, pkcs11?}`: `key_id` is the holder's own label on the token (a text field, kept for the session; 0.6 does not promise it per device), and the chosen holder goes as `identity_ref`; exactly one of `usb` (a directory) or `mldsa_seed` (a file path); `identity_ref`, if sent, must be the key the token turns out to be; the optional `pkcs11` object exists. The node opens the hardware key (a touch is needed), signs and puts the row. 200 `{family: "invocation", new, latched, held, kind: "halt", holder, invocation_id, statement_hex}`; `statement_hex` is the signed row, which can be handed to another node's `POST /v1/accord/rows`. Refusals `{error, reason_id, detail}`: 400 `accord.invoke.bad_request`; 409 `accord.invoke.wrong_key` (the token is not the key named in `identity_ref`); 502 `accord.invoke.sign_failed` (cause in `detail`); 409 `accord.waiting` (a halt signed by a key that is not a registered holder lands here, because persist reports it as an ordering gap: the words must say the key may not be a holder's, and must not read as "wrong key" or as "try again later" alone); 422 `accord.row_refused`. **A halt latches on that one holder's signature; there is no raise-then-concur on 0.6** (also true of 0.5.254: one signature takes effect, and a strict majority then confirms or resumes it). Offered on 0.6 (O21 says how the holder is chosen). **live** — `initiateHalt` from `AccordViewModel.kt` |
 | drill | `POST /v1/accord/drill` | `src/accord.rs:2609` | **v62:** re-implemented; one holder, no count. **0.6: served**, the same contract as halt (loopback, body, refusals), with `kind: "drill"` in the 200; a drill never latches (server owner's word, next wheel). **live** — `initiateDrill` (`CIRISApiClient.kt:3793`) from `AccordViewModel.kt:240` |
 | announce | `POST /v1/accord/announce` | `src/accord.rs:2611` | **v62:** re-implemented; one holder, no count. **0.6: pending (CIRISServer)**: not mounted; the server owner's survey names halt and drill as coming back and does not name announce, so whether it returns is OPEN (O17; decides Eric / CIRISServer). **live** — `initiateAnnounce` (`CIRISApiClient.kt:3906`) from `AccordViewModel.kt:319` (`AccordScreen.kt:1654`); it is this screen's call |
