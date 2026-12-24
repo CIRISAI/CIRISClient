@@ -5750,7 +5750,13 @@ class CIRISApiClient internal constructor(
                 response.bodyAsText(),
                 response.status,
                 ai.ciris.mobile.shared.models.surfaces.MeshConfigRead.serializer(),
-            )
+            ).also {
+                // Neither a plane nor the surface's own no: an ended session, or an AI assistant that is stopped. It
+                // reads as a plane with nothing in it, and is a read that failed (CSD-023).
+                if (!response.status.isSuccess() && it.standing.isBlank() && !it.refused) {
+                    throw answered(response, "API error: HTTP ${response.status.value}")
+                }
+            }
         } catch (e: Exception) {
             logException(method, e, "nodeUrl=$nodeUrl")
             throw e
@@ -11358,7 +11364,8 @@ class CIRISApiClient internal constructor(
                         adapterType = config.adapterType,
                         enabled = config.enabled ?: true,
                         persist = config.persist ?: false,
-                        settings = config.settings?.mapValues { it.value?.toString() ?: "" } ?: emptyMap()
+                        // A text without its quotes, and one that isn't set as blank.
+                        settings = config.settings?.mapValues { (_, set) -> set.asStringOrNull() ?: set.toString().takeUnless { it == "null" }.orEmpty() } ?: emptyMap()
                     )
                 },
                 tools = data.tools?.map { tool ->
@@ -11564,7 +11571,26 @@ class CIRISApiClient internal constructor(
      * Load an adapter directly (for adapters that don't require configuration).
      */
     suspend fun loadAdapter(adapterType: String): AdapterLoadResult {
-        return loadAdapterWithConfig(adapterType, config = null, persist = false)
+        val method = "loadAdapter"
+        logInfo(method, "Loading adapter: $adapterType")
+
+        return try {
+            val response = systemApi.loadAdapterV1SystemAdaptersAdapterTypePost(
+                adapterType = adapterType,
+                adapterActionRequest = AdapterActionRequest(config = null, force = false, persist = false),
+                authorization = authHeader()
+            )
+            if (!response.success) {
+                logError(method, "API returned non-success status: ${response.status}")
+                throw answered(response, "API error: HTTP ${response.status}")
+            }
+            val data = response.body().`data` ?: throw RuntimeException("API returned null data")
+            logInfo(method, "Adapter load result: success=${data.success}, adapterId=${data.adapterId}")
+            AdapterLoadResult(success = data.success ?: false, adapterId = data.adapterId, message = data.message)
+        } catch (e: Exception) {
+            logException(method, e, "adapterType=$adapterType")
+            throw e
+        }
     }
 
     /**
@@ -11711,8 +11737,8 @@ class CIRISApiClient internal constructor(
                 ConfigFieldData(
                     name = field.name ?: "",
                     label = field.label ?: "",
-                    // Backend uses "type", SDK may have "field_type" as fallback
-                    fieldType = field.type ?: field.fieldType ?: "",
+                    // Backend uses "type", SDK may have "field_type" as fallback, some adapters write "input_type" only
+                    fieldType = field.type ?: field.fieldType ?: field.inputType ?: "",
                     required = field.required ?: false,
                     defaultValue = field.default ?: field.defaultValue,
                     helpText = field.description ?: field.helpText,
@@ -11723,31 +11749,40 @@ class CIRISApiClient internal constructor(
                             label = option.label ?: option.value ?: "",
                             description = option.description
                         )
-                    } ?: emptyList()
+                    } ?: emptyList(),
+                    sensitive = field.sensitive ?: false
                 )
             } ?: emptyList()
         )
     }
 
     /**
-     * Execute a step in the adapter configuration wizard.
+     * Execute a step in the adapter configuration wizard, every value as text.
      */
     suspend fun executeConfigurationStep(
         sessionId: String,
         stepData: Map<String, String>
+    ): ConfigStepResultData = sendConfigurationStep(
+        sessionId,
+        kotlinx.serialization.json.JsonObject(stepData.mapValues { (_, v) -> kotlinx.serialization.json.JsonPrimitive(v) })
+    )
+
+    /**
+     * Execute a step in the adapter configuration wizard, every value in its own JSON type: the AI assistant reads the
+     * text "false" as given.
+     */
+    suspend fun sendConfigurationStep(
+        sessionId: String,
+        stepData: kotlinx.serialization.json.JsonObject
     ): ConfigStepResultData {
-        val method = "executeConfigurationStep"
+        val method = "sendConfigurationStep"
         logInfo(method, "=== EXECUTE CONFIG STEP ===")
         logInfo(method, "Session: $sessionId")
         // Names only: the values are what the person typed, passwords and keys among them.
         logInfo(method, "Step data keys: ${stepData.keys}")
 
         return try {
-            val request = ai.ciris.api.models.StepExecutionRequest(
-                stepData = stepData.mapValues { (_, v) ->
-                    kotlinx.serialization.json.JsonPrimitive(v)
-                }
-            )
+            val request = ai.ciris.api.models.StepExecutionRequest(stepData = stepData)
             val response = systemApi.executeConfigurationStepV1SystemAdaptersConfigureSessionIdStepPost(
                 sessionId = sessionId,
                 stepExecutionRequest = request,
@@ -11762,7 +11797,8 @@ class CIRISApiClient internal constructor(
 
             val body = response.body()
             val data = body.`data` ?: throw RuntimeException("API returned null data")
-            logInfo(method, "Response data: success=${data.success}, error=${data.error}, nextStepIndex=${data.nextStepIndex}")
+            // Not the error's own words: an adapter's can repeat what was typed.
+            logInfo(method, "Response data: success=${data.success}, error=${data.error != null}, nextStepIndex=${data.nextStepIndex}")
             logInfo(method, "Response data keys: ${data.`data`?.keys}")
 
             // Check if this is a discovery step (has discovered_items in data, even if empty)
@@ -11809,15 +11845,12 @@ class CIRISApiClient internal constructor(
 
             // Extract OAuth URL from data field if present (for OAuth steps)
             val oauthUrl = data.`data`?.get("oauth_url")?.let {
-                (it as? kotlinx.serialization.json.JsonPrimitive)?.content
+                (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
             }
-            val awaitingCallback = data.`data`?.get("awaiting_callback")?.let {
-                (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
-            } ?: false
+            val awaitingCallback = data.awaitingCallback ?: false
 
             logInfo(method, "=== OAUTH URL EXTRACTION ===")
             logInfo(method, "oauth_url present in data: ${data.`data`?.containsKey("oauth_url")}")
-            logInfo(method, "awaiting_callback present in data: ${data.`data`?.containsKey("awaiting_callback")}")
             if (oauthUrl != null) {
                 logInfo(method, "Extracted an OAuth URL")   // it carries the sign-in's state: never logged
             } else {
@@ -11833,8 +11866,8 @@ class CIRISApiClient internal constructor(
                         for (opt in optionsJson) {
                             if (opt is kotlinx.serialization.json.JsonObject) {
                                 val id = opt["id"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: ""
-                                val label = opt["label"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: id
-                                val description = opt["description"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                val label = (opt["label"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ?: id
+                                val description = (opt["description"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
                                 val metadataObj = opt["metadata"] as? kotlinx.serialization.json.JsonObject
                                 val defaultEnabled = metadataObj?.get("default")?.let {
                                     (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
@@ -11860,7 +11893,12 @@ class CIRISApiClient internal constructor(
                 discoveredItems = discoveredItems,
                 oauthUrl = oauthUrl,
                 awaitingCallback = awaitingCallback,
-                selectOptions = selectOptions
+                selectOptions = selectOptions,
+                // A device sign-in: the address, the code and its times are what the person needs, and are not logged.
+                verificationUri = (data.`data`?.get("verification_uri") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+                userCode = (data.`data`?.get("user_code") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+                intervalSeconds = (data.`data`?.get("interval") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toIntOrNull(),
+                expiresInSeconds = (data.`data`?.get("expires_in") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toIntOrNull()
             )
         } catch (e: Exception) {
             logException(method, e, "sessionId=$sessionId")

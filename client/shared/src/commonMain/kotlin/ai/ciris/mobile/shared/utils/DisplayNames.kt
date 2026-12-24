@@ -157,24 +157,4 @@ object DisplayNames {
                 }
             }
     }
-
-    /**
-     * Format uptime seconds to a human-readable string.
-     * Examples:
-     *   3600 -> "1h 0m"
-     *   90 -> "1m 30s"
-     *   45 -> "45s"
-     */
-    fun formatUptime(seconds: Float): String {
-        val totalSeconds = seconds.toLong()
-        val hours = totalSeconds / 3600
-        val minutes = (totalSeconds % 3600) / 60
-        val secs = totalSeconds % 60
-
-        return when {
-            hours > 0 -> "${hours}h ${minutes}m"
-            minutes > 0 -> "${minutes}m ${secs}s"
-            else -> "${secs}s"
-        }
-    }
 }

@@ -60,7 +60,9 @@ class TypedSecretsStayPutTest {
     @Test
     fun theAdapterSetupLogsNoTypedValue() = runBlocking {
         val typed = mapOf("host" to "db.local", "password" to "hunter2-${UUID.randomUUID()}", "api_key" to "sk-${UUID.randomUUID()}")
-        val session = """"session_id":"s1","adapter_type":"external_data_sql","status":"active","current_step_index":0,"total_steps":3"""
+        val fields = typed.keys.joinToString(",") { """{"name":"$it","label":"$it","type":"string"}""" }
+        val step = """"current_step":{"step_id":"connect","step_type":"input","title":"Connect","fields":[$fields]}"""
+        val session = """"session_id":"s1","adapter_type":"external_data_sql","status":"active","current_step_index":0,"total_steps":3,$step"""
         val node = FakeSessionNode(Dispatchers.Default) { hit ->
             FakeSessionNode.Reply(200, when {
                 hit.path.endsWith("/step") -> """{"data":{"step_id":"connect","success":true,"data":{"password":"${typed["password"]}"}}}"""
@@ -69,10 +71,11 @@ class TypedSecretsStayPutTest {
         }
         val api = CIRISApiClient(node.url, "session-a", node.engine)
         val vm = AdaptersViewModel(api, node.url).also { made += it }
+        vm.addAdapter()
         vm.startWizard("external_data_sql")
-        withTimeout(10_000) { while (vm.wizardSession.value == null) delay(20) }
+        withTimeout(10_000) { while (vm.wizard.value?.session == null) delay(20) }
         vm.submitWizardStep(typed)
-        withTimeout(10_000) { while (node.answered.none { it.hit.path.endsWith("/step") } || vm.wizardLoading.value) delay(20) }
+        withTimeout(10_000) { while (node.answered.none { it.hit.path.endsWith("/step") } || vm.wizard.value?.busy == true) delay(20) }
         runCatching { api.loadAdapterWithConfig("external_data_sql", typed) }
         assertTrue(node.answered.any { typed.getValue("password") in it.hit.body }, "the assistant gets what was typed")
         val logged = DebugLogBuffer.entries.value.filter { e -> typed.getValue("password") in e.message || typed.getValue("api_key") in e.message }

@@ -16,11 +16,11 @@
   "CSD-014": 6,
   "CSD-015": 30,
   "CSD-016": 7,
-  "CSD-020": 86,
+  "CSD-020": 94,
   "CSD-021": 54,
   "CSD-022": 24,
   "CSD-023": 18,
-  "CSD-024": 22,
+  "CSD-024": 25,
   "CSD-025": 18,
   "CSD-026": 8,
   "CSD-027": 13,
@@ -2670,7 +2670,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_adapters_detail_again"
+   ]
   },
   {
    "id": "CSD-020 detail=failed",
@@ -2679,7 +2681,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_adapters_detail_again"
+   ]
   },
   {
    "id": "CSD-020 connectors=ok",
@@ -2688,7 +2692,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_adapters_connectors_again"
+   ]
   },
   {
    "id": "CSD-020 connectors=failed",
@@ -2697,7 +2703,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_adapters_connectors_again"
+   ]
   },
   {
    "id": "CSD-020 types=ok",
@@ -2783,7 +2791,9 @@
    "kind": "read",
    "outcome": "gone",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_adapters_detail_again"
+   ]
   },
   {
    "id": "CSD-020 detail.answer=refused",
@@ -2792,7 +2802,9 @@
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_adapters_detail_again"
+   ]
   },
   {
    "id": "CSD-020 connectors.answer=listed",
@@ -3038,6 +3050,15 @@
    "view_tags": []
   },
   {
+   "id": "CSD-020 start=done:discovery_unread",
+   "card": "CSD-020",
+   "member": "start",
+   "kind": "write",
+   "outcome": "done:discovery_unread",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-020 start=done:oauth",
    "card": "CSD-020",
    "member": "start",
@@ -3061,6 +3082,15 @@
    "member": "start",
    "kind": "write",
    "outcome": "done:select",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-020 start=done:select_missing",
+   "card": "CSD-020",
+   "member": "start",
+   "kind": "write",
+   "outcome": "done:select_missing",
    "confirm_before": false,
    "view_tags": []
   },
@@ -3119,6 +3149,15 @@
    "view_tags": []
   },
   {
+   "id": "CSD-020 restart=done:discovery_unread",
+   "card": "CSD-020",
+   "member": "restart",
+   "kind": "write",
+   "outcome": "done:discovery_unread",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-020 restart=done:oauth",
    "card": "CSD-020",
    "member": "restart",
@@ -3142,6 +3181,15 @@
    "member": "restart",
    "kind": "write",
    "outcome": "done:select",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-020 restart=done:select_missing",
+   "card": "CSD-020",
+   "member": "restart",
+   "kind": "write",
+   "outcome": "done:select_missing",
    "confirm_before": false,
    "view_tags": []
   },
@@ -3200,6 +3248,15 @@
    "view_tags": []
   },
   {
+   "id": "CSD-020 step=done:discovery_unread",
+   "card": "CSD-020",
+   "member": "step",
+   "kind": "write",
+   "outcome": "done:discovery_unread",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-020 step=done:oauth",
    "card": "CSD-020",
    "member": "step",
@@ -3223,6 +3280,15 @@
    "member": "step",
    "kind": "write",
    "outcome": "done:select",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-020 step=done:select_missing",
+   "card": "CSD-020",
+   "member": "step",
+   "kind": "write",
+   "outcome": "done:select_missing",
    "confirm_before": false,
    "view_tags": []
   },
@@ -3290,6 +3356,15 @@
    "view_tags": []
   },
   {
+   "id": "CSD-020 authorize=done:discovery_unread",
+   "card": "CSD-020",
+   "member": "authorize",
+   "kind": "write",
+   "outcome": "done:discovery_unread",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-020 authorize=done:oauth",
    "card": "CSD-020",
    "member": "authorize",
@@ -3313,6 +3388,15 @@
    "member": "authorize",
    "kind": "write",
    "outcome": "done:select",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-020 authorize=done:select_missing",
+   "card": "CSD-020",
+   "member": "authorize",
+   "kind": "write",
+   "outcome": "done:select_missing",
    "confirm_before": false,
    "view_tags": []
   },
@@ -4368,6 +4452,15 @@
    ]
   },
   {
+   "id": "CSD-024 runtime.answer=throttled",
+   "card": "CSD-024",
+   "member": "runtime.answer",
+   "kind": "read",
+   "outcome": "throttled",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-024 runtime.answer=not_here",
    "card": "CSD-024",
    "member": "runtime.answer",
@@ -4449,6 +4542,15 @@
    "view_tags": []
   },
   {
+   "id": "CSD-024 step=done:unseen",
+   "card": "CSD-024",
+   "member": "step",
+   "kind": "write",
+   "outcome": "done:unseen",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-024 step=refused",
    "card": "CSD-024",
    "member": "step",
@@ -4481,6 +4583,15 @@
    "member": "step_dispatch",
    "kind": "write",
    "outcome": "done:dispatch",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-024 step_dispatch=done:unseen",
+   "card": "CSD-024",
+   "member": "step_dispatch",
+   "kind": "write",
+   "outcome": "done:unseen",
    "confirm_before": true,
    "view_tags": []
   },
