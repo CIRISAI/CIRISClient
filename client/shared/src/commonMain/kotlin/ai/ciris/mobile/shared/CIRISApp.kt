@@ -4935,13 +4935,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Users] Loading users on screen entry")
-                    usersViewModel.refresh()
-                }
-
-                LaunchedEffect(usersState.error) {
-                    usersState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Users] Users error: $error")
-                    }
+                    usersViewModel.enter()
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.Users] Rendering users screen: " +
@@ -4954,6 +4948,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Users] User triggered refresh")
                         usersViewModel.refresh()
                     },
+                    onQueryChange = { usersViewModel.editSearch(it) },
                     onSearch = { query ->
                         PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
                         usersViewModel.updateSearch(query)
@@ -4977,8 +4972,7 @@ private fun CIRISAppSession(
                     onPreviousPage = {
                         PlatformLogger.i("CIRISApp", "[Screen.Users] Previous page")
                         usersViewModel.previousPage()
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 

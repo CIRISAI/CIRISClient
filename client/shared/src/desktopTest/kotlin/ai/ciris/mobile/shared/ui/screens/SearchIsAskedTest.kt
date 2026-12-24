@@ -47,8 +47,8 @@ class SearchIsAskedTest {
         val asked = mutableListOf<String>()
         enterIn("input_users_search") {
             UsersScreen(
-                state = UsersScreenState(), onRefresh = {}, onSearch = { asked += it }, onFilterChange = {}, onSelectUser = {},
-                onClearSelection = {}, onNextPage = {}, onPreviousPage = {}, onNavigateBack = {},
+                state = UsersScreenState(), onRefresh = {}, onQueryChange = {}, onSearch = { asked += it }, onFilterChange = {}, onSelectUser = {},
+                onClearSelection = {}, onNextPage = {}, onPreviousPage = {},
             )
         }
         assertEquals(1, asked.size, "the list was asked once")
@@ -61,8 +61,8 @@ class SearchIsAskedTest {
             return FirstRunKit.Scene(900, 800, 1f) {
                 FirstRunKit.Themed {
                     UsersScreen(
-                        state = state, onRefresh = {}, onSearch = {}, onFilterChange = {}, onSelectUser = {},
-                        onClearSelection = {}, onNextPage = {}, onPreviousPage = {}, onNavigateBack = {},
+                        state = state, onRefresh = {}, onQueryChange = {}, onSearch = {}, onFilterChange = {}, onSelectUser = {},
+                        onClearSelection = {}, onNextPage = {}, onPreviousPage = {},
                     )
                 }
             }.use { it.frames(10); FirstRunKit.registered.toMap() }
