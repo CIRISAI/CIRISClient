@@ -4995,6 +4995,29 @@ class CIRISApiClient internal constructor(
         }
     }
 
+    /**
+     * The devices [fedId] made known to the federation, by key: `GET {nodeUrl}/v1/federation/people/{fed_id}/nodes`
+     * (public). A node that can't say answers `federation.people_nodes_not_in_62` or `federation.people_nodes_unavailable`,
+     * thrown as a [NodeRefusal]: that is "not known", never "none".
+     */
+    suspend fun getAnnouncedNodes(fedId: String, nodeUrl: String = LOCAL_NODE_URL): List<String> {
+        val method = "getAnnouncedNodes"
+        logDebug(method, "GET $nodeUrl/v1/federation/people/{fed_id}/nodes")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/federation/people/${fedId.encodeURLPathPart()}/nodes")
+            if (!response.status.isSuccess()) {
+                throw nodeRefusal(method, response.status, runCatching { response.bodyAsText() }.getOrDefault(""))
+            }
+            decodeFederationEnvelope(response.bodyAsText(), ai.ciris.mobile.shared.models.federation.AnnouncedNodesResponse.serializer()).nodes
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
     // ─── Delegations (device-authorization grants) — owner authorizes an agent ──
     //
     // The owner approves a device code an agent generated out-of-band, minting a
