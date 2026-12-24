@@ -368,6 +368,42 @@ def test_the_iphones_runtime_starts_without_the_last_launchs_count():
     )
 
 
+# ── A start that has ended is over (CSD-080 sections 2.2 and 2.3) ────────────
+#
+# Android's service calls main() and learns that it returned. It left `serverStarted` set, so the next start command, the
+# supervisor's or a person's Retry, found the runtime "already started": it started nothing and said that nothing had
+# ended. And the counts of the ended start, which are the process's, came back as the next start's lights.
+
+ANDROID_SERVICE = ANDROID_HOST.with_name("PythonRuntimeService.kt")
+
+
+def _start_command() -> str:
+    src = ANDROID_SERVICE.read_text(encoding="utf-8")
+    assert re.search(r"if \(serverStarted\) \{\s*Log[^\n]*\s*return\s*\}", src), "startServer has no such guard any more: reread these tests"
+    return _block(src, src.index("{", src.index("override fun onStartCommand(")))
+
+
+def test_a_start_command_starts_a_runtime_that_has_ended():
+    start = _start_command()
+    again = start.find("if (mainEnded) serverStarted = false")
+    assert 0 <= again < start.index("mainEnded = false"), "the next start command takes a runtime that has ended for a started one"
+
+
+def test_what_a_start_counted_ends_with_it():
+    start = _start_command()
+    over = _block(start, start.index("{", start.index("finally")))
+    ended = _block(over, over.index("{", over.index("if (mainEnded)"))) if "if (mainEnded)" in over else ""
+    for let_go in ("PythonRuntime.resetPrepCount()", "PythonRuntime.resetServiceCount()"):
+        assert let_go in ended, f"{let_go}: a Retry draws the lights of the start that has ended"
+    assert over.index(ended) < over.index("startUnderWay.set(false)"), "the end can be heard of before the counts are gone"
+    # The log is read a moment later than it is written: the last lines of the ended start count for nobody.
+    reader = ANDROID_HOST.read_text(encoding="utf-8")
+    late = reader.find("if (PythonRuntimeService.endedWhy() != null) continue")
+    assert reader.index("PythonRuntime.forwardLogLine(line)") < late < reader.index("PythonRuntime.updateServiceCount("), (
+        "a line of the ended start is counted after its counts were let go"
+    )
+
+
 # ── A node that ANSWERS is not a node that is OWNED (Android leg) ────────────
 #
 # Run 36600766576: the Android leg's node was fresh (the desktop leg's seeded

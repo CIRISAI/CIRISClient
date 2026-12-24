@@ -625,7 +625,7 @@ object StartupBrainTags {
     const val STATE = "state_startup_brain"
     /** While waiting: the visible "checking whether this node has an agent" line. */
     const val WAITING = "startup_waiting_brain"
-    /** Past the deadline: the error StateBlock, naming the failure. */
+    /** Past the deadline: the error StateBlock. */
     const val UNREACHABLE = "startup_brain_unreachable"
     /** Its Retry. */
     const val RETRY = "btn_startup_brain_retry"
@@ -725,7 +725,7 @@ internal fun StartupWaitBlock(
                     ListState.Error(
                         title = title(),
                         body = body(state.nodeUrl, state.waitedSeconds.toString()),
-                        detail = state.detail,
+                        detail = if (state.assistantSilent) localizedString("proxy.agent_not_answering") else state.detail,
                     ),
                     tag = tags.unreachable,
                     action = {
