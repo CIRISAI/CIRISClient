@@ -5490,6 +5490,8 @@
     "status_agent_ready_timeout": "Mataimakin AI har yanzu yana farawa; ana ci gaba duk da haka",
     "version_mismatch_banner": "Wannan na'ura tana aiki da CIRIS v{server}; an gina manhajar don v{client}. Ana ba da shawarar sabuntawa.",
     "node_too_old_for_app": "Wannan manhajar tana buƙatar sabon CIRIS a kan wannan na'ura. Sabunta CIRIS a nan, sannan ku sake buɗe manhajar.",
+    "device_too_old_for_app": "CIRIS da ke kan {name} ya tsufa da yawa ga wannan manhaja. Ku sabunta CIRIS a can, sannan ku sake gwadawa.",
+    "device_too_old_connect": "Haɗa da wata na'ura",
     "startup_runtime_ready": "CIRIS ta shirya",
     "consent_partnership_submitted": "An aika buƙatar haɗin gwiwarku domin a duba ta.",
     "consent_partnership_declined": "An ƙi buƙatar haɗin gwiwarku.",

@@ -7,7 +7,7 @@
  "card": "CSD-080",
  "surface": "startup",
  "registry_draft": 7,
- "distinct_states": 398,
+ "distinct_states": 1262,
  "context": [],
  "locals": {},
  "reads": {
@@ -67,6 +67,20 @@
     "path": "/v1/system/health"
    }
   },
+  "declared": {
+   "of": [],
+   "carries": {
+    "old": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/conformance"
+   }
+  },
   "setup": {
    "of": [],
    "carries": {
@@ -110,6 +124,7 @@
  "defs": {
   "up": "runtime = ok and runtime.kind != refused",
   "no_agent": "gate = ok and not gate.agent",
+  "too_old": "declared = ok and declared.old",
   "stopped": "runtime = failed or (runtime = ok and runtime.kind = refused) or setup = failed or (setup = ok and setup.kind = refused)"
  },
  "writes": {},

@@ -5486,6 +5486,8 @@
     "status_agent_ready_timeout": "AIアシスタントはまだ起動中ですが、そのまま続行します",
     "version_mismatch_banner": "このデバイスでは CIRIS v{server} が動作しており、アプリは v{client} 向けにビルドされています。アップデートを推奨します。",
     "node_too_old_for_app": "このアプリには、このデバイス上でより新しいCIRISが必要です。ここでCIRISを更新してから、アプリをもう一度開いてください。",
+    "device_too_old_for_app": "{name}のCIRISは、このアプリで使うには古すぎます。そのデバイスでCIRISを更新してから、もう一度お試しください。",
+    "device_too_old_connect": "別のデバイスに接続",
     "startup_runtime_ready": "CIRIS の準備ができました",
     "consent_partnership_submitted": "あなたのパートナーシップ申請は審査のために送信されました。",
     "consent_partnership_declined": "あなたのパートナーシップ申請は却下されました。",
