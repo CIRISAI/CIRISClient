@@ -115,9 +115,9 @@ class CallPagePreviewTest {
         shot(name, window, l, font, ground, title, prepare, access, act)
 
     /** The room's own chat, with a few words in it: the real page over a node that holds one room. */
-    private val chat: @Composable (onClose: () -> Unit) -> Unit = { close ->
+    private val chat: @Composable (onClose: () -> Unit) -> Unit = {
         val vm = remember { UserChatViewModel(CIRISApiClient("http://127.0.0.1:1"), { "http://127.0.0.1:1" }, OneRoom).also { made += it } }
-        ChatScreen(viewModel = vm, contactKeyId = null, communityId = "r", contactLabel = "Sam Rivera", onBack = close, memberCount = 2)
+        ChatScreen(viewModel = vm, contactKeyId = null, communityId = "r", contactLabel = "Sam Rivera", memberCount = 2)
     }
 
     private object OneRoom : ChatApi {

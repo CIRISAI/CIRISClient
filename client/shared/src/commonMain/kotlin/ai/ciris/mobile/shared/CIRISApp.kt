@@ -3214,8 +3214,8 @@ private fun CIRISAppSession(
                     messages = ai.ciris.mobile.shared.ui.screens.messagesWhileInCall(
                         userChatViewModel, call.room.communityId, call.room.contactLabel, call.room.memberCount,
                     ),
-                    // The room's chat, messages and files, with the call. Its back closes the panel.
-                    chat = { onClose ->
+                    // The room's chat, messages and files, with the call. The panel around it has the button that closes it.
+                    chat = {
                         ChatScreen(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
