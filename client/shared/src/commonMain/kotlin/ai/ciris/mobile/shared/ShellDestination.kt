@@ -193,6 +193,12 @@ internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
 }
 
 /**
+ * Where back goes from the connection screen, by its arrow and by the system's alike (CSD-084): to where a person can
+ * act. Without a session that is Login, whose chip opened it; with one, [home], never the AI assistant's conversation.
+ */
+internal fun serverConnectionBack(hasSession: Boolean, home: Screen): Screen = if (hasSession) home else Screen.Login
+
+/**
  * The rows [screen] draws as its last when it is the page an entry opens on (§2.11, "An entry that opens on one card's
  * page"): the entry's other cards on this build, each reached by its row's tag (`NavTags.navTag`). Empty elsewhere.
  */

@@ -9353,8 +9353,11 @@ class CIRISApiClient internal constructor(
      * Still served natively by the NODE on :4243; callers must pass the NODE base
      * URL — the [baseUrl] default is kept only for clients already constructed
      * against the node.
+     *
+     * [withSession] false sends no session: the answer is the same without one but for the wording of the assistant's
+     * warnings, and the connection screen asks addresses a person has just typed (CSD-084).
      */
-    suspend fun getNodeHealth(nodeUrl: String = baseUrl): NodeHealth {
+    suspend fun getNodeHealth(nodeUrl: String = baseUrl, withSession: Boolean = true): NodeHealth {
         val method = "getNodeHealth"
         logDebug(method, "Probing node health at $nodeUrl/v1/system/health")
 
@@ -9368,7 +9371,7 @@ class CIRISApiClient internal constructor(
 
         return try {
             val response = client.get("$nodeUrl/v1/system/health") {
-                authHeader()?.let { header("Authorization", it) }
+                if (withSession) authHeader()?.let { header("Authorization", it) }
             }
 
             if (!response.status.isSuccess()) {

@@ -380,9 +380,11 @@ class GreyedControlDrawnTest {
                 val before = asked.size
                 mouse("input_server_url", rim = false)
                 enter()
-                assertTrue(viewModel.isLoading.value, "Enter connects")
+                assertTrue(viewModel.state.value.press != null, "Enter connects")
                 assertEquals(before + 1, asked.size, "the other device is asked once: $asked")
 
+                // The next address, typed while the first is still asked.
+                type("input_server_url", "http://third-device.test:4243")
                 enter()
                 assertEquals(before + 1, asked.size, "Enter asked a second time while Connect was greyed: $asked")
                 startNothing("btn_connect") { asked.size }

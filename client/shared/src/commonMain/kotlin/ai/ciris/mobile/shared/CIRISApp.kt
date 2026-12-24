@@ -627,6 +627,8 @@ private fun CIRISAppSession(
 
             is Screen.VizSettings -> Screen.Settings
 
+            is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget())
+
             // Federation sub-screens (reached from Global Commons hub tiles) go
             // back to the Global Commons layer hub. Phase B (2026-05-31): retarget
             // from Screen.Network → Screen.LayerGlobalCommons.
@@ -1287,7 +1289,7 @@ private fun CIRISAppSession(
         ServicesViewModel(apiClient)
     }
     val serverConnectionViewModel: ServerConnectionViewModel = viewModel {
-        ServerConnectionViewModel(apiClient, pythonRuntime, secureStorage)
+        ServerConnectionViewModel(apiClient, pythonRuntimeProtocol, secureStorage)
     }
     // Node switcher (change #1) + consent-objects (change #3a)
     val nodeSwitcherViewModel: NodeSwitcherViewModel = viewModel {
@@ -6424,11 +6426,7 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ServerConnection] Rendering server connection screen")
                 ServerConnectionScreen(
                     viewModel = serverConnectionViewModel,
-                    // CSD-084: back returns to where a person can act. Without
-                    // a session that is Login (the chip that opened this);
-                    // with one it is home, which is Contacts on a node-only
-                    // install, never the agent's Interact.
-                    onBack = { currentScreen = if (currentAccessToken != null) homeTarget() else Screen.Login }
+                    onBack = { currentScreen = serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget()) }
                 )
             }
 
