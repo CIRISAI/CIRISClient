@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
-import ai.ciris.mobile.shared.platform.SensitiveInputs
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
@@ -33,7 +32,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -230,13 +228,6 @@ private fun IntroPhase(viewModel: AccordCeremonyViewModel, busy: Boolean) {
     }
 }
 
-/** A test can type the PIN and never reads it back, not even while a step runs and the field takes nothing. */
-@Composable
-internal fun NeverReadBack(tag: String) = DisposableEffect(tag) {
-    SensitiveInputs.mark(tag)
-    onDispose { SensitiveInputs.unmark(tag) }
-}
-
 // ── PROVISION (one key at a time) ───────────────────────────────────────────────
 
 @Composable
@@ -339,8 +330,7 @@ private fun ProvisionPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, er
         modifier = Modifier.fillMaxWidth().testable("input_ceremony_usb_path"),
     )
     Spacer(Modifier.height(10.dp))
-    NeverReadBack("input_ceremony_pin")
-    rememberTextInputDriver("input_ceremony_pin", userPin, enabled = !busy) { viewModel.setUserPin(it) }
+    rememberTextInputDriver("input_ceremony_pin", userPin, enabled = !busy, sensitive = true) { viewModel.setUserPin(it) }
     OutlinedTextField(
         value = userPin,
         onValueChange = { viewModel.setUserPin(it) },
@@ -438,8 +428,7 @@ private fun CosignPhase(viewModel: AccordCeremonyViewModel, busy: Boolean, error
             modifier = Modifier.fillMaxWidth().testable("input_ceremony_cosign_usb"),
         )
         Spacer(Modifier.height(10.dp))
-        NeverReadBack("input_ceremony_cosign_pin")
-        rememberTextInputDriver("input_ceremony_cosign_pin", cosignPin, enabled = !busy) { viewModel.setCosignUserPin(it) }
+        rememberTextInputDriver("input_ceremony_cosign_pin", cosignPin, enabled = !busy, sensitive = true) { viewModel.setCosignUserPin(it) }
         OutlinedTextField(
             value = cosignPin,
             onValueChange = { viewModel.setCosignUserPin(it) },

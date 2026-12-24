@@ -142,6 +142,11 @@ class ClaimNodeMinorRefusalTest {
             val seen = FirstRunKit.registered
             assertNull(seen["card_claim_node_refused"])
             assertNotNull(seen["field_claim_node_code"], "the form is drawn: ${seen.keys.sorted()}")
+            // The node's one-time PIN is typed and never read back.
+            TestAutomation.requestTextInput("field_claim_node_pin", "1234-5678", clearFirst = true); s.frames(5)
+            assertNull(TestAutomation.textInputRequests.value, "the field took the PIN")
+            assertNull(TestAutomation.inputValue("field_claim_node_pin"))
+            assertNull(FirstRunKit.registered["field_claim_node_pin"]?.text)
         }
     }
 

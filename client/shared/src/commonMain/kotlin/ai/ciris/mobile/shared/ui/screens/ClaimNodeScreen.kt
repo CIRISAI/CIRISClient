@@ -196,7 +196,7 @@ fun ClaimNodeScreen(
             Spacer(Modifier.height(12.dp))
 
             // ── Claim PIN field (one-time PIN from the node's claim_pin file) ─────────
-            rememberTextInputDriver("field_claim_node_pin", pinInput, enabled = !inFlight) { pinInput = it }
+            rememberTextInputDriver("field_claim_node_pin", pinInput, enabled = !inFlight, sensitive = true) { pinInput = it }
             OutlinedTextField(
                 value = pinInput,
                 onValueChange = { pinInput = it },
@@ -206,7 +206,7 @@ fun ClaimNodeScreen(
                 enabled = !inFlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("field_claim_node_pin", pinInput),
+                    .testable("field_claim_node_pin"),
             )
 
             Spacer(Modifier.height(12.dp))

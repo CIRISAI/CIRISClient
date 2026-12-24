@@ -41,3 +41,13 @@ fun rememberInputSinks(vararg tags: String, sensitive: Boolean = false) {
         }
     }
 }
+
+/**
+ * What [tag] holds is a secret, and nothing reads it back while it is on the page: not even while it is greyed, when it
+ * declares no sink ([rememberInputSinks] marks it only while it takes text).
+ */
+@Composable
+fun NeverReadBack(tag: String) = DisposableEffect(tag) {
+    SensitiveInputs.mark(tag)
+    onDispose { SensitiveInputs.unmark(tag) }
+}

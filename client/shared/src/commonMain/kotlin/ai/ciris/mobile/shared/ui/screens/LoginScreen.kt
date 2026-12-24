@@ -766,7 +766,8 @@ private fun LocalLoginForm(
     // The tags the dispatch below handles. Registration lives HERE, on the
     // line after the collector, so it cannot be forgotten separately —
     // check_ui_drivable.py fails the build if a dispatched tag is missing.
-    rememberInputSinks("input_username", "input_password")
+    rememberInputSinks("input_username")
+    rememberInputSinks("input_password", sensitive = true)
     // Handle incoming text input requests
     LaunchedEffect(textInputRequest) {
         textInputRequest?.let { request ->

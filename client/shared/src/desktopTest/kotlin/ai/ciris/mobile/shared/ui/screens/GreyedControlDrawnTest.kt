@@ -21,14 +21,17 @@ import ai.ciris.mobile.shared.models.safety.WatchlistListResponse
 import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.models.safety.WatchlistResponse
 import ai.ciris.mobile.shared.platform.DisabledControls
+import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.SensitiveInputs
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
 import ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel
 import ai.ciris.mobile.shared.viewmodels.SafetyApi
 import ai.ciris.mobile.shared.viewmodels.SafetyViewModel
+import ai.ciris.mobile.shared.viewmodels.ServerConnectionViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -60,6 +63,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import java.nio.file.Files
+import java.util.prefs.Preferences
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -123,6 +128,9 @@ class GreyedControlDrawnTest {
                 if (ran()) return
             }
         }
+
+        /** Enter, where the caret stands. */
+        fun enter() = key(Key.Enter)
 
         /** A mouse on the middle of [tag], or on the [rim]: the few pixels between the drawn control and its 48 dp. */
         fun mouse(tag: String, rim: Boolean) {
@@ -312,6 +320,59 @@ class GreyedControlDrawnTest {
         }
     }
 
+    /** The password at sign-in, and any field that says it holds a secret, one drawn greyed from the start included. */
+    @Test
+    fun aSecretIsTypedAndNeverReadBack() {
+        val sent = mutableListOf<Pair<String, String>>()
+        draw({
+            LoginScreen(
+                onGoogleSignIn = {}, onLocalLogin = {}, onLocalLoginSubmit = { name, password -> sent += name to password },
+                showLocalLoginForm = true, isFirstRun = false,
+            )
+        }) {
+            type("input_username", "anna")
+            type("input_password", "correct horse")
+            assertEquals("anna", TestAutomation.inputValue("input_username"), "the name is no secret")
+            assertTrue(server("btn_login_submit"))
+            assertEquals(listOf("anna" to "correct horse"), sent, "the password was typed")
+            assertNull(TestAutomation.inputValue("input_password"), "what the password's field holds")
+            assertNull(FirstRunKit.registered.getValue("input_password").text, "the password on the page")
+        }
+        draw({ CirisTextField("input_kept_secret", "s3cret", onValueChange = {}, enabled = false, sensitive = true) }) {
+            assertTrue(SensitiveInputs.isSensitive("input_kept_secret"))
+            assertNull(TestAutomation.inputValue("input_kept_secret"), "a greyed secret")
+            assertFalse(TestAutomation.hasInputSink("input_kept_secret"))
+        }
+    }
+
+    // ── the address of a device: Enter is another way to press Connect ──
+
+    @Test
+    fun enterStartsNoSecondConnectWhileTheFirstIsOut() {
+        val asked = mutableListOf<String>()
+        val home = Files.createTempDirectory("greyed-").toFile()
+        val kept = Preferences.userRoot().node("ai.ciris.test.greyed")
+        try {
+            val viewModel = ServerConnectionViewModel(nodeThatNeverAnswers(asked), null, SecureStorage(home, home) { kept })
+                .also { made += it }
+            draw({ ServerConnectionScreen(viewModel, onBack = {}) }) {
+                type("input_server_url", "http://other-device.test:4243")
+                val before = asked.size
+                mouse("input_server_url", rim = false)
+                enter()
+                assertTrue(viewModel.isLoading.value, "Enter connects")
+                assertEquals(before + 1, asked.size, "the other device is asked once: $asked")
+
+                enter()
+                assertEquals(before + 1, asked.size, "Enter asked a second time while Connect was greyed: $asked")
+                startNothing("btn_connect") { asked.size }
+            }
+        } finally {
+            kept.removeNode()
+            home.deleteRecursively()
+        }
+    }
+
     // ── the fault itself ──
 
     /** A greyed button whose modifier was left on: all three find it, so the pages above would show it. */
@@ -330,8 +391,8 @@ class GreyedControlDrawnTest {
         }
     }
 
-    /** A client whose every request waits: nothing on this machine is asked. */
-    private fun nodeThatNeverAnswers() = CIRISApiClient(
+    /** A client whose every request waits, and is written to [asked]: nothing on this machine is asked. */
+    private fun nodeThatNeverAnswers(asked: MutableList<String> = mutableListOf()) = CIRISApiClient(
         "http://no-node.test:1", null,
         object : HttpClientEngineBase("never-answers") {
             override val config = HttpClientEngineConfig()
@@ -339,7 +400,10 @@ class GreyedControlDrawnTest {
             override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(HttpTimeoutCapability)
 
             @OptIn(InternalAPI::class)
-            override suspend fun execute(data: HttpRequestData): HttpResponseData = awaitCancellation()
+            override suspend fun execute(data: HttpRequestData): HttpResponseData {
+                asked += data.url.toString()
+                awaitCancellation()
+            }
         },
     )
 }
