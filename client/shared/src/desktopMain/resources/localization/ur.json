@@ -1507,6 +1507,7 @@
     "adapter_reload_declined": "AI معاون نے {name} کو دوبارہ لوڈ نہیں کیا۔",
     "adapter_remove_declined": "AI معاون نے {name} کو نہیں ہٹایا۔",
     "adapter_wizard_declined": "AI معاون نے اسے قبول نہیں کیا۔",
+    "adapter_step_taken": "آپ نے پہلی بار جو دیا تھا، وہی اب بھی برقرار ہے۔ کچھ اور دینے کے لیے، واپس جائیں اور ایڈاپٹر دوبارہ سیٹ اپ کریں۔",
     "adapter_admin_only": "صرف اس AI معاون کے منتظمین ہی یہ کر سکتے ہیں۔",
     "adapter_own_words": "اس کے اپنے الفاظ میں: {words}",
     "adapter_scan_failed": "اسکین نہیں ہو سکا۔ دوبارہ اسکین کریں، یا پتہ ٹائپ کریں۔",

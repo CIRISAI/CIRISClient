@@ -1987,6 +1987,7 @@
     "adapter_reload_declined": "Asisten AI tidak memuat ulang {name}.",
     "adapter_remove_declined": "Asisten AI tidak menghapus {name}.",
     "adapter_wizard_declined": "Asisten AI tidak menerima ini.",
+    "adapter_step_taken": "Yang Anda berikan pertama kali tetap berlaku. Untuk memberikan yang lain, kembali dan siapkan adaptor lagi.",
     "adapter_admin_only": "Hanya administrator asisten AI ini yang dapat melakukan ini.",
     "adapter_own_words": "Dengan kata-katanya sendiri: {words}",
     "adapter_scan_failed": "Pemindaian tidak berhasil. Pindai lagi, atau ketik alamatnya.",

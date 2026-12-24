@@ -1800,6 +1800,7 @@
     "adapter_reload_declined": "L'assistant IA n'a pas rechargé {name}.",
     "adapter_remove_declined": "L'assistant IA n'a pas supprimé {name}.",
     "adapter_wizard_declined": "L'assistant IA n'a pas accepté cela.",
+    "adapter_step_taken": "Ce que vous avez indiqué la première fois reste valable. Pour indiquer autre chose, revenez en arrière et reconfigurez l'adaptateur.",
     "adapter_admin_only": "Seuls les administrateurs de cet assistant IA peuvent faire cela.",
     "adapter_own_words": "Selon ses propres mots : {words}",
     "adapter_scan_failed": "L'analyse n'a pas abouti. Relancez l'analyse, ou saisissez l'adresse.",

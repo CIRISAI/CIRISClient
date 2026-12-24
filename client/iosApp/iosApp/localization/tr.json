@@ -1950,6 +1950,7 @@
     "adapter_reload_declined": "Yapay zeka asistanı şunu yeniden yüklemedi: {name}.",
     "adapter_remove_declined": "Yapay zeka asistanı şunu kaldırmadı: {name}.",
     "adapter_wizard_declined": "Yapay zeka asistanı bunu kabul etmedi.",
+    "adapter_step_taken": "İlk seferde verdikleriniz hâlâ geçerli. Başka bir şey vermek için geri dönüp adaptörü yeniden kurun.",
     "adapter_admin_only": "Bunu yalnızca bu yapay zeka asistanının yöneticileri yapabilir.",
     "adapter_own_words": "Kendi sözleriyle: {words}",
     "adapter_scan_failed": "Tarama yapılamadı. Yeniden tarayın veya adresi yazın.",

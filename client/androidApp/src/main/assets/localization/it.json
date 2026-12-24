@@ -1995,6 +1995,7 @@
     "adapter_reload_declined": "L'assistente IA non ha ricaricato {name}.",
     "adapter_remove_declined": "L'assistente IA non ha rimosso {name}.",
     "adapter_wizard_declined": "L'assistente IA non lo ha accettato.",
+    "adapter_step_taken": "Vale ancora ciò che hai indicato la prima volta. Per indicare altro, torna indietro e configura di nuovo l'adattatore.",
     "adapter_admin_only": "Solo gli amministratori di questo assistente IA possono farlo.",
     "adapter_own_words": "Con parole sue: {words}",
     "adapter_scan_failed": "La scansione non è riuscita. Ripeti la scansione, oppure digita l'indirizzo.",

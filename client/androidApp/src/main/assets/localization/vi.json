@@ -1592,6 +1592,7 @@
     "adapter_reload_declined": "Trợ lý AI không tải lại {name}.",
     "adapter_remove_declined": "Trợ lý AI không xóa {name}.",
     "adapter_wizard_declined": "Trợ lý AI không chấp nhận điều này.",
+    "adapter_step_taken": "Những gì bạn cung cấp lần đầu vẫn có hiệu lực. Để cung cấp nội dung khác, hãy quay lại và thiết lập lại bộ điều hợp.",
     "adapter_admin_only": "Chỉ quản trị viên của trợ lý AI này mới có thể làm việc này.",
     "adapter_own_words": "Nguyên văn: {words}",
     "adapter_scan_failed": "Không quét được. Hãy quét lại, hoặc nhập địa chỉ.",

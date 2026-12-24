@@ -1768,6 +1768,7 @@
     "adapter_reload_declined": "AI ਸਹਾਇਕ ਨੇ {name} ਨੂੰ ਮੁੜ ਲੋਡ ਨਹੀਂ ਕੀਤਾ।",
     "adapter_remove_declined": "AI ਸਹਾਇਕ ਨੇ {name} ਨੂੰ ਨਹੀਂ ਹਟਾਇਆ।",
     "adapter_wizard_declined": "AI ਸਹਾਇਕ ਨੇ ਇਸਨੂੰ ਸਵੀਕਾਰ ਨਹੀਂ ਕੀਤਾ।",
+    "adapter_step_taken": "ਤੁਸੀਂ ਪਹਿਲੀ ਵਾਰ ਜੋ ਦਿੱਤਾ ਸੀ, ਉਹੀ ਅਜੇ ਵੀ ਲਾਗੂ ਹੈ। ਕੁਝ ਹੋਰ ਦੇਣ ਲਈ, ਵਾਪਸ ਜਾਓ ਅਤੇ ਅਡੈਪਟਰ ਨੂੰ ਦੁਬਾਰਾ ਸੈੱਟ ਅੱਪ ਕਰੋ।",
     "adapter_admin_only": "ਸਿਰਫ਼ ਇਸ AI ਸਹਾਇਕ ਦੇ ਪ੍ਰਬੰਧਕ ਹੀ ਇਹ ਕਰ ਸਕਦੇ ਹਨ।",
     "adapter_own_words": "ਇਸਦੇ ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ: {words}",
     "adapter_scan_failed": "ਸਕੈਨ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਦੁਬਾਰਾ ਸਕੈਨ ਕਰੋ, ਜਾਂ ਪਤਾ ਟਾਈਪ ਕਰੋ।",

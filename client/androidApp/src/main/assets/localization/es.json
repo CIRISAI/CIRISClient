@@ -1772,6 +1772,7 @@
     "adapter_reload_declined": "El asistente de IA no recargó {name}.",
     "adapter_remove_declined": "El asistente de IA no eliminó {name}.",
     "adapter_wizard_declined": "El asistente de IA no aceptó esto.",
+    "adapter_step_taken": "Sigue valiendo lo que indicaste la primera vez. Para indicar otra cosa, vuelve atrás y configura el adaptador de nuevo.",
     "adapter_admin_only": "Solo los administradores de este asistente de IA pueden hacer esto.",
     "adapter_own_words": "En sus propias palabras: {words}",
     "adapter_scan_failed": "El escaneo no funcionó. Vuelve a escanear o escribe la dirección.",

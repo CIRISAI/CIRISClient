@@ -1800,6 +1800,7 @@
     "adapter_reload_declined": "The AI assistant didn't reload {name}.",
     "adapter_remove_declined": "The AI assistant didn't remove {name}.",
     "adapter_wizard_declined": "The AI assistant didn't accept this.",
+    "adapter_step_taken": "What you gave the first time still counts. To give something else, go back and set up the adapter again.",
     "adapter_admin_only": "Only this AI assistant's administrators can do this.",
     "adapter_own_words": "In its own words: {words}",
     "adapter_scan_failed": "The scan didn't work. Scan again, or type the address.",

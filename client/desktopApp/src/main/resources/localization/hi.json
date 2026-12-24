@@ -2145,6 +2145,7 @@
     "adapter_reload_declined": "AI सहायक ने {name} को पुनः लोड नहीं किया।",
     "adapter_remove_declined": "AI सहायक ने {name} को नहीं हटाया।",
     "adapter_wizard_declined": "AI सहायक ने इसे स्वीकार नहीं किया।",
+    "adapter_step_taken": "आपने पहली बार जो दिया था, वही अब भी लागू है। कुछ और देने के लिए, वापस जाएँ और एडॉप्टर को फिर से सेट अप करें।",
     "adapter_admin_only": "केवल इस AI सहायक के प्रशासक ही यह कर सकते हैं।",
     "adapter_own_words": "उसके अपने शब्दों में: {words}",
     "adapter_scan_failed": "स्कैन नहीं हो सका। फिर से स्कैन करें, या पता टाइप करें।",

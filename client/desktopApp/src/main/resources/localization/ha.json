@@ -1747,6 +1747,7 @@
     "adapter_reload_declined": "Mataimakin AI bai sake loda {name} ba.",
     "adapter_remove_declined": "Mataimakin AI bai cire {name} ba.",
     "adapter_wizard_declined": "Mataimakin AI bai amince da wannan ba.",
+    "adapter_step_taken": "Abin da kuka bayar a karon farko ne har yanzu yake aiki. Don ba da wani abu dabam, ku koma baya ku sake saita na'ura mai haɗawa.",
     "adapter_admin_only": "Masu gudanarwa na wannan mataimakin AI ne kaɗai za su iya yin wannan.",
     "adapter_own_words": "Da kalmominsa: {words}",
     "adapter_scan_failed": "Neman bai yi aiki ba. Ku sake nema, ko ku rubuta adireshin.",
