@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.models.DiscoveredItemData
 import ai.ciris.mobile.shared.models.LoadableAdapterData
 import ai.ciris.mobile.shared.models.LoadableAdaptersData
 import ai.ciris.mobile.shared.models.SelectOptionData
+import ai.ciris.mobile.shared.models.collectedSummary
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import androidx.compose.foundation.clickable
@@ -379,6 +380,9 @@ private fun WizardStepContent(
 ) {
     val step = session.currentStep
     val fieldValues = remember(session.currentStepIndex) { mutableStateMapOf<String, String>() }
+    // The last step has names and values only, so which of them were password fields is kept from the steps before it.
+    val passwordFields = remember(session.sessionId) { mutableSetOf<String>() }
+    step?.fields?.filter { it.fieldType == "password" }?.mapTo(passwordFields) { it.name }
     var manualUrl by remember { mutableStateOf("") }
 
     Column(
@@ -483,7 +487,7 @@ private fun WizardStepContent(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(session.collectedConfig.entries.toList()) { (key, value) ->
+                            items(collectedSummary(session.collectedConfig, passwordFields)) { (key, value) ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -496,9 +500,7 @@ private fun WizardStepContent(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = if (key.contains("token", ignoreCase = true) ||
-                                                   key.contains("secret", ignoreCase = true))
-                                            "****" else value.take(200),
+                                        text = value,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                 }
