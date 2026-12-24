@@ -160,8 +160,10 @@ class NodeSwitcherViewModel(
      * phase (see [switchTo]). Any node the user added this session ([saveProfile] /
      * [connectByNodeCode]) is appended (de-duped). If the local node can't be
      * reached, fall back to a bare local-node entry so the loopback stays usable.
+     *
+     * @return what the node answered, or null when the list could not be read.
      */
-    suspend fun reload() {
+    suspend fun reload(): ai.ciris.mobile.shared.models.federation.OwnedNodesDto? {
         val owned = try {
             apiClient.getOwnedNodes().also { _ownedNodesRead.value = OwnedNodesRead.Read }
         } catch (e: Exception) {
@@ -224,6 +226,7 @@ class NodeSwitcherViewModel(
         _activeProfileId.value = _profiles.value.firstOrNull { it.id == current }?.id
             ?: _profiles.value.firstOrNull { it.isLocal }?.id
             ?: _profiles.value.firstOrNull()?.id
+        return owned
     }
 
     /** The canonical local-node profile, optionally tagged with its CEG key_id. */
@@ -677,6 +680,22 @@ class NodeSwitcherViewModel(
 
     fun clearBootstrap() { _bootstrap.value = NodeBootstrapState() }
 
+    /** The connect step still out (reads only); the Claim page's next opening doesn't wait for it. */
+    private var connectJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * The Claim page opens (CIRISClient#701): what the last visit reached, was told or was refused is put away, and the two
+     * things the page needs first are asked. A claim that is still out stays as it is: it is waited for, never sent again.
+     */
+    fun enterClaim() {
+        if (!_bootstrap.value.claimInProgress) {
+            connectJob?.cancel()
+            clearBootstrap()
+        }
+        readClaimAge()
+        checkLocalSigner()
+    }
+
     /**
      * Derive a reachable base URL from a decoded code's [DecodedNodeCode.transportHint].
      * Accepts an explicit [overrideUrl] for when the hint is absent/unusable.
@@ -702,7 +721,7 @@ class NodeSwitcherViewModel(
         // Capture the raw CIRIS-V1- code now: the claim step hands it verbatim to
         // the LOCAL node, which re-decodes + signs the owner-binding delegation.
         _bootstrap.value = NodeBootstrapState(inProgress = true, phase = BootstrapPhase.DECODING, nodeCode = code)
-        viewModelScope.launch {
+        connectJob = viewModelScope.launch {
             val decoded = try {
                 NodeCodeCodec.decode(code)
             } catch (e: NodeCodeException) {
@@ -758,6 +777,8 @@ class NodeSwitcherViewModel(
                     inProgress = false,
                     error = null,
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${e.message}", e)
                 _bootstrap.value = NodeBootstrapState(
@@ -825,6 +846,7 @@ class NodeSwitcherViewModel(
             claimError = null,
             claimFailure = null,
             claimErrorDetail = null,
+            claimNoAnswer = null,
             claimedRole = null,
             claimAnchor = StepOutcome(),
             claimAnchorTemplate = null,
@@ -872,16 +894,20 @@ class NodeSwitcherViewModel(
                 throw e
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "[claimAdmin] failed: ${e.message}", e)
-                // An answer is a NodeRefusal (its id, status and body); anything
-                // else is no answer, worded from the exception (CIRISClient#642).
+                // An answer is a NodeRefusal with an id, or a 4xx. Anything else (no answer at all, or a 5xx that names no
+                // reason) doesn't say whether the claim landed: this device's own list is asked (CIRISClient#680).
+                val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal
+                if (refusal == null || refusal.isNoAnswer()) {
+                    claimWithoutAnAnswer(profile)
+                    return
+                }
                 // FOUR OUTCOMES, NOT TWO. See [ClaimFailure]: a wrong PIN, an
                 // already-owned node, an unreachable target and a malformed
                 // NodeCode need different next actions, and the previous
                 // two-way split (PIN prose, else the raw message) made the
                 // three non-PIN cases indistinguishable to an operator
                 // claiming a fleet. Classified on the server's stable codes.
-                val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal
-                val said = refusal?.let { ai.ciris.mobile.shared.models.claimRefusalText(it.statusCode, it.reasonId, it.body) } ?: e.message
+                val said = ai.ciris.mobile.shared.models.claimRefusalText(refusal.statusCode, refusal.reasonId, refusal.body)
                 val failure = ai.ciris.mobile.shared.models.classifyClaimFailure(said)
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
@@ -889,23 +915,30 @@ class NodeSwitcherViewModel(
                     // What was said is KEPT whole alongside the classification,
                     // never replaced by it.
                     claimErrorDetail = said,
-                    claimError = when (failure) {
-                        // By id, through the bundle (#184): the PIN is a file,
-                        // never a console, and an owned node has none at all.
-                        ai.ciris.mobile.shared.models.ClaimFailure.PIN_REJECTED,
-                        ai.ciris.mobile.shared.models.ClaimFailure.ALREADY_CLAIMED ->
-                            ai.ciris.mobile.shared.localization.LocalizationHelper
-                                .getString(failure.messageKey!!)
-                        ai.ciris.mobile.shared.models.ClaimFailure.UNREACHABLE ->
-                            "Could not reach that node to claim it — check the address in its NodeCode and that the node is running."
-                        ai.ciris.mobile.shared.models.ClaimFailure.BAD_NODE_CODE ->
-                            "That NodeCode could not be read — re-scan or re-paste the full CIRIS-V1- code."
-                        ai.ciris.mobile.shared.models.ClaimFailure.UNKNOWN ->
-                            refusal?.let(::unknownClaimRefusal) ?: "Claim failed: ${e.message}"
-                    },
+                    // By id, through the bundle (#184): the PIN is a file,
+                    // never a console, and an owned node has none at all.
+                    claimError = failure.messageKey?.let { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) }
+                        ?: unknownClaimRefusal(refusal),
                 )
             }
         }
+    }
+
+    /**
+     * The claim got no answer, so it isn't known whether it landed (CSD-085, CIRISClient#680). This device's own list of
+     * what its owner owns is read once and the page says what it holds. The claim is never sent again from here.
+     */
+    private suspend fun claimWithoutAnAnswer(profile: NodeProfile) {
+        val asked = _bootstrap.value.copy(claimInProgress = false, claimNoAnswer = ClaimAfterNoAnswer.READING)
+        _bootstrap.value = asked
+        val owned = reload()
+        val found = when {
+            owned == null -> ClaimAfterNoAnswer.UNREAD
+            owned.nodes.any { it.keyId == profile.pinnedKeyId } -> ClaimAfterNoAnswer.YOURS
+            else -> ClaimAfterNoAnswer.NOT_LISTED
+        }
+        // Only on the claim it is about: the person may have started over while the list was read.
+        _bootstrap.update { if (it === asked) it.copy(claimNoAnswer = found) else it }
     }
 
     /**
@@ -1000,12 +1033,13 @@ class NodeSwitcherViewModel(
      * which has no local runtime at all and therefore cannot claim anything.
      */
     fun checkLocalSigner() {
+        _localSignerReady.value = null
         viewModelScope.launch {
             val ready = runCatching {
                 apiClient.isLocalNodeUp(ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL)
             }.getOrDefault(false)
             PlatformLogger.i(TAG, "[claimAdmin] local signer ready=$ready")
-            _bootstrap.value = _bootstrap.value.copy(localSignerReady = ready)
+            _localSignerReady.value = ready
             if (ready) {
                 val declared = apiClient.getNodeCohortScopes(ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL)
                 PlatformLogger.i(TAG, "[claimAdmin] cohort scopes declared=${declared ?: "none (older node)"}")
@@ -1013,6 +1047,21 @@ class NodeSwitcherViewModel(
             }
         }
     }
+
+    private val _localSignerReady = MutableStateFlow<Boolean?>(null)
+    /**
+     * Can this device sign a claim at all?
+     *
+     * The owner-binding is built and hybrid-signed by the operator's OWN node --
+     * the app performs no crypto by design -- so claiming requires the local
+     * node to be up. `null` while it is asked, `false` when it is not reachable.
+     *
+     * Asked BEFORE the operator is asked for a NodeCode and a one-time PIN.
+     * Collecting both secrets and only then failing at the POST wastes a
+     * console trip, and the one-time PIN may be consumed or re-read for nothing.
+     * It is about this device and not about one claim, so starting over keeps it.
+     */
+    val localSignerReady: StateFlow<Boolean?> = _localSignerReady.asStateFlow()
 
     private val _cohortScopes = MutableStateFlow(cohortChoices(null))
     /** The scopes the claim may name, narrowest first; `self` is always first. */
@@ -1097,18 +1146,8 @@ data class NodeBootstrapState(
      * happened, and an unrecognised refusal must still reach the operator.
      */
     val claimErrorDetail: String? = null,
-    /**
-     * Can this device sign a claim at all?
-     *
-     * The owner-binding is built and hybrid-signed by the operator's OWN node --
-     * the app performs no crypto by design -- so claiming requires the local
-     * node to be up. `null` while unchecked, `false` when it is not reachable.
-     *
-     * Checked BEFORE the operator is asked for a NodeCode and a one-time PIN.
-     * Collecting both secrets and only then failing at the POST wastes a
-     * console trip, and the one-time PIN may be consumed or re-read for nothing.
-     */
-    val localSignerReady: Boolean? = null,
+    /** The claim got no answer: what this device's own list said about it. `null` when the claim was answered. */
+    val claimNoAnswer: ClaimAfterNoAnswer? = null,
     /** The owner's approval of the signed template's base link, folded into the claim; NONE when nothing was approved. */
     val claimAnchor: StepOutcome = StepOutcome(),
     /** The template the anchor line names, when the profile was seen anchored. */
@@ -1118,6 +1157,18 @@ data class NodeBootstrapState(
 ) {
     val isPinned: Boolean get() = pinnedProfile != null
     val isAdminClaimed: Boolean get() = claimedRole != null
+}
+
+/** What this device's own list of owned devices said after a claim that got no answer (CSD-085): each has its own sentence. */
+enum class ClaimAfterNoAnswer(val messageKey: String) {
+    /** The list is being read. */
+    READING("mobile.claim_node_no_answer_not_known"),
+    /** The device is on the list: it is this person's. */
+    YOURS("mobile.claim_node_no_answer_yours"),
+    /** It is not on the list. The other device may still have taken the claim, so this is not a no. */
+    NOT_LISTED("mobile.claim_node_no_answer_not_listed"),
+    /** The list could not be read either. */
+    UNREAD("mobile.claim_node_no_answer_not_known"),
 }
 
 /** One node in the portable USB node-list file ([NodeSwitcherViewModel.NODE_LIST_FILENAME]). */
