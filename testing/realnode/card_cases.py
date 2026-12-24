@@ -47,7 +47,7 @@ try:
     reopen(a, node_url=f"http://127.0.0.1:{listen}"); a.login()
     frozen, own = cf.round_cases(kind, ids, lambda build: nav_map.hops_for(has_agent=build == "agent"))
     never += {tuple(n) for c in frozen for n in c["never"] or []}; beside.update({c["case_id"]: c["armed"]["beside"] for c in frozen if c["derivable"] and c["armed"].get("beside")})
-    slow = {c["case_id"] for c in frozen if c["case_id"] in own - only and (c["check"]["probes"][-1]["act"].get("takes") or {}).get("most", 0) > 300}
+    slow = {c["case_id"] for c in frozen if c["case_id"] in own - only and cf.slow(c)}
     if slow: a.say(f"left out, for the minutes they take (named as CSD-NNN:case they run): {', '.join(sorted(slow))}")
     cases, digest = [c for c in frozen if c["case_id"] in own - SKIP - slow and (c["case_id"] in only or c["unit_id"] not in {x.split()[0] for x in only})], cf.write_frozen(frozen, a.ev / "cases.jsonl")
     kept = {c["case_id"] for c in cases}; kept |= {c["same_run_as"] for c in cases if c["same_run_as"]}

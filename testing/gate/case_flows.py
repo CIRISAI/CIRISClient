@@ -149,6 +149,8 @@ PENDING_HOLD = 5.0
 #: How long an answer is held back that must not come before a start is judged (it is let go when the case ends), and how long a
 #: start may take to show what its case is about.
 START_HOLD, START_MOST = 600.0, 45.0
+SLOW = 300.0      # a case that may take longer than this runs only by its name
+ANSWER_MOST = 60.0      # how long the node's own answer is waited for before the page is read
 #: What a `state_…` tag says. Such a text is no secret, though the tag may be called `state_duty_token`.
 STATE_WORDS = frozenset({"idle", "loading", "error", "failed", "refused", "empty", "populated"})
 #: Armed where a case is the device's own doing: no app asks it, and what is asked is recorded from then on.
@@ -1480,11 +1482,12 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
     leaves = bool(plan.left_by) or any("leaves the screen" in n for n in plan.notes)
     if leaves:
         plan.keeps = {}                                       # the fields stay behind on the page that was left
-    if leaves and (earlier or later):                         # and what the page drew on the way is not there to be read
+    drew = bool(plan.expect or plan.forbid)
+    if leaves and (earlier or later or not card.opened_by):   # and what the page drew is not there to be read (a part of a page closes, and the page stays)
         plan.expect, plan.one_of, plan.forbid, plan.indistinct = [], [], [], []
-    # that a page is left is enough where the next case starts from a sign-in of its own, or the page stands on answers of the run's;
-    # elsewhere a yes that shows nothing else would only use up what the cases after it need (the one chat of the home)
-    if not plan.expect and not plan.forbid and not plan.asks and not plan.keeps and not (leaves and (screen in signed_out() or answered(screen))):
+    # that a page is left is enough where it would have drawn the yes, where the next case starts from a sign-in of its own, or the page
+    # stands on answers of the run's; elsewhere a yes that shows nothing else would only use up what the cases after it need (the one chat of the home)
+    if not plan.expect and not plan.forbid and not plan.asks and not plan.keeps and not (leaves and (drew or screen in signed_out() or answered(screen))):
         return Underivable(case, R_VIEW, f"csd:acts: `{write}` {branch} changes nothing the card draws (effects: {then or []}): the outcome is drawn nowhere")
     if outcome == "refused" and not plan.expect:
         plan.notes.append("the card ties no instance to the refusal; only the reason's words are looked for")
@@ -2135,11 +2138,18 @@ def drive_case(case: dict, live: Live) -> dict:
             live.scroll("up", PAGE_TOP)
         note("reach", "walked " + " -> ".join(setup["reach"]) + (f"; closed {', '.join(closed)}" if closed else ""), whole)
     is_armed = False
+
+    def back() -> bool:
+        """The armed request has been answered (`seen` is written when an answer goes out, `hits` when a request comes in)."""
+        return any(s["verb"] == armed["verb"] and re.fullmatch(_rx(armed["path"]), s["path"]) for s in live.control.seen()["seen"])
     try:
         for probe in case["check"]["probes"]:
             act = probe["act"]
             if act["do"] == "restart":                        # closed before anything is armed: what the old app still asks is not the case's
                 live.close()
+            # The control is found before anything is armed: what the app asks over the same route until there is something to press (is
+            # there a chat with this person?) has the node's own answer, and is not the case's.
+            pressed = live.look_for(act["tags"], 6.0, act.get("thing"), real) if act["do"] == "click" else None
             if armed["before"] == probe["id"]:
                 live.control.arm(case["case_id"], armed["verb"], armed["path"], {"kind": "pass"} if nothing else live.own(armed["answer"]), armed.get("times"))
                 is_armed = True
@@ -2169,7 +2179,7 @@ def drive_case(case: dict, live: Live) -> dict:
                     time.sleep(0.2)
                 note(probe["id"], f"typed into {t}")
             elif act["do"] == "click":
-                t = live.look_for(act["tags"], 6.0, act.get("thing"), real)
+                t = pressed
                 if not t and act.get("unless") and live.find(act["unless"]):
                     note(probe["id"], "no such choice, and what it leads to is there")
                     continue
@@ -2196,6 +2206,9 @@ def drive_case(case: dict, live: Live) -> dict:
                 time.sleep(0.2)
             obs["armed_hits"] = live.control.seen()["hits"]
             held = time.monotonic()
+            if obs["armed_hits"] and armed["answer"] == {"kind": "pass"} and case["observe"] == "settled" and not starts:
+                while not back() and time.monotonic() < held + ANSWER_MOST:      # the node's own answer: on a busy computer a write takes it seconds
+                    time.sleep(0.2)
             if starts:
                 live.comes_to(case, max(START_MOST, (act.get("takes") or {}).get("most", 0)))
             elif takes := act.get("takes") if obs["armed_hits"] else None:
@@ -2212,9 +2225,6 @@ def drive_case(case: dict, live: Live) -> dict:
             if case["observe"] == "while_held":
                 time.sleep(min(1.0, live.settle))            # the answer is still held back: this reading is the pending one
                 tree, obs["whole_page"] = live.page(until=held + PENDING_HOLD - 1.5)
-
-                def back() -> bool:
-                    return any(s["verb"] == armed["verb"] and re.fullmatch(_rx(armed["path"]), s["path"]) for s in live.control.seen()["seen"])
                 early = back()
                 end = time.monotonic() + PENDING_HOLD + 3.0  # the next case starts on a screen that waits for nothing
                 while obs["armed_hits"] and not back() and time.monotonic() < end:
@@ -2439,6 +2449,11 @@ def round_cases(kind: str, card_ids: list[str], hops_of, overlays: Path | None =
     build, have = round_setup(kind)
     cases = freeze(card_ids, hops_of(build), build, overlays, have=have)
     return cases, {c["case_id"] for c in cases if c["derivable"]} - taken
+
+
+def slow(case: dict) -> bool:
+    """A case that takes minutes by itself (a start that gives up after ten): a round runs it only when somebody names it."""
+    return case["derivable"] and (case["check"]["probes"][-1]["act"].get("takes") or {}).get("most", 0) > SLOW
 
 
 def gap_cases() -> dict[str, list[tuple[str, str]]]:

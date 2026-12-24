@@ -13,6 +13,7 @@ import re
 import socket
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -744,6 +745,14 @@ class WhatIsLeftOfAPage(unittest.TestCase):
         self.assertEqual(still.verdict, "FAIL")
         self.assertIn("the app is still on it", still.lines[0])
 
+    def test_nothing_of_a_page_is_looked_for_once_it_is_left(self) -> None:
+        # the yes to a new chat opens that chat: what the list of chats would show then is not there to be read
+        build, have = cf.round_setup("filled")
+        case = {c["case_id"]: c for c in cf.freeze(["CSD-110"], nav_map.hops_for(has_agent=False), build, have=have)}["CSD-110 start=done"]
+        self.assertEqual({f["kind"] for f in act_of(case)["facts"]}, {"left", "node_answered"})
+        begun = ({"verb": "POST", "path": "/v1/chat", "did": "pass", "status": 200},)
+        self.assertEqual([self.judged(case, {}, {}, s, requests=begun).verdict for s in ("CommunityChat", "CommunityChats")], ["pass", "FAIL"])
+
     def test_no_answer_that_shows_only_in_what_is_missing(self) -> None:
         # the owner's name did not come: no line of it, and the page is otherwise the page it was
         case = self.login["CSD-081 hint=failed"]
@@ -837,6 +846,23 @@ class WhileTheAppStarts(ProxyCase):
         lone = written("CSD-080", self.text.replace("with: {setup: first_run}", "with: {}"))["CSD-080 gate=failed"]["underivable"]
         self.assertEqual((lone["reason"], "`to_session` leaves Startup" in lone["missing"]), (cf.R_VIEW, True))
         self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("with: {setup: first_run}", "with: {setup: nonsense}"))
+
+    def test_a_plain_answer_beside_the_cases_own(self) -> None:
+        # a request the card has no read for, by its route: what else a node with an AI assistant says of itself
+        beside = {b[1]: b[2]["body"] for b in self.cases["CSD-080 brain=loading"]["armed"]["beside"]}
+        self.assertEqual(beside["/v1/federation/conformance"]["features"], ["node:forwards-agent-routes"])
+
+    def test_a_tag_that_stands_for_something_else_too(self) -> None:
+        # the counts that stay after a start carry the tag of its progress: while it goes on, that one is drawn says nothing
+        still = self.cases["CSD-080 runtime=loading_known"]
+        self.assertEqual(sum("which may be drawn" in u for u in still["unverified"]), 3)
+        said = lambda c: {f["what"] for f in act_of(c)["facts"] if f["kind"] == "drawn" and f["expect"] == "absent"}  # noqa: E731
+        self.assertNotIn("Metric prep", said(still))
+        self.assertLessEqual({"Metric prep", "Metric verify", "Metric services"}, said(self.cases["CSD-080 runtime=ok"]))
+        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("shares_tag: {prep: {runtime: [loading_known]}", "shares_tag: {prep: {runtime: [nonsense]}"))
+
+    def test_a_case_of_minutes_runs_by_its_name_only(self) -> None:
+        self.assertEqual({c["case_id"] for c in self.cases.values() if cf.slow(c)}, {"CSD-080 runtime=failed"})
 
     def test_how_a_start_is_kept_waiting(self) -> None:
         armed = {k: self.cases[f"CSD-080 {k}"]["armed"] for k in ("node=loading", "brain=loading", "setup=loading", "runtime.kind=started")}
@@ -1395,6 +1421,42 @@ class Judge(ProxyCase):
         self.assertEqual(held.verdict, "pass", held.lines)
         # and the answer is back before the case ends, so the next one starts on a screen that waits for nothing
         self.assertEqual([r["did"] for r in obs["requests"] if r["path"] == "/v1/notes"], ["pass"])
+
+    def test_the_nodes_own_answer_is_waited_for(self) -> None:
+        # a busy node took four seconds to begin a chat, and the page was read after two: the app was still where it had been pressed
+        cid, app = "CSD-008 notes=failed", FakeApp(self.proxy.url)
+        case = {**self.frozen[cid], "armed": {**self.frozen[cid]["armed"], "answer": {"kind": "pass"}}}
+        ask, answer = app.click, _Node.do_GET
+
+        def slow(node) -> None:
+            time.sleep(1.0)
+            answer(node)
+        app.click = lambda tag: threading.Thread(target=ask, args=(tag,), daemon=True).start()
+        app.state = "notes_waiting"
+        with mock.patch.object(_Node, "do_GET", slow):
+            obs = cf.drive_case(case, _Live(app, self.ctl))
+        self.assertEqual([(r["did"], r["status"]) for r in obs["requests"]], [("pass", 200)])
+        self.assertNotIn("notes_waiting", obs["events"][-1]["tree"])
+
+    def test_nothing_is_armed_before_there_is_something_to_press(self) -> None:
+        # the app looks first whether there is a chat with this person, over the route that begins one, and only then offers the button
+        cid, app = "CSD-008 notes=failed", FakeApp(self.proxy.url)
+        there, tree, looked = threading.Event(), app.tree, []
+        app.tree = lambda: [e for e in tree() if there.is_set() or e.test_tag != "btn_notes_refresh"]
+        live = _Live(app, self.ctl)
+
+        def look() -> None:
+            time.sleep(0.5)
+            looked.append(self.call("GET", "/v1/notes")[0])
+            there.set()
+
+        def go(screen: str, chain: list) -> None:
+            if screen == "Notes":
+                threading.Thread(target=look, daemon=True).start()
+        live.go = go
+        obs = cf.drive_case(self.frozen[cid], live)
+        self.assertEqual((looked, [r["did"] for r in obs["requests"]]), ([200], ["drop"]))              # the look has the node's own answer
+        self.assertEqual(cf.score_case(self.frozen[cid], obs).verdict, "pass")
 
     def test_a_button_greyed_by_the_read_before_is_waited_for(self) -> None:
         app = FakeApp(self.proxy.url)
