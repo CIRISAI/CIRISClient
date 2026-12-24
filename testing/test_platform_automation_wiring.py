@@ -335,6 +335,39 @@ def test_no_click_handler_silently_ignores_a_click_while_disabled():
     )
 
 
+# ── A light is a line of THIS launch (CSD-080 section 2.2) ───────────────────
+#
+# Both phones kept the last launch's count where the next one looks for its own:
+# Android's log holds the lines of the process before, and nobody removed the
+# file in which the AI assistant counts its services for the iPhone. A start drew
+# lights before its runtime had printed anything, and an iPhone without an AI
+# assistant drew ten of twenty-two at every launch. Neither host runs here, so
+# the lines that keep two launches apart are held at the source.
+
+ANDROID_HOST = SHARED.parents[1] / "androidApp" / "src" / "main" / "kotlin" / "ai" / "ciris" / "mobile" / "MainActivity.kt"
+IOS_HOST = SHARED.parents[1] / "iosApp" / "iosApp" / "PythonBridge.swift"
+IOS_COUNT = "ciris/service_status.json"
+
+
+def test_android_counts_only_the_lines_of_its_own_process():
+    src = ANDROID_HOST.read_text(encoding="utf-8")
+    readers = re.findall(r'exec\(arrayOf\("logcat", ([^)]*)\)\)', src)
+    assert readers, "MainActivity no longer reads the log (did the reader move?)"
+    assert 'val own = "--pid=${android.os.Process.myPid()}"' in src
+    assert all(args.startswith("own, ") for args in readers), f"a reader takes every process's lines: {readers}"
+
+
+def test_the_iphones_runtime_starts_without_the_last_launchs_count():
+    reader = (SHARED / "iosMain" / "kotlin" / "ai" / "ciris" / "mobile" / "shared" / "platform" / "PythonRuntime.ios.kt")
+    assert f"/Documents/{IOS_COUNT}" in reader.read_text(encoding="utf-8"), "the count is read from another file now"
+    src = IOS_HOST.read_text(encoding="utf-8")
+    start = src[src.index("static func startRuntime()"):]
+    removed = re.search(r'removeItem\(at: \w+\.appendingPathComponent\("' + re.escape(IOS_COUNT) + r'"\)\)', start)
+    assert removed and removed.start() < start.index("runtimeThread?.start()"), (
+        "the runtime starts beside the count of the launch before, and the start draws it as its own"
+    )
+
+
 # ── A node that ANSWERS is not a node that is OWNED (Android leg) ────────────
 #
 # Run 36600766576: the Android leg's node was fresh (the desktop leg's seeded

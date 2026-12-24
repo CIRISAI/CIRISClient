@@ -64,7 +64,7 @@ interface LocalBackendController {
  * A node already runs in this home and this app cannot use it. Not a crash: starting one again gives the same answer,
  * so [BackendSupervisor] stops here and leaves the next try to a person.
  */
-class HomeInUseException(message: String) : RuntimeException(message)
+class HomeInUseException(message: String, val by: HomeHeldBy = HomeHeldBy.ANOTHER_CIRIS) : RuntimeException(message)
 
 /**
  * The honest controller for a platform with no local backend, and for any

@@ -9764,6 +9764,7 @@ class CIRISApiClient internal constructor(
         return try {
             val response = setupApi.getSetupStatusV1SetupStatusGet()
             logDebug(method, "Response: status=${response.status}")
+            if (!response.success) throw answered(response, "API error: HTTP ${response.status}")
 
             val body = response.body()
             val data = body.`data` ?: throw RuntimeException("API returned null data")
