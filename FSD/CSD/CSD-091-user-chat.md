@@ -325,7 +325,7 @@ are what the gate reads, and §5 has its lines):
    from then on (`UserChatViewModel.contactEnded`): reading, writing, files and leaving
    work by the room's id. Open at that moment, it stays as it is, with its words, its
    draft and a message on its way. `POST /v1/chat` is not asked again for that person,
-   by the 15 s recheck, Refresh, Try again or coming back to the app, because it founds
+   by Try again either, because it founds
    and invites, and would ask them back. Call stays, as the room's call: it names the
    room and never the contact. A contact has ended when a contacts list that named them
    no longer does (`ContactsViewModel.endedContacts`), here or by a removal on another
@@ -344,22 +344,31 @@ the node's work ended with the connection. Now the screen joins the one request 
 for that person (`ContactOpens`; CSD-005 §2.1 has its rules and its log lines) and stops only
 its own waiting. A late answer updates what is known of that person and is never drawn in
 another room: the entry that asked is checked before anything is published
-(`UserChatViewModel.entryEpoch`). `request_retry` is Try again: under a pair's
-open that did not go it asks for the open again, and under a room's read that failed or was
+(`UserChatViewModel.entryEpoch`). `request_retry` is Try again: under a
+request that did not go it sends it again, and under a room's read that failed or was
 refused it reads the room again. It is not offered once the node said the person is out of
 the room. **Where the node keeps the request** (`contacts:connect-request`,
 0.7.7: pending (CIRISServer); CSD-005 §2.1) the open says `connect_request: true` and can answer
 202 with `community_id: null` and the `request`: there is no room yet. The waiting block then says
 the request's own line, with Try again and "Cancel this request" where the node still can, no
-composer, and the 15 s ask that a waiting room already has. An answer that can't be read, or one
+composer, and the 15 s look that a waiting room already has. An answer that can't be read, or one
 with neither a room nor a request, is "may not have reached".
 
 **A room can become a contact's chat while it is open.** A room from an invitation that was not
 proven (CSD-109) is an ordinary room with no name of theirs, until the node proves who invited;
 then the same room is the chat with that contact. A room entered by its id has its own row read
-again every sixth poll (30 s), and only its title follows. The other way round, where
-`POST /v1/chat` answers another room for the same person than the one on screen, the old room's
-messages and draft are let go before the new one is drawn.
+again every sixth poll (30 s), and only its title follows. 
+**The open chat can go by another id, and it is the same chat.** Two people can have had several
+rooms, and a node with `chat:one-per-person` (0.7.8) gives them as one chat,
+whose id can change. When an open, a read, a send or the room's own row answers another
+`community_id`, the app takes it without a word (`UserChatViewModel.adopt`): the messages, the
+draft, the attachment, the messages held as not sent and the place in the list stay, and what is
+asked next names the new id. A message or a file from an older room is put where its time belongs.
+The list moves to the end only for a row that is new at the end.
+
+**What is not promised.** Both people end in one room once both have updated and their rows have
+arrived. With 0.7.7 or older on the other side that cannot be said, and this side then still shows
+everything in one chat. So no sentence says "always one chat" without "once both have updated".
 
 ### 2.3.1 The first open is the confirmed step (CC 4.5.13)
 
@@ -377,47 +386,41 @@ shows four facts:
 
 Every message after that, in the room that exists, takes one step (§2.3).
 
-**The preview is a dry run**, served by CIRISServer 0.6 at 54d1156e and run
-there on 2026-12-02: `would_found` on two fresh nodes, `would_invite` and
-`would_accept` with an invitation in flight, and no row written by any of them
-(`already_member` was not run).
-`POST /v1/chat {key_id, dry_run: true}` writes no rows and answers
-`{dry_run: true, state, would_found, would_invite, would_accept, already_member,
-community_id}`, where `state` is one of the four below and `community_id` is
-null when there is no room yet. The open is that write's preview (L7: the write
-is sent only while the dry run is held, for the same `key_id`), and the dry run's
-`state` decides whether the sheet is drawn:
+**The sheet is CSD-110's** (`StartChatSheet`: who can read it, what changes, who signs), for New
+chat and for a contact pressed on People alike. It does not name the way back, which is leaving
+the room: gap `start-sheet-no-way-back`.
 
-| dry run `state` | what the open would do | confirmed |
-|---|---|---|
-| `would_found` | found the room AND invite the contact (`membership:{stage}` attest) | **yes**, the four-fact sheet above |
-| `would_invite` | the room is held but the contact is not seated: invite them again, into the same room | **yes**, the same sheet |
-| `would_accept` | they invited you; this accepts their room. The invitee's `membership:acceptance`, the same `membership:{stage}` attest cell (`confirm: true`, `when: always`; STATE_TABLE `member.stage` `accepted_awaiting_group`, signer the invitee) | **yes**. People already puts its accept sheet in front of it (`ContactsScreen.kt`, `confirmAccept`) |
-| `already_member` | sends nothing | no, one step |
+**Opening a chat never founds one.** This screen used to send `POST /v1/chat` whenever a chat was
+opened, read again or returned to, and that route founds a chat and invites the person where the
+node holds none. On a second device whose rows had not arrived, a tap invited somebody. Now it
+looks (`ContactOpens.look`; CSD-110 §2.0 has the question and its answers) and enters the chat by
+its id. These send `POST /v1/chat`, and nothing else does (`OpenWhy`,
+`NobodyIsInvitedUnaskedTest`):
 
-As the press's model would carry it, when People (CSD-005) adopts CSD/5 (not a
-gated block here: the press is People's):
+| the press | where it is said that it invites |
+|---|---|
+| the start sheet's confirm | on the sheet |
+| adding a person, accepting their contact request | beside the button, and on the sheet (CSD-005, CSD-109) |
+| Try again under a request the person made | the request's own line. With no such request it is not sent |
 
-```yaml
-previews:
-  open_dry_run: {covers: [contact]}       # POST /v1/chat {key_id, dry_run: true}; served at CIRISServer 54d1156e
-writes:
-  open: {sends: [contact], previewed_by: open_dry_run,
-         row: {family: "membership:{stage}", verb: attest, scope: community}, confirm: true}
-  # sent from the four-fact sheet when the dry run says would_found or would_invite,
-  # from the accept sheet when it says would_accept; already_member sends nothing.
-```
+One exception, which is no press and founds nothing: on a 0.5 node the opener's own `POST` is
+what seats the other person once they accepted, and the pair's id is made from the two people. So
+there, and only for a pair already known to wait, the 15 s ask is still that `POST`
+(`OpenWhy.FINISH`).
 
-Not gated, and not waiting on the pin: the dry run's `state` decides whether a
-sheet is drawn, and a CSD/5 preview is held or not held and carries no value, so
-the press cannot be written in People's gated blocks. An answer carrying members
-that the screen branches on comes after the cut (CIRISConstitution, 2026-12-02;
-open, owner CIRISConstitution). The client does not ask the dry run yet either.
+**An invitation is accepted by its own route**, `POST /v1/self/invites/{proposal_id}/accept`,
+once, when this screen opens from the accept sheet (CSD-005): that one and no other.
 
-Today the first two cases open on one tap with no sheet (`openOrAccept` sends
-them straight to `onOpenChat` when no invitation waits, and so does the Open chat
-button after adding a contact): the code gap `pair-open-unconfirmed`. The client
-does not ask the dry run yet.
+**What the look says instead of a chat**, in the waiting block, with Look again: there is none
+yet; it isn't known yet; this device is still getting the chats from the other device; they
+invited this person. Where there is none, or this person's own invitation ran out, Start chat opens
+the start sheet here too. An answer that says nothing about a chat already on screen takes nothing away.
+
+**Every wait has an end.** After two minutes on screen (`WAIT_SAYS_MS`) a wait's second sentence
+becomes "This is taking longer than usual. You can wait here, or leave and come back later." and
+Look again is offered. It asks and sends nothing. Leave stays. This holds for joining, for waiting
+for them to accept and for their side to start. A request the node keeps has its own line with
+Cancel, and one that did not go has Try again; neither is asked again by itself.
 
 **Declining is an attest on `membership:{stage}`, at stage decline** (CC ruling,
 2026-12-02): the server's `membership:decline` row, `refs.answers` naming the
@@ -478,7 +481,7 @@ The surface id is the flow's, `chat`, so the derived tags are the ones the
 Kotlin already draws wherever they can be (`btn_chat_send`, `input_chat_body`,
 `btn_chat_refresh`, …). The one Send button is two acts, `send` (gated) and
 `save_replace` (under the draft fence), because it writes two different rows. The room is one read,
-`room`: for a pair it is `POST /v1/chat` and then, once the pair is open,
+`room`: for a pair it is the look (§2.3.1) and then, once the pair is open,
 `GET /v1/chat/{id}/messages`; for a room of more than two it is the `GET` alone
 and its phase is always `open`. Opening a pair the first time also founds the
 room and proposes the other person (a `membership:{stage}` row). That press is
@@ -505,6 +508,8 @@ local:
   revise_note:   {type: bool}
   # CSD-065's reveal confirm for a withheld row, drawn over the transcript
   revealing:     {type: bool}
+  # A wait has been on screen for two minutes (`WAIT_SAYS_MS`): it says so and offers Look again.
+  waited:        {type: bool}
 reads:
   room:
     of: []
@@ -516,7 +521,8 @@ reads:
       refused:        {type: bool}
       # pairPhase (models/chat/UserChat.kt) from POST /v1/chat's `state`; always open for a room of more than two.
       # A 0.6 opener's answer carries no `state` at all (src/communities.rs start_chat), which is read as open.
-      phase:          {type: enum, values: [open, invited, joining, awaiting]}
+      # `none`, `getting`, `not_known`: the look found no chat to enter (§2.3.1).
+      phase:          {type: enum, values: [open, invited, joining, awaiting, none, getting, not_known]}
       # 0.6 (src/communities.rs start_chat): `invitation_refused: {reason_id, error}` on the opener's answer,
       # null when the invitation left. The client reads it (ChatCommunity.invitationRefused) and holds its
       # reason id for the room (UserChatViewModel.inviteNotSent).
@@ -550,9 +556,8 @@ reads:
       - "room.any or not room.extras"
       # 0.5.218 sends `invited` with a refused invitation never; a 0.6 opener's answer has no `state`, so it is open.
       - "not room.invite_refused or (room.v62 and room.phase = open)"
-      # src/communities.rs: a 0.6 pair answer is open (no state, or a seated roster) or `accepted` (joining);
-      # it never says invited or awaiting_invitation. Its transcript has no `accepts_attachments`.
-      - "not room.v62 or (room.phase in [open, joining] and not room.attach)"
+      # A 0.6 node's look never says that the other side starts it. Its transcript has no `accepts_attachments`.
+      - "not room.v62 or (room.phase != awaiting and not room.attach)"
 writes:
   # DELETE /v1/contacts/connect-requests/{request_id} (CSD-005 `cancel_request`): the node stops trying. No row.
   cancel_request: {via: {verb: DELETE, path: "/v1/contacts/connect-requests/{request_id}"}, sends: [], row: null, confirm: false, observed_by: room}
@@ -654,6 +659,12 @@ acts:
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
   # Try again, in the line that says the request did not leave or may not have, or that the room's read failed (CIRISClient#646).
   - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused or room.phase != open))", effect: [{ask: room}]}
+  # Two minutes pass. Not a control.
+  - {id: wait_passes, present: "joining and not waited", effect: [{set: {waited: true}}]}
+  # Look again: asks whether the chat is there now, and sends nothing.
+  - {id: look_again, present: "joining and (waited or room.phase in [none, getting, not_known])", effect: [{set: {waited: false}}, {ask: room}]}
+  # Opens CSD-110's start sheet over this screen; its confirm is that card's write.
+  - {id: start, present: "answered and room.phase = none", effect: [{leave: true}]}
   # Cancel a request the node keeps, in the waiting block, while nothing of it has left. The model does not say that last part.
   - id: request_cancel
     present: joining
@@ -803,9 +814,8 @@ below.
   (`UserChatViewModel.inviteNotSent`; an answer with no `reason_id` is read as
   `membership.invitee_has_no_binding_key`), and the screen draws the bundle's
   sentence for that id in a notice above the room (`state_chat_invite_not_sent`). A
-  send does not clear the notice. While it stands the screen asks `POST /v1/chat`
-  again 15 seconds after its last answer, because the open is what sends the invitation, and the
-  notice goes when an answer comes back without the member. One thing is not
+  send does not clear the notice. Nothing sends the invitation again by itself: the notice has
+  Try again, and goes when a look finds both in the chat. One thing is not
   done: the "Waiting for them" block would still be drawn under the notice for an
   `invited` answer (the gap `invite-refused-still-waiting`). `already_member` is read
   (`ChatCommunity.alreadyMember`).
@@ -814,8 +824,8 @@ below.
   `proposer_key_id` is the opener's ROOM key. So an invitation is matched to a
   contact by `chat_with`. Today People matches by `group_id` equal to the
   contact's derived `chat_community_id` (CSD-005's view model).
-* **Accepting is the same press.** When the joiner sends `POST /v1/chat` with
-  `key_id` equal to `chat_with`, the node accepts and answers
+* **Accepting has its own route** (§2.3.1). On older clients, when the joiner sent `POST /v1/chat` with
+  `key_id` equal to `chat_with`, the node accepted and answered
   `{state: "accepted", community_id, freshly_created: false, reply_id,
   awaiting}`. The client already reads `accepted` as joining.
 * **An invitation needs an introduction for now (CIRISServer#921).** Until
@@ -915,10 +925,8 @@ below.
 * **Call and Files are drawn before the room answers,** for a room entered by id: the
   buttons need only the room's id, which `enterRoom` sets before the read. The model
   says `room = ok`; the difference is small and is not a gap the gate can hold.
-* **Not verified:** after the joiner's accept, the 15 s re-ask `POST /v1/chat` finds
-  the remembered room and, while the roster is not two, answers with no `state`,
-  which reads as open before the joiner is seated; a send would then meet 404
-  `community.not_found`. Read from source only; ask CIRISServer or drive it.
+* **After the joiner's accept** the chat says it is joining until a look finds both in it.
+  Not driven on a node yet.
 * **Where the person is not in the room,** 0.6 answers 404 `community.not_found` for a
   room it does not hold and for one it holds without this person seated; it has no
   `chat.not_a_member` yet: that id is **0.7.7: pending (CIRISServer)**, and the card
@@ -928,9 +936,7 @@ below.
 * **There is no contact test on 0.6.** `POST /v1/chat` does not refuse
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
-  removal must not ask it (§2.3, 5). One case is left: Android can make the app's window
-  again on such a chat, and until a contacts list has been read there the chat is opened
-  through the contact once.
+  removal must not ask it (§2.3, 5), and no opening does (§2.3.1).
 
 **Open questions, with who decides.**
 
@@ -1009,11 +1015,11 @@ formal model (pinned in `packaging/model/`) and held to it by
   code: 'the counter is drawn only when the draft is past half the ceiling (8,192 of 16,384 bytes), which is what csd:shows says of it; a short message draws none'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   open_while: 'if \(draftBytes > MAX_MESSAGE_BYTES / 2\)'
-- id: pair-open-unconfirmed
-  card: 'the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)'
-  code: 'People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; an answered add and Try again send it too (CSD-005 add-sends-request); no sheet'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
-  open_while: 'ContactPress\.OPEN_CHAT -> onOpenChat\(c\)'
+- id: start-sheet-no-way-back
+  card: 'the sheet before the first open shows four facts, the last of them the way back: leaving the room, or withdrawing the invitation'
+  code: 'the start sheet shows who can read it, what changes and who signs, and no way back'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
+  open_while: 'localizedString\("mobile\.chats_start_signs"\),\n +\),\n +\),\n +confirmLabel'
 - id: pair-decline-confirmed
   card: 'declining a pair-room invitation is a way out and takes one step (CC 4.5.13 reading, 2026-12-02)'
   code: 'People puts a ConfirmSheet (contacts_chat_decline) in front of declinePairInvite'
@@ -1081,7 +1087,7 @@ formal model (pinned in `packaging/model/`) and held to it by
 | open / resolve a PAIR room | `POST /v1/chat` at the node URL | CIRISServer (`src/contacts_chat.rs:3787`) | live — idempotent; returns BEFORE any write when the community exists, so for an open room this is a read, and it is the only read that answers with the authoritative roster the header needs. **Pair-only**: `start_chat` builds "the two-member community for (owner, contact)"; a room of more than two is never asked of it |
 | **the pair room by invitation** (0.5.218) | `POST /v1/chat` → `state` (`open` / `invited` / `accepted` / `awaiting_invitation`) + `proposal_id`; `member_key_ids` is the ACTIVE roster | CIRISServer (CIRISServer#706; `src/contacts_chat.rs::start_chat` and `pair_room_response`) | **0.5.218, called** — persist v52 admits a founding record only for its signers, so only the CREATOR (the lexicographically smaller fed-ID, edge's `PairRole`) founds the room and proposes the other person; the joiner's own `POST /v1/chat` accepts a held invitation from that contact (step 1) or answers `awaiting_invitation` and keeps the request on disk (`pair_intents`) until it lands. The client reads it into `PairPhase` (§2) and re-asks while waiting. **Server finding, not worked around beyond the roster check:** the joiner branch answers `awaiting_invitation` even after the joiner is seated (it returns before reading the room), so the client treats two active members as open and remembers an `accepted` answer for the session |
 | the request a node keeps | `GET /v1/contacts/connect-requests` (CSD-005 §2, one open read per node, shared with People) and, for Try again and Cancel, `POST …/{request_id}/try`, `DELETE …/{request_id}` | CIRISServer | 0.7.7: pending (CIRISServer), only where the node names `contacts:connect-request`. `ContactOpens.readKept`; the chat asks for it after a press and otherwise draws what People's read brought |
-| the invitee's side | `GET /v1/self/invites` (`is_pair_room`), shown on the contact's People row (CSD-005); accept = this card's `POST /v1/chat` behind CSD-005's ConfirmSheet; decline = `POST /v1/self/invites/{proposal_id}/decline` | CIRISServer (`src/membership_invites.rs::inbox` / `answer`) | **0.5.218, called** — the hubs' inbox (CSD-106) leaves pair rooms out by design; People is where a person looks for someone to talk to, and `GET /v1/contacts` already carries the join key (`chat_community_id` = the invitation's `group_id`). The proposal's `proposer_key_id` is the other person's NODE (the room is founded with the node signer), so it is never used to name them |
+| the invitee's side | `GET /v1/self/invites` (`is_pair_room`), shown on the contact's People row (CSD-005); accept = `POST /v1/self/invites/{proposal_id}/accept`, sent by this screen behind CSD-005's ConfirmSheet; decline = `POST /v1/self/invites/{proposal_id}/decline` | CIRISServer (`src/membership_invites.rs::inbox` / `answer`) | **0.5.218, called** — the hubs' inbox (CSD-106) leaves pair rooms out by design; People is where a person looks for someone to talk to, and `GET /v1/contacts` already carries the join key (`chat_community_id` = the invitation's `group_id`). The proposal's `proposer_key_id` is the other person's NODE (the room is founded with the node signer), so it is never used to name them |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | CIRISServer (`src/communities.rs::withdraw_invite` → `membership_invites::withdraw`) | **not offered, by the server's rule**: the pair proposal is attested by the opener's NODE signer, and `withdraw` requires the caller's PERSON pen to be the proposer, so it refuses `membership.not_the_proposer` (403). The waiting state says the invitation stays open until they answer or it lapses (pair proposals carry `DEFAULT_INVITE_DAYS`, 14 days). **Ask (CIRISServer):** a pair-room withdraw the node signer may author, or a person-signed pair proposal |
 | enter a room of more than two | `GET /v1/chat/{community_id}/messages` BY ID, no open call | CIRISServer | live — `list_room_messages` (CIRISServer#594; `main` 0.5.217 `:3592`, `integ/0.5.218` `:4051`): persist's admission is the membership gate, and a non-member is refused `chat.not_a_member`. The client's `enterRoom`. What CIRISServer#594 still lists as open — create/invite/revoke by chat routes, per-member reporting — is CSD-102's surface (`/v1/communities`), not a blocker here |
 | the transcript | `GET /v1/chat/{community_id}/messages` at the node URL | CIRISServer (`src/contacts_chat.rs:3789`) | live — oldest first, structural composers already folded into each row's `status`; for a room, `handshake` beside it, never as a refusal |

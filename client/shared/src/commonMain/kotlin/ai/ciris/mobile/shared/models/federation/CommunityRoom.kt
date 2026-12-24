@@ -217,6 +217,8 @@ data class CommunityRoomList(
     val communities: List<CommunityRoom> = emptyList(),
     val total: Int = 0,
     val resume: String? = null,
+    /** This device is still getting the person's chats from their other device: a short list is not the whole one. */
+    @SerialName("catching_up") val catchingUp: ai.ciris.mobile.shared.api.CatchingUp? = null,
 )
 
 /**

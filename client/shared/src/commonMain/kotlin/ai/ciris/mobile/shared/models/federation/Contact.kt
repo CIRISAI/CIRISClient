@@ -64,6 +64,7 @@ data class Contact(
     @SerialName("fed_id")
     val fedId: String? = null,
     val notes: String? = null,
+    val source: ContactSource? = null,
     @SerialName("last_seen")
     val lastSeen: Instant? = null,
     /** Always `true` on this route — the discriminator against a bare peer card. */
@@ -292,6 +293,20 @@ data class ContactGrant(
 data class ContactListResponse(
     val contacts: List<Contact> = emptyList(),
     val total: Int = 0,
+    /** This device is still getting the person's contacts from their other device: a short list is not the whole one. */
+    @SerialName("catching_up") val catchingUp: ai.ciris.mobile.shared.api.CatchingUp? = null,
+)
+
+/**
+ * How this person became a contact (`contacts:source`, 0.7.8). Absent for one added before that:
+ * then nothing is said. [how] is read as text, so a word added later loses one line and never the list.
+ */
+@Serializable
+data class ContactSource(
+    val how: String? = null,
+    val at: String? = null,
+    /** The other device it was added on, by name, where the node has one. */
+    val device: String? = null,
 )
 
 /** ``POST /v1/contacts`` body. */
@@ -476,7 +491,7 @@ fun List<Contact>.withChatsFrom(rooms: List<CommunityRoom>): List<Contact> = map
     if (c.chatStarted != null) return@map c
     // A room left over from a lost attempt is no open conversation.
     val real = rooms.filterNot { it.unfinishedChat }
-    val room = real.firstOrNull { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }
+    val room = oneChatOf(real.filter { r -> r.isPair && !r.chatWith.isNullOrBlank() && (r.chatWith == c.keyId || r.chatWith == c.fedId || r.chatWith == c.identity) }, c.chatCommunityId)
         ?: real.firstOrNull { r -> c.chatCommunityId.isNotBlank() && r.inviterProven == true && r.communityId == c.chatCommunityId }
         ?: return@map c
     c.copy(chatStarted = true, chatCommunityId = c.chatCommunityId.ifBlank { room.communityId })

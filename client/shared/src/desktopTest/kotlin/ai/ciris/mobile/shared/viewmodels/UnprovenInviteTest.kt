@@ -97,8 +97,9 @@ class UnprovenInviteTest {
         vm.load().join()
         assertEquals(1, vm.contacts.value.size)
         assertTrue(vm.pairInvites.value.isEmpty(), "not on her row after the first read")
+        val asked = node.inviteReads.get()
         vm.poll()
-        delay(300)
+        awaitThat("the quiet read") { node.inviteReads.get() > asked && client.openReads.openCount() == 0 }
         assertTrue(vm.pairInvites.value.isEmpty(), "nor after the quiet one")
         // The same invitation, proven, is hers.
         node.invites = inbox(pair(""","inviter_proven":true""", """"chat_with":"anna-key""""))
@@ -127,6 +128,8 @@ class UnprovenInviteTest {
         assertEquals(listOf("/v1/self/invites/group-1/accept"), node.answers.toList())
         assertTrue(node.chats.isEmpty(), "never by POST /v1/chat, which names the person")
         awaitThat("the notice") { vm.notice.value == ContactRequestNotice.UNPROVEN_ACCEPTED }
+        // The list is read again after the notice; a load while that read is out would join it and get the old answer.
+        awaitThat("the read after the answer") { !vm.busy.value }
 
         // Proven while the sheet is open: it is her invitation now, on her row, and this sheet closes.
         vm.requestUnproven(inv, accept = true)
@@ -205,20 +208,21 @@ class UnprovenInviteTest {
     @Test
     fun aStrangersInvitationInHerNameDoesNotStopARequestToHer() = runBlocking {
         node.invites = inbox(pair(""","inviter_proven":null"""), pair(""","inviter_proven":false""", """"chat_with":"anna-key""""))
-        val opens = ContactOpens(invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) }) { n, c, id -> client.startChat(c, n, id) }.also { made += it }
+        val opens = ContactOpens(invitedBy = { n, c, r -> client.listMyInvites(n).waitsFrom(c, r) }, find = ai.ciris.mobile.shared.api.ClientFindChat(client) { false }) { n, c, id -> client.startChat(c, n, id) }.also { made += it }
         // From her row's Try again or an add (nobody pressed Open chat), and from the chat itself.
         opens.open(node.url, "anna-key", OpenWhy.ADD)
         assertEquals(listOf("anna-key"), node.chats.map { it.contact })
         val chat = UserChatViewModel(client, { node.url }, opens = opens).also { made += it }
+        node.rooms = """{"communities":[{"community_id":"room-anna-key","is_pair_room":true,"chat_with":"anna-key","member_count":2,"inviter_proven":true}],"total":1}"""
         chat.enter("", "anna-key")
         awaitThat("her chat") { chat.community.value?.communityId == "room-anna-key" }
-        assertEquals(2, node.chats.size)
+        assertEquals(1, node.chats.size, "opening her chat asks nobody")
         assertTrue(node.answers.isEmpty(), "the stranger's invitation is neither accepted nor declined")
         assertEquals(2, client.listMyInvites(node.url).unprovenPairRooms.size, "and still waits, apart")
         // Her own, proven, still waits for its sheet when nobody pressed Open chat.
         node.invites = inbox(pair(""","inviter_proven":true""", """"chat_with":"anna-key""""))
         assertEquals(OpenOutcome.Dropped, opens.open(node.url, "anna-key", OpenWhy.ADD))
-        assertEquals(2, node.chats.size)
+        assertEquals(1, node.chats.size)
     }
 
     @Test
@@ -272,15 +276,19 @@ class UnprovenInviteTest {
     }
 
     @Test
-    fun anotherRoomForTheSamePersonCarriesNothingOver() = runBlocking {
+    fun anotherRoomForTheSamePersonIsTheSameChatAndKeepsTheDraft() = runBlocking {
         val chat = UserChatViewModel(client, { node.url }).also { made += it }
-        node.answer = { c, n -> 200 to if (n == 1) """{"community_id":"room-old","member_key_ids":["me"],"state":"invited"}""" else PersonRequestNode.room(c) }
+        fun one(id: String, people: Int) = """{"communities":[{"community_id":"$id","is_pair_room":true,"chat_with":"anna-key","member_count":$people,"inviter_proven":true}],"total":1}"""
+        node.rooms = one("room-old", 1)
         chat.enter("room-old", "anna-key")
         awaitThat("the first room") { chat.community.value?.communityId == "room-old" }
-        chat.setDraft("for the old room")
+        chat.setDraft("for anna")
+        node.rooms = one("room-anna-key", 2)
         chat.recheck()
         awaitThat("the other room") { chat.community.value?.communityId == "room-anna-key" }
-        assertEquals("", chat.draft.value, "a draft belongs to the room it was written in")
+        assertEquals("for anna", chat.draft.value, "the node answered both rooms for the same person: a draft belongs to the chat with them")
+        chat.enter("room-somebody", "bert-key")
+        assertEquals("", chat.draft.value, "and to nobody else")
     }
 
     /**
@@ -301,7 +309,7 @@ class UnprovenInviteTest {
         assertEquals(
             setOf(
                 // the wire and the model
-                "MembershipInvite.kt", "CommunityRoom.kt", "UserChat.kt", "CIRISApiClient.kt", "ContactsApi.kt", "MembershipInvitesApi.kt", "ContactRequestsApi.kt", "ContactRequest.kt",
+                "MembershipInvite.kt", "CommunityRoom.kt", "UserChat.kt", "CIRISApiClient.kt", "ContactsApi.kt", "MembershipInvitesApi.kt", "ContactRequestsApi.kt", "ContactRequest.kt", "FindChat.kt",
                 // People's rows (proven only), the unproven ones apart, the groups' inbox and its hubs, and the guard
                 "ContactsViewModel.kt", "ContactRequestsViewModel.kt", "ContactRequestsSection.kt", "UnprovenInviter.kt", "StrangersWords.kt",
                 "InvitationsViewModel.kt", "InvitesSupport.kt", "InvitesScreens.kt", "HouseholdsScreen.kt", "CommunitiesScreens.kt", "ChatsScreen.kt",

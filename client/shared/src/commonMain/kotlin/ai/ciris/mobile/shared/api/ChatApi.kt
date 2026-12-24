@@ -26,6 +26,12 @@ interface ChatApi {
     /** [open], carrying the attempt's [requestId] so both sides' logs can be read together. */
     suspend fun open(nodeUrl: String, contactKeyId: String, requestId: String): ChatCommunity = open(nodeUrl, contactKeyId)
 
+    /** Whether there is a chat with that person. Founds nothing and invites nobody ([FindChat]). */
+    suspend fun find(nodeUrl: String, contactKeyId: String): FoundChat
+
+    /** `POST {nodeUrl}/v1/self/invites/{id}/accept`: this person's yes to one invitation, and to no other. */
+    suspend fun accept(nodeUrl: String, proposalId: String): Unit = throw UnsupportedOperationException("accept")
+
     /** `GET {nodeUrl}/v1/chat/{id}/messages` — a pair room or an N-member room, by id. */
     suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript
 
@@ -80,10 +86,13 @@ interface ChatApi {
 
 /** [ChatApi] over the real client, with the client's session. */
 class ClientChatApi(private val client: CIRISApiClient) : ChatApi {
+    // Without the node's word that it has the question, it is answered from the lists: right on every node.
+    override suspend fun find(nodeUrl: String, contactKeyId: String): FoundChat = ClientFindChat(client) { false }.find(nodeUrl, contactKeyId)
     override suspend fun open(nodeUrl: String, contactKeyId: String): ChatCommunity =
         client.startChat(contactKeyId, nodeUrl = nodeUrl)
     override suspend fun open(nodeUrl: String, contactKeyId: String, requestId: String): ChatCommunity =
         client.startChat(contactKeyId, nodeUrl = nodeUrl, requestId = requestId)
+    override suspend fun accept(nodeUrl: String, proposalId: String) { client.acceptInvite(proposalId, nodeUrl) }
     override suspend fun transcript(nodeUrl: String, communityId: String): ChatTranscript =
         client.listChatMessages(communityId, nodeUrl = nodeUrl)
     override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult =

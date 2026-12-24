@@ -35,7 +35,11 @@ class ContactOpensWireTest {
 
     private val opens = ContactOpens(
         invitedBy = { n, contact, room -> client.listMyInvites(n).waitsFrom(contact, room) },
+        find = ai.ciris.mobile.shared.api.ClientFindChat(client) { false },
     ) { n, contact, id -> client.startChat(contact, n, id) }
+
+    /** The person confirmed the sheet that starts a chat: the one way a chat's opening is a request. */
+    private fun start(contact: String) = opens.start(node.url, contact, OpenWhy.NEW_CHAT)
 
     private fun chat() = UserChatViewModel(client, { node.url }, opens = opens).also { made += it; if (opens !in made) made += opens }
 
@@ -53,10 +57,10 @@ class ContactOpensWireTest {
         val release = CountDownLatch(1)
         node.answer = { c, _ -> if (c == "ann") release.hold(); 200 to if (c == "ann") """{"community_id":"room-ann","member_key_ids":["me"],"state":"invited"}""" else room(c) }
         val chat = chat()
-        chat.enter("room-ann", "ann")
+        start("ann"); chat.enter("room-ann", "ann")
         awaitThat("ann's request") { node.chats.size == 1 }
         assertEquals(RequestStage.SENDING, state("ann")?.stage)
-        chat.enter("room-bob", "bob")
+        start("bob"); chat.enter("room-bob", "bob")
         awaitThat("bob") { chat.community.value != null }
         release.countDown()
         awaitThat("ann's answer") { state("ann")?.stage == RequestStage.WAITING_FOR_THEM }
@@ -68,11 +72,11 @@ class ContactOpensWireTest {
     fun aRefusalIsNotSentWithTheNodesReasonAndNoAnswerIsNotKnown() = runBlocking {
         node.answer = { c, _ -> if (c == "ann") 403 to """{"error":"no","reason_id":"chat.not_a_contact"}""" else 502 to "" }
         val chat = chat()
-        chat.enter("room-ann", "ann")
+        start("ann"); chat.enter("room-ann", "ann")
         awaitThat("the refusal") { state("ann")?.stage == RequestStage.NOT_SENT }
         assertEquals("chat.not_a_contact", state("ann")?.reasonId)
         assertEquals("chat.not_a_contact", chat.refusalReasonId.value)
-        chat.enter("room-bob", "bob")
+        start("bob"); chat.enter("room-bob", "bob")
         awaitThat("no answer") { state("bob")?.stage == RequestStage.NOT_KNOWN }
         assertNull(state("bob")?.reasonId)
         // Try again, and the node answers: the line goes and the room is there.
@@ -86,39 +90,27 @@ class ContactOpensWireTest {
     @Test
     fun anAnswerThatCannotBeReadIsNotKnownAndIsLoggedAsAnAnswer() = runBlocking {
         node.answer = { _, _ -> 200 to """{"unexpected":"person-key-aaaaaaaaaaaaaaaaaaaaaaaa"}""" }
-        chat().enter("room-ann", "ann")
+        start("ann"); chat().enter("room-ann", "ann")
         awaitThat("an end") { state("ann")?.stage == RequestStage.NOT_KNOWN }
         assertTrue(lines().any { "the answer could not be read" in it }, lines().toString())
         assertFalse(DebugLogBuffer.entries.value.any { "person-key-aaaaaaaaaaaaaaaaaaaaaaaa" in it.message }, "the answer itself is not logged")
     }
 
     @Test
-    fun comingBackAsksOnceForWhatMayNotHaveGoneAndNeverWhileOneRuns() = runBlocking {
-        node.answer = { c, _ -> if (c == "bob") 200 to room(c) else 502 to "" }
+    fun comingBackLooksAndSendsNothing() = runBlocking {
+        node.answer = { _, _ -> 502 to "" }
         val chat = chat()
-        chat.enter("room-bob", "bob")
-        awaitThat("bob") { state("bob")?.stage == RequestStage.OPEN }
-        chat.enter("room-ann", "ann")
+        start("ann"); chat.enter("room-ann", "ann")
         awaitThat("ann fails") { state("ann")?.stage == RequestStage.NOT_KNOWN && !opens.isRunning(node.url, "ann") }
-        assertEquals(1, node.chats.count { it.contact == "ann" })
-
-        opens.onAppForeground()
-        awaitThat("the second ask to end") { node.chats.count { it.contact == "ann" } == 2 && !opens.isRunning(node.url, "ann") }
+        opens.onAppForeground(); chat.onAppForeground(); chat.refresh(); chat.recheck()
         delay(500)
-        assertEquals(2, node.chats.count { it.contact == "ann" }, "once per return, never a loop")
-
-        val release = CountDownLatch(1)
-        node.answer = { c, _ -> release.hold(); 200 to room(c) }
+        assertEquals(1, node.chats.size, "a request is sent by a press alone")
+        assertEquals(RequestStage.NOT_KNOWN, state("ann")?.stage)
+        // It had arrived after all: the look finds the chat, and still nothing is sent.
+        node.rooms = """{"communities":[{"community_id":"room-ann","is_pair_room":true,"chat_with":"ann","member_count":2,"inviter_proven":true}],"total":1}"""
         opens.onAppForeground()
-        chat.onAppForeground()
-        awaitThat("the third ask") { node.chats.count { it.contact == "ann" } == 3 }
-        opens.onAppForeground()
-        delay(300)
-        release.countDown()
-        awaitThat("the chat on screen takes the answer") { chat.community.value?.communityId == "room-ann" }
-        assertEquals(3, node.chats.count { it.contact == "ann" })
-        assertEquals(1, node.chats.count { it.contact == "bob" }, "an open conversation is not asked again")
-        assertTrue(lines().any { "asked again on return after=" in it })
+        awaitThat("the look") { state("ann")?.stage == RequestStage.OPEN }
+        assertEquals(1, node.chats.size)
     }
 
     @Test
@@ -157,7 +149,7 @@ class ContactOpensWireTest {
         val release = CountDownLatch(1)
         node.answer = { c, _ -> release.hold(); 200 to room(c) }
         val chat = chat()
-        chat.enter("room-ann", "ann")
+        start("ann"); chat.enter("room-ann", "ann")
         awaitThat("the request") { node.chats.size == 1 }
         opens.clear()
         release.countDown()
@@ -171,10 +163,11 @@ class ContactOpensWireTest {
     fun onceItWentALaterSilenceDoesNotUnsayIt() = runBlocking {
         node.answer = { _, n -> if (n == 1) 200 to """{"community_id":"room-ann","member_key_ids":["me"],"state":"invited"}""" else 502 to "" }
         val chat = chat()
-        chat.enter("room-ann", "ann")
+        start("ann"); chat.enter("room-ann", "ann")
         awaitThat("invited") { state("ann")?.stage == RequestStage.WAITING_FOR_THEM && !opens.isRunning(node.url, "ann") }
         chat.recheck()
-        awaitThat("the recheck to end") { node.chats.size == 2 && !opens.isRunning(node.url, "ann") }
+        delay(300)
+        assertEquals(1, node.chats.size, "looking again sends nothing")
         assertEquals(RequestStage.WAITING_FOR_THEM, state("ann")?.stage)
         assertTrue(Contact(keyId = "ann", chatStarted = true).conversationKnownOpen())
         assertFalse(Contact(keyId = "ann", chatStarted = true, mutual = false).conversationKnownOpen())

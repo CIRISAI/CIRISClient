@@ -3199,6 +3199,22 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * `POST /v1/chat {"key_id", "create": false}`: whether there is a chat with [keyId]. Signs, sends and stores nothing,
+     * on a node that names `Capability.CHAT_FIND` and on no other ([ClientFindChat] asks only there).
+     */
+    internal suspend fun findChat(keyId: String, nodeUrl: String): FindChatAnswer {
+        val url = "$nodeUrl/v1/chat"
+        val raw = communityCall("findChat", url) {
+            it.post(url) {
+                authHeader()?.let { h -> header("Authorization", h) }
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { put("key_id", keyId); put("create", false) }.toString())
+            }
+        }
+        return jsonConfig.decodeFromString(FindChatAnswer.serializer(), raw)
+    }
+
+    /**
      * Open (or re-open) the two-member chat community with [keyId].
      *
      * Hits ``POST /v1/chat``. The community id is DERIVED from the two key_ids
@@ -11498,7 +11514,7 @@ class CIRISApiClient internal constructor(
         persist: Boolean = true
     ): AdapterLoadResult {
         val method = "loadAdapterWithConfig"
-        logInfo(method, "Loading adapter: $adapterType with config=$config, persist=$persist")
+        logInfo(method, "Loading adapter: $adapterType with config keys=${config?.keys}, persist=$persist")
 
         return try {
             // Serialize config map to JSON string (SDK expects String, not Map)
@@ -11650,8 +11666,8 @@ class CIRISApiClient internal constructor(
         val method = "executeConfigurationStep"
         logInfo(method, "=== EXECUTE CONFIG STEP ===")
         logInfo(method, "Session: $sessionId")
+        // Names only: the values are what the person typed, passwords and keys among them.
         logInfo(method, "Step data keys: ${stepData.keys}")
-        logInfo(method, "Step data values: $stepData")
 
         return try {
             val request = ai.ciris.api.models.StepExecutionRequest(
@@ -11675,7 +11691,6 @@ class CIRISApiClient internal constructor(
             val data = body.`data` ?: throw RuntimeException("API returned null data")
             logInfo(method, "Response data: success=${data.success}, error=${data.error}, nextStepIndex=${data.nextStepIndex}")
             logInfo(method, "Response data keys: ${data.`data`?.keys}")
-            logInfo(method, "Response data.data: ${data.`data`?.entries?.joinToString { "${it.key}=${it.value.toString().take(100)}" }}")
 
             // Check if this is a discovery step (has discovered_items in data, even if empty)
             val isDiscoveryStep = data.`data`?.containsKey("discovered_items") == true

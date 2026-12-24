@@ -231,6 +231,7 @@ class ChatsListTest {
         override suspend fun notes(): NoteListing { asked += "notes"; return notes.invoke() }
         override suspend fun agentHistory() { asked += "agent"; agent.invoke() }
         override suspend fun contacts(): List<Contact> { asked += "contacts"; return contacts.invoke() }
+        override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(ai.ciris.mobile.shared.api.ChatWithPerson.NONE)
         override suspend fun startChat(keyId: String): ChatCommunity { asked += "start:$keyId"; return start.invoke(keyId) }
     }
 
@@ -283,7 +284,9 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         vm.newChat()
-        assertEquals(samChat, vm.pick(sam))
+        var opened: String? = null
+        vm.pick(sam) { _, room -> opened = room }
+        assertEquals(samChat.communityId, opened)
         assertNull(vm.confirming.value, "no sheet in front of opening a chat that exists")
         assertTrue(node.asked.none { it.startsWith("start") })
     }
@@ -294,7 +297,7 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         vm.newChat()
-        assertNull(vm.pick(ann))
+        vm.pick(ann) { _, _ -> error("there is no chat to open") }
         assertEquals(ann, vm.confirming.value)
         assertTrue(node.asked.none { it.startsWith("start") }, "a pick is never the confirm")
         vm.cancelStart()
@@ -307,21 +310,25 @@ class ChatsListTest {
         val gate = CompletableDeferred<List<CommunityRoom>>()
         val node = object : ChatsApi {
             var started = 0
+            var says = ai.ciris.mobile.shared.api.ChatWithPerson.NOT_KNOWN
             override suspend fun rooms() = gate.await()
             override suspend fun notes() = NoteListing()
             override suspend fun agentHistory() {}
             override suspend fun contacts() = listOf(ann)
+            override suspend fun find(keyId: String) = ai.ciris.mobile.shared.api.FoundChat(says)
             override suspend fun startChat(keyId: String): ChatCommunity { started++; return ChatCommunity(communityId = "x") }
         }
         val vm = ChatsViewModel(node, hasAgent = { false }).also { made += it }
         vm.refresh()
         vm.newChat()
         assertEquals(ChatsRead.Loading, vm.rooms.value)
-        assertNull(vm.pick(ann))
+        // csd-case: CSD-110 look=failed
+        vm.pick(ann) { _, _ -> error("nothing opens") }
         assertNull(vm.confirming.value, "whether a chat exists is not known, so neither the chat nor the sheet")
         assertEquals(0, node.started)
         gate.complete(emptyList())
-        assertNull(vm.pick(ann))
+        node.says = ai.ciris.mobile.shared.api.ChatWithPerson.NONE
+        vm.pick(ann) { _, _ -> error("there is no chat to open") }
         assertEquals(ann, vm.confirming.value, "once the read answered with no chat, the sheet")
     }
 
@@ -332,7 +339,7 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         vm.newChat()
-        vm.pick(ann)
+        vm.pick(ann) { _, _ -> }
         var left: Pair<Contact, ChatCommunity>? = null
         vm.confirmStart { contact, chat -> left = contact to chat }
         assertEquals(listOf("start:k-ann"), node.asked.filter { it.startsWith("start") })
@@ -350,7 +357,7 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         vm.newChat()
-        vm.pick(ann)
+        vm.pick(ann) { _, _ -> }
         var left = false
         vm.confirmStart { _, _ -> left = true }
         assertFalse(left)
@@ -367,7 +374,7 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         vm.newChat()
-        vm.pick(ann)
+        vm.pick(ann) { _, _ -> }
         var left = false
         vm.confirmStart { _, _ -> left = true }
         assertFalse(left)
@@ -381,7 +388,7 @@ class ChatsListTest {
         val vm = vm(node)
         vm.refresh()
         vm.newChat()
-        vm.pick(ann)
+        vm.pick(ann) { _, _ -> }
         vm.confirmStart { _, _ -> }
         vm.closeNewChat()
         assertFalse(vm.picking.value)

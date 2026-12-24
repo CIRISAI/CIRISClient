@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 7,
- "distinct_states": 12292,
+ "distinct_states": 29956,
  "context": [
   "window"
  ],
@@ -47,6 +47,10 @@
   "revealing": {
    "type": "bool",
    "lives_while": null
+  },
+  "waited": {
+   "type": "bool",
+   "lives_while": null
   }
  },
  "reads": {
@@ -62,7 +66,10 @@
       "open",
       "invited",
       "joining",
-      "awaiting"
+      "awaiting",
+      "none",
+      "getting",
+      "not_known"
      ]
     },
     "invite_refused": {
@@ -100,7 +107,7 @@
     "room.any or not room.ops",
     "room.any or not room.extras",
     "not room.invite_refused or (room.v62 and room.phase = open)",
-    "not room.v62 or (room.phase in [open, joining] and not room.attach)"
+    "not room.v62 or (room.phase != awaiting and not room.attach)"
    ],
    "via": {
     "verb": "GET",

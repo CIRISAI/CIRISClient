@@ -1,6 +1,9 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.ChatWithPerson
 import ai.ciris.mobile.shared.api.ConnectRequestsApi
+import ai.ciris.mobile.shared.api.FindChat
+import ai.ciris.mobile.shared.api.FoundChat
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.PairPhase
@@ -13,6 +16,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -101,18 +105,31 @@ data class ChatRequestState(
     }
 }
 
-/** Why a request is asked. */
+/**
+ * WHY `POST /v1/chat` IS SENT. It founds a chat and invites the person, so each of these is something the person pressed
+ * and was told about, and there is no other: opening a chat, its re-reads, Refresh and the return to the front ask with
+ * [ContactOpens.look], which founds nothing (CSD-091 section 2.3.1; held by `NobodyIsInvitedUnaskedTest`).
+ */
 enum class OpenWhy(
     val word: String,
-    /** Nobody pressed "open this chat": an invitation waiting from that person must not be accepted by it. */
+    /** The press was not about the chat itself: an invitation waiting from that person must not be accepted by it. */
     val unopened: Boolean,
 ) {
+    /** A person added, or their contact request accepted: the page says it sends them a request. */
     ADD("add", true),
-    RETRY("try_again_on_row", true),
-    RETURN("return_to_front", true),
-    CHAT("chat_opened", false),
-    RECHECK("chat_recheck", false),
+
+    /** "Try again" under a request the person had already made. Without one it is not sent. */
+    RETRY("try_again", true),
+
+    /** The confirm of the sheet that asks whether to start a chat. */
     NEW_CHAT("new_chat", false),
+
+    /**
+     * Not a press. On a 0.5 node the asker's own POST is what lets the other person in once they have accepted, and the
+     * room's id is made from the two people, so asking again cannot found another. Sent there alone, and only for a chat
+     * that is waiting ([ContactOpens.finishes]).
+     */
+    FINISH("finish", false),
 }
 
 /** How one open ended. */
@@ -144,6 +161,9 @@ internal fun logRequest(requestId: String, step: String) = PlatformLogger.i("Con
 fun InviteInbox.waitsFrom(contactKeyId: String, roomId: String?): Boolean =
     pairRooms.any { it.chatWith == contactKeyId || (!roomId.isNullOrBlank() && it.groupId == roomId) }
 
+/** A request was made and is not settled: neither open, nor declined, after which the person can start again. */
+fun ChatRequestState?.isUnfinished(): Boolean = this != null && stage != RequestStage.OPEN && stage != RequestStage.DECLINED
+
 /** The list says this conversation exists and they added this person back: a slow answer says nothing about a request. */
 fun Contact.conversationKnownOpen(): Boolean = chatStarted == true && mutual != false
 
@@ -164,10 +184,18 @@ class ContactOpens(
     /** The requests the node keeps; read only where [nodeKeeps]. */
     private val kept: ConnectRequestsApi? = null,
     private val invitedBy: suspend (node: String, contactKeyId: String, roomId: String?) -> Boolean = { _, _, _ -> false },
+    /** Whether there is a chat with a person. Founds nothing. */
+    private val find: FindChat,
+    /** A 0.5 node (edition 1): see [OpenWhy.FINISH]. */
+    private val asksToFinish: () -> Boolean = { false },
+    /** Whose life the calls have, where these opens are one view model's own; null: their own, above the screens. */
+    private val owner: CoroutineScope? = null,
     private val post: suspend (node: String, contactKeyId: String, requestId: String) -> ChatCommunity,
 ) : ViewModel() {
 
     data class Key(val node: String, val contactKeyId: String)
+
+    private val work: CoroutineScope get() = owner ?: viewModelScope
 
     private class Running(val requestId: String, val job: Deferred<OpenOutcome>)
 
@@ -221,7 +249,7 @@ class ContactOpens(
         }
         val id = requestId ?: newRequestId()
         val asked = session
-        val job = viewModelScope.async(start = CoroutineStart.LAZY) {
+        val job = work.async(start = CoroutineStart.LAZY) {
             try {
                 ask(key, id, why, roomId, asked)
             } finally {
@@ -235,6 +263,10 @@ class ContactOpens(
 
     private suspend fun ask(key: Key, id: String, why: OpenWhy, roomId: String?, asked: Long): OpenOutcome {
         val before = _states.value[key]
+        if ((why == OpenWhy.RETRY && before == null) || (why == OpenWhy.FINISH && !finishes(key.node, key.contactKeyId))) {
+            logRequest(id, "not sent why=${why.word}: the person has asked for nothing here")
+            return OpenOutcome.Dropped
+        }
         // Once the node said the request went, or that it keeps it, a later call that fails does not unsay it.
         val went = before?.stage == RequestStage.WAITING_FOR_THEM || before?.stage == RequestStage.OPEN || before?.nodeRequestId != null
         val room = roomId?.takeIf { it.isNotBlank() } ?: before?.roomId
@@ -297,19 +329,74 @@ class ContactOpens(
         }
     }
 
+    /** The request to this person that is out now, waited for; null when none is. */
+    suspend fun joinRunning(node: String, contactKeyId: String): OpenOutcome? {
+        val out = running[Key(node, contactKeyId)] ?: return null
+        return try { out.job.await() } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            OpenOutcome.Dropped
+        }
+    }
+
+    private val looks = mutableMapOf<Key, Deferred<FoundChat>>()
+
     /**
-     * The app is in front again: ask ONCE for each contact whose request did not leave, or may not have. Whatever
-     * that answers, nothing is asked again until the next return; one that is out is left alone.
+     * WHETHER THERE IS A CHAT with this person, for everything that opens, re-reads or returns to one. Founds nothing and
+     * invites nobody. One at a time per person: a caller joins the look that is out. What it finds is also the request's
+     * line: a chat that is there, or one that waits for them.
      */
+    suspend fun look(node: String, contactKeyId: String): FoundChat {
+        val key = Key(node, contactKeyId)
+        val job = looks[key]?.takeIf { it.isActive } ?: work.async(start = CoroutineStart.LAZY) {
+            val asked = session
+            val found = try { find.find(node, contactKeyId) } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                FoundChat(ChatWithPerson.NOT_KNOWN)
+            }
+            if (asked != session) return@async FoundChat(ChatWithPerson.NOT_KNOWN)
+            if (key !in running) learn(key, found)
+            found
+        }.also { looks[key] = it; it.start() }
+        return try { job.await() } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            FoundChat(ChatWithPerson.NOT_KNOWN)
+        }
+    }
+
+    private fun learn(key: Key, found: FoundChat) {
+        val before = _states.value[key]
+        val next = when (found.state) {
+            ChatWithPerson.CHAT -> ChatRequestState(RequestStage.OPEN, before?.requestId.orEmpty(), roomId = found.communityId)
+            // An invitation the node refused to send, a request it keeps, or a yes this person already gave, is said better than by the room standing there.
+            ChatWithPerson.WAITING_FOR_THEM -> if (before?.nodeRequestId != null || before?.stage == RequestStage.NOT_SENT || before?.stage == RequestStage.WAITING_FOR_THEM) return
+            else ChatRequestState(RequestStage.WAITING_FOR_THEM, before?.requestId.orEmpty(), phase = PairPhase.WAITING_FOR_THEM, roomId = found.communityId)
+            ChatWithPerson.ACCEPTED ->
+                ChatRequestState(RequestStage.WAITING_FOR_THEM, before?.requestId.orEmpty(), phase = PairPhase.JOINING, roomId = found.communityId)
+            // What was said to wait on them waits on nobody.
+            ChatWithPerson.INVITATION_ENDED -> if (before?.stage == RequestStage.WAITING_FOR_THEM && before.nodeRequestId == null) { _states.update { it - key }; return } else return
+            else -> return
+        }
+        if (next.stage != before?.stage) PlatformLogger.i("ContactRequest", "a look found ${found.state} (was ${before?.stage ?: "nothing"})")
+        _states.update { it + (key to next) }
+    }
+
+    /** This person's own yes to an invitation of theirs is signed: the chat opens once both devices have it. */
+    fun accepted(node: String, contactKeyId: String, roomId: String) {
+        _states.update {
+            it + (Key(node, contactKeyId) to ChatRequestState(RequestStage.WAITING_FOR_THEM, newRequestId(), phase = PairPhase.JOINING, roomId = roomId))
+        }
+    }
+
+    /** Whether asking again is how this chat gets finished: a 0.5 node, and a chat that is waiting ([OpenWhy.FINISH]). */
+    fun finishes(node: String, contactKeyId: String): Boolean =
+        asksToFinish() && _states.value[Key(node, contactKeyId)]?.let { it.stage == RequestStage.WAITING_FOR_THEM && !it.roomId.isNullOrBlank() } == true
+
+    /** The app is in front again: look ONCE for each contact whose request did not leave, or may not have. Nothing is sent. */
     fun onAppForeground() {
         _states.value.filter { (key, s) ->
             // One the node keeps goes on by itself.
             s.nodeRequestId == null && (s.stage == RequestStage.NOT_SENT || s.stage == RequestStage.NOT_KNOWN) && key !in running
-        }.forEach { (key, s) ->
-            val id = newRequestId()
-            logRequest(id, "asked again on return after=${s.requestId}")
-            start(key.node, key.contactKeyId, OpenWhy.RETURN, s.roomId, id)
-        }
+        }.keys.forEach { key -> work.launch { look(key.node, key.contactKeyId) } }
     }
 
     /**
@@ -371,7 +458,7 @@ class ContactOpens(
 
     private fun startKept(api: ConnectRequestsApi, node: String): KeptRead {
         val news = keptNews
-        val read = KeptRead(news, viewModelScope.launch(start = CoroutineStart.LAZY) { askKept(api, node, news) })
+        val read = KeptRead(news, work.launch(start = CoroutineStart.LAZY) { askKept(api, node, news) })
         keptReads[node] = read
         read.job.start()
         return read
@@ -410,7 +497,7 @@ class ContactOpens(
     private fun act(node: String, id: String, what: String, block: suspend () -> Unit) {
         logRequest(id, "$what pressed")
         keptNews++
-        viewModelScope.launch {
+        work.launch {
             try { block() } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 logRequest(id, "$what failed: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
@@ -445,8 +532,9 @@ class ContactOpens(
     /** Sign-out, or another node: every request ends and nothing of it is drawn again. */
     fun clear() {
         session += 1
-        val jobs = running.values.map { it.job } + keptReads.values.map { it.job }
+        val jobs = running.values.map { it.job } + keptReads.values.map { it.job } + looks.values
         running.clear()
+        looks.clear()
         keptReads.clear()
         jobs.forEach { it.cancel() }
         _states.value = emptyMap()

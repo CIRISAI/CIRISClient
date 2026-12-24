@@ -36,6 +36,9 @@ import ai.ciris.mobile.shared.viewmodels.ChatsList
 import ai.ciris.mobile.shared.viewmodels.ChatsRead
 import ai.ciris.mobile.shared.viewmodels.ChatsRow
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
+import ai.ciris.mobile.shared.viewmodels.LookedAt
+import ai.ciris.mobile.shared.api.ChatWithPerson
+import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +128,8 @@ fun ChatsScreen(
     val filter by viewModel.filter.collectAsState()
     val picking by viewModel.picking.collectAsState()
     val people by viewModel.people.collectAsState()
-    val confirming by viewModel.confirming.collectAsState()
+    val lookedAt by viewModel.lookedAt.collectAsState()
+    val catchingUp by viewModel.catchingUp.collectAsState()
     val starting by viewModel.starting.collectAsState()
     val startResult by viewModel.startResult.collectAsState()
     val removing by viewModel.removing.collectAsState()
@@ -158,6 +162,14 @@ fun ChatsScreen(
     }
     // A group founded from here is a room of this list: read the rooms again once the node applied it.
     LaunchedEffect(foundApplied) { if (foundApplied != null) viewModel.refresh() }
+
+    // The chat a press led to, straight away or while the start sheet was asking.
+    val goToChat: (Contact, String) -> Unit = { who, roomId ->
+        val room = (viewModel.rooms.value as? ChatsRead.Ok)?.value?.firstOrNull { it.communityId == roomId }
+        viewModel.closeNewChat()
+        if (room != null && !room.isPair) onOpenRoom(room.copy(name = who.displayName()))
+        else onOpenPairChat(room ?: CommunityRoom(communityId = roomId, isPairRoom = true, chatWith = who.keyId), who)
+    }
 
     val unnamedPerson = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
     val unnamedRoom = localizedString("mobile.chat_title_fallback")
@@ -209,15 +221,11 @@ fun ChatsScreen(
                 rooms = rooms,
                 names = names,
                 startResult = startResult,
+                lookedAt = lookedAt,
                 busy = starting,
                 onClose = { viewModel.closeNewChat() },
                 onRetry = { viewModel.retryPeople() },
-                onPick = { contact ->
-                    viewModel.pick(contact)?.let { room ->
-                        viewModel.closeNewChat()
-                        if (room.isPair) onOpenPairChat(room, contact) else onOpenRoom(room.copy(name = contact.displayName()))
-                    }
-                },
+                onPick = { contact -> viewModel.pick(contact, goToChat) },
             )
         }
 
@@ -351,8 +359,16 @@ fun ChatsScreen(
             }
         }
 
+        // ── Still getting them from the other device: a short list is not the whole one, and an empty one is not "none" ──
+        val getting = catchingUp
+        if (getting != null) {
+            val text = localizedString(gettingKey(getting.reachable))
+            Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_catching_up", text))
+        }
         // ── The list's sentence for nothing: only when every read answered ──
-        if (filter == null && ChatsList.nothing(hasAgent, notes, rooms)) {
+        // The rows for Notes and the assistant are there whatever is still coming: they do not make "No chats yet." true.
+        if (getting != null && (filter == null || rows.isEmpty())) Unit
+        else if (filter == null && ChatsList.nothing(hasAgent, notes, rooms)) {
             val text = localizedString("mobile.chats_empty")
             Text(text, style = type.body, color = t.dim, modifier = Modifier.testable("txt_community_chats_list_empty", text))
         } else if (filter != null && rows.isEmpty() && ChatsList.answered(hasAgent, agent, notes, rooms)) {
@@ -377,7 +393,23 @@ fun ChatsScreen(
         )
     }
 
+    StartChatSheet(viewModel, onChat = goToChat, onStarted = onStarted)
+}
+
+/** The sheet that asks whether to start a chat with the person pressed, on Chats and on People. Only its confirm invites. */
+@Composable
+internal fun StartChatSheet(
+    viewModel: ChatsViewModel,
+    /** Their chat came while the sheet was asking. */
+    onChat: (contact: Contact, roomId: String) -> Unit,
+    onNot: () -> Unit = {},
+    onStarted: (contact: Contact, chat: ChatCommunity) -> Unit,
+) {
+    val confirming by viewModel.confirming.collectAsState()
+    val silent by viewModel.otherDeviceSilent.collectAsState()
+    val goToChat by androidx.compose.runtime.rememberUpdatedState(onChat)
     confirming?.let { contact ->
+        androidx.compose.runtime.LaunchedEffect(contact) { viewModel.lookWhileAsking(contact) { who, room -> goToChat(who, room) } }
         val who = contact.displayName()
         ConfirmSheet(
             title = localizedString("mobile.contacts_chat_accept_title", "who", who),
@@ -389,7 +421,11 @@ fun ChatsScreen(
                 ),
                 ConfirmFact(
                     localizedString("mobile.contacts_chat_invite_fact_effect"),
-                    localizedString("mobile.chats_start_effect", "who", who),
+                    // The person's other device is not answering: what it may already have is said before they decide.
+                    listOfNotNull(
+                        localizedString("mobile.chats_start_effect", "who", who),
+                        if (silent) localizedString("mobile.chats_other_device_silent") else null,
+                    ).joinToString(" "),
                 ),
                 ConfirmFact(
                     localizedString("mobile.contacts_chat_invite_fact_signs"),
@@ -397,11 +433,40 @@ fun ChatsScreen(
                 ),
             ),
             confirmLabel = localizedString("mobile.chats_start_confirm"),
-            onConfirm = { viewModel.confirmStart(onStarted) },
+            onConfirm = { viewModel.confirmStart(onNot, onStarted) },
             onDismiss = { viewModel.cancelStart() },
             tagPrefix = "community_chats_start",
         )
     }
+}
+
+/** The line under a person who was pressed and whose chat did not open ([ChatsViewModel.pick]). */
+@Composable
+internal fun lookFlag(lookedAt: LookedAt?, contactKeyId: String, tag: String): RowFlag? =
+    lookedAt?.takeIf { it.contactKeyId == contactKeyId }?.let {
+        RowFlag(localizedString(it.found?.let { f -> lookKey(f) } ?: "mobile.common_loading"), tag = tag, tone = Tone.DIM)
+    }
+
+/**
+ * For a contact this device has no name for: that, and where they came from when the node says so (`contacts:source`).
+ * Null for one with a name. Their key is never the name.
+ */
+@Composable
+internal fun Contact.sourceLine(): String? {
+    if (knownName() != null) return null
+    val none = localizedString("mobile.own_id_name_none")
+    val from = sourceKey(source)?.let { localizedString(it, "device", source?.device.orEmpty()) } ?: return none
+    return "$none · $from"
+}
+
+/** Null where the node said nothing, or a word this app does not know. */
+fun sourceKey(source: ai.ciris.mobile.shared.models.federation.ContactSource?): String? = when (source?.how) {
+    "contact_request" -> "mobile.contact_source_request"
+    "other_device" -> if (source.device.isNullOrBlank()) "mobile.contact_source_other_device" else "mobile.contact_source_device"
+    "code" -> "mobile.contact_source_code"
+    "group" -> "mobile.contact_source_group"
+    "id" -> "mobile.contact_source_id"
+    else -> null
 }
 
 /** One room's row: its title, how many people the node counts in it, its circle, and the press that opens it. */
@@ -470,6 +535,7 @@ private fun NewChat(
     rooms: ChatsRead<List<CommunityRoom>>,
     names: List<Contact>,
     startResult: ChatStart,
+    lookedAt: LookedAt?,
     busy: Boolean,
     onClose: () -> Unit,
     onRetry: () -> Unit,
@@ -525,6 +591,9 @@ private fun NewChat(
                                 ItemRow(
                                     glyph = GlyphName.PERSON,
                                     title = titles[i],
+                                    meta = contact.sourceLine(),
+                                    metaMono = false,
+                                    flags = listOfNotNull(lookFlag(lookedAt, contact.keyId, tag = "txt_community_chats_person_look.$key")),
                                     tag = if (has) "btn_community_chats_pick_open.$key" else "btn_community_chats_pick_new.$key",
                                     onClick = if (busy) null else ({ onPick(contact) }),
                                 )

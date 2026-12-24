@@ -7,7 +7,7 @@
 - `packaging/` — the flavor payload projects (`node`, `agent`) and the checks, 30 scripts today (`packaging/*.py`). Three run before anything is installed and are stdlib only: `stage_artifacts.py`, `check_vendoring.py`, `check_wheel_size.py`. The card checks are listed under "Cards, models and tests" below; `packaging/gates.sh` runs the release set in order. `ci_scope.py` is not a check: it decides which jobs of `build.yml` a change starts (see "CI").
 - `FSD/` — the standards and the cards: `FSD/CSD/` is one card per screen with a generated roster (`FSD/CSD/README.md`), `FSD/CSD5.md` and `FSD/CSD5_GUIDE.md` are the screen standard and how to write to it. `CSD.md` at the root is CSD/3.
 - `formal/` — the models. `formal/csd5/` holds one generated TLA+ module per modelled card.
-- `testing/` — the QA runner: `flows/` (one flow per card), `gate/` (the driver, the session fixture, the case generator and the case proxy), and the unit tests of the checks.
+- `testing/` — the QA runner: `flows/` (one flow per card), `gate/` (the driver, the session fixture, the case generator and the case proxy), and the unit tests of the checks. `realnode/` holds the rounds a tester runs by hand on real nodes (its README says what never to press); CI only parses them.
 - `compat/`, `docs/`, `evidence/` — the client and node compatibility matrix, design notes, and the evidence registry.
 - `readiness/client.py` — the client build gates. One function per gate, registered with `@gate(id, question)`.
 - `readiness/__main__.py` — the CLI, including `--client-tree`.

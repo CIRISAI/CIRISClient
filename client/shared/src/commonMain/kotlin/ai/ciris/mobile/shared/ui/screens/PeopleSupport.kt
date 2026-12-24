@@ -19,6 +19,9 @@ import ai.ciris.mobile.shared.ui.theme.Tone
  */
 object PeopleTags {
     const val LIST = "contacts_list"
+    /** This device is still getting the contacts from the person's other device. */
+    const val CATCHING_UP = "txt_contacts_catching_up"
+    fun look(keyId: String) = "txt_contacts_look.$keyId"
     const val SEARCH = "input_contacts_search"
     const val ADD_CARD = "card_contacts_add"
     const val ADD_KEY = "input_contacts_add_key"

@@ -75,6 +75,18 @@ data class ConfigFieldData(
     val options: List<ConfigFieldOption> = emptyList()
 )
 
+/** The names adapters give a secret: `password`, `db_password`, `api_key`, `bot_token`, `client_secret`, `credentials`, `pin`. */
+private val SECRET_NAME = Regex("token|secret|passw|passphrase|passcode|pwd|credential|apikey|(^|_)(key|pin|pass)$", RegexOption.IGNORE_CASE)
+
+/**
+ * What the last step says will be applied, name by name, with every secret masked: what the person typed in a password field
+ * ([passwordFields], the names of those fields in the steps before), and whatever its name calls a key or a password.
+ */
+fun collectedSummary(config: Map<String, String>, passwordFields: Set<String>): List<Pair<String, String>> =
+    config.entries.map { (name, value) ->
+        name to if (name in passwordFields || SECRET_NAME.containsMatchIn(name)) "****" else value.take(200)
+    }
+
 /**
  * A discovered item from a discovery step (e.g., Home Assistant instance).
  */

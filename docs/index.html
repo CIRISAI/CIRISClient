@@ -157,8 +157,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "578993b5e1326c460eb61b4dd0dd326f2ca0f928",
-  "date": "2026-12-23",
+  "commit": "74a0b5e86cc21f2d4ef591d8a2c382d28158614b",
+  "date": "2026-12-24",
   "client_version": "0.7.1"
  },
  "schema": "ciris-client-status/1",
@@ -267,9 +267,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 86,
   "model_draft": 18,
-  "cases": 1886,
-  "cases_tested": 331,
-  "gaps": 1009,
+  "cases": 1890,
+  "cases_tested": 333,
+  "gaps": 1018,
   "cards_with_gaps": 103,
   "flows_running": 11,
   "flows_agent": 3,
@@ -2220,11 +2220,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "fetchSelectOptionsInternal only logs a failure, and keeps an empty answer as no options; with no options the step draws a spinner for ever and its Next is off with no sentence, and the person can only go back or close"
     },
     {
-     "id": "secrets-drawn-in-review",
-     "card": "the confirm step's summary of what will be applied (txt_adapters_collected) draws no secret: a value the person typed in a password field, or a key, is masked",
-     "code": "the summary masks only keys whose name contains \"token\" or \"secret\", so the SQL adapter's database password (its field `password`, external_data_sql/manifest.json) and any `api_key` are drawn in the clear on the confirm step"
-    },
-    {
      "id": "edit-config-opens-nothing",
      "card": "Edit on an open row opens the wizard on that adapter's session at once (edit_config: dialog = wizard)",
      "code": "editAdapterConfig only calls startWizard, which never sets _showWizardDialog: an Edit that starts draws nothing, and the next \"Add adapter\" opens the wizard on that session in place of the catalog (the dialog draws a held session first); only an Edit that fails is seen, through its error"
@@ -2398,11 +2393,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "addCloudProvider knows a base URL only for openai, anthropic, openrouter, deepseek, together, groq and deepinfra; for the other providers the form offers (Google AI, Mistral, Cohere, xAI, Azure OpenAI) it sends nothing and says \"Unknown provider: <id>\", after the press has already cleared the typed key and closed the form"
     },
     {
-     "id": "open-lists-models-unread",
-     "card": "the screen asks only what it draws (section 2.1 reads); a key is sent only from the cloud form, by Check Key & Fetch Models and Add",
-     "code": "on every configuration read that answers BYOK (each visit and each Refresh), SettingsViewModel.applyConfig loads the API key this device stored for the provider and posts it to POST /v1/setup/list-models (fetchModelsForProvider), whose answer only ProvidersContent, the old form nothing calls, reads"
-    },
-    {
      "id": "parts-untagged",
      "card": "every block, row and control the model draws carries its derived tag: the overview (card_llm_settings_overview, state_llm_settings_status), a provider (row_llm_settings_provider), its removal (btn_llm_settings_remove_provider, sheet_llm_settings_remove_provider_sheet), an adapter's reload and removal, a breaker (txt_llm_settings_breaker) and its reset, the four strategies, the section headers, the found server's model picker (its Add and Cancel) and the outcome lines",
      "code": "none of these carries a tag: the section headers are bare clickables, the delete icon, Reload, Remove, Reset and the strategies have no test tag, and the system-provider dialog and the server model picker are untagged AlertDialogs, so a flow can drive the add form and the hosted switch and nothing else"
@@ -2513,11 +2503,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "set-up-door-reads-the-node",
      "card": "Set up your assistant (set_up_agent) is offered when this device's node has no configured assistant (setup.unconfigured)",
      "code": "the shell computes brainUnconfigured from GET /v1/setup/status as setup_required and not config_exists (CIRISApp.kt); the node answers that route itself and never forwards it (CIRISServer src/auth/bootstrap.rs setup_status: setup_required is the node's own first run and config_exists its negation), so the value is true only before the node is claimed and btn_set_up_agent is never drawn to a signed-in person. The other ways into Setup in CIRISApp.kt are on sign-in and first run, so a person who chose no assistant has no door to add one later"
-    },
-    {
-     "id": "models-listed-unused",
-     "card": "this screen draws no list of models: the provider and the model are the AI configuration's answer, and choosing them is CSD-021's",
-     "code": "SettingsViewModel.applyConfig calls fetchModelsForProvider for a configuration that has a key, which sends POST /v1/setup/list-models on every open; nothing on this screen draws the result"
     },
     {
      "id": "communities-no-unanswer",
@@ -7207,7 +7192,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 12292,
+    "states": 29956,
     "parts": 0
    },
    "cases": {
@@ -7221,9 +7206,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "code": "the counter is drawn only when the draft is past half the ceiling (8,192 of 16,384 bytes), which is what csd:shows says of it; a short message draws none"
     },
     {
-     "id": "pair-open-unconfirmed",
-     "card": "the first open of a pair room founds it and invites the contact (membership:{stage} attest, confirm true, CC 4.5.13): it is sent from a four-fact ConfirmSheet (what moves, where it goes, that it widens, the way back)",
-     "code": "People opens the chat, and so POST /v1/chat, on one tap when no invitation waits; an answered add and Try again send it too (CSD-005 add-sends-request); no sheet"
+     "id": "start-sheet-no-way-back",
+     "card": "the sheet before the first open shows four facts, the last of them the way back: leaving the room, or withdrawing the invitation",
+     "code": "the start sheet shows who can read it, what changes and who signs, and no way back"
     },
     {
      "id": "pair-decline-confirmed",
@@ -8394,12 +8379,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 389820,
+    "states": 913980,
     "parts": 0
    },
    "cases": {
-    "total": 25,
-    "tested": 14
+    "total": 27,
+    "tested": 16
    },
    "gaps": [
     {
@@ -8431,11 +8416,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "chats-other-waiting",
      "card": "a ballot, a request from one of your devices, a deferral, an accord invocation and a held change to your devices also wait here (CSD-149 section 2.5); not in this model",
      "code": "each is drawn only on its own card"
-    },
-    {
-     "id": "chats-start-without-sheet",
-     "card": "starting a chat with a new person meets a sheet that says who will see it, before POST /v1/chat founds it (the ruling on CIRISConstitution#278)",
-     "code": "New chat on the list founds it from the sheet's confirm. Every other way in still founds it with no sheet: the chat screen sends POST /v1/chat when it opens (People's Open chat, and again after the sheet, where the node answers with the room that exists), and an answered add on People sends it at once (CSD-005 add-sends-request)"
     }
    ],
    "flows": [
@@ -8973,11 +8953,11 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "sketched",
    "model": {
     "kind": "checked",
-    "states": 2836008,
+    "states": 2490960,
     "parts": 0
    },
    "cases": {
-    "total": 25,
+    "total": 27,
     "tested": 2
    },
    "gaps": [
@@ -9045,6 +9025,71 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "relay-row-only-while-relaying",
      "card": "`relay` is present for the whole of a call",
      "code": "row_call_relay.self is drawn only while this device carries the call for somebody"
+    },
+    {
+     "id": "stage-not-built",
+     "card": "2.8: the people fill the page: everyone, focus or a shared screen; a picked tile; pages; tiles that keep their place",
+     "code": "pictures and names stand one under the other in a scrolling column, with no arrangement to choose and no pages"
+    },
+    {
+     "id": "panel-more-people-not-built",
+     "card": "2.8: one panel at a time, with People and More; relaying, the codec, saving and details are in More",
+     "code": "there is no People and no More: the relay switch, the H.264 card and the saving lines are in the call itself, and before it"
+    },
+    {
+     "id": "notice-not-ranked",
+     "card": "2.8: one notice at a time in a fixed order, the rest counted",
+     "code": "every line that is true is drawn, one under the other"
+    },
+    {
+     "id": "status-line-and-time",
+     "card": "2.8: one line under the name, ending in the running time",
+     "code": "the lines stand in the column, and no time is shown"
+    },
+    {
+     "id": "alert-choices-always-open",
+     "card": "2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there",
+     "code": "the three choices are always open, the H.264 card and the saving lines are under them, and that the call ends with the app, on a phone, is not said"
+    },
+    {
+     "id": "ended-page-not-built",
+     "card": "2.8: after a call the page says how long it was and offers the way back to the chat, on a phone too",
+     "code": "the page says why it ended and offers Rejoin; a phone has only the system's back"
+    },
+    {
+     "id": "left-unnamed",
+     "card": "2.8: {who} left the call, with the name",
+     "code": "the line says Someone left the call for everybody"
+    },
+    {
+     "id": "contact-added-later-unnamed",
+     "card": "2.8: a contact who is not named yet makes the app read the contacts again",
+     "code": "the call names people from the contacts read when the app or People opened, so somebody added later is a piece of their key"
+    },
+    {
+     "id": "decodes-what-is-hidden",
+     "card": "2.8: only what is drawn is decoded",
+     "code": "every stream is decoded whether or not its picture is on screen"
+    },
+    {
+     "id": "ring-banner-old-look",
+     "card": "2.8: a ring shows the name, the kind of call and two round buttons",
+     "code": "the banner has one sentence and two text buttons"
+    },
+    {
+     "id": "sharing-unseen-elsewhere",
+     "card": "2.8: while a share lives, the top line and the call bar say so, with Stop beside it",
+     "code": "only the call screen says it, under the call's content, and the bar says nothing of a share"
+    },
+    {
+     "id": "unread-in-call",
+     "card": "2.8: the Chat control carries the number of new messages while the chat is closed",
+     "code": "it reads Chat or Hide chat and counts nothing"
+    },
+    {
+     "id": "muted-speech-unsaid",
+     "card": "2.8: speaking while muted says so, with Unmute",
+     "code": "nothing listens while muted: the sound is dropped before anything looks at it"
     }
    ],
    "flows": [],

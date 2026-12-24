@@ -31,6 +31,7 @@ private const val NODE_A = "http://node-a.invalid:4243"
 private const val NODE_B = "http://node-b.invalid:4243"
 
 private class OneRoomChat : ChatApi {
+    override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
     override suspend fun open(nodeUrl: String, contactKeyId: String) = ChatCommunity(communityId = ROOM_A)
     override suspend fun transcript(nodeUrl: String, communityId: String) = ChatTranscript(
         communityId = communityId,

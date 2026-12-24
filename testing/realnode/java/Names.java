@@ -1,0 +1,9 @@
+import java.util.*; import java.util.prefs.*; import java.security.*; import javax.crypto.*; import javax.crypto.spec.*; import java.nio.charset.StandardCharsets; import java.io.File;
+/** Reads one SCRATCH home's own app settings and says which keys hold one of the words. Writes nothing. */
+public class Names { public static void main(String[] a) throws Exception {
+ String home = new File(a[0]).getCanonicalPath(); if (System.getenv("REALNODE_ROOT") == null || !home.startsWith(new File(System.getenv("REALNODE_ROOT")).getCanonicalPath() + "/")) throw new RuntimeException("scratch homes only");
+ byte[] d = MessageDigest.getInstance("SHA-256").digest(home.getBytes(StandardCharsets.UTF_8)); StringBuilder n = new StringBuilder("home-"); for (int i = 0; i < 8; i++) n.append(String.format("%02x", d[i]));
+ byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec((System.getProperty("user.name") + System.getProperty("os.name")).toCharArray(), "CIRISDesktopSalt".getBytes(), 65536, 256)).getEncoded();
+ Preferences r = Preferences.userRoot().node("/ai/ciris/mobile/shared/platform"); if (!r.nodeExists(n.toString())) { System.out.println("no settings node"); return; } Preferences p = r.node(n.toString()); List<String> hit = new ArrayList<>(), all = new ArrayList<>();
+ for (String k : p.keys()) { String v = p.get(k, ""); String t = v; try { byte[] z = Base64.getDecoder().decode(v); Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding"); c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(Arrays.copyOf(z, 16))); t = new String(c.doFinal(z, 16, z.length - 16), StandardCharsets.UTF_8); } catch (Exception e) {} all.add(k); for (int i = 1; i < a.length; i++) if ((k + "\n" + t).toLowerCase().contains(a[i].toLowerCase())) hit.add(k + "~" + a[i]); }
+ System.out.println("settings " + all.size() + " keys " + all + "; holding the name: " + hit); } }

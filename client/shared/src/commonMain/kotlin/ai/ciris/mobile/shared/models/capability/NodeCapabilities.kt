@@ -155,6 +155,13 @@ object Capability {
      * takes the contact off that device's own list, with nothing signed and nothing sent. The confirm reads this before the act.
      */
     const val CONTACTS_REMOVE_ENDS_CONTACT = "contacts:remove-ends-contact"
+
+    /**
+     * `POST /v1/chat {"create": false}` says whether there is a chat with a person, and signs, sends and stores nothing
+     * (0.7.8). A FEATURE, as [CHAT_CALL]. Never sent to a node without it: such a node does not
+     * read the member, and would found the chat and invite. There the lists answer ([ai.ciris.mobile.shared.api.findInLists]).
+     */
+    const val CHAT_FIND = "chat:find"
 }
 
 /**

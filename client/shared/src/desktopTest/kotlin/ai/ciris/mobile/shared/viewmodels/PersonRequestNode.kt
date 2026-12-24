@@ -27,6 +27,7 @@ internal class PersonRequestNode {
     val keptActs: MutableList<String> = CopyOnWriteArrayList()
     @Volatile var keptAnswer: Pair<Int, String> = 200 to "{}"
     val keptReads = java.util.concurrent.atomic.AtomicInteger()
+    val inviteReads = java.util.concurrent.atomic.AtomicInteger()
     /** The bodies of the adds and the opens. */
     val bodies: MutableList<String> = CopyOnWriteArrayList()
     /** What an add answers after its own members, e.g. `,"request":{…}`. */
@@ -63,7 +64,7 @@ internal class PersonRequestNode {
             path == "/v1/contacts" -> 200 to contacts
             path == "/v1/contacts/connect-requests" -> { keptReads.incrementAndGet(); 200 to kept }
             path.startsWith("/v1/contacts/connect-requests/") -> { keptActs += "${x.requestMethod} $path"; keptAnswer }
-            path == "/v1/self/invites" -> invites
+            path == "/v1/self/invites" -> { inviteReads.incrementAndGet(); invites }
             path.startsWith("/v1/self/invites/") -> { answers += path; 200 to """{"state":"accepted","proposal_id":"p"}""" }
             path == "/v1/communities" -> 200 to rooms
             path.endsWith("/messages") -> 200 to """{"community_id":"${path.split("/")[3]}","messages":[],"total":0}"""

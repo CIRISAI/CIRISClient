@@ -79,10 +79,10 @@
   "CSD-106": 30,
   "CSD-107": 7,
   "CSD-109": 37,
-  "CSD-110": 25,
+  "CSD-110": 27,
   "CSD-132": 14,
   "CSD-133": 4,
-  "CSD-134": 25,
+  "CSD-134": 27,
   "CSD-145": 5,
   "CSD-146": 5,
   "CSD-147": 226,
@@ -15132,6 +15132,29 @@
    ]
   },
   {
+   "id": "CSD-110 look=ok",
+   "card": "CSD-110",
+   "member": "look",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_community_chats_look_opens",
+    "txt_community_chats_person_look.<contact>"
+   ]
+  },
+  {
+   "id": "CSD-110 look=failed",
+   "card": "CSD-110",
+   "member": "look",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_community_chats_person_look.<contact>"
+   ]
+  },
+  {
    "id": "CSD-110 rooms.kind=listed",
    "card": "CSD-110",
    "member": "rooms.kind",
@@ -15423,6 +15446,26 @@
    "view_tags": []
   },
   {
+   "id": "CSD-134 host=ok",
+   "card": "CSD-134",
+   "member": "host",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_call_ends_away"
+   ]
+  },
+  {
+   "id": "CSD-134 host=failed",
+   "card": "CSD-134",
+   "member": "host",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-134 access=ok",
    "card": "CSD-134",
    "member": "access",
@@ -15430,6 +15473,7 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
+    "btn_call_to_chat",
     "btn_call_try_again"
    ]
   },
@@ -15440,7 +15484,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_call_to_chat"
+   ]
   },
   {
    "id": "CSD-134 call=ok",
@@ -15451,6 +15497,7 @@
    "confirm_before": false,
    "view_tags": [
     "btn_call_rejoin",
+    "btn_call_to_chat",
     "txt_call_no_answer"
    ]
   },
@@ -15461,7 +15508,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_call_to_chat"
+   ]
   },
   {
    "id": "CSD-134 h264=ok",
@@ -15491,7 +15540,9 @@
    "kind": "read",
    "outcome": "refused",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_call_to_chat"
+   ]
   },
   {
    "id": "CSD-134 call.phase=in_call",

@@ -229,7 +229,8 @@ A member the grant carries but leaves empty is likewise `NotSent`.
 **Add contact is reachable whatever the list holds.** The header carries a
 LABELLED action, `btn_contacts_add_open` ("Add contact", with the invite
 glyph), in browse mode on every list — empty, populated, or holding only
-pending rows. It toggles the add card. Over a list the node answered empty and
+pending rows. It toggles the add card, and opening it scrolls the list to the card: under
+a few groups it is below the fold of a small phone. Over a list the node answered empty and
 that is not searched, the card opens by itself as well, beside the empty state
 (the flows depend on the card); over a populated list the header action is what
 opens it. A read that failed, was refused or is still out opens nothing: nothing
@@ -336,8 +337,8 @@ ruling (2026-12-22). One request per
 person is out at a time, held by the app above every screen (`ContactOpens`): the add, New chat
 (CSD-110), the chat (CSD-091) and Try again join the one that is out, and leaving a screen ends
 nothing. It waits 90 s, longer than the 30 s a node may itself wait inside that call. Coming
-back to the app asks once more for each request that did not leave or may not have, never in a
-loop and never while one is out. Sign-out and another node end and forget all of them. Each
+back to the app looks once for each request that did not leave or may not have (CSD-091 §2.3.1:
+a look sends nothing); sending it again is the person's own Try again. Sign-out and another node end and forget all of them. Each
 attempt has one request id, eight characters, in this app's log lines and in the header
 `x-ciris-request-id` on `POST /v1/contacts` and `POST /v1/chat`. **Where the
 node keeps the request itself** (the feature `contacts:connect-request`; 0.7.7: pending
@@ -362,6 +363,24 @@ app does not know changes nothing. The log has each stage with its reason and wh
 answered. Not in the model as a value of its own: it is one of the small
 lines a row can carry (`flagged`), and its Try again is the unconfirmed first open (gap
 `add-sends-request`), so it is drafted and not gated.
+
+**A press on a contact never invites (CSD-110 §2.0, CSD-091 §2.3.1).** It asks whether there is a
+chat. There is: it opens. There is none: the start sheet of New chat opens over People
+(`StartChatSheet`), and only its confirm invites. Anything else is one line on that row
+(`txt_contacts_look`) and nothing opens. While this device is still getting the contacts from the
+person's other device (`catching_up`, 0.7.8) the list says so in CSD-110's words and never that
+there are none. A contact with no name says "No name yet", and where it came from when the node
+says (`source`, 0.7.8). They asked this person: the accept sheet opens. An
+invitation marked `superseded` is on no row. A node before 0.7.8 also marked one from a person who
+had started over, so there a press that finds no chat but such an invitation opens the accept sheet
+for it. The model's `chat` leaves for the chat, which is the
+first of these; the sheet's own model is CSD-110's.
+
+```yaml csd5-draft
+view:
+  - {id: look, primitive: FieldRow, per: contact, tag: "txt_contacts_look.$keyId"}
+  - {id: catching_up, primitive: FieldRow}
+```
 
 **One outcome line for the three writes that report on this screen (CIRISConstitution#282,
 ruling 2).** The add, the remove and the decline each used to keep a line of their own,
@@ -578,11 +597,11 @@ writes:
   # dial-hint records for that key (answers {key_id, removed}); signs nothing.
   # Shows afterwards as the contact's row gone from the list the press reads again.
   remove:  {via: {verb: DELETE, path: "/v1/contacts/{key_id}"}, sends: [], row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}, confirm: false, observed_by: contacts.rows}
-  # POST /v1/chat {key_id} accepts the held invitation (CSD-091). Same on 0.6 (§3.1). The pair
+  # POST /v1/self/invites/{proposal_id}/accept accepts that one invitation, sent by the chat that opens (CSD-091 §2.3.1). The pair
   # room is a community: CIRISServer 775fd259 src/rooms.rs:5551-5552 and 4653-4654 sign the
   # acceptance with `pr::accept_invitation(.., GroupKind::Community, ..)` as `membership:acceptance`,
   # and src/rooms.rs passes `GroupKind::Family` nowhere.
-  accept:  {via: {verb: POST, path: /v1/chat}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: acceptance, confirm: true}
+  accept:  {via: {verb: POST, path: "/v1/self/invites/{proposal_id}/accept"}, sends: [], row: {family: "membership:{stage}", verb: attest, scope: community}, stage: acceptance, confirm: true}
   # POST /v1/self/invites/{proposal_id}/decline: membership:{stage} attest at stage decline,
   # refs.answers = the proposal row, signed by the person it names. One step (CC 4.5.13;
   # the cell's `stages.decline`).
@@ -773,6 +792,8 @@ acts:
         on_fail: [{ask: contacts}]
     was: "btn_contacts_pending_retry_$id"
   - {id: pending_forget, per: pending, present: has_held, effect: [{set: {forgot: true}}], was: "btn_contacts_pending_forget_$id"}
+  # Opens the chat there is. Where none is found, or nobody can say, nothing opens: CSD-110's sheet, or a line on the
+  # row (`look`), and those are drafted below. A press here never invites.
   - {id: chat, per: contact, present: "has_rows and not invited", effect: [{leave: true}], was: "btn_contacts_chat_$keyId"}
   - {id: chat_accept, per: contact, present: invited, effect: [{open: accept}], was: "btn_contacts_chat_accept_$keyId"}
   # Cancel a request the node keeps, while nothing has left. The list and its lines are read again.
@@ -915,7 +936,7 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | the grant's envelope on the list route | `GET /v1/contacts` → `grant` (built by `peer.rs::grant_receipt`) | CIRISServer | **live since 0.5.217**; `src/contacts_chat.rs:1704-1712` |
 | reading that envelope into the sheet | — | **CIRISClient** | **live** — `Contact.kt` decodes `grant` and `PeopleSupport.contactReceipt` renders all five facts from it (§2); a grant-less row says "This was not provided." for the attester, the scope and the rule, never a guess |
 | an invitation to talk (0.5.218) | `GET /v1/self/invites` at the node URL — the pair-room rows (`is_pair_room`, `group_id` with the `chat:pair:v1:` prefix) | CIRISServer (`src/membership_invites.rs::inbox`) | **0.5.218, called** — read after every contact list (`ContactsViewModel.refreshPairInvites`), keyed by contact. A node without the route (bare 404) means "no invitations" and the list still shows; any other failure is logged and the rows stay as they are. Read through CSD-106's ONE inbox model and client method (`InviteInbox` / `InboxInvite`, `listMyInvites`), narrowed by `InviteInbox.pairRooms` (`PairRoomInvitationTest`) |
-| accept it | `POST /v1/chat {key_id}` (CSD-091) | CIRISServer (`src/contacts_chat.rs::start_chat`, step 1) | **0.5.218, called** — the person's own `POST /v1/chat` for that contact IS their consent to that pair room (`pair_intents.rs`); it accepts only an invitation whose proposer resolves to that contact. Reached only through the accept ConfirmSheet |
+| accept it | `POST /v1/self/invites/{proposal_id}/accept` (CSD-091 §2.3.1); until client 0.7.2 `POST /v1/chat {key_id}` | CIRISServer (`src/contacts_chat.rs::start_chat`, step 1) | **0.5.218, called** — the person's own `POST /v1/chat` for that contact IS their consent to that pair room (`pair_intents.rs`); it accepts only an invitation whose proposer resolves to that contact. Reached only through the accept ConfirmSheet |
 | decline it | `POST /v1/self/invites/{proposal_id}/decline` at the node URL | CIRISServer (`src/membership_invites.rs::answer`) | **0.5.218, called** — signed with the person's own pen; final for that invitation; the server forgets the person's standing request for that room. **Two doors on purpose, one client method (`declineInvite`):** pair-room invitations (one contact asking to talk) are declined here on that contact's row, beside Accept; group invitations (households, communities) are declined on the hubs' inbox (CSD-106). Recorded as a deliberate duplicate in `packaging/csd_routes_baseline.json`. Refusals by id (`membership.invite_expired`, `membership.already_answered`, …) |
 | check a contact's key in person (CSD-104's ceremony from a People row) | `GET /v1/federation/peers/{key_id}/sas` over (my identity key, their identity key) | CIRISServer | **blocked: CIRISServer#683** (open). The node computes the code over its OWN node key and the other side's PERSON key, so two honest people never see the same code. No control is offered on the row while it is open; the row's control, once offered, sets `Screen.NetworkPeerDetail(contact.keyId)` — one line in `CIRISApp.kt`, no copy of that screen (CSD-104 §2) |
 
@@ -944,7 +965,7 @@ requests 503 (observed 2026-12-02). Anything the client does not do is a code ga
 | sharing my code, "add me" (CSD-092's card) | the person's code, `GET /v1/self/contact-code`: 200 after a claim, format `fedcode-e2`; it can embed only this node on 0.6. This is the only route that answers a person's code (CIRISServer, 2026-12-05). The `contact_code`, `contact_qr_payload` and `contact_code_unavailable` members of the node-code answer (`GET /v1/federation/node-code`; V4, CIRISServer 844c0a74) name a NODE, for adding a device and for claiming, never for "add me": pasted into People's add they answer `kind: node`. The candidate answered 404 on `GET /v1/self/node-code` (observed 2026-12-04) and 200 on `GET /v1/federation/node-code` (the 0.5 node code) |
 | declining any invitation, a community's or a pair room's | one step (CC 4.5.13). The row is a `membership:{stage}` attest at stage `decline`, `refs.answers` the proposal row, signed by the person the proposal names (CIRISServer 0.6). The pinned cell answers by stage, and at stage `decline` it is one step |
 | the invitations to talk, `GET /v1/self/invites` | served (`membership_invites.rs`, merged into the chat router). Answers `{invitee_key_id, invites: [{proposal_id (the room id), group_kind: "community", group_id (the room id), group_name, is_pair_room, chat_with, superseded, private, role: null, proposer_key_id, proposed_at, expires_at}], contact_requests: []}`. A pair room is `is_pair_room: true`, matched to the contact whose `key_id` equals `chat_with` (a 0.6 row has no `chat_community_id`); a `superseded` one is not shown. Reading it needs the person's signing pen: 403 `membership.author_signer_unavailable` / `membership.delegate_may_not_answer`, 503 with the rooms' reason |
-| accept an invitation to talk | `POST /v1/chat {key_id}`, as on 0.5 (CSD-091; the node accepts a held pair invitation from that person when the chat opens). `POST /v1/self/invites/{proposal_id}/accept` is also mounted; the client does not call it |
+| accept an invitation to talk | `POST /v1/self/invites/{proposal_id}/accept` (CSD-091 §2.3.1) |
 | decline it, `POST /v1/self/invites/{proposal_id}/decline` | 200 `{state: "declined", proposal_id, reply_id, group_kind, group_id, awaiting: null}`; signs a `membership:decline` row, `refs.answers` the proposal, by the person (`rooms.rs`). Refusals: 404 `membership.invite_not_found`, 403 `membership.delegate_may_not_answer`, 403 `membership.author_signer_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`, and the four `auth.owner_gate.*`. English is in the bundle except, to check, `chat.write_failed` and `chat.store_unavailable` |
 | the receipt on a row (`grant`) | 0.6 has no grant. On any edition other than 1 the receipt does not name a consent: "What it is" reads "A contact kept on this device only. Nothing was signed.", and "Who sent it", "Who can see it" and the rule read "This was not provided." |
 

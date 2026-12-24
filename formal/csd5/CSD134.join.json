@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 7,
- "distinct_states": 2836008,
+ "distinct_states": 2490960,
  "context": [
   "window"
  ],
@@ -39,7 +39,36 @@
   },
   "licence": {
    "type": "bool",
-   "lives_while": "screen = call"
+   "lives_while": "in_call and panel = more"
+  },
+  "panel": {
+   "type": "enum",
+   "values": [
+    "none",
+    "chat",
+    "people",
+    "more",
+    "share"
+   ],
+   "lives_while": "in_call"
+  },
+  "alerts_open": {
+   "type": "bool",
+   "lives_while": "screen = call and access = idle"
+  },
+  "layout": {
+   "type": "enum",
+   "values": [
+    "auto",
+    "everyone",
+    "focus",
+    "pinned"
+   ],
+   "lives_while": "in_call and call.tiles"
+  },
+  "find": {
+   "type": "text",
+   "lives_while": "in_call and panel = people"
   },
   "shared": {
    "type": "enum",
@@ -50,15 +79,7 @@
     "not_known",
     "stop_unconfirmed"
    ],
-   "lives_while": "video_ok"
-  },
-  "choosing": {
-   "type": "bool",
-   "lives_while": "video_ok and shared != live"
-  },
-  "chat_open": {
-   "type": "bool",
-   "lives_while": "in_call"
+   "lives_while": "video_ok or away"
   },
   "left_here": {
    "type": "bool",
@@ -96,6 +117,17 @@
     "verb": "GET",
     "path": "/v1/chat/{}/call"
    }
+  },
+  "host": {
+   "of": [],
+   "carries": {
+    "leaves_away": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
   },
   "access": {
    "of": [
@@ -178,6 +210,9 @@
     "tiles": {
      "type": "bool"
     },
+    "crowd": {
+     "type": "bool"
+    },
     "line": {
      "type": "enum",
      "values": [
@@ -198,7 +233,8 @@
       "must_update",
       "in_other_call",
       "member_waits",
-      "members_wait"
+      "members_wait",
+      "talking_muted"
      ]
     }
    },
@@ -212,8 +248,9 @@
     "call.phase != in_call or call.no_answer != declined or call.rung = declined",
     "call.phase != in_call or call.no_answer != unreachable or call.rung = unreachable",
     "call.line != paused or call.tiles",
+    "call.tiles or not call.crowd",
     "call.line != reconnecting or call.tiles",
-    "not (call.line in [waiting, new_call_wanted, own_withheld, must_update, in_other_call, member_waits, members_wait]) or (call.rung = none and call.no_answer = none)"
+    "call.line in [none, picture, stranded, reconnecting] or (call.rung = none and call.no_answer = none)"
    ]
   },
   "h264": {
@@ -238,7 +275,12 @@
   "ready_dev": "screen = call and joined_dev",
   "in_call": "ready_dev and call = ok and call.phase = in_call and not left_here",
   "video_ok": "in_call and call.line != video_limited",
-  "away": "screen = room and bar"
+  "away": "screen = room and bar",
+  "before": "screen = call and access = idle and call = idle",
+  "over": "left_here or (ready_dev and call = ok and call.phase = left)",
+  "first_line": "call.line in [stranded, path_failed]",
+  "device_fault": "access.device in [lacks_audio, lacks_video]",
+  "line_shown": "first_line or not device_fault or panel = more"
  },
  "writes": {
   "open_call": {
@@ -262,10 +304,11 @@
       "root": "btn_call_voice"
      },
      "shows": [
-      "kind"
+      "kind",
+      "alert"
      ],
      "sent_from": "action",
-     "present": "screen = call and access = idle and call = idle",
+     "present": "before",
      "enabled": null,
      "per": null
     },
@@ -276,10 +319,11 @@
       "root": "btn_call_video"
      },
      "shows": [
-      "kind"
+      "kind",
+      "alert"
      ],
      "sent_from": "action",
-     "present": "screen = call and access = idle and call = idle",
+     "present": "before",
      "enabled": null,
      "per": null
     },
@@ -377,7 +421,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "video_ok and shared != live and choosing",
+     "present": "video_ok and shared != live and panel = share",
      "enabled": null,
      "per": "source"
     }
@@ -408,6 +452,18 @@
      "shows": [],
      "sent_from": "action",
      "present": "video_ok and shared = live",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "bar_share_stop",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_call_bar_share_stop"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "away and shared = live",
      "enabled": null,
      "per": null
     }
@@ -455,13 +511,13 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "in_call and chat_open",
+   "present": "in_call and panel = chat",
    "tags": {
     "root": "card_call_chat"
    }
   },
   {
-   "id": "access",
+   "id": "devices",
    "primitive": "StateBlock",
    "bound_to": {
     "read": "access"
@@ -469,13 +525,13 @@
    "per": null,
    "present": "on_screen",
    "tags": {
-    "root": "state_call_access",
-    "idle": "state_call_access__idle",
-    "loading": "state_call_access__loading",
-    "error": "state_call_access__error",
-    "refused": "state_call_access__refused",
-    "not_on_this_node": "state_call_access__not_on_this_node",
-    "populated": "state_call_access__populated"
+    "root": "state_call_devices",
+    "idle": "state_call_devices__idle",
+    "loading": "state_call_devices__loading",
+    "error": "state_call_devices__error",
+    "refused": "state_call_devices__refused",
+    "not_on_this_node": "state_call_devices__not_on_this_node",
+    "populated": "state_call_devices__populated"
    },
    "states": {
     "idle": "access = idle",
@@ -505,7 +561,7 @@
     "read": "access"
    },
    "per": null,
-   "present": "in_call and access.device = lacks_audio",
+   "present": "in_call and access.device = lacks_audio and (not first_line or panel = more)",
    "tags": {
     "root": "txt_call_audio_unavailable"
    }
@@ -517,9 +573,21 @@
     "read": "access"
    },
    "per": null,
-   "present": "in_call and access.device = lacks_video",
+   "present": "in_call and access.device = lacks_video and (not first_line or panel = more)",
    "tags": {
     "root": "txt_call_video_unavailable"
+   }
+  },
+  {
+   "id": "more_notices",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and device_fault and call.line in [stranded, path_failed, new_call_wanted, h264_needed, video_limited, own_withheld, talking_muted, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]",
+   "tags": {
+    "root": "txt_call_more_notices"
    }
   },
   {
@@ -541,7 +609,7 @@
     "local": "alert"
    },
    "per": null,
-   "present": "screen = call and access = idle and call = idle",
+   "present": "before and alerts_open",
    "tags": {
     "root": "opt_call_alert.open"
    }
@@ -551,9 +619,21 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "screen = call and access = idle and call = idle",
+   "present": "before and alerts_open",
    "tags": {
     "root": "txt_call_alert_says"
+   }
+  },
+  {
+   "id": "ends_away",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "host"
+   },
+   "per": null,
+   "present": "before and host = ok and host.leaves_away",
+   "tags": {
+    "root": "txt_call_ends_away"
    }
   },
   {
@@ -625,9 +705,21 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call and call.line = new_call_wanted",
+   "present": "in_call and call.line = new_call_wanted and line_shown",
    "tags": {
     "root": "txt_call_new_call_wanted"
+   }
+  },
+  {
+   "id": "talking_muted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = talking_muted and line_shown",
+   "tags": {
+    "root": "txt_call_talking_muted"
    }
   },
   {
@@ -637,7 +729,7 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call and call.line = own_withheld",
+   "present": "in_call and call.line = own_withheld and line_shown",
    "tags": {
     "root": "txt_call_own_withheld"
    }
@@ -649,7 +741,7 @@
     "read": "call"
    },
    "per": "member",
-   "present": "in_call and call.line = must_update",
+   "present": "in_call and call.line = must_update and line_shown",
    "tags": {
     "root": "txt_call_must_update.<member>"
    }
@@ -661,7 +753,7 @@
     "read": "call"
    },
    "per": "member",
-   "present": "in_call and call.line = in_other_call",
+   "present": "in_call and call.line = in_other_call and line_shown",
    "tags": {
     "root": "txt_call_in_other_call.<member>"
    }
@@ -673,7 +765,7 @@
     "read": "call"
    },
    "per": "member",
-   "present": "in_call and call.line = member_waits",
+   "present": "in_call and call.line = member_waits and line_shown",
    "tags": {
     "root": "txt_call_member_waits.<member>"
    }
@@ -685,7 +777,7 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call and call.line = members_wait",
+   "present": "in_call and call.line = members_wait and line_shown",
    "tags": {
     "root": "txt_call_members_wait"
    }
@@ -709,7 +801,7 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call and call.line = video_limited",
+   "present": "in_call and call.line = video_limited and line_shown",
    "tags": {
     "root": "txt_call_video_limited"
    }
@@ -721,9 +813,21 @@
     "read": "call"
    },
    "per": null,
-   "present": "in_call and call.line = h264_needed",
+   "present": "in_call and call.line = h264_needed and line_shown",
    "tags": {
     "root": "txt_call_h264_needed"
+   }
+  },
+  {
+   "id": "clock",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.tiles and call.rung != ringing and not (call.line in [waiting, reconnecting])",
+   "tags": {
+    "root": "txt_call_clock"
    }
   },
   {
@@ -736,6 +840,40 @@
    "present": "in_call",
    "tags": {
     "root": "card_call_tiles"
+   }
+  },
+  {
+   "id": "layout",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "layout"
+   },
+   "per": null,
+   "present": "in_call and call.tiles and (window = wide or panel = more)",
+   "tags": {
+    "root": "opt_call_layout.pinned"
+   }
+  },
+  {
+   "id": "pinned",
+   "primitive": "Chip",
+   "bound_to": null,
+   "per": null,
+   "present": "in_call and layout = pinned",
+   "tags": {
+    "root": "chip_call_pinned"
+   }
+  },
+  {
+   "id": "pages",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.crowd and not (layout in [focus, pinned])",
+   "tags": {
+    "root": "txt_call_pages"
    }
   },
   {
@@ -757,7 +895,7 @@
     "read": "call"
    },
    "per": "member",
-   "present": "in_call and call.line = paused",
+   "present": "in_call and call.line = paused and line_shown",
    "tags": {
     "root": "txt_call_tile_paused.<member>"
    }
@@ -793,7 +931,7 @@
     "read": "call"
    },
    "per": "member",
-   "present": "in_call and call.line = departed",
+   "present": "in_call and call.line = departed and line_shown",
    "tags": {
     "root": "row_call_departed.<member>"
    }
@@ -818,7 +956,7 @@
     "read": "call"
    },
    "per": "member",
-   "present": "in_call and call.line = path_restored",
+   "present": "in_call and call.line = path_restored and line_shown",
    "tags": {
     "root": "row_call_path_restored.<member>"
    }
@@ -830,7 +968,7 @@
     "read": "call"
    },
    "per": "node",
-   "present": "in_call",
+   "present": "in_call and panel = more",
    "tags": {
     "root": "row_call_relay.<node>",
     "act": "row_call_relay__act.<node>"
@@ -866,6 +1004,26 @@
    "present": "video_ok and shared = live",
    "tags": {
     "root": "txt_call_sharing"
+   }
+  },
+  {
+   "id": "bar_sharing",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "away and shared = live",
+   "tags": {
+    "root": "txt_call_bar_sharing"
+   }
+  },
+  {
+   "id": "bar_share_unconfirmed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "away and shared = stop_unconfirmed",
+   "tags": {
+    "root": "txt_call_bar_share_unconfirmed"
    }
   },
   {
@@ -929,11 +1087,75 @@
    }
   },
   {
+   "id": "more_sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "in_call and panel = more",
+   "tags": {
+    "root": "card_call_more_sheet"
+   }
+  },
+  {
+   "id": "people_sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "in_call and panel = people",
+   "tags": {
+    "root": "card_call_people_sheet"
+   }
+  },
+  {
+   "id": "share_sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and shared != live and panel = share",
+   "tags": {
+    "root": "card_call_share_sheet"
+   }
+  },
+  {
+   "id": "person",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": "person",
+   "present": "in_call and call.tiles and panel = people",
+   "tags": {
+    "root": "row_call_person.<person>"
+   }
+  },
+  {
+   "id": "find",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "find"
+   },
+   "per": null,
+   "present": "in_call and call.crowd and panel = people",
+   "tags": {
+    "root": "input_call_find"
+   }
+  },
+  {
+   "id": "lasted",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "over",
+   "tags": {
+    "root": "txt_call_lasted"
+   }
+  },
+  {
    "id": "save_state",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "on_screen",
+   "present": "in_call",
    "tags": {
     "root": "txt_call_save_state"
    }
@@ -943,7 +1165,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "on_screen",
+   "present": "in_call and panel = more",
    "tags": {
     "root": "txt_call_save_unavailable"
    }
@@ -955,7 +1177,7 @@
     "read": "h264"
    },
    "per": null,
-   "present": "on_screen",
+   "present": "in_call and panel = more",
    "tags": {
     "root": "state_call_h264",
     "idle": "state_call_h264__idle",
@@ -977,7 +1199,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "on_screen",
+   "present": "in_call and panel = more",
    "tags": {
     "root": "txt_call_h264_state"
    }
@@ -987,7 +1209,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "on_screen",
+   "present": "in_call and panel = more",
    "tags": {
     "root": "txt_call_h264_attribution"
    }
@@ -997,7 +1219,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "screen = call and licence",
+   "present": "licence",
    "tags": {
     "root": "txt_call_h264_licence"
    }
