@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.probeFederationIdentity
@@ -63,7 +62,6 @@ import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
-import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.screens.*
 import ai.ciris.mobile.shared.viewmodels.AdaptersViewModel
 import ai.ciris.mobile.shared.viewmodels.AuditViewModel
@@ -116,7 +114,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -7081,9 +7078,8 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
 /**
  * Theme picker dialog - accessible from top bar gear menu.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ThemePickerDialog(
+private fun ThemePickerDialog(
     currentTheme: ColorTheme,
     currentBrightness: BrightnessPreference,
     onThemeSelected: (ColorTheme) -> Unit,
@@ -7095,7 +7091,7 @@ internal fun ThemePickerDialog(
         title = { Text(localizedString("mobile.nav_app_theme")) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().testableVerticalScroll("theme_picker"),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Brightness selection
@@ -7104,7 +7100,7 @@ internal fun ThemePickerDialog(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
-                FlowRow(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -7112,7 +7108,7 @@ internal fun ThemePickerDialog(
                         FilterChip(
                             selected = currentBrightness == pref,
                             onClick = { onBrightnessSelected(pref) },
-                            label = { Text(localizedString(pref.nameKey)) }
+                            label = { Text(pref.displayName) }
                         )
                     }
                 }
@@ -7125,7 +7121,7 @@ internal fun ThemePickerDialog(
                 )
 
                 val themes = ColorTheme.entries.toList()
-                val chunkedThemes = themes.chunked(3)
+                val chunkedThemes = themes.chunked(4)
 
                 chunkedThemes.forEach { row ->
                     Row(
@@ -7141,7 +7137,7 @@ internal fun ThemePickerDialog(
                             )
                         }
                         // Fill remaining space
-                        repeat(3 - row.size) {
+                        repeat(4 - row.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -7203,11 +7199,9 @@ private fun ThemeColorChip(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = localizedString(theme.nameKey),
+                text = theme.displayName,
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.wholeWords()
+                maxLines = 1
             )
         }
     }

@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkHubViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -442,6 +443,7 @@ private fun NavTile(
     Card(
         modifier = modifier
             .height(120.dp)
+            .clickable { onClick() }
             .testableClickable("tile_federation_${spec.tile.name.lowercase()}") { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,

@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.TimeZone
@@ -56,7 +55,7 @@ fun RemoteNodeScreen(
     Scaffold(
         topBar = {
             ScreenTopBar(
-                title = { Text(label ?: localizedString("mobile.remote_node_title"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                title = { Text(label ?: localizedString("mobile.remote_node_title")) },
                 navigationIcon = {
                     if (!LocalIsCompactWindow.current) {
                         IconButton(onClick = onBack, modifier = Modifier.testableClickable("btn_remote_node_back") { onBack() }) {

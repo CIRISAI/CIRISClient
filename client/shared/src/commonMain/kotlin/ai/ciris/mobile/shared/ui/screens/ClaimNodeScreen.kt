@@ -38,7 +38,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
-import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -503,15 +501,13 @@ private fun CohortScopeSelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
-                    .saysChosen(isSel)
                     .testableClickable("radio_cohort_$value", enabled = enabled) {
                         onSelect(value)
                     },
             ) {
                 RadioButton(
                     selected = isSel,
-                    onClick = null, // The row is the button.
-                    modifier = Modifier.minimumInteractiveComponentSize(),
+                    onClick = { if (enabled) onSelect(value) },
                     enabled = enabled,
                 )
                 Spacer(Modifier.width(4.dp))

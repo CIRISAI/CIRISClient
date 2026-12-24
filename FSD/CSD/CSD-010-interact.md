@@ -45,7 +45,7 @@ fields:
     use: display-only
     type: string
     example: "I can help with that — here is what I found."
-    renders: "an agent bubble in the transcript, oldest first, with its time by this device's clock, and its date where that is another day"
+    renders: "an agent bubble in the transcript, oldest first"
     tag: msg_agent_0
   - ceg: x_private:user_message_text
     use: emit
@@ -58,7 +58,7 @@ fields:
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "the reasoning timeline: one row per pipeline step, with its time to the second and named as the emoji legend names it (thought_start ❓, snapshot_and_context ▶, dma_results ≈, conscience_result ◎, action_result ⚠)"
+    renders: "the reasoning timeline: one row per pipeline step, named as the emoji legend names it (thought_start ❓, snapshot_and_context ▶, dma_results ≈, conscience_result ◎, action_result ⚠)"
     tag: "proposed:interact_timeline_row"
     blocked_by: [CIRISAgent#1210, CIRISConstitution#106]
   - ceg: dma:pdma:*

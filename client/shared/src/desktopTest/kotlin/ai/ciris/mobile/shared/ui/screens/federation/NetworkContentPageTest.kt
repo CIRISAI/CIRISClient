@@ -1,8 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
-import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.ADA
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BO
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BROKEN
@@ -19,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import java.util.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -220,29 +216,6 @@ class NetworkContentPageTest {
     @Test
     fun a_payload_is_shown_as_its_text_or_its_bytes_and_one_that_is_none_not_at_all() =
         assertEquals(listOf("hello", "00 ff", null), listOf("aGVsbG8=", "AP8=", "not base64!").map { decodePreview(it) })
-
-    /** "2026-03-14T08:00:00Z" stood there as the device sent it. */
-    @Test
-    fun what_was_fetched_is_dated_by_this_devices_clock() {
-        val zone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
-        device.answers(LIST to PEERS, FETCH to (200 to FETCHED.second.replace("2026-12-24T08:00:00Z", "2026-03-14T08:00:00Z")))
-        val vm = NetworkContentViewModel(device.client).also { made += it }
-        FirstRunKit.arm()
-        try {
-            WordScene(480, 1600) { FirstRunKit.Themed { NetworkContentScreen(device.client, vm = vm) } }.use { page ->
-                page.until("the peers to come") { TestAutomation.triggerClick(ROW + BO) }
-                TestAutomation.requestTextInput("input_content_id", DIGEST, clearFirst = true)
-                page.until("the button to take a press") { TestAutomation.triggerClick(FETCH_BUTTON) }
-                page.until("the answer") { "card_content_result" in FirstRunKit.registered }
-                val said = page.words("card_content_result")
-                assertEquals("2026-03-14 17:00", said[said.indexOf(sentence("network.content.result.fetched_at")) + 1], "$said")
-            }
-        } finally {
-            FirstRunKit.disarm()
-            TimeZone.setDefault(zone)
-        }
-    }
 
     /** What was fetched is about one digest and one peer; under another of either it said something untrue. */
     @Test

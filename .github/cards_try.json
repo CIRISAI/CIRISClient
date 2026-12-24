@@ -1,6 +1,14 @@
 {
- "state": "x4pic",
+ "state": "x7",
  "tests": [
-  "*ScratchPicturesTest*"
+  "*LayerHubDrawnTest*",
+  "*CommunitiesHubDrawnTest*",
+  "*ConfirmSheetDrawnTest*",
+  "*ConfirmFactsCountTest*",
+  "*LogSecretsScanTest*",
+  "*ShellPlacementTest*",
+  "*ShellDestinationTest*",
+  "*DestinationsShellTest*",
+  "*ScreenResumeTest*"
  ]
 }

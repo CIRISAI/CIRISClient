@@ -49,13 +49,13 @@ fields:
     use: display-only
     type: timestamp
     example: "2025-11-04T08:12:00Z"
-    renders: "Oldest (approx.) — 2025-11-04 08:12, by this device's clock; of today the time alone. HEURISTIC, and the card says so: the server takes it from the newest page of up to 1000 rows per scope (the server comment's word; the drawn sentence says the first 1,000, see section 5), not a full scan (memory_api.rs:325-331), and from each row's last update. The total and the per-scope counts are exact (a scope that cannot be counted refuses the whole read, :305-308); the per-type and 24-hour counts leave out, silently, a scope whose own count failed (:314-324); these two dates are not exact — row_storage_dates_heuristic says it under them. Drawn only when the node sent it."
+    renders: "Oldest (approx.) — 2025-11-04T08:12:00Z. HEURISTIC, and the card says so: the server takes it from the newest page of up to 1000 rows per scope (the server comment's word; the drawn sentence says the first 1,000, see section 5), not a full scan (memory_api.rs:325-331), and from each row's last update. The total and the per-scope counts are exact (a scope that cannot be counted refuses the whole read, :305-308); the per-type and 24-hour counts leave out, silently, a scope whose own count failed (:314-324); these two dates are not exact — row_storage_dates_heuristic says it under them. Drawn only when the node sent it."
     tag: row_storage_oldest
   - ceg: "system:*"
     use: display-only
     type: timestamp
     example: "2026-09-25T06:40:11Z"
-    renders: "Newest (approx.) — 2026-09-25 06:40, by this device's clock (same heuristic caveat, same line)"
+    renders: "Newest (approx.) — 2026-09-25T06:40:11Z (same heuristic caveat, same line)"
     tag: row_storage_newest
   - ceg: x_private:disk_read_failure
     use: display-only
