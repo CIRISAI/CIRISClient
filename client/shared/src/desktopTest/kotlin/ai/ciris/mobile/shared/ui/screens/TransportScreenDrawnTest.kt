@@ -1,7 +1,9 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.PageRead
 import ai.ciris.mobile.shared.viewmodels.RadioApply
 import ai.ciris.mobile.shared.viewmodels.TransportScreenState
@@ -24,8 +26,9 @@ class TransportScreenDrawnTest {
     )
 
     private fun <T> drawn(
-        state: TransportScreenState, nodeMode: Boolean = true, onRefresh: () -> Unit = {}, onApply: () -> Unit = {}, until: () -> Boolean = { true }, look: () -> T,
-    ): T = DevicePageOnScreen(width = 420, height = 1800) {
+        state: TransportScreenState, nodeMode: Boolean = true, onRefresh: () -> Unit = {}, onApply: () -> Unit = {}, until: () -> Boolean = { true },
+        words: LocalizationManager = FirstRunKit.english, width: Int = 420, height: Int = 1800, textScale: Float = 1f, look: () -> T,
+    ): T = DevicePageOnScreen(words, width, height, textScale) {
         TransportScreen(
             state = state, onRefresh = onRefresh, onEnabledChange = {}, onSerialPortChange = {}, onFrequencyChange = {},
             onBandwidthChange = {}, onSpreadingFactorChange = {}, onCodingRateChange = {}, onTxPowerChange = {},
@@ -105,6 +108,17 @@ class TransportScreenDrawnTest {
     }
 
     @Test
+    fun on_a_small_phone_in_large_text_refresh_is_there_and_a_value_is_not_broken_into_letters() = drawn(
+        read.copy(identity = PageRead.Ok(FederationIdentity("ciris-node-4a19c2f07b6d4e21a5", "0.7.8", 14, 3, listOf("sas", "fetch_content", "reticulum"), "measured"))),
+        words = DevicePageOnScreen.german, width = 360, height = 2600, textScale = 1.6f,
+    ) {
+        for (tag in listOf("btn_transport_refresh", "row_transport_address", "row_transport_capabilities")) {
+            val seen = page!!.box(tag)
+            assertTrue(seen.w > 100 && seen.h <= 100, "$tag: $seen")
+        }
+    }
+
+    @Test
     fun nobody_reachable_yet_is_said_beside_the_address() = drawn(read.copy(identity = PageRead.Ok(counted(0, 0, "measured")))) {
         assertEquals("empty", text("state_transport_facts"))
         assertEquals("Nobody reachable yet", text("state_transport_facts__empty"))
@@ -144,7 +158,7 @@ class TransportScreenDrawnTest {
         val lines = listOf("txt_transport_apply_saved", "transport_save_error", "txt_transport_apply_unknown")
         val says = mapOf(
             RadioApply.None to null,
-            RadioApply.Saved to ("txt_transport_apply_saved" to "Settings saved successfully"),
+            RadioApply.Saved to ("txt_transport_apply_saved" to "The radio settings are saved on this device."),
             RadioApply.Refused("config.delegation_denied") to ("transport_save_error" to "The owner has not allowed this sign-in to change settings."),
             RadioApply.Unknown to ("txt_transport_apply_unknown" to "It isn't known what was saved. The saved settings are read again."),
         )

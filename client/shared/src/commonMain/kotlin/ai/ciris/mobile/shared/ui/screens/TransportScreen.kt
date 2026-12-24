@@ -68,7 +68,7 @@ fun TransportScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) { // Refresh keeps its room beside it, in large text too
                     Text(
                         text = localizedString("transport.title").ifEmpty { "Transport" },
                         style = MaterialTheme.typography.headlineSmall,
@@ -136,6 +136,7 @@ fun TransportScreen(
                     ) {
                         Text(
                             localizedString("transport.radio_enable").ifEmpty { "Enable radio" },
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Switch(
@@ -312,7 +313,7 @@ private fun RadioApplyLine(apply: RadioApply) {
     when (apply) {
         RadioApply.None -> Unit
         RadioApply.Saved -> {
-            val saved = localizedString("mobile.settings_saved_successfully")
+            val saved = localizedString("transport.apply_saved")
             ApplyLine(saved, MaterialTheme.colorScheme.primary, Modifier.testable("txt_transport_apply_saved", saved))
         }
         is RadioApply.Refused -> {
@@ -388,14 +389,20 @@ private fun RadioField(
     )
 }
 
+/** On one line where both fit, else the value under its label: squeezed in beside a long one it broke into single letters. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TransportRow(label: String, value: String, testTag: String, mono: Boolean = false) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth().testable(testTag, value),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            modifier = Modifier.padding(end = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
