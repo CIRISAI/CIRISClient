@@ -1,11 +1,9 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.Declares
 import ai.ciris.mobile.shared.api.DelegationsApi
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
-import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
@@ -313,119 +311,17 @@ class NodesPageTest {
                 vm.saveProfile("Cabin", other.url)
                 page.press("btn_nodes_view_list")
                 val id = NodeProfile.idFor(other.url)
-                // Whether it is too old for the app is asked before anything changes, and how it serves after it became the active one.
-                val asked = other.hold(CONFORMANCE)
-                val slow = other.hold(HEALTH)
+                // How the other device serves is asked after it became the active one.
+                val slow = listOf(other.hold(CONFORMANCE), other.hold(HEALTH))
                 val pressed = "btn_node_switch_$id"
                 page.press(pressed)
-                page.await("it is asked") { other.count(CONFORMANCE) == 1 && page["${pressed}__reason"] == said("mobile.state_loading") }
-                assertTrue(vm.activeProfileId.value != id && api.baseUrl.trimEnd('/') == wire.url, "nothing has moved yet")
-                other.free(CONFORMANCE)
-                asked.countDown()
                 page.await("it is the active one") { vm.activeProfileId.value == id && pressed !in page }
                 assertEquals(other.url, api.baseUrl.trimEnd('/'))
                 val back = "btn_node_switch_${NodeProfile.idFor(wire.url)}"
                 page.await("the way back says why it waits") { !page.canPress(back) && page["${back}__reason"] == said("mobile.state_loading") }
-                slow.countDown()
+                slow.forEach { it.countDown() }
                 page.await("the way back is open") { page.canPress(back) && "${back}__reason" !in page }
                 assertFalse("card_nodes_banner" in page)
-            }
-        }
-    }
-
-    /** The app could draw nothing there but the page that turns it away: so it stays where it is, and says why. */
-    // csd-case: CSD-035 switch=refused
-    @Test
-    fun a_device_that_is_too_old_is_not_switched_to_and_the_line_names_it() {
-        DevicePagesWire().use { old ->
-            old.answers[CONFORMANCE] = 200 to Declares.OLD
-            val api = wire.client()
-            val vm = NodeSwitcherViewModel(api).also { made += it }
-            page(vm).use { page ->
-                page.settled("populated")
-                vm.saveProfile("Boat", old.url)
-                page.press("btn_nodes_view_list")
-                val before = vm.activeProfileId.value
-                val pressed = "btn_node_switch_${NodeProfile.idFor(old.url)}"
-                page.press(pressed)
-                page.await("it is said") { page["card_nodes_banner"] == said("mobile.device_too_old_for_app", "name" to "Boat") }
-                page.await("it can be tried again") { page.canPress(pressed) }
-                assertEquals(before, vm.activeProfileId.value)
-                assertEquals(wire.url to "tok", api.baseUrl.trimEnd('/') to api.sessionToSend())
-                assertEquals(null, vm.switchedMode.value)
-                assertEquals(setOf(CONFORMANCE), old.asked.map { "${it.method} ${it.path}" }.toSet(), "it was asked for nothing else")
-
-                old.answers[CONFORMANCE] = 200 to Declares.TODAY
-                page.press(pressed)
-                page.await("updated, it is switched to") { api.baseUrl.trimEnd('/') == old.url && pressed !in page }
-                assertFalse("card_nodes_banner" in page)
-            }
-        }
-    }
-
-    /** No answer, an error or a page that is no answer say nothing of its age: it is switched to, as it always was. */
-    @Test
-    fun a_device_that_does_not_say_what_it_is_is_switched_to_as_before() {
-        fun isSwitchedTo(address: String, answer: String) {
-            val api = wire.client()
-            val vm = NodeSwitcherViewModel(api).also { made += it }
-            page(vm).use { page ->
-                page.settled("populated")
-                vm.saveProfile("Boat", address)
-                page.press("btn_nodes_view_list")
-                page.press("btn_node_switch_${NodeProfile.idFor(address)}")
-                page.await("it is the active one: $answer") { vm.activeProfileId.value == NodeProfile.idFor(address) }
-                assertEquals(address, api.baseUrl.trimEnd('/'), answer)
-                assertFalse("card_nodes_banner" in page, answer)
-            }
-        }
-        for (answer in listOf(500 to "", 404 to "", 200 to "<html>")) {
-            DevicePagesWire().use { it.answers[CONFORMANCE] = answer; isSwitchedTo(it.url, "$answer") }
-        }
-        isSwitchedTo(DevicePagesWire().run { url.also { close() } }, "nobody listens there")
-    }
-
-    @Test
-    fun back_to_this_device_is_refused_in_its_own_words_when_its_ciris_is_too_old() {
-        DevicePagesWire().use { other ->
-            val api = wire.client()
-            val vm = NodeSwitcherViewModel(api).also { made += it }
-            page(vm).use { page ->
-                page.settled("populated")
-                vm.saveProfile("Boat", other.url)
-                page.press("btn_nodes_view_list")
-                page.press("btn_node_switch_${NodeProfile.idFor(other.url)}")
-                val back = "btn_node_switch_${NodeProfile.idFor(wire.url)}"
-                page.await("away") { api.baseUrl.trimEnd('/') == other.url && page.canPress(back) }
-                wire.answers[CONFORMANCE] = 200 to Declares.OLD
-                page.press(back)
-                page.await("it is said") { page["card_nodes_banner"] == said("mobile.node_too_old_for_app") }
-                assertEquals(other.url, api.baseUrl.trimEnd('/'))
-            }
-        }
-    }
-
-    /** What the device before said of itself, "with an AI assistant", would have the next one refused for not forwarding to one. */
-    @Test
-    fun what_one_device_is_says_nothing_of_the_next() {
-        DevicePagesWire().use { barn ->
-            DevicePagesWire().use { boat ->
-                barn.answers[HEALTH] = 200 to """{"data":{"status":"ok","cognitive_state":"WORK"}}"""
-                val vm = nodes()
-                page(vm).use { page ->
-                    page.settled("populated")
-                    vm.saveProfile("Barn", barn.url)
-                    vm.saveProfile("Boat", boat.url)
-                    page.press("btn_nodes_view_list")
-                    page.press("btn_node_switch_${NodeProfile.idFor(barn.url)}")
-                    page.await("one with an AI assistant") { vm.switchedMode.value == ClientMode.AGENT && !vm.isSwitching.value }
-                    val out = boat.hold(HEALTH)
-                    page.press("btn_node_switch_${NodeProfile.idFor(boat.url)}")
-                    page.await("the next one is asked") { boat.count(HEALTH) == 1 }
-                    assertNull(vm.switchedMode.value, "nothing is known of it yet")
-                    boat.free(HEALTH)
-                    out.countDown()
-                }
             }
         }
     }

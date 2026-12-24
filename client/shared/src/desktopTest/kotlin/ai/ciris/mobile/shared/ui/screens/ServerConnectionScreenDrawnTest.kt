@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.Declares
 import ai.ciris.mobile.shared.backend.BackendHold
 import ai.ciris.mobile.shared.models.capability.BackendOwnership
 import ai.ciris.mobile.shared.platform.NodeRoutes
@@ -48,24 +47,16 @@ class ServerConnectionScreenDrawnTest {
 
         /** While set, an answer is held back. */
         @Volatile var held: CountDownLatch? = null
-
-        /** What it says it is (`GET /v1/federation/conformance`), asked before the app connects to it. By default it doesn't say. */
-        @Volatile var declares = 404 to """{"detail":"Not Found"}"""
-        @Volatile var declaresHeld: CountDownLatch? = null
-        val asks = AtomicInteger()
-
-        /** Every other question. */
         val reads = AtomicInteger()
         val sessions = CopyOnWriteArrayList<String>()
         private val pool = Executors.newCachedThreadPool()
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", at), 0).apply {
             executor = pool
             createContext("/") { ex ->
-                val whatItIs = ex.requestURI.path == "/v1/federation/conformance"
-                (if (whatItIs) asks else reads).incrementAndGet()
+                reads.incrementAndGet()
                 ex.requestHeaders.getFirst("Authorization")?.let { sessions += it }
-                (if (whatItIs) declaresHeld else held)?.await(20, TimeUnit.SECONDS)
-                val (status, out) = if (whatItIs) declares else if (ex.requestURI.path == "/v1/system/health") says else 404 to """{"detail":"Not Found"}"""
+                held?.await(20, TimeUnit.SECONDS)
+                val (status, out) = if (ex.requestURI.path == "/v1/system/health") says else 404 to """{"detail":"Not Found"}"""
                 val bytes = out.toByteArray()
                 ex.responseHeaders.add("Content-Type", "application/json")
                 runCatching {
@@ -78,7 +69,7 @@ class ServerConnectionScreenDrawnTest {
         val port = server.address.port
         val url = "http://127.0.0.1:$port"
         val elsewhere = "http://127.1:$port"
-        override fun close() { held?.countDown(); declaresHeld?.countDown(); server.stop(0); pool.shutdownNow() }
+        override fun close() { held?.countDown(); server.stop(0); pool.shutdownNow() }
     }
 
     /** What the app holds of the node it runs here. */
@@ -341,102 +332,6 @@ class ServerConnectionScreenDrawnTest {
             assertEquals(here.url, text("txt_server_url"))
             press("btn_server_error_close")
             until("closed") { !drawn("txt_server_error") }
-        }
-    }
-
-    /** The app opens on no such device, so its address isn't kept for the next start either. */
-    // csd-case: CSD-084 connect=refused
-    // csd-case: CSD-084 recall=refused
-    @Test
-    fun anAddressWhoseCirisIsTooOldIsNeitherMovedToNorKept() {
-        val here = node(); val old = node()
-        old.declares = 200 to Declares.OLD
-        runBlocking { storage.save("recent_server_connections", """["${old.elsewhere}"]""") }
-        val client = client(here.url)
-        val vm = model(client, Runtime(here.url))
-        fun stored(key: String) = runBlocking { storage.get(key).getOrThrow() }
-        page(vm) {
-            val said = "CIRIS on ${old.elsewhere} is too old for this app. Update CIRIS there, then try again."
-            fun nothingMoved() {
-                assertEquals(here.url to here.url, text("txt_server_url") to client.baseUrl)
-                assertEquals("session-of-this-device", client.sessionToSend())
-                assertEquals(null to """["${old.elsewhere}"]""", stored("current_server_url") to stored("recent_server_connections"))
-                assertEquals(0, old.reads.get(), "it is asked what it is, and nothing else")
-            }
-            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            type(old.elsewhere)
-            press("btn_connect")
-            until("it is said") { text("txt_server_error") == said }
-            rounds(here)
-            assertEquals(said, text("txt_server_error"), "a round that reads this device's own leaves the press's line")
-            assertEquals(old.elsewhere, vm.state.value.typed, "what was typed stays")
-            assertFalse(drawn("txt_server_outcome"))
-            nothingMoved()
-
-            press("btn_server_error_close")
-            until("closed") { !drawn("txt_server_error") }
-            press(recent(old.elsewhere, "btn_connect_recent"))
-            until("a remembered one is refused as well") { text("txt_server_error") == said }
-            nothingMoved()
-
-            old.declares = 200 to Declares.TODAY
-            press(recent(old.elsewhere, "btn_connect_recent"))
-            isIn("populated", ConnectionStatus.CONNECTED_REMOTE)
-            assertFalse(drawn("txt_server_error"))
-            assertEquals(old.elsewhere, stored("current_server_url"), "updated, it is connected to and kept")
-        }
-    }
-
-    /** What is no answer says nothing of its age: the page connects, and says what it always said of a silent address. */
-    @Test
-    fun anAddressThatDoesNotSayWhatItIsIsConnectedToAsBefore() {
-        val here = node(); val other = node()
-        for (answer in listOf(500 to "", 404 to "", 200 to "<html>", 200 to Declares.LATER)) {
-            other.declares = answer
-            page(model(client(here.url))) {
-                type(other.elsewhere)
-                press("btn_connect")
-                until("connected: $answer") { text("txt_server_outcome") == "Connected to ${other.elsewhere}." }
-                assertFalse(drawn("txt_server_error"))
-            }
-            kept.clear()
-        }
-    }
-
-    /** The question before the move is the press's own: nothing else is asked meanwhile, and no second press is taken. */
-    @Test
-    fun whileTheOtherDeviceIsAskedWhatItIsNothingHasMoved() {
-        val here = node(); val other = node()
-        val out = CountDownLatch(1).also { other.declaresHeld = it }
-        val client = client(here.url)
-        page(model(client, Runtime(here.url))) {
-            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            type(other.elsewhere)
-            press("btn_connect")
-            until("it is asked") { other.asks.get() == 1 }
-            until("the reasons") { listOf("btn_connect", "btn_restart_server", "btn_stop_server").all { text("${it}__reason") == "Connecting..." } }
-            val before = here.reads.get()
-            later()
-            assertEquals(Triple(before, 1, 0), Triple(here.reads.get(), other.asks.get(), other.reads.get()))
-            assertEquals(here.url to here.url, text("txt_server_url") to client.baseUrl)
-            out.countDown()
-            isIn("populated", ConnectionStatus.CONNECTED_REMOTE)
-        }
-    }
-
-    /** Whoever wants to leave a device is let go, whatever this device's own CIRIS is. */
-    @Test
-    fun theWayBackToThisDeviceIsNeverAsked() {
-        val here = node(); val other = node()
-        here.declares = 200 to Declares.OLD
-        page(model(client(here.url), Runtime(here.url))) {
-            type(other.elsewhere)
-            press("btn_connect")
-            isIn("populated", ConnectionStatus.CONNECTED_REMOTE)
-            press("btn_disconnect")
-            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            assertFalse(drawn("txt_server_error"))
-            assertEquals(0, here.asks.get())
         }
     }
 

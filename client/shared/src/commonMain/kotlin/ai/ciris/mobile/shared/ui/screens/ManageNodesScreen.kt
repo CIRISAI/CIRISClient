@@ -156,24 +156,8 @@ private fun OwnedNodesBlock(read: OwnedNodesRead?, empty: String?) {
  */
 @Composable
 private fun NodesLines(viewModel: NodeSwitcherViewModel) {
-    val notice by viewModel.notice.collectAsState()
-    NodesWrongLine(viewModel)
-    notice?.let { msg ->
-        NodesLine(
-            msg,
-            tag = "card_nodes_notice",
-            closeTag = "btn_nodes_notice_close",
-            container = MaterialTheme.colorScheme.tertiaryContainer,
-            ink = MaterialTheme.colorScheme.onTertiaryContainer,
-            onClose = { viewModel.clearNotice() },
-        )
-    }
-}
-
-/** What went wrong last. The AI assistant's page draws it too, under the pill a switch was pressed on. */
-@Composable
-internal fun NodesWrongLine(viewModel: NodeSwitcherViewModel) {
     val error by viewModel.error.collectAsState()
+    val notice by viewModel.notice.collectAsState()
     error?.let { msg ->
         NodesLine(
             msg,
@@ -182,6 +166,16 @@ internal fun NodesWrongLine(viewModel: NodeSwitcherViewModel) {
             container = MaterialTheme.colorScheme.errorContainer,
             ink = MaterialTheme.colorScheme.onErrorContainer,
             onClose = { viewModel.clearError() },
+        )
+    }
+    notice?.let { msg ->
+        NodesLine(
+            msg,
+            tag = "card_nodes_notice",
+            closeTag = "btn_nodes_notice_close",
+            container = MaterialTheme.colorScheme.tertiaryContainer,
+            ink = MaterialTheme.colorScheme.onTertiaryContainer,
+            onClose = { viewModel.clearNotice() },
         )
     }
 }

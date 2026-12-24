@@ -5483,8 +5483,6 @@
     "status_agent_ready_timeout": "Trợ lý AI vẫn đang khởi động; vẫn tiếp tục",
     "version_mismatch_banner": "Thiết bị này đang chạy CIRIS v{server}; ứng dụng được xây dựng cho v{client}. Khuyến nghị cập nhật.",
     "node_too_old_for_app": "Ứng dụng này cần một phiên bản CIRIS mới hơn trên thiết bị này. Hãy cập nhật CIRIS tại đây, rồi mở lại ứng dụng.",
-    "device_too_old_for_app": "CIRIS trên {name} quá cũ đối với ứng dụng này. Hãy cập nhật CIRIS ở đó, rồi thử lại.",
-    "device_too_old_connect": "Kết nối tới một thiết bị khác",
     "startup_runtime_ready": "CIRIS đã sẵn sàng",
     "consent_partnership_submitted": "Yêu cầu hợp tác của bạn đã được gửi để xem xét.",
     "consent_partnership_declined": "Yêu cầu hợp tác của bạn đã bị từ chối.",

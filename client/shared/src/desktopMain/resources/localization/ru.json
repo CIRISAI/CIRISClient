@@ -5486,8 +5486,6 @@
     "status_agent_ready_timeout": "ИИ-ассистент всё ещё запускается; продолжаем всё равно",
     "version_mismatch_banner": "На этом устройстве запущен CIRIS v{server}; приложение собрано для v{client}. Рекомендуется обновление.",
     "node_too_old_for_app": "Этому приложению нужна более новая версия CIRIS на этом устройстве. Обновите CIRIS здесь, затем откройте приложение снова.",
-    "device_too_old_for_app": "Версия CIRIS на устройстве {name} слишком старая для этого приложения. Обновите CIRIS там, затем попробуйте снова.",
-    "device_too_old_connect": "Подключиться к другому устройству",
     "startup_runtime_ready": "CIRIS готов",
     "consent_partnership_submitted": "Ваш запрос на партнёрство отправлен на рассмотрение.",
     "consent_partnership_declined": "Ваш запрос на партнёрство отклонён.",

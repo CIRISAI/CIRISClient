@@ -25,8 +25,8 @@ before sign-in where a person can say the default node is the wrong one.
 surface: null
 screen: ServerConnection
 flow_only: true
-entry: "Login's status chip, drawn on a desktop only (`btn_server_status` -> `onServerSettings`); Interact's Local badge and the node detail's `btn_fg_detail_open_system` (`onOpenSystem`); the node switcher's add (`onAddNode`). Each sets `Screen.ServerConnection` in CIRISApp.kt. The page of a device too old for the app draws this screen in its own place (`btn_node_too_old_connection`, CSD-080 §2.4)"
-exit: "the arrow (`btn_server_back`) and the system's own back alike: Login when there is no session, otherwise homeTarget (Chats under the destinations shell); from the page of a device too old for the app, into the app, or to that page again while such a device is still set"
+entry: "Login's status chip, drawn on a desktop only (`btn_server_status` -> `onServerSettings`); Interact's Local badge and the node detail's `btn_fg_detail_open_system` (`onOpenSystem`); the node switcher's add (`onAddNode`). Each sets `Screen.ServerConnection` in CIRISApp.kt"
+exit: "the arrow (`btn_server_back`) and the system's own back alike: Login when there is no session, otherwise homeTarget (Chats under the destinations shell)"
 ```
 
 No nav hop: `ServerConnection` is one of the screens the nav tree does not
@@ -45,9 +45,7 @@ a global overlay button is stale). The legacy back map
 (`Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact`) still names
 Interact; only the shell's arrow uses its value, and no shell is drawn here,
 so it never decides this screen's back. ClaimNode is CSD-085's, so that line is
-reported, not changed. Opened from the page of a device too old for the app,
-both ways back close it and go nowhere else (`turnedAway`): the app opens where
-its start stood, or that page is drawn again.
+reported, not changed.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -90,7 +88,7 @@ fields:
     use: display-only
     type: string
     example: "CIRIS doesn't answer at http://192.168.50.8:4243. The app keeps trying."
-    renders: "why the last thing here did not go through, in the person's language: nothing answers at the address set (mobile.server_no_answer), until the person closes the line or the node answers; or what a press could not do (mobile.server_not_an_address, device_too_old_for_app, server_not_saved, server_left_running, server_still_running, server_start_failed), until they close it or press again. A line goes too when the next read makes it untrue: that CIRIS still runs, with a silence, which is then said in its place, and that it didn't start again, with an answer"
+    renders: "why the last thing here did not go through, in the person's language: nothing answers at the address set (mobile.server_no_answer), until the person closes the line or the node answers; or what a press could not do (mobile.server_not_an_address, server_not_saved, server_left_running, server_still_running, server_start_failed), until they close it or press again. A line goes too when the next read makes it untrue: that CIRIS still runs, with a silence, which is then said in its place, and that it didn't start again, with an answer"
     tag: txt_server_error
 ```
 
@@ -106,8 +104,8 @@ controls and the Current chip carry tags too.
 ```yaml csd:states
 populated: {tag: state_server_status, renders: "the node answered: Connected, its own word and its assistant's state as they came; the local controls when this device's own node is the one set, the address field, and the remembered addresses. The block's own tag says it by its value, `populated`"}
 empty:     {tag: txt_server_no_recent, renders: "'No previous connections on this device.', said, not implied by an absent section, and only of a record that was read. One that could not be read draws a line of its own (txt_server_recent_unread) and neither the address set nor a list"}
-loading:   {tag: txt_server_status, renders: "CONNECTING: from the opening of the screen until the first answer, and from a press's move until its own read lands, with a small spinner before the word; nothing covers the page. While a press asks another device what it is, nothing has moved: the word stays that of the device set, and only the spinner turns. The five-second poll draws nothing while it asks"}
-error:     {tag: txt_server_error, renders: "the line under the title saying why the last thing here did not go through: no answer at the address set, or what a press could not do, such as connect to a CIRIS too old for the app. It stays until the person closes it, however often the node is asked; an answer takes the silence's own line away, the next press takes a press's. That CIRIS still runs gives way to the silence's line once nothing answers, and that it didn't start again goes with the next answer"}
+loading:   {tag: txt_server_status, renders: "CONNECTING: from the opening of the screen until the first answer, and from a press until its own read lands, with a small spinner before the word; nothing covers the page. The five-second poll draws nothing while it asks"}
+error:     {tag: txt_server_error, renders: "the line under the title saying why the last thing here did not go through: no answer at the address set, or what a press could not do. It stays until the person closes it, however often the node is asked; an answer takes the silence's own line away, the next press takes a press's. That CIRIS still runs gives way to the silence's line once nothing answers, and that it didn't start again goes with the next answer"}
 ```
 
 `error` collapsing into `empty`/`idle` is the failure CSD/3 §2.2 names.
@@ -146,8 +144,7 @@ local:
   stopped: {type: bool, lives_while: "health = idle"}
   # The line saying what the last press here came to is drawn (`outcome`), until it is closed, a read fails or the next press.
   outcome_shown: {type: bool, lives_while: "health != failed"}
-  # The last press's own work did not go through: the CIRIS at the address pressed is too old for the app, this device's
-  # record was not saved, or the runtime did not stop or start.
+  # The last press's own work did not go through: this device's record was not saved, or the runtime did not stop or start.
   # One flag for all of them, so it can't say that the line on a node still running ends with a silence, and the one on a
   # node not started with an answer (`ServerTrouble.isOver`).
   act_failed: {type: bool}
@@ -178,10 +175,6 @@ reads:
     where:
       - "setting.any or not setting.row_current"
 writes:
-  # `connect` and `recall` first ask the device at that address what it is (GET /v1/federation/conformance, no session, five
-  # seconds at most). One that names no `edition` is of the 0.5 line, on which the app doesn't open (CSD-080 section 2.4):
-  # nothing is kept, nothing is moved, and the write has failed. No answer, an error and a number the app doesn't know refuse
-  # nothing. `home` asks nothing: the way back to this device's own node is always open.
   connect: {via: local, sends: [address], row: null, confirm: false}
   recall:  {via: local, sends: [], row: null, confirm: false}
   home:    {via: local, sends: [], row: null, confirm: false}
@@ -322,18 +315,6 @@ by hand keeps the session with the node that issued it, so a typed address is
 not handed it. Disconnect goes to this device's own node; on the web, where the
 app runs none, to the address the page came from.
 
-**A device whose CIRIS is too old for the app.** The app doesn't open on a node
-of the 0.5 line (CSD-080 §2.4), and the address kept here is the one the next
-start asks. So Connect and a remembered address first ask the device there what
-it is, by its own answer and never by a version (`ServerConnectionViewModel.tooOld`).
-A too old one is neither moved to nor kept: the address set, its status and the
-list stay, what was typed stays in its field, and the line says that the CIRIS
-at that address is too old and is to be updated there. A device that doesn't
-answer is not called old: the app moves to it as before, and its silence is
-said. Disconnect asks nothing. An address an earlier version kept can still be
-such a device's; the next start then draws the page of CSD-080 §2.4, whose
-button opens this screen.
-
 **What Stop stops.** The node this app started, and nothing else. One that something
 else started is left running, and the line says that; so does one that still
 answers after the stop. "Stopped" is said once nothing answers at the address
@@ -343,10 +324,9 @@ until the person presses Restart here or Try again on Login's banner.
 Connecting elsewhere doesn't start it either, and another device's node is
 watched as ever meanwhile.
 
-**Where the code differs.** In three places: the model can't say that a timed read
-keeps its last answer (`poll-keeps-answer`), on a phone neither Stop nor
-Restart ends the node (`phone-node-not-ended`), and after a connect a part of
-the app stays with the device it was with (`parts-stay-with-the-first-device`).
+**Where the code differs.** In two places: the model can't say that a timed read
+keeps its last answer (`poll-keeps-answer`), and on a phone neither Stop nor
+Restart ends the node (`phone-node-not-ended`).
 
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
@@ -361,12 +341,6 @@ the app stays with the device it was with (`parts-stay-with-the-first-device`).
   issue: 'CIRISClient#714'
   where: client/shared/src/androidMain/kotlin/ai/ciris/mobile/shared/platform/PythonRuntime.android.kt
   open_while: 'override val shutdownEndsNode: Boolean get\(\) = false'
-- id: parts-stay-with-the-first-device
-  card: 'this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do'
-  code: 'Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after "Connected to ..." the app''s requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)'
-  issue: 'CIRISClient#714'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'val effectiveNodeUrl = if \(switched\) \{\s*\n[^\n]*\n[^\n]*\?: nodeRoutes\.value\s*\n\s*\} else \{\s*\n\s*nodeRoutes\.value\s*\n\s*\}'
 ```
 
 ## 3. Contracts (who)
@@ -377,7 +351,6 @@ these rows was observed on a node for the CSD/5 pass.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | is it answering, and what is it | `GET /v1/system/health`, unauthenticated: 200 whatever the node's state, `status` `ok` or `degraded`, `degraded_mode`, `warnings`, and `cognitive_state` when an assistant is folded in and answers | CIRISServer (`src/health.rs`: `folded_health`, `fold_brain_degradation`, `for_caller`) / CIRISAgent (`routes/system/health.py`, folded in) | **called** — `CIRISApiClient.getNodeHealth` from `ServerConnectionViewModel.readNode`: every five seconds from the app's start until the screen is first left, then while it is up, and once after each press. No session goes with it. After a stop, `answersAt` asks the same route whether anything still answers. Up to 0.7.5 a pair whose assistant is well answers `degraded` (below) |
-| is it a device the app opens on | `GET /v1/federation/conformance`, unauthenticated; every node since 0.6 names `edition` in it | CIRISServer (`src/conformance.rs`) | **called** — `CIRISApiClient.getNodeCapabilities` from `ServerConnectionViewModel.tooOld`, once per press on Connect or on a remembered address, before anything is kept or moved. An answer without `edition` is a node of the 0.5 line (`NodeRoutes.servesOldEdition`) and is refused; an error, no JSON and no answer within five seconds are not. What a 0.5 node answers was read from one (`ciris-server` 0.5.255, `NodeTooOldWireTest`) |
 | node-only liveness | `GET :4243/health` | CIRISServer (`src/health.rs`, `plain_health`) | not called by this screen; the endpoint probe asks it (`platform/BackendEndpoint.kt`, `NODE_ONLY_ENDPOINT`) |
 | is a node's read API up | `GET /v1/identity` — unauthenticated | CIRISServer `src/compose.rs:2582`; CIRISAgent `routes/node_identity.py:52` proxies the folded node's, so the client has one address | not called by this screen; **live** elsewhere — `CIRISApiClient.isLocalNodeUp` (from `NodeSwitcherViewModel`), and the desktop runtime's probes (`PythonRuntime.desktop.kt`, which asks `/v1/identity`, then `/v1/system/health`) |
 | attach this install to a Portal-registered record | `POST /v1/setup/connect-node` · `GET /v1/setup/connect-node/status` · `POST /v1/setup/reset-device-auth` | CIRISServer `src/auth/device_auth.rs:371-377` | **not this card's, and no screen calls them today.** Their client methods, `CIRISApiClient.connectToNode`, `pollNodeAuthStatus` and `resetDeviceAuthOnServer`, have no caller; the setup card that named them (CSD-082) was folded into CSD-083 on 2026-12-10. What they return — the template, adapters and stewardship tier an organisation approved — configures the agent at completion; they do not change which node this client talks to |
@@ -415,17 +388,16 @@ transport dialog wearing a node's name.
 <!-- generated: python3 packaging/check_csd_routes.py --print CSD-084 (screen ServerConnection; heuristic) -->
 | value | endpoint | owner | state |
 |---|---|---|---|
-| `getNodeCapabilities` | `GET /v1/federation/conformance` | CIRISServer | called — `viewmodels/ServerConnectionViewModel.kt:400` |
-| `answersAt`, `getNodeHealth` | `GET /v1/system/health` | ?, CIRISServer | called — `viewmodels/ServerConnectionViewModel.kt:333, viewmodels/ServerConnectionViewModel.kt:503` |
+| `answersAt`, `getNodeHealth` | `GET /v1/system/health` | ?, CIRISServer | called — `viewmodels/ServerConnectionViewModel.kt:321, viewmodels/ServerConnectionViewModel.kt:478` |
 
 **Why CSD-080 and this card stay two cards.** Both ask whether a backend
 answers. Startup asks the runtime it just launched, once, on a cold start, and
 has no input; this screen asks the address the person chose, every five
 seconds, and exists to change that choice. A merged card would put an address
 field on the boot screen or a boot phase on the connection dialog. The overlap
-is the probe, not the act. This screen calls `/v1/system/health`, and
-`/v1/federation/conformance` before it moves to another device; it does not ask
-`/v1/setup/status`, which the table above says no client can ask of a remote node.
+is the probe, not the act. This screen calls `/v1/system/health` and nothing
+else; it does not ask `/v1/setup/status`, which the table above says no client
+can ask of a remote node.
 
 ## 4. Flow (how)
 
