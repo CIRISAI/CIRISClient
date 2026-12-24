@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -115,16 +116,7 @@ fun NetworkPeersScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_peers_refresh", enabled = !loading) { viewModel.refresh() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh"),
-                        )
-                    }
+                    RefreshAction("btn_federation_peers_refresh", reading = loading, onRefresh = { viewModel.refresh() })
                 },
             )
         },

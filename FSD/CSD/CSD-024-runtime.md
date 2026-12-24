@@ -94,7 +94,7 @@ fields:
 idle:      {tag: "proposed:state_runtime_processor__idle", renders: "nothing read yet: only until the read the screen asks when it opens. Today the last visit's state, or RuntimeData's defaults (UNKNOWN, em dashes, three controls turned off), stand there (gap last-visit-drawn)"}
 populated: {tag: "proposed:state_runtime_processor__populated", renders: "the processor chip (RUNNING or PAUSED), the cognitive state and the queue depth; Pause while running, Resume and Step while paused; after a step, where it stopped and how long it took"}
 empty:     {tag: txt_runtime_queue_depth, renders: "running with nothing waiting: the queue depth reads 0, as the AI assistant sent it. The screen has no empty state of its own (CSD/5 draws this as populated), and an AI assistant that could not read its queue sends 0 too (section 3)"}
-loading:   {tag: "proposed:state_runtime_processor__loading", renders: "a read is out, and the refresh says why it is off (mobile.state_loading). Not built: the first read of a visit draws nothing, and a refresh leaves the last answer drawn (gaps state-untagged, refresh-reason)"}
+loading:   {tag: "proposed:state_runtime_processor__loading", renders: "a read is out, and the refresh says why it is off (mobile.state_loading). Not built: the first read of a visit draws nothing, and a refresh leaves the last answer drawn (gap state-untagged)"}
 error:     {tag: runtime_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (RuntimeScreen.kt:122), with the exception's English under them: no answer, a 5xx, the node's 502. A 401 and a 423 are drawn here today (gaps lapsed-drawn-as-failure, held-drawn-as-failure)"}
 refused:   {tag: "proposed:state_runtime_processor__refused", renders: "the AI assistant answered and would not say: a 403, 'This sign-in can't see or change whether the AI assistant is paused.' (txt_runtime_forbidden); or a 423, the owner's stop, notice.stop.text (txt_runtime_held). No value and no control is drawn"}
 lapsed:    {tag: "proposed:state_runtime_processor__lapsed", renders: "a 401 that stands after the client's one retry: 'Your session is no longer valid. Sign in again to continue.' (auth.session_expired)"}
@@ -528,12 +528,6 @@ entry in the same commit.
   issue: 'CIRISClient#704'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
   open_while: 'testableClickable\("btn_pipeline_step"[^)]*\) \{ onSingleStep\(\) \}'
-- id: refresh-reason
-  card: 'Refresh, off while the state is being read, says why (mobile.state_loading)'
-  code: 'the refresh glyph is turned off while isLoading (the person''s refresh, or a press) with no words'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
-  open_until: 'mobile\.state_loading'
 - id: pipeline-act-sent-twice
   card: 'Pause, Resume and Step do nothing while one of them is on its way, in the state they do not apply to, or for someone who is not an administrator'
   code: 'RuntimeViewModel.pauseRuntime, resumeRuntime and singleStep ask nothing before they send: two presses before the screen has redrawn, with the button still on, send the act twice, and Step then runs two steps'

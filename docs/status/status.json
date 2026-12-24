@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "86a018c65a4656e32af35dd61c60ab379b81c919",
+  "commit": "70fa47c94bb87ee20ea3218dcf4c8dc6a0517159",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -112,7 +112,7 @@
   "model_draft": 18,
   "cases": 1898,
   "cases_tested": 336,
-  "gaps": 968,
+  "gaps": 957,
   "cards_with_gaps": 104,
   "flows_running": 11,
   "flows_agent": 3,
@@ -679,12 +679,6 @@
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list's error state. The model also polls only a list with rows; the code polls an answered empty list too",
      "code": "ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while the list is being read, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled and tinted, with no words",
-     "issue": "CIRISClient#700"
     },
     {
      "id": "contact-block",
@@ -2078,12 +2072,6 @@
      "issue": "CIRISClient#707"
     },
     {
-     "id": "refresh-off-without-reason",
-     "card": "Refresh is off while a read of the list is out, and the sentence that says why is drawn with it (mobile.state_loading, L5)",
-     "code": "the IconButton is enabled = !isLoading and draws only its icon; isLoading is also true while a reload or a removal is out (CIRISApp.kt), which no sentence says either",
-     "issue": "CIRISClient#700"
-    },
-    {
      "id": "test-off-without-reason",
      "card": "a connector's Test is off while its test is out, and the sentence that says why is drawn with it (mobile.setup_testing, L5)",
      "code": "the Test button is enabled = !testing, and while the test is out the row draws a glyph with no words where the result goes",
@@ -2513,12 +2501,6 @@
      "issue": "CIRISClient#711"
     },
     {
-     "id": "refresh-off-no-reason",
-     "card": "Refresh is off while the list is out, and says why (mobile.common_loading, L5)",
-     "code": "the IconButton is disabled on isLoading, which a write also sets, and draws no reason",
-     "issue": "CIRISClient#700"
-    },
-    {
      "id": "edit-no-sheet",
      "card": "Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell's boolean (CSD5.md §4). CC's cell confirms a supersede only when it widens the row's scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it",
      "code": "the dialog's Save calls onUpdateConfig at once and closes the dialog",
@@ -2583,12 +2565,6 @@
      "card": "a read of the mesh plane in flight draws loading and nothing of the previous answer (L3)",
      "code": "the progress affordance is drawn only while no plane is held; a re-read keeps the previous plane, and a failed re-read keeps it drawn under the error text",
      "issue": "CIRISClient#732"
-    },
-    {
-     "id": "mesh-refresh-off-no-reason",
-     "card": "the mesh plane's Refresh is off while its read is out, and says why (mobile.common_loading, L5)",
-     "code": "the IconButton is disabled on loading and draws no reason",
-     "issue": "CIRISClient#700"
     }
    ],
    "flows": [],
@@ -2700,12 +2676,6 @@
      "card": "a step that will reach PERFORM_ACTION, or may (no step answered on this visit), is sent only from the confirm of a sheet that names the action from the last step's answer (selected_action) or says this device cannot see which; only a step known to stop short of it takes one press (L6; section 7, question 2)",
      "code": "Step (btn_pipeline_step) calls onSingleStep, which sends POST /v1/system/runtime/step at once in every case; nothing reads selected_action from the answer and no sheet stands in front of a dispatching step",
      "issue": "CIRISClient#704"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, off while the state is being read, says why (mobile.state_loading)",
-     "code": "the refresh glyph is turned off while isLoading (the person's refresh, or a press) with no words",
-     "issue": "CIRISClient#700"
     },
     {
      "id": "pipeline-act-sent-twice",
@@ -3489,12 +3459,6 @@
      "issue": "CIRISClient#716"
     },
     {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while a read is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled while the view model's chain of four reads is out, with no words",
-     "issue": "CIRISClient#700"
-    },
-    {
      "id": "refresh-keeps-answers",
      "card": "Refresh asks again, and until each read answers nothing of its earlier answer is drawn as this one (CSD/5 L3: the model's ask drops the old answer)",
      "code": "refresh() never clears the identity, the code, the aggregate or the owner: while the reads are out the last answers stay drawn with no loading, and a read that fails leaves its last answer drawn, the identity under the banner and the owner's fed-ID as the header's first key",
@@ -3592,12 +3556,6 @@
      "card": "an answer is about its question (L11): the answer to the list asked under one filter is not drawn under another",
      "code": "refresh launches a new read each time and none is cancelled or checked against the filter on its return, so when a filter is picked while a read is out the answer that lands last is drawn, under whichever chip is selected",
      "issue": "CIRISClient#716"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while the read is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is greyed with no words, and while rows are held no spinner says a read is out either",
-     "issue": "CIRISClient#700"
     },
     {
      "id": "add-error-raw-english",
@@ -4755,12 +4713,6 @@
      "card": "an act the node never answered asks for the standings again, because it is not known whether it was recorded",
      "code": "the act result is set to Unreachable (\"not known whether it was recorded; re-read once the node answers\") and the standings are re-read only after Recorded",
      "issue": "CIRISClient#732"
-    },
-    {
-     "id": "refresh-undrawn-reason",
-     "card": "a disabled Re-read draws the reason mobile.state_loading",
-     "code": "btn_self_refresh is disabled while loading and nothing on screen says why",
-     "issue": "CIRISClient#700"
     }
    ],
    "flows": [
@@ -5342,12 +5294,6 @@
      "issue": "CIRISClient#735"
     },
     {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while the read is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is disabled while a refresh or retry is out, with no words",
-     "issue": "CIRISClient#700"
-    },
-    {
      "id": "copy-reason",
      "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)",
      "code": "Copy is a greyed TextButton with no words; \"Not reported\" is drawn only inside the opened log",
@@ -5580,12 +5526,6 @@
      "card": "every word the screen draws is in the person's language, from the bundle",
      "code": "each stream card's three benefits are English written in the view model (\"No tracking\", \"Auto-forget in 14 days\", ...), an audit row's streams are joined with \"->\", and the poll's success line is English (\"Partnership approved! ...\")",
      "issue": "CIRISClient#727"
-    },
-    {
-     "id": "refresh-reason",
-     "card": "Refresh, disabled while the record is out, says why (mobile.state_loading)",
-     "code": "the refresh glyph is greyed with no words",
-     "issue": "CIRISClient#700"
     }
    ],
    "flows": [
@@ -8425,12 +8365,6 @@
      "card": "while a sideband write is in flight the appearance save is off and a sentence says why (\"Saving…\", mobile.settings_saving), drawn only then (CSD/5 L5)",
      "code": "the Save button is disabled while any sideband write is in flight, and its spinner is the only sign",
      "issue": "CIRISClient#718"
-    },
-    {
-     "id": "refresh-disabled-no-reason",
-     "card": "the refresh control, disabled while the peer is being read, names why in a sentence drawn only then (mobile.state_loading)",
-     "code": "the refresh icon is disabled while loading with no sentence",
-     "issue": "CIRISClient#700"
     },
     {
      "id": "sideband-failure-shown-as-exception-text",

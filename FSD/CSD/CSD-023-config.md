@@ -341,8 +341,8 @@ acts:
   # answers, not beside it. The section asks again each time it comes back into the composition; the model asks once,
   # and the plane's own Refresh is the way to ask again.
   - {id: entry_mesh, present: "list != idle and list != pending and mesh = idle", effect: [{ask: mesh}]}
-  # Off while the list is out, and says why (gap `refresh-off-no-reason`).
-  - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.common_loading, effect: [{ask: list}]}
+  # Off while the list is out, and says why. The app turns it off for a save or a delete that is out, too.
+  - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.state_loading, effect: [{ask: list}]}
   - {id: section_toggle, per: section, present: "listed_rows and not editing", effect: [{toggle: section_open}], was: "item_config_section_$section"}
   # Show / Hide on a masked setting's row (ConfigScreen.kt:494-505). It asks nothing.
   - {id: value_reveal, per: setting, present: "masked_row and not editing", effect: [{toggle: value_shown}], was: "btn_config_reveal_$tagKey"}
@@ -354,7 +354,7 @@ acts:
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
-  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.common_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
   - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 
@@ -362,7 +362,7 @@ acts:
 opens, and the mesh plane once its section is drawn, after the list has
 answered. While the list is out the
 whole body is one progress affordance; Refresh is off then and says why
-("Loading...", `mobile.common_loading`). An answer is one of five things, each
+("Loading", `mobile.state_loading`). An answer is one of five things, each
 its own state: the settings, none, a refusal by its id (not the owner's
 session, or a node with no owner), the node saying its own store did not read,
 or a bare 404 from a node without the route. The search and the chips narrow
@@ -452,12 +452,6 @@ source today, not observed on a node.
   issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_while: 'if \(isLoading && configData\.sections\.isEmpty\(\)\)'
-- id: refresh-off-no-reason
-  card: 'Refresh is off while the list is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on isLoading, which a write also sets, and draws no reason'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
-  open_until: 'mobile\.common_loading'
 - id: edit-no-sheet
   card: 'Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell''s boolean (CSD5.md §4). CC''s cell confirms a supersede only when it widens the row''s scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it'
   code: 'the dialog''s Save calls onUpdateConfig at once and closes the dialog'
@@ -526,12 +520,6 @@ source today, not observed on a node.
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
   open_while: 'if \(loading && read == null\)'
-- id: mesh-refresh-off-no-reason
-  card: 'the mesh plane''s Refresh is off while its read is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on loading and draws no reason'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
-  open_until: 'mobile\.common_loading'
 ```
 
 ## 3. Contracts (who)

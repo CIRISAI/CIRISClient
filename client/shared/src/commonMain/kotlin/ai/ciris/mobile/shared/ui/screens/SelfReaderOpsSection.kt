@@ -25,6 +25,7 @@ import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -144,13 +145,16 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(
-                onClick = { scope.launch { reloadStandings() } },
-                enabled = !loading,
-                modifier = Modifier.testableClickable("btn_self_refresh", enabled = !loading) {
-                    scope.launch { reloadStandings() }
-                },
-            ) { Text(uiText("network_ops.self.refresh", "Re-read standings")) }
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = { scope.launch { reloadStandings() } },
+                    enabled = !loading,
+                    modifier = Modifier.testableClickable("btn_self_refresh", enabled = !loading) {
+                        scope.launch { reloadStandings() }
+                    },
+                ) { Text(uiText("network_ops.self.refresh", "Re-read standings")) }
+                OffReason("btn_self_refresh", off = loading)
+            }
         }
 
         Text(

@@ -277,7 +277,7 @@ acts:
   - {id: read_aggregate, present: "code in [ok, failed] and aggregate = idle", effect: [{ask: aggregate}]}
   - {id: read_owner, present: "aggregate in [ok, failed] and owner = idle", effect: [{ask: owner}]}
   # The top bar's refresh (:108-119): asks the four again, in the same order. Disabled while any is out, and it says
-  # why (gap refresh-reason).
+  # why.
   - {id: refresh, enabled: "not busy", reason: mobile.state_loading, effect: [{ask: identity}, {drop: [code, aggregate, owner]}], was: btn_federation_identity_refresh}
   # The "?" beside a key opens or closes it in full.
   - {id: expand, present: has_key, effect: [{toggle: expanded}], was: btn_node_key_expand}
@@ -438,12 +438,6 @@ entry in the same commit.
   issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'enabled = hasKey,|enabled = code != null,'
-- id: refresh-reason
-  card: 'Refresh, disabled while a read is out, says why (mobile.state_loading)'
-  code: 'the refresh glyph is disabled while the view model''s chain of four reads is out, with no words'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
-  open_until: 'mobile\.state_loading'
 - id: refresh-keeps-answers
   card: 'Refresh asks again, and until each read answers nothing of its earlier answer is drawn as this one (CSD/5 L3: the model''s ask drops the old answer)'
   code: 'refresh() never clears the identity, the code, the aggregate or the owner: while the reads are out the last answers stay drawn with no loading, and a read that fails leaves its last answer drawn, the identity under the banner and the owner''s fed-ID as the header''s first key'

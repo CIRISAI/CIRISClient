@@ -1198,12 +1198,6 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: '(?s)fun (?:reload|remove)Adapter\(adapterId: String\) \{(?:(?!\n    \}\n).)*?// Refresh the list\s*\n\s*fetchAdaptersInternal\(\)\s*\n\s*\} catch \(e: Exception\) \{(?:(?!fetchAdaptersInternal)(?!\n    \}\n).)*\n    \}\n'
-- id: refresh-off-without-reason
-  card: 'Refresh is off while a read of the list is out, and the sentence that says why is drawn with it (mobile.state_loading, L5)'
-  code: 'the IconButton is enabled = !isLoading and draws only its icon; isLoading is also true while a reload or a removal is out (CIRISApp.kt), which no sentence says either'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: 'mobile\.state_loading'
 - id: test-off-without-reason
   card: 'a connector''s Test is off while its test is out, and the sentence that says why is drawn with it (mobile.setup_testing, L5)'
   code: 'the Test button is enabled = !testing, and while the test is out the row draws a glyph with no words where the result goes'

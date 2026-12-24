@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.AdapterDetailsData
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.utils.DisplayNames
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -90,16 +91,7 @@ fun AdaptersScreen(
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_adapters")) },
                 actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_adapters_refresh", enabled = !isLoading) { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
+                    RefreshAction("btn_adapters_refresh", reading = isLoading, onRefresh = onRefresh)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,

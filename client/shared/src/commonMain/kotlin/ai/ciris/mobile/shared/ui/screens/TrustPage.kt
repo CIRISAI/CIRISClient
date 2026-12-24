@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.DeviceAttestationCallback
 import ai.ciris.mobile.shared.DeviceAttestationResult
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.viewmodels.CheckVerdict
 import ai.ciris.mobile.shared.viewmodels.SoftwareCheck
 import ai.ciris.mobile.shared.viewmodels.TrustHeading
@@ -161,13 +162,7 @@ fun TrustPage(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { ask(true) },
-                        modifier = Modifier.testableClickable("btn_trust_refresh", enabled = !loading) { ask(true) },
-                        enabled = !loading
-                    ) {
-                        Icon(CIRISIcons.refresh, contentDescription = "Refresh")
-                    }
+                    RefreshAction("btn_trust_refresh", reading = loading, onRefresh = { ask(true) })
                 }
             )
         }

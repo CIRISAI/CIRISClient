@@ -1254,12 +1254,6 @@ commit that closes it.
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: '\[poll\] quiet read'
-- id: refresh-reason
-  card: 'Refresh, disabled while the list is being read, says why (mobile.state_loading)'
-  code: 'the refresh glyph is disabled and tinted, with no words'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ContactsScreen.kt
-  open_while: 'testableWithHandler\(PeopleTags\.REFRESH, enabled = !loading\)'
 - id: contact-block
   card: 'contact.state has blocked: one party''s private block of further requests (CC 5.4.6)'
   code: 'no client route or state blocks a person''s requests; PeerTrustState.BLOCKED is a stance on a key, not this'

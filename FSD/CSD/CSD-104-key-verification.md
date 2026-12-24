@@ -491,12 +491,6 @@ different screen. Left open (§3.2, question 3).
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
   open_until: 'txt_peer_detail_appearance_saving'
-- id: refresh-disabled-no-reason
-  card: 'the refresh control, disabled while the peer is being read, names why in a sentence drawn only then (mobile.state_loading)'
-  code: 'the refresh icon is disabled while loading with no sentence'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeerDetailScreen.kt
-  open_until: 'mobile\.state_loading'
 - id: sideband-failure-shown-as-exception-text
   card: 'a refused trust change or appearance save is said by remedy, as the answers'' refusals are: not the owner, key not in the directory, failed (new keys network.peer_detail.write_not_owner, write_not_in_directory, write_failed)'
   code: 'both catch blocks put the exception text on the shared banner'

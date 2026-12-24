@@ -685,12 +685,6 @@ in the same commit.
   issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: '"No tracking",'
-- id: refresh-reason
-  card: 'Refresh, disabled while the record is out, says why (mobile.state_loading)'
-  code: 'the refresh glyph is greyed with no words'
-  issue: 'CIRISClient#700'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
-  open_until: 'mobile\.state_loading'
 ```
 
 **Strings these need that the English bundle does not hold.** A sentence for
