@@ -1,20 +1,21 @@
 {
- "state": "x8",
+ "state": "cA",
  "tests": [
-  "*NodePlanesTest*",
-  "*HonestEmptyVsErrorTest*",
-  "*LogsDownload*",
-  "*LogsOneStreamTest*",
-  "*LogsScreenDrawnTest*",
-  "*LogsShareTest*",
-  "*NetworkOpsModeReadTest*",
-  "*SlowNodeReadsTest*",
-  "*TelemetryHonestStateTest*",
-  "*TelemetryPageTest*",
-  "*NetworkScreensHonestyTest*",
-  "*NetworkHubPageTest*",
-  "*AnsweredNoWireTest*",
-  "*SystemPageTest*",
-  "*RuntimeGroupReviewTest*"
+  "*GreyedControlDrawnTest*",
+  "*ScreenResumeTest*",
+  "*ScreenToSurfaceTest*",
+  "*ShellPlacementTest*",
+  "*ShellDestinationTest*",
+  "*NodeCatalogueTest*",
+  "*ModerationCatalogueTest*",
+  "*CommunitiesViewModelTest*",
+  "*CanonicalSupersedeTest*",
+  "*AccordEditionGateTest*",
+  "*AccordPageDrawnTest*",
+  "*AccordReadsWireTest*",
+  "*Constitutional*",
+  "*Accord*",
+  "*Shell*",
+  "*NavSurface*"
  ]
 }

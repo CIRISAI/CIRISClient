@@ -276,18 +276,12 @@ OBSERVATIONS = [
         "node-infra framing — but a reader expecting one tree mis-reads all four."
     ),
     (
-        "Twelve surfaces have no group",
+        "Eleven surfaces have no group",
         "They reach the rail only through a parent's chevron: Sessions under "
         "Interact, Scheduler under Tickets, LLM Settings and Skills under Agent "
         "Settings, Audit and Consent under Data, Logs under "
         "Telemetry, and the four Layer children. Collapse the parent and they are "
         "gone — which is why they were the last screens the atlas could reach."
-    ),
-    (
-        "One surface has no route at all",
-        "AccordCeremony is in no group and under no parent. Its own declaration "
-        "says it opens from the Accord screen only while no accord family exists "
-        "yet, so it is a flow, not a destination."
     ),
     (
         "The row and the chevron are different controls",

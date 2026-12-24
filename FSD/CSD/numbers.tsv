@@ -2,7 +2,10 @@ number	status	title	source	note
 001	retired	Delegation (read-only preamble)	CSD-055 §6	Folded into CSD-055 on 2026-09-27; the canonical CSD-001 is CIRISAgent's.
 034	retired	Network map	CSD-046	Folded into CSD-046: the map called the same routes and drew the same peer set. A geo map is a new card with a new route.
 057	retired	Wallet	nothing (removed)	Removed by the owner, 2026-12-13: never fully enabled, no funds held. Not folded into another card: the screen, its send, the status-bar badge and the four `/v1/wallet/*` calls left the client together.
+068	retired	Provision an accord holder	nothing (removed)	Removed with 0.8.0, 2026-12: no server from 0.6 on provisions a holder (410 `accord.provision_holder_retired`). A holder's key is made offline, with the ceremony tool; what a holder holds is in CSD-067 §1.1.
+069	retired	Accord ceremony	nothing (removed)	Removed with 0.8.0, 2026-12: the in-app ceremony spoke to servers 0.5.x only. A genesis is made offline; whether the app ever hosts that is CIRISClient#736 (CSD-067, O2).
 082	retired	Setup, the with-AI pass	CSD-083	Folded into CSD-083 on 2026-12-10: the first-run screens are one screen now, and whether Your agent is present is the `mode` context.
+090	retired	Duty conferral	nothing (removed)	Removed with 0.8.0, 2026-12: from server 0.6 on the accord confers no duty, and no other route does yet. Conferring one there is CIRISClient#441, a new card.
 096	reserved	Session claims: one handler per exchange	CIRISServer#802	server catalogue-v1 placeholder moved off 095; no client card yet
 111	reserved	Steward shutdown dialogue	#179	agent / decisions
 112	reserved	Identity record and drift review	#179	agent / rules

@@ -188,13 +188,13 @@ Press_remove ==
 
 Press_banner_close ==
     /\ st.sheet = "none"
-    /\ ((st.l_view = "list") /\ (st.l_banner = "true"))
+    /\ (st.l_banner = "true")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_banner_false(st)}}
 
 Press_notice_close ==
     /\ st.sheet = "none"
-    /\ ((st.l_view = "list") /\ (st.l_notice = "true"))
+    /\ (st.l_notice = "true")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_notice_false(st)}}
 

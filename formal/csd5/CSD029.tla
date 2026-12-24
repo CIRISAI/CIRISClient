@@ -140,15 +140,9 @@ Press_ask_agent ==
 
 Press_poll ==
     /\ st.sheet = "none"
-    /\ ((((~(st.l_paused = "true")) /\ (st.r_device # "pending")) /\ (st.r_agent # "pending")) /\ (~((st.r_device = "ok") /\ (st.c_device_answer = "declined"))))
+    /\ (((~(st.l_paused = "true")) /\ (st.r_device # "pending")) /\ (st.r_agent # "pending"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_agent(Drop_device(st))}}
-
-Press_poll_agent ==
-    /\ st.sheet = "none"
-    /\ ((((~(st.l_paused = "true")) /\ ((st.r_device = "ok") /\ (st.c_device_answer = "declined"))) /\ (st.r_agent # "idle")) /\ (st.r_agent # "pending"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_agent(st)}}
 
 Press_call ==
     /\ st.sheet = "none"
@@ -205,7 +199,6 @@ Next ==
     \/ Press_ask_device
     \/ Press_ask_agent
     \/ Press_poll
-    \/ Press_poll_agent
     \/ Press_call
     \/ Press_download
     \/ Press_share

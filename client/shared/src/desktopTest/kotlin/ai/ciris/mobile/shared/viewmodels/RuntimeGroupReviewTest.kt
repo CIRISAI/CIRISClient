@@ -264,14 +264,14 @@ class RuntimeGroupReviewTest {
             runBlocking {
                 val vm = TransportViewModel(agent.client(), nodeUrl = { node.url }).also { made += it }
                 vm.loadRadioConfig()
-                awaitThat("read back") { vm.state.value.radioConfigRead }
+                awaitThat("read back") { vm.state.value.mayApply }
                 assertTrue(vm.state.value.radioEnabled)
                 assertEquals("915000000", vm.state.value.frequencyHz)
                 vm.applyRadioConfig()
-                awaitThat("saved") { vm.state.value.successMessage != null || vm.state.value.error != null }
-                assertNull(vm.state.value.error)
+                awaitThat("saved") { vm.state.value.apply != RadioApply.None }
+                assertEquals(RadioApply.Saved, vm.state.value.apply)
                 val puts = synchronized(node.seen) { node.seen.filter { it.method == "PUT" } }
-                assertEquals(7, puts.size, "every key reached the node")
+                assertEquals(3, puts.size, "the switch, the port and the one number that is filled: an empty field is not written")
                 val enabled = Json.parseToJsonElement(puts.single { it.path.endsWith("net.radio.enabled") }.body).jsonObject["value"]
                 assertEquals(JsonPrimitive(true), enabled, "a boolean, not \"true\"")
                 val freq = Json.parseToJsonElement(puts.single { it.path.endsWith("frequency_hz") }.body).jsonObject["value"] as JsonPrimitive

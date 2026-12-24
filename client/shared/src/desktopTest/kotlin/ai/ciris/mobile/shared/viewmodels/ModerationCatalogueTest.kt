@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.CatalogueSource
+import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -25,8 +26,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * **The Moderation and Duty-conferral cards read what the node offers, and say
- * so when they cannot** (CSD-065, CSD-090; CIRISClient#108, #109; CIRISServer#676).
+ * **The Moderation card reads what the node offers, and says so when it cannot**
+ * (CSD-065; CIRISClient#109; CIRISServer#676).
  *
  * Driven against a real socket, as HonestStatesTest is: the defects lived in
  * how a served 404 / 500 / missing field travelled through the client into
@@ -239,61 +240,6 @@ class ModerationCatalogueTest {
         assertNull(vm.state.value.namedModeratorVerdict, "a verdict about another community is not this one's")
     }
 
-    // ── #108: the duty menu from GET /v1/vocabulary ──
-
-    private val vocabulary = """{"delegation_scope":{"all":["infra:serve","moderate"],"infra":["infra:serve"],"agency":["agency:reason"],
-      "moderation":["consent_revocation","moderate","takedown","review","slash","license","grant"]},"cohort_scope":{"all":["self"]}}"""
-
-    @Test
-    fun the_duty_menu_offers_every_served_duty_and_the_accord_cannot_tick_the_walled_ones() = withNode(
-        serving(mapOf("/v1/vocabulary" to (200 to vocabulary), "/v1/operations" to (200 to catalogue))),
-    ) { client ->
-        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
-        vm.loadCatalogues()
-        assertEquals(CatalogueSource.Node, vm.dutySource.value)
-        assertEquals(DutyConferralViewModel.ALL_DUTIES + listOf("license", "grant"), vm.dutyMenu.value)
-        // CC 4.2.1: accord authority cannot reach the consent or licensure planes.
-        vm.toggleDuty("consent_revocation")
-        vm.toggleDuty("license")
-        vm.toggleDuty("grant")
-        assertEquals(setOf("moderate"), vm.duties.value, "walled duties are shown, never ticked")
-        vm.toggleDuty("slash")
-        assertEquals(setOf("moderate", "slash"), vm.duties.value)
-        assertEquals(CatalogueSource.Node, vm.ladderSource.value)
-        assertEquals(listOf("annotate", "descend", "expunge"), vm.rungs.value.map { it.op })
-    }
-
-    @Test
-    fun a_node_without_the_vocabulary_keeps_the_compiled_menu_and_says_so() = withNode(
-        serving(fallback = 404 to "{}"),
-    ) { client ->
-        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
-        vm.loadCatalogues()
-        assertIs<CatalogueSource.NotOnThisNode>(vm.dutySource.value)
-        assertEquals(DutyConferralViewModel.ALL_DUTIES, vm.dutyMenu.value)
-        assertIs<CatalogueSource.NotOnThisNode>(vm.ladderSource.value)
-        assertEquals(10, vm.rungs.value.size)
-    }
-
-    @Test
-    fun a_failed_vocabulary_read_is_not_an_empty_menu() = withNode(serving()) { client ->
-        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
-        vm.loadCatalogues()
-        assertIs<CatalogueSource.Unreadable>(vm.dutySource.value)
-        assertEquals(DutyConferralViewModel.ALL_DUTIES, vm.dutyMenu.value)
-    }
-
-    @Test
-    fun no_accord_family_is_empty_not_error() = withNode(
-        serving(mapOf("/v1/accord/family" to (404 to "{}")), fallback = 404 to "{}"),
-    ) { client ->
-        val vm = DutyConferralViewModel(client) { ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 }.also { made += it }
-        vm.load()
-        awaitThat("family read") { vm.sourceAbsent.value || vm.sourceError.value != null }
-        assertTrue(vm.sourceAbsent.value)
-        assertNull(vm.sourceError.value, "the node ANSWERED; nothing is broken")
-    }
-
     // ── CSD-065 §2.2: the anyone-may-propose path (CIRISServer#665) ──
 
     private val selfKey = """{"key_id":"me-1"}"""
@@ -327,12 +273,16 @@ class ModerationCatalogueTest {
             ),
         ),
     ) { client ->
+        DebugLogBuffer.clear()
         val vm = ModerationViewModel(client).also { made += it }
         vm.submit("msg-42", ModerationAction.REPORT, null)
         awaitThat("proposal outcome") { !vm.state.value.isSubmitting }
         assertTrue(vm.state.value.refusedAsMinor)
         assertFalse(vm.state.value.isDone)
         assertFalse(hits.any { it == "POST /v1/safety/reports" }, "refused HERE: no request left the device")
+        val log = DebugLogBuffer.entries.value.map { it.message }
+        assertTrue(log.any { it == "propose moderation not sent" }, "$log")
+        assertFalse(log.any { "minor" in it }, "and not how old the person is: $log")
     }
 
     @Test
