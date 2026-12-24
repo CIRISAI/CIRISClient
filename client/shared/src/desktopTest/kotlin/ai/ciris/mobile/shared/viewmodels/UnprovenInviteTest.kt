@@ -97,8 +97,9 @@ class UnprovenInviteTest {
         vm.load().join()
         assertEquals(1, vm.contacts.value.size)
         assertTrue(vm.pairInvites.value.isEmpty(), "not on her row after the first read")
+        val asked = node.inviteReads.get()
         vm.poll()
-        delay(300)
+        awaitThat("the quiet read") { node.inviteReads.get() > asked && client.openReads.openCount() == 0 }
         assertTrue(vm.pairInvites.value.isEmpty(), "nor after the quiet one")
         // The same invitation, proven, is hers.
         node.invites = inbox(pair(""","inviter_proven":true""", """"chat_with":"anna-key""""))
@@ -127,6 +128,8 @@ class UnprovenInviteTest {
         assertEquals(listOf("/v1/self/invites/group-1/accept"), node.answers.toList())
         assertTrue(node.chats.isEmpty(), "never by POST /v1/chat, which names the person")
         awaitThat("the notice") { vm.notice.value == ContactRequestNotice.UNPROVEN_ACCEPTED }
+        // The list is read again after the notice; a load while that read is out would join it and get the old answer.
+        awaitThat("the read after the answer") { !vm.busy.value }
 
         // Proven while the sheet is open: it is her invitation now, on her row, and this sheet closes.
         vm.requestUnproven(inv, accept = true)
