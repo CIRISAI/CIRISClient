@@ -1,8 +1,7 @@
 # CSD-011, the AI assistant's sessions: the members the prototype proposes; nothing the card says is changed.
 # The health is the node's own answer, on every device; the request to change the state is the assistant's.
-# Left out: `work` = refused. The card draws one line of its own and says it cannot tell which refusal it was, so neither the id
-# nor the words of the refusal are on the screen. The other three cases of `work` need an assistant that is in a session: the
-# button is there only then, and a fresh one is at work.
+# Left out: the cases of `work` need an assistant that is in a session: the button is there only then, and a fresh one is at work,
+# where the three starts are asked from.
 merge:
   inputs:
     reads:
@@ -17,3 +16,23 @@ merge:
       work:
         only_with: agent
         then_press: [btn_confirm_session]       # the app asks once more, which the card does not have (gap `transition-behind-a-dialog`)
+      # A start that went through would hold the test home's assistant in a session, a DREAM for up to 30 minutes, under every case after
+      # it: the proxy says yes in its place (ciris_agent 3.1.1, routes/system/runtime.py:208-224) and no as dependencies/auth.py:807 does.
+      dream:
+        only_with: agent
+        then_press: [btn_confirm_session]
+        never: "it puts the assistant into a session, which the other cases do not stand on"
+        done: {status: 200, body: {data: {success: true, message: "Transition to DREAM initiated successfully", previous_state: WORK, current_state: DREAM}}}
+        refused: &admin_only {status: 403, keyed_on: none, words: Only an administrator can change, body: {detail: "Insufficient permissions. Requires ADMIN role or higher."}}
+      play:
+        only_with: agent
+        then_press: [btn_confirm_session]
+        never: "it puts the assistant into a session, which the other cases do not stand on"
+        done: {status: 200, body: {data: {success: true, message: "Transition to PLAY initiated successfully", previous_state: WORK, current_state: PLAY}}}
+        refused: *admin_only
+      solitude:
+        only_with: agent
+        then_press: [btn_confirm_session]
+        never: "it puts the assistant into a session, which the other cases do not stand on"
+        done: {status: 200, body: {data: {success: true, message: "Transition to SOLITUDE initiated successfully", previous_state: WORK, current_state: SOLITUDE}}}
+        refused: *admin_only

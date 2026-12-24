@@ -4283,8 +4283,7 @@ private fun CIRISAppSession(
                 val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
                 val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
                 val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
-                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
-                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
+                val sessionTransition by sessionsViewModel.transition.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4300,18 +4299,6 @@ private fun CIRISAppSession(
                         "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
                         "isTransitioning=$isTransitioning")
 
-                // Log status/error messages
-                LaunchedEffect(sessionStatusMessage) {
-                    if (sessionStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
-                    }
-                }
-                LaunchedEffect(sessionErrorMessage) {
-                    if (sessionErrorMessage != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
-                    }
-                }
-
                 SessionsScreen(
                     currentState = currentCognitiveState,
                     isLoading = isSessionsLoading || isTransitioning,
@@ -4323,10 +4310,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
                         sessionsViewModel.refresh()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
+                    transition = sessionTransition,
                 )
             }
 

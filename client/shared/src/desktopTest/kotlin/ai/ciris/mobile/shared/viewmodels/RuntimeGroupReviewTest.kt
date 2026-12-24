@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.parseConfigListBody
-import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -188,8 +187,8 @@ class RuntimeGroupReviewTest {
     ))) { client ->
         val vm = SessionsViewModel(client).also { made += it }
         vm.initiateSession("DREAM")
-        awaitThat("transition settled") { vm.errorMessage.value != null }
-        assertEquals(LocalizationHelper.getString("mobile.sessions_error_forbidden"), vm.errorMessage.value)
+        awaitThat("transition settled") { !vm.isTransitioning.value }
+        assertEquals(TransitionOutcome.Declined("mobile.sessions_error_forbidden"), vm.transition.value)
     }
 
     @Test
