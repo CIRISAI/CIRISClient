@@ -50,7 +50,8 @@ def make(leg, ver, base, tp):
     # a contact and nothing more; a chat nobody came to, its request cancelled
     rows = lambda path, key: (a.api("GET", path)[1] or {}).get(key) or []
     jan = take(a, "contact and nothing more", "POST", "/v1/contacts", {"key_id": code[j]})["key_id"]; hal = take(a, "contact who is never there", "POST", "/v1/contacts", {"key_id": code[h]})["key_id"]
-    alone = take(a, "chat nobody comes to", "POST", "/v1/chat", {"key_id": hal, "connect_request": True})["community_id"]
+    alone = take(a, "chat nobody comes to", "POST", "/v1/chat", {"key_id": hal, "connect_request": True}).get("community_id")
+    alone = alone or until("the chat nobody comes to", lambda: next((r["community_id"] for r in rows("/v1/contacts/connect-requests", "requests") if r.get("key_id") == hal and r.get("community_id")), None), 90)   # a busy node answers before it has made it
     for r in [r["request_id"] for r in rows("/v1/contacts/connect-requests", "requests") if r.get("key_id") == hal]: take(a, "its request cancelled", "DELETE", f"/v1/contacts/connect-requests/{r}")
     a.say(f"unfinished chat: {[c.get('unfinished_chat') for c in rows('/v1/communities', 'communities') if c.get('community_id') == alone]}")
     # a second node of this person's own, not made known; and a setting nothing reads

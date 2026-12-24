@@ -37,9 +37,7 @@ data class TokenRefreshRequest(
 
 /**
  * Masked identity hint for the founding owner of a personal-install
- * device. Returned by GET /v1/auth/owner-hint and also embedded in the
- * 403 auth_personal_install_observer_blocked detail when a user picks
- * the wrong Google account.
+ * device. Returned by GET /v1/auth/owner-hint.
  *
  * Privacy posture matches the server-side rule:
  *   * `masked_email` is always partial (`eri***@gmail.com`) — never
@@ -49,10 +47,10 @@ data class TokenRefreshRequest(
  *     ("Sign in with Google" vs. "Sign in with username/password").
  *   * `oauth_provider` is null on local-install / password-auth owners.
  *
- * The wrapper response is `{"owner_hint": OwnerHint?}` — the wrapper
- * lets the server distinguish "no setup yet" (200 + null) from "this
- * endpoint isn't available on multi-tenant servers" (404). The client
- * collapses both into Kotlin null.
+ * The wrapper response is `{"owner_hint": OwnerHint?}`: null is an
+ * answer, a device that names no owner. No answer at all is something
+ * else, and the sign-in screen keeps the two apart
+ * ([ai.ciris.mobile.shared.auth.OwnerSaid]).
  */
 @Serializable
 data class OwnerHint(

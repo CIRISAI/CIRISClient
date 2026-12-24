@@ -120,7 +120,7 @@ fun StorageScreen(
                 )
                 is StorageRead.Got -> StorageCard(title = localizedString("mobile.storage_on_disk"), testTag = "card_storage_disk") {
                     StatRow(localizedString("mobile.storage_data_folder"), read.value.dataDir, "row_storage_data_dir", mono = true)
-                    StatRow(localizedString("mobile.storage_free_space"), formatBytes(read.value.availableDiskBytes), "row_storage_available")
+                    StatRow(localizedString("mobile.storage_free_space"), read.value.availableDiskBytes?.let { formatBytes(it) } ?: NOT_READ, "row_storage_available")
                 }
             }
         }

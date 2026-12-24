@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.setup
 
+import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.LocalInferenceCapability
@@ -57,7 +58,13 @@ class OnDeviceNotYetTest {
     @BeforeTest fun arm() { Dispatchers.setMain(Dispatchers.Unconfined); FirstRunKit.arm() }
     /** Every view model a test builds, stopped AND joined before Main is reset (client/tools/check_test_vm_stop.py). */
     private val made = mutableListOf<androidx.lifecycle.ViewModel>()
-    @AfterTest fun disarm() { FirstRunKit.disarm(); stopViewModels(made); Dispatchers.resetMain() }
+    @AfterTest fun disarm() {
+        FirstRunKit.disarm()
+        stopViewModels(made)
+        // Told of a limit, the app holds back what it asks of any server on this computer, in later tests too.
+        runBlocking { AgentRateGovernor.resetForTests() }
+        Dispatchers.resetMain()
+    }
 
     private val seen get() = FirstRunKit.registered
     private val names = SETUP_LLM_PROVIDERS.toMap()

@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 746235 distinct states with this model; TLC
+   The Python explorer reaches 713435 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -24,7 +24,6 @@ Open_erase_sheet(s) == [s EXCEPT !.sheet = "erase_sheet"]
 Open_reset_sheet(s) == [s EXCEPT !.sheet = "reset_sheet"]
 Open_wipe_sheet(s) == [s EXCEPT !.sheet = "wipe_sheet"]
 Set_act_error_capture(s) == [s EXCEPT !.l_act_error = "capture"]
-Set_act_error_error(s) == [s EXCEPT !.l_act_error = "error"]
 Set_act_error_no_answer(s) == [s EXCEPT !.l_act_error = "no_answer"]
 Set_act_error_none(s) == [s EXCEPT !.l_act_error = "none"]
 Set_act_error_refused(s) == [s EXCEPT !.l_act_error = "refused"]
@@ -113,7 +112,7 @@ Outcome_erase ==
 
 Confirm_delete_sheet ==
     /\ st.sheet = "delete_sheet"
-    /\ st' \in {Norm(t) : t \in ({Drop_after_act(Drop_check(Ask_page(Set_act_error_none(Set_delete_result_no_answer(Close(st))))))} \cup {Drop_after_act(Drop_check(Ask_page(Set_act_error_none(Set_delete_result_requested(Close(st))))))} \cup {Drop_after_act(Set_act_error_error(Set_delete_result_refused(Close(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Drop_after_act(Drop_check(Ask_page(Set_act_error_none(Set_delete_result_no_answer(Close(st))))))} \cup {Drop_after_act(Drop_check(Ask_page(Set_act_error_none(Set_delete_result_requested(Close(st))))))} \cup {Drop_after_act(Set_act_error_none(Set_delete_result_refused(Close(st))))})}
 
 Cancel_delete_sheet ==
     /\ st.sheet = "delete_sheet"
@@ -324,8 +323,8 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
-    /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
-    /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
+    /\ (((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) /\ (st.c_page_edition # "two")) => st.r_page = "ok")
+    /\ (((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) /\ (st.c_page_edition # "two")) => st.r_page = "ok")
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
     /\ ((((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (st.w_erase = "pending")) => st.w_erase = "pending")
     /\ ((((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (((st.x_mode = "agent") /\ (st.r_rkey = "ok")) /\ (st.c_rkey_kind = "loaded"))) => st.r_rkey = "ok")

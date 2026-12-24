@@ -84,7 +84,7 @@ data class SelfOccurrencesResponse(
     /**
      * Who the node answered as (`src/auth/occurrence.rs`): `owner` for the identity's own session (every row,
      * with its label), `public` for anyone else (only the announced devices, no labels). Null when the node
-     * did not say. Decoded; not yet drawn (CSD-037 gap `roster-audience-unread`).
+     * did not say. My keys says over the rows when it is `public` (CSD-037 `public_note`).
      */
     val audience: String? = null,
 )

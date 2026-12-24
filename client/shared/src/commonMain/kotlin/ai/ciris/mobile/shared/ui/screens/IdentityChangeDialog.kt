@@ -15,7 +15,6 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.screens.files.refusalText
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import androidx.compose.foundation.layout.*
@@ -303,21 +302,23 @@ internal fun IdentityProfileBanner(meta: DeferralListMeta, onOpenBaseLink: (() -
     }
 }
 
-/** What the last identity resolve did, in the reader's language. */
+/** What the last resolve did, of either dialog, in the reader's language. */
 @Composable
 internal fun IdentityOutcomeNotice(outcome: IdentityResolveOutcome, onDismiss: () -> Unit) {
     val (text, isError) = when (outcome) {
         is IdentityResolveOutcome.Approved -> localizedString("mobile.wa_identity_approved") to false
         IdentityResolveOutcome.Rejected -> localizedString("mobile.wa_identity_rejected") to false
+        IdentityResolveOutcome.PlainApproved -> localizedString("mobile.wa_approved") to false
+        IdentityResolveOutcome.PlainRejected -> localizedString("mobile.wa_rejected") to false
         IdentityResolveOutcome.NotResolved -> localizedString("mobile.wa_identity_not_resolved") to true
-        is IdentityResolveOutcome.Refused -> refusalText(outcome.refusal) to true
-        is IdentityResolveOutcome.Failed ->
-            localizedString("mobile.wa_identity_failed", mapOf("detail" to (outcome.message ?: "?"))) to true
+        is IdentityResolveOutcome.Refused -> (outcome.textKey?.let { localizedString(it) }
+            ?: outcome.refusal.detail?.takeIf { it.isNotBlank() } ?: localizedString("mobile.wa_update_failed")) to true
+        IdentityResolveOutcome.Unknown -> localizedString("mobile.wa_decision_not_known") to true
     }
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.fillMaxWidth().testable("note_identity_outcome"),
+        modifier = Modifier.fillMaxWidth().testable("note_identity_outcome", text),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium)

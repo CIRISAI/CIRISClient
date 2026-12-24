@@ -3,6 +3,7 @@
 
     python3 packaging/check_universal_wheel.py            # check VERSION
     python3 packaging/check_universal_wheel.py 0.5.189    # check any version
+    python3 packaging/check_universal_wheel.py --uploaded dist   # what was just uploaded must all be there first
 
 pip resolves on the WHEEL TAG. Four OS-tagged wheels
 (`manylinux_2_17_x86_64`, `macosx_11_0_arm64`, `macosx_10_9_x86_64`,
@@ -38,6 +39,13 @@ passes it too, and Android then resolves a wheel carrying ~70 MB of desktop Java
 it cannot run. So the sizes are checked in both directions: the universal wheel
 must be small enough to be jar-free, and each platform wheel large enough to be
 carrying the jar it exists for (CIRISClient#8).
+
+**Some files are not all files.** The index is served from many edges that do not
+agree for a while. 0.7.2's upload had put five wheels up, one of them universal;
+this check was asked one second later, met an edge that knew the three of an
+earlier upload, and called a complete release broken. So the publish job says
+what it has uploaded (`--uploaded`), and while one of those files is missing the
+answer is "not yet" (2), whichever others are there.
 
 Mutation-tested against versions that really shipped, not fixtures:
 0.5.186 fails on a 62.98 MiB universal wheel, 0.5.189 fails on its absence,
@@ -90,13 +98,15 @@ def published_files(version: str) -> list[str]:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
             data = json.loads(resp.read())
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
-        sys.exit(
+        print(
             f"[FAIL] could not reach {SIMPLE}: {e}\n"
             f"  This check FAILS CLOSED. An index that did not answer has not "
             f"told you the wheel is there, and treating silence as a pass is how "
             f"the wheel went missing for three releases. Re-run, or pass "
             f"--offline to skip this deliberately."
         )
+        # Its own code, so that the publish job asks again: 1 would say that a wheel is missing, which nobody has said.
+        raise SystemExit(3) from None
     prefix = f"ciris_client-{version}-"
     return [(f["filename"], f.get("size") or 0) for f in data.get("files", [])
             if f.get("filename", "").startswith(prefix)]
@@ -107,7 +117,15 @@ def main() -> int:
         print("[SKIP] --offline: the index was not consulted. Nothing is asserted.")
         return 0
 
-    argv = [a for a in sys.argv[1:] if not a.startswith("-")]
+    argv = sys.argv[1:]
+    uploaded: Path | None = None
+    if "--uploaded" in argv:
+        i = argv.index("--uploaded")
+        if len(argv) == i + 1:
+            sys.exit("--uploaded wants the folder that was uploaded")
+        uploaded = Path(argv[i + 1])
+        del argv[i : i + 2]
+    argv = [a for a in argv if not a.startswith("-")]
     version = argv[0] if argv else (REPO / "VERSION").read_text(encoding="utf-8").strip()
 
     files = published_files(version)
@@ -121,6 +139,19 @@ def main() -> int:
             f"  Either the upload has not landed or the index has not caught up."
         )
         return 2
+
+    if uploaded is not None:
+        ours = {p.name for p in uploaded.glob(f"ciris_client-{version}-*.whl")}
+        if not ours:
+            print(f"[FAIL] {uploaded} holds no wheel of ciris-client {version}, so nothing says what to look for")
+            return 1
+        late = sorted(ours - {n for n, _ in files})
+        if late:
+            print(
+                f"[PENDING] ciris-client {version}: {len(files)} file(s) on the simple index, and not yet there, "
+                f"though uploaded:\n  " + "\n  ".join(late)
+            )
+            return 2
 
     universal = [(n, s) for n, s in files if UNIVERSAL_TAG in n]
     platform = [(n, s) for n, s in files if UNIVERSAL_TAG not in n]

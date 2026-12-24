@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.ui.components
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.isAndroid
+import ai.ciris.mobile.shared.platform.isIOS
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.CirisButton
 import ai.ciris.mobile.shared.ui.primitives.hairlineStroke
@@ -21,6 +23,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+
+/**
+ * What a renewal is waiting for on this platform: the phone's own sign-in, with the provider's name, or the browser
+ * everywhere else.
+ */
+@Composable
+fun billingWaitingLine(provider: String): String =
+    if (isAndroid() || isIOS()) localizedString("mobile.billing_refresh_waiting", "provider", provider)
+    else localizedString("auth.browser_signin.waiting")
 
 /**
  * "Credits need a fresh Google sign-in" — a CREDITS state with the one action
@@ -52,7 +63,7 @@ fun BillingCredentialBanner(
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val sentence = localizedString("mobile.billing_credential_stale", "provider", provider)
-    val waiting = localizedString("auth.browser_signin.waiting")
+    val waiting = billingWaitingLine(provider)
     Column(
         modifier = modifier
             .fillMaxWidth()

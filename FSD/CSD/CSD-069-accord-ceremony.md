@@ -35,6 +35,7 @@ owner: CIRISClient
   card: 'a refusal is drawn as the node''s answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and something is read again (the token after a provision or a co-sign, the accord family after an assemble); the touch instruction is not left on screen once the call has ended'
   code: 'every exception of provision, co-sign and assemble goes through plainLanguageError, which picks an English sentence by matching substrings of the message (the 0.5.x node sends `{error}` with no id; a 403 from the owner gate is told "must run on the node''s own host"), into the one accord_ceremony_error line, and several of those sentences say "node" to the person; nothing is read again; while a provision runs its "Provisioning … TOUCH your YubiKey" instruction is the accord_ceremony_notice line, and a failed provision leaves it drawn beside the error; Assemble does not clear the last co-sign''s notice, so it stays beside a failed assemble'
   issue: 'CIRISClient#732'
+  cases: 'provision=failed provision=refused'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: 'private fun plainLanguageError\(msg: String\)'
 - id: register-at-answer
@@ -69,8 +70,8 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordCeremonyViewModel.kt
   open_while: 'TOUCH your YubiKey each time it'
 - id: screen-english
-  card: 'the touch prompt and the token banner say what they say in the person''s language, from the locale bundle'
-  code: 'TouchYubiKeyPrompt draws "👆 Touch your YubiKey now" and its sentence as English literals; the token banner''s state, tries and Re-check are literals too (CSD-068 token-banner-english, the same composable)'
+  card: 'the touch prompt, and what a check mark is spoken as, are in the person''s language, from the locale bundle, as the token banner is'
+  code: 'TouchYubiKeyPrompt draws "👆 Touch your YubiKey now" and its sentence as English literals, and the check mark of a finished tier is spoken as "Done"'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordCeremonyScreen.kt
   open_while: 'Touch your YubiKey now'
@@ -392,7 +393,7 @@ provision's answer is not in the blocks, because the screen has no press for it
 **What the blocks leave out.** (a) What is drawn from a write's answer beyond done,
 refused or unanswered: the slot labels and holder names in the roster rows, the
 family id and the genesis JSON on the done card (`CSD5.md` §6 item 2). (b) The
-token banner's lines beyond its state (tries, the host-library warning, the hint)
+token banner's lines beyond its state (tries, the key's type, what the token lacks)
 and the untagged touch prompt. (c) The copy and save buttons' notices (a failed
 save is drawn in the error line, `accord_ceremony_error`, on the done card), and the
 platform folder chooser Save opens: what this device does with the artifact is not
