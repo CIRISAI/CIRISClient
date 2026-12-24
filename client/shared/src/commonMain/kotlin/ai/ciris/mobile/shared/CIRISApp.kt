@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared
 import ai.ciris.mobile.shared.models.federation.displayName
-import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.isIOS
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
 import ai.ciris.mobile.shared.platform.PlatformBackHandler
@@ -2768,8 +2767,6 @@ private fun CIRISAppSession(
             resetCheckResult?.let { checked ->
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
-            // Test mode's pretend call, in place of the app until it is left (CSD-134 §2.8).
-            if (ai.ciris.mobile.shared.ui.screens.pretendCallDrawn()) return@CirisTheme
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
                 ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
                 return@CirisTheme
@@ -2810,12 +2807,12 @@ private fun CIRISAppSession(
             // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
             // Held by the app, not by the call screen: looking at another room keeps the
             // call, which is then the call bar on every screen. On a phone the background still
-            // leaves it; a desktop window's ON_STOP (minimised) does not: its pictures stop and the
-            // sound goes on (ActiveCalls.inSight, CIRISClient#584).
+            // leaves it; a desktop window's ON_STOP (minimised, or another window took focus) does
+            // not (ActiveCalls.backgroundLeavesCall, CIRISClient#584).
             val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
             // Its camera and microphone are not a view model's: a call still on when the session ends is left.
             DisposableEffect(appSession, activeCalls) {
-                val leave = { activeCalls.leave(); activeCalls.leftSeen() } // nothing of it is said to whoever signs in next
+                val leave = { activeCalls.leave() }
                 appSession.endings += leave
                 onDispose { appSession.endings -= leave }
             }
@@ -2829,8 +2826,7 @@ private fun CIRISAppSession(
                 val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
                 DisposableEffect(lifecycle, activeCalls) {
                     val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) activeCalls.inSight(false)
-                        if (event == androidx.lifecycle.Lifecycle.Event.ON_START) activeCalls.inSight(true)
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) activeCalls.backgrounded()
                     }
                     lifecycle.addObserver(observer)
                     onDispose { lifecycle.removeObserver(observer) }
@@ -2907,8 +2903,7 @@ private fun CIRISAppSession(
                             state = heldSkills,
                             removeResult = removeResult,
                             onPaste = { skillImportViewModel.openImportDialog() },
-                            onRemove = { skillImportViewModel.requestRemoval(it) },
-                            onRefresh = { skillImportViewModel.fetchImportedSkills() }
+                            onRemove = { skillImportViewModel.requestRemoval(it) }
                         )
                     },
                     onNavigateBack = {
@@ -3206,16 +3201,11 @@ private fun CIRISAppSession(
                     alertOffered = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING),
                     roomLabel = call.room.contactLabel,
                     onBack = { currentScreen = call.room },
-                    onLeave = { activeCalls.leave(); currentScreen = call.room },
                     call = callVm,
-                    nameOf = { person -> contacts.firstOrNull { it.keyId == person || it.fedId == person || it.identity == person }?.knownName() },
-                    // Someone added after the contacts were read (CSD-134 §2.8): read them again.
-                    onUnnamed = { contactsViewModel.refreshContacts() },
-                    messages = ai.ciris.mobile.shared.ui.screens.messagesWhileInCall(
-                        userChatViewModel, call.room.communityId, call.room.contactLabel, call.room.memberCount,
-                    ),
-                    // The room's chat, messages and files, with the call. Its back closes the panel.
-                    chat = { onClose ->
+                    nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
+                    // The room's chat, messages and files, beside the call. Nothing here
+                    // leaves the call screen: leaving it would end the call.
+                    chat = { _ ->
                         ChatScreen(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
@@ -3237,8 +3227,6 @@ private fun CIRISAppSession(
             }
             // The bar: on every screen but the call's own, while the call goes on.
             val callBar: @Composable () -> Unit = {
-                val left by activeCalls.lastLeft.collectAsState()
-                left?.let { ai.ciris.mobile.shared.ui.screens.CallLeftUnconfirmed(it, onClose = activeCalls::leftSeen) }
                 val held = activeCall
                 if (held != null && !onActiveCallScreen && activeCallState != null &&
                     ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState)
@@ -3254,7 +3242,6 @@ private fun CIRISAppSession(
                         },
                         onLeave = { activeCalls.leave() },
                     )
-                    ai.ciris.mobile.shared.ui.screens.SeenInTheChat(held.call, held.room, (currentScreen as? Screen.UserChat)?.communityId, userChatViewModel)
                 }
             }
 
@@ -5983,7 +5970,8 @@ private fun CIRISAppSession(
             } // close unplacedScreens
 
             val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
-                val barOnTop = ai.ciris.mobile.shared.ui.screens.callBarOnTop(ai.ciris.mobile.shared.ui.theme.LocalLayoutBand.current, currentScreen)
+                // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
+                val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
                 androidx.compose.foundation.layout.Column(modifier = contentModifier) {
                 if (barOnTop) { callBar(); liveBar() }
                 androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {

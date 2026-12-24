@@ -110,43 +110,6 @@ class CallVideoTest {
         assertEquals(4, log.size, "the next keyframe starts the picture again")
     }
 
-    /**
-     * CSD-134 §2.8, "what a picture costs": a picture that is not on screen is not decoded, and its decoder is let go.
-     * Back in view it starts at a keyframe, as somebody who joins late does; what was sent meanwhile is not made up.
-     */
-    @Test fun aPictureThatIsNotOnScreenIsNotDecoded() {
-        val log = mutableListOf<String>(); val rendered = mutableListOf<String>()
-        val v = video(log, rendered)
-        val ada = ByteArray(32) { 1 }; val bea = ByteArray(32) { 2 }
-        val asked = mutableListOf<Pair<String, String>>()
-        val onScreen = mutableSetOf("ada", "bea")
-        v.setDrawn { publisher, stream -> asked += publisher to stream; publisher in onScreen }
-        v.receive("ada", ada, 0x04, Layer.BASE, KEY); v.receive("bea", bea, 0x01, Layer.BASE, AV1_KEY)
-        assertEquals(listOf("decode 4", "decode 1"), log)
-        assertEquals("ada" to "01".repeat(32), asked.first(), "asked by who sends and which stream, so a share and a camera are two")
-
-        onScreen -= "ada" // on another page now
-        v.receive("ada", ada, 0x04, Layer.BASE, P_FRAME); v.receive("ada", ada, 0x04, Layer.BASE, KEY)
-        v.receive("bea", bea, 0x01, Layer.BASE, AV1_KEY)
-        assertEquals(listOf("decode 4", "decode 1", "close 4", "decode 1"), log, "closed once, nothing of it decoded, and bea's goes on")
-        assertEquals(listOf("ada", "bea", "bea"), rendered)
-
-        onScreen += "ada"
-        v.receive("ada", ada, 0x04, Layer.BASE, P_FRAME)
-        assertEquals(4, log.size, "a change to a picture this decoder never had")
-        v.receive("ada", ada, 0x04, Layer.BASE, KEY); v.receive("ada", ada, 0x04, Layer.BASE, P_FRAME)
-        assertEquals(listOf("decode 4", "decode 4"), log.drop(4))
-    }
-
-    /** A codec this device cannot decode is the page's business only while its picture would be drawn. */
-    @Test fun aPictureThatIsNotOnScreenIsNotSaidToBeUndecodable() {
-        val rendered = mutableListOf<String>()
-        val v = video(mutableListOf(), rendered, decodable = setOf(0x01))
-        v.setDrawn { _, _ -> false }
-        v.receive("sam", ByteArray(32) { 3 }, 0x04, Layer.BASE, KEY)
-        assertEquals(emptyList(), rendered)
-    }
-
     private val T1 = Layer(0, 1, 0)
     private val T2 = Layer(0, 2, 0)
 

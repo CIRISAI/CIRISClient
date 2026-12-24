@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 67000 distinct states with this model; TLC
+   The Python explorer reaches 49000 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -18,7 +18,7 @@ Ask_adapters(s) == [s EXCEPT !.r_adapters = "pending", !.c_adapters_rows = "-"]
 Ask_config(s) == [s EXCEPT !.r_config = "pending", !.c_config_proxy = "-"]
 Ask_hosted(s) == [s EXCEPT !.r_hosted = "pending", !.c_hosted_allowed = "-"]
 Ask_owner(s) == [s EXCEPT !.r_owner = "pending", !.c_owner_offered = "-"]
-Ask_providers(s) == [s EXCEPT !.r_providers = "pending", !.c_providers_rows = "-", !.c_providers_tripped = "-", !.c_providers_own = "-"]
+Ask_providers(s) == [s EXCEPT !.r_providers = "pending", !.c_providers_rows = "-", !.c_providers_tripped = "-"]
 Open_remove_adapter_sheet(s) == [s EXCEPT !.sheet = "remove_adapter_sheet"]
 Open_remove_provider_sheet(s) == [s EXCEPT !.sheet = "remove_provider_sheet"]
 Set_said_declined(s) == [s EXCEPT !.l_said = "declined"]
@@ -30,7 +30,7 @@ Drop_adapters(s) == [s EXCEPT !.r_adapters = "idle", !.c_adapters_rows = "-"]
 Drop_config(s) == [s EXCEPT !.r_config = "idle", !.c_config_proxy = "-"]
 Drop_hosted(s) == [s EXCEPT !.r_hosted = "idle", !.c_hosted_allowed = "-"]
 Drop_owner(s) == [s EXCEPT !.r_owner = "idle", !.c_owner_offered = "-"]
-Drop_providers(s) == [s EXCEPT !.r_providers = "idle", !.c_providers_rows = "-", !.c_providers_tripped = "-", !.c_providers_own = "-"]
+Drop_providers(s) == [s EXCEPT !.r_providers = "idle", !.c_providers_rows = "-", !.c_providers_tripped = "-"]
 Match_config(s) == TRUE
 Match_owner(s) == TRUE
 Match_hosted(s) == TRUE
@@ -59,7 +59,6 @@ Init == st =
          r_providers |-> "idle",
          c_providers_rows |-> "-",
          c_providers_tripped |-> "-",
-         c_providers_own |-> "-",
          sheet |-> "none"]
 
 Answers_config == {a \in [proxy : {"false", "true"}] : TRUE}
@@ -90,12 +89,12 @@ Answer_adapters ==
     /\ \/ st' = Norm([st EXCEPT !.r_adapters = "failed"])
        \/ \E a \in Answers_adapters : st' = Norm([st EXCEPT !.r_adapters = "ok", !.c_adapters_rows = a.rows])
 
-Answers_providers == {a \in [rows : {"false", "true"}, tripped : {"false", "true"}, own : {"false", "true"}] : ((a.rows = "true") \/ (~(a.tripped = "true"))) /\ ((a.rows = "true") \/ (~(a.own = "true")))}
+Answers_providers == {a \in [rows : {"false", "true"}, tripped : {"false", "true"}] : ((a.rows = "true") \/ (~(a.tripped = "true")))}
 
 Answer_providers ==
     /\ st.r_providers = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_providers = "failed"])
-       \/ \E a \in Answers_providers : st' = Norm([st EXCEPT !.r_providers = "ok", !.c_providers_rows = a.rows, !.c_providers_tripped = a.tripped, !.c_providers_own = a.own])
+       \/ \E a \in Answers_providers : st' = Norm([st EXCEPT !.r_providers = "ok", !.c_providers_rows = a.rows, !.c_providers_tripped = a.tripped])
 
 Confirm_remove_adapter_sheet ==
     /\ st.sheet = "remove_adapter_sheet"
@@ -299,7 +298,7 @@ Inv_L3_providers_state_honest_zero ==
     /\ (((st.r_providers = "ok") /\ (st.c_providers_rows = "true")) => st.r_providers = "ok")
 Inv_L3_drawn_only_when_answered ==
     ((((st.l_open_adapters = "true") /\ (st.r_adapters = "ok")) /\ (st.c_adapters_rows = "true")) => st.r_adapters = "ok")
-    /\ ((((((st.l_open_providers = "true") /\ ((st.r_config = "ok") /\ (st.c_config_proxy = "true"))) /\ (st.r_providers = "ok")) /\ (st.c_providers_rows = "true")) /\ (~(st.c_providers_own = "true"))) => st.r_providers = "ok")
+    /\ (((st.l_open_providers = "true") /\ ((st.r_config = "ok") /\ (st.c_config_proxy = "true"))) => st.r_config = "ok")
     /\ ((((st.l_open_providers = "true") /\ (st.r_providers = "ok")) /\ (st.c_providers_rows = "true")) => st.r_providers = "ok")
     /\ ((((st.l_open_providers = "true") /\ ((st.r_config = "ok") /\ (st.c_config_proxy = "true"))) /\ (st.r_hosted = "ok")) => st.r_hosted = "ok")
     /\ ((((((st.l_open_providers = "true") /\ ((st.r_config = "ok") /\ (st.c_config_proxy = "true"))) /\ ((st.r_hosted = "ok") /\ (~(st.c_hosted_allowed = "true")))) /\ (st.r_owner = "ok")) /\ (~(st.c_owner_offered = "true"))) => st.r_owner = "ok")

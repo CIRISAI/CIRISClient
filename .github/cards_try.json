@@ -1,17 +1,9 @@
 {
- "state": "xc",
+ "state": "cH",
  "tests": [
-  "*Call*Test",
-  "*Stage*Test",
-  "*Ring*Test",
-  "*Relay*Test",
-  "*Shell*Test",
-  "*OverPicture*Test",
-  "*UserChat*Test",
-  "*BottomBar*Test",
-  "*ChatComposer*Test",
-  "*InputSink*Test",
-  "*VideoSize*Test",
-  "*MediaPath*Test"
+  "*CommunitiesHubDrawnTest*",
+  "*GroupPageDrawnTest*",
+  "*NewGroupDrawnTest*",
+  "*InvitationsInboxDrawnTest*"
  ]
 }

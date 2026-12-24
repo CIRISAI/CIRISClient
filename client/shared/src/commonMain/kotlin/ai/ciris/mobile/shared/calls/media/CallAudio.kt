@@ -133,11 +133,6 @@ class CallAudio(
     private val scope: CoroutineScope,
     private val newEncoder: () -> OpusEncoder = ::createOpusEncoder,
     private val newDecoder: () -> OpusDecoder = ::createOpusDecoder,
-    /**
-     * How loud the microphone's frame is while [muted], for "You're muted" (CSD-134 §2.8). The frame itself is
-     * dropped as before: it is not encoded, kept or sent.
-     */
-    private val onMutedLevel: ((Double) -> Unit)? = null,
 ) {
     private var encoder: OpusEncoder? = null
     private var listener: Job? = null
@@ -155,8 +150,7 @@ class CallAudio(
         if (encoder != null) return
         val enc = newEncoder().also { encoder = it }
         source.start { pcm ->
-            if (muted) onMutedLevel?.invoke(ai.ciris.mobile.shared.calls.stage.SpeakingSense.level(pcm))
-            else enc.encode(pcm) { packet -> session.publish(OutgoingFrame(CallFrames.CODEC_OPAQUE, Layer.BASE, packet)) }
+            if (!muted) enc.encode(pcm) { packet -> session.publish(OutgoingFrame(CallFrames.CODEC_OPAQUE, Layer.BASE, packet)) }
         }
         listener = scope.launch(audioThread) {
             session.frames.collect { f ->

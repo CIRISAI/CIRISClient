@@ -250,9 +250,8 @@ class CIRISApiClient internal constructor(
     /** The list reads that are open, shared by whoever asks for the same list meanwhile (CIRISClient#647). */
     internal val openReads = OpenReads()
 
-    /** [SessionRetry] for this client: its gate, and the node its sessions come from. [OpenReadsWrites] and [sendBodiesOnce] go with it. */
+    /** [SessionRetry] for this client: its gate, and the node its sessions come from. [OpenReadsWrites] goes with it. */
     private fun HttpClientConfig<*>.installSessionRetry() {
-        sendBodiesOnce()
         install(OpenReadsWrites) { reads = openReads }
         install(SessionRetry) {
             gate = sessionGate
@@ -280,12 +279,6 @@ class CIRISApiClient internal constructor(
             installSessionRetry(); install(AppVisibilityGate); install(AgentRateLimit); block()
         }
         return engine?.let { io.ktor.client.HttpClient(it, withLimit) } ?: io.ktor.client.HttpClient(withLimit)
-    }
-
-    /** For a request the AI assistant passes on to a provider. With no limit named, the engine's own ends it: 10 s on Android, 15 s on a computer. */
-    private fun HttpClientConfig<*>.outlastTheProvider() = install(HttpTimeout) {
-        requestTimeoutMillis = PROVIDER_CHECK_TIMEOUT_MS
-        socketTimeoutMillis = PROVIDER_CHECK_TIMEOUT_MS
     }
 
     /**
@@ -2697,8 +2690,6 @@ class CIRISApiClient internal constructor(
                 if (!response.status.isSuccess()) {
                     val r = NodeRefusal.fromBody(response.status.value, raw)
                     logInfo(method, "refused ${response.status.value} reason_id=${r.reasonId}")
-                    // The node's own failure with no reason in it is no refusal: the call couldn't start, and may be tried again.
-                    if (r.reasonId == null && response.status.value >= 500) throw IllegalStateException("HTTP ${response.status.value}")
                     // `call.full` names the node's cap, so the screen can say it (CIRISServer 0.5.254).
                     val maxPeople = runCatching {
                         ((jsonConfig.parseToJsonElement(raw) as JsonObject)["max_people"] as kotlinx.serialization.json.JsonPrimitive).contentOrNull?.toIntOrNull()
@@ -2812,7 +2803,7 @@ class CIRISApiClient internal constructor(
             val client = federationHttpClient()
             try {
                 // `left` tells the others why (CSD-134); a node that does not read it reports `left`.
-                val response = client.delete("$nodeUrl${callPath(room)}") {
+                client.delete("$nodeUrl${callPath(room)}") {
                     authHeader()?.let { header("Authorization", it) }
                     // The node accepts only left|backgrounded (CIRISServer e5a9ccc3); removed and
                     // lost are its words about others, never a reason this device gives.
@@ -2820,12 +2811,6 @@ class CIRISApiClient internal constructor(
                         "left",
                         if (reason == ai.ciris.mobile.shared.calls.LeaveReason.BACKGROUNDED) "backgrounded" else "left",
                     )
-                }
-                // A no was read as a yes: the status was never looked at. CallSession says "not confirmed".
-                if (!response.status.isSuccess()) {
-                    val r = NodeRefusal.fromBody(response.status.value, response.bodyAsText())
-                    logInfo("leaveCall", "refused ${response.status.value} reason_id=${r.reasonId ?: "-"}")
-                    throw ai.ciris.mobile.shared.calls.CallRefusal(r.reasonId ?: ai.ciris.mobile.shared.calls.CallSession.PLUMBING, r.detail)
                 }
             } finally {
                 client.close()
@@ -10152,7 +10137,6 @@ class CIRISApiClient internal constructor(
                         isLenient = true
                     })
                 }
-                outlastTheProvider()
             }
             val response = try {
                 client.post("${this.baseUrl}/v1/setup/validate-llm") {
@@ -10238,7 +10222,6 @@ class CIRISApiClient internal constructor(
                         isLenient = true
                     })
                 }
-                outlastTheProvider()
             }
 
             val requestBody = mapOf(

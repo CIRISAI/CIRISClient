@@ -355,12 +355,8 @@ class RingWatcher(
         _notices.value = _notices.value.filterNot { it.room == room }
     }
 
-    /**
-     * Declines [room]'s ring. The ring goes from this device at once, whatever the node answers. A second press in the same
-     * breath, or one on a ring that was answered or is over, declines nothing: the node is told once.
-     */
+    /** Declines [room]'s ring. The ring goes from this device at once, whatever the node answers. */
     suspend fun decline(room: String, reason: DeclineReason): DeclineAnswer? {
-        if (_ringing.value.none { it.room == room }) return null
         handled += room
         setRinging(_ringing.value.filterNot { it.room == room })
         PlatformLogger.i(TAG, "[ring] decline room=$room reason=${reason.wire}")

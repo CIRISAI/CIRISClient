@@ -2334,9 +2334,7 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": [
-    "btn_skills_held_refresh"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-015 scan=ok",
@@ -3547,7 +3545,6 @@
    "confirm_before": false,
    "view_tags": [
     "txt_llm_settings_hosted_card_state",
-    "txt_llm_settings_mode_line",
     "txt_llm_settings_switch_state"
    ]
   },
@@ -3606,9 +3603,7 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": [
-    "txt_llm_settings_proxy_line"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-021 providers=failed",
@@ -16280,6 +16275,7 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
+    "btn_call_rejoin",
     "btn_call_to_chat",
     "txt_call_no_answer"
    ]
@@ -16292,8 +16288,7 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_to_chat",
-    "txt_call_not_started"
+    "btn_call_to_chat"
    ]
   },
   {
@@ -16347,7 +16342,7 @@
    "outcome": "left",
    "confirm_before": false,
    "view_tags": [
-    "txt_call_no_answer"
+    "btn_call_rejoin"
    ]
   },
   {

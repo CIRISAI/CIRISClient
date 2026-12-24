@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The 84 glyphs, generated from the design's path data — never hand-drawn twice.
+"""The 71 glyphs, generated from the design's path data — never hand-drawn twice.
 
     python3 client/tools/gen_glyphs.py --write       # regenerate CirisGlyphs.kt
     python3 client/tools/gen_glyphs.py --check       # fail if the committed file is stale
