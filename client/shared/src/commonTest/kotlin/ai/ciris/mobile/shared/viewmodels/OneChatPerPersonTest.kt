@@ -94,6 +94,21 @@ class OneChatPerPersonTest {
 
     private fun vm(node: Node) = UserChatViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), { "http://node.invalid:4243" }, node).also { made += it }
 
+    /** A look that outlived its chat came back when Main was gone, and failed whatever test ran next. */
+    @Test
+    fun aChatWithItsOwnOpensTakesTheirLooksWithIt() {
+        var ended = false
+        val slow = object : ChatApi by Node("room") {
+            override suspend fun find(nodeUrl: String, contactKeyId: String): ai.ciris.mobile.shared.api.FoundChat =
+                try { kotlinx.coroutines.awaitCancellation() } finally { ended = true }
+        }
+        val vm = UserChatViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), { "http://node.invalid:4243" }, slow)
+        vm.enter("", "k-ann")
+        assertEquals(false, ended)
+        stopViewModels(listOf(vm))
+        assertTrue(ended, "nothing it asked is still out")
+    }
+
     @Test
     fun anAnswerWithAnotherIdKeepsTheWordsTheDraftAndWhatWasNotSent() {
         val node = Node("old")
