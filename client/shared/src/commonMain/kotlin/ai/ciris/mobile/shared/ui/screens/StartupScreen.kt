@@ -138,9 +138,10 @@ fun StartupScreen(
 
     // Rotate through languages every 2.5 seconds while startup is running (a
     // visual effect). It stops the moment startup settles, ERROR included: the
-    // failure, Retry and the logs block are read in the user's own language.
-    LaunchedEffect(languagesPreloaded, phase) {
-        val shouldRotate = languagesPreloaded && !phase.settled
+    // failure, Retry and the logs block are read in the user's own language. So is Help, while it lies over this page.
+    val helpOpen = LocalHelpOpen.current
+    LaunchedEffect(languagesPreloaded, phase, helpOpen) {
+        val shouldRotate = languagesPreloaded && !phase.settled && !helpOpen
         if (shouldRotate) {
             while (true) {
                 // Each turn re-renders the whole splash in another language: not in the background.
@@ -154,8 +155,8 @@ fun StartupScreen(
     }
 
     // Back to the user's language once startup settles (ready, setup, or failed)
-    LaunchedEffect(phase) {
-        if (phase.settled) {
+    LaunchedEffect(phase, helpOpen) {
+        if (phase.settled || helpOpen) {
             localization?.resetToPersistedLanguage()
         }
     }
@@ -477,6 +478,8 @@ fun StartupScreen(
                     }
                 }
             }
+
+            HelpLink(modifier = Modifier.padding(top = 16.dp), color = CIRISColors.SignetTeal)
         }
     }
 }
@@ -541,6 +544,7 @@ private fun AfterSetupHold(viewModel: StartupViewModel, modifier: Modifier) {
             }
             NodeWaitBlock(nodeWait = nodeWait, onRetry = viewModel::retryNodeWait)
             BrainWaitBlock(brainWait = brainWait, onRetry = viewModel::retryBrainProbe)
+            HelpLink(Modifier.padding(top = 16.dp))
         }
     }
 }

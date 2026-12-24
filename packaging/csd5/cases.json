@@ -69,7 +69,7 @@
   "CSD-091": 23,
   "CSD-092": 34,
   "CSD-093": 25,
-  "CSD-094": 38,
+  "CSD-094": 39,
   "CSD-095": 16,
   "CSD-100": 60,
   "CSD-101": 47,
@@ -12467,6 +12467,15 @@
    "member": "result",
    "kind": "write",
    "outcome": "refused:auth.owner_gate.node_unowned",
+   "confirm_before": null,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-094 result=refused:mobile.approve_device_adult_required",
+   "card": "CSD-094",
+   "member": "result",
+   "kind": "write",
+   "outcome": "refused:mobile.approve_device_adult_required",
    "confirm_before": null,
    "view_tags": []
   },

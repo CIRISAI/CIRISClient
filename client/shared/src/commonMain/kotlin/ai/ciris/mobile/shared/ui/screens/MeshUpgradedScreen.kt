@@ -59,6 +59,7 @@ fun MeshUpgradedScreen(onContinue: () -> Unit, modifier: Modifier = Modifier) {
                 onClick = onContinue,
                 modifier = Modifier.fillMaxWidth().testableClickable("btn_mesh_upgraded_continue") { onContinue() },
             ) { Text(localizedString("mobile.mesh_upgraded_continue")) }
+            HelpLink(Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }

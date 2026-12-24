@@ -2750,7 +2750,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
             if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-                ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
                 return@CirisTheme
             }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
@@ -4050,7 +4050,8 @@ private fun CIRISAppSession(
                     onNavigateBack = {
                         platformLog(TAG, "[Screen.Help] Navigating back to Interact")
                         currentScreen = Screen.Interact
-                    }
+                    },
+                    deviceVersion = nodeVersion,
                 )
             }
 
@@ -6322,6 +6323,12 @@ private fun CIRISAppSession(
             // Pre-login screens have no shell and fill the window.
             val hasAgentNow = clientMode?.isAgent ?: false
             var showStop by remember { mutableStateOf(false) }
+            var sessionRole by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(currentAccessToken, hasAgentNow) {
+                sessionRole = null // what the session before could do says nothing about this one
+                val token = currentAccessToken
+                if (token != null && hasAgentNow) sessionRole = apiClient.getSessionRole(token = token)
+            }
             val stopOutcome by interactViewModel.stopOutcome.collectAsState()
             // The shell reads no circle (CSD-149 §2.10): `/state` says where it stands by destination
             // (nav_map.opening_destinations, CIRISClient#543).
@@ -6358,7 +6365,8 @@ private fun CIRISAppSession(
                 destinationsBack(currentScreen, hasAgentNow)
             }
             if (!showSidebar) {
-                mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
+                // Help opens over these pages: there is no More to find it under yet (CSD-042).
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize()) }
             } else {
                 // ─── The destinations shell (CSD-149, CIRISClient#543): the app's one shell (CIRISClient#547) ───
                 // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf).
@@ -6369,7 +6377,8 @@ private fun CIRISAppSession(
                     hostsComposer = screenHostsComposer(currentScreen),
                     onBack = shellBack?.let { target -> { currentScreen = target } },
                     onDestination = { d -> currentScreen = firstPage(d) },
-                    onStop = { interactViewModel.clearStopOutcome(); showStop = true },
+                    onStop = { interactViewModel.clearStopOutcome(); showStop = true }
+                        .takeIf { ai.ciris.mobile.shared.ui.shell.stopOffered(hasAgentNow, sessionRole) },
                     onOpen = { target -> currentScreen = target },
                     // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
                     openedName = (currentScreen as? Screen.CommunityRoster)?.name ?: (currentScreen as? Screen.AffiliationsRoster)?.name,

@@ -71,11 +71,15 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
 5. **It does not outlast a restart.** Opening the app again starts the assistant.
    That is this control's nature, not a defect; the stop that holds is §2.4's.
 
-**Who sees it.** Today every session sees the control; an observer's press is
-refused (403) and drawn as not stopped. The card wants it offered only to a
-session that can stop (gap `owner-stop-owner-only`). On an install with no
+**Who sees it.** The control is offered only to a session that can stop the
+assistant. The assistant's shutdown asks for an administrator, so an observer's
+session gets no control where an assistant runs (`stopOffered`). What the session
+may do is this device's own word, the `role` of `GET /v1/auth/me`, asked when a
+session begins. While that isn't known (no answer yet, or a failed read) the
+control stays: it is better refused once than missing for its owner when it is
+needed, and a refused press is still drawn as not stopped. On an install with no
 assistant the sheet says nothing is running for you (`stop_nothing_running`),
-and the button stays where it always is.
+and the button stays where it always is, for every session.
 
 ### 2.2 What the person is told
 
@@ -235,44 +239,46 @@ whatever screen asked is told the agent is stopped. The stopped state therefore 
 row 5's answer, and a 423 with another kind, or no `kind`, changes nothing here.
 
 **Refusals, and the sentence the app draws for each** (agent ids from rows 3 and 4,
-**unverified (CIRISAgent, provisional)**; compose ids from rows 1 and 2). The key
-is `agent_stop.refusal.<id with its dots written as underscores>`; ids that
-share a sentence share a key (marked =). None of these ids has English in
-en.json today.
+read in agent 3.1.1, `routes/emergency.py`; compose ids from rows 1 and 2). The key
+is the id itself (`emergency.not_stopped`), in every language. CSD-146's notice draws
+them for the resume; the stop of this card sends none of these commands. The two ids
+that only the signed stop can get (`shutdown_service_unavailable`, `shutdown_failed`)
+have no sentence in the bundle until something sends one.
 
 | id | status | sentence |
 |---|---|---|
-| `emergency.compose.reason_required` | 400 | The stop was sent without a reason, so your node did not make it. Nothing changed. |
-| `emergency.compose.bad_expires_at` | 400 | The command's end time was not a valid time after now. Nothing changed. |
-| `emergency.compose.delegated_session` | 403 | Only the owner's own sign-in can stop or resume this agent, not a delegated one. |
-| `emergency.compose.sign_failed` | 500 | Your node could not sign the command with your key. Nothing changed. |
-| `emergency.invalid_command_type` | 400 | Your agent did not recognise this kind of command. Nothing changed. |
-| `emergency.command_stale` | 403 | The command was too old when it reached your agent. Press again to send a new one. |
-| `emergency.command_from_future` | 403 | The command was dated later than your agent's clock. The clocks on your node and your agent may differ. |
-| `emergency.command_expired` | 403 | The command's time ran out before your agent took it. Press again to send a new one. |
-| `emergency.accord_holder_uses_halt` | 403 | An accord holder stops an agent with the accord halt, not with this control. |
-| `emergency.signer_record_not_held` | 403 | Your agent doesn't hold the record of the key that signed this yet. Try again later. |
-| `emergency.signer_not_valid` | 403 | The key that signed this command isn't valid for this agent now. |
-| `emergency.bad_signature` | 403 | The command's signature didn't check out. Nothing changed. |
-| `emergency.signer_not_owner` | 403 | Only this agent's owner can stop or resume it. This command was signed by someone else. |
-| `emergency.engine_unavailable` | 503 | Your agent can't check the command right now. Try again in a moment. |
-| `emergency.shutdown_service_unavailable` | 503 | Your agent can't stop right now. Try again in a moment. |
-| `emergency.shutdown_failed` | 500 | Your agent tried to stop and couldn't finish. |
-| `emergency.not_stopped` | 409 | Your agent isn't stopped, so there is nothing to resume. |
-| `emergency.resume_failed` | 500 | Your agent tried to start again and couldn't finish. |
-| `emergency.command_replayed` | 403 | Your agent has already acted on a newer command. Press again to send a new one. |
-| `emergency.command_wrong_target` | 403 | This command was for a different agent. Nothing changed. |
-| `emergency.resume_needs_target` | 403 | The resume didn't say which agent to start. Nothing changed. |
+| `emergency.compose.reason_required` | 400 | Say why you are stopping your AI assistant. |
+| `emergency.compose.bad_expires_at` | 400 | Choose an end time later than now. |
+| `emergency.compose.delegated_session` | 403 | Only the owner can stop or resume their AI assistant; a delegated session can't. |
+| `emergency.compose.sign_failed` | 500 | Your key did not sign, so nothing was sent. |
+| `emergency.invalid_command_type` | 400 | Your AI assistant doesn't know this kind of command. Nothing changed. |
+| `emergency.command_stale` | 403 | The command was too old when it reached your AI assistant. Try again to send a new one. |
+| `emergency.command_from_future` | 403 | The command is dated later than your AI assistant's clock. Check the date and time on this device. |
+| `emergency.command_expired` | 403 | The command's time ran out before your AI assistant took it. Try again to send a new one. |
+| `emergency.accord_holder_uses_halt` | 403 | An accord holder can't stop or resume an AI assistant this way. The accord halt is for that. |
+| `emergency.signer_record_not_held` | 403 | Your AI assistant doesn't have the record of the key that signed this command yet. Try again later. |
+| `emergency.signer_not_valid` | 403 | The key that signed this command isn't valid now. Nothing changed. |
+| `emergency.bad_signature` | 403 | The command's signature doesn't match. Nothing changed. |
+| `emergency.signer_not_owner` | 403 | Only this AI assistant's owner can stop or resume it. This command was signed by someone else. |
+| `emergency.engine_unavailable` | 503 | Your AI assistant can't check the command right now. Try again in a moment. |
+| `emergency.shutdown_service_unavailable` | 503 | none yet: the signed stop is not built |
+| `emergency.shutdown_failed` | 500 | none yet: the signed stop is not built |
+| `emergency.not_stopped` | 409 | Your AI assistant isn't stopped, so there is nothing to resume. |
+| `emergency.resume_failed` | 500 | Your AI assistant tried to start again and failed. |
+| `emergency.command_replayed` | 403 | Your AI assistant has already acted on a newer command. Try again to send a new one. |
+| `emergency.command_wrong_target` | 403 | This command was for a different AI assistant. Nothing changed. |
+| `emergency.resume_needs_target` | 403 | The command didn't say which AI assistant to resume. Nothing changed. |
 
-The other compose refusals map to the keys of §2.4: 401 to `agent_stop.session`;
-`auth.owner_gate.not_owner` to `agent_stop.not_owner`;
-`community.author_signer_unavailable` to `agent_stop.other_device` (resume) or
-`agent_stop.stop_other_device` (stop) and the `other_device` note; the plain 403
-with no id to `agent_stop.not_here` (the app normally knows before the press,
-§2.1); `node_unowned`, `store_unavailable` and `no_self_identity` to
-`agent_stop.node_unavailable`. A 404 on the conditions read is
-`not_on_this_node`, not a refusal. The reason of a stop is a fixed English value
-inside signed bytes; CSD-146 does not draw it as a sentence.
+The other answers to a resume, as the notice draws them (`notResumedKey`): a 401 is
+`auth.session_expired`; `auth.owner_gate.not_owner` is `auth.not_the_owner`, because the
+gate's own sentence speaks of contacts and chats; `community.author_signer_unavailable`,
+`auth.loopback_only` and `auth.owner_gate.store_unavailable` have a sentence under their
+own id; `auth.owner_gate.node_unowned`, `auth.owner_gate.no_self_identity`, an answer with
+no id and an id nobody has words for are "Your AI assistant was not resumed. Nothing
+changed."; no answer to the compose is the same sentence, since nothing was sent to the
+assistant, and no answer to the resume itself says that it isn't known. A 404 on the
+conditions read is `not_on_this_node`, not a refusal. The reason of a stop is a fixed
+English value inside signed bytes; CSD-146 does not draw it as a sentence.
 
 **Nothing in the node's source says what row, if any, the stop puts down.** The
 compose handler logs that a command was composed and signed; the agent writes
@@ -293,7 +299,7 @@ measured (§3.1), phones not yet.**
 1. From any screen press Stop everything. The sheet names what is asked and what stays; press Cancel and nothing is sent.
 2. Press it again and confirm. The sheet says it is sending, with no confirm or cancel.
 3. Within about 5 s the health read gets no answer: the sheet says the assistant has stopped. From outside, the agent's port refuses connections.
-4. As an observer session, confirm: the assistant answers 403 and the sheet says it was not stopped. The assistant keeps answering.
+4. As an observer session: the top bar has no Stop everything. A press sent before this device had said who is signed in is answered 403 and the sheet says it was not stopped. The assistant keeps answering.
 5. On an install with no assistant the sheet says nothing is running for you.
 
 ## 5. QA plan
@@ -302,7 +308,8 @@ measured (§3.1), phones not yet.**
 a thrown call draw `not_confirmed`, never `sent` or `stopped`; after an accepted
 press the health re-read draws `stopped` on no answer or SHUTDOWN and
 `still_running` on a running answer; the sheet never says stopped from the press
-alone. Live: CIRISAgent's gate (§4) on all five platforms, claiming only the
+alone. `StopOfferedTest`: an observer's session has no control where an assistant
+runs, every other has, and so has one whose role isn't known. Live: CIRISAgent's gate (§4) on all five platforms, claiming only the
 platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
 `StopSheet.kt`), all of them drawn.
 
@@ -310,18 +317,12 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
 
 ### 6.1 What the code does today
 
-* **The control.** `btn_stop_everything` in the top bar of every destination (`DestinationsShell.kt`, `NavTags.STOP_TAG`) opens `StopSheet`; on an assistant install a confirm (`btn_stop_confirm`, `btn_stop_cancel`, `stop_fact_1`, `stop_fact_2`) whose confirm calls `InteractViewModel.shutdown(emergency = true)`. Then `state_stop_sending`, `state_stop_sent` while the health is asked again, and `state_stop_stopped`, `state_stop_still_running` or `state_stop_not_confirmed`, with `btn_stop_close`. With no assistant, `sheet_stop` and `stop_nothing_running`.
+* **The control.** `btn_stop_everything` in the top bar of every destination (`DestinationsShell.kt`, `NavTags.STOP_TAG`), for a session that can stop the assistant (`stopOffered`), opens `StopSheet`; on an assistant install a confirm (`btn_stop_confirm`, `btn_stop_cancel`, `stop_fact_1`, `stop_fact_2`) whose confirm calls `InteractViewModel.shutdown(emergency = true)`. Then `state_stop_sending`, `state_stop_sent` while the health is asked again, and `state_stop_stopped`, `state_stop_still_running` or `state_stop_not_confirmed`, with `btn_stop_close`. With no assistant, `sheet_stop` and `stop_nothing_running`.
 * **What it sends.** `POST /v1/system/shutdown` through `CIRISApiClient.emergencyShutdown`; a non-2xx throws a `NodeRefusal` and is drawn as not confirmed.
 * **After the press.** `InteractViewModel.rereadAfterStop` asks `getNodeHealth` again and draws `state_stop_stopped` or `state_stop_still_running`; `state_stop_sent` is the checking line in between. On desktop the what-stays fact is `nav.stop.fact_keeps_desktop`.
-* **What it does not do.** The control is drawn for every session.
 
 ```yaml csd:code_gaps
-- id: owner-stop-owner-only
-  card: 'the control is offered only to a session that can stop the assistant'
-  code: 'the control is drawn for every session under the tag btn_stop_everything; an observer is refused 403 and drawn not confirmed'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/NavTags.kt
-  open_while: 'const val STOP_TAG = "btn_stop_everything"'
+[]
 ```
 
 ### 6.2 Open at CIRISConstitution
