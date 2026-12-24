@@ -312,11 +312,18 @@ class Derivation(unittest.TestCase):
         self.assertIn("btn_contacts_request_cancel", " ".join(plan.trigger["press"]))
 
     def test_a_step_the_card_does_not_have_is_pressed_too(self) -> None:
-        """The card removes a contact in one press; the app still asks first (a known gap): the case presses both."""
-        plan = {c.id: r for c, r in cf.survey("CSD-005", HOPS, cf.OVERLAYS / "CSD-005.yaml", {"have": {"contact"}})[1]}["CSD-005 remove=failed"]
+        """The card has one press; an overlay that says the app still asks first (a gap) names that one too, and the case presses both."""
+        def remove(over: Path) -> cf.Plan:
+            return {c.id: r for c, r in cf.survey("CSD-005", HOPS, over, {"have": {"contact"}})[1]}["CSD-005 remove=failed"]
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "CSD-005.yaml"
+            f.write_text((cf.OVERLAYS / "CSD-005.yaml").read_text(encoding="utf-8")
+                         .replace("      remove:\n", "      remove:\n        then_press: [btn_asks_first]\n"), encoding="utf-8")
+            plan = remove(f)
         self.assertIn("btn_receipt_act_remove_", " ".join(plan.trigger["open"]))
-        self.assertEqual(plan.trigger["press"], ["btn_contacts_remove_confirm"])
+        self.assertEqual(plan.trigger["press"], ["btn_asks_first"])
         self.assertIn("btn_receipt_", " ".join(p for o in plan.trigger["openers"] for p in o))
+        self.assertIn("btn_receipt_act_remove_", " ".join(remove(cf.OVERLAYS / "CSD-005.yaml").trigger["press"]))       # a contact goes in one press
 
     def test_the_nodes_own_answer_runs_where_the_home_has_it(self) -> None:
         """`real:` runs on a home that holds the thing, `absent:` on one that does not; what both homes can't say is written out."""
@@ -644,7 +651,7 @@ class WhoseRow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "CSD-005.yaml"
             f.write_text("given: {contact: contact, '/v1/contacts/{key_id}': contact, '/v1/contacts/connect-requests/{request_id}': request_waiting}\n"
-                         "merge: {inputs: {writes: {remove: {then_press: [btn_contacts_remove_confirm]}, cancel_request: {needs: request_waiting}}}}", encoding="utf-8")
+                         "merge: {inputs: {writes: {remove: {then_press: [btn_asks_first]}, cancel_request: {needs: request_waiting}}}}", encoding="utf-8")
             hops = {**HOPS, card_screen("CSD-005"): ["destination_people"], "Elsewhere": ["destination_me"]}
             card, rows = cf.survey("CSD-005", hops, f, {"have": {"contact", "request_waiting"}})
             docs = {c.id: cf.freeze_case(card, c, r, hops, None, "node") for c, r in rows}

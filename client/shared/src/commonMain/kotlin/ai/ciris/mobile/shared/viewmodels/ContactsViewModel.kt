@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,7 +92,7 @@ class ContactsViewModel(
     private val readNotesRooms: suspend () -> List<String> = { api.notesRooms(nodeUrl()) },
     /** The app's one open per contact: a person just added is asked through it, and every row draws from it. */
     private val opens: ContactOpens? = null,
-    /** The node says a removal ends the contact (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`): what the confirm says before it. */
+    /** The node says a removal ends the contact (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`): what the receipt says beside Remove, before the press. */
     val removalEndsContact: () -> Boolean = { false },
 ) : BaseFederationViewModel(apiClient) {
 
@@ -128,6 +129,11 @@ class ContactsViewModel(
      * the add's line draw. Empty where nothing was asked since the app opened.
      */
     val requests: StateFlow<Map<String, ChatRequestState>> = (opens?.states ?: MutableStateFlow(emptyMap()))
+        .map { all -> all.filterKeys { it.node == nodeUrl() }.mapKeys { it.key.contactKeyId } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** The last Cancel or Try now on a request to a contact of this node that did not go through, by the contact's key: said on the row. */
+    val requestActsFailed: StateFlow<Map<String, RequestActFailed>> = (opens?.failedActs ?: MutableStateFlow(emptyMap()))
         .map { all -> all.filterKeys { it.node == nodeUrl() }.mapKeys { it.key.contactKeyId } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
@@ -240,7 +246,14 @@ class ContactsViewModel(
      * the hubs' inbox (CSD-106) is where every other invitation is answered.
      */
     private val _pairInvites = MutableStateFlow<Map<String, InboxInvite>>(emptyMap())
-    val pairInvites: StateFlow<Map<String, InboxInvite>> = _pairInvites.asStateFlow()
+
+    /** The invitations whose yes went out ([ContactOpens.saidYes]). The node goes on listing one for some seconds after it took the yes. */
+    private val saidYes: StateFlow<Set<String>> = opens?.saidYes ?: MutableStateFlow(emptySet())
+
+    /** [_pairInvites] as the rows offer them: one this person has said yes to offers neither Accept nor Decline, unless the yes failed. */
+    val pairInvites: StateFlow<Map<String, InboxInvite>> =
+        combine(_pairInvites, saidYes) { listed, said -> listed.filterValues { it.proposalId !in said } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     /**
      * Their proven invitations the node marks `superseded`, by contact. No row offers one. A node before 0.7.8 also marked
@@ -252,8 +265,12 @@ class ContactsViewModel(
     private fun ai.ciris.mobile.shared.models.federation.InviteInbox.startedOver() =
         invites.filter { it.superseded && it.isPairRoom }.mapNotNull { i -> i.chatWith?.let { it to i } }.toMap()
 
-    /** The invitation the accept sheet for [contactKeyId] is about. */
-    fun invitationOf(contactKeyId: String): InboxInvite? = _pairInvites.value[contactKeyId] ?: startedOver[contactKeyId]
+    /** The invitation the accept sheet for [contactKeyId] is about. Null once its yes went out. */
+    fun invitationOf(contactKeyId: String): InboxInvite? =
+        (_pairInvites.value[contactKeyId] ?: startedOver[contactKeyId])?.takeIf { it.proposalId !in saidYes.value }
+
+    /** The accept sheet was confirmed: the invitation the chat that opens says yes to, once; null when none waits any more. */
+    fun acceptConfirmed(contactKeyId: String): InboxInvite? = invitationOf(contactKeyId)?.also { opens?.yesConfirmed(it.proposalId) }
 
     /** The contact whose invitation is being declined right now, or null. */
     private val _declining = MutableStateFlow<String?>(null)
@@ -418,7 +435,7 @@ class ContactsViewModel(
                 throw e
             } catch (e: NodeRefusal) {
                 if (!mine()) return@launch
-                _groupsRead.value = if (e.reasonId != null) GroupsRead.Refused(e) else GroupsRead.Failed(e.detail)
+                _groupsRead.value = if (e.reasonId != null) GroupsRead.Refused(e) else GroupsRead.Failed(null)
                 PlatformLogger.w(tag, "[loadGroups] ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (!mine()) return@launch
@@ -462,7 +479,11 @@ class ContactsViewModel(
     private val _outcomeSeq = MutableStateFlow(0L)
     val outcomeSeq: StateFlow<Long> = _outcomeSeq.asStateFlow()
 
-    private fun publishOutcome(o: PeopleOutcome) {
+    /** Advanced when People is left, and when it opens: what a write of an earlier visit came to is not said in this one. */
+    private var visit = 0L
+
+    private fun publishOutcome(o: PeopleOutcome, pressedIn: Long = visit) {
+        if (pressedIn != visit) return
         _outcome.value = o
         _outcomeSeq.value += 1
     }
@@ -472,9 +493,27 @@ class ContactsViewModel(
         _outcome.value = PeopleOutcome.None
     }
 
-    /** The first read, and the screen's on entry. Safe to call from a LaunchedEffect. */
-    /** Read the list on opening People. Returns the contacts read, so the screen can wait for this visit's answer. */
-    fun load(): kotlinx.coroutines.Job = refresh()
+    /**
+     * People is left (CIRISClient#701). The search, the open rename, this person's code and every line about a press go
+     * with the visit. A write that is still out goes on: what it did is in the list, and is not said on a later visit.
+     */
+    fun endVisit() {
+        visit += 1
+        clearAddOutcome()
+        dismissOutcome()
+        clearRemoval()
+        clearDeclineRefusal()
+        _rename.value = null
+        closeContactCode()
+        setSearchQuery("")
+        opens?.forgetFailedActs()
+    }
+
+    /** The first read, and the screen's on entry: a visit of its own. Returns the contacts read, so the screen can wait for this visit's answer. */
+    fun load(): kotlinx.coroutines.Job {
+        endVisit()
+        return refresh()
+    }
 
     /**
      * A session arrived (the owner signed in, or a stored session was restored). The contacts are owner-gated, so
@@ -509,7 +548,7 @@ class ContactsViewModel(
         return viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             fun mine() = current(epoch, url) && request == contactsRequest
             if (epoch != sessionEpoch) return@launch
-            _loading.value = true
+            // [loading] and [error] are the peers picker's, and only the peers read writes them.
             _contactsLoading.value = true
             try {
                 val resp = readList()
@@ -526,7 +565,6 @@ class ContactsViewModel(
                 // Asked again since (a change was made): this answer is from before it, and the newer read's is the list.
                 if (!mine()) return@launch
                 _listRead.value = ContactsRead.Answered
-                _error.value = null
                 listed(sortedContacts(mergeContactsByKey(resp.contacts)))
                 // The one source of what people are called (CIRISClient#373).
                 ai.ciris.mobile.shared.ceg.PersonNames.learn(
@@ -556,9 +594,8 @@ class ContactsViewModel(
                 if (!mine()) return@launch
                 // A reason id makes it a refusal, the node's answer. Without one
                 // (a bare 404, a 5xx, a proxy's page) nothing readable arrived:
-                // the read failed, and the screen says so with a retry.
-                _listRead.value = if (e.reasonId != null) ContactsRead.Refused(e) else ContactsRead.Failed(e.detail)
-                _error.value = e.detail ?: e.reasonId
+                // the read failed, and the screen says so with a retry, in its own words.
+                _listRead.value = if (e.reasonId != null) ContactsRead.Refused(e) else ContactsRead.Failed(null)
                 PlatformLogger.w(
                     tag,
                     "[listContacts] ${if (e.reasonId != null) "refused" else "failed"} reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
@@ -566,14 +603,12 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!mine()) return@launch
                 _listRead.value = ContactsRead.Failed(null)
-                _error.value = READ_FAILED
                 PlatformLogger.e(tag, "[listContacts] ${e.message}", e)
             } finally {
                 // The new node's own read (nodeChanged → refresh) owns these
                 // flags once the node has moved; this read's completion says
                 // nothing about it. Nor does a read another was asked after.
                 if (mine()) {
-                    _loading.value = false
                     _contactsLoading.value = false
                     // Loaded means "the question was asked", success or not — an
                     // empty list after a failed call must not render as "you have
@@ -692,15 +727,17 @@ class ContactsViewModel(
     /**
      * Decline [contactKeyId]'s invitation to talk — the person's own signed
      * decline (`POST /v1/self/invites/{id}/decline`), final for that
-     * invitation; they can invite again. Only ever called from the decline
-     * ConfirmSheet. The inbox is re-read afterwards: the node's answer, not
+     * invitation; they can invite again. A way out, so one step (CC 4.5.13):
+     * the row's press calls this, and the row says beforehand that they are
+     * told. The inbox is re-read afterwards: the node's answer, not
      * our edit, is what the row shows.
      */
     fun declinePairInvite(contactKeyId: String) {
-        val invite = _pairInvites.value[contactKeyId] ?: return
+        val invite = _pairInvites.value[contactKeyId]?.takeIf { it.proposalId !in saidYes.value } ?: return
         val url = listNodeUrl ?: nodeUrl()
         val epoch = sessionEpoch
         if (_declining.value != null) return
+        val v = visit
         _declining.value = contactKeyId
         _declineRefusal.value = null
         viewModelScope.launch {
@@ -709,20 +746,22 @@ class ContactsViewModel(
                 if (!current(epoch, url)) return@launch
                 _pairInvites.value = _pairInvites.value - contactKeyId
                 // Answered: no line of its own. The invitation leaving the row is what shows it.
-                publishOutcome(PeopleOutcome.None)
+                publishOutcome(PeopleOutcome.None, v)
                 refreshPairInvites(epoch, url)
             } catch (e: NodeRefusal) {
                 if (!current(epoch, url)) return@launch
-                _declineRefusal.value = e
-                publishOutcome(if (e.isNoAnswer()) PeopleOutcome.DeclineFailed else PeopleOutcome.DeclineRefused(e.reasonId, e.detail))
+                if (v == visit) _declineRefusal.value = e
+                publishOutcome(if (e.isNoAnswer()) PeopleOutcome.DeclineFailed else PeopleOutcome.DeclineRefused(e.reasonId, e.detail), v)
                 if (e.isNoAnswer()) refreshPairInvites(epoch, url)
                 PlatformLogger.w(tag, "[declinePairInvite] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (!current(epoch, url)) return@launch
                 // No answer: the decline may already be signed and recorded. Say it
                 // isn't known, and re-read what is still waiting.
-                _declineRefusal.value = NodeRefusal(null, null, 0)
-                publishOutcome(PeopleOutcome.DeclineFailed)
+                if (v == visit) _declineRefusal.value = NodeRefusal(null, null, 0)
+                publishOutcome(PeopleOutcome.DeclineFailed, v)
                 refreshPairInvites(epoch, url)
                 PlatformLogger.e(tag, "[declinePairInvite] ${e.message}", e)
             } finally {
@@ -865,9 +904,10 @@ class ContactsViewModel(
     private val _addNotKnown = MutableStateFlow(false)
     val addNotKnown: StateFlow<Boolean> = _addNotKnown.asStateFlow()
 
+    /** The add confirm was pressed (CSD-005 `add_confirm`): nothing else calls this. One add at a time. */
     fun addContact(keyId: String) {
         val trimmed = keyId.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || _addBusy.value) return
         val epoch = sessionEpoch
         val url = nodeUrl()
         // CIRISClient#406: adding a person by federation ID who is ALREADY a contact is that contact, not a
@@ -887,8 +927,9 @@ class ContactsViewModel(
         val requestId = newRequestId()
         requestIds[trimmed] = requestId
         logRequest(requestId, "add pressed")
+        val v = visit
+        _addBusy.value = true
         viewModelScope.launch {
-            _addBusy.value = true
             _addRefusalReasonId.value = null
             _addError.value = null
             _addNotKnown.value = false
@@ -903,17 +944,18 @@ class ContactsViewModel(
                     PlatformLogger.i(tag, "[addContact] the node's not-yet names a listed contact; shown as that contact")
                     _justAdded.value = existing
                     _addOutcome.value = AddContactOutcome.ALREADY
-                    publishOutcome(PeopleOutcome.Added(existing, AddContactOutcome.ALREADY))
+                    publishOutcome(PeopleOutcome.Added(existing, AddContactOutcome.ALREADY), v)
                 } else if (added.pending) {
                     recordPending(trimmed, added)
                     _addOutcome.value = AddContactOutcome.PENDING
-                    publishOutcome(PeopleOutcome.Added(null, AddContactOutcome.PENDING, heldCode = trimmed))
+                    publishOutcome(PeopleOutcome.Added(null, AddContactOutcome.PENDING, heldCode = trimmed), v)
                     startPendingLoop(trimmed, immediate = false)
                 } else {
                     publishAdded(trimmed, added)
                     publishOutcome(
                         if (added.namesADevice) PeopleOutcome.DeviceCode
                         else PeopleOutcome.Added(_justAdded.value, _addOutcome.value ?: AddContactOutcome.ADDED),
+                        v,
                     )
                 }
             } catch (e: NodeRefusal) {
@@ -922,7 +964,7 @@ class ContactsViewModel(
                 if (e.isNoAnswer()) {
                     logRequest(requestId, "the add got no answer (status=${e.statusCode})")
                     _addNotKnown.value = true
-                    publishOutcome(PeopleOutcome.AddFailed)
+                    publishOutcome(PeopleOutcome.AddFailed, v)
                     refreshContacts()
                     return@launch
                 }
@@ -932,20 +974,25 @@ class ContactsViewModel(
                     if (ContactCodeFormat.refusalMeansNewer(e.reasonId, ContactCodeFormat.tokenOf(e.body), trimmed)) ContactCodeFormat.NEWER_LINE
                     else e.reasonId
                 _addError.value = e.detail
-                publishOutcome(PeopleOutcome.AddRefused(_addRefusalReasonId.value, e.detail))
+                publishOutcome(PeopleOutcome.AddRefused(_addRefusalReasonId.value, e.detail), v)
                 PlatformLogger.w(
                     tag,
                     "[addContact] request=$requestId refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}",
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
                 requestIds.remove(trimmed)
                 logRequest(requestId, "the add got no answer (${e::class.simpleName})")
                 _addNotKnown.value = true
-                publishOutcome(PeopleOutcome.AddFailed)
+                publishOutcome(PeopleOutcome.AddFailed, v)
                 refreshContacts()
             } finally {
-                if (epoch == sessionEpoch) _addBusy.value = false
+                if (epoch == sessionEpoch) {
+                    _addBusy.value = false
+                    if (v != visit) clearAddOutcome()
+                }
             }
         }
     }
@@ -1067,12 +1114,13 @@ class ContactsViewModel(
         val r = _rename.value?.takeIf { !it.saving } ?: return
         val epoch = sessionEpoch
         val url = nodeUrl()
+        val v = visit
         _rename.value = r.copy(saving = true, refusal = null)
         viewModelScope.launch {
             try {
                 api.setContactName(url, r.target, r.draft.trim().takeIf { it.isNotEmpty() })
                 if (epoch != sessionEpoch) return@launch
-                _rename.value = null
+                if (v == visit) _rename.value = null
                 refreshContacts()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1080,7 +1128,7 @@ class ContactsViewModel(
                 if (epoch != sessionEpoch) return@launch
                 val reason = (e as? NodeRefusal)?.reasonId
                 PlatformLogger.w(tag, "[rename] not saved reason_id=${reason ?: "<none>"}")
-                _rename.value = r.copy(saving = false, refusal = reason ?: ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER)
+                if (v == visit) _rename.value = r.copy(saving = false, refusal = reason ?: ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER)
             }
         }
     }
@@ -1217,7 +1265,7 @@ class ContactsViewModel(
         read.cancel()
     }
 
-    /** Try again, now — from the row, or after the loop stopped. Clears a refusal and starts over. */
+    /** Try again, now, confirmed on the held row's sheet (CSD-005 `retry_confirm`), also after the loop stopped. Clears a refusal and starts over. */
     fun retryPending(code: String) {
         if (_allPending.value.none { it.code == code }) return
         updatePending(code) { it.copy(exhausted = false, refusal = null, attempts = 0) }
@@ -1248,6 +1296,9 @@ class ContactsViewModel(
      * The outcome is what the node SAID ([contactRemovalOf]), and the list is
      * re-read afterwards whatever it said, including the still-active arm: a
      * partial withdrawal changed the grants, and only the node's fold knows how.
+     *
+     * A way out, so one step (CC 4.5.13): the receipt's press calls this, and the
+     * outcome line offers the way back ([PeopleOutcome.Removed.personId]).
      */
     fun removeContact(keyId: String) {
         val trimmed = keyId.trim()
@@ -1265,15 +1316,21 @@ class ContactsViewModel(
             refreshContacts()
             return
         }
+        // Taken before the removal: the list read after it names them no more.
+        val row = _allContacts.value.firstOrNull { it.keyId == trimmed }
+        val name = row?.knownName()
+        val personId = row?.takeIf { !it.deviceOnly }?.let { it.identity ?: it.fedId ?: it.keyId }?.takeIf { it.startsWith("urn:") }
+        val v = visit
+        _removing.value = trimmed
         viewModelScope.launch {
-            _removing.value = trimmed
             _removal.value = null
             try {
                 val resp = withdraw.removeContact(url, trimmed)
                 if (epoch != sessionEpoch) return@launch
                 opens?.forget(url, trimmed)
-                _removal.value = contactRemovalOf(resp, edition())
-                _removal.value?.let { publishOutcome(PeopleOutcome.Removed(it)) }
+                val did = contactRemovalOf(resp, edition())
+                if (v == visit) _removal.value = did
+                publishOutcome(PeopleOutcome.Removed(did, name, personId), v)
                 PlatformLogger.i(
                     tag,
                     "[removeContact] ${trimmed.take(16)}… withdrawn=${resp.withdrawn.size} " +
@@ -1286,21 +1343,25 @@ class ContactsViewModel(
                 if (epoch != sessionEpoch) return@launch
                 // A bare 404 is not an answer either: every node serves this route,
                 // so it is read as "not known" and the list is read again.
-                _removal.value = if (e.isNoAnswer() || e.isRouteMissing()) {
+                val met = if (e.isNoAnswer() || e.isRouteMissing()) {
                     refreshContacts()
                     ContactRemoval.NotKnown(trimmed)
                 } else {
                     ContactRemoval.Refused(trimmed, e.reasonId, e.detail)
                 }
+                if (v == visit) _removal.value = met
                 publishOutcome(
-                    if (e.isNoAnswer() || e.isRouteMissing()) PeopleOutcome.RemoveFailed(trimmed)
+                    if (e.isNoAnswer() || e.isRouteMissing()) PeopleOutcome.RemoveFailed(trimmed, name)
                     else PeopleOutcome.RemoveRefused(trimmed, e.reasonId, e.detail),
+                    v,
                 )
                 PlatformLogger.w(tag, "[removeContact] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
-                _removal.value = ContactRemoval.NotKnown(trimmed)
-                publishOutcome(PeopleOutcome.RemoveFailed(trimmed))
+                if (v == visit) _removal.value = ContactRemoval.NotKnown(trimmed)
+                publishOutcome(PeopleOutcome.RemoveFailed(trimmed, name), v)
                 refreshContacts()
                 PlatformLogger.e(tag, "[removeContact] ${e.message}", e)
             } finally {
@@ -1817,14 +1878,23 @@ sealed interface PeopleOutcome {
 
     data object AddFailed : PeopleOutcome { override val result = PeopleResult.ADD_FAILED }
 
-    /** The removal's answer, as the node reported it (removed, removed from this device's list, or some grants still active). */
-    data class Removed(val removal: ContactRemoval) : PeopleOutcome { override val result = PeopleResult.REMOVED }
+    /**
+     * The removal's answer, as the node reported it (removed, removed from this device's list, or some grants still active).
+     * [name] is what they were called while they were listed: the list read after it names them no more. [personId] is the
+     * person's own ID, which an add takes: the way back. Null for a row that is a device, or that carries none.
+     */
+    data class Removed(val removal: ContactRemoval, val name: String? = null, val personId: String? = null) : PeopleOutcome {
+        override val result = PeopleResult.REMOVED
+
+        /** They are off the list, so adding them again is the way back. */
+        val canAddAgain: Boolean get() = removal is ContactRemoval.Removed || removal is ContactRemoval.RemovedFromList
+    }
 
     data class RemoveRefused(val keyId: String, val reasonId: String?, val detail: String?) : PeopleOutcome {
         override val result = PeopleResult.REMOVE_REFUSED
     }
 
-    data class RemoveFailed(val keyId: String) : PeopleOutcome { override val result = PeopleResult.REMOVE_FAILED }
+    data class RemoveFailed(val keyId: String, val name: String? = null) : PeopleOutcome { override val result = PeopleResult.REMOVE_FAILED }
 
     data class DeclineRefused(val reasonId: String?, val detail: String?) : PeopleOutcome {
         override val result = PeopleResult.DECLINE_REFUSED
