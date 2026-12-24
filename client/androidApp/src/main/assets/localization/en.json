@@ -4503,6 +4503,7 @@
     "call_h264_failed_check": "The download wasn't the file Cisco published, so it wasn't kept. Try again later.",
     "call_h264_failed_load": "The H.264 codec was downloaded, but this computer couldn't load it. Try again, or turn H.264 video off, which deletes the codec.",
     "call_h264_needed": "Someone in this call is sending H.264 video. Turn on H.264 video to see it.",
+    "call_h264_needed_who": "{who} is sending H.264 video. Turn on H.264 video to see it.",
     "call_h264_licence": "Show the license",
     "call_h264_licence_hide": "Hide the license",
     "wa_identity_amendment_title": "Request to change this AI assistant's identity",

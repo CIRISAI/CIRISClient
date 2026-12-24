@@ -1311,6 +1311,7 @@
     "setup_private_summary_shaping": "Активність: {choice}",
     "setup_apply_title_partial": "Майже готово",
     "call_h264_needed": "Хтось у цьому дзвінку надсилає відео H.264. Увімкніть відео H.264, щоб побачити його.",
+    "call_h264_needed_who": "{who} надсилає відео H.264. Увімкніть відео H.264, щоб побачити його.",
     "call_h264_licence": "Показати ліцензію",
     "call_h264_licence_hide": "Приховати ліцензію",
     "session_sheet_title": "Увійдіть знову",

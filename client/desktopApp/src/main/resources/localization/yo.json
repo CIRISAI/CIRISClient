@@ -3339,6 +3339,7 @@
     "call_h264_failed_check": "Ohun tí a gbà sílẹ̀ kì í ṣe fáìlì tí Cisco tẹ̀ jáde, nítorí náà a kò pa á mọ́. Gbìyànjú lẹ́ẹ̀kan síi nígbà mìíràn.",
     "call_h264_failed_load": "A gba codec H.264 sílẹ̀, ṣùgbọ́n kọ̀mpútà yìí kò lè kó o. Gbìyànjú lẹ́ẹ̀kan síi, tàbí pa fídíò H.264, èyí tí yóò yọ codec náà kúrò.",
     "call_h264_needed": "Ẹnìkan nínú ìpè yìí ń fi fídíò H.264 ránṣẹ́. Tan fídíò H.264 láti rí i.",
+    "call_h264_needed_who": "{who} ń fi fídíò H.264 ránṣẹ́. Tan fídíò H.264 láti rí i.",
     "call_h264_licence": "Fi ìwé àṣẹ hàn",
     "call_h264_licence_hide": "Fi ìwé àṣẹ pamọ́",
     "wa_identity_amendment_title": "Ìbéèrè láti yí ìdánimọ̀ olùrànlọ́wọ́ AI yìí padà",

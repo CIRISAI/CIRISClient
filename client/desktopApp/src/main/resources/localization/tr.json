@@ -4838,6 +4838,7 @@
     "call_h264_failed_check": "İndirilen dosya, Cisco'nun yayınladığı dosya değildi, bu yüzden tutulmadı. Daha sonra tekrar deneyin.",
     "call_h264_failed_load": "H.264 kodeki indirildi, ancak bu bilgisayar onu yükleyemedi. Tekrar deneyin veya H.264 görüntüyü kapatın; kapatmak kodeki siler.",
     "call_h264_needed": "Bu aramadaki biri H.264 görüntü gönderiyor. Görmek için H.264 görüntüyü açın.",
+    "call_h264_needed_who": "{who} H.264 görüntü gönderiyor. Görmek için H.264 görüntüyü açın.",
     "call_h264_licence": "Lisansı göster",
     "call_h264_licence_hide": "Lisansı gizle",
     "wa_identity_amendment_title": "Bu yapay zeka asistanının kimliğini değiştirme talebi",

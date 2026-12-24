@@ -4468,6 +4468,7 @@
     "call_h264_failed_check": "Tệp tải về không phải là tệp mà Cisco đã công bố, nên nó không được giữ lại. Hãy thử lại sau.",
     "call_h264_failed_load": "Codec H.264 đã được tải xuống, nhưng máy tính này không thể nạp nó. Hãy thử lại, hoặc tắt video H.264, việc này sẽ xóa codec.",
     "call_h264_needed": "Có người trong cuộc gọi này đang gửi video H.264. Hãy bật video H.264 để xem.",
+    "call_h264_needed_who": "{who} đang gửi video H.264. Hãy bật video H.264 để xem.",
     "call_h264_licence": "Hiện giấy phép",
     "call_h264_licence_hide": "Ẩn giấy phép",
     "wa_identity_amendment_title": "Yêu cầu thay đổi danh tính của trợ lý AI này",

@@ -4874,6 +4874,7 @@
     "call_h264_failed_check": "Berkas yang diunduh bukan berkas yang dipublikasikan Cisco, sehingga tidak disimpan. Coba lagi nanti.",
     "call_h264_failed_load": "Codec H.264 berhasil diunduh, tetapi komputer ini tidak dapat memuatnya. Coba lagi, atau nonaktifkan video H.264, yang akan menghapus codec tersebut.",
     "call_h264_needed": "Seseorang dalam panggilan ini mengirim video H.264. Aktifkan video H.264 untuk melihatnya.",
+    "call_h264_needed_who": "{who} mengirim video H.264. Aktifkan video H.264 untuk melihatnya.",
     "call_h264_licence": "Tampilkan lisensi",
     "call_h264_licence_hide": "Sembunyikan lisensi",
     "wa_identity_amendment_title": "Permintaan untuk mengubah identitas asisten AI ini",
