@@ -85,7 +85,6 @@ class MyDevicesPageTest {
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
             return OwnedNodesDto(owner = "owner-id", nodes = nodes)
         }
-        override suspend fun selfKeyId() = "node-signer"
         override suspend fun occurrences(identityKeyId: String) = SelfOccurrencesResponse(identityKeyId, emptyList())
         override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse = error("not asked")
         override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse = error("not asked")

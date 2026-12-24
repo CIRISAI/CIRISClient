@@ -15,8 +15,10 @@ import androidx.compose.ui.focus.focusRequester
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.viewmodels.OwnedNodesRead
 import ai.ciris.mobile.shared.viewmodels.ReleaseState
 import ai.ciris.mobile.shared.viewmodels.RevokeState
+import ai.ciris.mobile.shared.viewmodels.RosterRead
 import ai.ciris.mobile.shared.ui.primitives.CardShell
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ListState
@@ -54,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -70,15 +73,34 @@ import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
+/** The roster's state, as CSD-037 names it: `idle` until an owner is known to ask it for. */
+private fun keysState(read: RosterRead, noRows: Boolean): String = when (read) {
+    RosterRead.Idle -> "idle"
+    RosterRead.Loading -> "loading"
+    is RosterRead.Failed -> "error"
+    is RosterRead.Read -> if (noRows) "empty" else "populated"
+}
+
 /**
- * The roster's state, as CSD-037 names it. `loading` while a read is out, also under rows read before. The view model
- * keeps an answer with no rows as unreadable, so that one says `error` too.
+ * Why no keys are listed (CSD-037 `load_error`), in the reader's words, or null: the owner could not be read, this
+ * device has none, or the roster did not come. While a read is out there is nothing to say yet.
  */
-private fun keysState(loading: Boolean, unreadable: Boolean, noRows: Boolean): String = when {
-    loading -> "loading"
-    unreadable -> "error"
-    noRows -> "empty"
-    else -> "populated"
+@Composable
+private fun loadErrorText(loading: Boolean, identityKeyId: String?, owned: OwnedNodesRead?, roster: RosterRead): String? {
+    if (loading) return null
+    if (roster is RosterRead.Failed) {
+        val why = (roster.failure as? ReadFailure.Refused)?.textKey ?: (roster.failure as? ReadFailure.Failed)?.because
+        return why?.let { localizedString(it) }
+            ?: (localizedString("mobile.state_read_failed") + "\n" + localizedString("mobile.state_read_failed_body"))
+    }
+    if (identityKeyId != null) return null
+    return when (owned) {
+        OwnedNodesRead.Read -> localizedString("mobile.identity_no_owner")
+        is OwnedNodesRead.Refused -> localizedString("mobile.owned_nodes_read_refused") + "\n" + refusalText(owned.refusal)
+        is OwnedNodesRead.Failed ->
+            localizedString("mobile.owned_nodes_read_failed") + "\n" + localizedString("mobile.owned_nodes_read_failed_body")
+        OwnedNodesRead.Loading, null -> null
+    }
 }
 
 /**
@@ -127,9 +149,12 @@ fun IdentityManagementScreen(
     /** The person's federation ID by name, with its copy buttons and rename (CIRISClient#405); CIRISApp binds it. */
     ownIdentity: (@Composable () -> Unit)? = null,
 ) {
+    // The view model lives as long as the app: the page reads when it opens, never what was read at app start.
+    LaunchedEffect(Unit) { viewModel.enter() }
     val identityKeyId by viewModel.identityKeyId.collectAsState()
+    val ownedNodesRead by viewModel.ownedNodesRead.collectAsState()
     val occurrences by viewModel.occurrences.collectAsState()
-    val rosterUnreadable by viewModel.rosterUnreadable.collectAsState()
+    val rosterRead by viewModel.rosterRead.collectAsState()
     val enrolledIdentity by viewModel.enrolledIdentity.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val busy by viewModel.busy.collectAsState()
@@ -137,6 +162,7 @@ fun IdentityManagementScreen(
     val notice by viewModel.notice.collectAsState()
     val labelling by viewModel.labelling.collectAsState()
     val labelRefusal by viewModel.labelRefusal.collectAsState()
+    val labelNoAnswer by viewModel.labelNoAnswer.collectAsState()
     val revoke by viewModel.revoke.collectAsState()
     val sealInHardware by viewModel.sealInHardware.collectAsState()
     val associateRefusal by viewModel.associateRefusal.collectAsState()
@@ -182,7 +208,7 @@ fun IdentityManagementScreen(
                 .padding(pad)
                 .padding(horizontal = 16.dp)
                 .testableVerticalScroll()
-                .testable("state_identity_management_keys", keysState(loading, rosterUnreadable, occurrences.isEmpty())),
+                .testable("state_identity_management_keys", keysState(rosterRead, occurrences.isEmpty())),
         ) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -222,7 +248,7 @@ fun IdentityManagementScreen(
                 }
             }
 
-            ThisDeviceSignIn(identityKeyId = identityKeyId, signInMethod = signInMethod, onLogout = onLogout)
+            ThisDeviceSignIn(identityKeyId = identityKeyId, reading = loading, signInMethod = signInMethod, onLogout = onLogout)
             Spacer(Modifier.height(8.dp))
             securityRow()
 
@@ -242,7 +268,8 @@ fun IdentityManagementScreen(
                     )
                 }
             }
-            error?.let { msg ->
+            val notListed = loadErrorText(loading, identityKeyId, ownedNodesRead, rosterRead)
+            listOfNotNull(notListed, error).joinToString("\n").takeIf { it.isNotEmpty() }?.let { msg ->
                 Spacer(Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -253,7 +280,7 @@ fun IdentityManagementScreen(
                         msg,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(10.dp).testable("identity_error"),
+                        modifier = Modifier.padding(10.dp).testable("identity_error", msg),
                     )
                 }
             }
@@ -266,17 +293,31 @@ fun IdentityManagementScreen(
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(8.dp))
-            if (loading && occurrences.isEmpty()) {
+            val publicView = (rosterRead as? RosterRead.Read)?.publicView == true
+            if (publicView) {
+                // Not the person's whole list, and it says so before its rows, or before there are none.
+                val note = localizedString("mobile.identity_roster_public_note")
+                Text(
+                    note,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_identity_management_public_note", note),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            if (loading || rosterRead == RosterRead.Loading) {
+                // In place of the rows of an earlier read: they are not what the device says now. `idle` while the
+                // owner is being read: nobody's keys have been asked for yet.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.testable("state_identity_management_keys__loading"),
+                    modifier = Modifier.testable(if (rosterRead == RosterRead.Idle) "state_identity_management_keys__idle" else "state_identity_management_keys__loading"),
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(localizedString("mobile.common_loading"), fontSize = 12.sp)
                 }
-            } else if (rosterUnreadable && occurrences.isEmpty()) {
-                // A failed or empty read: never "no keys enrolled" under it.
+            } else if (rosterRead is RosterRead.Failed) {
+                // A failed read: never "no keys" under it.
                 val unreadable = localizedString("mobile.identity_roster_unreadable")
                 Text(
                     unreadable,
@@ -284,11 +325,15 @@ fun IdentityManagementScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable("state_identity_management_keys__error", unreadable),
                 )
+            } else if (rosterRead == RosterRead.Idle) {
+                // No owner to list keys for: the line above says so, and nothing is claimed here.
             } else if (occurrences.isEmpty()) {
+                val none = localizedString("mobile.identity_roster_none")
                 Text(
-                    localizedString("mobile.identity_roster_empty"),
+                    none,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("state_identity_management_keys__empty", none),
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth().testable("identity_device_list")) {
@@ -315,7 +360,9 @@ fun IdentityManagementScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     // A device is called by its name, or "A device you haven't named yet": its key is
                                     // the mono line under it, never the headline (CIRISClient#406).
-                                    val name = occ.label ?: localizedString("mobile.device_unnamed_title")
+                                    // A public answer carries no names, so there a missing one says nothing about the device.
+                                    val name = occ.label
+                                        ?: localizedString(if (publicView) "mobile.identity_name_not_shown" else "mobile.device_unnamed_title")
                                     Text(
                                         name,
                                         fontSize = 14.sp,
@@ -394,17 +441,20 @@ fun IdentityManagementScreen(
                                         )
                                     }
                                 }
-                                TextButton(
-                                    onClick = { viewModel.startLabel(occ.occurrenceKeyId) },
-                                    enabled = !busy,
-                                    modifier = Modifier.testableClickable("btn_identity_label_${occ.occurrenceKeyId}", enabled = !busy) {
-                                        viewModel.startLabel(occ.occurrenceKeyId)
-                                    },
-                                ) {
-                                    Text(localizedString("mobile.identity_label_button"))
+                                // Naming and revoking take the owner's own session, which a public answer says this is not.
+                                if (!publicView) {
+                                    TextButton(
+                                        onClick = { viewModel.startLabel(occ.occurrenceKeyId) },
+                                        enabled = !busy,
+                                        modifier = Modifier.testableClickable("btn_identity_label_${occ.occurrenceKeyId}", enabled = !busy) {
+                                            viewModel.startLabel(occ.occurrenceKeyId)
+                                        },
+                                    ) {
+                                        Text(localizedString("mobile.identity_label_button"))
+                                    }
                                 }
                                 // A revoked device is history: nothing left to revoke.
-                                if (occ.revoked != true) {
+                                if (occ.revoked != true && !publicView) {
                                     // The handler re-checks what `enabled` gates: testableClickable
                                     // appends an unconditional clickable, and an eviction is signed.
                                     val canRevoke = !busy && revoke !is RevokeState.Working
@@ -426,6 +476,7 @@ fun IdentityManagementScreen(
                                 onDraft = { labelDraft = it },
                                 busy = busy,
                                 refusal = labelRefusal,
+                                noAnswer = labelNoAnswer,
                                 onSave = { viewModel.saveLabel(labelDraft) },
                                 onCancel = { viewModel.cancelLabel() },
                             )
@@ -853,6 +904,8 @@ private fun DeviceLabelEditor(
     onDraft: (String) -> Unit,
     busy: Boolean,
     refusal: NodeRefusal?,
+    /** The save got no answer: said as that, never as a refusal. */
+    noAnswer: Boolean,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -881,6 +934,20 @@ private fun DeviceLabelEditor(
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testable("identity_label_refusal", it.reasonId),
+                )
+            }
+            if (noAnswer) {
+                val unknown = localizedString("mobile.identity_label_not_known")
+                Text(unknown, fontSize = 12.sp, modifier = Modifier.testable("txt_identity_management_label_unknown", unknown))
+            }
+            if (draft.isBlank()) {
+                // Why Save is off (L5).
+                val needs = localizedString("self.label_empty")
+                Text(
+                    needs,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("btn_identity_label_save__reason", needs),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -977,7 +1044,7 @@ internal fun ReleaseOutcome(state: ReleaseState, onForce: () -> Unit, onRetry: (
 
 /**
  * What evicting a device came to: done (with the history note), refused by
- * name, incomplete part by part with Try again, or — for the device you are
+ * name, not known when no answer came, incomplete part by part with Try again, or — for the device you are
  * using — why the node refused and the one way on, which leads to a SECOND
  * confirm saying this device will lose access, never straight to `force_self`.
  */
@@ -1016,6 +1083,8 @@ private fun RevokeOutcome(state: RevokeState, onForce: () -> Unit, onRetry: () -
             true,
         )
         is RevokeState.Refused -> Triple(refusalText(state.refusal), null, true)
+        // No answer is not a refusal: the key may or may not have been revoked, and the list above is read again.
+        is RevokeState.NoAnswer -> Triple(localizedString("mobile.identity_revoke_no_answer"), null, false)
         else -> return
     }
     CardShell(
@@ -1023,7 +1092,7 @@ private fun RevokeOutcome(state: RevokeState, onForce: () -> Unit, onRetry: () -
         tag = "identity_revoke_outcome",
         accent = when {
             isError -> t.danger
-            state is RevokeState.Held -> t.mute
+            state is RevokeState.Held || state is RevokeState.NoAnswer -> t.mute
             else -> t.ok
         },
     ) {
@@ -1074,6 +1143,8 @@ internal fun truncMid(s: String, head: Int = 12, tail: Int = 8): String =
 @Composable
 private fun ThisDeviceSignIn(
     identityKeyId: String?,
+    /** The owner is being read: who is signed in is not known yet, which is not "not resolved". */
+    reading: Boolean,
     signInMethod: ai.ciris.mobile.shared.models.SignInMethod?,
     onLogout: () -> Unit,
 ) {
@@ -1094,10 +1165,11 @@ private fun ThisDeviceSignIn(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
+            val said = if (identityKeyId == null && reading) localizedString("mobile.common_loading") else localizedString(line.key, line.params)
             Text(
-                localizedString(line.key, line.params),
+                said,
                 fontSize = 12.sp,
-                modifier = Modifier.testable("identity_signed_in_as"),
+                modifier = Modifier.testable("identity_signed_in_as", said),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
