@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
@@ -21,8 +20,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,25 +53,55 @@ fun AuditScreen(
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onFilterChange: (AuditFilter) -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showFilters by remember { mutableStateOf(false) }
-    // The open row goes with the answer it stood in.
-    var expandedEntryId by remember(auditState.listed) { mutableStateOf<String?>(null) }
+    var expandedEntryId by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_system_audit")) },
+                navigationIcon = {
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_audit_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
+                    }
+                },
                 actions = {
                     // Filter toggle
                     TextButton(
                         onClick = { showFilters = !showFilters },
                         modifier = Modifier.testableClickable("btn_audit_toggle_filters") { showFilters = !showFilters }
                     ) {
-                        Text(localizedString(if (showFilters) "audit_hide_filters" else "graph_filters"))
+                        Text(if (showFilters) localizedString("settings_hide") + " " + localizedString("graph_filters") else localizedString("graph_filters"))
                     }
-                    RefreshAction("btn_audit_refresh", reading = auditState.isLoading || auditState.nextLoading, onRefresh = onRefresh)
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !auditState.isLoading,
+                        modifier = Modifier.testableClickable("btn_audit_refresh", enabled = !auditState.isLoading) { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -88,11 +116,12 @@ fun AuditScreen(
                 .padding(paddingValues)
                 .testable("state_audit_list", auditListState(auditState))
         ) {
-            // A first page that failed, or that this node has no route for, is said
-            // here, and nothing it would have listed is drawn (CSD-071).
-            auditState.readFailure?.let { failure ->
+            // A read that failed, or that this node has no route for, is said
+            // here — and the empty card below is withheld (CSD-071).
+            val readFailure = auditState.readFailure
+            if (readFailure != null) {
                 ReadFailureBlock(
-                    failure = failure,
+                    failure = readFailure,
                     tagPrefix = "audit",
                     refusedTag = "state_audit_list__refused",
                     notOnThisNode = localizedString("mobile.audit_not_on_this_node"),
@@ -100,10 +129,29 @@ fun AuditScreen(
                 )
             }
 
+            // Error message (anything not already said above)
+            auditState.error?.takeIf { readFailure == null }?.let { error ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .testable("audit_error"),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+
             // Stats bar — a count is a reading, so not without one.
-            if (auditState.listed) {
+            if (readFailure == null) {
                 AuditStatsBar(
-                    totalEntries = auditState.totalEntries.takeIf { auditState.hasMore },
+                    totalEntries = auditState.totalEntries,
                     displayedEntries = auditState.entries.size
                 )
             }
@@ -134,7 +182,7 @@ fun AuditScreen(
                         )
                     }
                 }
-                if (auditState.isLoading) {
+                if (auditState.isLoading && auditState.entries.isEmpty()) {
                     item {
                         Box(
                             modifier = Modifier
@@ -146,28 +194,34 @@ fun AuditScreen(
                             CircularProgressIndicator()
                         }
                     }
-                } else if (auditState.listed && auditState.entries.isEmpty()) {
-                    // Only after an answer that listed nothing, and never "adjust the filters":
-                    // that nothing happened is no doing of the reader's (CSD-071).
+                } else if (auditState.entries.isEmpty() && auditState.error == null && readFailure == null) {
+                    // "No entries / try the filters" only after a read that
+                    // SUCCEEDED. On a node build the read has no host, and the
+                    // filters were never the problem (CSD-071).
                     item {
-                        val filtered = auditState.filter.severity != null || auditState.filter.outcome != null
-                        val said = localizedString(if (filtered) "audit_no_entries" else "audit_nothing_yet")
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(32.dp)
-                                .testable("audit_empty", said),
+                                .testable("audit_empty"),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = said,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = localizedString("audit_no_entries"),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = localizedString("audit_try_filters"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
                         }
                     }
                 } else {
-                    items(auditState.entries, key = { it.id }) { entry ->
+                    items(auditState.entries) { entry ->
                         AuditEntryCard(
                             entry = entry,
                             isExpanded = expandedEntryId == entry.id,
@@ -177,24 +231,8 @@ fun AuditScreen(
                         )
                     }
 
-                    // The next page has a block of its own under the rows, and takes none of them away.
-                    if (auditState.nextLoading) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testable("state_audit_next_page__loading")
-                                    .padding(16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                            }
-                        }
-                    }
-                    auditState.nextFailure?.let { failure -> item { NextPageFailure(failure) } }
-
                     // Load more indicator
-                    if (auditState.hasMore && !auditState.nextLoading) {
+                    if (auditState.hasMore && !auditState.isLoading) {
                         item {
                             Box(
                                 modifier = Modifier
@@ -210,48 +248,54 @@ fun AuditScreen(
                             }
                         }
                     }
+
+                    if (auditState.isLoading && auditState.entries.isNotEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testable(if (nextPageAsked(auditState)) "state_audit_next_page__loading" else "state_audit_list__loading")
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** The state the list is in, as CSD-071 names it. */
+/**
+ * The last ask was for a next page: Load More moves the offset on before it asks, and a refresh or a filter puts it
+ * back to 0 (AuditViewModel).
+ */
+private fun nextPageAsked(state: AuditScreenState): Boolean = state.filter.offset > 0 && state.entries.isNotEmpty()
+
+/**
+ * The state the list is in, as CSD-071 names it. A re-read is loading, though the rows held are still drawn. A next
+ * page has a state of its own, and the rows held stay the answer while it is out and after it failed.
+ */
 private fun auditListState(state: AuditScreenState): String = when {
+    nextPageAsked(state) -> "populated"
     state.isLoading -> "loading"
     state.readFailure != null -> state.readFailure.stateWord()
-    !state.listed -> "idle"
+    state.error != null -> "error"
     state.entries.isNotEmpty() -> "populated"
     else -> "empty"
 }
 
 /** The state the next page is in, as CSD-071 names it. */
 private fun auditNextPageState(state: AuditScreenState): String = when {
-    state.nextLoading -> "loading"
-    state.nextFailure != null -> state.nextFailure.stateWord()
-    state.nextListed -> "populated"
-    else -> "idle"
+    !nextPageAsked(state) -> "idle"
+    state.isLoading -> "loading"
+    state.readFailure != null -> state.readFailure.stateWord()
+    state.error != null -> "error"
+    else -> "populated"
 }
 
-/** Why the next entries are not there. Not the shared block: "nothing here is a reading" is not so of the rows above. */
-@Composable
-private fun NextPageFailure(failure: ReadFailure) {
-    val why = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
-    // What the read threw stays in the log: the block has a sentence of its own.
-    val block = failure.listState(
-        notOnThisNode = localizedString("mobile.audit_not_on_this_node"),
-        failedTitle = localizedString("audit_next_page_failed"),
-        failedBody = null,
-        said = why?.let { localizedString(it) }.orEmpty(),
-    )
-    when (failure) {
-        is ReadFailure.NotOnThisNode -> StateBlock(block, tag = "state_audit_next_page__not_on_this_node")
-        is ReadFailure.Refused -> StateBlock(block, tag = "state_audit_next_page__refused")
-        is ReadFailure.Failed -> StateBlock(block, tag = "state_audit_next_page__error")
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuditFiltersSection(
     filter: AuditFilter,
@@ -271,14 +315,15 @@ private fun AuditFiltersSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Severity filter
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = localizedString("filter_severity"),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.width(70.dp).align(Alignment.CenterVertically)
+                    modifier = Modifier.width(70.dp)
                 )
                 FilterChip(
                     selected = filter.severity == null,
@@ -307,14 +352,15 @@ private fun AuditFiltersSection(
             }
 
             // Outcome filter
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = localizedString("filter_outcome"),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.width(70.dp).align(Alignment.CenterVertically)
+                    modifier = Modifier.width(70.dp)
                 )
                 FilterChip(
                     selected = filter.outcome == null,
@@ -368,16 +414,13 @@ private fun AuditFiltersSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuditStatsBar(
-    /** Null when every entry is drawn. */
-    totalEntries: Int?,
+    totalEntries: Int,
     displayedEntries: Int,
     modifier: Modifier = Modifier
 ) {
-    // It wraps: side by side, the total was left what the first count did not take, a letter or two to a line.
-    FlowRow(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
@@ -389,10 +432,10 @@ private fun AuditStatsBar(
             text = showing,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp).testable("stat_audit_showing", showing)
+            modifier = Modifier.testable("stat_audit_showing", showing)
         )
-        if (totalEntries != null) {
-            val total = localizedString("audit_total").replace("{count}", totalEntries.toString())
+        if (totalEntries > displayedEntries) {
+            val total = "of $totalEntries total"
             Text(
                 text = total,
                 style = MaterialTheme.typography.bodySmall,
@@ -428,14 +471,21 @@ internal fun AuditEntryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Timestamp, by this device's clock
-                val at = messageTime(entry.timestamp)
-                Text(
-                    text = at,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.testable("txt_audit_when.${entry.id}", at)
-                )
+                // Timestamp
+                Column(
+                    modifier = Modifier.testable("txt_audit_when.${entry.id}", "${entry.formattedDate} ${entry.formattedTime}")
+                ) {
+                    Text(
+                        text = entry.formattedDate,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = entry.formattedTime,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 // Expand/collapse icon
                 Icon(
@@ -478,14 +528,13 @@ internal fun AuditEntryCard(
                 )
 
                 // Outcome badge
-                val outcome = outcomeWord(entry.outcome)
                 Surface(
-                    modifier = Modifier.testableResting("chip_audit_entry_outcome.${entry.id}", outcome),
+                    modifier = Modifier.testableResting("chip_audit_entry_outcome.${entry.id}", entry.outcome),
                     color = getOutcomeColor(entry.outcome),
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = outcome,
+                        text = entry.outcome,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White
@@ -494,10 +543,10 @@ internal fun AuditEntryCard(
             }
 
             // Summary line (ponder questions, tool results, etc.)
-            entry.summary?.let { (labelKey, said) ->
+            entry.summaryLine?.let { summary ->
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (labelKey == null) said else "${localizedString(labelKey)}: $said",
+                    text = summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                     maxLines = 2,
@@ -577,10 +626,9 @@ internal fun AuditEntryCard(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // Security info, and the integrity this read found (CSD-071): the chain is shown with it or not at all.
+                // Security info, and the integrity this read found (CSD-071).
                 val integrityKey = auditIntegrityKey(entry.integrity)
-                val hashChain = entry.hashChain?.takeIf { integrityKey != null }
-                if (hashChain != null || entry.signature != null || !entry.storageSources.isNullOrEmpty() || integrityKey != null) {
+                if (entry.hashChain != null || entry.signature != null || integrityKey != null) {
                     Text(
                         text = localizedString("audit_security"),
                         style = MaterialTheme.typography.labelMedium,
@@ -588,7 +636,7 @@ internal fun AuditEntryCard(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    hashChain?.let { hash ->
+                    entry.hashChain?.let { hash ->
                         SecurityInfoRow(
                             label = localizedString("audit_hash_chain"),
                             value = hash.take(24) + "...",
@@ -599,7 +647,7 @@ internal fun AuditEntryCard(
                         SecurityInfoRow(label = localizedString("audit_signature"), value = sig.take(24) + "...")
                     }
                     entry.storageSources?.let { sources ->
-                        SecurityInfoRow(label = localizedString("audit_storage"), value = sources.joinToString(", "))
+                        SecurityInfoRow(label = "Storage", value = sources.joinToString(", "))
                     }
                     integrityKey?.let { key ->
                         val said = localizedString(key)
@@ -626,11 +674,8 @@ internal fun AuditEntryCard(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // What the entry's context says
-                if (entry.context.isNotEmpty()) {
-                    val said = entry.context.map { (labelKey, value) ->
-                        "${localizedString(labelKey)}:${if (value.startsWith("\n")) value else " $value"}"
-                    }.joinToString("\n")
+                // Context JSON
+                if (entry.contextJson.isNotEmpty()) {
                     Text(
                         text = localizedString("audit_context"),
                         style = MaterialTheme.typography.labelMedium,
@@ -638,12 +683,12 @@ internal fun AuditEntryCard(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
-                        modifier = Modifier.fillMaxWidth().testable("txt_audit_details.${entry.id}", said),
+                        modifier = Modifier.fillMaxWidth().testable("txt_audit_details.${entry.id}", entry.contextJson),
                         color = MaterialTheme.colorScheme.surface,
                         shape = MaterialTheme.shapes.small
                     ) {
                         Text(
-                            text = said,
+                            text = entry.contextJson,
                             modifier = Modifier.padding(8.dp),
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
@@ -679,16 +724,6 @@ private fun SecurityInfoRow(
             color = MaterialTheme.colorScheme.onSurface
         )
     }
-}
-
-/** An entry's outcome in the reader's language; one the app has no word for is drawn as it was sent. */
-@Composable
-private fun outcomeWord(outcome: String): String = when (outcome.lowercase()) {
-    "success" -> localizedString("filter_success")
-    "failure", "failed" -> localizedString("filter_failure")
-    "error" -> localizedString("filter_error")
-    "unknown" -> localizedString("mobile.settings_unknown")
-    else -> outcome
 }
 
 // Helper functions for colors
@@ -742,20 +777,13 @@ private fun getOutcomeColor(outcome: String): Color {
  */
 data class AuditScreenState(
     val entries: List<AuditEntryData> = emptyList(),
-    /** The first page is out; nothing of an earlier answer stands meanwhile. */
     val isLoading: Boolean = false,
-    /** The first page was listed: a count, or that there is nothing, is said only then. */
-    val listed: Boolean = false,
-    /** What is asked for; its offset is the last listed page's. */
+    val error: String? = null,
     val filter: AuditFilter = AuditFilter(),
     val totalEntries: Int = 0,
     val hasMore: Boolean = false,
-    /** Why the first page was not listed. */
+    /** Why the last read produced no entries; null after a success. */
     val readFailure: ReadFailure? = null,
-    /** The page after the rows: out, not listed and why, or added to them. */
-    val nextLoading: Boolean = false,
-    val nextFailure: ReadFailure? = null,
-    val nextListed: Boolean = false,
 )
 
 /**
@@ -804,9 +832,6 @@ internal fun auditIntegrityKey(i: AuditIntegrity): String? = when (i) {
     AuditIntegrity.UNSAID -> null
 }
 
-/** One thing an entry's context says: the bundle's key for what it is, and the value as the AI assistant sent it. */
-data class AuditContextLine(val labelKey: String, val value: String)
-
 /**
  * Audit entry data model for display
  */
@@ -819,7 +844,7 @@ data class AuditEntryData(
     val hashChain: String? = null,
     val signature: String? = null,
     val storageSources: List<String>? = null,
-    val context: List<AuditContextLine> = emptyList(),
+    val contextJson: String = "",
     // Extracted fields for timeline card display
     val ponderQuestions: List<String>? = null,
     val toolName: String? = null,
@@ -840,20 +865,35 @@ data class AuditEntryData(
             .replace("AuditEventType.", "")
 
     /**
-     * The summary line for the timeline card (non-expanded view): the bundle's key for what it is, null where it
-     * speaks for itself, and the text as the AI assistant wrote it
+     * Get a summary line for the timeline card (non-expanded view)
      */
-    val summary: Pair<String?, String>?
+    val summaryLine: String?
         get() = when {
-            !ponderQuestions.isNullOrEmpty() -> "audit_questions" to "${ponderQuestions.joinToString("; ").take(100)}${if (ponderQuestions.joinToString("; ").length > 100) "..." else ""}"
+            !ponderQuestions.isNullOrEmpty() -> "Questions: ${ponderQuestions.joinToString("; ").take(100)}${if (ponderQuestions.joinToString("; ").length > 100) "..." else ""}"
             !toolName.isNullOrEmpty() -> {
                 val result = toolResult?.take(80)?.let { " → $it" } ?: ""
-                "mobile.interact_action_tool" to "$toolName$result"
+                "Tool: $toolName$result"
             }
-            !speakContent.isNullOrEmpty() -> null to speakContent.take(100) + if (speakContent.length > 100) "..." else ""
-            !deferReason.isNullOrEmpty() -> "mobile.interact_action_defer" to deferReason.take(80)
-            !completionReason.isNullOrEmpty() -> null to completionReason.take(80)
-            !description.isNullOrEmpty() -> null to description.take(100)
+            !speakContent.isNullOrEmpty() -> speakContent.take(100) + if (speakContent.length > 100) "..." else ""
+            !deferReason.isNullOrEmpty() -> "Deferred: ${deferReason.take(80)}"
+            !completionReason.isNullOrEmpty() -> completionReason.take(80)
+            !description.isNullOrEmpty() -> description.take(100)
             else -> null
+        }
+
+    val formattedDate: String
+        get() = try {
+            // Simple date extraction from ISO format
+            timestamp.substringBefore("T")
+        } catch (e: Exception) {
+            timestamp
+        }
+
+    val formattedTime: String
+        get() = try {
+            // Simple time extraction from ISO format
+            timestamp.substringAfter("T").substringBefore(".")
+        } catch (e: Exception) {
+            ""
         }
 }

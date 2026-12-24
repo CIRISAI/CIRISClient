@@ -4,14 +4,11 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.AuditContextApiData
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.ui.screens.AuditContextLine
 import ai.ciris.mobile.shared.ui.screens.AuditEntryData
 import ai.ciris.mobile.shared.ui.screens.AuditFilter
 import ai.ciris.mobile.shared.ui.screens.AuditScreenState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,9 +52,7 @@ class AuditViewModel(
     // State
     private val _state = MutableStateFlow(AuditScreenState())
     val state: StateFlow<AuditScreenState> = _state.asStateFlow()
-
-    /** The one read that is out: a new question lets go of it, and so does leaving the page. */
-    private var fetchJob: Job? = null
+    private var dataLoadStarted = false
 
     init {
         logInfo("init", "AuditViewModel initialized (data load deferred until startPolling() called)")
@@ -66,13 +61,18 @@ class AuditViewModel(
     }
 
     /**
-     * Start audit data loading: a visit starts with nothing read and no filter (CSD-071), and asks for the first page.
+     * Start audit data loading.
      * Must be called explicitly when the screen becomes visible.
      */
     fun startPolling() {
         val method = "startPolling"
+        if (dataLoadStarted) {
+            logDebug(method, "Data load already started, skipping")
+            return
+        }
+        dataLoadStarted = true
         logInfo(method, "Starting audit data loading")
-        fetchAuditEntries(AuditFilter(), next = false)
+        fetchAuditEntries()
     }
 
     /**
@@ -81,8 +81,7 @@ class AuditViewModel(
     fun stopPolling() {
         val method = "stopPolling"
         logInfo(method, "Stopping audit polling")
-        fetchJob?.cancel()
-        _state.value = AuditScreenState()
+        dataLoadStarted = false // Allow restart
     }
 
     /**
@@ -91,7 +90,8 @@ class AuditViewModel(
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Refreshing audit entries")
-        fetchAuditEntries(_state.value.filter.copy(offset = 0), next = false)
+        _state.update { it.copy(filter = it.filter.copy(offset = 0)) }
+        fetchAuditEntries(clearExisting = true)
     }
 
     /**
@@ -100,14 +100,15 @@ class AuditViewModel(
     fun loadMore() {
         val method = "loadMore"
         val currentState = _state.value
-        if (currentState.isLoading || currentState.nextLoading || !currentState.hasMore) {
+        if (currentState.isLoading || !currentState.hasMore) {
             logDebug(method, "Skipping load more: isLoading=${currentState.isLoading}, hasMore=${currentState.hasMore}")
             return
         }
 
         logInfo(method, "Loading more entries, current offset=${currentState.filter.offset}")
         val newOffset = currentState.filter.offset + currentState.filter.limit
-        fetchAuditEntries(currentState.filter.copy(offset = newOffset), next = true)
+        _state.update { it.copy(filter = it.filter.copy(offset = newOffset)) }
+        fetchAuditEntries(clearExisting = false)
     }
 
     /**
@@ -116,25 +117,22 @@ class AuditViewModel(
     fun updateFilter(newFilter: AuditFilter) {
         val method = "updateFilter"
         logInfo(method, "Filter changed: severity=${newFilter.severity}, outcome=${newFilter.outcome}, limit=${newFilter.limit}")
-        fetchAuditEntries(newFilter.copy(offset = 0), next = false)
+        _state.update { it.copy(filter = newFilter.copy(offset = 0)) }
+        fetchAuditEntries(clearExisting = true)
     }
 
     /**
-     * Fetch audit entries from API, one question at a time: a new one lets go of the read that is out. A first page lets
-     * go of what was listed before it too. The [next] page leaves the rows drawn whatever comes of it, and the offset
-     * moves on only once it is listed: one that failed is the one that is asked for again.
+     * Fetch audit entries from API
      */
-    private fun fetchAuditEntries(filter: AuditFilter, next: Boolean) {
+    private fun fetchAuditEntries(clearExisting: Boolean = true) {
         val method = "fetchAuditEntries"
+        val filter = _state.value.filter
         logDebug(method, "Fetching entries: severity=${filter.severity}, outcome=${filter.outcome}, " +
                 "limit=${filter.limit}, offset=${filter.offset}")
 
-        fetchJob?.cancel()
-        _state.update {
-            if (next) it.copy(nextLoading = true, nextListed = false, nextFailure = null)
-            else AuditScreenState(filter = filter, isLoading = true)
-        }
-        fetchJob = viewModelScope.launch {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, error = null, readFailure = null) }
+
             try {
                 val entries = apiClient.getAuditEntries(
                     severity = filter.severity,
@@ -156,7 +154,7 @@ class AuditViewModel(
                         "extractedOutcome=$extractedOutcome")
 
                     // Extract fields from metadata for timeline card display
-                    val metadata = asSent(entry.context?.metadata)
+                    val metadata = entry.context?.metadata
                     val ponderQuestions = extractPonderQuestions(metadata)
                     val toolName = extractStringFromMetadata(metadata, "tool_name")
                     val toolParameters = extractStringFromMetadata(metadata, "tool_parameters")
@@ -179,7 +177,7 @@ class AuditViewModel(
                         storageSources = entry.storageSources,
                         integrity = ai.ciris.mobile.shared.ui.screens.auditIntegrity(entry.integrityValid, entries.integrityChecked),
                         integrityWarnings = entry.integrityWarnings,
-                        context = contextLines(entry.context, metadata),
+                        contextJson = formatContextJson(entry.context),
                         ponderQuestions = ponderQuestions,
                         toolName = toolName,
                         toolParameters = toolParameters,
@@ -192,80 +190,71 @@ class AuditViewModel(
                 }
 
                 _state.update { current ->
+                    val allEntries = if (clearExisting) {
+                        displayEntries
+                    } else {
+                        current.entries + displayEntries
+                    }
                     current.copy(
-                        // A later page can repeat an entry (CSD-071 section 7): each is drawn once.
-                        entries = (current.entries + displayEntries).distinctBy { it.id },
-                        filter = filter,
+                        entries = allEntries,
                         totalEntries = entries.total,
-                        hasMore = displayEntries.isNotEmpty() && filter.offset + filter.limit < entries.total,
-                        listed = true,
+                        hasMore = allEntries.size < entries.total,
                         isLoading = false,
-                        nextLoading = false,
-                        nextListed = next,
+                        error = null,
+                        readFailure = null,
                     )
                 }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
                 logError(method, "Failed to fetch audit entries: ${e::class.simpleName}: ${e.message}")
-                val why = ReadFailure.of(e)
                 _state.update {
-                    if (next) it.copy(nextLoading = false, nextFailure = why) else it.copy(isLoading = false, readFailure = why)
+                    it.copy(
+                        isLoading = false,
+                        error = "Failed to load audit entries: ${e.message}",
+                        readFailure = ReadFailure.of(e),
+                    )
                 }
             }
         }
     }
 
-    /**
-     * An entry's metadata as the AI assistant sent it. The client hands each value on as its JSON text, so a text came
-     * with its quotes, a list of questions as one quoted line, and nothing as the word "null".
-     */
-    private fun asSent(metadata: kotlinx.serialization.json.JsonObject?): kotlinx.serialization.json.JsonObject? {
-        if (metadata == null) return null
-        val sent = metadata.mapValues { (_, value) ->
-            runCatching { kotlinx.serialization.json.Json.parseToJsonElement((value as kotlinx.serialization.json.JsonPrimitive).content) }
-                .getOrDefault(value)
-        }
-        return kotlinx.serialization.json.JsonObject(sent.filterValues { it !is kotlinx.serialization.json.JsonNull })
-    }
-
-    /** What an entry's context says, a line for each member that was sent; the page has the words for the labels. */
-    private fun contextLines(context: AuditContextApiData?, metadata: kotlinx.serialization.json.JsonObject?): List<AuditContextLine> {
-        val method = "contextLines"
+    private fun formatContextJson(context: AuditContextApiData?): String {
+        val method = "formatContextJson"
         if (context == null) {
-            logDebug(method, "Context is null, returning nothing")
-            return emptyList()
+            logDebug(method, "Context is null, returning empty string")
+            return ""
         }
         logDebug(method, "Formatting context: description=${context.description}, " +
-            "result=${context.result}, metadata=${metadata?.keys}")
+            "result=${context.result}, metadata=${context.metadata?.keys}")
         return try {
-            buildList {
-                fun line(labelKey: String, value: String?) { if (value != null) add(AuditContextLine(labelKey, value)) }
-
+            buildString {
                 // Primary action details
-                line("audit_description", context.description)
-                line("audit_operation", context.operation)
+                context.description?.let { appendLine("Description: $it") }
+                context.operation?.let { appendLine("Operation: $it") }
+                context.details?.let { appendLine("Details: $it") }
 
                 // Result info
-                line("audit_result", context.result)
-                line("filter_error", context.error)
+                context.result?.let { appendLine("Result: $it") }
+                context.error?.let { appendLine("Error: $it") }
 
                 // Entity info
-                line("audit_entity", context.entityId)
-                line("mobile.files_details_type", context.entityType)
+                context.entityId?.let { appendLine("Entity: $it") }
+                context.entityType?.let { appendLine("Type: $it") }
+
+                // Service info
+                context.service?.let { appendLine("Service: $it") }
 
                 // Correlation
-                line("audit_correlation", context.correlationId?.let { "${it.take(16)}..." })
-                line("audit_request", context.requestId?.let { "${it.take(16)}..." })
+                context.correlationId?.let { appendLine("Correlation: ${it.take(16)}...") }
+                context.requestId?.let { appendLine("Request: ${it.take(16)}...") }
 
                 // User/Source
-                line("mobile.users_user_id", context.userId)
-                line("audit_ip", context.ipAddress)
+                context.userId?.let { appendLine("User: $it") }
+                context.ipAddress?.let { appendLine("IP: $it") }
 
                 // Metadata (tool parameters, etc.)
-                metadata?.takeIf { it.isNotEmpty() }?.let { meta ->
-                    line("audit_parameters", buildString {
-                        appendLine()
+                context.metadata?.let { meta ->
+                    if (meta.isNotEmpty()) {
+                        appendLine("Parameters:")
                         meta.forEach { (key, value) ->
                             // Extract actual value from JsonPrimitive to avoid escaped quotes
                             val displayValue = when {
@@ -298,12 +287,12 @@ class AuditViewModel(
                                 appendLine("  $key: $displayValue")
                             }
                         }
-                    }.trimEnd())
+                    }
                 }
-            }
+            }.trim()
         } catch (e: Exception) {
-            logError(method, "Error formatting context: ${e.message}")
-            emptyList()
+            logError("formatContextJson", "Error formatting context: ${e.message}")
+            ""
         }
     }
 

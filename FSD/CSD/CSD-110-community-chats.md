@@ -113,7 +113,7 @@ started one, or an old one was left behind. The list draws one row for the perso
 (`oneChatOf`), and New chat and People take the same room: a chat that came to something before
 one that never did, one both are in before one that waits, the room the contact's own row names,
 then the lowest id, which is how a node before 0.7.8 settles two. The order the node lists them in
-never decides. A node with `chat:one-per-person` (0.7.8) lists one; its rule
+never decides. A node with `chat:one-per-person` (0.7.8: pending (CIRISServer)) lists one; its rule
 is the room founded last among those both sit in now, and its answer is taken. Both people are in
 one room once both have updated; until then only this side is sure to show one (CSD-091 §2.3).
 A chat whose contact was removed is one person's too, by `chat_with`.
@@ -121,21 +121,10 @@ A chat whose contact was removed is one person's too, by `chat_with`.
 **A chat that never came to anything is offered for removal, and never removed by itself**
 (CIRISClient#646). A node marks the rooms left over from lost attempts to start a chat
 `unfinished_chat: true` (since server 0.7.7). Such a row says "This chat was never finished. You can remove
-it." and has Remove: `POST /v1/communities/{id}/leave`, in one step, as every leave is (CC 4.5.13: a way
-out). While one is out, Remove is off on every such row and says why. The row does not open, because its contact's chat is
-another room; New chat does not take it for that chat, and it is no group on People. A refusal is said by its id
-above the rows, no answer says it isn't known, and the rooms are read again either way.
-
-**A list that could not be refreshed says so.** The list reads itself again 10 s after its last answer. One of those
-reads that fails keeps the rows, which are the last answer, and draws a line above them:
-"This list couldn't be refreshed, so it may be out of date. The app keeps trying." The next answer takes it
-away. A read the person asked for draws its own failure instead, and no rows. The model has no quiet read, so the
-line is in a draft fence:
-
-```yaml csd5-draft
-instances:
-  - {id: not_refreshed, tag: txt_community_chats_not_refreshed}
-```
+it." and has Remove: `POST /v1/communities/{id}/leave`. The code asks first, in the sheet every room's Leave
+has (gap `unfinished-remove-confirmed`). It does not open, because its contact's chat is another room; New
+chat does not take it for that chat, and it is no group on People. A refusal is said by its id above the
+rows, no answer says it isn't known, and the rooms are read again either way.
 
 **On this list a chat between two people is a row like any other** (the rule
 since client 0.6.15, #515). It sits in the one order, newest first, with no
@@ -240,7 +229,7 @@ what is typed there is entered on that conversation (CSD-091).
 
 * where a conversation with them exists, opens it (navigation, one press);
 * where none is listed, the node is asked whether there is one, and **nothing is founded and
-  nobody invited by asking**. With the feature `chat:find` (0.7.8) that is
+  nobody invited by asking**. With the feature `chat:find` (0.7.8: pending (CIRISServer)) that is
   `POST /v1/chat {key_id, create: false}`, which signs, sends and stores nothing; without it
   the answer is put together from the rooms, the contacts and the invitations
   (`findInLists`), and "none" then needs all three answered and the contact's own row to say
@@ -271,9 +260,7 @@ what is typed there is entered on that conversation (CSD-091).
   attest, both `always` (CC's cell), so it is confirmed whatever was picked.
   While the sheet is open the same question is asked again every 10 s. A chat that has come
   meanwhile (from the person's other device) opens in the sheet's place; an answer that may not
-  start one closes the sheet and is the line on the row. While the request is out the sheet says
-  "Your request is being sent." where its two buttons were, with a Close that puts the sheet away
-  and stops nothing; a start for someone else does not wait for it;
+  start one closes the sheet and is the line on the row;
 * the founding joins a request already out for that person (added a moment ago, or their
   chat opened elsewhere) and is never sent twice; closing the list ends nothing
   (`ContactOpens`, CSD-005 §2.1; CIRISClient#646). After no answer the list says "Your
@@ -284,22 +271,19 @@ what is typed there is entered on that conversation (CSD-091).
 * whether a conversation exists is known only from an answer: until the rooms read
   answered the person's row says so and offers neither.
 
-**While this device is still getting the chats** (`catching_up` beside the list, 0.7.8)
+**While this device is still getting the chats** (`catching_up` beside the list, 0.7.8: pending (CIRISServer))
 the list says so under its rows, and an empty one never says "No chats yet.": "This device is
-still getting your chats and contacts from your other device.", or, when that one is silent, "This
-device is still getting your chats and contacts, but your other device isn't answering. Open CIRIS
-there." No time is given, because the node has no forecast. The model leaves it out, as it would
-double every state for one line; it is drafted here, with the start sheet's line while a request is
-out (the model's write is instant).
+still getting your chats and contacts from your other device.", or that the other device isn't
+answering. No time is given, because the node has no forecast. The model leaves it out, as it would
+double every state for one line; it is drafted here.
 
 ```yaml csd5-draft
 view:
   - {id: catching_up, primitive: FieldRow}
-  - {id: start_sending, primitive: FieldRow}
 ```
 
 **A contact with no name** reads "No name yet" on its line, and where it came from when the node
-says so (`source`, the feature `contacts:source`, 0.7.8): "Added with their contact
+says so (`source`, the feature `contacts:source`, 0.7.8: pending (CIRISServer)): "Added with their contact
 code". A key is never the name; two people with no name are told apart by the title's own
 key head, as before.
 
@@ -427,7 +411,7 @@ and, on someone else's message, the moderation items (CSD-065).
 
 ### 2.1 The list as a function of its inputs (CSD/5)
 
-The three blocks below are the list as a function of seven reads, a filter, New
+The three blocks below are the list as a function of six reads, a filter, New
 chat and its sheet. `packaging/check_csd5.py` walks every state they allow and
 checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
 `formal/csd5/CSD110.tla`.
@@ -742,9 +726,7 @@ instances:
   - {id: person_look, primitive: FieldRow, per: contact, present: "people and (look = pending or look = failed or (look = ok and look.found = not_told))", was: "txt_community_chats_person_look.$key"}
   - {id: start_refused, primitive: FieldRow, present: "picking and start_result = refused"}
   - {id: start_unknown, primitive: FieldRow, present: "picking and start_result = failed"}
-  # Who will see it, before the chat is founded (CSD-149 §2.4, 3): fact_1 says it. fact_2 is what changes, fact_3 who
-  # signs, and the note the way back: the person can leave the chat at any time (CSD-091 §2.3.1). A sheet put away
-  # before the node answered takes nobody to the chat: the rooms are asked again, and the list has it.
+  # Who will see it, before the chat is founded (CSD-149 §2.4, 3): fact_1 says it.
   - id: start
     primitive: ConfirmSheet
     while: people
@@ -762,8 +744,8 @@ acts:
   # The list asks by itself when it opens (`LaunchedEffect`) and again 10 s after its last answer while it is on
   # screen (`ChatsViewModel.poll`, People's interval); the Kotlin also offers the press. The model writes all three as
   # this press. NOTE: the model's `ask` drops the old answer, so as modelled a read empties the list; the quiet 10 s
-  # read keeps the rows, and one that fails keeps them under a line that says so (gap `poll-keeps-answer`; a model
-  # limit, CSD5 section 6, as CSD-005 has it). Not a control when the list opens or reads itself.
+  # read keeps the rows, and one that fails changes nothing (gap `poll-keeps-answer`; a model limit, CSD5 section 6,
+  # as CSD-005 has it). Not a control when the list opens or reads itself.
   - {id: refresh, effect: [{ask: rooms}, {ask: notes}, {ask: inbox}, {ask: devices}], was: btn_community_chats_refresh}
   # The agent's conversation is asked only where an agent is attached. Not a control.
   - {id: load_agent, present: "mode = agent", effect: [{ask: agent}]}
@@ -772,8 +754,7 @@ acts:
   # Opening a row is navigation and signs nothing.
   # Any room the node does not call a pair, a room of two included, opens by its id (CSD-091).
   - {id: open_room, per: room, present: "room_row and not rooms.pair and not rooms.unfinished", effect: [{leave: true}], was: "btn_community_chats_open_room.$key"}
-  # Remove a chat that never came to anything: one step, only when pressed. While one is out every row's Remove is off
-  # and says why (`mobile.files_act_working`); the model's write is instant, so it has no such moment.
+  # Remove a chat that never came to anything: one step, only when pressed.
   - id: unfinished_remove
     per: room
     present: "room_row and rooms.unfinished"
@@ -808,8 +789,23 @@ one write, `start`, is confirmed (above). Two writes drawn from here belong to
 other cards: the founding record (CSD-102; a `membership:{stage}` attest,
 confirmed always), and an invitation's Accept and Decline (CSD-106), answered
 on that card after a waiting row opens it. CC settled the decline (CC 4.5.13,
-2026-12-02): declining any invitation is a way out and takes one step, as the
-inbox this list draws today does.
+2026-12-02): declining any invitation is a way out and takes one step; the
+inbox this list draws today asks a confirm before a decline (gap
+`invite-decline-confirmed`).
+
+The sheet the code puts in front of removing an unfinished chat, in a draft fence (gap
+`unfinished-remove-confirmed`):
+
+```yaml csd5-draft
+sheets:
+  - {id: leave_unfinished, tag: sheet_community_chats_leave_unfinished}
+  - {id: leave_unfinished_confirm, tag: btn_community_chats_leave_unfinished_confirm}
+  - {id: leave_unfinished_cancel, tag: btn_community_chats_leave_unfinished_cancel}
+  - {id: community_chats_leave_unfinished_note, tag: community_chats_leave_unfinished_note}
+  - {id: community_chats_leave_unfinished_fact_1, tag: community_chats_leave_unfinished_fact_1}
+  - {id: community_chats_leave_unfinished_fact_2, tag: community_chats_leave_unfinished_fact_2}
+  - {id: community_chats_leave_unfinished_fact_3, tag: community_chats_leave_unfinished_fact_3}
+```
 
 On a node without `contacts:remove-ends-contact`, a pair room whose contact is gone is
 drawn with its sentence and does not open: the model's disabled `open_pair` with that sentence as its reason is the same
@@ -903,12 +899,7 @@ non-founder in a room of three may not be told who the third person is.
 * **A pair names the other person from `chat_with`**, read from the room row, not
   worked out from who has written: "You and {name}", `name` the contact's name,
   else "someone you haven't named yet" (never their key, CIRISClient#406). The
-  count never appears for a pair. It is said from the moment the chat opens, with one
-  exception: until the room row is read, a pair in which two or more other people have
-  written says "At least {count} people are in this room". People are counted there, not
-  room keys: a person has another key in each room, and one chat can hold the messages of
-  several (`chat:one-per-person`). A 0.5 node's room row is not read
-  (gap `chat-roster-from-chat-answer`).
+  count never appears for a pair.
 * **A room of more than two says how many and who it can name:** "{count} people:
   {names}"; with some unnamed, "{count} people: {names}, and {unnamed} this
   device can't name yet"; with none named, "{count} people. You are one of them.
@@ -953,7 +944,7 @@ agent's.
 | whether a conversation has something unread | none | — | **0.6: pending (CIRISServer#1028)**: no read says how far a person has read, so the list draws no unread marker and no Unread filter (§2.0; CIRISConstitution#281) |
 | a room's files | the files panel of CSD-091 (`btn_chat_files`), this room's drive | CIRISServer | **live** (0.5.242) — CSD-091 §3 has the routes |
 
-| is there a chat with this person | `POST /v1/chat {key_id, create: false}` | CIRISServer | 0.7.8, asked only where the node names `chat:find`: a node without it does not read `create` and would found the chat. 200 with `state` `chat`, `waiting_for_them` (with `invitation_stands`), `accepted`, `invited_by_them` (with `proven`), `waiting_for_details`, `none` or `getting_chats` (with `catching_up {from, since, still_receiving, reachable}`); 503 with a reason when the store did not answer, which is not known, as is a word this app does not know. A chat this person left is `none`; one whose contact was removed is `chat` |
+| is there a chat with this person | `POST /v1/chat {key_id, create: false}` | CIRISServer | 0.7.8: pending (CIRISServer), asked only where the node names `chat:find`: a node without it does not read `create` and would found the chat. 200 with `state` `chat`, `waiting_for_them` (with `invitation_stands`), `accepted`, `invited_by_them` (with `proven`), `waiting_for_details`, `none` or `getting_chats` (with `catching_up {from, since, still_receiving, reachable}`); 503 with a reason when the store did not answer, which is not known, as is a word this app does not know. A chat this person left is `none`; one whose contact was removed is `chat` |
 
 ## 4. Flow (how)
 
@@ -1006,9 +997,7 @@ and a failure are three states; picking a person with a chat opens it and
 sends nothing, one without opens the sheet, and neither happens before an
 answer says which; the confirm sends `POST /v1/chat` once, a refusal stays on
 the list, and no answer reads the rooms again; the quiet 10 s read brings a
-new chat, and one that fails keeps the rows and says that the list could not be refreshed;
-Chats opened again is a new visit, on every circle, with no sheet and no line of the last one.
-`ChatsScreenDrawnTest` presses the page itself. A quiet read waits for the last one's
+new chat and a failed one changes nothing. A quiet read waits for the last one's
 answers: the rooms with the contacts, and, apart from them, the notes with the AI
 assistant's conversation, so an assistant that does not answer never holds back a
 new chat. A slow answer lengthens the wait to as long as it took, up to 30 s, and
@@ -1018,9 +1007,10 @@ a read this list and another screen ask for meanwhile is one request
 on 2026-12-19 (9 of 9 steps; `docs/ux-baseline/predicted.md`).
 Not built: the count beside Waiting for you.
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches **913,980 states** and finds
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches **80,060 states** (57,020 before the
+chat of two, the notes room and the notes row were modelled, 2026-12-18) and finds
 no law broken; TLC on `formal/csd5/CSD110.tla` must reach the same count. The
-seven reads multiply; none can be merged without saying two reads were one. Read from
+six reads multiply; none can be merged without saying two reads were one. Read from
 source, not observed on a node: every `where:` clause and the routes of §3
 beyond the rooms list. Observed on a 0.6 node: the facts of §2.2.
 
@@ -1046,13 +1036,25 @@ the circle alone, because the row's title is the group's name. Both are proposed
 ```yaml csd:code_gaps
 - id: chat-roster-from-chat-answer
   card: 'a pair names the other person from the room row''s chat_with; a room says member_count and names the members whose person it knows, from members[].person (section 2.3)'
-  code: 'on a 0.5 node (edition 1) the room row is not read: the top bar says the count of the chat answer''s member_key_ids. On every other node, and before the edition is known, it reads the room row'
-  issue: 'CIRISClient#732'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UserChatViewModel.kt
-  open_while: 'if \(!readsRoomRow\) return'
+  code: 'on edition 2 the top bar reads the room row (chat_with, member_count, members[].person); before the edition is known, or on a node that names none, it still falls to the chat answer''s memberKeyIds'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  open_while: 'pairRoster\(community\?\.memberKeyIds'
+- id: unfinished-remove-confirmed
+  card: 'removing an unfinished chat is a leave, a way out: one step with no confirm (CC 4.5.13; transitions.json confirm false at stage resignation)'
+  code: 'Remove opens the sheet a room''s Leave has (which room, what changes, who signs), and only its confirm leaves'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
+  open_while: 'tagPrefix = "community_chats_leave_unfinished"'
+- id: invite-decline-confirmed
+  card: 'declining an invitation is a way out and takes one step (CC 4.5.13, 2026-12-02); only accepting is confirmed'
+  code: 'the inbox''s Decline opens AnswerConfirm, as Accept does: request() asks a confirm whatever the answer'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InvitationsViewModel.kt
+  open_while: '_confirming\.value = InviteAnswerAsk\(invite, accept\)'
 - id: poll-keeps-answer
   card: 'a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)'
-  code: 'the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails keeps them under a line that says the list could not be refreshed. The code is right for a timed read; the model cannot say so (CSD5 section 6)'
+  code: 'the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails changes nothing: a list that went stale says so only at the next read the person asks for'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ChatsViewModel.kt
   open_while: 'private suspend fun <T> quiet\('
@@ -1068,6 +1070,12 @@ the circle alone, because the row's title is the group's name. Both are proposed
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'
+- id: silent-device-line-on-a-list
+  card: 'when the person''s other device doesn''t answer, a list says that it isn''t answering and that chats and contacts may be missing here; what it may already have with one person is said only on that person''s sheet'
+  code: 'both lists, Chats and People, draw the sheet''s sentence, mobile.chats_other_device_silent: Your other device isn''t answering. It may already have a chat with this person'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatsScreen.kt
+  open_while: 'lookKey\(ChatWithPerson\.GETTING_CHATS, getting\.reachable\)'
 ```
 
 **Not checked against the code, and so not declared:** that the pill draws the

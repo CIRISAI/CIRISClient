@@ -69,7 +69,7 @@ actual fun openUrlInBrowser(url: String): Boolean {
         ctx.startActivity(intent)
         true
     } catch (e: Exception) {
-        Log.e("Platform", "Failed to open ${url.substringBefore('?')}: ${e::class.simpleName}")
+        Log.e("Platform", "Failed to open URL: $url", e)
         false
     }
 }

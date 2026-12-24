@@ -29,10 +29,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 internal class AppSessions : ViewModel() {
     class Session internal constructor(
         val number: Int,
-        /**
-         * What the erase that ended the session before left for the sign-in screen: the address of a CIRIS that is still
-         * running with what was there. The screen has the sentence.
-         */
+        /** A sentence the session before left for the sign-in screen. */
         val notice: String?,
     ) : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()

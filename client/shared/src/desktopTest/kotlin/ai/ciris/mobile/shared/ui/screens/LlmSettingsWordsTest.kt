@@ -77,6 +77,7 @@ class LlmSettingsWordsTest {
         val rows = listOf(
             provider("1", "high"), provider("2", "normal", breaker = "open"), provider("3", "low", breaker = "half_open"),
             provider("4", "critical", limited = true), provider("5", "fallback", enabled = false), provider("local_primary", "fallback", healthy = false),
+            provider("openai_primary", "normal"),
         )
         agent.answer(providers, data("""{"providers":[${rows.joinToString()}],"total_count":${rows.size}}"""), held = held)
     }
@@ -147,7 +148,7 @@ class LlmSettingsWordsTest {
     }
 
     /** Names, addresses, the sign of a unit, what a key looks like; and what Material says itself, in the device's language. */
-    private val content = CLOUD_PROVIDERS.map { it.name } + listOf("local_primary", "http://", " ms", "sk-...", "CIRIS", "Close sheet")
+    private val content = CLOUD_PROVIDERS.map { it.name } + listOf("local_primary", "openai_primary", "http://", " ms", "sk-...", "CIRIS", "Close sheet")
     private val shownToken = Regex("""^\S{20}\.\.\.\S{10}$""")
 
     private fun everyWordIsTheBundles() {
@@ -169,7 +170,7 @@ class LlmSettingsWordsTest {
             until("the switch") { "btn_llm_settings_switch_off" in this }
             note("answered")
 
-            for (name in listOf("1", "local_primary")) {
+            for (name in listOf("1", "local_primary", "openai_primary")) {
                 press("btn_llm_settings_remove_provider.$name")
                 until("the question") { "sheet_llm_settings_remove_provider_sheet" in this }
                 note("the removal of $name")

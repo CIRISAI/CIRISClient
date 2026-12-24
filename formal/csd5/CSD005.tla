@@ -21,7 +21,6 @@ Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_names = "-"]
 Open_accept(s) == [s EXCEPT !.sheet = "accept"]
 Open_add_confirm(s) == [s EXCEPT !.sheet = "add_confirm"]
 Open_retry_confirm(s) == [s EXCEPT !.sheet = "retry_confirm"]
-Set_add_open_true(s) == [s EXCEPT !.l_add_open = "true"]
 Set_forgot_true(s) == [s EXCEPT !.l_forgot = "true"]
 Set_founding_false(s) == [s EXCEPT !.l_founding = "false"]
 Set_founding_true(s) == [s EXCEPT !.l_founding = "true"]
@@ -233,12 +232,6 @@ Press_result_dismiss ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_result_none(st)}}
 
-Press_add_again ==
-    /\ st.sheet = "none"
-    /\ (st.l_result = "removed")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_add_open_true(Set_result_none(st))}}
-
 Press_pending_retry ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_held = "true")) /\ (~(st.l_forgot = "true")))
@@ -332,7 +325,6 @@ Next ==
     \/ Press_add_submit
     \/ Press_add_open_chat
     \/ Press_result_dismiss
-    \/ Press_add_again
     \/ Press_pending_retry
     \/ Press_pending_forget
     \/ Press_chat
@@ -413,9 +405,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
-    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_keys_missing = "true")) => st.r_contacts = "ok")
     /\ ((((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true")) => st.r_invites = "ok")
-    /\ ((((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true")) => st.r_invites = "ok")
-    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true")) => st.r_contacts = "ok")
 ================================================================

@@ -42,7 +42,7 @@ class ShellDestinationTest {
             Screen.NetworkPaths, Screen.NetworkAnnounces, Screen.NetworkQueue, Screen.NetworkDiagnostics,
             Screen.NetworkContent, Screen.NetworkPeerDetail("k3"), Screen.LayerAgent, Screen.LayerFamily,
             Screen.LayerLocalCommunity, Screen.LayerGlobalCommunities, Screen.LayerAffiliations,
-            Screen.CommunityRoster("r1", "Book club"), Screen.AffiliationsRoster("r2", "Choir"), Screen.CommunityChats, Screen.AffiliationsChats,
+            Screen.CommunityRoster, Screen.AffiliationsRoster, Screen.CommunityChats, Screen.AffiliationsChats,
             Screen.LayerGlobalCommons, Screen.Commons, Screen.HouseholdMembers,
         )
     }

@@ -8,7 +8,6 @@ import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.ChatMessageHistory
 import ai.ciris.mobile.shared.models.chat.ChatTranscript
 import ai.ciris.mobile.shared.models.chat.PairRoster
-import ai.ciris.mobile.shared.models.chat.answeredWords
 import ai.ciris.mobile.shared.models.chat.WithdrawEffect
 import ai.ciris.mobile.shared.models.chat.pairRoster
 import ai.ciris.mobile.shared.models.chat.unopenedText
@@ -233,49 +232,6 @@ class ChatZeroSixTest {
     fun aOneMemberPairOn05IsDrawnAsOneNotTwo() {
         assertEquals(PairRoster.Count(1), pairRoster(listOf("me"), emptyList(), edition2 = false))
         assertEquals(PairRoster.Count(2), pairRoster(listOf("me", "them"), emptyList(), edition2 = false))
-    }
-
-    /** One person has another key in each room, and their one chat can hold the messages of several rooms (`chat:one-per-person`). */
-    @Test
-    fun onePersonsMessagesFromTwoRoomsAreOnePerson() {
-        val one = listOf(said("me", true), said("ann-in-room-1").copy(authorPerson = "ann"), said("ann-in-room-2").copy(authorPerson = "ann"))
-        assertEquals(PairRoster.Unknown, pairRoster(listOf("mine"), one, edition2 = true), "not three people")
-        val two = one + said("bo-in-room-2").copy(authorPerson = "bo")
-        assertEquals(PairRoster.Widened(3, listOf("ann", "bo")), pairRoster(listOf("mine"), two, edition2 = true))
-    }
-
-    @Test
-    fun anAnswerQuotesTheMessageItNamesWhereItsWordsAreHere() {
-        val first = CegChatMessage(attestationId = "aa", body = "\n  Shall we plant peas?  \nor beans", communityId = "r")
-        val answer = CegChatMessage(attestationId = "bb", body = "Peas", communityId = "r", replyTo = "aa")
-        assertEquals("Shall we plant peas?", answer.answeredWords(listOf(first, answer)), "its first line")
-        // An edit gives the row another id, and the answer still names the one it had.
-        assertEquals("Plant peas", answer.answeredWords(listOf(first.copy(attestationId = "cc", edits = "aa", body = "Plant peas"), answer)))
-        assertNull(first.answeredWords(listOf(first, answer)), "it answers nothing")
-        for ((why, target) in mapOf(
-            "it is not here" to first.copy(attestationId = "zz"),
-            "it was taken back" to first.copy(status = CegChatMessage.STATUS_WITHDRAWN),
-            "it did not open" to first.copy(unopenedReason = "no_key"),
-            "it is held" to first.copy(moderation = ai.ciris.mobile.shared.models.chat.RoomModeration(itemAttestationId = "aa", withheld = true)),
-            "it has no words" to first.copy(body = " "),
-        )) assertNull(answer.answeredWords(listOf(target, answer)), why)
-        val file = first.copy(body = "", file = ai.ciris.mobile.shared.models.chat.ChatInlineFile(name = "peas.jpg"))
-        assertEquals("peas.jpg", answer.answeredWords(listOf(file, answer)))
-        // A long one is cut, and never through a character of two units.
-        val long = answer.answeredWords(listOf(first.copy(body = "a".repeat(78) + "\uD83C\uDF31 and more"), answer))!!
-        assertEquals("a".repeat(78) + "…", long)
-        assertEquals(80, answer.answeredWords(listOf(first.copy(body = "a".repeat(200)), answer))!!.length)
-        assertEquals("a".repeat(80), answer.answeredWords(listOf(first.copy(body = "a".repeat(80)), answer)))
-    }
-
-    /** A reaction is a row with no words: it is read, and draws nothing. */
-    @Test
-    fun aReactionIsReadAndNotDrawnAsAnEmptyMessage() {
-        val row = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
-            CegChatMessage.serializer(), """{"attestation_id":"dd","body":null,"reaction":"👍","reply_to":"aa","dimension":"chat:message:v1","kind":"message"}""",
-        )
-        assertEquals("👍", row.reaction)
-        assertTrue(row.isWordless)
     }
 
     @Test

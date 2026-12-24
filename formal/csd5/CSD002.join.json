@@ -7,7 +7,7 @@
  "card": "CSD-002",
  "surface": "environment_graph",
  "registry_draft": 7,
- "distinct_states": 603204,
+ "distinct_states": 3708,
  "context": [
   "mode"
  ],
@@ -15,43 +15,6 @@
   "adding": {
    "type": "bool",
    "lives_while": null
-  },
-  "name": {
-   "type": "text",
-   "lives_while": "adding"
-  },
-  "category": {
-   "type": "enum",
-   "values": [
-    "none",
-    "want",
-    "need",
-    "have",
-    "can_borrow",
-    "can_barter"
-   ],
-   "lives_while": "adding"
-  },
-  "condition": {
-   "type": "enum",
-   "values": [
-    "none",
-    "new",
-    "good",
-    "fair",
-    "poor",
-    "broken"
-   ],
-   "lives_while": "adding"
-  },
-  "add_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "declined",
-    "unknown"
-   ],
-   "lives_while": "adding"
   },
   "filter": {
    "type": "enum",
@@ -96,10 +59,6 @@
      "type": "bool",
      "facet": "data"
     },
-    "cut": {
-     "type": "bool",
-     "facet": "data"
-    },
     "noted": {
      "type": "bool",
      "facet": "data"
@@ -115,7 +74,6 @@
    },
    "where": [
     "items.answer = listed or not items.rows",
-    "items.answer = listed or not items.cut",
     "items.rows or (not items.noted and not items.several and not items.generated)"
    ],
    "via": {
@@ -157,41 +115,6 @@
   "enriched": "enrichment = ok and enrichment.answer = listed and enrichment.entries"
  },
  "writes": {
-  "add": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [
-    "name",
-    "category",
-    "condition"
-   ],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "add_submit",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_environment_graph_add_submit",
-      "reason": "btn_environment_graph_add_submit__reason"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "adding",
-     "enabled": "name != blank and category != none",
-     "per": null
-    }
-   ],
-   "observed_by": "items",
-   "via": {
-    "verb": "POST",
-    "path": "/v1/memory/store"
-   }
-  },
   "remove": {
    "family": null,
    "verb": null,
@@ -288,18 +211,6 @@
    },
    "shown": "listed",
    "sent": null
-  },
-  {
-   "id": "cut",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "items"
-   },
-   "per": null,
-   "present": "listed and items.cut",
-   "tags": {
-    "root": "txt_environment_graph_cut"
-   }
   },
   {
    "id": "list",
@@ -543,82 +454,6 @@
    "present": "adding",
    "tags": {
     "root": "card_environment_graph_add_form"
-   }
-  },
-  {
-   "id": "name",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "name"
-   },
-   "per": null,
-   "present": "adding",
-   "tags": {
-    "root": "input_environment_graph_name"
-   }
-  },
-  {
-   "id": "category",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "category"
-   },
-   "per": null,
-   "present": "adding",
-   "tags": {
-    "root": "opt_environment_graph_category.can_barter"
-   }
-  },
-  {
-   "id": "quantity",
-   "primitive": "Field",
-   "bound_to": null,
-   "per": null,
-   "present": "adding",
-   "tags": {
-    "root": "input_environment_graph_quantity"
-   }
-  },
-  {
-   "id": "condition",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "condition"
-   },
-   "per": null,
-   "present": "adding",
-   "tags": {
-    "root": "opt_environment_graph_condition.broken"
-   }
-  },
-  {
-   "id": "notes",
-   "primitive": "Field",
-   "bound_to": null,
-   "per": null,
-   "present": "adding",
-   "tags": {
-    "root": "input_environment_graph_notes"
-   }
-  },
-  {
-   "id": "add_declined",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "adding and add_result = declined",
-   "tags": {
-    "root": "txt_environment_graph_add_declined"
-   }
-  },
-  {
-   "id": "add_unknown",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "adding and add_result = unknown",
-   "tags": {
-    "root": "txt_environment_graph_add_unknown"
    }
   }
  ]

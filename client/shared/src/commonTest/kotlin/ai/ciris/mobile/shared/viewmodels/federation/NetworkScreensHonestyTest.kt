@@ -8,8 +8,6 @@ import ai.ciris.mobile.shared.models.federation.FederationMetricsResponse
 import ai.ciris.mobile.shared.models.federation.peerCountReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
-import ai.ciris.mobile.shared.viewmodels.Reading
-import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
@@ -89,8 +87,9 @@ class NetworkScreensHonestyTest {
     @Test
     fun queueCountersAreNotReadUntilAReadArrives() {
         val vm = NetworkQueueViewModel(deadClient()).also { made += it }
-        assertEquals(Reading.Idle, vm.metrics.value, "a counter nobody read is not 0")
-        assertNull(vm.metrics.value.answer())
+        assertNull(vm.queueDepth, "a counter nobody read is not 0")
+        assertNull(vm.envelopesSent)
+        assertNull(vm.sendFailures)
     }
 
     // ── CSD-032 Identity: a zero the node cannot vouch for ────────────────

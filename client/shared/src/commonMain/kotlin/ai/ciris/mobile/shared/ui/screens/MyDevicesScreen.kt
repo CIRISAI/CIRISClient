@@ -141,8 +141,6 @@ fun MyDevicesScreen(
     selfRoster: SelfRosterViewModel? = null,
     /** When the devices are read again after a device was added. A test shortens it. */
     seatReadAfterMs: List<Long> = SEAT_READ_AFTER_MS,
-    /** The destinations shell: this device's row opens its page, the one More's "This device" opens (CSD-149 §2.2). */
-    onOpenThisDevice: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) { viewModel.load() }
     val nodes by viewModel.ownedNodes.collectAsState()
@@ -244,23 +242,13 @@ fun MyDevicesScreen(
                                         modifier = Modifier.testable("txt_my_devices_this_device.${node.keyId}", here),
                                     )
                                 }
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (node.isSelf && onOpenThisDevice != null) {
-                                        OutlinedButton(
-                                            onClick = onOpenThisDevice,
-                                            modifier = Modifier.testableClickable("btn_my_devices_open_this_device.${node.keyId}") { onOpenThisDevice() },
-                                        ) { Text(localizedString("mobile.files_open")) }
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.askRelease(node.keyId) },
-                                        enabled = release !is ReleaseState.Working,
-                                        modifier = Modifier.testableClickable(
-                                            "btn_identity_release_${node.keyId}", enabled = release !is ReleaseState.Working,
-                                        ) {
-                                            viewModel.askRelease(node.keyId)
-                                        },
-                                    ) { Text(localizedString("mobile.identity_release_button")) }
-                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.askRelease(node.keyId) },
+                                    enabled = release !is ReleaseState.Working,
+                                    modifier = Modifier.testableClickable("btn_identity_release_${node.keyId}") {
+                                        viewModel.askRelease(node.keyId)
+                                    },
+                                ) { Text(localizedString("mobile.identity_release_button")) }
                             }
                         }
                     }

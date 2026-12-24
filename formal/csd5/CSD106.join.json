@@ -7,7 +7,7 @@
  "card": "CSD-106",
  "surface": "layer_family",
  "registry_draft": 7,
- "distinct_states": 24382,
+ "distinct_states": 24102,
  "context": [
   "circle"
  ],
@@ -146,8 +146,7 @@
   "here": "inbox = ok and inbox.kind = listed and ((circle = family and inbox.place = household) or (circle = community and inbox.place in [community, both]) or (circle = affiliations and inbox.place in [affiliations, both]))",
   "rows": "hub and roster = ok and roster.kind = listed and roster.state != none",
   "accepted_row": "rows and roster.state in [accepted, accepted_quorum]",
-  "seat_known": "community_hub and accepted_row and seats = ok and seats.kind = listed",
-  "seat_unread": "community_hub and (seats = failed or (seats = ok and seats.kind = refused))"
+  "seat_known": "community_hub and accepted_row and seats = ok and seats.kind = listed"
  },
  "writes": {
   "accept": {
@@ -188,7 +187,7 @@
      "opened_by": [
       {
        "id": "accept",
-       "present": "here",
+       "present": "here and not inbox.affil",
        "enabled": null,
        "per": "invite",
        "tags": {
@@ -463,16 +462,6 @@
    }
   },
   {
-   "id": "decline_means",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "here",
-   "tags": {
-    "root": "txt_layer_family_decline_means"
-   }
-  },
-  {
    "id": "answer_refusal",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -573,7 +562,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "seat_unread",
+   "present": "community_hub and rows and seats = failed",
    "tags": {
     "root": "txt_layer_family_seat_read_failed"
    }

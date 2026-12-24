@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Data models for OpenClaw skill import and Skill Studio.
@@ -188,19 +189,20 @@ data class SkillDraft(
     val localId: String? = null
 ) {
     /**
-     * Generate SKILL.md content from this draft.
+     * Generate SKILL.md content from this draft. Its head is YAML, where a colon, a `#`, a line break or a bare number in
+     * what a person typed means something else, so every value is written as a string in quotes ([quoted]).
      */
     fun toSkillMd(): String = buildString {
         appendLine("---")
-        appendLine("name: $name")
-        if (description.isNotBlank()) appendLine("description: $description")
-        appendLine("version: $version")
-        if (author.isNotBlank()) appendLine("author: $author")
-        if (homepage.isNotBlank()) appendLine("homepage: $homepage")
-        if (license.isNotBlank()) appendLine("license: $license")
+        appendLine("name: ${quoted(name)}")
+        if (description.isNotBlank()) appendLine("description: ${quoted(description)}")
+        appendLine("version: ${quoted(version)}")
+        if (author.isNotBlank()) appendLine("author: ${quoted(author)}")
+        if (homepage.isNotBlank()) appendLine("homepage: ${quoted(homepage)}")
+        if (license.isNotBlank()) appendLine("license: ${quoted(license)}")
         appendLine("category: ${category.value}")
         if (tags.isNotEmpty()) {
-            appendLine("tags: [${tags.joinToString(", ")}]")
+            appendLine("tags: [${tags.joinToString(", ") { quoted(it) }}]")
         }
 
         // OpenClaw metadata block
@@ -210,10 +212,10 @@ data class SkillDraft(
             if (environmentVariables.isNotEmpty() || requiredBinaries.isNotEmpty()) {
                 appendLine("    requires:")
                 if (environmentVariables.isNotEmpty()) {
-                    appendLine("      env: [${environmentVariables.joinToString(", ") { it.name }}]")
+                    appendLine("      env: [${environmentVariables.joinToString(", ") { quoted(it.name) }}]")
                 }
                 if (requiredBinaries.isNotEmpty()) {
-                    appendLine("      bins: [${requiredBinaries.joinToString(", ")}]")
+                    appendLine("      bins: [${requiredBinaries.joinToString(", ") { quoted(it) }}]")
                 }
             }
         }
@@ -249,6 +251,9 @@ data class SkillDraft(
             }
         }
     }
+
+    /** A string as JSON writes it, which YAML reads as it stands. */
+    private fun quoted(value: String): String = JsonPrimitive(value).toString()
 
     /**
      * What the draft still needs before it can be previewed.

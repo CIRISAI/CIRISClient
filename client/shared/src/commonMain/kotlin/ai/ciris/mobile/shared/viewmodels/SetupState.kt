@@ -242,8 +242,6 @@ data class AddDeviceSetupState(
     val cancelOutcome: AddDeviceCancelOutcome? = null,
     /** The node's English when a cancel was refused for another reason (the request stays live). */
     val cancelError: String? = null,
-    /** That refusal's id: its sentence in the person's language comes before the node's English. */
-    val cancelErrorId: String? = null,
     /** The cancel got no answer: it is not known whether the request was withdrawn. The wizard re-reads. */
     val cancelUnsure: Boolean = false,
     /** The re-read after a cancel with no answer found the join still live: the cancel did not land. */
@@ -440,17 +438,14 @@ data class VerifyStatusResponse(
     val loaded: Boolean,
     /** The device's own release. Not CIRISVerify's: that is [verifyVersion]. */
     val version: String? = null,
-    /** The CIRISVerify release the answer was computed with (from CIRISServer 0.7.7). */
+    /** The CIRISVerify release the answer was computed with (0.7.7: pending, CIRISServer). */
     @SerialName("verify_version")
     val verifyVersion: String? = null,
-    /** This device's own software check (from CIRISServer 0.7.7). Null when the answer has none. */
+    /** This device's own software check (0.7.7: pending, CIRISServer). Null when the answer has none. */
     val manifest: SoftwareManifest? = null,
     /** The AI assistant's own software check, the same shape (pending, CIRISAgent). */
     @SerialName("agent_manifest")
     val agentManifest: SoftwareManifest? = null,
-    /** Said by the read, not by the answer: this device answered for itself, so nothing in it is the AI assistant's. */
-    @kotlinx.serialization.Transient
-    val deviceAnswer: Boolean = false,
     /** CIRIS Agent version */
     @SerialName("agent_version")
     val agentVersion: String? = null,

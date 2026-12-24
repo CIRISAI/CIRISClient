@@ -256,23 +256,12 @@ class OneNodePerHomeTest {
         )
         sup.tick()
         ProcessHandle.of(first).get().destroyForcibly()
-        // Until the app's own handle says so: Java's Process is some milliseconds behind the pid, and it is what the look asks.
-        while (r.hostLiveness() == HostLiveness.ALIVE) delay(5)
+        while (alive(first)) delay(20)
         t += 1_000; sup.tick() // no answer, however it fails to: the process says it
         assertEquals(2, starts().size)
         assertEquals(serving(), r.startedPid)
         t += 1_000; sup.tick()
         assertEquals(ai.ciris.mobile.shared.backend.BackendState.Live, sup.state.value)
-    }
-
-    /** The lights of the startup screen are what a runtime counted (CSD-080). This one counts nothing, and makes no "1 of 1" of an answer. */
-    @Test
-    fun aNodeThatServesIsNoCountOfServicesOrSteps() = runBlocking<Unit> {
-        val r = runtime()
-        assertTrue(r.startServer().isSuccess)
-        assertEquals(true, r.checkHealth().getOrNull(), "it serves")
-        assertEquals(0 to 0, r.getServicesStatus().getOrNull())
-        assertEquals(0 to 0, r.getPrepStatus().getOrNull())
     }
 
     @Test

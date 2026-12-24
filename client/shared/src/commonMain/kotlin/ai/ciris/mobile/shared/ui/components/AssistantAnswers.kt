@@ -21,7 +21,7 @@ fun assistantSaidText(said: AssistantSaid): String = when (said) {
 }
 
 /** The bundle's sentence for the reason the answer named, null when it named none. */
-internal fun ReadFailure.reasonKey(): String? = when (this) {
+private fun ReadFailure.reasonKey(): String? = when (this) {
     is ReadFailure.Refused -> textKey
     is ReadFailure.Failed -> because
     is ReadFailure.NotOnThisNode -> null

@@ -99,7 +99,7 @@ class NetworkPeerDetailSasTest {
         assertEquals(SasRead.NotInDirectory, sasReadFailureOf(NodeRefusal.fromBody(404,
             """{"error":"PEER_SAS_UNAVAILABLE","key_id":"k","detail":"peer key_id not found in federation directory: \"k\""}""")))
         assertIs<SasRead.RouteAbsent>(sasReadFailureOf(NodeRefusal.fromBody(404, "")))
-        assertNull(assertIs<SasRead.Failed>(sasReadFailureOf(NodeRefusal.fromBody(503, """{"error":"store: down"}"""))).detail, "that is for the log")
+        assertIs<SasRead.Failed>(sasReadFailureOf(NodeRefusal.fromBody(503, """{"error":"store: down"}""")))
         assertIs<SasRead.Failed>(sasReadFailureOf(RuntimeException("connection refused")))
     }
 

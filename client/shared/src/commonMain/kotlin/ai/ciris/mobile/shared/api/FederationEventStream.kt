@@ -189,7 +189,7 @@ class FederationEventStream(
         val data = try {
             jsonParser.parseToJsonElement(dataJson).jsonObject
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "SSE parse error: ${e.message}, raw=${dataJson.length} characters")
+            PlatformLogger.w(TAG, "SSE parse error: ${e.message}, raw=${dataJson.take(120)}")
             return null
         }
 

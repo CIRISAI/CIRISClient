@@ -18,7 +18,9 @@ import kotlinx.coroutines.launch
  *
  * Owns the agent-mode READ (`GET /v1/system/agent-mode`, the Network card,
  * CSD-036) plus the
- * Edge-federation address surface.
+ * Edge-federation address surface. The hub's live-stats strip stays in
+ * placeholder mode until Edge 1.0 exposes the corresponding FFI surface;
+ * we model that as the absence of values rather than fake numbers.
  */
 class NetworkViewModel(
     private val apiClient: CIRISApiClient,

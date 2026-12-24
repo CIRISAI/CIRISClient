@@ -71,11 +71,11 @@ sealed interface ContactCodeState {
      */
     data object Unreachable : ContactCodeState
 
-    /** `contact_code_error`: no answer came, or one that names no reason (a bare 404 is that too: every node serves this route). */
-    data object Failed : ContactCodeState
-
-    /** The node said no, and [reasonId] is why. Drawn by that id and by nothing else the answer said. */
-    data class Refused(val reasonId: String) : ContactCodeState
+    /**
+     * `contact_code_error`: the node refused (by id when it gave one) or did not
+     * answer. A 404 with no id is "did not answer": [reasonId] is null.
+     */
+    data class Failed(val reasonId: String?, val detail: String?) : ContactCodeState
 }
 
 /** `btn_contact_code_make_reachable` — the announce act from the unreachable card. */
@@ -83,21 +83,9 @@ sealed interface MakeReachableState {
     data object Idle : MakeReachableState
     data object Busy : MakeReachableState
 
-    /**
-     * The owner-binding is stated to the whole federation. [nextStartAnnounced]: the answer says that this device's next
-     * start is announced, which is what puts it in a code (CIRISServer#1059). A node before v0.7.7 says nothing about it,
-     * and nothing is promised.
-     */
-    data class Done(val nextStartAnnounced: Boolean) : MakeReachableState
-
-    /** The node said no. [reasonId] is why, when it named a reason. */
-    data class Refused(val reasonId: String?) : MakeReachableState
-
-    /**
-     * No answer: not known. [listed] is what the node then said about this device: it is among the ones its owner made
-     * known (true), it is not (false), or that is not known either (null).
-     */
-    data class NotKnown(val listed: Boolean? = null) : MakeReachableState
+    /** Announced. The owner-binding is federation-wide now; the network announce follows at next boot. */
+    data class Done(val takesEffect: String?) : MakeReachableState
+    data class Failed(val detail: String?) : MakeReachableState
 }
 
 /** The last add's outcome, for the add card's success line. */
