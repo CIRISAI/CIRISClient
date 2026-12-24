@@ -14501,8 +14501,8 @@ class CIRISApiClient internal constructor(
             val json = Json.parseToJsonElement(jsonString).jsonObject
             val data = json["data"]?.jsonObject ?: throw RuntimeException("API returned null data")
 
-            // Parse entries
-            val entriesObj = data["entries"]?.jsonObject ?: JsonObject(emptyMap())
+            // Parse entries. An answer without them could not be read: it does not say that no source reported anything.
+            val entriesObj = data["entries"]?.jsonObject ?: throw RuntimeException("API returned no entries")
             val entries = mutableMapOf<String, Any>()
             for ((key, value) in entriesObj) {
                 entries[key] = when {
@@ -14516,11 +14516,11 @@ class CIRISApiClient internal constructor(
             // Parse stats
             val statsObj = data["stats"]?.jsonObject
             val stats = EnrichmentCacheStatsData(
-                entries = statsObj?.get("entry_count")?.jsonPrimitive?.int ?: 0,
-                hits = statsObj?.get("hits")?.jsonPrimitive?.int ?: 0,
-                misses = statsObj?.get("misses")?.jsonPrimitive?.int ?: 0,
-                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.double ?: 0.0,
-                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.boolean ?: false
+                entries = statsObj?.get("entry_count")?.jsonPrimitive?.intOrNull,
+                hits = statsObj?.get("hits")?.jsonPrimitive?.intOrNull,
+                misses = statsObj?.get("misses")?.jsonPrimitive?.intOrNull,
+                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.doubleOrNull,
+                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.booleanOrNull
             )
 
             logInfo(method, "Context enrichment fetched: ${entries.size} entries, hitRate=${stats.hitRatePct}%")
@@ -14561,7 +14561,8 @@ class CIRISApiClient internal constructor(
             client.close()
 
             val json = Json.parseToJsonElement(jsonString).jsonObject
-            val dataArray = json["data"]?.jsonArray ?: JsonArray(emptyList())
+            // An answer without a list could not be read; it is not an empty list (CSD-002).
+            val dataArray = json["data"] as? JsonArray ?: throw RuntimeException("API returned null data")
 
             val items = dataArray.mapNotNull { element ->
                 val nodeObj = element.jsonObject
@@ -14569,6 +14570,7 @@ class CIRISApiClient internal constructor(
                     val attrsObj = nodeObj["attributes"]?.jsonObject ?: JsonObject(emptyMap())
                     val attributes = mutableMapOf<String, Any>()
                     for ((k, v) in attrsObj) {
+                        if (v is kotlinx.serialization.json.JsonNull) continue // not sent, and not the word "null"
                         attributes[k] = when {
                             v is JsonObject -> v.toString()
                             v is JsonArray -> v.toString()
@@ -14582,14 +14584,13 @@ class CIRISApiClient internal constructor(
                         id = nodeObj["id"]?.jsonPrimitive?.content ?: "",
                         type = nodeObj["type"]?.jsonPrimitive?.content ?: "OBJECT",
                         attributes = attributes,
-                        createdAt = nodeObj["updated_at"]?.jsonPrimitive?.contentOrNull,
-                        communityShared = false
+                        createdAt = nodeObj["updated_at"]?.jsonPrimitive?.contentOrNull
                     )
                 } catch (e: Exception) {
                     logWarn(method, "Failed to parse item: ${e.message}")
                     null
                 }
-            }
+            }.filter { it.id.isNotBlank() && it.category != null } // the scope also holds nodes that are no items
 
             logInfo(method, "Fetched ${items.size} environment items")
             items
@@ -14602,14 +14603,14 @@ class CIRISApiClient internal constructor(
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int,
-        condition: String,
+        quantity: Int?,
+        condition: String?,
         notes: String?
-    ): EnvironmentGraphNodeData {
+    ) {
         val method = "createEnvironmentItem"
-        logInfo(method, "Creating environment item: $name")
+        logInfo(method, "Creating an environment item")
 
-        return try {
+        try {
             val client = agentHttpClient {
                 install(ContentNegotiation) {
                     json(Json { ignoreUnknownKeys = true; isLenient = true })
@@ -14617,11 +14618,12 @@ class CIRISApiClient internal constructor(
             }
 
             val nodeId = "item_${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}"
+            // Only what the person gave: a value filled in here reads as something they said (CIRISClient#691).
             val attributes = buildJsonObject {
                 put("name", name)
                 put("category", category)
-                put("quantity", quantity)
-                put("condition", condition)
+                quantity?.let { put("quantity", it) }
+                condition?.let { put("condition", it) }
                 notes?.let { put("notes", it) }
             }
 
@@ -14644,32 +14646,34 @@ class CIRISApiClient internal constructor(
                 throw answered(response, "API error: HTTP ${response.status}")
             }
 
+            val body = response.bodyAsText()
             client.close()
+            memoryWriteDone(body)
             logInfo(method, "Created environment item: $nodeId")
-
-            EnvironmentGraphNodeData(
-                id = nodeId,
-                type = "CONCEPT",
-                attributes = mapOf(
-                    "name" to name,
-                    "category" to category,
-                    "quantity" to quantity,
-                    "condition" to condition
-                ).let { if (notes != null) it + ("notes" to notes) else it },
-                createdAt = null,
-                communityShared = false
-            )
         } catch (e: Exception) {
             logException(method, e)
             throw e
         }
     }
 
-    override suspend fun deleteEnvironmentItem(nodeId: String): Boolean {
+    /**
+     * What a write of the AI assistant's memory came to is in the body of its 200 (`data.status`): `ok` is done, and
+     * `denied` is its no (CSD-002). Any other word, or none, does not say.
+     */
+    private fun memoryWriteDone(body: String) {
+        val data = (Json.parseToJsonElement(body) as? JsonObject)?.get("data") as? JsonObject
+        when ((data?.get("status") as? JsonPrimitive)?.contentOrNull) {
+            "ok" -> Unit
+            "denied" -> throw RuntimeActionDeclined("denied")
+            else -> throw RuntimeException("API did not say what became of the write")
+        }
+    }
+
+    override suspend fun deleteEnvironmentItem(nodeId: String) {
         val method = "deleteEnvironmentItem"
         logInfo(method, "Deleting environment item: $nodeId")
 
-        return try {
+        try {
             val client = agentHttpClient {
                 install(ContentNegotiation) {
                     json(Json { ignoreUnknownKeys = true; isLenient = true })
@@ -14677,22 +14681,23 @@ class CIRISApiClient internal constructor(
             }
 
             // Pass scope=environment to delete from correct graph scope
-            val response = client.delete("$baseUrl/v1/memory/$nodeId?scope=environment") {
+            val response = client.delete("$baseUrl/v1/memory/${nodeId.encodeURLPathPart()}?scope=environment") {
                 authHeader()?.let { header("Authorization", it) }
             }
 
-            client.close()
-
-            if (response.status == HttpStatusCode.OK) {
-                logInfo(method, "Deleted environment item: $nodeId")
-                true
-            } else {
-                logError(method, "Failed to delete: ${response.status}")
-                false
+            if (response.status != HttpStatusCode.OK) {
+                logError(method, "API returned non-success status: ${response.status}")
+                client.close()
+                throw answered(response, "API error: HTTP ${response.status}")
             }
+
+            val body = response.bodyAsText()
+            client.close()
+            memoryWriteDone(body)
+            logInfo(method, "Deleted environment item: $nodeId")
         } catch (e: Exception) {
             logException(method, e)
-            false
+            throw e
         }
     }
 

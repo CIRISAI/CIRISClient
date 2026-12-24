@@ -5146,7 +5146,7 @@ private fun CIRISAppSession(
                         environmentInfoViewModel.showAddDialog(true)
                     },
                     onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating an item")
                         environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
                     },
                     onDeleteItem = { nodeId ->
@@ -5155,7 +5155,8 @@ private fun CIRISAppSession(
                     },
                     onDismissAddDialog = {
                         environmentInfoViewModel.showAddDialog(false)
-                    }
+                    },
+                    onRemoveAsked = { environmentInfoViewModel.removeAsked() },
                 )
             }
 
