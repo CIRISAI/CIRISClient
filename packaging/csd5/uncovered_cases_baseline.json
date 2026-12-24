@@ -331,6 +331,10 @@
   "CSD-026 save=failed",
   "CSD-026 save=refused"
  ],
+ "CSD-029": [
+  "CSD-029 agent.answer=limited",
+  "CSD-029 agent.answer=refused"
+ ],
  "CSD-030": [
   "CSD-030 destinations.answer=limited",
   "CSD-030 destinations.answer=refused",
