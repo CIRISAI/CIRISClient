@@ -862,6 +862,7 @@ class NodeSwitcherViewModel(
             claimError = null,
             claimFailure = null,
             claimErrorDetail = null,
+            claimMaybeYours = false,
             claimNoAnswer = null,
             claimedRole = null,
             claimAnchor = StepOutcome(),
@@ -897,6 +898,7 @@ class NodeSwitcherViewModel(
                     apiClient.claimRemote(nodeCode = code, claimPin = pin, cohortScope = scope, targetUrl = url)
                 }).invoke(targetNodeCode, claimPin.trim(), cohortScope, profile.baseUrl)
                 PlatformLogger.i(TAG, "[claimAdmin] local node claimed ${profile.baseUrl} → role=${resp.role}")
+                if (resp.role != null) claimsUnanswered -= profile.pinnedKeyId
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
                     claimedRole = resp.role,
@@ -925,9 +927,17 @@ class NodeSwitcherViewModel(
                 // claiming a fleet. Classified on the server's stable codes.
                 val said = ai.ciris.mobile.shared.models.claimRefusalText(refusal.statusCode, refusal.reasonId, refusal.body)
                 val failure = ai.ciris.mobile.shared.models.classifyClaimFailure(said)
+                // This device says the same whether the claim never got to the other one or that one's answer was lost
+                // (CIRISServer 0.7.8, `src/claim_remote.rs`: every failed send is this id): not known either.
+                if (refusal.reasonId == "claim.target_unreachable") {
+                    claimWithoutAnAnswer(profile, failure)
+                    return
+                }
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
                     claimFailure = failure,
+                    claimMaybeYours = failure == ai.ciris.mobile.shared.models.ClaimFailure.ALREADY_CLAIMED &&
+                        profile.pinnedKeyId in claimsUnanswered,
                     // What was said is KEPT whole alongside the classification,
                     // never replaced by it.
                     claimErrorDetail = said,
@@ -940,12 +950,16 @@ class NodeSwitcherViewModel(
         }
     }
 
+    /** The devices (by key) whose claim got no answer: an owner one of them has afterwards can be this person. */
+    private val claimsUnanswered = mutableSetOf<String?>()
+
     /**
      * The claim got no answer, so it isn't known whether it landed (CSD-085, CIRISClient#680). This device's own list of
-     * what its owner owns is read once and the page says what it holds. The claim is never sent again from here.
+     * what its owner owns is read once and the page says what it holds, after [because] where this device said why. The
+     * claim is never sent again from here.
      */
-    private suspend fun claimWithoutAnAnswer(profile: NodeProfile) {
-        val asked = _bootstrap.value.copy(claimInProgress = false, claimNoAnswer = ClaimAfterNoAnswer.READING)
+    private suspend fun claimWithoutAnAnswer(profile: NodeProfile, because: ai.ciris.mobile.shared.models.ClaimFailure? = null) {
+        val asked = _bootstrap.value.copy(claimInProgress = false, claimFailure = because, claimNoAnswer = ClaimAfterNoAnswer.READING)
         _bootstrap.value = asked
         val owned = reload()
         val found = when {
@@ -953,6 +967,7 @@ class NodeSwitcherViewModel(
             owned.nodes.any { it.keyId == profile.pinnedKeyId } -> ClaimAfterNoAnswer.YOURS
             else -> ClaimAfterNoAnswer.NOT_LISTED
         }
+        if (found == ClaimAfterNoAnswer.YOURS) claimsUnanswered -= profile.pinnedKeyId else claimsUnanswered += profile.pinnedKeyId
         // Only on the claim it is about: the person may have started over while the list was read.
         _bootstrap.update { if (it === asked) it.copy(claimNoAnswer = found) else it }
     }
@@ -1162,6 +1177,8 @@ data class NodeBootstrapState(
      * happened, and an unrecognised refusal must still reach the operator.
      */
     val claimErrorDetail: String? = null,
+    /** The device has an owner already, and an earlier claim of it got no answer: that owner can be this person. */
+    val claimMaybeYours: Boolean = false,
     /** The claim got no answer: what this device's own list said about it. `null` when the claim was answered. */
     val claimNoAnswer: ClaimAfterNoAnswer? = null,
     /** The owner's approval of the signed template's base link, folded into the claim; NONE when nothing was approved. */
