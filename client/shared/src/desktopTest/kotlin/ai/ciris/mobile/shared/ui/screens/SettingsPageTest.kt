@@ -280,7 +280,7 @@ class SettingsPageTest {
         press("btn_mode_client"); press("btn_mode_confirm")
         until("the no") { "txt_agent_settings_mode_declined" in this }
         val room = this["txt_agent_settings_mode_declined"].orEmpty()
-        assertTrue("40 GB" in room && "256 GB" in room, room)
+        assertTrue("40.0 GB" in room && "256 GB" in room, room)
         untilAsked(mode, 2)
 
         agent.answer(setMode, """{"detail":"Insufficient permissions. Requires SYSTEM_ADMIN role or higher."}""", status = 403)
@@ -452,6 +452,8 @@ class SettingsPageTest {
         visit(onResetSetup = { opened++ }) {
             press("btn_rerun_setup")
             until("the question") { "sheet_agent_settings_rerun_confirm" in this }
+            // This is a computer: the app ends itself and nothing starts it again, so the question says so.
+            assertEquals("The app closes first. Setup opens when you start CIRIS again.", this["sheet_agent_settings_rerun_confirm__note"])
             press("btn_reset_confirm")
             untilText("txt_agent_settings_reset_not_done", "The AI assistant's settings couldn't be cleared, so setup didn't open. Try again.")
             assertEquals(0, opened, "setup opened over settings that are still there")

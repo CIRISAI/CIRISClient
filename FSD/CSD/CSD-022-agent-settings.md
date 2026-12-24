@@ -305,7 +305,8 @@ instances:
   - {id: theme, primitive: Choice, var: theme, was: "chip_color_$theme"}
   - {id: brightness, primitive: Choice, var: brightness, was: "chip_brightness_$pref"}
   # Its confirmation: what it clears (the AI assistant's settings), what it keeps (conversations, memory, audit logs, the
-  # key), and where clearing data is, from mobile.settings_ai_setup_again_confirm and _body.
+  # key), and where clearing data is, from mobile.settings_ai_setup_again_confirm and _body. Its note is for a computer
+  # only, where the app closes (mobile.settings_ai_setup_again_closes; gap rerun-closes-on-desktop).
   - id: rerun_confirm
     primitive: ConfirmSheet
     shows: []
@@ -432,8 +433,9 @@ parts:
 
 The model above is the screen as it should be drawn. The code draws most of it, under its old tags (the
 the `was:` entries). Where it does something else, the difference is one entry below, and
-`packaging/check_csd_code_gaps.py` proves each entry against the tree. Two are left, and both wait for the
-owner: a switch of the mode is confirmed, and the answer about local communities can't be taken back.
+`packaging/check_csd_code_gaps.py` proves each entry against the tree. Three are left. Two wait for the
+owner: a switch of the mode is confirmed, and the answer about local communities can't be taken back. The third:
+on a computer, setting up the AI assistant again closes the app and nothing starts it again.
 
 ```yaml csd:code_gaps
 - id: mode-switch-confirmed
@@ -451,6 +453,12 @@ owner: a switch of the mode is confirmed, and the answer about local communities
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'LocalCommunityIntent\.UNANSWERED to \(|opt_agent_settings_communities\.unanswered'
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
+- id: rerun-closes-on-desktop
+  card: 'once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone'
+  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again'
+  issue: 'CIRISClient#703'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
+  open_while: 'settings_ai_setup_again_closes'
 ```
 
 The code's confirm before a switch, as the model would hold it if it were ruled for. It is not gated:

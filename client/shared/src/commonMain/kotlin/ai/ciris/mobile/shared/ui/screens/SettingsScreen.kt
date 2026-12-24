@@ -23,6 +23,7 @@ import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
+import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
@@ -147,11 +148,7 @@ fun SettingsScreen(
             onDismissRequest = { showResetConfirmDialog = false },
             modifier = Modifier.testable("sheet_agent_settings_rerun_confirm"),
             title = { Text(localizedString("mobile.settings_ai_setup_again_confirm")) },
-            text = {
-                Text(
-                    localizedString("mobile.settings_ai_setup_again_body")
-                )
-            },
+            text = { RerunQuestion() },
             confirmButton = {
                 Button(
                     onClick = {
@@ -519,6 +516,16 @@ private fun aiConfigState(isLoading: Boolean, config: ai.ciris.mobile.shared.api
     isLoading -> "loading"
     config == null -> "error"
     else -> "populated"
+}
+
+/** What setting up the AI assistant again clears and keeps; on a computer also that the app closes: nothing starts it again there. */
+@Composable
+private fun RerunQuestion() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(localizedString("mobile.settings_ai_setup_again_body"))
+    if (isDesktop()) {
+        val closes = localizedString("mobile.settings_ai_setup_again_closes")
+        Text(closes, modifier = Modifier.testable("sheet_agent_settings_rerun_confirm__note", closes))
+    }
 }
 
 /** The line under LLM settings: CIRIS's proxy, or the provider and the model. */
