@@ -231,6 +231,7 @@ reads:
   # GET /v1/setup/owned-nodes (src/auth/bootstrap.rs owned_nodes), same members on 0.5 and 0.6.
   # pair: the node names an owned node other than this one (ConsentObjectsViewModel.loadNodes).
   nodes:
+    via: {verb: GET, path: /v1/setup/owned-nodes}
     of: []
     carries:
       pair: {type: bool, facet: data}
@@ -239,6 +240,7 @@ writes:
   # The grant is the node's consent:replication row to a named peer node, placed at the
   # federation. The attest cell widens by scope and is confirmed (CC 4.5.13).
   setup:
+    via: {verb: POST, path: /v1/federation/peering}
     sends: []
     row: {family: "consent:replication:{version}", verb: attest, scope: federation}
     confirm: true
@@ -246,6 +248,7 @@ writes:
   # POST /v1/federation/peering/revoke on node A (src/contacts_chat.rs revoke_grant),
   # signed by the person. The withdraw cell is a way out: one step, no confirm.
   revoke:
+    via: {verb: POST, path: /v1/federation/peering/revoke}
     sends: []
     row: {family: "consent:replication:{version}", verb: withdraw, scope: federation}
     confirm: false

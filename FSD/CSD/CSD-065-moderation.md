@@ -483,7 +483,7 @@ instances:
       error: "verdict = failed"
       not_on_this_node: "verdict = ok and verdict.kind = not_mounted"
       populated: "verdict = ok and verdict.kind = verdict"
-    was: {idle: txt_named_moderator_none, loading: spinner_named_moderator, error: txt_named_moderator_error, not_on_this_node: txt_named_moderator_not_on_this_node}
+    was: {idle: txt_named_moderator_none, loading: spinner_named_moderator, error: txt_named_moderator_error, not_on_this_node: txt_named_moderator_not_on_this_node, populated: txt_named_moderator_verdict}
   - {id: verdict_word, primitive: FieldRow, of: verdict, present: "verdict = ok and verdict.kind = verdict", was: txt_named_moderator_verdict}
   - {id: fails_secure, primitive: FieldRow, of: verdict, present: "verdict = ok and verdict.kind = verdict", was: txt_named_moderator_fails_secure}
   - {id: candidate, primitive: FieldRow, of: verdict, present: "verdict = ok and verdict.candidate", was: row_named_moderator_candidate}

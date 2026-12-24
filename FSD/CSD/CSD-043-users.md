@@ -326,7 +326,7 @@ acts:
   - {id: previous_page, present: "paged and not opened", enabled: "roster.pages in [middle, last]", reason: mobile.users_page_count, effect: [{ask: roster}]}
   - {id: next_page, present: "paged and not opened", enabled: "roster.pages in [first, middle]", reason: mobile.users_page_count, effect: [{ask: roster}]}
   # A row's press opens its sheet and asks for that account.
-  - {id: open, per: user, present: "has_rows and not opened", effect: [{set: {opened: true}}, {ask: detail}]}
+  - {id: open, per: user, present: "has_rows and not opened", effect: [{set: {opened: true}}, {ask: detail}], was: "item_user_${user.userId}"}
   # The sheet's close, and a swipe or a tap outside it (onDismissRequest), which do the same.
   - {id: details_close, present: opened, effect: [{set: {opened: false}}, {drop: [detail]}], was: btn_user_details_close}
 ```

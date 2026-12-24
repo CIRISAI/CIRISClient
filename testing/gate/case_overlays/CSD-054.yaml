@@ -1,0 +1,76 @@
+# CSD-054, Consent: the members the prototype proposes; nothing the card says is changed.
+# Every route here is the AI assistant's. A device without it answers GET /v1/consent/status with a bare 404, and the app does not ask it
+# for the three partnership routes (CIRISApiClient.kt:18258, nodeSkip).
+# Not said here: `record.impact` and `record.audit`. Two other routes answer them, and what they answer on a fresh device is not recorded.
+given:
+  request: partnership_request
+  /v1/partnership/history/{user_id}: partnership_request
+tags:
+  # the button is btn_stream_<the stream's id>, and the id is the assistant's (ConsentScreen.kt, StreamCard)
+  to_temporary: [btn_stream_temporary]
+  to_anonymous: [btn_stream_anonymous]
+  partner: [btn_stream_partnered]
+merge:
+  inputs:
+    reads:
+      record:
+        only_with: agent
+        answers:
+          partnered:  {real: assistant, carries: {answer: answered, stream: partnered, pending: false}}      # the setup writes it: routes/setup/complete.py:194-287
+          no_record:  {status: 200, body: {has_consent: false, user_id: csd-case, message: "No consent record found. Consent will be created on first interaction."},
+                       carries: {answer: answered, stream: none, pending: false, impact: false}}             # routes/consent.py:184-190
+          stopped:    {status: 423, body: &stopped {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:00:00Z"}},
+                       carries: {answer: refused, stream: none, pending: false, impact: false, audit: false}}      # middleware/held_allowlist.py:52-81
+          no_session: {status: 401, body: {detail: "Invalid session token"},
+                       carries: {answer: declined, stream: none, pending: false, impact: false, audit: false}}     # dependencies/auth.py:338
+          limited:    {status: 429, body: &limited {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."},
+                       carries: {answer: limited, stream: none, pending: false, impact: false, audit: false}}      # middleware/rate_limiter.py:300-316
+          not_served: {status: 404, body: &not_served "no such route on this node or its brain",                   # proxy.rs:126-129: an assistant that does not have the route
+                       carries: {answer: not_here, stream: none, pending: false, impact: false, audit: false}}
+      options:
+        only_with: agent
+        answers:
+          answered:   {real: assistant, carries: {answer: answered}}
+          stopped:    {status: 423, body: *stopped, carries: {answer: refused}}
+          no_session: {status: 401, body: &no_token {detail: "Invalid or expired token"}, carries: {answer: declined}}      # adapters/api/auth.py:116-175
+          limited:    {status: 429, body: *limited, carries: {answer: limited}}
+          not_served: {status: 404, body: *not_served, carries: {answer: not_here}}
+      queue:
+        only_with: agent
+        answers:
+          empty:      {real: assistant, carries: {answer: answered, rows: false, metrics: true}}
+          waiting:                                                                                          # routes/partnership.py:452-468, schemas/consent/core.py:240-254
+            status: 200
+            body: {success: true, message: "Found 1 pending partnership requests", error: null, data: {total: 1, by_status: {normal: 1, warning: 0, critical: 0}, requests: [
+              {user_id: csd-case, task_id: partnership_csd-case_1, categories: [interaction, preference, improvement], reason: null, channel_id: unknown,
+               created_at: "2026-12-24T07:00:00Z", age_hours: 1.5, aging_status: normal, priority: normal, notes: null}]}}
+            carries: {answer: answered, rows: true, metrics: true}
+          admin_only: {status: 403, body: {detail: "Only administrators can view pending partnerships"}, carries: {answer: admin_only, rows: false, metrics: false}}      # routes/partnership.py:83-99, :447
+          stopped:    {status: 423, body: *stopped, carries: {answer: refused, rows: false, metrics: false}}
+          no_session: {status: 401, body: *no_token, carries: {answer: declined, rows: false, metrics: false}}
+          limited:    {status: 429, body: *limited, carries: {answer: limited, rows: false, metrics: false}}
+          not_served: {status: 404, body: *not_served, carries: {answer: not_here, rows: false, metrics: false}}
+      history:
+        only_with: agent
+        answers:
+          none_yet:   {real: partnership_request, carries: {answer: answered, outcomes: false}}
+          answers:                                                                                          # routes/partnership.py:498-521, schemas/consent/core.py:257-302
+            status: 200
+            body: {success: true, message: "Partnership history retrieved for csd-case", error: null, data: {user_id: csd-case, total_requests: 1, current_status: none, outcomes: [
+              {user_id: csd-case, task_id: partnership_csd-case_0, outcome_type: rejected, decided_by: csd-case-assistant, decided_at: "2026-12-23T07:00:00Z", reason: null, notes: null}]}}
+            carries: {answer: answered, outcomes: true}
+          admin_only: {status: 403, body: {detail: "Only administrators can view partnership history"}, carries: {answer: admin_only, outcomes: false}}      # routes/partnership.py:512
+          stopped:    {status: 423, body: *stopped, carries: {answer: refused, outcomes: false}}
+          no_session: {status: 401, body: *no_token, carries: {answer: declined, outcomes: false}}
+          limited:    {status: 429, body: *limited, carries: {answer: limited, outcomes: false}}
+          not_served: {status: 404, body: *not_served, carries: {answer: not_here, outcomes: false}}
+    writes:
+      # The limiter's is the one refusal of these two that has its id at the top of the body (middleware/rate_limiter.py:300-316). The owner's stop
+      # has it in `detail.kind`; what a request of this screen really gets is a 400 with a sentence (gap partnership-request-without-categories).
+      switch:
+        only_with: agent
+        refused: {status: 429, keyed_on: error, reasons: [rate_limit_exceeded]}
+        then_press: [btn_stream_confirm]                                                                    # gap stream-change-confirmed
+      request:
+        only_with: agent
+        refused: {status: 429, keyed_on: error, reasons: [rate_limit_exceeded]}

@@ -246,7 +246,7 @@ instances:
       refused:   "owned = ok and owned.refused"
       empty:     "listed and not owned.rows"
       populated: has_rows
-    was: {empty: owned_agents_empty}
+    was: {empty: owned_agents_empty, populated: "row_owned_agent_${node.keyId}"}
   # One card per node: the name or 'Unnamed' (mobile.owned_agents_unnamed), the key in mono, Runs or May run an AI
   # assistant, and Known / Not yet known / not recorded (the last three untagged).
   - {id: agent, primitive: ItemRow, of: owned, per: node, present: has_rows, was: "row_owned_agent_${node.keyId}"}

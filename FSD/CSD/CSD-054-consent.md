@@ -398,6 +398,7 @@ instances:
       error: consent_error
       not_on_this_node: consent_not_on_this_node
       empty: consent_none
+      populated: card_consent_status
   # The current stream, when it was granted and when it expires (CurrentConsentBanner, :149-156, :300-358).
   - {id: status, primitive: CardShell, of: record, present: has_record, was: card_consent_status}
   # "Partnership Request Pending" (PartnershipPendingBanner, :168-172, and the line in the banner, :348-354).
@@ -434,6 +435,7 @@ instances:
       loading: partnership_options_loading
       error: partnership_options_error
       not_on_this_node: partnership_options_not_on_this_node
+      populated: partnership_options_revocation
   - {id: covers, primitive: FieldRow, of: options, present: "answered and options_read"}
   - {id: may_add, primitive: FieldRow, of: options, present: "answered and options_read"}
   - {id: revocation, primitive: FieldRow, of: options, present: "answered and options_read", was: partnership_options_revocation}

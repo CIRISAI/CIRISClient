@@ -50,3 +50,34 @@ edition_one:
   # Not tried: whether this app still sets up and signs in on it. The app calls a server "edition one" when GET /v1/federation/conformance
   # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
   made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"
+partnership_request:
+  todo: true
+  only_with: agent
+  # Of another account: the setup leaves the owner partnered already, and the page itself asks after the signed-in person's own request, which
+  # ends it once the assistant has decided (logic/services/governance/consent/partnership.py:164-187). Not tried: whether that account can sign in.
+  made: "a request to partner that another account of this assistant sent. As the owner: POST /v1/users {username, password, api_role: OBSERVER}. Then POST /v1/auth/login {username, password}, and with that session POST /v1/consent/grant {user_id: <anything>, stream: partnered, categories: [interaction, preference, improvement], reason: <words>}"
+second_node:
+  todo: true
+  # Not tried. Its ownership stands at `self`, so it is a node its owner has not made known, and it has no name (claim_remote.rs:470-660).
+  made: "another node this person owns, not made known and without a name. Start a second node with a home of its own, unclaimed. At its own address: GET /v1/federation/node-code -> code, and GET /v1/setup/status -> data.claim_pin_file, the file that holds its PIN. As the owner, at the owner's node: POST /v1/setup/claim-remote {node_code: <that code>, claim_pin: <the PIN>, cohort_scope: self, target_url: <the second node's address>}"
+joining_device:
+  todo: true
+  # Not tried. The request waits 120 seconds for an answer (edge's PAIRING_TTL_MS), so it is made just before the case that needs it.
+  made: "a device that asked to join this person, its code not confirmed yet. As the owner: POST /v1/self/add-device {} -> code. At the own address of a new, unclaimed node, without a session: POST /v1/setup/add-device {code} -> 202 with session_pickup. As the owner: GET /v1/self/add-device until a request reads `held`; its `link` names it"
+second_device:
+  todo: true
+  # Not tried. The server says of such a device that it may not read as one of the person's own in the list of nodes (auth/bootstrap.rs:1677-1682).
+  made: "a second device of this person, on their roster. First the three requests of joining_device; then as the owner POST /v1/self/add-device/{link}/confirm {}; then at the new device GET /v1/setup/add-device until it reads `seated`, and POST /v1/setup/add-device/session {pickup: <the session_pickup>}"
+claimable_node:
+  todo: true
+  # Not tried. A run would have to type this node's own code and PIN: the app reads the code, asks the address in it for the same code, and only then sends a claim.
+  made: "another node that runs and is nobody's yet. Start a second node with a home of its own, unclaimed. At its own address: GET /v1/federation/node-code -> code, and GET /v1/setup/status -> data.claim_pin_file, the file that holds its PIN"
+edition_one:
+  todo: true
+  # Not tried: whether this app still sets up and signs in on it. The app calls a server "edition one" when GET /v1/federation/conformance
+  # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
+  made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"
+lapsed_outside_account:
+  todo: true
+  # Never to be made for a run: its one use here is the button that opens that company's sign-in page.
+  made: "no request makes it: a person who signed in with an account at an outside company, whose credential there has lapsed"

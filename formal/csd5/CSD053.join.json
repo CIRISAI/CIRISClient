@@ -46,7 +46,11 @@
      "facet": "data"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/owned-nodes"
+   }
   }
  },
  "previews": {},
@@ -94,6 +98,10 @@
      ]
     }
    ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/federation/peering"
+   },
    "in_flight": true
   },
   "revoke": {
@@ -120,6 +128,10 @@
      "per": null
     }
    ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/federation/peering/revoke"
+   },
    "in_flight": true
   }
  },

@@ -578,6 +578,7 @@ reads:
   #   accord: settings = 2xx; not_loaded = 404 (the adapter is not loaded, or the host has no
   #   route); failed = any other failure, and also the lens read failing before it was asked.
   page:
+    via: {verb: GET, path: /v1/my-data/lens-identifier}
     of: []
     carries:
       accord:  {type: enum, values: [settings, not_loaded, failed]}
@@ -593,6 +594,7 @@ reads:
   # not_here: a bare 404 (the host has no such route). The .pub failing is a loaded key with no
   # public key drawn, not a state of the read.
   rkey:
+    via: {verb: GET, path: /v1/verification/keys/current}
     of: []
     carries:
       kind: {type: enum, values: [loaded, refused, not_here], served_by: agent}
@@ -600,6 +602,7 @@ reads:
   # (parseDeletionProof), so nothing was asked; the screen draws it at once, as an answer.
   # not_current: the proof names a key other than the agent's current one (proofKeyIsNotCurrent).
   check:
+    via: {verb: POST, path: /v1/verification/deletion}
     of: [pasted]
     carries:
       kind:        {type: enum, values: [checked, refused, not_here], served_by: agent}
@@ -617,6 +620,7 @@ writes:
   # (it does not at the owner's own collective). Nothing is sent to the agent on edition 2. §6 asks CC which
   # parameter the family has. The 0.5.x write of this switch, and Enable, are in the csd5-draft fence below.
   capture:
+    via: {verb: PUT, path: /v1/config/traces.capture}
     sends: []
     row: {family: "config:{scope}", verb: attest, scope: self}
     confirm: false
@@ -626,6 +630,7 @@ writes:
   # with CIRISLens and revokes local consent; the client signs nothing and the answer carries no
   # row (CIRISAgent#1212). No way back from a request already made, so it is behind a sheet.
   delete:
+    via: {verb: DELETE, path: /v1/my-data/lens-traces}
     sends: []
     row: null
     way_back: none
@@ -633,11 +638,13 @@ writes:
   # POST /v1/system/data/reset-account, then wipe-signing-key: the node clears its own home on the
   # owner session. No row, and no way back.
   reset:
+    via: {verb: POST, path: /v1/system/data/reset-account}
     sends: []
     row: null
     way_back: none
     confirm: true
   wipe:
+    via: {verb: POST, path: /v1/system/data/wipe-signing-key}
     sends: []
     row: null
     way_back: none
@@ -647,6 +654,7 @@ writes:
   # way_back: none. The card's own prose does not say an erasure cannot be undone; the sheet's third fact does
   # (`data_erase_fact_signer`: "This cannot be undone."), and CC's ruling names an erasure of the person's own data.
   erase:
+    via: {verb: POST, path: /v1/federation/erase-agent-traces}
     sends: [erase_id, erase_reason]
     row: null
     way_back: none
@@ -681,7 +689,7 @@ instances:
       populated: "page = ok"
     was: {loading: data_loading, populated: data_loaded, error: data_error}
   # One line for every failed act: errorMessage, drawn as data_error (the page's error line, same tag).
-  - {id: act_error, primitive: FieldRow, present: "act_error = error"}
+  - {id: act_error, primitive: FieldRow, present: "act_error = error", was: data_error}
   # A reset or a wipe the node refused, with its reason, beside the two buttons: nothing was erased (section 1.1).
   - {id: act_refused, primitive: FieldRow, present: "act_error = error"}
   # A wipe or reset nobody answered: title and line, then the read of what it left, with Read it again.
@@ -726,7 +734,7 @@ instances:
         on_refused: [{set: {delete_result: refused, act_error: error}}]
         # No answer is not a refusal: it says so (txt_data_delete_no_answer), and the page is read again.
         on_fail:    [{set: {delete_result: none, act_error: no_answer}}, {ask: page}, {drop: [check]}]
-    was: sheet_delete_traces
+    was: {root: sheet_delete_traces, confirm: btn_delete_traces_confirm, cancel: btn_delete_traces_cancel}
   # The erasure section, on every build.
   - {id: erase_section, primitive: CardShell, present: drawn, was: data_erase_traces_section}
   - {id: erase_reaches, primitive: FieldRow, present: drawn, was: data_erase_reaches}
@@ -765,7 +773,7 @@ instances:
         on_refused: [{set: {erase_result: refused}}]
         # No answer re-reads the page (the counters).
         on_fail:    [{set: {erase_result: none}}, {ask: page}, {drop: [check]}]
-    was: sheet_erase_traces
+    was: {root: sheet_erase_traces, confirm: btn_erase_traces_confirm, cancel: btn_erase_traces_cancel}
   # The receipt section, with an agent only.
   - {id: receipts_section, primitive: CardShell, present: "drawn and mode = agent", was: data_receipts_section}
   - {id: receipts_none_issued, primitive: FieldRow, present: "drawn and mode = agent", was: data_receipts_none_issued}

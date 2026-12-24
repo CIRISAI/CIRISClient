@@ -255,6 +255,7 @@ reads:
   # fall back on, is a failed read of whose posture this is, never "no identity".
   # A failure of the first is `failed`. Both are served on 0.5 and 0.6.
   subject:
+    via: {verb: GET, path: /v1/setup/owned-nodes}
     of: []
     carries:
       who:    {type: enum, values: [owner, node]}
@@ -268,6 +269,7 @@ reads:
   # whose `self_level_unfalsifiable` is always true). Not mounted on 0.6: an id-less
   # 404, which the client reads as not_mounted. A non-404 failure is `failed`.
   status:
+    via: {verb: GET, path: "/v1/safety/status/{key_id}"}
     of: []
     carries:
       kind:          {type: enum, values: [answered, not_mounted]}
@@ -280,6 +282,7 @@ reads:
   # GET /v1/safety/watchlist/{group_key_id}: always 200 on 0.5 (src/safety/watchlist.rs
   # `list_enables`: `enables` may be empty). Not mounted on 0.6.
   watchlist:
+    via: {verb: GET, path: "/v1/safety/watchlist/{group_key_id}"}
     of: [group]
     carries:
       kind: {type: enum, values: [answered, not_mounted]}
@@ -295,6 +298,7 @@ writes:
   # The node wants the moderate-holder's own request signature, which this client does
   # not produce (§3). 0.6: not mounted.
   watchlist_enable:
+    via: {verb: POST, path: /v1/safety/watchlist}
     sends: [group, wid, cls, mode]
     row: {family: "watchlist:{id}", verb: attest, scope: federation}
     confirm: true
@@ -302,6 +306,7 @@ writes:
   # federation tier (src/claim_remote.rs `set_age_self`, src/safety/age.rs
   # `emit_age_assurance_signed`). 0.6: pending (CIRISServer), refused as an id-less 404.
   restate:
+    via: {verb: POST, path: /v1/self/age}
     sends: [band_ask]
     row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: federation}
     confirm: true
@@ -407,12 +412,12 @@ acts:
   # With a group key the read is asked; with none the code asks nothing and draws
   # the error line.
   - {id: watchlist_refresh, present: "group != blank", effect: [{set: {error_line: false}}, {ask: watchlist}], was: btn_watchlist_refresh}
-  - {id: watchlist_refresh_blank, present: "group = blank", effect: [{set: {error_line: true}}]}
+  - {id: watchlist_refresh_blank, present: "group = blank", effect: [{set: {error_line: true}}], was: btn_watchlist_refresh}
   # The code issues only with a group, an id and the node's own key; otherwise it draws
   # the error line. It opens the sheet first and refuses after the confirm (gap
   # enable-from-blank-form); the model states the correct press.
   - {id: enable, present: "group != blank and wid != blank and subject = ok and subject.signer", effect: [{open: enable_sheet}], was: btn_watchlist_enable}
-  - {id: enable_refused, present: "group = blank or wid = blank or not (subject = ok and subject.signer)", effect: [{set: {error_line: true}}]}
+  - {id: enable_refused, present: "group = blank or wid = blank or not (subject = ok and subject.signer)", effect: [{set: {error_line: true}}], was: btn_watchlist_enable}
 ```
 
 **What the model says.** Enable is `confirm: true`: CC's `transitions.json` cell
