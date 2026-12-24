@@ -111,7 +111,7 @@ fields:
 populated: {tag: settings_loaded, renders: "the page (card_agent_settings_page in the model): every section of this device's own preferences, and, with an AI assistant, its plane and the ground. Each read the assistant answers has its own state block in its section (section 2.1)"}
 empty:     {tag: "proposed:state_agent_settings_place_state__empty", renders: "not a whole-page state: the device preferences always have values. The one empty is the ground's, an assistant that answered and holds no place (Where you are is not set), and the search's, no place found (state_agent_settings_places_state__empty). Neither is drawn today (gap ground-has-no-states)"}
 loading:   {tag: settings_loading, renders: "mobile.settings_loading_config while the AI configuration is read. The model draws it in the AI configuration section only (state_agent_settings_ai_config__loading) with every other section drawn; the code draws it in place of the whole page, sign out included (gap page-waits-for-config). The mode and the ground have their own loading states, not drawn today"}
-error:     {tag: "proposed:state_agent_settings_ai_config__error", renders: "a read that got no answer, or an answer with no reason id, said in its own section and never as the values it would have drawn: the AI configuration (state_agent_settings_ai_config__error), the mode (state_agent_settings_mode_state__error, with Retry) and where you are (state_agent_settings_place_state__error, with Retry). Today a failed configuration read is drawn as the .env file's values, a failed mode read as the exception's English text, and a failed ground read as no place (gaps config-failure-drawn-as-config, mode-section-has-no-states, ground-has-no-states)"}
+error:     {tag: state_agent_settings_ai_config__error, renders: "a read that got no answer, or an answer with no reason id, said in its own section and never as the values it would have drawn: the AI configuration (state_agent_settings_ai_config__error), the mode (state_agent_settings_mode_state__error, with Retry) and where you are (state_agent_settings_place_state__error, with Retry). Today a failed mode read is drawn as the exception's English text, and a failed ground read as no place (gaps mode-section-has-no-states, ground-has-no-states)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -430,7 +430,7 @@ parts:
 The model above is the screen as it should be drawn. The code draws most of it, under its old tags (the
 the `was:` entries). Where it does something else, the difference is one entry below, and
 `packaging/check_csd_code_gaps.py` proves each entry against the tree. The largest are: the whole page waits
-for the AI configuration; a failed read is drawn as values (the .env file's for the configuration, Proxy and
+for the AI configuration; a failed read is drawn as values (Proxy and
 0 GB for the mode, no place for where you are); and a switch of the mode is confirmed and its outcome is not
 said.
 
@@ -441,12 +441,6 @@ said.
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'if \(isLoading\) \{'
-- id: config-failure-drawn-as-config
-  card: 'a configuration read that got no answer, or an answer with no reason id (the assistant''s 401 is a sentence), is drawn as failed in its own section (state_agent_settings_ai_config__error), never as values'
-  code: 'SettingsViewModel.loadLlmConfig catches the failure, logs that it is falling back to .env, and draws the provider and model of the .env file or of secure storage as if the assistant had answered'
-  issue: 'CIRISClient#703'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
-  open_while: 'falling back to \.env'
 - id: app-info-mode-unanswered
   card: 'App info''s mode row is drawn from the AI configuration''s answer, and only once it has come (app_mode, present when config_read)'
   code: 'InfoRow(mobile.settings_mode) is drawn on every build from isCirisProxy, which starts false: it says BYOK before an answer, after a failed read, and on a node build with no assistant (CIRISApiClient.getLlmConfig returns an empty configuration under nodeSkip)'
@@ -589,7 +583,7 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | read your ground | `GET /v1/setup/location` | CIRISAgent | live (`location.py` `get_current_location`, no session) — `CIRISApiClient.getCurrentLocation` from `SettingsViewModel.loadCurrentLocation`. **Sent on every build**, a node build included, where the node does not serve it and has no assistant to forward it to (gap `place-read-on-node`) |
 | the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns every country it knows, with its currency code. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
 | the agent's mode (client / proxy / server) | `GET` · `PUT /v1/system/agent-mode` | **CIRISAgent** (`routes/system/agent_mode.py`: `get_agent_mode` is OBSERVER, `put_agent_mode` SYSTEM_ADMIN) | live — `AgentModeSection`, agent builds only. GET answers `{data: AgentModeStatus}`. PUT answers 200 `{data, requires_restart: true}` (always true: it stores the mode and restarts nothing), 400 `{"error": "INSUFFICIENT_DISK", available_bytes, required_bytes}`, a 401 or 403 that is a sentence with no id (`dependencies/auth.py`), and a 500 that is a sentence. One step on this card (L6); the code confirms first and drops `requires_restart` (gaps `mode-switch-confirmed`, `mode-outcome-unsaid`). **This card owns it** (route map duplicate pair 9): it is the agent's configuration, like the AI configuration beside it, and nothing a node serves. The Network hub's `ModeCard` (LayerGlobalCommons, CSD-051) is the duplicate: a cohort surface calling an agent-only route, which 404s on a node build |
-| the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`), whose failure is read as enabled. A failed read is drawn from .env today (gap `config-failure-drawn-as-config`) |
+| the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`): with a CIRIS address and no answer to that one, who serves the requests isn't known, and the read is a failed one (`LlmConfigData.proxyKnown`) |
 | the node's setup status | `GET /v1/setup/status` | **CIRISServer** | live (`src/auth/bootstrap.rs` `setup_status`, loopback, no session): the NODE's first run, `setup_required` its first run and `config_exists` the negation. The node answers it itself and never forwards it (`src/proxy.rs`, the test at :397 and :408), so the assistant's own (`routes/setup/status.py`) is never reached. Read by the shell, not this screen, and only from a node that does not name `node:forwards-agent-routes`; from one that does, `btn_set_up_agent` is keyed by the assistant's own `cognitive_state` in `GET /v1/system/health` (`CIRISApp.kt:1996-2005`, `brainUnconfiguredFrom`) |
 | language / theme / viz | — | **device** | `SecureStorage`; no route, correctly |
 | self-attestation | `GET /v1/setup/verify-status` · `/attestation-status` | CIRISAgent | live (`setup/attestation.py`); the node's `/v1/system/verify-status` is a different route. **Not called from this screen**; the ladder is CSD-052's |
@@ -600,13 +594,13 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 <!-- generated: python3 packaging/check_csd_routes.py --print CSD-022 (screen Settings; heuristic) -->
 | value | endpoint | owner | state |
 |---|---|---|---|
-| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:320` |
-| `getCurrentLocation` | `GET /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1147` |
-| `updateUserLocation` | `POST /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1115` |
-| `searchLocations` | `GET /v1/setup/location-search` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1090` |
-| `getAgentMode` | `GET /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:1190` |
-| `setAgentMode` | `PUT /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:1209` |
-| `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:320` |
+| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:333` |
+| `getCurrentLocation` | `GET /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1115` |
+| `updateUserLocation` | `POST /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1083` |
+| `searchLocations` | `GET /v1/setup/location-search` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1058` |
+| `getAgentMode` | `GET /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:1235` |
+| `setAgentMode` | `PUT /v1/system/agent-mode` | CIRISAgent (front door) | called — `ui/screens/SettingsScreen.kt:1254` |
+| `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:333` |
 
 Opening this page sends no key and asks for no list of models (`TypedSecretsStayPutTest.openingSettingsSendsNoStoredKey`):
 `SettingsViewModel.fetchModelsForProvider` is called only from the old provider form, which nothing draws.
