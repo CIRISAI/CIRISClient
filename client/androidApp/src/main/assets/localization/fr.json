@@ -5183,6 +5183,7 @@
     "settings_ai_setup_again_desc": "Modifie la configuration de l'assistant IA. Vos conversations, votre mémoire et vos journaux d'audit sont conservés.",
     "settings_ai_setup_again_confirm": "Reconfigurer l'assistant IA ?",
     "settings_ai_setup_again_body": "Ceci efface les paramètres de l'assistant IA sur cet appareil et ouvre la configuration. Vos conversations, votre mémoire, vos journaux d'audit et votre clé sont conservés. Pour effacer vos données, utilisez Recommencer ou Tout effacer sous Données.",
+    "settings_ai_setup_again_closes": "L'application se ferme d'abord. La configuration s'ouvre quand vous relancez CIRIS.",
     "settings_ai_setup_restarting": "Redémarrage…",
     "settings_agent_mode_about": "Comment l'assistant IA participe au réseau. Un changement prend effet après le redémarrage de l'assistant IA.",
     "settings_agent_mode_now": "Mode défini pour l'assistant IA : {mode}",

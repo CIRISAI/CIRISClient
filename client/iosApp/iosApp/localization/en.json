@@ -5333,6 +5333,7 @@
     "settings_ai_setup_again_desc": "Changes how the AI assistant is set up. Your conversations, memory and audit logs are kept.",
     "settings_ai_setup_again_confirm": "Set up the AI assistant again?",
     "settings_ai_setup_again_body": "This clears the AI assistant's settings on this device and opens setup. Your conversations, memory, audit logs and key are kept. To clear your data, use Start over or Erase everything under Data.",
+    "settings_ai_setup_again_closes": "The app closes first. Setup opens when you start CIRIS again.",
     "settings_ai_setup_restarting": "Restarting…",
     "settings_agent_mode_about": "How the AI assistant takes part in the network. A change takes effect after the AI assistant restarts.",
     "settings_agent_mode_now": "The AI assistant is set to: {mode}",

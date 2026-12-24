@@ -5179,6 +5179,7 @@
     "settings_ai_setup_again_desc": "Thay đổi cách trợ lý AI được thiết lập. Các cuộc trò chuyện, bộ nhớ và nhật ký kiểm toán của bạn vẫn được giữ lại.",
     "settings_ai_setup_again_confirm": "Thiết lập lại trợ lý AI?",
     "settings_ai_setup_again_body": "Thao tác này xóa cài đặt của trợ lý AI trên thiết bị này và mở phần thiết lập. Các cuộc trò chuyện, bộ nhớ, nhật ký kiểm toán và khóa của bạn vẫn được giữ lại. Để xóa dữ liệu của bạn, hãy dùng Bắt Đầu Lại hoặc Xóa Tất Cả trong mục Dữ Liệu.",
+    "settings_ai_setup_again_closes": "Trước tiên ứng dụng sẽ đóng. Phần thiết lập mở ra khi bạn khởi động lại CIRIS.",
     "settings_ai_setup_restarting": "Đang khởi động lại…",
     "settings_agent_mode_about": "Cách trợ lý AI tham gia vào mạng. Thay đổi sẽ có hiệu lực sau khi trợ lý AI khởi động lại.",
     "settings_agent_mode_now": "Chế độ đã đặt của trợ lý AI: {mode}",

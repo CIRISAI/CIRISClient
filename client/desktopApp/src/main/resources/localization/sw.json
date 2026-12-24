@@ -1101,6 +1101,7 @@
     "common_try_again": "Jaribu tena",
     "settings_ai_setup_again_confirm": "Sanidi msaidizi wa AI tena?",
     "settings_ai_setup_again_body": "Hii inafuta mipangilio ya msaidizi wa AI kwenye kifaa hiki na kufungua usanidi. Mazungumzo yako, kumbukumbu, kumbukumbu za ukaguzi na ufunguo wako yanabaki. Ili kufuta data yako, tumia Anza upya au Futa kila kitu chini ya Data.",
+    "settings_ai_setup_again_closes": "Kwanza programu inafungwa. Usanidi unafunguka unapoanzisha CIRIS tena.",
     "settings_ai_setup_restarting": "Inaanzisha upya…",
     "settings_agent_mode_about": "Jinsi msaidizi wa AI anavyoshiriki katika mtandao. Mabadiliko yataanza kutumika baada ya msaidizi wa AI kuanza upya.",
     "settings_agent_mode_now": "Hali iliyowekwa ya msaidizi wa AI: {mode}",

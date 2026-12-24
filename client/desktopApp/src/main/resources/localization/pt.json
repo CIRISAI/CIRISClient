@@ -5179,6 +5179,7 @@
     "settings_ai_setup_again_desc": "Altera como o assistente de IA é configurado. Suas conversas, memória e logs de auditoria são mantidos.",
     "settings_ai_setup_again_confirm": "Configurar o assistente de IA novamente?",
     "settings_ai_setup_again_body": "Isso apaga as configurações do assistente de IA neste dispositivo e abre a configuração. Suas conversas, memória, logs de auditoria e chave são mantidos. Para apagar seus dados, use Começar de novo ou Apagar tudo em Dados.",
+    "settings_ai_setup_again_closes": "Primeiro, o aplicativo é fechado. A configuração abre quando você inicia o CIRIS novamente.",
     "settings_ai_setup_restarting": "Reiniciando…",
     "settings_agent_mode_about": "Como o assistente de IA participa da rede. Uma alteração terá efeito após o assistente de IA reiniciar.",
     "settings_agent_mode_now": "Modo definido para o assistente de IA: {mode}",

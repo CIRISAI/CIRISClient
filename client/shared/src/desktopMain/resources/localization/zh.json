@@ -5179,6 +5179,7 @@
     "settings_ai_setup_again_desc": "更改 AI 助手的设置方式。您的对话、记忆和审计日志将被保留。",
     "settings_ai_setup_again_confirm": "要重新设置 AI 助手吗？",
     "settings_ai_setup_again_body": "这会清除本设备上 AI 助手的设置，并打开设置流程。您的对话、记忆、审计日志和密钥将被保留。如需清除您的数据，请在“数据”下使用“重新开始”或“清除所有内容”。",
+    "settings_ai_setup_again_closes": "应用会先关闭。当您再次启动 CIRIS 时，设置流程会打开。",
     "settings_ai_setup_restarting": "正在重启……",
     "settings_agent_mode_about": "AI 助手如何参与网络。更改将在 AI 助手重启后生效。",
     "settings_agent_mode_now": "AI 助手设置的模式：{mode}",

@@ -5185,6 +5185,7 @@
     "settings_ai_setup_again_desc": "Yana canza yadda ake saita mataimakin AI. Ana ajiye tattaunawarku, ƙwaƙwalwa da rajistar tantancewa.",
     "settings_ai_setup_again_confirm": "Sake saita mataimakin AI?",
     "settings_ai_setup_again_body": "Wannan yana share saitunan mataimakin AI a kan wannan na'ura sannan ya buɗe saitawa. Ana ajiye tattaunawarku, ƙwaƙwalwa, rajistar tantancewa da maɓallinku. Don share bayananku, yi amfani da Sake Farawa ko Share Komai a ƙarƙashin Bayanai.",
+    "settings_ai_setup_again_closes": "Da farko manhajar za ta rufe. Saitawa za ta buɗe idan kun sake kunna CIRIS.",
     "settings_ai_setup_restarting": "Ana sake kunnawa…",
     "settings_agent_mode_about": "Yadda mataimakin AI yake shiga cikin hanyar sadarwa. Canji zai fara aiki bayan mataimakin AI ya sake tashi.",
     "settings_agent_mode_now": "Yanayin da aka saita wa mataimakin AI: {mode}",

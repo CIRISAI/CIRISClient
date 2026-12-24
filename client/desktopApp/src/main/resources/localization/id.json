@@ -1260,6 +1260,7 @@
     "session_sheet_failed": "Proses masuk itu tidak berhasil. Coba lagi.",
     "settings_ai_setup_again_confirm": "Siapkan asisten AI lagi?",
     "settings_ai_setup_again_body": "Ini menghapus pengaturan asisten AI di perangkat ini dan membuka penyiapan. Percakapan, memori, log audit, dan kunci Anda tetap disimpan. Untuk menghapus data Anda, gunakan Mulai dari awal atau Hapus semua di bagian Data.",
+    "settings_ai_setup_again_closes": "Aplikasi ditutup lebih dulu. Penyiapan terbuka saat Anda memulai CIRIS lagi.",
     "settings_ai_setup_restarting": "Memulai ulang…",
     "settings_agent_mode_about": "Bagaimana asisten AI berpartisipasi dalam jaringan. Perubahan berlaku setelah asisten AI dimulai ulang.",
     "settings_agent_mode_now": "Mode asisten AI yang diatur: {mode}",

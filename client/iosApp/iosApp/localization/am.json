@@ -5183,6 +5183,7 @@
     "settings_ai_setup_again_desc": "AI ረዳቱ እንዴት እንደሚዋቀር ይቀይራል። ውይይቶችዎ፣ ትውስታዎ እና የኦዲት መዝገቦችዎ ይቆያሉ።",
     "settings_ai_setup_again_confirm": "AI ረዳቱን እንደገና ማዋቀር ይፈልጋሉ?",
     "settings_ai_setup_again_body": "ይህ የAI ረዳቱን ቅንብሮች በዚህ መሣሪያ ላይ ያጸዳል እና ማዋቀሪያውን ይከፍታል። ውይይቶችዎ፣ ትውስታዎ፣ የኦዲት መዝገቦችዎ እና ቁልፍዎ ይቆያሉ። ውሂብዎን ለማጽዳት፣ ከውሂብ በታች ያለውን ከመጀመሪያ ጀምር ወይም ሁሉንም አጥፋ ይጠቀሙ።",
+    "settings_ai_setup_again_closes": "መጀመሪያ መተግበሪያው ይዘጋል። CIRISን እንደገና ሲያስጀምሩ ማዋቀሪያው ይከፈታል።",
     "settings_ai_setup_restarting": "በድጋሚ እየጀመረ ነው…",
     "settings_agent_mode_about": "AI ረዳቱ በአውታረ መረቡ ውስጥ እንዴት እንደሚሳተፍ። ለውጡ ተግባራዊ የሚሆነው AI ረዳቱ እንደገና ሲነሳ ነው።",
     "settings_agent_mode_now": "AI ረዳቱ የተዘጋጀበት ሁነታ፦ {mode}",

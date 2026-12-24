@@ -5188,6 +5188,7 @@
     "settings_ai_setup_again_desc": "Ändert, wie der KI-Assistent eingerichtet ist. Ihre Unterhaltungen, Erinnerungen und Audit-Logs bleiben erhalten.",
     "settings_ai_setup_again_confirm": "KI-Assistenten erneut einrichten?",
     "settings_ai_setup_again_body": "Dies löscht die Einstellungen des KI-Assistenten auf diesem Gerät und öffnet die Einrichtung. Ihre Unterhaltungen, Erinnerungen, Audit-Logs und Ihr Schlüssel bleiben erhalten. Um Ihre Daten zu löschen, verwenden Sie Neu beginnen oder Alles löschen unter Daten.",
+    "settings_ai_setup_again_closes": "Zuerst wird die App geschlossen. Die Einrichtung öffnet sich, wenn Sie CIRIS wieder starten.",
     "settings_ai_setup_restarting": "Wird neu gestartet…",
     "settings_agent_mode_about": "Wie der KI-Assistent am Netzwerk teilnimmt. Eine Änderung wirkt sich erst nach einem Neustart des KI-Assistenten aus.",
     "settings_agent_mode_now": "Eingestellter Modus des KI-Assistenten: {mode}",

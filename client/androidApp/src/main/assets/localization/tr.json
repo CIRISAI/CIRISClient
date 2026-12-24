@@ -5182,6 +5182,7 @@
     "settings_ai_setup_again_desc": "Yapay zeka asistanının nasıl kurulduğunu değiştirir. Konuşmalarınız, hafızanız ve denetim günlükleriniz saklanır.",
     "settings_ai_setup_again_confirm": "Yapay zeka asistanı yeniden kurulsun mu?",
     "settings_ai_setup_again_body": "Bu, yapay zeka asistanının bu cihazdaki ayarlarını temizler ve kurulumu açar. Konuşmalarınız, hafızanız, denetim günlükleriniz ve anahtarınız saklanır. Verilerinizi temizlemek için Veri altındaki Baştan başlat veya Her şeyi sil seçeneğini kullanın.",
+    "settings_ai_setup_again_closes": "Önce uygulama kapanır. CIRIS'i yeniden başlattığınızda kurulum açılır.",
     "settings_ai_setup_restarting": "Yeniden başlatılıyor…",
     "settings_agent_mode_about": "Yapay zeka asistanının ağa nasıl katıldığı. Değişiklik, yapay zeka asistanı yeniden başladıktan sonra etkili olur.",
     "settings_agent_mode_now": "Yapay zeka asistanının ayarlı modu: {mode}",

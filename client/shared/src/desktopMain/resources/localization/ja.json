@@ -5182,6 +5182,7 @@
     "settings_ai_setup_again_desc": "AIアシスタントの設定方法を変更します。会話、メモリ、監査ログは保持されます。",
     "settings_ai_setup_again_confirm": "AIアシスタントを再設定しますか？",
     "settings_ai_setup_again_body": "これにより、このデバイス上のAIアシスタントの設定がクリアされ、セットアップが開始されます。会話、メモリ、監査ログ、鍵は保持されます。データを消去するには、「データ」にある「最初からやり直す」または「すべて消去」を使用してください。",
+    "settings_ai_setup_again_closes": "最初にアプリが閉じます。CIRISをもう一度起動すると、セットアップが開始されます。",
     "settings_ai_setup_restarting": "再起動中…",
     "settings_agent_mode_about": "AIアシスタントがネットワークに参加する方法です。変更はAIアシスタントの再起動後に有効になります。",
     "settings_agent_mode_now": "AIアシスタントに設定されているモード: {mode}",
