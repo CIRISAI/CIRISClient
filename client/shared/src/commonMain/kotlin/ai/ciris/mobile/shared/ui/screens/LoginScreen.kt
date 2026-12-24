@@ -463,8 +463,8 @@ fun LoginScreen(
                             modifier = Modifier
                                 .width(280.dp)
                                 .height(48.dp)
-                                .testableClickable(if (isIOS()) "btn_apple_signin" else "btn_google_signin") {
-                                    if (googleOAuthAvailable) onGoogleSignIn()
+                                .testableClickable(if (isIOS()) "btn_apple_signin" else "btn_google_signin", enabled = googleOAuthAvailable) {
+                                    onGoogleSignIn()
                                 }
                         ) {
                             Text(
@@ -904,7 +904,7 @@ private fun LocalLoginForm(
 
             TextButton(
                 onClick = onBack,
-                modifier = Modifier.testable("btn_login_back")
+                modifier = Modifier.testableWithHandler("btn_login_back") { onBack() }
             ) {
                 Text(
                     text = backText,

@@ -661,12 +661,6 @@ in the same commit.
   issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: 'logWarn\(method, "Failed to load partnership status: \$\{e\.message\}"\)\s*null'
-- id: pressable-while-disabled
-  card: 'the current stream''s button and the refresh glyph, disabled, cannot be pressed (CSD5 L5)'
-  code: 'both pass enabled to their Button or IconButton and not to testableClickable, whose own clickable(enabled = true) sits on the control: a tap on the current stream''s "Current Stream" button opens the sheet for the stream the person is on, or files another partnership request on the partnered card, and refresh can be pressed while a load is out; /click presses both too'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
-  open_while: 'testableClickable\("btn_stream_\$\{stream\.id\}"\) \{ onSelect\(\) \}|testableClickable\("btn_consent_refresh"\) \{ onRefresh\(\) \}'
 - id: reread-keeps-the-last-answer
   card: 'a read asked again drops its old answer, and the block is loading until the AI assistant answers (CSD5 L3): after a refresh, a stream change or the poll, the record and everything drawn from it go'
   code: 'consent_loading is drawn only while no record and no failure is held: a re-read keeps the last record, its stream cards, the impact card, the history and the partnership section drawn until the answer lands, and loadPartnershipQueue keeps the last options answer while the queue is read again'

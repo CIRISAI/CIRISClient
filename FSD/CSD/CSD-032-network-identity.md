@@ -277,7 +277,7 @@ acts:
   - {id: read_aggregate, present: "code in [ok, failed] and aggregate = idle", effect: [{ask: aggregate}]}
   - {id: read_owner, present: "aggregate in [ok, failed] and owner = idle", effect: [{ask: owner}]}
   # The top bar's refresh (:108-119): asks the four again, in the same order. Disabled while any is out, and it says
-  # why (gap refresh-reason); today a press still goes through while disabled (gap refresh-pressable-while-busy).
+  # why (gap refresh-reason).
   - {id: refresh, enabled: "not busy", reason: mobile.state_loading, effect: [{ask: identity}, {drop: [code, aggregate, owner]}], was: btn_federation_identity_refresh}
   # The "?" beside a key opens or closes it in full.
   - {id: expand, present: has_key, effect: [{toggle: expanded}], was: btn_node_key_expand}
@@ -434,7 +434,7 @@ entry in the same commit.
   open_while: 'if \(peerCountsStanding == null \|\| peerCountsStanding == "measured"\) count\.toString\(\) else null'
 - id: controls-without-value
   card: 'the "?" and Copy are drawn only beside a key, and the code''s Copy only beside a code the node sent'
-  code: 'all three are drawn in every state the header and the code card are, disabled with no words while there is no key or no code. Their testableClickable is not given `enabled`, so a press or /click while disabled is not refused; it does nothing (each handler checks hasKey or code itself)'
+  code: 'all three are drawn in every state the header and the code card are, disabled with no words while there is no key or no code'
   issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_while: 'enabled = hasKey,|enabled = code != null,'
@@ -444,12 +444,6 @@ entry in the same commit.
   issue: 'CIRISClient#700'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
   open_until: 'mobile\.state_loading'
-- id: refresh-pressable-while-busy
-  card: 'Refresh is disabled while a read is out, to a pointer and to /click alike'
-  code: 'the IconButton is given enabled = !loading but its testableClickable is not, and testableClickable adds its own clickable(enabled = true) and automation handler: a press or /click while the chain is out runs viewModel.refresh() again and starts a second chain beside the first (TestAutomation.kt testableClickable: enabled must be the control''s own)'
-  issue: 'CIRISClient#629'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
-  open_while: 'testableClickable\("btn_federation_identity_refresh"\) \{ viewModel\.refresh\(\) \}'
 - id: refresh-keeps-answers
   card: 'Refresh asks again, and until each read answers nothing of its earlier answer is drawn as this one (CSD/5 L3: the model''s ask drops the old answer)'
   code: 'refresh() never clears the identity, the code, the aggregate or the owner: while the reads are out the last answers stay drawn with no loading, and a read that fails leaves its last answer drawn, the identity under the banner and the owner''s fed-ID as the header''s first key'

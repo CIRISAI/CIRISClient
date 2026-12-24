@@ -95,7 +95,7 @@ fun ConsentScreen(
                     IconButton(
                         onClick = onRefresh,
                         enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_consent_refresh") { onRefresh() }
+                        modifier = Modifier.testableClickable("btn_consent_refresh", enabled = !isLoading) { onRefresh() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -551,7 +551,7 @@ private fun StreamCard(
                 enabled = !isActive,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_stream_${stream.id}") { onSelect() },
+                    .testableClickable("btn_stream_${stream.id}", enabled = !isActive) { onSelect() },
                 colors = if (isActive) {
                     ButtonDefaults.buttonColors(
                         containerColor = Color.Gray,

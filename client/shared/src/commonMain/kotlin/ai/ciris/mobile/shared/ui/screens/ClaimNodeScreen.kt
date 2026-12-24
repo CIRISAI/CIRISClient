@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.BootstrapPhase
@@ -117,7 +118,7 @@ fun ClaimNodeScreen(
                     if (!LocalIsCompactWindow.current) {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.testable("btn_claim_node_back"),
+                            modifier = Modifier.testableWithHandler("btn_claim_node_back") { onBack() },
                         ) {
                             Icon(
                                 imageVector = CIRISIcons.arrowBack,
@@ -360,29 +361,31 @@ fun ClaimNodeScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val claimAnother = {
+                        // Claim a second node (A then B). Reset the form +
+                        // bootstrap so this screen is fresh for node B.
+                        codeInput = ""
+                        pinInput = ""
+                        viewModel.clearBootstrap()
+                        onClaimedAnother()
+                    }
+                    val toConsent = {
+                        viewModel.clearBootstrap()
+                        onProceedToConsent()
+                    }
                     OutlinedButton(
-                        onClick = {
-                            // Claim a second node (A then B). Reset the form +
-                            // bootstrap so this screen is fresh for node B.
-                            codeInput = ""
-                            pinInput = ""
-                            viewModel.clearBootstrap()
-                            onClaimedAnother()
-                        },
+                        onClick = claimAnother,
                         modifier = Modifier
                             .weight(1f)
-                            .testableClickable("btn_claim_node_another") {},
+                            .testableClickable("btn_claim_node_another") { claimAnother() },
                     ) {
                         Text(localizedString("mobile.claim_node_claim_another"))
                     }
                     Button(
-                        onClick = {
-                            viewModel.clearBootstrap()
-                            onProceedToConsent()
-                        },
+                        onClick = toConsent,
                         modifier = Modifier
                             .weight(1f)
-                            .testableClickable("btn_claim_node_to_consent") {},
+                            .testableClickable("btn_claim_node_to_consent") { toConsent() },
                     ) {
                         Text(localizedString("mobile.claim_node_to_consent"))
                     }
@@ -469,8 +472,8 @@ private fun CohortScopeSelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
-                    .testableClickable("radio_cohort_$value") {
-                        if (enabled) onSelect(value)
+                    .testableClickable("radio_cohort_$value", enabled = enabled) {
+                        onSelect(value)
                     },
             ) {
                 RadioButton(
@@ -494,7 +497,7 @@ private fun CohortScopeSelector(
             TextButton(
                 onClick = { advanced = !advanced },
                 enabled = enabled,
-                modifier = Modifier.testableClickable("btn_cohort_advanced") { if (enabled) advanced = !advanced },
+                modifier = Modifier.testableClickable("btn_cohort_advanced", enabled = enabled) { advanced = !advanced },
             ) {
                 Text(localizedString(if (advanced) "mobile.claim_node_cohort_fewer" else "mobile.claim_node_cohort_more"))
             }

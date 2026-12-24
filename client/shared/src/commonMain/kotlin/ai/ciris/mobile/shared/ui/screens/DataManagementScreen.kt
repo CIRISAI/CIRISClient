@@ -501,7 +501,7 @@ private fun DeleteTracesCard(
                             TextButton(
                                 onClick = onCaptureReread,
                                 enabled = !captureWriting,
-                                modifier = Modifier.testableClickable("btn_capture_reread") { if (!captureWriting) onCaptureReread() },
+                                modifier = Modifier.testableClickable("btn_capture_reread", enabled = !captureWriting) { onCaptureReread() },
                             ) {
                                 Text(localizedString("mobile.data_capture_reread"))
                             }
@@ -510,8 +510,8 @@ private fun DeleteTracesCard(
                                 checked = isConsentActive,
                                 onCheckedChange = { if (!captureWriting) onConsentChanged(it) },
                                 enabled = !captureWriting,
-                                modifier = Modifier.testableClickable("switch_consent") {
-                                    if (!captureWriting) onConsentChanged(!isConsentActive)
+                                modifier = Modifier.testableClickable("switch_consent", enabled = !captureWriting) {
+                                    onConsentChanged(!isConsentActive)
                                 }
                             )
                         }
@@ -563,8 +563,8 @@ private fun DeleteTracesCard(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
                     ),
-                    modifier = Modifier.fillMaxWidth().testableClickable("btn_delete_traces") {
-                        if (!isDeleting && !deleteLocked) onDeleteClick()
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_delete_traces", enabled = !isDeleting && !deleteLocked) {
+                        onDeleteClick()
                     }
                 ) {
                     if (isDeleting) {
@@ -606,8 +606,8 @@ private fun DeleteTracesCard(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
                         ),
-                        modifier = Modifier.fillMaxWidth().testableClickable("btn_enable_accord") {
-                            if (!isLoadingAdapter) onEnableAdapter()
+                        modifier = Modifier.fillMaxWidth().testableClickable("btn_enable_accord", enabled = !isLoadingAdapter) {
+                            onEnableAdapter()
                         }
                     ) {
                         if (isLoadingAdapter) {

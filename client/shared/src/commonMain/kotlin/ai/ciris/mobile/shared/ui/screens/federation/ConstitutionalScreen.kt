@@ -35,6 +35,7 @@ import ai.ciris.mobile.shared.models.federation.KillSwitch
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
@@ -177,7 +178,7 @@ fun ConstitutionalScreen(
                                 Surface(
                                     color = if (family != null) CIRISColors.SignetTeal.copy(alpha = 0.18f) else CirisTheme.tokens.sunken,
                                     shape = RoundedCornerShape(4.dp),
-                                    modifier = Modifier.testable("chip_constitutional_family"),
+                                    modifier = Modifier.testableResting("chip_constitutional_family"),
                                 ) {
                                     Text(
                                         text = localizedString(AccordReadDraw.familyChipKey(family != null, familyRead, nodeEdition)),

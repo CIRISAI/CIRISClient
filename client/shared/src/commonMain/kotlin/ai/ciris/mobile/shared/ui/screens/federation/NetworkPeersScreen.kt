@@ -117,7 +117,7 @@ fun NetworkPeersScreen(
                     IconButton(
                         onClick = { viewModel.refresh() },
                         enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_peers_refresh") { viewModel.refresh() },
+                        modifier = Modifier.testableClickable("btn_federation_peers_refresh", enabled = !loading) { viewModel.refresh() },
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -256,7 +256,7 @@ private fun FilterRow(
             Switch(
                 checked = showInfra,
                 onCheckedChange = onShowInfraChange,
-                modifier = Modifier.testable("switch_show_infra"),
+                modifier = Modifier.testableWithHandler("switch_show_infra") { onShowInfraChange(!showInfra) },
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -497,7 +497,7 @@ private fun AddPeerSheet(
                 enabled = input.isNotBlank() && !inFlight,
                 modifier = Modifier
                     .weight(1f)
-                    .testableClickable("btn_add_peer_submit") { onSubmit() },
+                    .testableClickable("btn_add_peer_submit", enabled = input.isNotBlank() && !inFlight) { onSubmit() },
             ) {
                 if (inFlight) {
                     CircularProgressIndicator(

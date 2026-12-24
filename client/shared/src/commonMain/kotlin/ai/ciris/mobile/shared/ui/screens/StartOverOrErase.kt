@@ -163,7 +163,7 @@ private fun OverCard(
                 onClick = onClick,
                 enabled = enabled,
                 colors = ButtonDefaults.buttonColors(containerColor = button, contentColor = onButton),
-                modifier = Modifier.fillMaxWidth().testableClickable(buttonTag, text = label) { if (enabled) onClick() },
+                modifier = Modifier.fillMaxWidth().testableClickable(buttonTag, text = label, enabled = enabled) { onClick() },
             ) {
                 if (working) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), color = onButton, strokeWidth = 2.dp)

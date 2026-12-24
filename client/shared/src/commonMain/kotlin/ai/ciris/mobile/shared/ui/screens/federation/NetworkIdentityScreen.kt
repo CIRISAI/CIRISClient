@@ -132,7 +132,7 @@ fun NetworkIdentityScreen(
                     IconButton(
                         onClick = { viewModel.refresh() },
                         enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_identity_refresh") { viewModel.refresh() },
+                        modifier = Modifier.testableClickable("btn_federation_identity_refresh", enabled = !loading) { viewModel.refresh() },
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -277,8 +277,8 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                 IconButton(
                     onClick = { if (hasKey) keyExpanded = !keyExpanded },
                     enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_node_key_expand") {
-                        if (hasKey) keyExpanded = !keyExpanded
+                    modifier = Modifier.testableClickable("btn_node_key_expand", enabled = hasKey) {
+                        keyExpanded = !keyExpanded
                     },
                 ) {
                     Text(
@@ -305,7 +305,7 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                         }
                     },
                     enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_copy_signer_key") {
+                    modifier = Modifier.testableClickable("btn_copy_signer_key", enabled = hasKey) {
                         if (hasKey) {
                             clipboard.setText(AnnotatedString(keyId!!))
                             copied = true
@@ -599,7 +599,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
                         }
                     },
                     enabled = code != null,
-                    modifier = Modifier.testableClickable("btn_copy_my_node_code") {
+                    modifier = Modifier.testableClickable("btn_copy_my_node_code", enabled = code != null) {
                         if (code != null) {
                             clipboard.setText(AnnotatedString(code))
                             copied = true

@@ -155,24 +155,27 @@ fun NetworkQueueScreen(
 
             // ── Section 1: top stats ────────────────────────────────────────
             SectionLabel(localizedString("network.queue.stats.title"))
+            val depth = vm.queueDepth?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+            val sent = vm.envelopesSent?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+            val received = vm.envelopesReceived?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 BigStatCard(
                     label = localizedString("network.queue.stats.depth"),
-                    value = vm.queueDepth?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
-                    modifier = Modifier.weight(1f).testable("text_queue_depth"),
+                    value = depth,
+                    modifier = Modifier.weight(1f).testable("text_queue_depth", depth),
                 )
                 BigStatCard(
                     label = localizedString("network.queue.stats.sent"),
-                    value = vm.envelopesSent?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
-                    modifier = Modifier.weight(1f).testable("text_envelopes_sent"),
+                    value = sent,
+                    modifier = Modifier.weight(1f).testable("text_envelopes_sent", sent),
                 )
                 BigStatCard(
                     label = localizedString("network.queue.stats.received"),
-                    value = vm.envelopesReceived?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
-                    modifier = Modifier.weight(1f).testable("text_envelopes_received"),
+                    value = received,
+                    modifier = Modifier.weight(1f).testable("text_envelopes_received", received),
                 )
             }
 
@@ -192,12 +195,14 @@ fun NetworkQueueScreen(
                 FailureCard(
                     label = localizedString("network.queue.failures.send"),
                     count = vm.sendFailures,
-                    modifier = Modifier.weight(1f).testable("text_send_failures"),
+                    modifier = Modifier.weight(1f)
+                        .testable("text_send_failures", vm.sendFailures?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
                 )
                 FailureCard(
                     label = localizedString("network.queue.failures.verify"),
                     count = vm.verifyFailures,
-                    modifier = Modifier.weight(1f).testable("text_verify_failures"),
+                    modifier = Modifier.weight(1f)
+                        .testable("text_verify_failures", vm.verifyFailures?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
                 )
             }
 

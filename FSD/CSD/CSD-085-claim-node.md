@@ -333,8 +333,8 @@ acts:
         on_ok:      [{set: {claim_result: claimed}}, {ask: session_seen}]
         on_refused: [{set: {claim_result: refused}}]
         on_fail:    [{set: {claim_result: failed}}, {ask: owned}]
-  # Back leaves; Claim another and Continue (to the consent screen) are the buttons of a landed claim. Their own onClick does the work
-  # (the empty lambda of `testableClickable` is the defect named in section 5), so the model has them leave.
+  # Back leaves; Claim another and Continue (to the consent screen) are the buttons of a landed claim. Their own onClick does the work,
+  # and a test's press does the same, so the model has them leave.
   - {id: back, effect: [{leave: true}], was: btn_claim_node_back}
   - {id: another, present: "claim_result = claimed", effect: [{leave: true}], was: btn_claim_node_another}
   - {id: to_consent, present: "claim_result = claimed", effect: [{leave: true}], was: btn_claim_node_to_consent}
@@ -436,20 +436,12 @@ expect:
 
 **Platforms.** Four. wasm has no local signer and should refuse the screen.
 
-**Not tested here.** The gate can type into the three fields
-(`rememberTextInputDriver`, `ClaimNodeScreen.kt:182, 198, 214`); Back is the one
-control here that `client/tools/check_ui_drivable.py --list` still names. The claim
-itself needs a second, unclaimed node and a PIN read from its `claim_pin` file, which
-no fixture provides; `testing/gate/node_fixture.py` starts one node. So **a claim that
-lands, the only constitutional act in the first-run path, has no automated coverage**.
+**Not tested here.** The three input fields take `/input` and every button takes `/click`
+(CIRISClient#629). The claim itself needs a second, unclaimed node and a PIN read from its
+`claim_pin` file, which no fixture provides; `testing/gate/node_fixture.py` starts one node.
+So **a claim that lands, the only constitutional act in the first-run path, has no automated
+coverage**.
 
 **The ask, in order.** (1) Tags for the role, the phase and a connection that failed.
 (2) A two-node fixture, or an explicit statement in `testing/README.md` that the
 remote claim is manual. (3) **CIRISServer**: an off-host claim-posture read.
-
-**One open defect.** `btn_claim_node_another` and
-`btn_claim_node_to_consent` pass an empty lambda to `testableClickable`
-(`ClaimNodeScreen.kt:374, 385`) — the real work is in the Button's own
-`onClick`. A `/click` on either registers and does nothing, which is the
-"a no-op click is indistinguishable from success" failure of CIRISClient#28,
-present on two controls.

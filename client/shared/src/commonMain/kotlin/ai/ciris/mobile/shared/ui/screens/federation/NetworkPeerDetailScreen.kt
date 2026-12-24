@@ -35,6 +35,7 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -175,7 +176,7 @@ fun NetworkPeerDetailScreen(
                     IconButton(
                         onClick = { viewModel.refresh() },
                         enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_peer_detail_refresh") { viewModel.refresh() },
+                        modifier = Modifier.testableClickable("btn_federation_peer_detail_refresh", enabled = !loading) { viewModel.refresh() },
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -404,8 +405,8 @@ private fun TrustStateSection(
                     selected = state == currentTrust,
                     onClick = { if (!inFlight) onTrustChange(state) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    modifier = Modifier.testableClickable("btn_trust_${state.wire}") {
-                        if (!inFlight) onTrustChange(state)
+                    modifier = Modifier.testableClickable("btn_trust_${state.wire}", enabled = !inFlight) {
+                        onTrustChange(state)
                     },
                 ) {
                     Text(
@@ -765,6 +766,9 @@ private fun AppearanceSection(
 
             if (expanded) {
                 Spacer(Modifier.height(12.dp))
+                rememberTextInputDriver("input_appearance_icon", draft.icon ?: "") {
+                    onAppearanceChange(draft.copy(icon = it.ifBlank { null }))
+                }
                 OutlinedTextField(
                     value = draft.icon ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(icon = it.ifBlank { null })) },
@@ -775,6 +779,9 @@ private fun AppearanceSection(
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_appearance_fg", draft.fgColor ?: "") {
+                    onAppearanceChange(draft.copy(fgColor = it.ifBlank { null }))
+                }
                 OutlinedTextField(
                     value = draft.fgColor ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(fgColor = it.ifBlank { null })) },
@@ -786,6 +793,9 @@ private fun AppearanceSection(
                     placeholder = { Text("#00d4ff") },
                 )
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_appearance_bg", draft.bgColor ?: "") {
+                    onAppearanceChange(draft.copy(bgColor = it.ifBlank { null }))
+                }
                 OutlinedTextField(
                     value = draft.bgColor ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(bgColor = it.ifBlank { null })) },
@@ -800,7 +810,7 @@ private fun AppearanceSection(
                 Button(
                     onClick = onSave,
                     enabled = !saving && !writeInFlight,
-                    modifier = Modifier.testableClickable("btn_save_appearance") { onSave() },
+                    modifier = Modifier.testableClickable("btn_save_appearance", enabled = !saving && !writeInFlight) { onSave() },
                 ) {
                     if (saving) {
                         CircularProgressIndicator(
