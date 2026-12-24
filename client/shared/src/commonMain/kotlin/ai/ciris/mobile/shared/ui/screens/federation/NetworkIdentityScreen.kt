@@ -9,7 +9,9 @@ import ai.ciris.mobile.shared.models.federation.peerCountReading
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.FederationIdCard
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -129,16 +131,7 @@ fun NetworkIdentityScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_identity_refresh") { viewModel.refresh() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh"),
-                        )
-                    }
+                    RefreshAction("btn_federation_identity_refresh", reading = loading, onRefresh = { viewModel.refresh() })
                 },
             )
         },
@@ -277,8 +270,8 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                 IconButton(
                     onClick = { if (hasKey) keyExpanded = !keyExpanded },
                     enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_node_key_expand") {
-                        if (hasKey) keyExpanded = !keyExpanded
+                    modifier = Modifier.testableClickable("btn_node_key_expand", enabled = hasKey) {
+                        keyExpanded = !keyExpanded
                     },
                 ) {
                     Text(
@@ -305,7 +298,7 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                         }
                     },
                     enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_copy_signer_key") {
+                    modifier = Modifier.testableClickable("btn_copy_signer_key", enabled = hasKey) {
                         if (hasKey) {
                             clipboard.setText(AnnotatedString(keyId!!))
                             copied = true
@@ -519,7 +512,7 @@ private fun FlowRowChips(items: List<String>) {
                             containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
                             labelColor = CIRISColors.AccentCyan,
                         ),
-                        modifier = Modifier.testable("chip_capability_$cap"),
+                        modifier = Modifier.testableResting("chip_capability_$cap"),
                     )
                 }
             }
@@ -599,7 +592,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
                         }
                     },
                     enabled = code != null,
-                    modifier = Modifier.testableClickable("btn_copy_my_node_code") {
+                    modifier = Modifier.testableClickable("btn_copy_my_node_code", enabled = code != null) {
                         if (code != null) {
                             clipboard.setText(AnnotatedString(code))
                             copied = true

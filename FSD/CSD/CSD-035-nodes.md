@@ -244,13 +244,13 @@ instances:
   # The list: one row per node, with its name, address, key, whether it is pinned and whether this device holds a
   # session on it; the active row says so.
   - {id: node, primitive: ItemRow, per: node, present: "view = list and row_drawn", was: "row_node_${profile.id}"}
-  - {id: edit_name, primitive: Field, untracked: true, per: node, present: "view = list and row_drawn and editing", was: field_edit_node_name}
+  - {id: edit_name, primitive: Field, untracked: true, per: node, present: "view = list and row_drawn and editing", was: input_edit_node_name}
   # The two lines the view model keeps: what went wrong last, and what went right.
   - {id: banner, primitive: CardShell, present: "view = list and banner"}
   - {id: notice, primitive: CardShell, present: "view = list and notice"}
   # Add by node code.
-  - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: field_add_node_code}
-  - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: field_add_node_code_url}
+  - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: input_add_node_code}
+  - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: input_add_node_code_url}
   - id: pin
     primitive: StateBlock
     of: pin
@@ -262,8 +262,8 @@ instances:
       refused:   "pin = ok and pin.answer != pinned"
       populated: "pin = ok and pin.answer = pinned"
   # Add by URL.
-  - {id: url_name, primitive: Field, untracked: true, present: "view = list and url_open", was: field_add_node_name}
-  - {id: url, primitive: Field, var: url, present: "view = list and url_open", was: field_add_node_url}
+  - {id: url_name, primitive: Field, untracked: true, present: "view = list and url_open", was: input_add_node_name}
+  - {id: url, primitive: Field, var: url, present: "view = list and url_open", was: input_add_node_url}
 ```
 
 ```yaml csd:acts
@@ -384,9 +384,9 @@ and its edges, are drawn from other reads (§2.2, `graph-reads-owner-again`,
 `graph-edges-from-other-reads`). The centre vertex and the AI assistant
 vertices carry the same tag family as a row's vertex (`node_graph_node_<key>`)
 and open the same panel, with no Set active or Remove; the centre vertex is
-drawn even before the read answers. Only a row's vertex is modelled. The banner
-and notice are also set by the Add a federation ID flow (CSD-086), which shares
-this view model.
+drawn even before the read answers. Only a row's vertex is modelled. The notice
+is also set by the Add a federation ID flow (CSD-086), which shares this view
+model, when all of it went through; what did not is said on its own page.
 
 **The back arrow is a draft.** The fence below is not checked by the gate,
 which reads only the `id:` it names.
@@ -539,8 +539,8 @@ expect:
   text: {nodes_list: "list"}
 ```
 
-Add a node by URL: click `btn_add_node_by_url`, fill `field_add_node_name` and
-`field_add_node_url`, click `btn_add_node_url_save`.
+Add a node by URL: click `btn_add_node_by_url`, fill `input_add_node_name` and
+`input_add_node_url`, click `btn_add_node_url_save`.
 
 ```yaml
 expect:

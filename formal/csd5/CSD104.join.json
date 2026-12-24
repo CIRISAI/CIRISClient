@@ -7,10 +7,8 @@
  "card": "CSD-104",
  "surface": "peer_detail",
  "registry_draft": 7,
- "distinct_states": 10370,
- "context": [
-  "window"
- ],
+ "distinct_states": 5185,
+ "context": [],
  "locals": {
   "appearance_open": {
    "type": "bool",

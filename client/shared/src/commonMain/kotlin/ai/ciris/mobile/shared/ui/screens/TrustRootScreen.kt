@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.DrillBand
 import ai.ciris.mobile.shared.models.federation.GenesisState
 import ai.ciris.mobile.shared.models.federation.RootKindView
@@ -31,11 +32,14 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.OffReason
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.tone
+import ai.ciris.mobile.shared.viewmodels.AcceptStage
 import ai.ciris.mobile.shared.viewmodels.ImportStage
 import ai.ciris.mobile.shared.viewmodels.TrustRootRead
 import ai.ciris.mobile.shared.viewmodels.TrustRootViewModel
@@ -95,14 +99,19 @@ fun TrustRootScreen(
     val read by viewModel.read.collectAsState()
     val importStage by viewModel.importStage.collectAsState()
     val untrustStage by viewModel.untrustStage.collectAsState()
+    val acceptStage by viewModel.acceptStage.collectAsState()
     val servedBundle by viewModel.servedBundle.collectAsState()
+    // A 0.5 node takes a seed of any root and trusts it; a newer one takes only a seed of the root it runs on.
+    val takesAnyRoot = viewModel.edition.collectAsState().value == NodeEdition.EDITION_1
+    // One change at a time: while one is out, what would start another is off and says so.
+    val sending = importStage is ImportStage.Sending || untrustStage is UntrustStage.Sending || acceptStage is AcceptStage.Sending
 
     var seedText by remember { mutableStateOf("") }
     var allegianceFrom by remember { mutableStateOf("") }
     var pickFile by remember { mutableStateOf(false) }
     var pickRefused by remember { mutableStateOf<ai.ciris.mobile.shared.platform.PickTooLarge?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) { viewModel.enter() }
 
     Scaffold(
         containerColor = t.ground,
@@ -130,11 +139,7 @@ fun TrustRootScreen(
                 },
                 actions = {
                     val busy = read is TrustRootRead.Loading
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !busy,
-                        modifier = Modifier.testableWithHandler("btn_trust_root_refresh", enabled = !busy) { if (!busy) viewModel.refresh() },
-                    ) {
+                    RefreshAction("btn_trust_root_refresh", reading = busy, onRefresh = { viewModel.refresh() }) {
                         Glyph(GlyphName.REFRESH, tint = if (busy) t.mute else t.dim, contentDescription = localizedString("common_refresh"))
                     }
                 },
@@ -146,14 +151,17 @@ fun TrustRootScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp).testable("screen_trust_root"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(localizedString("mobile.trust_root_intro"), style = type.body, color = t.dim)
+            Text(localizedString(if (takesAnyRoot) "mobile.trust_root_intro" else "mobile.trust_root_intro_own_root"), style = type.body, color = t.dim)
 
             Column(
                 modifier = Modifier.testable("state_trust_root_roots", rootsState(read)),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { when (val r = read) {
                 TrustRootRead.Loading -> StateBlock(ListState.Loading, tag = "trust_root_loading")
-                is TrustRootRead.Failed -> TrustRootFailureBlock(r.failure, tagPrefix = "trust_root", readFailure = true)
+                is TrustRootRead.Failed -> TrustRootFailureBlock(
+                    r.failure, tagPrefix = "trust_root",
+                    failedTitle = "mobile.trust_root_read_failed", failedBody = "mobile.trust_root_read_failed_body",
+                )
                 is TrustRootRead.Loaded -> {
                     PostureCard(r.posture)
                     ServedBundleBlock(servedBundle)
@@ -161,11 +169,14 @@ fun TrustRootScreen(
                     if (r.roots.isEmpty()) {
                         StateBlock(ListState.Empty(localizedString("mobile.trust_root_empty"), glyph = GlyphName.ROOT), tag = "trust_root_empty", inline = true)
                     }
-                    r.roots.forEach { root -> RootCard(root, onUntrust = { viewModel.beginUntrust(root) }) }
+                    r.roots.forEach { root ->
+                        RootCard(root, sending, onUntrust = { viewModel.beginUntrust(root) }, onTrustAgain = { viewModel.trustAgain(root) })
+                    }
                 }
             } }
 
             UntrustResult(untrustStage, onDismiss = { viewModel.dismissResults() })
+            AcceptResult(acceptStage)
 
             // ── Adopt a seed ───────────────────────────────────────────────
             CardShell(tag = "card_trust_root_import") {
@@ -195,7 +206,7 @@ fun TrustRootScreen(
                         tag = "btn_trust_root_seed_file",
                         onClick = { pickFile = true },
                     )
-                    val canReview = seedText.isNotBlank() && importStage !is ImportStage.Sending
+                    val canReview = seedText.isNotBlank() && !sending
                     CirisButton(
                         localizedString("mobile.trust_root_import_review_btn"),
                         tag = "btn_trust_root_import_review",
@@ -203,6 +214,7 @@ fun TrustRootScreen(
                         onClick = { viewModel.beginImport(seedText) },
                     )
                 }
+                OffReason("btn_trust_root_import_review", off = sending, reason = localizedString("mobile.change_being_sent"))
                 pickRefused?.let { r ->
                     PickTooLargeNotice(
                         r, tag = "trust_root_pick_too_large", onDismiss = { pickRefused = null },
@@ -237,10 +249,18 @@ fun TrustRootScreen(
                 ConfirmFact(localizedString("mobile.trust_root_confirm_fact_who"), localizedString("mobile.trust_root_confirm_this_node", "node", nodeUrl), mono = true),
                 ConfirmFact(
                     localizedString("mobile.trust_root_confirm_fact_what"),
-                    c.charterRoot?.let { localizedString("mobile.trust_root_import_what", "root", it) }
-                        ?: localizedString("mobile.trust_root_import_what_unknown"),
+                    if (c.statements != null) {
+                        c.charterRoot?.let { localizedString("mobile.trust_root_import_adds", "root", it) }
+                            ?: localizedString("mobile.trust_root_import_adds_unnamed")
+                    } else {
+                        c.charterRoot?.let { localizedString("mobile.trust_root_import_what", "root", it) }
+                            ?: localizedString("mobile.trust_root_import_what_unknown")
+                    },
                 ),
-                ConfirmFact(localizedString("mobile.trust_root_confirm_fact_signs"), localizedString("mobile.trust_root_import_signs")),
+                ConfirmFact(
+                    localizedString("mobile.trust_root_confirm_fact_signs"),
+                    localizedString(if (c.statements != null) "mobile.trust_root_import_signed_by_holders" else "mobile.trust_root_import_signs"),
+                ),
             ),
             confirmLabel = localizedString("mobile.trust_root_import_confirm_btn"),
             onConfirm = { viewModel.confirmImport(allegianceFrom.ifBlank { null }) },
@@ -248,7 +268,7 @@ fun TrustRootScreen(
             tagPrefix = "trust_root_import",
             // CIRISServer#404: no preview/fingerprint route yet, so the out-of-band
             // comparison CC 3.2 T5 requires cannot be shown here. Say so.
-            note = localizedString("mobile.trust_root_import_note"),
+            note = localizedString("mobile.trust_root_import_compare"),
         )
     }
     (untrustStage as? UntrustStage.Confirming)?.let { c ->
@@ -263,7 +283,10 @@ fun TrustRootScreen(
                         UntrustConsequence.OTHERS_REMAIN -> localizedString("mobile.trust_root_untrust_what_others")
                     },
                 ),
-                ConfirmFact(localizedString("mobile.trust_root_confirm_fact_signs"), localizedString("mobile.trust_root_untrust_signs")),
+                ConfirmFact(
+                    localizedString("mobile.trust_root_confirm_fact_signs"),
+                    localizedString(if (takesAnyRoot) "mobile.trust_root_untrust_signs" else "mobile.trust_root_untrust_signs_only"),
+                ),
             ),
             confirmLabel = localizedString("mobile.trust_root_untrust_confirm_btn"),
             onConfirm = { viewModel.confirmUntrust() },
@@ -286,61 +309,66 @@ private fun rootsState(read: TrustRootRead): String = when (read) {
     is TrustRootRead.Loaded -> if (read.roots.isEmpty()) "empty" else "populated"
 }
 
+/** A change that got no clear answer: it may have happened, so the listing is read again and says how it stands. */
+private const val NO_ANSWER = "mobile.trust_root_no_answer"
+
 /**
  * A trust-root call that produced no answer. The loopback refusal is its own
  * sentence — a fact about where this device is, not about the node's roots.
  */
 @Composable
-internal fun TrustRootFailureBlock(failure: TrustRootFailure, tagPrefix: String, readFailure: Boolean) {
-    when (failure) {
-        is TrustRootFailure.LoopbackOnly -> StateBlock(
-            ListState.Error(
-                title = localizedString("mobile.trust_root_loopback_only"),
-                body = localizedString("mobile.trust_root_loopback_only_body"),
-                detail = failure.reasonId,
-            ),
-            tag = "${tagPrefix}_loopback_only",
-            inline = true,
-        )
-        TrustRootFailure.NotOnThisNode -> StateBlock(
-            ListState.Empty(localizedString("mobile.trust_root_not_on_this_node"), glyph = GlyphName.INFO),
-            tag = "${tagPrefix}_not_on_this_node",
-            inline = true,
-        )
-        is TrustRootFailure.Refused -> {
-            val key = trustRootRefusalKey(failure.reasonId)
-            val bodyKey = trustRootRefusalBodyKey(failure.reasonId)
-            StateBlock(
-                ListState.Error(
-                    title = key?.let { localizedString(it) }
-                        ?: localizedString("mobile.trust_root_refused_other", "id", failure.reasonId ?: "—"),
-                    body = bodyKey?.let { localizedString(it) } ?: failure.detail,
-                    // With guidance in the body, the node's own words go beneath it:
-                    // since CIRISServer#726 the unlabelled-bundle detail names the row.
-                    detail = if (bodyKey != null) failure.detail ?: failure.reasonId else failure.reasonId,
-                ),
-                // A refusal with its own guidance is its own tag, so a flow can
-                // assert the guidance and not just "an error".
-                tag = if (failure.reasonId == TRUST_ROOT_BUNDLE_UNLABELLED) "${tagPrefix}_bundle_unlabelled" else "${tagPrefix}_error",
-                inline = true,
-            )
-        }
-        is TrustRootFailure.Failed -> StateBlock(
-            ListState.Error(
-                title = if (readFailure) localizedString("mobile.trust_root_read_failed") else localizedString("mobile.state_read_failed"),
-                body = if (readFailure) localizedString("mobile.trust_root_read_failed_body") else null,
-                detail = failure.detail,
-            ),
-            tag = "${tagPrefix}_error",
-            inline = true,
+internal fun TrustRootFailureBlock(
+    failure: TrustRootFailure,
+    tagPrefix: String,
+    failedTitle: String = "mobile.state_read_failed",
+    failedBody: String? = null,
+) = StateBlock(
+    failure.said(failedTitle, failedBody),
+    tag = when (failure) {
+        is TrustRootFailure.LoopbackOnly -> "${tagPrefix}_loopback_only"
+        TrustRootFailure.NotOnThisNode -> "${tagPrefix}_not_on_this_node"
+        // A refusal with its own guidance is its own tag, so a flow can
+        // assert the guidance and not just "an error".
+        is TrustRootFailure.Refused ->
+            if (failure.reasonId == TRUST_ROOT_BUNDLE_UNLABELLED) "${tagPrefix}_bundle_unlabelled" else "${tagPrefix}_error"
+        is TrustRootFailure.Failed -> "${tagPrefix}_error"
+    },
+    inline = true,
+)
+
+@Composable
+private fun TrustRootFailure.said(
+    failedTitle: String,
+    failedBody: String? = null,
+    notHere: String = "mobile.trust_root_not_reported_yet",
+): ListState = when (this) {
+    is TrustRootFailure.LoopbackOnly -> ListState.Error(
+        title = localizedString("mobile.trust_root_loopback_only"),
+        body = localizedString("mobile.trust_root_only_here_body"),
+    )
+    TrustRootFailure.NotOnThisNode -> ListState.Empty(localizedString(notHere), glyph = GlyphName.INFO)
+    is TrustRootFailure.Refused -> {
+        val key = trustRootRefusalKey(reasonId)
+        val bodyKey = trustRootRefusalBodyKey(reasonId)
+        ListState.Error(
+            title = key?.let { localizedString(it) }
+                ?: localizedString("mobile.trust_root_refused_other", "id", reasonId ?: "—"),
+            // The node's own words where the app has none for this refusal, and beneath guidance that needs them:
+            // since CIRISServer#726 the unlabelled-bundle detail names the row.
+            body = bodyKey?.let { localizedString(it) } ?: detail.takeIf { key == null },
+            detail = detail.takeIf { bodyKey != null },
         )
     }
+    is TrustRootFailure.Failed -> ListState.Error(
+        title = localizedString(failedTitle),
+        body = failedBody?.let { localizedString(it) },
+    )
 }
 
 /**
- * The bundle this node runs on (0.5.220 `GET /v1/trust-root/bundle`): what a
+ * The genesis this node runs on: what a
  * person compares out of band with the people who made it. Read-only; absent
- * on a node without the route.
+ * on a node that serves none.
  */
 @Composable
 private fun ServedBundleBlock(read: ServedBundleRead) {
@@ -372,8 +400,18 @@ private fun ServedBundleCard(b: ServedBundleView) {
             value = b.charterRootKeyId ?: localizedString("mobile.trust_root_unknown"),
             mono = b.charterRootKeyId != null,
             tag = "txt_trust_root_bundle_charter_root",
-            divider = false,
+            divider = b.head != null,
         )
+        b.head?.let { head ->
+            FieldRow(
+                label = localizedString("mobile.trust_root_bundle_head_label"),
+                value = head.objectId ?: localizedString("mobile.trust_root_bundle_head_fork"),
+                mono = head.objectId != null,
+                tone = if (head.objectId == null) Tone.DANGER else Tone.INK,
+                tag = "txt_trust_root_bundle_head",
+                divider = false,
+            )
+        }
     }
 }
 
@@ -403,9 +441,12 @@ private fun PostureCard(p: TrustPosture) {
         GenesisState.PRE_GENESIS -> when {
             p.heldRootInForce -> localizedString("mobile.trust_root_state_not_adopted_held", "leg", leg) to Tone.BRAND
             p.bakeNotAdopted -> localizedString("mobile.trust_root_state_not_adopted", "leg", leg) to Tone.BRAND
+            // Since 0.6 the node names no leg.
+            p.leg == null -> localizedString("mobile.trust_root_state_not_rooted") to Tone.BRAND
             else -> localizedString("mobile.trust_root_state_pre_genesis", "leg", leg) to Tone.BRAND
         }
-        GenesisState.DIVERGENT -> localizedString("mobile.trust_root_state_divergent", "leg", leg) to Tone.DANGER
+        GenesisState.DIVERGENT ->
+            (if (p.leg == null) localizedString("mobile.trust_root_state_altered") else localizedString("mobile.trust_root_state_divergent", "leg", leg)) to Tone.DANGER
         else -> localizedString("mobile.trust_root_state_unknown", "state", p.token.ifBlank { "—" }) to Tone.DIM
     }
     CardShell(tag = "card_trust_posture", accent = t.tone(tone)) {
@@ -424,13 +465,13 @@ private fun PostureCard(p: TrustPosture) {
 }
 
 @Composable
-private fun RootCard(root: TrustRootView, onUntrust: () -> Unit) {
+private fun RootCard(root: TrustRootView, sending: Boolean, onUntrust: () -> Unit, onTrustAgain: () -> Unit) {
     val type = CirisTheme.type
     val t = CirisTheme.tokens
     val s = trustTagSlug(root.rootKeyId)
     CardShell(tag = "card_trust_root_$s") {
         Text(root.rootKeyId, style = type.signed, color = t.ink)
-        Text(
+        if (root.kindToken.isNotBlank()) Text(
             when (root.kind) {
                 RootKindView.FAMILY -> localizedString("mobile.trust_root_kind_family")
                 RootKindView.KEY -> localizedString("mobile.trust_root_kind_key")
@@ -529,7 +570,8 @@ private fun RootCard(root: TrustRootView, onUntrust: () -> Unit) {
             )
             FieldRow(
                 label = localizedString("mobile.trust_root_bounded_label"),
-                value = root.boundedUntil ?: localizedString("mobile.trust_root_bounded_none"),
+                // Without a verdict the node said nothing of an end: "nothing expires" would be a promise it did not make.
+                value = root.boundedUntil ?: localizedString(if (root.evaluated) "mobile.trust_root_bounded_none" else "mobile.trust_root_unknown"),
                 mono = root.boundedUntil != null,
                 tag = "row_trust_root_bounded_$s",
             )
@@ -563,8 +605,23 @@ private fun RootCard(root: TrustRootView, onUntrust: () -> Unit) {
                 localizedString("mobile.trust_root_untrust_btn"),
                 tag = "btn_trust_root_untrust_$s",
                 onClick = onUntrust,
+                enabled = !sending,
                 danger = true,
             )
+            OffReason("btn_trust_root_untrust_$s", off = sending, reason = localizedString("mobile.change_being_sent"))
+        }
+        // The way back from un-trusting: the owner signs an acceptance again, which stays on this device and can be
+        // withdrawn at any time, so it takes one step and says beside it what it does (CSD/5 L6).
+        if (root.canTrustAgain) {
+            Spacer(Modifier.height(6.dp))
+            Text(localizedString("mobile.trust_root_accept_what"), style = type.body, color = t.dim)
+            CirisTextButton(
+                localizedString("mobile.trust_root_accept_btn"),
+                tag = "btn_trust_root_accept.$s",
+                onClick = onTrustAgain,
+                enabled = !sending,
+            )
+            OffReason("btn_trust_root_accept.$s", off = sending, reason = localizedString("mobile.change_being_sent"))
         }
     }
 }
@@ -574,10 +631,14 @@ private fun ImportResult(stage: ImportStage) {
     val type = CirisTheme.type
     val t = CirisTheme.tokens
     when (stage) {
-        ImportStage.NotJson -> {
+        ImportStage.NotJson, ImportStage.NotASeed -> {
             Spacer(Modifier.height(8.dp))
             StateBlock(
-                ListState.Error(title = localizedString("mobile.trust_root_import_not_json")),
+                ListState.Error(
+                    title = localizedString(
+                        if (stage == ImportStage.NotJson) "mobile.trust_root_import_not_json" else "mobile.trust_root_import_not_a_seed",
+                    ),
+                ),
                 tag = "trust_root_import_not_json",
                 inline = true,
             )
@@ -588,23 +649,41 @@ private fun ImportResult(stage: ImportStage) {
         }
         is ImportStage.Failed -> {
             Spacer(Modifier.height(8.dp))
-            TrustRootFailureBlock(stage.failure, tagPrefix = "trust_root_import", readFailure = false)
+            TrustRootFailureBlock(stage.failure, tagPrefix = "trust_root_import", failedTitle = NO_ANSWER)
         }
         is ImportStage.Done -> {
             Spacer(Modifier.height(8.dp))
+            // Since 0.6 an adopt places the seed and signs nothing. A seed that too few holders signed is kept until
+            // more of them have: a state of its own, not a failure (CC 2.6.1.11).
+            val count = stage.result.placed
+            if (count != null) {
+                StateBlock(
+                    ListState.Empty(
+                        if (count > 0) localizedString("mobile.trust_root_import_placed", "count", count.toString())
+                        else localizedString("mobile.trust_root_import_waiting"),
+                        glyph = if (count > 0) GlyphName.ROOT else GlyphName.HOLD,
+                    ),
+                    tag = if (count > 0) "txt_trust_root_import_placed" else "txt_trust_root_import_waiting",
+                    inline = true,
+                )
+                return
+            }
             val yes = localizedString("mobile.trust_root_yes")
             val no = localizedString("mobile.trust_root_no")
+            val unsaid = localizedString("mobile.trust_root_unknown")
+            val word = { b: Boolean? -> when (b) { true -> yes; false -> no; null -> unsaid } }
+            val tone = { b: Boolean? -> when (b) { true -> Tone.OK; false -> Tone.DANGER; null -> Tone.DIM } }
             // Two acts, reported apart (trust_root_api.rs:281-291): installed ≠ trusted.
             FieldRow(
                 label = localizedString("mobile.trust_root_import_installed_label"),
-                value = if (stage.result.installed) yes else no,
-                tone = if (stage.result.installed) Tone.OK else Tone.DANGER,
+                value = word(stage.result.installed),
+                tone = tone(stage.result.installed),
                 tag = "txt_trust_root_import_installed",
             )
             FieldRow(
                 label = localizedString("mobile.trust_root_import_accepted_label"),
-                value = if (stage.result.accepted) yes else no,
-                tone = if (stage.result.accepted) Tone.OK else Tone.DANGER,
+                value = word(stage.result.accepted),
+                tone = tone(stage.result.accepted),
                 tag = "txt_trust_root_import_accepted",
                 divider = false,
             )
@@ -631,10 +710,31 @@ private fun ImportResult(stage: ImportStage) {
 }
 
 @Composable
+private fun AcceptResult(stage: AcceptStage) {
+    when (stage) {
+        AcceptStage.Idle -> Unit
+        is AcceptStage.Sending -> StateBlock(ListState.Loading, tag = "txt_trust_root_accept_sending", inline = true)
+        is AcceptStage.Failed -> StateBlock(
+            stage.failure.said(NO_ANSWER, notHere = "mobile.trust_root_accept_not_here"),
+            tag = "txt_trust_root_accept_error",
+            inline = true,
+        )
+        is AcceptStage.Done -> StateBlock(
+            ListState.Empty(
+                localizedString(if (stage.result.accepted) "mobile.trust_root_accept_done" else "mobile.trust_root_accept_already", "root", stage.result.rootKeyId),
+                glyph = GlyphName.ROOT,
+            ),
+            tag = "txt_trust_root_accept_result",
+            inline = true,
+        )
+    }
+}
+
+@Composable
 private fun UntrustResult(stage: UntrustStage, onDismiss: () -> Unit) {
     when (stage) {
         is UntrustStage.Sending -> StateBlock(ListState.Loading, tag = "trust_root_untrust_sending", inline = true)
-        is UntrustStage.Failed -> TrustRootFailureBlock(stage.failure, tagPrefix = "trust_root_untrust", readFailure = false)
+        is UntrustStage.Failed -> TrustRootFailureBlock(stage.failure, tagPrefix = "trust_root_untrust", failedTitle = NO_ANSWER)
         is UntrustStage.Done -> {
             val yes = localizedString("mobile.trust_root_yes")
             val no = localizedString("mobile.trust_root_no")

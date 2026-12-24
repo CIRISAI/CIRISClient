@@ -10,7 +10,7 @@ import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -35,6 +35,7 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -82,15 +83,10 @@ import kotlinx.datetime.Clock
 fun NetworkPeerDetailScreen(
     apiClient: CIRISApiClient,
     keyId: String,
-    onNavigateBack: () -> Unit,
+    viewModel: NetworkPeerDetailViewModel = viewModel(key = "peer_detail_$keyId") { NetworkPeerDetailViewModel(apiClient, keyId) },
 ) {
-    val viewModel: NetworkPeerDetailViewModel = viewModel(key = "peer_detail_$keyId") {
-        NetworkPeerDetailViewModel(apiClient, keyId)
-    }
-
     val detail by viewModel.detail.collectAsState()
     val loading by viewModel.loading.collectAsState()
-    val error by viewModel.error.collectAsState()
     val pendingTrust by viewModel.pendingTrust.collectAsState()
     val detailFailure by viewModel.detailFailure.collectAsState()
     val sasRead by viewModel.sasRead.collectAsState()
@@ -98,7 +94,7 @@ fun NetworkPeerDetailScreen(
     val writeInFlight by viewModel.writeInFlight.collectAsState()
     val recordedMismatch by viewModel.recordedMismatch.collectAsState()
     val lastOutcome by viewModel.lastOutcome.collectAsState()
-    val writeNoAnswer by viewModel.writeNoAnswer.collectAsState()
+    val writeNote by viewModel.writeNote.collectAsState()
     val appearanceExpanded by viewModel.appearanceExpanded.collectAsState()
     val appearanceDraft by viewModel.appearanceDraft.collectAsState()
     val appearanceSaving by viewModel.appearanceSaving.collectAsState()
@@ -152,36 +148,8 @@ fun NetworkPeerDetailScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("network.peer_detail.title")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — global 3-state
-                    // overlay handles back there.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_peer_detail_back") { onNavigateBack() },
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back"),
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_peer_detail_refresh") { viewModel.refresh() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh"),
-                        )
-                    }
+                    RefreshAction("btn_federation_peer_detail_refresh", reading = loading, onRefresh = { viewModel.refresh() })
                 },
             )
         },
@@ -199,11 +167,12 @@ fun NetworkPeerDetailScreen(
                 Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     // CSD-104 §3a.5: a failed read is not "not found".
                     when (val f = detailFailure) {
-                        is PeerDetailFailure.Failed -> StateBlock(
+                        // Not asked yet: nothing is known about this peer, so nothing is said.
+                        null -> Unit
+                        PeerDetailFailure.Failed -> StateBlock(
                             state = ListState.Error(
                                 title = localizedString("mobile.state_read_failed"),
                                 body = localizedString("mobile.state_read_failed_body"),
-                                detail = f.detail,
                             ),
                             tag = "peer_detail_error",
                         )
@@ -211,34 +180,38 @@ fun NetworkPeerDetailScreen(
                             state = ListState.Empty(localizedString(f.textKey), glyph = GlyphName.LOCK),
                             tag = "state_peer_detail_peer__refused",
                         )
-                        else -> StateBlock(
+                        PeerDetailFailure.NotFound -> StateBlock(
                             state = ListState.Empty(localizedString("network.peer_detail.not_in_directory"), glyph = GlyphName.INFO),
                             tag = "peer_detail_not_found",
                         )
                     }
                 }
             } else {
+                // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                val list = rememberTestableLazyListState(name = "network_peer_detail_list")
+                // The banner is the first thing in the list; the control it answers may stand far below it.
+                LaunchedEffect(writeNote) { if (writeNote != null) list.scrollToItem(0) }
                 LazyColumn(
-                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                    state = rememberTestableLazyListState(name = "network_peer_detail_list"),
+                    state = list,
                     modifier = Modifier
                         .fillMaxSize()
                         .testable("screen_federation_peer_detail"),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // One banner at a time. That a change may or may not have happened comes before a read that failed.
-                    if (writeNoAnswer || error != null) {
-                        item {
+                    // What came of a change that did not simply go through. A read that failed is the page's own state.
+                    // The sections below have keys: the line comes and goes over them, and each stays the one it is.
+                    writeNote?.let { note ->
+                        item(key = "line") {
                             ErrorBanner(
-                                message = if (writeNoAnswer) localizedString("network.peer_detail.write_no_answer") else error.orEmpty(),
+                                message = localizedString(note.textKey),
                                 onDismiss = { viewModel.dismissBanner() },
                                 tag = "txt_peer_detail_banner", dismissTag = "btn_peer_detail_banner_dismiss",
                             )
                         }
                     }
-                    item { PeerHeader(peer = current.peer) }
-                    item {
+                    item(key = "peer") { PeerHeader(peer = current.peer) }
+                    item(key = "code") {
                         SasVerifySection(
                             read = sasRead,
                             lastOutcome = lastOutcome,
@@ -248,7 +221,7 @@ fun NetworkPeerDetailScreen(
                             onOutcome = { viewModel.requestOutcome(it) },
                         )
                     }
-                    item {
+                    item(key = "trust") {
                         TrustStateSection(
                             currentTrust = current.peer.trust,
                             // One flag for both groups: a manual trust change must not
@@ -257,8 +230,8 @@ fun NetworkPeerDetailScreen(
                             onTrustChange = { viewModel.requestTrust(it) },
                         )
                     }
-                    item { ReachabilitySection(reachability = current.reachability) }
-                    item {
+                    item(key = "reachability") { ReachabilitySection(reachability = current.reachability) }
+                    item(key = "look") {
                         AppearanceSection(
                             expanded = appearanceExpanded,
                             draft = appearanceDraft,
@@ -269,7 +242,7 @@ fun NetworkPeerDetailScreen(
                             onSave = { viewModel.saveAppearance() },
                         )
                     }
-                    item { NotesSection(notes = current.peer.notes) }
+                    item(key = "notes") { NotesSection(notes = current.peer.notes) }
                 }
             }
         }
@@ -280,10 +253,12 @@ fun NetworkPeerDetailScreen(
 private fun peerReadState(loading: Boolean, hasPeer: Boolean, failure: PeerDetailFailure?): String = when {
     loading -> "loading"
     hasPeer -> "populated"
-    failure is PeerDetailFailure.Failed -> "error"
-    failure is PeerDetailFailure.Refused -> "refused"
-    failure != null -> "empty"
-    else -> "idle"
+    else -> when (failure) {
+        null -> "idle"
+        PeerDetailFailure.Failed -> "error"
+        is PeerDetailFailure.Refused -> "refused"
+        PeerDetailFailure.NotFound -> "empty"
+    }
 }
 
 /** What the comparison code's read came to, in one word (CSD-104). */
@@ -323,7 +298,7 @@ private fun PeerHeader(peer: LocalPeerState) {
                 ) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = peer.trust.wire,
+                        contentDescription = trustWord(peer.trust),
                         tint = tint,
                         modifier = Modifier.size(26.dp),
                     )
@@ -404,12 +379,13 @@ private fun TrustStateSection(
                     selected = state == currentTrust,
                     onClick = { if (!inFlight) onTrustChange(state) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    modifier = Modifier.testableClickable("btn_trust_${state.wire}") {
-                        if (!inFlight) onTrustChange(state)
+                    enabled = !inFlight,
+                    modifier = Modifier.testableClickable("btn_trust_${state.wire}", enabled = !inFlight) {
+                        onTrustChange(state)
                     },
                 ) {
                     Text(
-                        text = state.wire.replaceFirstChar { it.uppercase() },
+                        text = trustWord(state).replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -418,8 +394,32 @@ private fun TrustStateSection(
         if (inFlight) {
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            SavingLine("txt_peer_detail_trust_saving")
         }
     }
+}
+
+/** The word the peers list says for one peer. */
+@Composable
+private fun trustWord(state: PeerTrustState): String = localizedString(
+    when (state) {
+        PeerTrustState.TRUSTED -> "network.peers.trust_trusted"
+        PeerTrustState.UNKNOWN -> "network.peers.trust_unknown"
+        PeerTrustState.UNTRUSTED -> "network.peers.trust_untrusted"
+        PeerTrustState.BLOCKED -> "network.peers.trust_blocked"
+    },
+)
+
+/** Why the control above is off: one change to this peer at a time, and one is on its way (CSD/5 L5). */
+@Composable
+private fun SavingLine(tag: String) {
+    val why = localizedString("mobile.settings_saving")
+    Text(
+        why,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp).testable(tag, why),
+    )
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -551,7 +551,7 @@ private fun SasVerifySection(
                     when (lastOutcome.reason) {
                         SasWriteRefusal.NOT_OWNER -> "network.peer_detail.sas_write_not_owner"
                         SasWriteRefusal.NOT_IN_DIRECTORY -> "network.peer_detail.sas_not_in_directory"
-                        SasWriteRefusal.ROUTE_ABSENT -> "network.peer_detail.sas_not_on_this_node"
+                        SasWriteRefusal.ROUTE_ABSENT -> "network.peer_detail.sas_not_offered"
                         SasWriteRefusal.FAILED -> "network.peer_detail.sas_write_failed"
                     },
                 ),
@@ -579,7 +579,7 @@ private fun SasVerifySection(
                 inline = true,
             )
             is SasRead.RouteAbsent -> StateBlock(
-                ListState.Empty(localizedString("network.peer_detail.sas_not_on_this_node"), glyph = GlyphName.INFO),
+                ListState.Empty(localizedString("network.peer_detail.sas_not_offered"), glyph = GlyphName.INFO),
                 tag = "sas_not_on_this_node",
                 inline = true,
             )
@@ -765,6 +765,9 @@ private fun AppearanceSection(
 
             if (expanded) {
                 Spacer(Modifier.height(12.dp))
+                rememberTextInputDriver("input_appearance_icon", draft.icon ?: "") {
+                    onAppearanceChange(draft.copy(icon = it.ifBlank { null }))
+                }
                 OutlinedTextField(
                     value = draft.icon ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(icon = it.ifBlank { null })) },
@@ -775,6 +778,9 @@ private fun AppearanceSection(
                     singleLine = true,
                 )
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_appearance_fg", draft.fgColor ?: "") {
+                    onAppearanceChange(draft.copy(fgColor = it.ifBlank { null }))
+                }
                 OutlinedTextField(
                     value = draft.fgColor ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(fgColor = it.ifBlank { null })) },
@@ -786,6 +792,9 @@ private fun AppearanceSection(
                     placeholder = { Text("#00d4ff") },
                 )
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_appearance_bg", draft.bgColor ?: "") {
+                    onAppearanceChange(draft.copy(bgColor = it.ifBlank { null }))
+                }
                 OutlinedTextField(
                     value = draft.bgColor ?: "",
                     onValueChange = { onAppearanceChange(draft.copy(bgColor = it.ifBlank { null })) },
@@ -800,7 +809,7 @@ private fun AppearanceSection(
                 Button(
                     onClick = onSave,
                     enabled = !saving && !writeInFlight,
-                    modifier = Modifier.testableClickable("btn_save_appearance") { onSave() },
+                    modifier = Modifier.testableClickable("btn_save_appearance", enabled = !saving && !writeInFlight) { onSave() },
                 ) {
                     if (saving) {
                         CircularProgressIndicator(
@@ -811,6 +820,7 @@ private fun AppearanceSection(
                         Text(localizedString("network.peer_detail.appearance_save"))
                     }
                 }
+                if (writeInFlight) SavingLine("txt_peer_detail_appearance_saving")
             }
         }
     }

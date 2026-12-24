@@ -7,7 +7,7 @@
  "card": "CSD-024",
  "surface": "runtime",
  "registry_draft": 7,
- "distinct_states": 105,
+ "distinct_states": 85,
  "context": [],
  "locals": {
   "act_note": {
@@ -23,7 +23,7 @@
   },
   "stepped": {
    "type": "bool",
-   "lives_while": "runtime != ok or runtime.answer = paused"
+   "lives_while": "runtime != ok or runtime.answer in [paused, throttled]"
   },
   "next_step": {
    "type": "enum",
@@ -32,7 +32,7 @@
     "thinking",
     "dispatch"
    ],
-   "lives_while": "runtime != ok or runtime.answer = paused"
+   "lives_while": "runtime != ok or runtime.answer in [paused, throttled]"
   }
  },
  "reads": {
@@ -47,6 +47,7 @@
       "forbidden",
       "signed_out",
       "held",
+      "throttled",
       "not_here"
      ],
      "served_by": "agent"
@@ -224,7 +225,7 @@
     "loading": "runtime = pending",
     "error": "runtime = failed",
     "populated": "answered",
-    "refused": "runtime = ok and runtime.answer in [forbidden, held]",
+    "refused": "runtime = ok and runtime.answer in [forbidden, held, throttled]",
     "lapsed": "runtime = ok and runtime.answer = signed_out",
     "not_on_this_node": "runtime = ok and runtime.answer = not_here"
    }

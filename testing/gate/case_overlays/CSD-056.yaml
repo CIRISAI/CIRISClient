@@ -1,7 +1,7 @@
 # CSD-056, Billing: the members the prototype proposes; nothing the card says is changed.
 # The balance is the AI assistant's. A test home has no credit provider, so its own answer is `unlimited` (999 and 999, made up).
 # Left out on purpose: `purchase` is money, and the press of `renew` opens a sign-in page at an outside company. The button of `renew` is
-# there after `credits.answer=expired` and `=declined`, for as long as the app runs (TokenManager.kt:411), so `renew` needs a thing that no
+# there after `credits.answer=expired` alone, for as long as the app runs (TokenManager.kt:411), so `renew` needs a thing that no
 # home may have: none of its cases is ever pressed.
 merge:
   inputs:

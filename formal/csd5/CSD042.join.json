@@ -7,12 +7,16 @@
  "card": "CSD-042",
  "surface": "help",
  "registry_draft": 7,
- "distinct_states": 2,
+ "distinct_states": 3,
  "context": [],
  "locals": {
-  "expanded": {
+  "shown": {
    "type": "bool",
    "lives_while": null
+  },
+  "expanded": {
+   "type": "bool",
+   "lives_while": "shown"
   }
  },
  "reads": {},
@@ -25,7 +29,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "shown",
    "tags": {
     "root": "card_help_page"
    }
@@ -35,7 +39,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "shown",
    "tags": {
     "root": "card_help_welcome"
    }
@@ -45,7 +49,7 @@
    "primitive": "ItemRow",
    "bound_to": null,
    "per": "section",
-   "present": null,
+   "present": "shown",
    "tags": {
     "root": "row_help_section.<section>"
    }
@@ -55,7 +59,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": "section",
-   "present": "expanded",
+   "present": "shown and expanded",
    "tags": {
     "root": "txt_help_answer.<section>"
    }
@@ -65,7 +69,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "shown",
    "tags": {
     "root": "card_help_support"
    }
@@ -75,7 +79,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "shown",
    "tags": {
     "root": "card_help_about"
    }
@@ -85,9 +89,19 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "shown",
    "tags": {
     "root": "txt_help_version"
+   }
+  },
+  {
+   "id": "device_version",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "shown",
+   "tags": {
+    "root": "txt_help_device_version"
    }
   }
  ]

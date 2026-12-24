@@ -87,9 +87,6 @@ internal class SkillsScene(width: Int, height: Int, content: @Composable () -> U
     /** Every word on the page now: drawn, held by a field, or said for a picture. */
     fun words(): List<String> = onUiThread { nodes().flatMap(::said).filter { it.isNotBlank() } }
 
-    /** How wide each thing that says [word] was laid out: 0 is one that nobody can see. */
-    fun widthsOf(word: String): List<Int> = onUiThread { nodes().filter { word in said(it) }.map { it.size.width } }
-
     /** A finger down and up at a place. */
     fun tap(x: Float, y: Float) = onUiThread {
         for (type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) {

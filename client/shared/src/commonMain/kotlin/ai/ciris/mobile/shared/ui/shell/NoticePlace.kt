@@ -1,8 +1,11 @@
 package ai.ciris.mobile.shared.ui.shell
 
+import ai.ciris.mobile.shared.api.RefusedText
+import ai.ciris.mobile.shared.api.bundleHas
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AgentCondition
 import ai.ciris.mobile.shared.models.AgentConditions
+import ai.ciris.mobile.shared.models.OwnerResumeRefused
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
@@ -27,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
@@ -47,9 +49,14 @@ object Notice {
     /** The shell's tag for the owner's stop (registry draft 7, the `notice` prefix). */
     const val NOTICE_STOP_TAG = "notice_stop"
     const val NOTICE_RESUME_TAG = "btn_notice_resume"
+    const val NOTICE_RESUMING_TAG = "txt_notice_resuming"
     const val NOTICE_NOT_RESUMED_TAG = "txt_notice_not_resumed"
     const val TEXT_KEY = "notice.stop.text"
+    const val RESUMING_KEY = "notice.stop.resuming"
+    /** A refusal nobody has words for, and a press that never reached the AI assistant. */
     const val NOT_RESUMED_KEY = "notice.stop.not_resumed"
+    /** The AI assistant was given the resume and didn't answer: it may have taken it. */
+    const val RESUME_UNKNOWN_KEY = "notice.stop.resume_unknown"
     /** "Resume", which every locale already has. */
     const val RESUME_KEY = "mobile.runtime_resume"
     /** How often the read is asked while the shell is drawn: a standing state can begin while a screen is open. */
@@ -73,21 +80,41 @@ fun stopNoticeOf(answer: AgentConditions?): StopNotice? {
     return StopNotice(agent = answer.agent, owner = !stop.by.isNullOrBlank())
 }
 
-/** What a press of Resume can be: nothing pressed, in flight, or refused or unanswered. */
-enum class ResumeState { IDLE, PENDING, NOT_RESUMED }
+/** What a press of Resume can be: nothing pressed, in flight, or refused or unanswered, with the sentence that says so. */
+sealed interface ResumeState {
+    data object Idle : ResumeState
+    data object Pending : ResumeState
+    data class NotResumed(val textKey: String) : ResumeState
+}
 
 /**
- * One press of Resume (CSD-146 §2.2): accepted is [ResumeState.IDLE] (the read is asked again and the notice goes when
- * the stop no longer holds); refused, at the node or the agent, and no answer are [ResumeState.NOT_RESUMED].
+ * One press of Resume (CSD-146 §2.2): accepted is [ResumeState.Idle] (the read is asked again and the notice goes when
+ * the stop no longer holds); refused, at the node or the agent, and no answer are [ResumeState.NotResumed].
  */
 suspend fun pressResume(agent: String, resume: suspend (String) -> Unit): ResumeState =
     try {
-        resume(agent); ResumeState.IDLE
+        resume(agent); ResumeState.Idle
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        ResumeState.NOT_RESUMED
+        ResumeState.NotResumed(notResumedKey(e))
     }
+
+/**
+ * The sentence for a resume that was refused or got no answer (CSD-145 §3.2): the refusal's own, by its id. The
+ * device's sentences for its owner gate speak of contacts and chats, so two of those cases have the plain ones here.
+ */
+internal fun notResumedKey(e: Throwable, known: (String) -> Boolean = ::bundleHas): String {
+    val refused = e as? OwnerResumeRefused ?: return Notice.NOT_RESUMED_KEY
+    val id = refused.reasonId
+    return when {
+        refused.status == null -> if (refused.step == "resume") Notice.RESUME_UNKNOWN_KEY else Notice.NOT_RESUMED_KEY
+        refused.status == 401 -> RefusedText.SESSION_ENDED
+        id == "auth.owner_gate.not_owner" -> RefusedText.NOT_THE_OWNER
+        id == null || id == "auth.owner_gate.node_unowned" || id == "auth.owner_gate.no_self_identity" -> Notice.NOT_RESUMED_KEY
+        else -> if (known(id)) id else Notice.NOT_RESUMED_KEY
+    }
+}
 
 /**
  * The notice place. [read] is the conditions read (it throws on a refusal or no answer); [resume] composes and posts the
@@ -101,7 +128,9 @@ internal fun NoticePlace(
 ) {
     if (!hasAgent) return
     var answer by remember { mutableStateOf<AgentConditions?>(null) }
-    var resumeState by remember { mutableStateOf(ResumeState.IDLE) }
+    var resumeState by remember { mutableStateOf<ResumeState>(ResumeState.Idle) }
+    // Taken by the AI assistant, and not yet read back: "Resuming" stays until the read after it says whether the stop holds.
+    var taken by remember { mutableStateOf(false) }
     var reread by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(reread) {
@@ -109,7 +138,14 @@ internal fun NoticePlace(
         while (true) {
             // A failed read forgets the last answer: an old "stopped" is not drawn as if it still held, and no failure is
             // drawn as "nothing holds" (L3, L11).
-            answer = runCatching { read() }.getOrNull()
+            val since = taken // a read that began before the resume was taken says nothing about it
+            val said = try { read() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            // What a press was answered belongs to the stop it was pressed for: a later stop begins without it.
+            if (since || (said != null && stopNoticeOf(said) == null && resumeState is ResumeState.NotResumed)) {
+                taken = false
+                resumeState = ResumeState.Idle
+            }
+            answer = said
             pace.pause(Notice.READ_EVERY_MS)
         }
     }
@@ -119,9 +155,10 @@ internal fun NoticePlace(
         state = resumeState,
         onResume = {
             val agent = notice.agent ?: return@StopNoticeRow
-            resumeState = ResumeState.PENDING
+            resumeState = ResumeState.Pending
             scope.launch {
-                resumeState = pressResume(agent, resume)
+                val ended = pressResume(agent, resume)
+                if (ended == ResumeState.Idle) taken = true else resumeState = ended
                 reread++
             }
         },
@@ -146,9 +183,9 @@ private fun StopNoticeRow(notice: StopNotice, state: ResumeState, onResume: () -
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Glyph(GlyphName.STOP, tint = t.danger, size = 18.dp)
             Text(localizedString(Notice.TEXT_KEY), style = type.body, color = t.ink, modifier = Modifier.weight(1f))
-            if (notice.canResume) {
+            // While a resume is out the line below says so, and there is no button to press a second time.
+            if (notice.canResume && state != ResumeState.Pending) {
                 val label = localizedString(Notice.RESUME_KEY)
-                val enabled = state != ResumeState.PENDING
                 Text(
                     label,
                     style = type.label,
@@ -156,19 +193,21 @@ private fun StopNoticeRow(notice: StopNotice, state: ResumeState, onResume: () -
                     modifier = Modifier
                         .clip(CirisShape.chip)
                         .border(CirisShape.hairlineWidth, t.brand, CirisShape.chip)
-                        .testableClickable(Notice.NOTICE_RESUME_TAG, label) { if (enabled) onResume() }
-                        .alpha(if (enabled) 1f else 0.5f)
+                        .testableClickable(Notice.NOTICE_RESUME_TAG, label) { onResume() }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
-        if (state == ResumeState.NOT_RESUMED) {
-            Text(
-                localizedString(Notice.NOT_RESUMED_KEY),
-                style = type.label,
-                color = t.danger,
-                modifier = Modifier.testable(Notice.NOTICE_NOT_RESUMED_TAG),
-            )
+        when (state) {
+            ResumeState.Idle -> Unit
+            ResumeState.Pending -> {
+                val text = localizedString(Notice.RESUMING_KEY)
+                Text(text, style = type.label, color = t.ink, modifier = Modifier.testable(Notice.NOTICE_RESUMING_TAG, text))
+            }
+            is ResumeState.NotResumed -> {
+                val text = localizedString(state.textKey)
+                Text(text, style = type.label, color = t.danger, modifier = Modifier.testable(Notice.NOTICE_NOT_RESUMED_TAG, text))
+            }
         }
     }
 }

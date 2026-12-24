@@ -47,12 +47,6 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AdminLadder.kt
   open_until: 'dutyHolderSigned'
   blocked_on: '0.6: pending (CIRISServer), O11'
-- id: self-key-record-unread-as-no-identity
-  card: 'a key record of the node that could not be read (404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable`, no answer) is said as a read that failed, not as a device with no identity'
-  code: 'any failure of that read leaves the key id empty, and the report and flag forms stop at "No federation identity on this device yet." with nothing sent'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
-  open_while: 'val signer = s\.selfKeyId\n\s+if \(signer == null\) \{'
 - id: admin-self-refusal-drawn-as-error
   card: 'a node that does not serve GET /v1/admin/self draws the not-returned line (txt_ladder_delegations_not_returned)'
   code: 'any refusal of that read becomes Unreadable and is drawn as the error line (txt_ladder_delegations_error) with the status'
@@ -71,24 +65,25 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_while: 'LadderPreviewSummary\(preview\)\n\n            // A few of the rows'
-- id: report-errors-in-english-only
-  card: 'every line the report form draws is a localized sentence (CC 5.3.2.6 words in 29 locales)'
-  code: 'four failures of the report form are English strings written in the view model'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
-  open_while: 'No federation identity on this device yet\.'
-- id: second-look-has-no-line
-  card: 'after a rung that got no answer, the selection is asked again and the page says how that read stands (`held_rows_line`)'
-  code: 'the second look (AdminLadderViewModel.noAnswerAfterCommit) puts its answer in the preview''s place without a word: no line says that it is out, and one that failed is written to the log only'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdminLadderViewModel.kt
-  open_while: '"re-read after a no-answer commit failed:'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'ModerationScreen passes btn_moderation_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell (ui/shell/ScreenTopBar.kt, LocalInsideShell), and the shell wraps the screen, so the tag is in the Kotlin and never drawn'
-  issue: 'CIRISClient#734'
+- id: ladder-lines-carry-the-errors-text
+  card: 'a read that failed is said in the page''s own words; what the system said of it (a timeout, a status) is for the log'
+  code: 'three lines of the ladder carry the text of the error: the ladder that could not be read, the owner''s delegation ids, and the preview. Only an edition one device serves the ladder'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
-  open_while: '"btn_moderation_back"'
+  open_while: '"moderation\.ladder\.(catalogue|delegations|preview)_unreadable",\s*"detail"'
+- id: hide-again-not-offered
+  card: 'a person who chose to see a held message or file can have it held again, for themselves (section 2.4)'
+  code: 'nothing calls POST /v1/chat/{room}/items/{item_attestation_id}/hide (served since 0.7.7), so from this app a Reveal is for good'
+  issue: 'CIRISClient#718'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: '/hide"'
+- id: room-flags-not-read
+  card: 'a moderator''s own list of what is flagged in the room is read from the device (section 2.4)'
+  code: 'nothing calls GET /v1/chat/{room}/flags or GET /v1/chat/{room}/items/{item_attestation_id}/moderation (served since 0.7.7), and no page lists what is flagged'
+  issue: 'CIRISClient#512'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_until: '/v1/chat/[^"\n]*/flags"'
+  blocked_on: 'CIRISClient#512: a moderator''s acts stay off until they are proven on a real node'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -277,7 +272,7 @@ it at all (§2.3), so nothing depends on the range.
 populated: {tag: txt_named_moderator_verdict, renders: "the community's verdict, the fail-secure line under it, and the report form below"}
 empty:     {tag: txt_named_moderator_none, renders: "No community asked about yet. Type a community key and press Check."}
 loading:   {tag: spinner_named_moderator, renders: "the Check button carries the progress affordance and the verdict area stays BLANK — never the empty sentence"}
-error:     {tag: txt_named_moderator_error, renders: "Could not ask this device about that community ({detail}). This is NOT a report that it has a moderator. A node without the route draws `txt_named_moderator_not_on_this_node` instead: a fact about the node, in the neutral tone"}
+error:     {tag: txt_named_moderator_error, renders: "Could not ask this device about that community. This is NOT a report that it has a moderator. A node without the route draws `txt_named_moderator_not_on_this_node` instead: a fact about the node, in the neutral tone"}
 ```
 
 **`error` and `empty` are different pixels.** A failed `loadNamedModerator()`
@@ -287,8 +282,11 @@ one of four things by tag, and a new
 community key drops the last community's verdict the moment it is typed. The
 mission's distinction — "this community has no moderator" versus "we could not
 ask" — is expressible, and on a fail-secure invariant those two are opposites.
+What the system said of the failure is for the log: the line carries no status
+and no error text (three lines of the ladder still do, gap
+`ladder-lines-carry-the-errors-text`).
 `ModerationCatalogueTest` pins it; the shared `state.error` line is tagged
-`txt_moderation_error` and carries the report form's failures and the Check press on a blank key ("Enter a community key_id first.").
+`txt_moderation_error` and carries the report form's failures and the Check press on a blank key ("Enter the community's key first.").
 
 ### 2.0 The screen as a function of its inputs (CSD/5)
 
@@ -344,9 +342,13 @@ is on each of the four review acts.
   button's `enabled` names the delegation id only; the code also waits for the reason, and for the
   community id on a rung that needs one. The sheet's confirm button also waits for the
   acknowledgement word on descend.
-* The Check press with a blank key writes "Enter a community key_id first." into the report form's
-  error line. The report and flag presses stop before any request when the node's key record was not
-  read or a field is blank, and write the error line. The model walks only the press that sends.
+* The Check press with a blank key writes "Enter the community's key first." into the report form's
+  error line. The report and flag presses stop before any request when a field is blank and name that
+  field in the error line, which goes when the field is typed into. They ask the node's key record
+  again where the page's own read of it failed, and when it can't be read then either the line says
+  so (`mobile.safety_own_key_unread`) and nothing is sent. Every one of these lines is a key of the
+  bundle; only a refusal the bundle has no sentence for is drawn in the node's own words. The model
+  walks only the press that sends.
 * A preview that matches no rows (`txt_ladder_preview_empty`) excludes the summary in the code. A
   preview carries no value in the model, so both are drawn together here.
 * The ladder loads when the screen opens, with no press. The gate has no "asked on open", so one act
@@ -394,6 +396,8 @@ reads:
       known: {type: bool}
   # POST /v1/admin/preview asked again over the selection after a commit that got no answer (read only,
   # src/admin_ops.rs:1317): what the selection holds now. A read here, and the preview `dry_run` stays a preview.
+  # Its answer goes with that selection, and with the next preview or commit. A second look that the node refused is
+  # `failed` too: the line says that what the selection holds couldn't be read, and the refusal stands under the preview.
   held_rows:
     via: {verb: POST, path: /v1/admin/preview}
     of: [selection]
@@ -505,6 +509,8 @@ instances:
     present: served
     of: held_rows
     states:
+      # Nothing is drawn while nothing was asked; else one sentence: asking again, read (the preview above shows it), or
+      # not read either (moderation.ladder.second_look_asking, _read, _unread).
       idle: "held_rows = idle"
       loading: "held_rows = pending"
       error: "held_rows = failed"
@@ -559,6 +565,7 @@ instances:
     was: {root: sheet_ladder_confirm, confirm: btn_ladder_commit, cancel: btn_ladder_cancel}
     while: "served and held and rung = quarantine"
     confirm:
+      - drop: [held_rows]
       - issue: quarantine
         on_ok: [{set: {commit_result: committed}}]
         on_refused: [{set: {commit_result: refused}}, {open: quarantine_sheet}]
@@ -567,6 +574,7 @@ instances:
     primitive: ConfirmSheet
     while: "served and held and rung = descend"
     confirm:
+      - drop: [held_rows]
       - issue: descend
         on_ok: [{set: {commit_result: committed}}]
         on_refused: [{set: {commit_result: refused}}, {open: descend_sheet}]
@@ -575,6 +583,7 @@ instances:
     primitive: ConfirmSheet
     while: "served and held and rung = deadmit"
     confirm:
+      - drop: [held_rows]
       - issue: deadmit
         on_ok: [{set: {commit_result: committed}}]
         on_refused: [{set: {commit_result: refused}}, {open: deadmit_sheet}]
@@ -583,6 +592,7 @@ instances:
     primitive: ConfirmSheet
     while: "served and held and rung = refuse_writes"
     confirm:
+      - drop: [held_rows]
       - issue: refuse_writes
         on_ok: [{set: {commit_result: committed}}]
         on_refused: [{set: {commit_result: refused}}, {open: refuse_writes_sheet}]
@@ -592,7 +602,6 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: back, effect: [{leave: true}], was: btn_moderation_back}
   - {id: check, effect: [{ask: verdict}], was: btn_load_named_moderator}
   - id: file
     effect:
@@ -619,6 +628,7 @@ acts:
     present: served
     effect:
       - set: {preview_result: none}
+      - drop: [held_rows]
       - call: dry_run
         on_ok: [{set: {preview_result: none}}]
         on_refused: [{set: {preview_result: refused}}]
@@ -662,7 +672,7 @@ parts:
   report:
     inputs: [group_key, verdict, duty, filed, flagged, failed, file_report, flag_subject]
     instances: [
-      moderator, verdict_word, fails_secure, candidate, community, check, screen, back, open_delegation,
+      moderator, verdict_word, fails_secure, candidate, community, check, screen, open_delegation,
       takedown_unavailable, duty, filed_id, message, error, flag, flag_subject, flag_id, allegation, targets, note, file, flag_send]
   ladder:
     inputs: [edition, selection, delegation_id, rung, delegation_pick, preview_result, commit_result, catalogue, delegations, held_rows, dry_run,
@@ -705,6 +715,7 @@ view:
     primitive: ConfirmSheet
     while: "held and rung = judge"
     confirm:
+      - drop: [held_rows]
       - issue: judge
         on_ok: [{set: {commit_result: committed}}]
         on_refused: [{set: {commit_result: refused}}, {open: judge_sheet}]
@@ -713,6 +724,7 @@ view:
     primitive: ConfirmSheet
     while: "held and rung = accept_writes"
     confirm:
+      - drop: [held_rows]
       - issue: accept_writes
         on_ok: [{set: {commit_result: committed}}]
         on_refused: [{set: {commit_result: refused}}, {open: accept_writes_sheet}]
@@ -821,7 +833,8 @@ before ciris-server 0.5.243, and the card says so.
 (CSD-007) offer *Moderate the author*, which opens this screen with the report
 form prefilled (`SafetyViewModel.prefillFromItem`): the community is the room
 and the target is the item's AUTHOR key, because a moderation event is about a
-key. For a viewer who does not hold `moderate` in the room it is drawn
+key. An allegation or a note typed about another author, or in another room,
+doesn't come along. For a viewer who does not hold `moderate` in the room it is drawn
 unavailable, "only a moderator of this room".
 
 **Flag and clear an item (server 0.5.246).** The same menu and receipt let a
@@ -904,6 +917,14 @@ on their own devices, and nobody else, signed as their own consent to this one
 item, `POST /v1/chat/{room}/items/{item_attestation_id}/reveal`. The note beneath
 (`chat_moderation_note_{id}`) gives the flag, or that it was cleared, and any
 appeal's standing. Delegates are refused.
+
+**Hide again (server 0.7.7).** The choice can be taken back: `POST /v1/chat/{room}/items/{item_attestation_id}/hide`
+withdraws this viewer's own consent, and the item is held on their devices again (CC 4.5.13). It opens nothing to
+anybody, so it is one step. The app doesn't offer it yet (gap `hide-again-not-offered`).
+
+**What is flagged in the room (server 0.7.7).** `GET /v1/chat/{room}/flags` lists every flagged item with who flagged
+it, as what and when, and whether it was cleared; `GET /v1/chat/{room}/items/{item_attestation_id}/moderation` reads one
+item. They are for a moderator's own list, which comes with the acts themselves (CIRISClient#512; gap `room-flags-not-read`).
 
 **Appeal and ruling (server 0.5.246, CC 4.5.5).** A flag can be appealed, and a
 reviewer of the room rules on the appeal:
@@ -1044,10 +1065,12 @@ today on such a node.
 |---|---|---|
 | `GET /v1/safety/named-moderator/{community_key_id}` | **0.6: pending (CIRISServer)**. Not mounted; the `/v1/safety/*` family is being scoped and its shape is not settled. | the 404 reads as not on this node: `txt_named_moderator_not_on_this_node` |
 | `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer); not mounted in 0.7.8 either. | the report and flag forms send, with the key id of the row below as `signer_key_id`. The node answers a bare 404, and both say what it is: "Moderation actions aren't available on this device yet." (`moderation.ladder.not_on_this_node`) |
-| `GET /v1/federation/self-key-record` | **served since 0.6.0**: 200 `{key_id, format: "edition2:key:record", statement_hex}`, the node's own key; 404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable` (`src/federation_admin.rs:151`) | not drawn; `key_id` goes with the report and the flag. When the read failed, both forms say "No federation identity on this device yet." (`txt_moderation_error`) and send nothing (gap `self-key-record-unread-as-no-identity`) |
+| `GET /v1/federation/self-key-record` | **served since 0.6.0**: 200 `{key_id, format: "edition2:key:record", statement_hex}`, the node's own key; 404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable` (`src/federation_admin.rs:151`) | not drawn; `key_id` goes with the report and the flag. When the read failed it is asked again at the press; when that fails too, both forms say that this device couldn't read its own key (`mobile.safety_own_key_unread`, `txt_moderation_error`) and send nothing |
 | `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | not asked: the ladder is not offered on edition 2. The section draws `txt_ladder_not_on_this_node` ("Moderation actions aren't available on this device yet."), no rung, no preview and no commit (CIRISServer#914) |
 | `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | not asked on edition 2. On an edition one node that refuses it: the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |
 | `POST /v1/chat/{room}/items/{id}/{flag, clear, reveal}` | **served since 0.7.7** (`src/room_moderation.rs:473-475` there). A flag holds an item only where its signer holds `moderate` in the room | not reached from this screen. A chat and Files draw what a held item says, and Reveal (§2.4); neither draws flag or clear (CIRISClient#512) |
+| `POST /v1/chat/{room}/items/{item_attestation_id}/hide` | **served since 0.7.7** (`src/room_moderation.rs:481`): the viewer's own consents on the item are withdrawn, and it is held again | not called (gap `hide-again-not-offered`) |
+| `GET /v1/chat/{room}/flags`, `GET /v1/chat/{room}/items/{item_attestation_id}/moderation` | **served since 0.7.7** (`src/room_moderation.rs:477`, `:482`), to a member and to a delegate who may read the chat | not called (gap `room-flags-not-read`, CIRISClient#512) |
 | `POST /v1/chat/{room}/items/{id}/{rule, reconsider}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". | not reached from this screen |
 | `GET /v1/operations` | **served, same shape**: `{selection_cardinality, commit_fields, operations[{op, route, tier, scope, quorum, reverses, reaches_substrate}]}` (`src/operations_catalogue.rs`). **It still lists the `/v1/admin/*` routes above, which are not served**, so it says what the node would offer, not what it serves. | not read from this screen on edition 2: a catalogue that lists routes the node does not serve is not taken as an offer. When a node serves the ladder again, it names the member that says so (CIRISServer#914) and the gate reads that member |
 | `GET /v1/vocabulary` | **served, same shape**: `delegation_scope.{all, infra, agency, moderation}` (`src/vocabulary_surface.rs`) | the duty scopes a delegation may carry |

@@ -1,5 +1,9 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ShellDestination
+import ai.ciris.mobile.shared.ShellEntry
+import ai.ciris.mobile.shared.entryPage
+import ai.ciris.mobile.shared.openEntry
 import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SelfDevicesApi
@@ -35,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -75,17 +80,22 @@ class MyDevicesPageTest {
     }
 
     private class Devices(var nodes: List<OwnedNodeDto>, var ownedError: Throwable? = null) : SelfDevicesApi {
-        var ownedReads = 0
+        /** The page's later reads come on another thread than the test's. */
+        @Volatile var ownedReads = 0
         /** When set, [nodes] becomes this once the devices have been read [listedFromRead] times. */
         var later: List<OwnedNodeDto>? = null
         var listedFromRead = 0
+        /** The read with this number is out until the test answers it with [answerHeld]. */
+        @Volatile var heldRead = 0
+        private val held = CompletableDeferred<Unit>()
+        fun answerHeld() { held.complete(Unit) }
         override suspend fun ownedNodes(): OwnedNodesDto {
             ownedReads += 1
+            if (ownedReads == heldRead) held.await()
             ownedError?.let { throw it }
             later?.let { if (ownedReads >= listedFromRead) nodes = it }
             return OwnedNodesDto(owner = "owner-id", nodes = nodes)
         }
-        override suspend fun selfKeyId() = "node-signer"
         override suspend fun occurrences(identityKeyId: String) = SelfOccurrencesResponse(identityKeyId, emptyList())
         override suspend fun labelOccurrence(occurrenceKeyId: String, label: String): LabelOccurrenceResponse = error("not asked")
         override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse = error("not asked")
@@ -134,6 +144,7 @@ class MyDevicesPageTest {
         owner: Owner? = null,
         onAddDevice: () -> Unit = {},
         approve: ApproveDeviceViewModel? = owner?.let { approving(it) },
+        onOpenThisDevice: (() -> Unit)? = null,
         read: (ImageComposeScene) -> T,
     ): T {
         registered.clear()
@@ -153,7 +164,7 @@ class MyDevicesPageTest {
             CompositionLocalProvider(LocalShellPageRows provides lastRow) {
                 MyDevicesScreen(
                     viewModel = vm, onAddDevice = onAddDevice, onClaim = {}, approveDevice = approve, selfRoster = changes,
-                    seatReadAfterMs = readAfterMs,
+                    seatReadAfterMs = readAfterMs, onOpenThisDevice = onOpenThisDevice,
                 )
             }
         }.use {
@@ -183,6 +194,17 @@ class MyDevicesPageTest {
     private fun pass(scene: ImageComposeScene, ms: Long) {
         val until = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < until) {
+            scene.render().close()
+            Thread.sleep(20)
+        }
+        settle(scene)
+    }
+
+    /** Draw until [there] holds, then settle: what a test waits for comes when it comes, however busy the machine is. */
+    private fun until(scene: ImageComposeScene, what: String, there: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!there()) {
+            assertTrue(System.currentTimeMillis() < end, "it never came: $what; ${registered.keys}")
             scene.render().close()
             Thread.sleep(20)
         }
@@ -289,6 +311,18 @@ class MyDevicesPageTest {
         }
     }
 
+    /** CSD-149 §2.2: this device is one page with two doors, More's "This device" and this device's row here. */
+    @Test
+    fun this_devices_row_opens_its_page_and_no_other_row_does() {
+        var opened = 0
+        page(Devices(listOf(here, phone)), Owner(), onOpenThisDevice = { opened++ }) {
+            assertEquals(listOf("btn_my_devices_open_this_device.node-here"), registered.keys.filter { "open_this_device" in it })
+            assertTrue(TestAutomation.triggerClick("btn_my_devices_open_this_device.node-here"))
+        }
+        assertEquals(1, opened)
+        assertEquals(entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE), openEntry(ShellEntry.MORE_DEVICE, hasAgent = false), "the page More's row opens")
+    }
+
     // ── A request that waits is the first thing in the card ─────────────────────────────────────────────────────
 
     @Test
@@ -387,14 +421,13 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             devices.later = listOf(here, phone)
             devices.listedFromRead = before + 2
+            devices.heldRead = before + 2
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
-            settle(scene)
-            assertEquals(before + 1, devices.ownedReads, "read at once")
+            until(scene, "a read at once, and after its answer a second one") { devices.ownedReads == before + 2 }
             assertFalse("identity_node_row_node-phone" in registered, "the node does not list it yet")
-            pass(scene, readAfterMs[1] + 400)
-            assertEquals(before + 2, devices.ownedReads, "and again a few seconds later")
-            assertTrue("identity_node_row_node-phone" in registered, "the new device is in the list: ${registered.keys}")
+            devices.answerHeld()
+            until(scene, "the new device in the list") { "identity_node_row_node-phone" in registered }
             pass(scene, readAfterMs[2] + 600)
             assertEquals(before + 2, devices.ownedReads, "once it is listed the page stops asking")
         }
@@ -409,8 +442,9 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
-            pass(scene, readAfterMs.sum() + 1_500)
-            assertEquals(before + readAfterMs.size, devices.ownedReads)
+            until(scene, "the last read") { devices.ownedReads == before + readAfterMs.size }
+            pass(scene, readAfterMs.max() + 600)
+            assertEquals(before + readAfterMs.size, devices.ownedReads, "and none after it")
             assertEquals(listOf(0L, 3_000L, 8_000L), SEAT_READ_AFTER_MS, "what a person's app waits")
             assertTrue("identity_node_row_node-here" in registered, "the list is what the node said: ${registered.keys}")
         }

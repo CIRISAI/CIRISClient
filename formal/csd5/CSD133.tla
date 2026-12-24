@@ -70,6 +70,12 @@ Press_claim ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_open_this_device ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_owned = "ok") /\ (~(st.c_owned_refused = "true"))) /\ (st.c_owned_rows = "true")) /\ (st.c_owned_is_self = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Next ==
     \/ Answer_owned
     \/ Answer_roster
@@ -77,6 +83,7 @@ Next ==
     \/ Press_list_retry
     \/ Press_add
     \/ Press_claim
+    \/ Press_open_this_device
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==

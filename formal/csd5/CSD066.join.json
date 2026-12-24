@@ -7,10 +7,8 @@
  "card": "CSD-066",
  "surface": "child_safety",
  "registry_draft": 7,
- "distinct_states": 197984,
- "context": [
-  "window"
- ],
+ "distinct_states": 98992,
+ "context": [],
  "locals": {
   "group": {
    "type": "text",
@@ -202,7 +200,8 @@
        "enabled": null,
        "per": null,
        "tags": {
-        "root": "btn_child_safety_enable"
+        "root": "btn_child_safety_enable",
+        "reason": "btn_child_safety_enable__reason"
        }
       }
      ]
@@ -250,7 +249,8 @@
        "enabled": null,
        "per": null,
        "tags": {
-        "root": "btn_child_safety_state_adult"
+        "root": "btn_child_safety_state_adult",
+        "reason": "btn_child_safety_state_adult__reason"
        }
       },
       {
@@ -280,16 +280,6 @@
    "present": null,
    "tags": {
     "root": "card_child_safety_honesty"
-   }
-  },
-  {
-   "id": "back_row",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": "window = wide",
-   "tags": {
-    "root": "card_child_safety_back_row"
    }
   },
   {

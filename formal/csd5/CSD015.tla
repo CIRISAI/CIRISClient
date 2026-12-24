@@ -199,12 +199,6 @@ Press_paste ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_door_open(st)}}
 
-Press_held_refresh ==
-    /\ st.sheet = "none"
-    /\ ((((st.l_studio = "editing") /\ (st.l_door = "closed")) /\ (st.l_dialog = "none")) /\ (st.r_held = "failed"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_held(st)}}
-
 Press_remove_open ==
     /\ st.sheet = "none"
     /\ ((((st.l_studio = "editing") /\ (st.l_door = "closed")) /\ (st.l_dialog = "none")) /\ (((st.r_held = "ok") /\ (st.c_held_answer = "listed")) /\ (st.c_held_rows = "true")))
@@ -317,7 +311,7 @@ Press_param_cancel ==
     /\ st.sheet = "none"
     /\ (st.l_dialog = "param")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_dialog_tool(st)}}
+    /\ st' \in {Norm(t) : t \in {Set_dialog_none(st)}}
 
 Press_env_cancel ==
     /\ st.sheet = "none"
@@ -394,7 +388,6 @@ Next ==
     \/ Edit_source
     \/ Press_entry
     \/ Press_paste
-    \/ Press_held_refresh
     \/ Press_remove_open
     \/ Press_door_close
     \/ Press_source_show

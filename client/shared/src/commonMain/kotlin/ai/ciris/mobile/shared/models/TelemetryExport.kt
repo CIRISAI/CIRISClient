@@ -2,6 +2,10 @@ package ai.ciris.mobile.shared.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Export format for telemetry destinations
@@ -185,14 +189,27 @@ data class DeleteApiResponse(
  * The form keeps the credential and the header name in memory when the person changes the type, and it
  * sent both whatever the type: after picking None, a credential typed for Bearer still went to the node,
  * unseen (found in the CSD-030 review). None sends neither; Bearer and Basic send the credential and no
- * header name; Header sends both. A blank is never sent.
+ * header name; Header sends both. A blank is never sent. The header's name goes as the sheet shows it, without the spaces
+ * around it: with them it is not a name a request can carry.
  */
 fun exportAuthFor(type: AuthType, value: String, header: String): Pair<String?, String?> {
     val v = value.takeIf { it.isNotBlank() }
-    val h = header.takeIf { it.isNotBlank() }
+    val h = header.trim().ifEmpty { null }
     return when (type) {
         AuthType.NONE -> null to null
         AuthType.BEARER, AuthType.BASIC -> v to null
         AuthType.HEADER -> v to h
     }
+}
+
+/**
+ * The body of the update: only the members [update] names, so what is left out stays as it is stored.
+ *
+ * [clearCredential] names `auth_value` as null, which the AI assistant stores: an edit saved with the type None leaves no
+ * credential behind. Without it a null is left out of the body (encodeDefaults is off), and the destination kept the one
+ * it had, although the form showed none (CSD-030 none-on-edit-keeps-credential).
+ */
+fun updateBody(update: ExportDestinationUpdate, clearCredential: Boolean = false): JsonObject {
+    val named = Json.encodeToJsonElement(ExportDestinationUpdate.serializer(), update).jsonObject
+    return if (clearCredential) JsonObject(named + ("auth_value" to JsonNull)) else named
 }

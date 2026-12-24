@@ -30,13 +30,10 @@ merge:
     writes:
       add:
         refused: {status: 403, keyed_on: reason_id}      # no id of the server's: testing/test_case_proxy.py pins this answer
-      # the app still asks first where the card has one press (gaps `remove-confirmed` and `decline-confirmed`, CIRISClient#718)
       remove:
         refused: {status: 404, keyed_on: reason_id, reasons: [contacts.no_contact_record]}         # contacts_chat.rs:1937
-        then_press: [btn_contacts_remove_confirm]
       decline:
         refused: {status: 404, keyed_on: reason_id, reasons: [membership.invite_not_found]}        # rooms.rs:7758, said by membership_invites.rs:242
-        then_press: [btn_contacts_chat_decline_confirm]
         needs: chat_invite                    # of all the rows, the one who invites to a chat has it
       cancel_request: {needs: request_waiting}   # and the one whose request has not left has this
     local:

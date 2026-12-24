@@ -95,7 +95,7 @@ Press_read_setup ==
 Press_refresh ==
     /\ st.sheet = "none"
     /\ (st.x_mode = "agent")
-    /\ TRUE
+    /\ (st.r_config # "pending")
     /\ st' \in {Norm(t) : t \in {Ask_config(st)}}
 
 Press_mode_retry ==

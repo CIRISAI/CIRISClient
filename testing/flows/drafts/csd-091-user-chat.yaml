@@ -11,10 +11,10 @@ description: >-
   room of more than two entered by its id from a circle's Chats tab, and
   asserts that a refusal renders as a refusal rather than as an empty room.
 # Floor: chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh,
-# btn_chat_back, chat_refusal, chat_empty, chat_loading, chat_length_counter,
+# chat_refusal, chat_empty, chat_loading, chat_length_counter,
 # chat_msg_${attestationId}, chat_msg_unopened_${attestationId},
 # chat_msg_duty_badge_${attestationId} and chat_note_${attestationId} are
-# `testable*` literals in ui/screens/ChatScreen.kt at 0.5.225.
+# `testable*` literals in ui/screens/ChatScreen.kt at 0.5.225; btn_nav_back is the frame's own arrow.
 # NOT asserted: a locked row (chat_msg_unopened_*) — the fixture does not stage
 # one; its rendering is pinned by ChatEntryPresentationTest.
 client: ">=0.5.225"
@@ -109,7 +109,7 @@ steps:
   - step_id: back_leaves_the_room_to_people
     title: Back returns to where the room was opened from — People, here
     do:
-      - click: btn_chat_back
+      - click: btn_nav_back
     expect:
       screen: Contacts
       absent: [input_chat_body]
@@ -141,6 +141,6 @@ steps:
     requires:
       screen: UserChat
     do:
-      - click: btn_chat_back
+      - click: btn_nav_back
     expect:
       screen: CommunityChats

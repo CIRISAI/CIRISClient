@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.ModerationAction
 import ai.ciris.mobile.shared.viewmodels.ModerationViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -138,6 +139,7 @@ fun ModerationProposalSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            rememberTextInputDriver("input_moderation_reason", reason) { reason = it }
             OutlinedTextField(
                 value = reason,
                 onValueChange = { reason = it },

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One request the NODE keeps (0.7.7: pending, CIRISServer; the feature `contacts:connect-request`, CIRISClient#646): a
+ * One request the NODE keeps (from CIRISServer 0.7.7; the feature `contacts:connect-request`, CIRISClient#646): a
  * row of `GET /v1/contacts/connect-requests`, and the `request` member of `POST /v1/chat` and `POST /v1/contacts`.
  * Every member but the id is optional-with-default: one row a reader cannot decode must not cost the list.
  */
