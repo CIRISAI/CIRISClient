@@ -5858,7 +5858,8 @@
     "disk_title": "Espaço em disco",
     "disk_available": "Disponível",
     "disk_minimum": "Mínimo para SERVER",
-    "data_dir": "Diretório de dados"
+    "data_dir": "Diretório de dados",
+    "read_failed": "Não foi possível ler isto. Saia desta página e abra-a novamente para tentar outra vez."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "O suporte a rádio é exclusivo para desktop — um telefone em sandbox não pode abrir uma porta serial. Aplicar ainda persiste esta configuração; ela é ativada em um computador desktop com o backend de rádio.",
     "radio_this_device": "Estas configurações de rádio são deste dispositivo, não do assistente de IA.",
     "radio_empty_kept": "Um número deixado em branco não é salvo. Este dispositivo mantém o valor que já usa.",
+    "apply_saved": "As configurações de rádio estão salvas neste dispositivo.",
     "apply_unknown": "Não se sabe o que foi salvo. As configurações salvas são lidas novamente.",
     "radio_enable": "Ativar rádio",
     "radio_frequency": "Frequência (Hz)",

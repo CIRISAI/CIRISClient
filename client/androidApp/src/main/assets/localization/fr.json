@@ -5858,7 +5858,8 @@
     "disk_title": "Espace disque",
     "disk_available": "Disponible",
     "disk_minimum": "Minimum pour SERVER",
-    "data_dir": "Répertoire de données"
+    "data_dir": "Répertoire de données",
+    "read_failed": "Impossible de lire ceci. Quittez cette page et rouvrez-la pour réessayer."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "La prise en charge de la radio est réservée au bureau — un téléphone en bac à sable ne peut pas ouvrir de port série. Appliquer persiste tout de même cette configuration ; elle s'activera sur un ordinateur de bureau doté du backend radio.",
     "radio_this_device": "Ces paramètres radio sont ceux de cet appareil, pas ceux de l'assistant IA.",
     "radio_empty_kept": "Un nombre laissé vide n'est pas enregistré. Cet appareil conserve la valeur qu'il utilise déjà.",
+    "apply_saved": "Les paramètres radio sont enregistrés sur cet appareil.",
     "apply_unknown": "On ne sait pas ce qui a été enregistré. Les paramètres enregistrés sont relus.",
     "radio_enable": "Activer la radio",
     "radio_frequency": "Fréquence (Hz)",

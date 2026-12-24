@@ -5858,7 +5858,8 @@
     "disk_title": "Ruang disk",
     "disk_available": "Tersedia",
     "disk_minimum": "Minimum untuk SERVER",
-    "data_dir": "Direktori data"
+    "data_dir": "Direktori data",
+    "read_failed": "Tidak dapat membaca ini. Tinggalkan halaman ini, lalu buka lagi untuk mencoba sekali lagi."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Dukungan radio hanya untuk desktop — ponsel yang ter-sandbox tidak dapat membuka port serial. Terapkan tetap menyimpan konfigurasi ini; konfigurasi aktif di komputer desktop dengan backend radio.",
     "radio_this_device": "Pengaturan radio ini milik perangkat ini, bukan milik asisten AI.",
     "radio_empty_kept": "Angka yang dibiarkan kosong tidak disimpan. Perangkat ini tetap memakai nilai yang sudah digunakannya.",
+    "apply_saved": "Pengaturan radio tersimpan di perangkat ini.",
     "apply_unknown": "Tidak diketahui apa yang telah disimpan. Pengaturan yang tersimpan dibaca ulang.",
     "radio_enable": "Aktifkan radio",
     "radio_frequency": "Frekuensi (Hz)",

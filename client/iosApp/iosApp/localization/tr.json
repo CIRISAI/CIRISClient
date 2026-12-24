@@ -5858,7 +5858,8 @@
     "disk_title": "Disk alanı",
     "disk_available": "Kullanılabilir",
     "disk_minimum": "SERVER için en az",
-    "data_dir": "Veri dizini"
+    "data_dir": "Veri dizini",
+    "read_failed": "Bu okunamadı. Tekrar denemek için bu sayfadan çıkıp yeniden açın."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Radyo desteği yalnızca masaüstündedir — korumalı alandaki bir telefon seri bağlantı noktası açamaz. Uygula yine de bu yapılandırmayı kaydeder; radyo arka ucuna sahip bir masaüstü bilgisayarda etkinleşir.",
     "radio_this_device": "Bu radyo ayarları yapay zeka asistanına değil, bu cihaza aittir.",
     "radio_empty_kept": "Boş bırakılan sayı kaydedilmez. Bu cihaz zaten kullandığı değeri korur.",
+    "apply_saved": "Radyo ayarları bu cihaza kaydedildi.",
     "apply_unknown": "Neyin kaydedildiği bilinmiyor. Kayıtlı ayarlar yeniden okunuyor.",
     "radio_enable": "Radyoyu etkinleştir",
     "radio_frequency": "Frekans (Hz)",

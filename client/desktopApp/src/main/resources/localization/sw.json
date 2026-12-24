@@ -5858,7 +5858,8 @@
     "disk_title": "Nafasi ya diski",
     "disk_available": "Inayopatikana",
     "disk_minimum": "Kima cha chini cha SERVER",
-    "data_dir": "Saraka ya data"
+    "data_dir": "Saraka ya data",
+    "read_failed": "Imeshindikana kusoma hii. Ondoka kwenye ukurasa huu na uufungue tena ili kujaribu mara nyingine."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Usaidizi wa redio ni wa kompyuta ya mezani pekee — simu iliyofungiwa haiwezi kufungua mlango wa mfululizo. Tekeleza bado huhifadhi usanidi huu; huanza kutumika kwenye kompyuta ya mezani yenye mfumo-nyuma wa redio.",
     "radio_this_device": "Mipangilio hii ya redio ni ya kifaa hiki, si ya msaidizi wa AI.",
     "radio_empty_kept": "Nambari iliyoachwa tupu haihifadhiwi. Kifaa hiki kinabaki na thamani kinayoitumia tayari.",
+    "apply_saved": "Mipangilio ya redio imehifadhiwa kwenye kifaa hiki.",
     "apply_unknown": "Haijulikani ni nini kilichohifadhiwa. Mipangilio iliyohifadhiwa inasomwa tena.",
     "radio_enable": "Washa redio",
     "radio_frequency": "Marudio (Hz)",

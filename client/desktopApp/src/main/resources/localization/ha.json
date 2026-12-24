@@ -5858,7 +5858,8 @@
     "disk_title": "Sararin faifai",
     "disk_available": "Akwai",
     "disk_minimum": "Mafi ƙaranci don SERVER",
-    "data_dir": "Babban fayil na bayanai"
+    "data_dir": "Babban fayil na bayanai",
+    "read_failed": "An kasa karanta wannan. Ku bar wannan shafi ku sake buɗe shi don sake gwadawa."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Tallafin rediyo na kwamfutar tebur ne kaɗai — wayar da aka killace ba za ta iya buɗe serial port ba. Duk da haka, aiwatarwa na adana wannan saitin; zai fara aiki a kwamfutar tebur mai goyon bayan rediyo.",
     "radio_this_device": "Waɗannan saitunan rediyo na wannan na'ura ne, ba na mataimakin AI ba.",
     "radio_empty_kept": "Ba a ajiye lambar da aka bar ta babu komai. Wannan na'ura tana ci gaba da ƙimar da take amfani da ita.",
+    "apply_saved": "An ajiye saitunan rediyo a kan wannan na'ura.",
     "apply_unknown": "Ba a san abin da aka ajiye ba. Ana sake karanta saitunan da aka ajiye.",
     "radio_enable": "Kunna rediyo",
     "radio_frequency": "Mita (Hz)",

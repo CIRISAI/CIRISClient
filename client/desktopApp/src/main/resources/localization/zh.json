@@ -5858,7 +5858,8 @@
     "disk_title": "磁盘空间",
     "disk_available": "可用",
     "disk_minimum": "SERVER 最低要求",
-    "data_dir": "数据目录"
+    "data_dir": "数据目录",
+    "read_failed": "无法读取此项。请离开此页面再重新打开，以便再试一次。"
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "无线电支持仅限桌面端 — 沙盒化的手机无法打开串口。“应用”仍会保存此配置；它将在带无线电后端的桌面计算机上激活。",
     "radio_this_device": "这些无线电设置属于本设备，而不属于 AI 助手。",
     "radio_empty_kept": "留空的数字不会保存。本设备会保留它已在使用的值。",
+    "apply_saved": "无线电设置已保存在本设备上。",
     "apply_unknown": "无法确定保存了什么。正在重新读取已保存的设置。",
     "radio_enable": "启用无线电",
     "radio_frequency": "频率（Hz）",

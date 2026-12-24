@@ -6006,7 +6006,8 @@
     "disk_title": "Disk budget",
     "disk_available": "Available",
     "disk_minimum": "SERVER minimum",
-    "data_dir": "Data directory"
+    "data_dir": "Data directory",
+    "read_failed": "Couldn't read this. Leave this page and open it again to try once more."
   },
   "operator": {
     "carriage": {
@@ -6452,6 +6453,7 @@
     "radio_desktop_only": "Radio support is desktop-only — a sandboxed phone cannot open a serial port. Apply still persists this configuration; it activates on a desktop computer with the radio backend.",
     "radio_this_device": "These radio settings are this device's, not the AI assistant's.",
     "radio_empty_kept": "A number left empty isn't saved. This device keeps the value it already uses.",
+    "apply_saved": "The radio settings are saved on this device.",
     "apply_unknown": "It isn't known what was saved. The saved settings are read again.",
     "radio_enable": "Enable radio",
     "radio_frequency": "Frequency (Hz)",

@@ -5858,7 +5858,8 @@
     "disk_title": "Speicherplatz",
     "disk_available": "Verfügbar",
     "disk_minimum": "Minimum für SERVER",
-    "data_dir": "Datenverzeichnis"
+    "data_dir": "Datenverzeichnis",
+    "read_failed": "Dies konnte nicht gelesen werden. Verlassen Sie diese Seite und öffnen Sie sie erneut, um es noch einmal zu versuchen."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Funkunterstützung gibt es nur auf dem Desktop — ein abgeschottetes Telefon kann keinen seriellen Port öffnen. „Anwenden“ speichert diese Konfiguration trotzdem; sie wird auf einem Desktop-Computer mit Funk-Backend aktiv.",
     "radio_this_device": "Diese Funkeinstellungen gehören zu diesem Gerät, nicht zum KI-Assistenten.",
     "radio_empty_kept": "Eine leer gelassene Zahl wird nicht gespeichert. Dieses Gerät behält den Wert, den es bereits verwendet.",
+    "apply_saved": "Die Funkeinstellungen sind auf diesem Gerät gespeichert.",
     "apply_unknown": "Es ist nicht bekannt, was gespeichert wurde. Die gespeicherten Einstellungen werden erneut gelesen.",
     "radio_enable": "Funk aktivieren",
     "radio_frequency": "Frequenz (Hz)",

@@ -5858,7 +5858,8 @@
     "disk_title": "Dung lượng đĩa",
     "disk_available": "Còn trống",
     "disk_minimum": "Tối thiểu cho SERVER",
-    "data_dir": "Thư mục dữ liệu"
+    "data_dir": "Thư mục dữ liệu",
+    "read_failed": "Không thể đọc trạng thái này. Hãy rời trang này rồi mở lại để thử thêm lần nữa."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Hỗ trợ radio chỉ dành cho máy tính để bàn — điện thoại chạy trong sandbox không thể mở cổng nối tiếp. Thao tác Áp dụng vẫn lưu cấu hình này; nó sẽ kích hoạt trên máy tính để bàn có backend radio.",
     "radio_this_device": "Các cài đặt vô tuyến này là của thiết bị này, không phải của trợ lý AI.",
     "radio_empty_kept": "Số để trống sẽ không được lưu. Thiết bị này giữ nguyên giá trị đang dùng.",
+    "apply_saved": "Các cài đặt vô tuyến đã được lưu trên thiết bị này.",
     "apply_unknown": "Không rõ những gì đã được lưu. Các cài đặt đã lưu đang được đọc lại.",
     "radio_enable": "Bật radio",
     "radio_frequency": "Tần số (Hz)",

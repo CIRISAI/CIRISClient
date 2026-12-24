@@ -5858,7 +5858,8 @@
     "disk_title": "Ààyè dísìkì",
     "disk_available": "Èyí tó wà",
     "disk_minimum": "Èyí tó kéré jù fún SERVER",
-    "data_dir": "Àpò dátà"
+    "data_dir": "Àpò dátà",
+    "read_failed": "A kò lè ka èyí. Kúrò ní ojú-ìwé yìí kí o sì tún un ṣí láti gbìyànjú lẹ́ẹ̀kan sí i."
   },
   "operator": {
     "carriage": {
@@ -6291,6 +6292,7 @@
     "radio_desktop_only": "Àtìlẹ́yìn rédíò jẹ́ ti-kọ̀ǹpútà-tábìlì nìkan — fóònù tí a fi sínú sandbox kò lè ṣí ẹnu-ọ̀nà serial. Fífilò tún ń pa ìṣètò yìí mọ́; ó ń ṣiṣẹ́ lórí kọ̀ǹpútà tábìlì pẹ̀lú ẹ̀yìn-ètò rédíò.",
     "radio_this_device": "Àwọn ìṣètò rédíò wọ̀nyí jẹ́ ti ẹ̀rọ yìí, kì í ṣe ti olùrànlọ́wọ́ AI.",
     "radio_empty_kept": "A kì í fi nọ́ńbà tí a fi sílẹ̀ ní òfìfo pamọ́. Ẹ̀rọ yìí ń tọ́jú iye tí ó ti ń lò tẹ́lẹ̀.",
+    "apply_saved": "A ti fi àwọn ìṣètò rédíò pamọ́ sórí ẹ̀rọ yìí.",
     "apply_unknown": "A kò mọ ohun tí a ti fi pamọ́. A ń ka àwọn ìṣètò tí a fi pamọ́ padà.",
     "radio_enable": "Mú rédíò ṣiṣẹ́",
     "radio_frequency": "Ìgbóhùnsáfẹ́fẹ́ (Hz)",
