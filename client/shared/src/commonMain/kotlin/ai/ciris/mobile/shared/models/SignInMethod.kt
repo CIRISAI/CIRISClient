@@ -39,6 +39,13 @@ fun signedInLine(identity: String, method: SignInMethod?): SignedInLine = when (
     null -> SignedInLine("mobile.identity_signed_in_as", mapOf("identity" to identity))
 }
 
+/** The same where no federation ID is known for the person: how they signed in, and never "sign in first" to somebody who has. */
+fun signedInWithoutIdLine(method: SignInMethod?): SignedInLine = when (method) {
+    SignInMethod.GOOGLE -> SignedInLine("mobile.settings_auth_oauth_session", mapOf("provider" to "Google"))
+    SignInMethod.APPLE -> SignedInLine("mobile.settings_auth_oauth_session", mapOf("provider" to "Apple"))
+    SignInMethod.PASSWORD, null -> settingsSignInLine(method)
+}
+
 /** Settings' sign-in paragraph, by the same rule: the OAuth-is-your-key sentence only for an OAuth sign-in. */
 fun settingsSignInLine(method: SignInMethod?): SignedInLine = when (method) {
     SignInMethod.GOOGLE -> SignedInLine("mobile.settings_authentication_desc", mapOf("provider" to "Google"))

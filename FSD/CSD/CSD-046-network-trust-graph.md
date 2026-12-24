@@ -275,11 +275,11 @@ its entry in the same commit.
   blocked_on: 'section 6.1 question 1 (the client lead): whether an edge draws anything until a node sends a per-peer figure'
 ```
 
-Outside the model, and so not a gap of it: the legend says canonical peers are
-the ones that "ship with the AI assistant" (`network.trust_graph.legend.canonical_hint`),
-which is not what `canonical` means on the node (the directory's canonical
-identity type, not withdrawn, `src/federation_peers.rs:377-398`), and names an AI
-assistant on a screen that is the node's; and a vertex's label is six characters
+The legend says of a thicker ring that the peer is canonical, "one of the CIRIS
+public servers" (`network.trust_graph.legend.canonical_hint`): the directory's
+canonical identity type, not withdrawn (`src/federation_peers.rs:377-398`).
+
+Outside the model, and so not a gap of it: a vertex's label is six characters
 of the key id, taken after its scheme (`labelFor`), since the node sends no alias
 (`alias_override: None`, `src/federation_peers.rs:416`, `:482`).
 

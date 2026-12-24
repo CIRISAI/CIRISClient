@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.auth
 
 import ai.ciris.mobile.shared.NativeSignInResult
+import ai.ciris.mobile.shared.backend.BackendHold
 import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.models.AuthResponse
 import ai.ciris.mobile.shared.models.OAuthHandoff
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
  * opens from under a computer's browser sign-in.
  */
 class LoginSignIn(private val scope: CoroutineScope, outcome: LoginOutcome? = null) {
-    /** The sign-in that is out. */
+    /** The sign-in, or the erase, that is out. */
     var progress by mutableStateOf<LoginProgress?>(null)
         private set
 
@@ -36,10 +37,29 @@ class LoginSignIn(private val scope: CoroutineScope, outcome: LoginOutcome? = nu
      * Start one, unless one is out. [first] is said until [run] says more ([say]). [run] returns what the sign-in left, or
      * null where it brought the person on (a session, the wizard) or the person closed the provider's sheet.
      */
-    fun start(withPassword: Boolean, first: Words, run: suspend () -> LoginOutcome?) {
+    fun start(withPassword: Boolean, first: Words, run: suspend () -> LoginOutcome?) = start(LoginProgress(withPassword, first), run)
+
+    /**
+     * Erase everything on this device ([run]), out like a sign-in: from the press until it is done or its outcome is said, and
+     * nothing else starts meanwhile. On a computer it asks a running CIRIS to stop first, for up to half a minute, and the
+     * screen stood there as if nothing had been pressed. An erase that breaks off is not known to be complete, and that is said.
+     */
+    fun erase(run: suspend () -> LoginOutcome?) = start(LoginProgress(withPassword = false, Words("mobile.data_erasing_all"), erasing = true)) {
+        try {
+            run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.e(TAG, "the erase broke off: ${e::class.simpleName}: ${e.message}")
+            BackendHold.release() // held for the erase, on a computer: CIRIS may be started again
+            LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
+        }
+    }
+
+    private fun start(first: LoginProgress, run: suspend () -> LoginOutcome?) {
         if (progress != null) return
         outcome = null
-        progress = LoginProgress(withPassword, first)
+        progress = first
         scope.launch {
             val left = try {
                 run()

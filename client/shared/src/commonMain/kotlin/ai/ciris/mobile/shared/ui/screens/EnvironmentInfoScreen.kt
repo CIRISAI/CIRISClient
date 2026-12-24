@@ -183,6 +183,11 @@ fun EnvironmentInfoScreen(
                 }
             }
 
+            // The device may hold more: said above the rows, and in place of "none" where there is no row.
+            if (state.itemsCut && state.filteredItems.isNotEmpty()) {
+                item { ListCutLine() }
+            }
+
             // Item cards — a failed read is said, and not as "no items".
             val itemsFailure = state.itemsFailure
             if (state.isLoading) {
@@ -200,9 +205,12 @@ fun EnvironmentInfoScreen(
                 }
             } else if (state.items != null && state.filteredItems.isEmpty()) {
                 item {
+                    val none = localizedString(
+                        if (state.itemsCut) "mobile.env_cut" else if (state.items.isEmpty()) "mobile.env_none_listed" else "mobile.env_category_empty"
+                    )
                     Card(
                         // The same card also stands for a category with no item, while the list has some.
-                        modifier = if (state.items.isEmpty()) Modifier.testable("state_environment_graph_list__empty") else Modifier,
+                        modifier = if (state.items.isEmpty()) Modifier.testable("state_environment_graph_list__empty", none) else Modifier,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
@@ -217,10 +225,7 @@ fun EnvironmentInfoScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (state.items.isEmpty()) localizedString("mobile.env_none_listed") else localizedString("mobile.env_category_empty"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (state.itemsCut) ListCutLine() else Text(text = none, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -241,7 +246,8 @@ fun EnvironmentInfoScreen(
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
+                        text = if (sources?.size == 1) localizedString("mobile.env_context_enrichment_one")
+                            else localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -351,13 +357,28 @@ fun EnvironmentInfoScreen(
     }
 }
 
-/** What a write came to when it was not done: the AI assistant's no, with its reason where it gave one, or that nobody knows. */
+/** The answer held as much as an answer can, so what is listed may not be all (CSD-002). */
+@Composable
+private fun ListCutLine() {
+    val said = localizedString("mobile.env_cut")
+    Text(
+        text = said,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testable("txt_environment_graph_cut", said)
+    )
+}
+
+/**
+ * What a write came to when it was not done: the AI assistant's no, with its reason where it gave one, or that nobody
+ * knows. Nothing more is said of the list: it is only now read again, and that read can fail too.
+ */
 @Composable
 private fun WriteOutcomeLine(outcome: EnvironmentWrite, tag: String) {
     val text = when (outcome) {
         is EnvironmentWrite.Declined ->
             listOfNotNull(localizedString("mobile.data_capture_write_refused"), outcome.because?.let { localizedString(it) }).joinToString(" ")
-        is EnvironmentWrite.Unknown -> localizedString("mobile.invites_no_answer")
+        is EnvironmentWrite.Unknown -> localizedString("mobile.data_act_no_answer")
     }
     Text(
         text = text,

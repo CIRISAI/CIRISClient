@@ -37,8 +37,10 @@ data class SchedulerScreenState(
     // Create task dialog state
     val showCreateDialog: Boolean = false,
     val isCreatingTask: Boolean = false,
-    /** What the last create came to when the AI assistant did not confirm it; null when there is nothing to say. */
+    /** What the last create came to when the AI assistant did not confirm it: said in the open form, which it was sent from. */
     val createResult: NotDone? = null,
+    /** The same of a create whose form is gone: said on the page above the list, and never in a form opened since. */
+    val createResultOnPage: NotDone? = null,
     /** The tasks whose cancel is still out. */
     val cancelling: Set<String> = emptySet(),
     /** What the last cancel came to when the AI assistant did not confirm it; null when there is nothing to say. */
@@ -152,8 +154,8 @@ class SchedulerViewModel(
     private var countsJob: Job? = null
     private var listJob: Job? = null
 
-    /** Counts the visits, so that a create sent on an earlier one does not close a form of this one. */
-    private var visit = 0
+    /** Counts the forms, so that what a create came to is said in the form it was sent from, and closes no other. */
+    private var form = 0
 
     init {
         logInfo("init", "SchedulerViewModel initialized")
@@ -170,7 +172,6 @@ class SchedulerViewModel(
             return
         }
         dataLoadStarted = true
-        visit++
         logInfo(method, "Starting scheduler data loading")
         putBack(keepOutcomes = true)
         readAll()
@@ -193,7 +194,7 @@ class SchedulerViewModel(
             SchedulerScreenState(
                 isCreatingTask = it.isCreatingTask,
                 cancelling = it.cancelling,
-                createResult = it.createResult.takeIf { keepOutcomes },
+                createResultOnPage = it.createResultOnPage.takeIf { keepOutcomes },
                 cancelResult = it.cancelResult.takeIf { keepOutcomes },
             )
         }
@@ -204,7 +205,7 @@ class SchedulerViewModel(
      */
     fun refresh() {
         logInfo("refresh", "Refreshing scheduler data")
-        _state.update { it.copy(createResult = null, cancelResult = null) }
+        _state.update { it.copy(createResult = null, createResultOnPage = null, cancelResult = null) }
         readAll()
     }
 
@@ -233,9 +234,10 @@ class SchedulerViewModel(
     }
 
     /**
-     * Show the create task dialog.
+     * Show the create task dialog. What a create from another form came to stays on the page.
      */
     fun showCreateTaskDialog() {
+        form++
         _state.update { it.copy(showCreateDialog = true, createResult = null) }
     }
 
@@ -272,8 +274,8 @@ class SchedulerViewModel(
             return
         }
         logInfo(method, "Creating task (recurring=${scheduleCron != null})")
-        _state.update { it.copy(isCreatingTask = true, createResult = null) }
-        val sentOn = visit
+        _state.update { it.copy(isCreatingTask = true, createResult = null, createResultOnPage = null) }
+        val sentFrom = form
 
         viewModelScope.launch {
             val notDone = outcomeOf {
@@ -288,10 +290,12 @@ class SchedulerViewModel(
             }
             if (notDone != null) logWarn(method, "Not confirmed: $notDone")
             _state.update {
+                val itsForm = it.showCreateDialog && form == sentFrom
                 it.copy(
                     isCreatingTask = false,
-                    createResult = notDone,
-                    showCreateDialog = it.showCreateDialog && (notDone != null || visit != sentOn)
+                    createResult = notDone.takeIf { itsForm },
+                    createResultOnPage = notDone.takeUnless { itsForm },
+                    showCreateDialog = it.showCreateDialog && (notDone != null || !itsForm)
                 )
             }
             // With nobody here the next visit asks for itself.

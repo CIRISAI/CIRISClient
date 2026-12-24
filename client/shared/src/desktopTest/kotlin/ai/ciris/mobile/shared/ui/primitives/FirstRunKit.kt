@@ -68,16 +68,21 @@ internal object FirstRunKit {
      * (CI run 48854810361). So each frame is closed when the next replaces it, and the
      * last one when the scene closes. The [Image] [frames] returns is valid until the
      * next [frames] call or [close].
+     *
+     * A page that asks a device takes [main]: what the device answers is taken up before each frame.
      */
-    class Scene(widthDp: Int, heightDp: Int, density: Float, fontScale: Float = 1f, content: @Composable () -> Unit) : AutoCloseable {
+    class Scene(
+        widthDp: Int, heightDp: Int, density: Float, fontScale: Float = 1f, private val main: OneThread? = null, content: @Composable () -> Unit,
+    ) : AutoCloseable {
         val widthPx = (widthDp * density).toInt()
         val heightPx = (heightDp * density).toInt()
-        private val scene = ImageComposeScene(widthPx, heightPx, Density(density, fontScale), content = content)
+        private val scene = ImageComposeScene(widthPx, heightPx, Density(density, fontScale), main ?: Dispatchers.Unconfined, content)
         private var t = 0L
         var last: Image? = null; private set
 
         fun frames(n: Int = 1): Image {
             repeat(n) {
+                main?.turn()
                 val next = scene.render(t)
                 last?.close()
                 last = next

@@ -87,7 +87,7 @@ fun LoginScreen(
     onChooseDifferentAccount: () -> Unit = {},
     onResetSetup: () -> Unit = {},
     connectionStatus: ConnectionStatus = ConnectionStatus.DISCONNECTED,
-    // The sign-in that is out: only its progress is drawn, neither the buttons nor the form. Null: none is.
+    // The sign-in or the erase that is out: only its progress is drawn, neither the buttons nor the form. Null: none is.
     progress: LoginProgress? = null,
     // What the last sign-in, or the last erase, left. Null: nothing.
     outcome: LoginOutcome? = null,
@@ -300,7 +300,12 @@ fun LoginScreen(
                             textAlign = TextAlign.Center,
                             // Which sign-in it is, and not which part of the screen was open: this may be a later visit.
                             modifier = Modifier.width(280.dp).padding(top = 16.dp)
-                                .testable(if (progress.withPassword) "txt_login_signing_in" else "txt_login_waiting", said)
+                                .testable(
+                                    if (progress.erasing) "txt_login_erasing"
+                                    else if (progress.withPassword) "txt_login_signing_in"
+                                    else "txt_login_waiting",
+                                    said,
+                                )
                         )
                     }
                     return@Column
@@ -608,8 +613,8 @@ fun LoginScreen(
                 }
             }
 
-            // Connection status badge (top-right, desktop only)
-            if (isDesktopMode) {
+            // Connection status badge (top-right, desktop only). Not over an erase: Server connection can start CIRIS again.
+            if (isDesktopMode && progress?.erasing != true) {
                 ConnectionStatusBadge(
                     connectionStatus = connectionStatus,
                     onClick = onServerSettings,
