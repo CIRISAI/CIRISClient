@@ -153,9 +153,6 @@ reads:
   # but it is false whenever the status asked here said barred, so the Providers section's hosted card (and its Turn
   # back on) is drawn while hosted is barred only between a Disable on this visit and the next configuration read
   # (the next visit, or Refresh). The model keeps `proxy` and `hosted` apart, which allows that window.
-  # In BYOK mode the configuration read also posts the key this device stored for the provider to
-  # POST /v1/setup/list-models, whose answer only the never-called old form reads: not modelled (gap
-  # `open-lists-models-unread`).
   config:
     via: {verb: GET, path: /v1/setup/config}
     of: []
@@ -813,11 +810,6 @@ as a failure.
   code: 'addCloudProvider knows a base URL only for openai, anthropic, openrouter, deepseek, together, groq and deepinfra; for the other providers the form offers (Google AI, Mistral, Cohere, xAI, Azure OpenAI) it sends nothing and says "Unknown provider: <id>", after the press has already cleared the typed key and closed the form'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: '_errorMessage\.value = "Unknown provider: \$providerId"'
-- id: open-lists-models-unread
-  card: 'the screen asks only what it draws (section 2.1 reads); a key is sent only from the cloud form, by Check Key & Fetch Models and Add'
-  code: 'on every configuration read that answers BYOK (each visit and each Refresh), SettingsViewModel.applyConfig loads the API key this device stored for the provider and posts it to POST /v1/setup/list-models (fetchModelsForProvider), whose answer only ProvidersContent, the old form nothing calls, reads'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
-  open_while: 'fetchModelsForProvider\(config\.provider\)'
 - id: parts-untagged
   card: 'every block, row and control the model draws carries its derived tag: the overview (card_llm_settings_overview, state_llm_settings_status), a provider (row_llm_settings_provider), its removal (btn_llm_settings_remove_provider, sheet_llm_settings_remove_provider_sheet), an adapter''s reload and removal, a breaker (txt_llm_settings_breaker) and its reset, the four strategies, the section headers, the found server''s model picker (its Add and Cancel) and the outcome lines'
   code: 'none of these carries a tag: the section headers are bare clickables, the delete icon, Reload, Remove, Reset and the strategies have no test tag, and the system-provider dialog and the server model picker are untagged AlertDialogs, so a flow can drive the add form and the hosted switch and nothing else'
@@ -902,7 +894,7 @@ CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/routes/system/llm_routes.py
 | turn hosted off | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent | live (`llm_routes.py:1035-1078`) |
 | turn hosted on | `POST /v1/system/llm/ciris-services/enable` | CIRISAgent | live (`llm_routes.py:1087-1117`, setup-or-ADMIN) — **called**: `enableCirisServices` from `switch_ciris_services` and `btn_enable_ciris_services`, so undoing `disable` needs no Start over (CSD-039 section 1.1); its success is read as a failure today (gap `enable-success-read-as-failure`) |
 | how the owner signs in | `GET /v1/auth/owner-hint` | CIRISServer (the node, no session) | live (`src/auth/session.rs:1273-1310`) — `getOwnerHint`, from `LLMSettingsViewModel.readHostedAiOffer` |
-| list a provider's models | `POST /v1/setup/list-models` | CIRISAgent | live (`setup/llm_routes.py:222-234`, setup-or-auth) — `CIRISApiClient.listModels`, from `checkLlmConfig` (`api/LlmConfigCheck.kt`, the cloud form's check), and on every BYOK configuration read from `SettingsViewModel.fetchModelsForProvider` with the key this device stored, whose answer nothing drawn reads (gap `open-lists-models-unread`) |
+| list a provider's models | `POST /v1/setup/list-models` | CIRISAgent | live (`setup/llm_routes.py:222-234`, setup-or-auth) — `CIRISApiClient.listModels`, from `checkLlmConfig` (`api/LlmConfigCheck.kt`, the cloud form's check). Opening the page sends no key (`TypedSecretsStayPutTest.openingSettingsSendsNoStoredKey`) |
 | find a local server | `POST /v1/setup/discover-local-llm` | CIRISAgent | live (`setup/llm_routes.py:237-284`) — `CIRISApiClient.discoverLocalLlmServers`, from `LocalLlmDiscovery.kt:104-138` (`LLMSettingsViewModel.discoverLocalServers` has no caller) |
 | start the local server it found | `POST /v1/setup/start-local-server` | CIRISAgent (`setup/llm_routes.py:286`, setup-or-ADMIN) | **live, not reached from this screen** — `CIRISApiClient.startLocalLlmServer`, from `LocalLlmDiscovery.kt:140-209`, whose start card is never drawn while `ON_DEVICE_INFERENCE_ENABLED` is false (§4; §2.2's draft fence) |
 | write the primary LLM to the agent's `.env` | `PUT /v1/setup/llm` | CIRISAgent (`setup/config.py:399`) | **live, not reached from this screen** — `CIRISApiClient.updateLlmConfig`, from `SettingsViewModel.saveSettings`, whose only button (`btn_save_settings`) is in `ProvidersContent`, which nothing calls |
@@ -917,22 +909,22 @@ is the brain's configuration, not the node's.
 <!-- generated: python3 packaging/check_csd_routes.py --print CSD-021 (screen LLMSettings; heuristic) -->
 | value | endpoint | owner | state |
 |---|---|---|---|
-| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:318` |
-| `discoverLocalLlmServers` | `POST /v1/setup/discover-local-llm` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:113` |
-| `listModels` | `POST /v1/setup/list-models` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:568` |
-| `startLocalLlmServer` | `POST /v1/setup/start-local-server` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:151` |
-| `listAdapters` | `GET /v1/system/adapters` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:179` |
-| `removeAdapter` | `DELETE /v1/system/adapters/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:312` |
-| `reloadAdapter` | `PUT /v1/system/adapters/{}/reload` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:280` |
-| `disableCirisServices` | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:806` |
-| `getCirisServicesStatus`, `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:166, viewmodels/SettingsViewModel.kt:318` |
-| `updateLlmDistributionStrategy` | `PUT /v1/system/llm/distribution` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:346` |
-| `getLlmProviders` | `GET /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:212` |
-| `addLlmProvider` | `POST /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:620, viewmodels/LLMSettingsViewModel.kt:694` |
-| `deleteLlmProvider` | `DELETE /v1/system/llm/providers/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:530, viewmodels/LLMSettingsViewModel.kt:775` |
-| `resetLlmCircuitBreaker` | `POST /v1/system/llm/providers/{}/circuit-breaker/reset` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:380` |
-| `updateLlmProviderPriority` | `PUT /v1/system/llm/providers/{}/priority` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:461` |
-| `getLlmBusStatus` | `GET /v1/system/llm/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:205` |
+| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:320` |
+| `discoverLocalLlmServers` | `POST /v1/setup/discover-local-llm` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:114` |
+| `listModels` | `POST /v1/setup/list-models` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:573` |
+| `startLocalLlmServer` | `POST /v1/setup/start-local-server` | CIRISAgent (front door) | called — `ui/components/LocalLlmDiscovery.kt:152` |
+| `listAdapters` | `GET /v1/system/adapters` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:202` |
+| `removeAdapter` | `DELETE /v1/system/adapters/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:335` |
+| `reloadAdapter` | `PUT /v1/system/adapters/{}/reload` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:303` |
+| `disableCirisServices` | `POST /v1/system/llm/ciris-services/disable` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:829` |
+| `getCirisServicesStatus`, `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:189, viewmodels/SettingsViewModel.kt:320` |
+| `updateLlmDistributionStrategy` | `PUT /v1/system/llm/distribution` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:369` |
+| `getLlmProviders` | `GET /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:235` |
+| `addLlmProvider` | `POST /v1/system/llm/providers` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:643, viewmodels/LLMSettingsViewModel.kt:717` |
+| `deleteLlmProvider` | `DELETE /v1/system/llm/providers/{}` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:553, viewmodels/LLMSettingsViewModel.kt:798` |
+| `resetLlmCircuitBreaker` | `POST /v1/system/llm/providers/{}/circuit-breaker/reset` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:403` |
+| `updateLlmProviderPriority` | `PUT /v1/system/llm/providers/{}/priority` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:484` |
+| `getLlmBusStatus` | `GET /v1/system/llm/status` | CIRISAgent (front door) | called — `viewmodels/LLMSettingsViewModel.kt:228` |
 
 **This card and Adapters (CSD-020) are two doors to one act, on purpose.** Both
 call `DELETE /v1/system/adapters/{id}` and `PUT /v1/system/adapters/{id}/reload`
