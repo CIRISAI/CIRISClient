@@ -242,6 +242,9 @@ class NetworkOpsPageTest {
         val german = page(DevicePageOnScreen.german).use { it.labels() }
         assertEquals(english, page().use { it.labels() }, "the same page is drawn the same twice, so a difference is a word")
         for ((what, look) in english) assertNotEquals(look, german[what], "$what is drawn in English for a German reader")
+        for ((words, line) in listOf(FirstRunKit.english to "key id: k-1", DevicePageOnScreen.german to "Schlüssel-ID: k-1")) {
+            assertEquals(line, page(words).use { it.settled(); it["federation_id_key_id"] })
+        }
     }
 
     private companion object {

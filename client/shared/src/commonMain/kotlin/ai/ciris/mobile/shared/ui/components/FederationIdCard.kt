@@ -250,12 +250,14 @@ fun FederationIdCard(federationId: FederationIdentityResponse?) {
                 Spacer(Modifier.height(6.dp))
                 // persist key-id ALIAS (registry lookup handle) — small caption,
                 // not the headline: an alias is not a federation address.
+                val keyId = localizedString("mobile.federation_create_keyid", mapOf("key_id" to aggregate.keyId))
                 Text(
-                    text = "key id: " + aggregate.keyId,
+                    text = keyId,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("federation_id_key_id", keyId),
                 )
             }
 
