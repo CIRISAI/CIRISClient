@@ -20,7 +20,7 @@ Still weak: at 200 % on a phone a call of five shows one face a page, and alone 
 ## The next set of pictures, with the real screen
 
 - before the call, ringing out, the incoming ring, after the call
-- German and Japanese words on a phone (needs the 28 languages, or a stand-in for the preview)
+- German and Japanese words on a phone
 - the People, Chat and More panels, on a window and on a phone
 - the light theme around the stage
 
@@ -33,10 +33,8 @@ a transport of the test's own, as `CallViewModelTest` has one.
    `opt_call_save_mine` out of `was:`, and give `tile`, `layout` and the panels the tags the code draws. Regenerate: the
    TLA+ module, the cases, the roster, the status page.
 2. The card says "Camera on" for the control; it is "Start video" now.
-3. The new words in 28 languages, by hand. `mobile.call_member_left`, `_backgrounded`, `_removed` and `_lost` change to a
-   sentence with `{who}` in all 29: until then the line still says "Someone left the call."
-4. Tests still to write: `StageDirector`, `CallVideo.setDrawn`, `OverPictureContrastTest` (named in `OverPicture.kt`), and
+3. Tests still to write: `StageDirector`, `CallVideo.setDrawn`, `OverPictureContrastTest` (named in `OverPicture.kt`), and
    the size of `CIRISApp`'s methods on Android (`packaging/check_method_size.py`).
-5. The pretend call has no way in yet: `PretendCallScreen` is not called by the app (`CIRIS_TEST_PRETEND_CALL`).
-6. How many pictures one device can show at once is not measured.
-7. Film `marketing_call` and `marketing_photos` again. The overlay `video_call.yaml` names gaps that will have closed.
+4. The pretend call has no way in yet: `PretendCallScreen` is not called by the app (`CIRIS_TEST_PRETEND_CALL`).
+5. How many pictures one device can show at once is not measured.
+6. Film `marketing_call` and `marketing_photos` again. The overlay `video_call.yaml` names gaps that will have closed.

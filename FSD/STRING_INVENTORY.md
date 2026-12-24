@@ -57,10 +57,10 @@ Sentences that differ, most languages first:
 | You left the call. | 2 | 14 |
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
+| someone in this room | 2 | 13 |
 | Who can read it | 2 | 12 |
 | invalid or expired session | 2 | 11 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
-| someone in this room | 2 | 11 |
 | This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
