@@ -1,5 +1,5 @@
 """Runs on the hosted runner: compiles the app, runs the named tests (or a part of all), and says in lines that start with "TRY|" what came of it."""
-import json, os, re, subprocess, sys, threading, time
+import datetime, json, os, re, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 part = sys.argv[1]; root = Path.cwd(); want = json.loads((root / '.github/cards_try.json').read_text())
@@ -52,9 +52,11 @@ if part == 'android':
     say(f'rc={rc}'); sys.exit(0)
 rc = gradle('app and tests', ':shared:desktopTest')
 if rc: say(f'rc={rc}'); sys.exit(0)
-n = bad = skipped = 0; seen = []; out = []
+n = bad = skipped = 0; seen = []; out = []; ran = []
 for x in sorted((root / 'client/shared/build/test-results/desktopTest').glob('*.xml')):
     s = ET.parse(x).getroot(); seen.append((s.get('name').split('.')[-1], float(s.get('time') or 0))); wrong = 0
+    said = (s.findtext('system-out') or ''); at = datetime.datetime.fromisoformat((s.get('timestamp') or '2000-01-01T00:00:00').replace('Z', '')).timestamp()
+    ran.append((at, at + seen[-1][1], seen[-1][0], said.count('agent answered 429'), [l for l in said.split('\n') if '[AgentRateGovernor] held' in l]))
     for c in s.iter('testcase'):
         n += 1; skipped += c.find('skipped') is not None
         f = c.find('failure') if c.find('failure') is not None else c.find('error')
@@ -67,6 +69,10 @@ for x in sorted((root / 'client/shared/build/test-results/desktopTest').glob('*.
             e = s.find(tag); lines = ((e.text if e is not None else '') or '').split('\n')
             print(f'── {tag} of {s.get("name")}, the last {min(len(lines), 400)} lines ──'); print('\n'.join(lines[-400:]))
 say(f'{len(seen)} test class(es)' + (': ' + ', '.join(f'{a} {b:.0f} s' if b >= 20 else a for a, b in seen)[:3000] if '/' not in part else ', the slowest: ' + ', '.join(f'{a} {b:.0f} s' for a, b in sorted(seen, key=lambda x: -x[1])[:5])))
+ran.sort(); hms = lambda x: datetime.datetime.fromtimestamp(x).strftime('%H:%M:%S')
+if any(b - a >= 120 for a, b, *_ in ran):           # a class of minutes: were its requests held back because an earlier class of the same process met a limit?
+    say('ran in this order (start, seconds, class; 429 = its server refused a request for its number, held = a request waited for that):')
+    say('\n'.join(f'  {hms(a)} {b - a:4.0f} {c}' + (f'  429 ×{k}' if k else '') + (f'  held ×{len(h)}: {h[0][:150]}' if h else '') for a, b, c, k, h in ran))
 missed = [g for g in want['tests'] if '/' not in part and not any(re.fullmatch(re.escape(g).replace(r'\*', '.*').replace(r'\?', '.'), k) for k, _ in seen)]
 if missed: say('no test class is called: ' + ' '.join(missed))
 say(f'OK ({n} tests, {skipped} skipped)' if not bad else f'Tests run: {n},  Failures: {bad}, skipped: {skipped}')

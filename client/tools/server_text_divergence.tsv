@@ -17,23 +17,6 @@ accord.device.wrapped_not_served	d8d140922e79be32906449dccc03dafdc2a4c7e209f6817
 accord.device.wrong_second_half	573df1a963e56f9d5370e75cd7b02c86722def2447f518519b3948190695ef74	the bundle's words are the server's own list of 0.7.7's messages for a person, final; its source keeps a longer line for a holder's tool
 accord.device.wrong_slot_key	57edea9487660bcfdb0683a787adc0ef51518c70d946dca92a73e0e866a10ed7	the bundle's words are the server's own list of 0.7.7's messages for a person, final; its source keeps a longer line for a holder's tool
 add_device.join_pending	fc717e65b7298b9982bc95ab26aeafe8823406c01a9b044c9d3ecee0e95074d9	the server names the state; the bundle adds what to do (wait, then a new code), the only way through until CIRISServer fixes the refusal (client 0.7.0)
-add_device.no_transport	46db27504ac5da9f5ca4ebf28caf8e36170e1fd470d84e2e37beab9fc6b71459	the server's sentence is written for a developer; this is for the person
-add_device.request_unknown	fa57d9af59714117b077e5c2d419dd27316a371cb974b15025bf1aba3f490e05	the server's sentence is written for a developer; this is for the person
-add_device.unexpected	93eb508e806173b19b670524730e018718dd24e1339e9480a9d07d9e037a2bbc	the server's sentence is written for a developer; this is for the person
-add_device.unreachable	2a72e03c0805c5b59d484c87208377ef5b9b067b6dc8e203659ddb63ec3c4067	the server's sentence is written for a developer; this is for the person
-auth.claim.wrong_node	0d9b19b16be91d73cbf8578d437a6a0e7c6d9942e346aea6401870629b168cd0	the server's sentence is written for a developer; this is for the person
-auth.login.account_inactive	e8cb7faddd0cde45e64462b84110e8a8d3d3d6856605bdd192cee3be78f0edae	the server's sentence is written for a developer; this is for the person
-auth.login.invalid_credentials	8310ebc38b283d74e5a71c280909bc2dc89c41188e57dc104aa17f59ccd7c8fe	the server's sentence is written for a developer; this is for the person
-auth.login.no_password_set	de8fbdb51ff4c8af1336217079523e9f15730f8a103aa9d706aa33e4722ac04a	the server's sentence is written for a developer; this is for the person
-auth.owner_gate.invalid_session	aa71103f87d66f7bfa8cdbc8924f3061927af8c9441701adceac37dae3f33b44	the server's sentence is written for a developer; this is for the person
-auth.owner_gate.missing_bearer	9e23fb434689e8f51d09dc41bd0850af2744c5f5223358308648964810bc3355	the server's sentence is written for a developer; this is for the person
-auth.owner_gate.not_owner	b853f1ffef33a8591262baca4be63287154d7da9191519f377be407d815aeb99	the server's sentence is written for a developer; this is for the person
 chat.no_device_list	118a6320483f81666b873880fac11956534f4c8a520395c900868faa5e5d5682	CIRISServer's own words for 0.7.7 (its final list of messages): any room, not only a public one; its source still has the older sentence
-claim.no_identity	a5e2db2e2f72c023a1cb3ddde19be8ee2965a7d96606e77c53dd4e105c4bcfbc	the server's sentence is written for a developer; this is for the person
 connect.blocked	777c606fa6739147e81b53ce59a50e214c353d283b89117920696c147b9e7866	the bundle's words are the server's own list of 0.7.7's messages for a person, final; its source says it more briefly
 connect.device_on_hold	ffed12aabd3b0baf651a844a2a1ec412c3cc7b224ab06c1be61ca29da98c2325	the bundle's words are the server's own list of 0.7.7's messages for a person, final; its source says it more briefly
-contacts.delegate_may_not_answer	f2b49ce89706e5472089a74585a0b4330cee78d305e09b67b2b232e96ff35c67	the server's sentence is written for a developer; this is for the person
-contacts.malformed_body	502899d6f793f183170d1727a41fad286980812368add26b0d7d05a3ff6f7b65	the server's sentence is written for a developer; this is for the person
-membership.no_mesh	0a834c772e651ee4e00d58000117f10357a93440e0c2cfa0f8865f998fd1db0b	the server's sentence is written for a developer; this is for the person
-self.announce_not_your_node	df3de9e820ca19d2854c34740f56ff88d4c20b585a26fe9b3908dbdc621d8aba	the server's sentence is written for a developer; this is for the person
-self.announce_refused	69b7cb5a6e0cb4248ea191175242c3550f69b6e6eabed2f1f17ab73282254ac7	the server's sentence is written for a developer; this is for the person

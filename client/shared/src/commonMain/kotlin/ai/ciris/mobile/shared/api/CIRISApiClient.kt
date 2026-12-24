@@ -1456,7 +1456,7 @@ class CIRISApiClient internal constructor(
             when {
                 response.status.isSuccess() -> {
                     val root = Json.parseToJsonElement(body).jsonObject
-                    val status = parseAgentModeStatus(body)
+                    val status = parseAgentModeStatus(body, asked = mode)
                     val requiresRestart = root["requires_restart"]?.jsonPrimitive?.booleanOrNull ?: true
                     AgentModeChangeResult.Success(status, requiresRestart)
                 }
@@ -1479,22 +1479,21 @@ class CIRISApiClient internal constructor(
      * Decode an [AgentModeStatus] from a `{"data": {...}}`-wrapped response.
      * Used by both GET (envelope = SuccessResponse) and PUT (envelope adds
      * `requires_restart`). Tolerates an unwrapped `{...}` body for resilience.
-     * An answer that names none of the three modes is no reading: no mode stands in for it.
+     *
+     * An answer that names no mode this app knows is no reading of the mode, so the GET fails (CSD-036). A PUT that was
+     * accepted set the mode it [asked] for, whatever its answer repeats of it.
      */
-    private fun parseAgentModeStatus(rawBody: String): AgentModeStatus {
+    private fun parseAgentModeStatus(rawBody: String, asked: AgentMode? = null): AgentModeStatus {
         val root = Json.parseToJsonElement(rawBody).jsonObject
         val data = root["data"]?.jsonObject ?: root
-        val modeStr = data["mode"]?.jsonPrimitive?.contentOrNull
-        val available = data["available_disk_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-        val minimum = data["server_minimum_disk_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-        val eligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull ?: false
-        val dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: ""
+        val named = AgentMode.fromWire(data["mode"]?.jsonPrimitive?.contentOrNull) ?: asked
+            ?: throw IllegalStateException("the agent-mode answer names no mode this app knows")
         return AgentModeStatus(
-            mode = AgentMode.fromWire(modeStr) ?: throw IllegalStateException("The answer names no mode"),
-            availableDiskBytes = available,
-            serverMinimumDiskBytes = minimum,
-            serverEligible = eligible,
-            dataDir = dataDir,
+            mode = named,
+            availableDiskBytes = data["available_disk_bytes"]?.jsonPrimitive?.longOrNull,
+            serverMinimumDiskBytes = data["server_minimum_disk_bytes"]?.jsonPrimitive?.longOrNull,
+            serverEligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull,
+            dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: "",
         )
     }
 
