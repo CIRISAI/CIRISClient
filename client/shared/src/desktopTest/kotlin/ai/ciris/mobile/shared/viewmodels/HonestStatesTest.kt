@@ -4,8 +4,8 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.CapacityPayloadUnrecognised
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.ClientMode
+import ai.ciris.mobile.shared.ui.screens.BALANCE_NOT_ON_THIS_NODE
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.RuntimeRead
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
@@ -98,21 +98,30 @@ class HonestStatesTest {
 
     // ── Runtime (CSD-024) ────────────────────────────────────────────────────
 
-    private suspend fun runtimeFailure(vm: RuntimeViewModel): ReadFailure {
-        vm.refresh()
-        awaitThat("runtime read failure") { vm.runtimeData.value.read is RuntimeRead.NotRead }
-        return (vm.runtimeData.value.read as RuntimeRead.NotRead).failure
-    }
-
-    /** What was read is in the answer, so a read that failed has no cognitive state and no queue depth to draw. */
     @Test
     fun runtime_a_failed_read_is_not_WORK_with_an_empty_queue() = withServer(serving()) { client ->
-        assertIs<ReadFailure.Failed>(runtimeFailure(RuntimeViewModel(client).also { made += it }))
+        val vm = RuntimeViewModel(client).also { made += it }
+        vm.refresh()
+        awaitThat("runtime read failure") { vm.runtimeData.value.readFailure != null }
+        val data = vm.runtimeData.value
+        assertNull(data.cognitiveState, "a failed read must not draw a cognitive state")
+        assertNull(data.queueDepth, "a failed read must not draw a queue depth")
+        assertIs<ReadFailure.Failed>(data.readFailure)
+    }
+
+    @Test
+    fun runtime_before_any_read_claims_nothing() {
+        val data = ai.ciris.mobile.shared.ui.screens.RuntimeData()
+        assertNull(data.cognitiveState)
+        assertNull(data.queueDepth)
     }
 
     @Test
     fun runtime_a_404_is_this_node_not_a_broken_agent() = withServer(serving(fallback = 404 to "{}")) { client ->
-        assertIs<ReadFailure.NotOnThisNode>(runtimeFailure(RuntimeViewModel(client).also { made += it }))
+        val vm = RuntimeViewModel(client).also { made += it }
+        vm.refresh()
+        awaitThat("runtime read failure") { vm.runtimeData.value.readFailure != null }
+        assertIs<ReadFailure.NotOnThisNode>(vm.runtimeData.value.readFailure)
     }
 
     // ── Telemetry (CSD-030) ──────────────────────────────────────────────────
@@ -192,11 +201,12 @@ class HonestStatesTest {
     fun scheduler_a_500_is_not_No_Scheduled_Tasks() = withServer(serving()) { client ->
         val vm = SchedulerViewModel(client).also { made += it }
         vm.refresh()
-        awaitThat("scheduler refresh") { vm.state.value.list.failure() != null && vm.state.value.counts.failure() != null }
+        awaitThat("scheduler refresh") { !vm.state.value.isRefreshing && vm.state.value.tasksFailure != null }
         val state = vm.state.value
-        assertIs<ReadFailure.Failed>(state.list.failure())
-        assertNull(state.list.answer(), "the empty card needs a successful read")
-        assertNull(state.counts.answer(), "an absent stats envelope is not 0 completed, nor 0 pending")
+        assertIs<ReadFailure.Failed>(state.tasksFailure)
+        assertFalse(state.hasTasksReading, "the empty card needs a successful read")
+        assertNull(state.overview.completedTotal, "an absent stats envelope is not 0 completed")
+        assertNull(state.overview.pendingCount)
     }
 
     // ── Sessions (CSD-011) ───────────────────────────────────────────────────
@@ -216,7 +226,7 @@ class HonestStatesTest {
     @Test
     fun config_a_failed_read_is_not_a_search_miss() = withServer(serving()) { client ->
         val vm = ConfigViewModel(client).also { made += it }
-        vm.startPolling()
+        vm.loadConfigs()
         awaitThat("config read failure") { vm.configData.value.readFailure != null }
         assertIs<ReadFailure.Failed>(vm.configData.value.readFailure)
     }
@@ -259,30 +269,39 @@ class HonestStatesTest {
     // ── Billing (CSD-056) ────────────────────────────────────────────────────
 
     @Test
-    fun billing_on_a_device_that_does_not_bill_fabricates_no_balance() = withServer(serving(fallback = 404 to "")) { client ->
+    fun billing_on_a_node_fabricates_no_balance() = withServer(serving()) { client ->
         client.setClientMode(ClientMode.NODE)
+        assertFailsWith<RouteNotOnThisHost> { client.getCredits() }
+
         val vm = BillingViewModel(client).also { made += it }
         vm.loadBalance()
-        awaitThat("billing settles") { vm.state.value.account is BillingAccount.NotRead }
-        assertIs<ReadFailure.NotOnThisNode>(assertIs<BillingAccount.NotRead>(vm.state.value.account).failure)
-        assertFalse(vm.state.value.shop, "nothing to buy on a device with no billing")
+        awaitThat("billing settles") { vm.currentBalance.value == BALANCE_NOT_ON_THIS_NODE }
+        assertTrue(vm.products.value.isEmpty(), "nothing to buy on a node with no billing")
+        assertNull(vm.errorMessage.value, "a node without billing is not an error")
     }
 
     @Test
-    fun billing_reads_the_balance_of_the_device_it_is_on() {
-        val routes = mutableMapOf<String, Pair<Int, String>>()
-        withServer(serving(routes, fallback = 404 to "")) { client ->
+    fun billing_offers_its_packages_again_once_a_device_bills() {
+        val server = serving(
+            mapOf(
+                "/v1/api/billing/credits" to (200 to """
+                    {"has_credit":true,"credits_remaining":5,"free_uses_remaining":2,"total_uses":0,"plan_name":"free","purchase_required":false}
+                """.trimIndent())
+            )
+        )
+        withServer(server) { client ->
+            client.setClientMode(ClientMode.NODE)
             val vm = BillingViewModel(client).also { made += it }
+            val offered = vm.products.value
+            assertTrue(offered.isNotEmpty())
             vm.loadBalance()
-            awaitThat("the visit without billing settles") { vm.state.value.noBilling }
+            awaitThat("the visit without billing settles") { vm.currentBalance.value == BALANCE_NOT_ON_THIS_NODE }
+            assertTrue(vm.products.value.isEmpty())
 
-            routes["/v1/api/billing/credits"] = 200 to """
-                {"has_credit":true,"credits_remaining":5,"free_uses_remaining":2,"total_uses":0,"plan_name":"free","purchase_required":false}
-            """.trimIndent()
+            client.setClientMode(ClientMode.AGENT)
             vm.loadBalance()
-            awaitThat("the balance is read") { vm.state.value.account is BillingAccount.Read }
-            val credits = assertIs<BillingAccount.Read>(vm.state.value.account).credits
-            assertEquals(5 to 2, credits.creditsRemaining to credits.freeUsesRemaining, "the paid credits and the free uses, not their sum")
+            awaitThat("the balance is read") { vm.currentBalance.value == 7 }
+            assertEquals(offered, vm.products.value, "the same view model, now on a device that bills")
         }
     }
 

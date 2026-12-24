@@ -28,7 +28,7 @@ class OAuthCallbackActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         val uri = intent?.data
         if (uri != null) {
-            Log.i(TAG, "OAuth callback received") // never the address: it carries the sign-in code
+            Log.i(TAG, "OAuth callback received: $uri")
 
             // Extract auth code or token from URI
             val code = uri.getQueryParameter("code")

@@ -1,15 +1,6 @@
 {
- "state": "x4",
+ "state": "p13a",
  "tests": [
-  "*TopBarDrawnTest*",
-  "*OnePressTest*",
-  "*LookSettingsDrawnTest*",
-  "*StatusOnAPhoneTest*",
-  "*EnvironmentInfoDrawnTest*",
-  "*AdaptersScreenDrawnTest*",
-  "*AdaptersWireTest*",
-  "*AddFederationIdDrawnTest*",
-  "*IconsDrawnTest*",
-  "*InteractWordsTest*"
+  "*AgentRateBudgetTest*"
  ]
 }

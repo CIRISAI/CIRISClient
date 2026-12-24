@@ -7,56 +7,14 @@
  "card": "CSD-012",
  "surface": "scheduler",
  "registry_draft": 7,
- "sum_of_part_states": 97608,
- "distinct_states": null,
- "parts": {
-  "form": 94570,
-  "page": 3038
- },
- "crossings": [
-  "creating",
-  "overview",
-  "stats",
-  "tasks"
+ "distinct_states": 4036,
+ "context": [
+  "window"
  ],
- "context": [],
  "locals": {
   "creating": {
    "type": "bool",
    "lives_while": null
-  },
-  "name": {
-   "type": "text",
-   "lives_while": "creating"
-  },
-  "goal": {
-   "type": "text",
-   "lives_while": "creating"
-  },
-  "prompt": {
-   "type": "text",
-   "lives_while": "creating"
-  },
-  "repeating": {
-   "type": "bool",
-   "lives_while": "creating"
-  },
-  "cron": {
-   "type": "text",
-   "lives_while": "creating"
-  },
-  "hours": {
-   "type": "text",
-   "lives_while": "creating"
-  },
-  "create_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "declined",
-    "unknown"
-   ],
-   "lives_while": "creating"
   },
   "cancel_result": {
    "type": "enum",
@@ -204,78 +162,6 @@
    "via": {
     "verb": "DELETE",
     "path": "/v1/scheduler/tasks/{}"
-   }
-  },
-  "create_repeating": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [
-    "name",
-    "goal",
-    "prompt",
-    "cron"
-   ],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "submit_repeating",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_scheduler_submit_repeating",
-      "reason": "btn_scheduler_submit_repeating__reason"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "creating and repeating",
-     "enabled": "name != blank and goal != blank and prompt != blank and cron != blank",
-     "per": null
-    }
-   ],
-   "observed_by": "tasks",
-   "via": {
-    "verb": "POST",
-    "path": "/v1/scheduler/tasks"
-   }
-  },
-  "create_once": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [
-    "name",
-    "goal",
-    "prompt",
-    "hours"
-   ],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "submit_once",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_scheduler_submit_once",
-      "reason": "btn_scheduler_submit_once__reason"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "creating and not repeating",
-     "enabled": "name != blank and goal != blank and prompt != blank and hours != blank",
-     "per": null
-    }
-   ],
-   "observed_by": "tasks",
-   "via": {
-    "verb": "POST",
-    "path": "/v1/scheduler/tasks"
    }
   }
  },
@@ -530,108 +416,6 @@
    "present": "creating",
    "tags": {
     "root": "card_scheduler_create_form"
-   }
-  },
-  {
-   "id": "name",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "name"
-   },
-   "per": null,
-   "present": "creating",
-   "tags": {
-    "root": "input_scheduler_name"
-   }
-  },
-  {
-   "id": "goal",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "goal"
-   },
-   "per": null,
-   "present": "creating",
-   "tags": {
-    "root": "input_scheduler_goal"
-   }
-  },
-  {
-   "id": "prompt",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "prompt"
-   },
-   "per": null,
-   "present": "creating",
-   "tags": {
-    "root": "input_scheduler_prompt"
-   }
-  },
-  {
-   "id": "repeating",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "repeating"
-   },
-   "per": null,
-   "present": "creating",
-   "tags": {
-    "root": "opt_scheduler_repeating.true"
-   }
-  },
-  {
-   "id": "cron",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "cron"
-   },
-   "per": null,
-   "present": "creating and repeating",
-   "tags": {
-    "root": "input_scheduler_cron"
-   }
-  },
-  {
-   "id": "cron_utc",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "creating and repeating",
-   "tags": {
-    "root": "txt_scheduler_cron_utc"
-   }
-  },
-  {
-   "id": "hours",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "hours"
-   },
-   "per": null,
-   "present": "creating and not repeating",
-   "tags": {
-    "root": "input_scheduler_hours"
-   }
-  },
-  {
-   "id": "create_declined",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "creating and create_result = declined",
-   "tags": {
-    "root": "txt_scheduler_create_declined"
-   }
-  },
-  {
-   "id": "create_unknown",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "creating and create_result = unknown",
-   "tags": {
-    "root": "txt_scheduler_create_unknown"
    }
   }
  ]

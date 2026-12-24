@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.models.ExportDestination
 import ai.ciris.mobile.shared.models.ExportDestinationCreate
 import ai.ciris.mobile.shared.models.ExportFormat
 import ai.ciris.mobile.shared.models.SignalType
+import ai.ciris.mobile.shared.models.TestResult
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -14,14 +15,9 @@ import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.LazyColumnScrollbar
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
-import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
-import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
-import ai.ciris.mobile.shared.viewmodels.DestinationTest
-import ai.ciris.mobile.shared.viewmodels.DestinationWrite
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +36,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
@@ -79,38 +76,19 @@ fun TelemetryScreen(
     onNavigateBack: () -> Unit,
     // Export destinations
     exportDestinations: List<ExportDestination> = emptyList(),
-    /** The destinations' read is out: nothing of an earlier answer is drawn, and nothing says "none" (CSD/5 L3). */
-    destinationsLoading: Boolean = false,
-    /** A write to a destination is out: what the list holds is about to be read again. */
-    writing: Boolean = false,
-    /** What the last write came to when it did not land. */
-    writeOutcome: DestinationWrite? = null,
     showDestinationDialog: Boolean = false,
     editingDestination: ExportDestination? = null,
-    /** The destination whose test is out. */
-    testing: String? = null,
-    testResult: DestinationTest? = null,
+    testResult: Pair<String, TestResult>? = null,
     onAddDestination: () -> Unit = {},
     onEditDestination: (ExportDestination) -> Unit = {},
     onDeleteDestination: (String) -> Unit = {},
-    onSetDestinationEnabled: (String, Boolean) -> Unit = { _, _ -> },
+    onToggleDestination: (String) -> Unit = {},
     onTestDestination: (String) -> Unit = {},
     onSaveDestination: (ExportDestinationCreate) -> Unit = {},
-    /** The person starts the next act: the last one's line goes. */
-    onClearWriteOutcome: () -> Unit = {},
     onDismissDialog: () -> Unit = {},
     onClearTestResult: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val reading = telemetryReadingState(telemetryData, isLoading)
-    val destinationsState = telemetryDestinationsState(telemetryData, exportDestinations, out = destinationsLoading || writing)
-
-    // The sheet before a destination is turned on or deleted. It is about a row: it goes with the row.
-    var asking by remember { mutableStateOf<DestinationAsk?>(null) }
-    val asked = asking?.let { ask -> exportDestinations.firstOrNull { it.id == ask.destinationId } }
-        ?.takeIf { destinationsState == "populated" && !showDestinationDialog }
-    LaunchedEffect(asked == null) { if (asked == null) asking = null }
-
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -136,7 +114,18 @@ fun TelemetryScreen(
                         Spacer(Modifier.width(56.dp))
                     }
                 },
-                actions = { RefreshAction("btn_telemetry_refresh", isLoading, onRefresh) },
+                actions = {
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isLoading,
+                        modifier = Modifier.testableClickable("btn_telemetry_refresh", enabled = !isLoading) { onRefresh() }
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.refresh,
+                            contentDescription = localizedString("mobile.common_refresh")
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
@@ -157,23 +146,17 @@ fun TelemetryScreen(
                     .fillMaxSize()
                     .padding(16.dp)
                     .testable("card_telemetry_page")
-                    .testable("state_telemetry_reading", reading)
-                    .testable("state_telemetry_destinations", destinationsState),
+                    .testable("state_telemetry_reading", telemetryReadingState(telemetryData, isLoading))
+                    .testable("state_telemetry_destinations", telemetryDestinationsState(telemetryData, isLoading, exportDestinations)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
             // No reading, no metrics. A failed or absent read used to render
             // TelemetryData() — 0/0 services, 0% CPU, 0 MB, cognitive state
             // WORK — which is a positive claim of health about an agent nobody
             // reached (CSD-030, CSD/3 §2.2). The export section below still
-            // renders: it is its own read with its own failure. While a read the
-            // person or the opening asked for is out, neither the last answer
-            // nor the last failure stands as this one's (CSD/5 L3).
+            // renders: it is its own read with its own failure.
             val failure = telemetryData.readFailure
-            if (reading == "loading") {
-                item {
-                    StateBlock(state = ListState.Loading, tag = "telemetry_loading")
-                }
-            } else if (failure != null) {
+            if (failure != null) {
                 item {
                     ReadFailureBlock(
                         failure = failure,
@@ -182,9 +165,13 @@ fun TelemetryScreen(
                         notOnThisNode = localizedString("mobile.telemetry_not_on_this_node"),
                     )
                 }
+            } else if (!telemetryData.hasReading) {
+                item {
+                    StateBlock(state = ListState.Loading, tag = "telemetry_loading")
+                }
             }
 
-            if (reading == "populated") {
+            if (telemetryData.hasReading) {
             // Services overview
             item {
                 ServicesOverviewCard(
@@ -225,8 +212,7 @@ fun TelemetryScreen(
                 ActivityMetricsCard(
                     messagesProcessed = telemetryData.messagesProcessed24h,
                     tasksCompleted = telemetryData.tasksCompleted24h,
-                    errors = telemetryData.errors24h,
-                    tokens = telemetryData.tokens24h
+                    errors = telemetryData.errors24h
                 )
             }
 
@@ -244,7 +230,7 @@ fun TelemetryScreen(
                     ServiceHealthRow(item = item)
                 }
             }
-            } // populated
+            } // hasReading
 
             // Export Destinations section
             item {
@@ -258,39 +244,18 @@ fun TelemetryScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    // Only once the list was answered: a form nobody can save is not offered to a role below
-                    // ADMIN, on a stopped AI assistant, or before the list is known (CSD/5 L5).
-                    if (destinationsState == "populated" || destinationsState == "empty") {
-                        IconButton(
-                            onClick = onAddDestination,
-                            modifier = Modifier.testableWithHandler("btn_telemetry_add") { onAddDestination() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.add,
-                                contentDescription = localizedString("mobile.common_create"),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                    IconButton(onClick = onAddDestination, modifier = Modifier.testableWithHandler("btn_telemetry_add") { onAddDestination() }) {
+                        Icon(
+                            imageVector = CIRISIcons.add,
+                            contentDescription = localizedString("mobile.common_create"),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
 
-            // What the last write came to, when it did not land and no form is open to say it.
-            if (writeOutcome != null && !showDestinationDialog) {
-                item {
-                    WriteOutcomeLine(
-                        text = writeOutcomeWords(writeOutcome),
-                        tag = if (writeOutcome is DestinationWrite.Declined) "txt_telemetry_write_declined" else "txt_telemetry_write_unknown"
-                    )
-                }
-            }
-
             val destinationsFailure = telemetryData.destinationsFailure
-            if (destinationsState == "loading") {
-                item {
-                    StateBlock(state = ListState.Loading, tag = "state_telemetry_destinations__loading", inline = true)
-                }
-            } else if (destinationsFailure != null) {
+            if (destinationsFailure != null) {
                 // The destinations read failed: say so, instead of "no export
                 // destinations", which would tell an owner nothing is leaving
                 // when this screen simply could not ask (CSD-030).
@@ -323,18 +288,10 @@ fun TelemetryScreen(
                 items(exportDestinations, key = { it.id }) { destination ->
                     ExportDestinationCard(
                         destination = destination,
-                        testing = testing == destination.id,
-                        testResult = testResult?.takeIf { it.destinationId == destination.id },
+                        testResult = if (testResult?.first == destination.id) testResult.second else null,
                         onEdit = { onEditDestination(destination) },
-                        onDelete = {
-                            onClearWriteOutcome()
-                            asking = DestinationAsk.Delete(destination.id)
-                        },
-                        onEnable = {
-                            onClearWriteOutcome()
-                            asking = DestinationAsk.Enable(destination.id)
-                        },
-                        onDisable = { onSetDestinationEnabled(destination.id, false) },
+                        onDelete = { onDeleteDestination(destination.id) },
+                        onToggle = { onToggleDestination(destination.id) },
                         onTest = { onTestDestination(destination.id) },
                         onClearTestResult = onClearTestResult
                     )
@@ -354,140 +311,19 @@ fun TelemetryScreen(
     if (showDestinationDialog) {
         ExportDestinationDialog(
             destination = editingDestination,
-            writing = writing,
-            declined = writeOutcome as? DestinationWrite.Declined,
-            onClearWriteOutcome = onClearWriteOutcome,
             onDismiss = onDismissDialog,
             onSave = onSaveDestination
         )
     }
-
-    if (asked != null) when (asking) {
-        is DestinationAsk.Enable -> ConfirmSheet(
-            title = localizedString("mobile.telemetry_confirm_enable", mapOf("name" to asked.name)),
-            facts = listOf(
-                ConfirmFact(localizedString("mobile.telemetry_endpoint"), destinationWords(asked.endpoint, asked.format, asked.intervalSeconds)),
-                ConfirmFact(localizedString("mobile.telemetry_signals"), signalWords(asked.signals).joinToString()),
-                ConfirmFact(
-                    localizedString("mobile.telemetry_auth_type"),
-                    credentialWords(asked.authType, asked.authHeader, if (asked.authValue != null) CREDENTIAL_SET else localizedString("mobile.common_none"))
-                ),
-            ),
-            note = egressNote(asked.signals, on = true),
-            confirmLabel = localizedString("mobile.telemetry_turn_on"),
-            onConfirm = {
-                asking = null
-                onSetDestinationEnabled(asked.id, true)
-            },
-            onDismiss = { asking = null },
-            tagPrefix = "telemetry_confirm_enable",
-        )
-        is DestinationAsk.Delete -> ConfirmSheet(
-            title = localizedString("adapters.connector_remove_title", mapOf("name" to asked.name)),
-            facts = listOf(
-                ConfirmFact(
-                    localizedString("mobile.consent_withdraw_fact_stops"),
-                    localizedString("mobile.telemetry_delete_stops", mapOf("endpoint" to asked.endpoint))
-                ),
-                ConfirmFact(
-                    localizedString("mobile.telemetry_auth_type"),
-                    if (asked.authValue != null) credentialWords(asked.authType, asked.authHeader, localizedString("mobile.telemetry_delete_credential"))
-                    else localizedString("mobile.common_none")
-                ),
-                ConfirmFact(localizedString("nav.stop.fact_keeps_label"), localizedString("mobile.telemetry_sent_stays")),
-            ),
-            confirmLabel = localizedString("mobile.common_remove"),
-            onConfirm = {
-                asking = null
-                onDeleteDestination(asked.id)
-            },
-            onDismiss = { asking = null },
-            destructive = true,
-            tagPrefix = "telemetry_confirm_delete",
-        )
-        null -> {}
-    }
-}
-
-/** What a row was asked to do that is sent only from its sheet (CSD/5 L6). */
-private sealed interface DestinationAsk {
-    val destinationId: String
-
-    data class Enable(override val destinationId: String) : DestinationAsk
-    data class Delete(override val destinationId: String) : DestinationAsk
-}
-
-/** A credential that is set, never its value. */
-private const val CREDENTIAL_SET = "\u2022\u2022\u2022\u2022\u2022\u2022"
-
-/** Where a destination sends, in which format and how often. */
-@Composable
-private fun destinationWords(endpoint: String, format: ExportFormat, intervalSeconds: Int): String =
-    "$endpoint\n${localizedString("mobile.telemetry_format")}: ${format.name}\n${localizedString("mobile.telemetry_interval")}: $intervalSeconds"
-
-/** A signal in the person's words: traces by what they are, not by their technical name (#686). */
-@Composable
-private fun signalWord(signal: SignalType): String = when (signal) {
-    SignalType.METRICS -> localizedString("mobile.adapter_metrics")
-    SignalType.LOGS -> localizedString("mobile.nav_logs")
-    SignalType.TRACES -> localizedString("mobile.telemetry_signal_traces")
-}
-
-@Composable
-private fun signalWords(signals: List<SignalType>): List<String> = signals.map { signalWord(it) }
-
-@Composable
-private fun authTypeWord(type: AuthType): String = when (type) {
-    AuthType.NONE -> localizedString("mobile.common_none")
-    AuthType.BEARER -> localizedString("mobile.telemetry_bearer")
-    AuthType.BASIC -> localizedString("mobile.telemetry_credentials")
-    AuthType.HEADER -> localizedString("mobile.telemetry_auth_header")
-}
-
-/** The credential's kind, with its header's name where it has one, and under it [what] happens to it. Never its value. */
-@Composable
-private fun credentialWords(type: AuthType, header: String?, what: String?): String {
-    val kind = authTypeWord(type) + if (type == AuthType.HEADER && !header.isNullOrBlank()) ": ${header.trim()}" else ""
-    return if (what == null || (type == AuthType.NONE && what == localizedString("mobile.common_none"))) kind else "$kind\n$what"
-}
-
-/**
- * What the person must have read before a destination is saved or turned on: what traces hold, when they are among what
- * is sent (#686), and that nothing that was sent comes back, or that nothing is sent while it is off.
- */
-@Composable
-private fun egressNote(signals: List<SignalType>, on: Boolean): String = listOfNotNull(
-    if (SignalType.TRACES in signals) localizedString("mobile.telemetry_traces_warning") else null,
-    if (on) localizedString("mobile.telemetry_sent_stays") else localizedString("mobile.telemetry_saved_off"),
-).joinToString("\n\n")
-
-@Composable
-private fun writeOutcomeWords(outcome: DestinationWrite): String = when (outcome) {
-    is DestinationWrite.Declined ->
-        if (outcome.form) localizedString("mobile.telemetry_form_not_accepted")
-        else outcome.because ?: localizedString("mobile.telemetry_declined")
-    DestinationWrite.Unknown -> localizedString("mobile.invites_no_answer")
-}
-
-@Composable
-private fun WriteOutcomeLine(text: String, tag: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.fillMaxWidth().testable(tag, text)
-    )
 }
 
 @Composable
 private fun ServicesOverviewCard(
-    healthyServices: Int?,
-    totalServices: Int?,
+    healthyServices: Int,
+    totalServices: Int,
     cognitiveState: String?,
     modifier: Modifier = Modifier
 ) {
-    val online = if (healthyServices != null && totalServices != null) "$healthyServices/$totalServices" else NOT_READ
-    val state = cognitiveStateWord(cognitiveState)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -506,16 +342,14 @@ private fun ServicesOverviewCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = online,
+                    text = "$healthyServices/$totalServices",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    // All of none is no health: only counted services are judged.
-                    color = when {
-                        healthyServices == null || totalServices == null || totalServices == 0 -> MaterialTheme.colorScheme.onPrimaryContainer
-                        healthyServices == totalServices -> SemanticColors.Default.success
-                        else -> SemanticColors.Default.warning
-                    },
-                    modifier = Modifier.testable("stat_telemetry_services_online", online)
+                    color = if (healthyServices == totalServices)
+                        SemanticColors.Default.success
+                    else
+                        SemanticColors.Default.warning,
+                    modifier = Modifier.testable("stat_telemetry_services_online", "$healthyServices/$totalServices")
                 )
                 Text(
                     text = localizedString("mobile.telemetry_online"),
@@ -536,11 +370,11 @@ private fun ServicesOverviewCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = state,
+                    text = cognitiveState ?: NOT_READ,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = getCognitiveStateColor(cognitiveState ?: ""),
-                    modifier = Modifier.testable("txt_telemetry_cognitive_state", state)
+                    modifier = Modifier.testable("txt_telemetry_cognitive_state", cognitiveState ?: NOT_READ)
                 )
                 Text(
                     text = localizedString("mobile.telemetry_state"),
@@ -554,14 +388,11 @@ private fun ServicesOverviewCard(
 
 @Composable
 private fun ResourceUsageCard(
-    cpuPercent: Int?,
-    memoryMb: Double?,
+    cpuPercent: Int,
+    memoryMb: Int,
     diskUsedMb: Double?,
     modifier: Modifier = Modifier
 ) {
-    val cpu = percentWord(cpuPercent)
-    val memory = megabytesWord(memoryMb)
-    val disk = diskWord(diskUsedMb)
     Card(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -569,27 +400,37 @@ private fun ResourceUsageCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // CPU
             ResourceUsageRow(
-                label = localizedString("mobile.telemetry_cpu_usage"),
-                value = cpu,
-                percent = cpuPercent,
-                modifier = Modifier.testable("stat_telemetry_cpu", cpu)
+                label = "CPU", // Keep English for technical term
+                value = "$cpuPercent%",
+                progress = cpuPercent / 100f,
+                color = getUsageColor(cpuPercent),
+                modifier = Modifier.testable("stat_telemetry_cpu", "$cpuPercent%")
             )
 
-            // Memory and disk come without their total, so there is no share of it to draw a bar or a colour from.
+            // Memory (assume 4GB max)
+            val memoryPercent = (memoryMb * 100 / 4096).coerceIn(0, 100)
             ResourceUsageRow(
-                label = localizedString("mobile.telemetry_memory_usage"),
-                value = memory,
-                percent = null,
-                modifier = Modifier.testable("stat_telemetry_memory", memory)
+                label = "Memory", // Keep English for technical term
+                value = "$memoryMb MB",
+                progress = memoryPercent / 100f,
+                color = getUsageColor(memoryPercent),
+                modifier = Modifier.testable("stat_telemetry_memory", "$memoryMb MB")
             )
 
+            // Disk — only when the read carried it. `/v1/telemetry/overview`
+            // does not, and a "0 MB" row is a measurement nobody took.
+            if (diskUsedMb != null) {
+            val diskGb = diskUsedMb / 1024.0
+            val diskPercent = ((diskUsedMb / 10240.0) * 100).toInt().coerceIn(0, 100)
             ResourceUsageRow(
-                label = localizedString("mobile.system_disk"),
-                value = disk,
-                percent = null,
-                modifier = Modifier.testable("stat_telemetry_disk", disk)
+                label = "Disk", // Keep English for technical term
+                value = if (diskGb >= 1.0) "${((diskGb * 10).toInt() / 10.0)} GB" else "${diskUsedMb.toInt()} MB",
+                progress = diskPercent / 100f,
+                color = getUsageColor(diskPercent)
             )
+            }
         }
     }
 }
@@ -598,8 +439,8 @@ private fun ResourceUsageCard(
 private fun ResourceUsageRow(
     label: String,
     value: String,
-    /** The share in use, when it was sent: the bar and its colour. */
-    percent: Int?,
+    progress: Float,
+    color: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -618,15 +459,15 @@ private fun ResourceUsageRow(
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (percent != null) getUsageColor(percent) else Color.Unspecified
+                color = color
             )
         }
-        if (percent != null) LinearProgressIndicator(
-            progress = (percent / 100f).coerceIn(0f, 1f),
+        LinearProgressIndicator(
+            progress = progress.coerceIn(0f, 1f),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp),
-            color = getUsageColor(percent),
+            color = color,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
     }
@@ -634,10 +475,9 @@ private fun ResourceUsageRow(
 
 @Composable
 private fun ActivityMetricsCard(
-    messagesProcessed: Int?,
-    tasksCompleted: Int?,
-    errors: Int?,
-    tokens: Long?,
+    messagesProcessed: Int,
+    tasksCompleted: Int,
+    errors: Int,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -647,15 +487,14 @@ private fun ActivityMetricsCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MetricRow(localizedString("mobile.telemetry_messages_24h"), countWord(messagesProcessed), modifier = Modifier.testable("stat_telemetry_messages", countWord(messagesProcessed)))
-            MetricRow(localizedString("mobile.telemetry_tasks_24h"), countWord(tasksCompleted), modifier = Modifier.testable("stat_telemetry_tasks", countWord(tasksCompleted)))
+            MetricRow("Messages Processed", messagesProcessed.toString(), modifier = Modifier.testable("stat_telemetry_messages", messagesProcessed.toString())) // Keep English for technical term
+            MetricRow("Tasks Completed", tasksCompleted.toString(), modifier = Modifier.testable("stat_telemetry_tasks", tasksCompleted.toString())) // Keep English for technical term
             MetricRow(
-                localizedString("mobile.telemetry_errors_24h"),
-                countWord(errors),
-                valueColor = if (errors != null && errors > 0) SemanticColors.Default.error else Color.Unspecified,
-                modifier = Modifier.testable("stat_telemetry_errors", countWord(errors))
+                "Errors", // Keep English for technical term
+                errors.toString(),
+                valueColor = if (errors > 0) SemanticColors.Default.error else Color.Unspecified,
+                modifier = Modifier.testable("stat_telemetry_errors", errors.toString())
             )
-            MetricRow(localizedString("mobile.telemetry_tokens_24h"), countWord(tokens), modifier = Modifier.testable("stat_telemetry_tokens_24h", countWord(tokens)))
         }
     }
 }
@@ -690,13 +529,7 @@ private fun ServiceHealthRow(
     item: ServiceHealthItem,
     modifier: Modifier = Modifier
 ) {
-    // Healthy and degraded are the AI assistant's own verdicts; a count of messages or tasks is nobody's.
-    val color = when (item.healthy) {
-        true -> SemanticColors.Default.success
-        false -> SemanticColors.Default.error
-        null -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Card(modifier = modifier.fillMaxWidth().testable("row_telemetry_health.${item.id}", item.count.toString())) {
+    Card(modifier = modifier.fillMaxWidth().testable("row_telemetry_health.${item.name}", item.status)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -709,27 +542,27 @@ private fun ServiceHealthRow(
                 modifier = Modifier
                     .size(12.dp)
                     .clip(CircleShape)
-                    .background(color)
+                    .background(
+                        if (item.healthy) SemanticColors.Default.success else SemanticColors.Default.error
+                    )
             )
 
-            // What is counted
+            // Service name
             Text(
-                text = when (item.id) {
-                    "healthy" -> localizedString("mobile.services_healthy")
-                    "degraded" -> localizedString("mobile.services_degraded")
-                    "messages" -> localizedString("mobile.telemetry_messages_24h")
-                    "tasks" -> localizedString("mobile.telemetry_tasks_24h")
-                    else -> localizedString("mobile.telemetry_errors_24h")
-                },
+                text = item.name,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
 
+            // Status
             Text(
-                text = item.count.toString(),
+                text = item.status,
                 style = MaterialTheme.typography.bodyMedium,
-                color = color
+                color = if (item.healthy)
+                    SemanticColors.Default.success
+                else
+                    SemanticColors.Default.error
             )
         }
     }
@@ -740,19 +573,14 @@ private fun ServiceHealthRow(
 @Composable
 private fun ExportDestinationCard(
     destination: ExportDestination,
-    testing: Boolean,
-    testResult: DestinationTest?,
+    testResult: TestResult?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onEnable: () -> Unit,
-    onDisable: () -> Unit,
+    onToggle: () -> Unit,
     onTest: () -> Unit,
     onClearTestResult: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // On opens the sheet, off is one step: the way out of the flow.
-    val onSwitch = if (destination.enabled) onDisable else onEnable
-    val signals = signalWords(destination.signals)
     Card(
         modifier = modifier.fillMaxWidth().testable("row_telemetry_destination.${destination.id}", destination.name),
         colors = CardDefaults.cardColors(
@@ -780,14 +608,14 @@ private fun ExportDestinationCard(
                 ) {
                     Switch(
                         checked = destination.enabled,
-                        onCheckedChange = { onSwitch() },
+                        onCheckedChange = { onToggle() },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = SemanticColors.Default.success,
                             checkedTrackColor = SemanticColors.Default.success.copy(alpha = 0.5f)
                         ),
                         modifier = Modifier.testableWithHandler(
                             if (destination.enabled) "btn_telemetry_disable.${destination.id}" else "btn_telemetry_enable.${destination.id}"
-                        ) { onSwitch() }
+                        ) { onToggle() }
                     )
                     Column {
                         Text(
@@ -814,15 +642,15 @@ private fun ExportDestinationCard(
             // Signal chips and format badge
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .testableResting("chip_telemetry_destination_signals.${destination.id}", signals.joinToString()),
+                    .testableResting("chip_telemetry_destination_signals.${destination.id}", destination.signals.joinToString { it.name }),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                signals.forEach { signal ->
+                destination.signals.forEach { signal ->
                     SuggestionChip(
                         onClick = {},
                         label = {
                             Text(
-                                text = signal,
+                                text = signal.name,
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
@@ -843,19 +671,14 @@ private fun ExportDestinationCard(
                 }
             }
 
-            // The last test's outcome: what the endpoint did, or that the AI assistant said no, or nothing, to the test
-            testResult?.let { outcome ->
-                val answered = (outcome as? DestinationTest.Answered)?.result
-                val passed = answered?.success == true
-                val color = if (passed) SemanticColors.Default.success else SemanticColors.Default.error
-                val words = when (outcome) {
-                    is DestinationTest.Answered -> outcome.result.message
-                    is DestinationTest.Declined -> outcome.because ?: localizedString("mobile.telemetry_declined")
-                    is DestinationTest.Unknown -> localizedString("mobile.invites_no_answer")
-                }
+            // Test result (if any)
+            testResult?.let { result ->
                 Surface(
                     shape = RoundedCornerShape(4.dp),
-                    color = color.copy(alpha = 0.1f),
+                    color = if (result.success)
+                        SemanticColors.Default.success.copy(alpha = 0.1f)
+                    else
+                        SemanticColors.Default.error.copy(alpha = 0.1f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testableClickable("btn_telemetry_clear_test.${destination.id}") { onClearTestResult() }
@@ -869,17 +692,23 @@ private fun ExportDestinationCard(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(color)
+                                .background(
+                                    if (result.success) SemanticColors.Default.success
+                                    else SemanticColors.Default.error
+                                )
                         )
                         Text(
-                            text = words,
+                            text = result.message,
                             style = MaterialTheme.typography.bodySmall,
-                            color = color,
-                            modifier = Modifier.weight(1f, fill = false).testable("txt_telemetry_test_result.${destination.id}", words)
+                            color = if (result.success)
+                                SemanticColors.Default.success
+                            else
+                                SemanticColors.Default.error,
+                            modifier = Modifier.testable("txt_telemetry_test_result.${destination.id}", result.message)
                         )
-                        answered?.latencyMs?.let { latency ->
+                        result.latencyMs?.let { latency ->
                             Text(
-                                text = localizedString("mobile.runtime_time", mapOf("ms" to latency.toInt().toString())),
+                                text = "(${latency.toInt()}ms)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -894,20 +723,11 @@ private fun ExportDestinationCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (testing) {
-                    val reason = localizedString("mobile.state_loading")
-                    Text(
-                        text = reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("btn_telemetry_test__reason.${destination.id}", reason)
-                    )
-                }
-                IconButton(onClick = onTest, modifier = Modifier.testableWithHandler("btn_telemetry_test.${destination.id}", enabled = !testing) { onTest() }, enabled = !testing) {
+                IconButton(onClick = onTest, modifier = Modifier.testableWithHandler("btn_telemetry_test.${destination.id}") { onTest() }) {
                     Icon(
                         imageVector = CIRISIcons.play,
-                        contentDescription = localizedString("adapters.connector_test"),
-                        tint = if (testing) LocalContentColor.current else MaterialTheme.colorScheme.primary
+                        contentDescription = "Test", // Keep English for accessibility
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 IconButton(onClick = onEdit, modifier = Modifier.testableWithHandler("btn_telemetry_edit.${destination.id}") { onEdit() }) {
@@ -933,11 +753,6 @@ private fun ExportDestinationCard(
 @Composable
 private fun ExportDestinationDialog(
     destination: ExportDestination?,
-    /** The save is out: a second press sends nothing. */
-    writing: Boolean,
-    /** The AI assistant's no to the last save: the form stays open to be put right. */
-    declined: DestinationWrite.Declined?,
-    onClearWriteOutcome: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (ExportDestinationCreate) -> Unit
 ) {
@@ -954,33 +769,14 @@ private fun ExportDestinationDialog(
     var formatExpanded by remember { mutableStateOf(false) }
     var authTypeExpanded by remember { mutableStateOf(false) }
 
-    // What Save waits for, by the names of the fields: nothing that is not on the form is filled in for the person.
-    val interval = intervalSeconds.toIntOrNull()
-    val missing = listOfNotNull(
-        localizedString("mobile.telemetry_name").takeIf { name.isBlank() },
-        localizedString("mobile.telemetry_endpoint").takeIf { endpoint.isBlank() },
-        localizedString("mobile.telemetry_signals").takeIf { signals.isEmpty() },
-        localizedString("mobile.telemetry_interval").takeIf { interval == null },
-    )
-    val saveTag = if (destination == null) "btn_telemetry_save" else "btn_telemetry_save_changes"
-    val saveReasonTag = if (destination == null) "btn_telemetry_save__reason" else "btn_telemetry_save_changes__reason"
-    val saveOff = when {
-        writing -> localizedString("mobile.state_loading")
-        missing.isNotEmpty() -> "${localizedString("mobile.common_required")}: ${missing.joinToString()}"
-        else -> null
-    }
+    val isValid = name.isNotBlank() && endpoint.isNotBlank() && signals.isNotEmpty()
 
-    // What the sheet shows, and what its confirm sends: the same.
-    var saving by remember { mutableStateOf<ExportDestinationCreate?>(null) }
-
-    /** The form as it stands, to the sheet. */
-    fun ask() {
-        if (interval == null) return
+    /** What Save sends: the form as it stands. */
+    fun filled(): ExportDestinationCreate {
         // Only what the chosen type's own fields show is sent (exportAuthFor): a credential left
         // in a hidden field after the type changed to None never leaves the app.
         val (sentValue, sentHeader) = ai.ciris.mobile.shared.models.exportAuthFor(authType, authValue, authHeader)
-        onClearWriteOutcome()
-        saving = ExportDestinationCreate(
+        return ExportDestinationCreate(
             name = name,
             endpoint = endpoint,
             format = format,
@@ -988,7 +784,7 @@ private fun ExportDestinationDialog(
             authType = authType,
             authValue = sentValue,
             authHeader = sentHeader,
-            intervalSeconds = interval,
+            intervalSeconds = intervalSeconds.toIntOrNull() ?: 60,
             enabled = enabled
         )
     }
@@ -1000,11 +796,9 @@ private fun ExportDestinationDialog(
             Text(if (destination == null) localizedString("mobile.common_create") + " " + localizedString("mobile.telemetry_export") else localizedString("mobile.common_edit") + " " + localizedString("mobile.telemetry_export"))
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
                     .testableVerticalScroll(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1087,18 +881,8 @@ private fun ExportDestinationDialog(
                                 signals = if (signal in signals) signals - signal else signals + signal
                             }
                         )
-                        Text(signalWord(signal))
+                        Text(signal.name)
                     }
-                }
-                // Said as soon as it is ticked, and again by the sheet before the save (#686).
-                if (SignalType.TRACES in signals) {
-                    val warning = localizedString("mobile.telemetry_traces_warning")
-                    Text(
-                        text = warning,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testable("txt_telemetry_traces_warning", warning)
-                    )
                 }
 
                 // Auth type dropdown
@@ -1107,7 +891,7 @@ private fun ExportDestinationDialog(
                     onExpandedChange = { authTypeExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = authTypeWord(authType),
+                        value = authType.name,
                         onValueChange = {},
                         label = { Text(localizedString("mobile.telemetry_auth_type")) },
                         readOnly = true,
@@ -1116,7 +900,7 @@ private fun ExportDestinationDialog(
                             .fillMaxWidth()
                             .menuAnchor()
                             .testableWithHandler("opt_telemetry_auth_type") { authTypeExpanded = !authTypeExpanded }
-                            .testable("opt_telemetry_auth_type", authTypeWord(authType))
+                            .testable("opt_telemetry_auth_type", authType.name)
                     )
                     ExposedDropdownMenu(
                         expanded = authTypeExpanded,
@@ -1124,7 +908,7 @@ private fun ExportDestinationDialog(
                     ) {
                         AuthType.entries.forEach { a ->
                             DropdownMenuItem(
-                                text = { Text(authTypeWord(a)) },
+                                text = { Text(a.name) },
                                 onClick = {
                                     authType = a
                                     authTypeExpanded = false
@@ -1213,21 +997,15 @@ private fun ExportDestinationDialog(
                     )
                 }
             }
-                // Outside the scroll, over the buttons: why Save is off, and what became of the last one.
-                if (declined != null) WriteOutcomeLine(text = writeOutcomeWords(declined), tag = "txt_telemetry_form_declined")
-                if (saveOff != null) Text(
-                    text = saveOff,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable(saveReasonTag, saveOff)
-                )
-            }
         },
         confirmButton = {
             TextButton(
-                onClick = { ask() },
-                enabled = saveOff == null,
-                modifier = Modifier.testableWithHandler(saveTag, enabled = saveOff == null) { ask() }
+                onClick = { onSave(filled()) },
+                enabled = isValid,
+                modifier = Modifier.testableWithHandler(
+                    if (destination == null) "btn_telemetry_save" else "btn_telemetry_save_changes",
+                    enabled = isValid
+                ) { onSave(filled()) }
             ) {
                 Text(localizedString("mobile.common_save"))
             }
@@ -1238,37 +1016,6 @@ private fun ExportDestinationDialog(
             }
         }
     )
-
-    saving?.let { save ->
-        val stored = destination?.authValue != null
-        ConfirmSheet(
-            title = localizedString("mobile.telemetry_confirm_save", mapOf("name" to save.name)),
-            facts = listOf(
-                ConfirmFact(localizedString("mobile.telemetry_endpoint"), destinationWords(save.endpoint, save.format, save.intervalSeconds)),
-                ConfirmFact(localizedString("mobile.telemetry_signals"), signalWords(save.signals).joinToString()),
-                ConfirmFact(
-                    localizedString("mobile.telemetry_auth_type"),
-                    credentialWords(
-                        save.authType, save.authHeader,
-                        when {
-                            save.authType == AuthType.NONE -> if (stored) localizedString("mobile.telemetry_credential_removed") else null
-                            save.authValue != null -> CREDENTIAL_SET
-                            stored -> localizedString("mobile.telemetry_credential_kept")
-                            else -> localizedString("mobile.common_none")
-                        }
-                    )
-                ),
-            ),
-            note = egressNote(save.signals, on = save.enabled),
-            confirmLabel = localizedString("mobile.common_save"),
-            onConfirm = {
-                saving = null
-                onSave(save)
-            },
-            onDismiss = { saving = null },
-            tagPrefix = if (destination == null) "telemetry_confirm_create" else "telemetry_confirm_update",
-        )
-    }
 }
 
 // Helper functions
@@ -1276,7 +1023,7 @@ private fun ExportDestinationDialog(
 /**
  * What `state_telemetry_reading` says (CSD-030): the overview's read, by what is held of it.
  */
-internal fun telemetryReadingState(data: TelemetryData, isLoading: Boolean): String = when {
+private fun telemetryReadingState(data: TelemetryData, isLoading: Boolean): String = when {
     isLoading -> "loading"
     data.readFailure != null -> data.readFailure.stateWord()
     data.hasReading -> "populated"
@@ -1284,14 +1031,14 @@ internal fun telemetryReadingState(data: TelemetryData, isLoading: Boolean): Str
 }
 
 /**
- * What `state_telemetry_destinations` says (CSD-030): the destinations' own read. [out]: it, or a write that it is read
- * again after, is out. "None" only when a list with none in it was answered.
+ * What `state_telemetry_destinations` says (CSD-030). Both reads are asked as the screen opens and by Refresh, and this
+ * screen is told only of the overview's: with nothing held of either, the destinations have not been answered.
  */
-internal fun telemetryDestinationsState(data: TelemetryData, destinations: List<ExportDestination>, out: Boolean): String = when {
-    out -> "loading"
+private fun telemetryDestinationsState(data: TelemetryData, isLoading: Boolean, destinations: List<ExportDestination>): String = when {
+    isLoading -> "loading"
     data.destinationsFailure != null -> data.destinationsFailure.stateWord()
-    !data.destinationsRead -> "loading"
     destinations.isNotEmpty() -> "populated"
+    !data.hasReading && data.readFailure == null -> "loading"
     else -> "empty"
 }
 
@@ -1336,32 +1083,28 @@ private fun getUsageColor(percent: Int): Color {
  * Matches SystemOverviewData from TelemetryFragment.kt
  */
 data class TelemetryData(
-    /** A null was not sent: drawn as "\u2014", never as a 0 (CSD/5 L4). */
-    val healthyServices: Int? = null,
-    val totalServices: Int? = null,
+    val healthyServices: Int = 0,
+    val totalServices: Int = 0,
     /** Null when the read did not carry it — never a default "WORK" (CSD-030). */
     val cognitiveState: String? = null,
-    val cpuPercent: Int? = null,
-    val memoryMb: Double? = null,
+    val cpuPercent: Int = 0,
+    val memoryMb: Int = 0,
+    /** Null = not carried by the read; the row is not drawn. */
     val diskUsedMb: Double? = null,
-    val messagesProcessed24h: Int? = null,
-    val tasksCompleted24h: Int? = null,
-    val errors24h: Int? = null,
-    val tokens24h: Long? = null,
+    val messagesProcessed24h: Int = 0,
+    val tasksCompleted24h: Int = 0,
+    val errors24h: Int = 0,
     val serviceHealthItems: List<ServiceHealthItem> = emptyList(),
     /** True only when the fields above came from a successful read. */
     val hasReading: Boolean = false,
     /** Why the last overview read produced no reading; null after a success. */
     val readFailure: ReadFailure? = null,
-    /** True only when the export-destinations read answered with a list, of none too. */
-    val destinationsRead: Boolean = false,
     /** Why the export-destinations read failed; null when it succeeded. */
     val destinationsFailure: ReadFailure? = null,
 )
 
-/** One count under Service Health. [healthy]: the AI assistant's verdict in it, null where the count holds none. */
 data class ServiceHealthItem(
-    val id: String,
-    val count: Int,
-    val healthy: Boolean?
+    val name: String,
+    val healthy: Boolean,
+    val status: String
 )

@@ -16,10 +16,8 @@ import ai.ciris.mobile.shared.models.chat.rosterLineFor
 import ai.ciris.mobile.shared.models.chat.subtitleKey
 import ai.ciris.mobile.shared.models.chat.pairRoster
 import ai.ciris.mobile.shared.ui.components.AttestationHistoryDialog
-import ai.ciris.mobile.shared.ui.components.reasonSentence
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
-import ai.ciris.mobile.shared.models.chat.answeredWords
 import ai.ciris.mobile.shared.models.chat.PairPhase
 import ai.ciris.mobile.shared.models.chat.Presentation
 import ai.ciris.mobile.shared.models.chat.chatEntryText
@@ -51,7 +49,6 @@ import ai.ciris.mobile.shared.ui.shell.imeOpen
 import androidx.compose.foundation.layout.consumeWindowInsets
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +94,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -134,11 +130,9 @@ private fun String.utf8Size(): Int = encodeToByteArray().size
  *
  * Test tags:
  *  - ``chat_transcript``        — the LazyColumn
- *  - ``chat_loading``           — a read the person asked for is in flight: opening the chat, Refresh, Try again
+ *  - ``chat_loading``           — the first read in flight, nothing to show yet
  *  - ``chat_empty``             — the read answered, and the conversation has no messages
  *  - ``chat_msg_<attestationId>`` — one message row
- *  - ``txt_chat_reply_to.<attestationId>`` — what that message answers (0.6)
- *  - ``txt_chat_inline_file.<attestationId>`` — the file that message carries inside itself (0.6)
  *  - ``input_chat_body``        — the composer
  *  - ``btn_chat_send``          — send
  *  - ``btn_chat_refresh``       — re-read the transcript
@@ -250,7 +244,6 @@ fun ChatScreen(
     val following by viewModel.following.collectAsState()
     val looked by viewModel.looked.collectAsState()
     val waitedLong by viewModel.waitedLong.collectAsState()
-    val requestActFailed by viewModel.requestActFailed.collectAsState()
     val joining = !isRoom && (pairPhase != PairPhase.OPEN || following || looked != null)
     // Every phase but OPEN clears when the OTHER side's row replicates: the screen looks again on its own, the top bar's
     // refresh looks now, and after a while the wait says that it takes long and offers Look again. None of them sends.
@@ -262,14 +255,9 @@ fun ChatScreen(
         }
     }
 
-    // Whether this page has entered a chat already: one whose contact ends while it is on screen goes on as it is, and
-    // one that is opened after that begins as any chat does.
-    var entered by remember(viewModel) { mutableStateOf(false) }
     LaunchedEffect(communityId, contactKeyId, contactEnded) {
-        val onScreen = entered
-        entered = true
         if (contactKeyId == null) viewModel.enterRoom(communityId, contactLabel, memberCount)
-        else if (contactEnded) viewModel.contactEnded(communityId, contactKeyId, contactLabel, memberCount, onScreen = onScreen)
+        else if (contactEnded) viewModel.contactEnded(communityId, contactKeyId, contactLabel, memberCount)
         else viewModel.enter(communityId, contactKeyId, accept)
     }
     // The open room re-reads itself while it is on screen (CSD-091). The view model
@@ -288,17 +276,10 @@ fun ChatScreen(
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).
     val keyboardUp = imeOpen()
-    LaunchedEffect(keyboardUp) {
-        if (timeline.isNotEmpty()) listState.scrollToItem(timeline.lastIndex)
-    }
     // Only a row that is new at the BOTTOM moves the list. A late one that belongs further up (a message from an older
-    // room of the same chat) is put in its place, and the rows that come back with a Refresh are not new: the person
-    // goes on reading where they are.
-    val shown = remember(communityId, contactKeyId) { mutableSetOf<String>() }
-    LaunchedEffect(timeline) {
-        val newAtTheEnd = timeline.lastOrNull()?.let { it.key !in shown } == true
-        timeline.forEach { shown += it.key }
-        if (newAtTheEnd) listState.scrollToItem(timeline.lastIndex)
+    // room of the same chat) is put in its place, and the person goes on reading where they are.
+    LaunchedEffect(timeline.lastOrNull()?.key, keyboardUp) {
+        if (timeline.isNotEmpty()) listState.scrollToItem(timeline.lastIndex)
     }
 
     var detailsFor by remember { mutableStateOf<String?>(null) }
@@ -348,25 +329,17 @@ fun ChatScreen(
             ScreenTopBar(
                 title = {
                     Column {
-                        Text(
-                            (pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") },
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
+                        Text((pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") })
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
-                        // Who is in it is the room's own row's to say (CSD-110 section 2.3). Until that is read, a pair where
-                        // two or more others have written is not called one-to-one. Only a 0.5 node, whose row this app
-                        // does not read, is taken at its chat answer's count.
+                        // A pair's roster is drawn as what the node said, never as "two": a 0.6 node
+                        // names only this person's key, and a room can have been widened.
                         val pair = if (isRoom) null else pairRoster(community?.memberKeyIds ?: emptyList(), messages, onEdition2)
                         // A pair room still joining says the true step, never "Not started yet".
                         val phaseKey = pairPhase.subtitleKey()
                         val whoLine = pairWho
                         val rosterLine = when {
-                            // The invitation did not reach them, so nobody is waited for: what is known, as their row says it.
-                            joining && inviteNotSent != null -> asked?.takeIf { it.canRetry }?.line ?: localizedString("mobile.request_not_sent")
-                            // The node keeps the request and there is no room yet. Once they said no, nobody is waited for either.
-                            joining && following && asked != null -> asked.line
                             joining && phaseKey != null -> localizedString(phaseKey, "who", whoLine)
-                            viewModel.readsRoomRow && (rosterRead is RoomRosterRead.Known || pair !is PairRoster.Widened) -> when (val l = rosterLineFor(rosterRead, !isRoom, pairWho.takeIf { !isRoom }, memberCount ?: roomMembers)) {
+                            onEdition2 && pair !is PairRoster.Widened -> when (val l = rosterLineFor(rosterRead, !isRoom, pairWho.takeIf { !isRoom }, memberCount ?: roomMembers)) {
                                 is RosterLine.Pair -> localizedString("mobile.chat_roster_pair", "who", l.who)
                                 is RosterLine.Room -> when {
                                     l.names.isEmpty() -> localizedString("mobile.chat_roster_room_none_named", "count", l.count.toString())
@@ -483,8 +456,8 @@ fun ChatScreen(
                         .testable("state_chat_invite_not_sent", "refused"),
                 ) {
                     RequestNotice(
-                        line = asked?.takeIf { it.canRetry }?.line ?: localizedString("mobile.request_not_sent"),
-                        reason = reasonSentence(id),
+                        line = asked?.takeIf { it.canRetry }?.line,
+                        reason = localizedString(id),
                         onRetry = viewModel::requestAgain,
                     )
                 }
@@ -514,7 +487,7 @@ fun ChatScreen(
             // A pair that never opened: the refusal, or the silence, is about the request, so that is what is said.
             val requestFailed = asked?.takeIf { it.canRetry && community == null && refusalReasonId != null }
             if (refusalReasonId != null || refusalDetail != null) {
-                val said = refusalWords(refusalReasonId, refusalDetail)
+                val said = listOfNotNull(refusalReasonId?.let { localizedString(it) }, refusalDetail?.takeIf { it.isNotBlank() })
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -525,14 +498,14 @@ fun ChatScreen(
                 ) {
                     if (requestFailed != null) RequestNotice(requestFailed.line, requestFailed.reason, onRetry = viewModel::requestAgain)
                     else Column(modifier = Modifier.padding(10.dp)) {
-                        said.firstOrNull()?.let { line ->
+                        refusalReasonId?.let { id ->
                             Text(
-                                line,
+                                localizedString(id),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
                         }
-                        said.getOrNull(1)?.let { detail ->
+                        refusalDetail?.takeIf { it.isNotBlank() }?.let { detail ->
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 detail,
@@ -554,16 +527,15 @@ fun ChatScreen(
                 failed = readFailed || (refusalReasonId != null && !leaveRefused && (community == null || joining)),
                 reasonId = refusalReasonId,
                 joining = joining,
-                inviteRefused = inviteNotSent != null,
                 read = transcriptLoaded,
-                // The rows follow the messages by a moment: a room that has some is never called empty.
-                empty = timeline.isEmpty() && messages.isEmpty(),
+                empty = timeline.isEmpty(),
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth().testable("state_chat_room", roomState)) {
-                when (roomState) {
+                when {
                     // A pair room waiting on someone: a state, not an empty chat
-                    // and not a refusal.
-                    "waiting" -> Box(
+                    // and not a refusal. Checked first, because a joining room
+                    // has no transcript to load and no messages to show.
+                    joining && (leaveRefused || (refusalReasonId == null && refusalDetail == null)) -> Box(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -574,18 +546,13 @@ fun ChatScreen(
                             },
                             // The node keeps the request and has no room yet: the line the person's row says, not a phase.
                             instead = if (!following) null
-                            else listOfNotNull(
-                                asked?.line ?: localizedString("mobile.request_sending"), asked?.reason,
-                                // A Cancel or a Try now of theirs that did not go through, as their row says it.
-                                ai.ciris.mobile.shared.ui.components.requestActFailedWords(requestActFailed, onList = false),
-                            ).joinToString("\n"),
+                            else listOfNotNull(asked?.line ?: localizedString("mobile.request_sending"), asked?.reason).joinToString("\n"),
                             onRetry = (viewModel::requestAgain).takeIf { following && asked?.canRetry == true },
                             onCancel = (viewModel::cancelRequest).takeIf { following && asked?.canCancel == true },
                         )
                     }
 
-                    // Being read: the rows of the last answer are not drawn as this one's (CSD/5 L3).
-                    "loading" -> Box(
+                    loading && timeline.isEmpty() -> Box(
                         modifier = Modifier.fillMaxSize().testable("chat_loading"),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -598,10 +565,10 @@ fun ChatScreen(
                         }
                     }
 
-                    // Only an answered read. A refused one is NOT an empty room: its line
-                    // stands above and nothing is drawn here, or error and empty would
-                    // look alike (CSD-091).
-                    "empty" -> Box(
+                    // A refused read is NOT an empty room: the refusal banner
+                    // above is the state, and drawing "No messages yet" under
+                    // it would make error and empty look alike (CSD-091).
+                    transcriptLoaded && timeline.isEmpty() && refusalReasonId == null && refusalDetail == null -> Box(
                         modifier = Modifier.fillMaxSize().testable("chat_empty"),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -616,7 +583,7 @@ fun ChatScreen(
                     // Selectable across messages (CIRISClient#586): drag over several and copy, or select
                     // all. Select-all then copy gives the whole conversation, not only the rows on screen
                     // (ChatTranscriptCopy.kt): the list composes the visible rows only.
-                    "populated" -> {
+                    else -> {
                         val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
                         val copyKeys = remember { TranscriptCopyKeys() }
                         val copyAll: () -> Unit = {
@@ -697,7 +664,6 @@ fun ChatScreen(
                                     if (msg.isWordless) return@items
                                     MessageRow(
                                         message = msg,
-                                        answers = remember(msg, messages) { msg.answeredWords(messages) },
                                         names = roomNames,
                                         hideHistory = onEdition2,
                                         detailsOpen = detailsFor == msg.attestationId,
@@ -751,10 +717,6 @@ fun ChatScreen(
             // Recomputed once per keystroke rather than once per recomposition:
             // encoding a 16 KB string on every frame of a scroll would be waste.
             val draftBytes = remember(draft) { draft.utf8Size() }
-            // The node answered for this room and it is open: only then is there somewhere to send to. Else why not, in words.
-            val openRoom = community != null && !joining && roomGone == null && transcriptLoaded && !readFailed && !loading
-            val notOpenWhy = if (loading) localizedString("mobile.chat_refresh_reason_loading")
-                else reasonSentence(roomGone ?: refusalReasonId.takeIf { readFailed }) ?: localizedString("mobile.chat_send_reason_room_not_open")
             // No composer while a pair room is joining: there is nobody seated
             // to carry a message to, and a field that types into nothing says
             // otherwise.
@@ -802,21 +764,18 @@ fun ChatScreen(
                         Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).testableVerticalScroll(name = "chat_unsent")) {
                             unsent.forEach { u ->
                                 // No "Try again" once the node said this person is out of the room: the answer is final.
-                                UnsentRow(
-                                    u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) },
-                                    open = openRoom, notOpenWhy = notOpenWhy,
-                                )
+                                UnsentRow(u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) })
                             }
                         }
                     }
                     rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
-                    val canSend = !sending && openRoom && (draft.isNotBlank() || attached != null) &&
+                    val canSend = !sending && (draft.isNotBlank() || attached != null) &&
                         draftBytes <= MAX_MESSAGE_BYTES
                     Row(verticalAlignment = Alignment.Bottom) {
                         // Gated on the transcript: an older node drops the file. A
                         // replacement keeps the attachment it already has.
-                        if (openRoom && acceptsAttachments && roomFiles != null && editing == null) {
+                        if (acceptsAttachments && roomFiles != null && community != null && editing == null) {
                             TextButton(
                                 onClick = { attaching = true; filesOpen = true },
                                 enabled = !sending,
@@ -857,12 +816,13 @@ fun ChatScreen(
                     }
                     // A disabled Send says why, and only then. `sending` has its own word on the button.
                     if (!canSend && !sending) {
-                        val why = when {
-                            !openRoom -> notOpenWhy
-                            draftBytes > MAX_MESSAGE_BYTES -> localizedString("mobile.chat_send_reason_too_long")
-                            editing != null -> localizedString("mobile.chat_replace_reason_empty")
-                            else -> localizedString("mobile.chat_send_reason_empty")
+                        val whyKey = when {
+                            community == null || pairPhase != PairPhase.OPEN -> "mobile.chat_send_reason_room_not_open"
+                            draftBytes > MAX_MESSAGE_BYTES -> "mobile.chat_send_reason_too_long"
+                            editing != null -> "mobile.chat_replace_reason_empty"
+                            else -> "mobile.chat_send_reason_empty"
                         }
+                        val why = localizedString(whyKey)
                         Text(
                             why,
                             fontSize = 10.sp,
@@ -902,9 +862,8 @@ fun ChatScreen(
     }
     custody?.let { FileCustodyHost(it) }
     val room = community?.communityId
-    // The chat's, not one opening's: an upload goes on when the panel closes, and its line is there when it opens again.
-    val filesVm = remember(room, roomFiles == null) { room?.let { roomFiles?.invoke(it) } }
-    if (filesOpen && filesVm != null && room != null) {
+    if (filesOpen && roomFiles != null && room != null) {
+        val filesVm = remember(room) { roomFiles(room) }
         // Closing the panel re-reads the room's files, so a file added (or
         // renamed, moved, withdrawn) there shows in the chat at once (Codex, #317).
         val closePanel = { filesOpen = false; attaching = false; openingAttachment = null; viewModel.refreshRoomFiles() }
@@ -957,8 +916,8 @@ fun ChatScreen(
 }
 
 /**
- * The state the room is in, as CSD-091 names it (`room`), and with it what the page draws. The quiet reads of an open
- * room ([UserChatViewModel.poll]) are not told: the view model does not say that one is out.
+ * The state the room is in, as CSD-091 names it (`room`). A read that is out is `loading`, whatever rows are still
+ * drawn. The quiet read of an open room ([UserChatViewModel.poll]) is not told: the view model does not say that one is out.
  */
 private fun chatRoomState(
     loading: Boolean,
@@ -966,15 +925,12 @@ private fun chatRoomState(
     failed: Boolean,
     reasonId: String?,
     joining: Boolean,
-    inviteRefused: Boolean,
     read: Boolean,
     empty: Boolean,
 ): String = when {
     loading -> "loading"
     gone -> "refused"
     failed -> if (reasonId == null || reasonId == ai.ciris.mobile.shared.viewmodels.CHAT_NO_ANSWER) "error" else "refused"
-    // The invitation did not reach them: the node's reason stands above, and nobody is waited for.
-    joining && inviteRefused -> "refused"
     joining -> "waiting"
     !read -> "idle"
     empty -> "empty"
@@ -1025,15 +981,6 @@ fun pairWaitingKeys(phase: PairPhase): Pair<String, String>? = when (phase) {
  * `membership.not_the_proposer`). The body says the invitation stays open
  * until they answer or it lapses, which is what is true.
  */
-/**
- * What the node said no with: the bundle's sentence for its reason, and its own words beside it. Never the id itself:
- * where there is neither, that it was refused is what is known.
- */
-@Composable
-private fun refusalWords(reasonId: String?, detail: String?): List<String> =
-    listOfNotNull(reasonSentence(reasonId), detail?.takeIf { it.isNotBlank() })
-        .ifEmpty { listOfNotNull(reasonId?.let { localizedString("mobile.setup_apply_refused") }) }
-
 /** The request did not leave, or may not have: what is known, why when the node said, and Try again. */
 @Composable
 private fun RequestNotice(line: String?, reason: String?, onRetry: () -> Unit) {
@@ -1200,17 +1147,9 @@ internal object ChatUnsentTags {
  * two things a person can do. While it is being tried it reads "Sending…" and offers neither.
  */
 @Composable
-private fun UnsentRow(
-    u: ai.ciris.mobile.shared.viewmodels.UnsentMessage,
-    canRetry: Boolean,
-    onRetry: () -> Unit,
-    onRemove: () -> Unit,
-    /** The room can take a message now; [notOpenWhy] says why it can't. */
-    open: Boolean,
-    notOpenWhy: String,
-) {
+private fun UnsentRow(u: ai.ciris.mobile.shared.viewmodels.UnsentMessage, canRetry: Boolean, onRetry: () -> Unit, onRemove: () -> Unit) {
     val state = localizedString(if (u.sending) "mobile.chat_sending" else "mobile.chat_not_sent")
-    val reason = reasonSentence(u.reasonId) ?: u.detail.orEmpty()
+    val reason = localizedString(u.reasonId).takeIf { it != u.reasonId } ?: u.detail.orEmpty()
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = if (u.sending) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
@@ -1230,8 +1169,7 @@ private fun UnsentRow(
                     if (canRetry) {
                         TextButton(
                             onClick = onRetry,
-                            enabled = open,
-                            modifier = Modifier.testableWithHandler(ChatUnsentTags.retry(u.id), enabled = open) { if (open) onRetry() },
+                            modifier = Modifier.testableClickable(ChatUnsentTags.retry(u.id)) { onRetry() },
                         ) { Text(localizedString("mobile.common_try_again")) }
                     }
                     TextButton(
@@ -1239,7 +1177,6 @@ private fun UnsentRow(
                         modifier = Modifier.testableClickable(ChatUnsentTags.remove(u.id)) { onRemove() },
                     ) { Text(localizedString("mobile.common_remove")) }
                 }
-                if (canRetry) OffReason(ChatUnsentTags.retry(u.id), off = !open, reason = notOpenWhy)
             }
         }
     }
@@ -1296,8 +1233,6 @@ private fun SystemNoteRow(message: CegChatMessage) {
 @Composable
 private fun MessageRow(
     message: CegChatMessage,
-    /** The words, or the file's name, of the message this one answers; null where it answers none, or none is known. */
-    answers: String?,
     detailsOpen: Boolean,
     onOp: (AttOp) -> Unit,
     extraOps: List<ExtraOp> = emptyList(),
@@ -1396,18 +1331,6 @@ private fun MessageRow(
                 } else null,
             ) {
                 Spacer(Modifier.height(2.dp))
-                // What it answers, said before what it says (0.6 `reply_to`).
-                if (message.isLive && !message.replyTo.isNullOrBlank()) {
-                    val to = if (answers != null) localizedString("mobile.chat_reply_to", "words", answers) else localizedString("mobile.chat_reply_to_missing")
-                    Text(
-                        to,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("txt_chat_reply_to.${message.attestationId}", to),
-                    )
-                }
                 // A row whose body did not open is NOT a row that says nothing
                 // (0.5.218, CIRISServer#602): the token picks the sentence, the
                 // substrate's detail sits under it, and the tag carries the
@@ -1417,12 +1340,10 @@ private fun MessageRow(
                     // A message that carries only a file (0.6) has no words to draw.
                     if (message.body.isNotEmpty() || message.file == null) Text(message.body, fontSize = 14.sp)
                     message.file?.let { f ->
-                        val file = listOf(f.name, inlineFileSize(f.size)).filter { it.isNotBlank() }.joinToString(" · ")
                         Text(
-                            file,
+                            listOf(f.name, inlineFileSize(f.size)).filter { it.isNotBlank() }.joinToString(" · "),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_chat_inline_file.${message.attestationId}", file),
                         )
                     }
                 } else {

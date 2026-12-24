@@ -209,8 +209,7 @@
        "enabled": "form_full",
        "per": null,
        "tags": {
-        "root": "btn_telemetry_save",
-        "reason": "btn_telemetry_save__reason"
+        "root": "btn_telemetry_save"
        }
       }
      ]
@@ -275,8 +274,7 @@
        "enabled": "form_full",
        "per": null,
        "tags": {
-        "root": "btn_telemetry_save_changes",
-        "reason": "btn_telemetry_save_changes__reason"
+        "root": "btn_telemetry_save_changes"
        }
       }
      ]
@@ -441,8 +439,7 @@
        "enabled": null,
        "per": "destination",
        "tags": {
-        "root": "btn_telemetry_test.<destination>",
-        "reason": "btn_telemetry_test__reason.<destination>"
+        "root": "btn_telemetry_test.<destination>"
        }
       }
      ]
@@ -547,20 +544,6 @@
    "sent": null
   },
   {
-   "id": "disk",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "overview"
-   },
-   "per": null,
-   "present": "read_ok",
-   "tags": {
-    "root": "stat_telemetry_disk"
-   },
-   "shown": "read_ok",
-   "sent": null
-  },
-  {
    "id": "messages",
    "primitive": "Metric",
    "bound_to": {
@@ -598,20 +581,6 @@
    "present": "read_ok",
    "tags": {
     "root": "stat_telemetry_errors"
-   },
-   "shown": "read_ok",
-   "sent": null
-  },
-  {
-   "id": "tokens_24h",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "overview"
-   },
-   "per": null,
-   "present": "read_ok",
-   "tags": {
-    "root": "stat_telemetry_tokens_24h"
    },
    "shown": "read_ok",
    "sent": null
@@ -790,16 +759,6 @@
    "present": "form != closed",
    "tags": {
     "root": "opt_telemetry_signals.none"
-   }
-  },
-  {
-   "id": "traces_warning",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "form != closed and signals = with_traces",
-   "tags": {
-    "root": "txt_telemetry_traces_warning"
    }
   },
   {

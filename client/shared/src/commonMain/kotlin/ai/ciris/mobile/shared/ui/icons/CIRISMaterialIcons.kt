@@ -29,7 +29,7 @@ val CIRISMaterialIcons.Filled.Visibility: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 4.5f)
                 curveTo(7f, 4.5f, 2.73f, 7.61f, 1f, 12f)
                 curveToRelative(1.73f, 4.39f, 6f, 7.5f, 11f, 7.5f)
@@ -66,7 +66,7 @@ val CIRISMaterialIcons.Filled.VisibilityOff: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 7f)
                 curveToRelative(2.76f, 0f, 5f, 2.24f, 5f, 5f)
                 curveToRelative(0f, 0.65f, -0.13f, 1.26f, -0.36f, 1.83f)
@@ -123,7 +123,7 @@ val CIRISMaterialIcons.Filled.History: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(13f, 3f)
                 curveToRelative(-4.97f, 0f, -9f, 4.03f, -9f, 9f)
                 horizontalLineTo(1f)
@@ -166,7 +166,7 @@ val CIRISMaterialIcons.Filled.Lightbulb: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(9f, 21f)
                 curveToRelative(0f, 0.5f, 0.4f, 1f, 1f, 1f)
                 horizontalLineToRelative(4f)
@@ -204,21 +204,7 @@ val CIRISMaterialIcons.Filled.Schedule: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(11.99f, 2f)
-                curveTo(6.47f, 2f, 2f, 6.48f, 2f, 12f)
-                reflectiveCurveToRelative(4.47f, 10f, 9.99f, 10f)
-                curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
-                reflectiveCurveTo(17.52f, 2f, 11.99f, 2f)
-                close()
-                moveTo(12f, 20f)
-                curveToRelative(-4.42f, 0f, -8f, -3.58f, -8f, -8f)
-                reflectiveCurveToRelative(3.58f, -8f, 8f, -8f)
-                reflectiveCurveToRelative(8f, 3.58f, 8f, 8f)
-                reflectiveCurveToRelative(-3.58f, 8f, -8f, 8f)
-                close()
-            }
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12.5f, 7f)
                 horizontalLineTo(11f)
                 verticalLineToRelative(6f)
@@ -244,7 +230,7 @@ val CIRISMaterialIcons.Filled.Error: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 2f)
                 curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
                 reflectiveCurveToRelative(4.48f, 10f, 10f, 10f)
@@ -281,7 +267,7 @@ val CIRISMaterialIcons.Filled.Shield: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 1f)
                 lineTo(3f, 5f)
                 verticalLineToRelative(6f)
@@ -308,7 +294,7 @@ val CIRISMaterialIcons.Filled.Security: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 1f)
                 lineTo(3f, 5f)
                 verticalLineToRelative(6f)
@@ -344,7 +330,7 @@ val CIRISMaterialIcons.Filled.Sync: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 4f)
                 verticalLineTo(1f)
                 lineTo(8f, 5f)
@@ -385,7 +371,7 @@ val CIRISMaterialIcons.Filled.CloudOff: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(19.35f, 10.04f)
                 curveTo(18.67f, 6.59f, 15.64f, 4f, 12f, 4f)
                 curveToRelative(-1.48f, 0f, -2.85f, 0.43f, -4.01f, 1.17f)
@@ -435,7 +421,7 @@ val CIRISMaterialIcons.Filled.ExpandLess: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 8f)
                 lineToRelative(-6f, 6f)
                 lineToRelative(1.41f, 1.41f)
@@ -461,7 +447,7 @@ val CIRISMaterialIcons.Filled.ExpandMore: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(16.59f, 8.59f)
                 lineTo(12f, 13.17f)
                 lineTo(7.41f, 8.59f)
@@ -487,7 +473,7 @@ val CIRISMaterialIcons.Filled.Description: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(14f, 2f)
                 horizontalLineTo(6f)
                 curveToRelative(-1.1f, 0f, -1.99f, 0.9f, -1.99f, 2f)
@@ -533,7 +519,7 @@ val CIRISMaterialIcons.Filled.Analytics: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(19f, 3f)
                 horizontalLineTo(5f)
                 curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
@@ -586,7 +572,7 @@ val CIRISMaterialIcons.Filled.Tune: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(3f, 17f)
                 verticalLineToRelative(2f)
                 horizontalLineToRelative(6f)
@@ -653,31 +639,26 @@ val CIRISMaterialIcons.Filled.Construction: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveToRelative(13.783f, 15.172f)
-                lineToRelative(2.121f, -2.121f)
-                lineToRelative(5.996f, 5.996f)
-                lineToRelative(-2.121f, 2.121f)
-                close()
+            path {
                 moveTo(17.5f, 10f)
                 curveToRelative(1.93f, 0f, 3.5f, -1.57f, 3.5f, -3.5f)
                 curveToRelative(0f, -0.58f, -0.16f, -1.12f, -0.41f, -1.6f)
                 lineToRelative(-2.7f, 2.7f)
-                lineToRelative(-1.49f, -1.49f)
+                lineTo(16.4f, 6.11f)
                 lineToRelative(2.7f, -2.7f)
-                curveToRelative(-0.48f, -0.25f, -1.02f, -0.41f, -1.6f, -0.41f)
+                curveTo(18.62f, 3.16f, 18.08f, 3f, 17.5f, 3f)
                 curveTo(15.57f, 3f, 14f, 4.57f, 14f, 6.5f)
                 curveToRelative(0f, 0.41f, 0.08f, 0.8f, 0.21f, 1.16f)
                 lineToRelative(-1.85f, 1.85f)
                 lineToRelative(-1.78f, -1.78f)
                 lineToRelative(0.71f, -0.71f)
-                lineToRelative(-1.41f, -1.41f)
+                lineTo(9.88f, 5.61f)
                 lineTo(12f, 3.49f)
-                arcToRelative(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = false, -4.24f, 0f)
+                curveToRelative(-1.17f, -1.17f, -3.07f, -1.17f, -4.24f, 0f)
                 lineTo(4.22f, 7.03f)
                 lineToRelative(1.41f, 1.41f)
                 horizontalLineTo(2.81f)
-                lineToRelative(-0.71f, 0.71f)
+                lineTo(2.1f, 9.15f)
                 lineToRelative(3.54f, 3.54f)
                 lineToRelative(0.71f, -0.71f)
                 verticalLineTo(9.15f)
@@ -687,7 +668,7 @@ val CIRISMaterialIcons.Filled.Construction: ImageVector
                 lineToRelative(-7.41f, 7.41f)
                 lineToRelative(2.12f, 2.12f)
                 lineTo(16.34f, 9.79f)
-                curveToRelative(0.36f, 0.13f, 0.75f, 0.21f, 1.16f, 0.21f)
+                curveTo(16.7f, 9.92f, 17.09f, 10f, 17.5f, 10f)
                 close()
             }
         }.build()
@@ -707,17 +688,11 @@ val CIRISMaterialIcons.Filled.Psychology: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(13f, 8.57f)
-                arcToRelative(1.43f, 1.43f, 0f, isMoreThanHalf = true, isPositiveArc = false, 0f, 2.86f)
-                arcToRelative(1.43f, 1.43f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0f, -2.86f)
-                close()
-            }
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(13f, 3f)
                 curveTo(9.25f, 3f, 6.2f, 5.94f, 6.02f, 9.64f)
                 lineTo(4.1f, 12.2f)
-                arcToRelative(0.5f, 0.5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0.4f, 0.8f)
+                curveTo(3.85f, 12.53f, 4.09f, 13f, 4.5f, 13f)
                 horizontalLineTo(6f)
                 verticalLineToRelative(3f)
                 curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
@@ -725,9 +700,10 @@ val CIRISMaterialIcons.Filled.Psychology: ImageVector
                 verticalLineToRelative(3f)
                 horizontalLineToRelative(7f)
                 verticalLineToRelative(-4.68f)
-                arcTo(6.999f, 6.999f, 0f, isMoreThanHalf = false, isPositiveArc = false, 13f, 3f)
+                curveToRelative(2.36f, -1.12f, 4f, -3.53f, 4f, -6.32f)
+                curveTo(20f, 6.13f, 16.87f, 3f, 13f, 3f)
                 close()
-                moveToRelative(3f, 7f)
+                moveTo(16f, 10f)
                 curveToRelative(0f, 0.13f, -0.01f, 0.26f, -0.02f, 0.39f)
                 lineToRelative(0.83f, 0.66f)
                 curveToRelative(0.08f, 0.06f, 0.1f, 0.16f, 0.05f, 0.25f)
@@ -744,18 +720,18 @@ val CIRISMaterialIcons.Filled.Psychology: ImageVector
                 lineToRelative(-0.99f, 0.4f)
                 curveToRelative(-0.09f, 0.03f, -0.2f, 0f, -0.25f, -0.09f)
                 lineToRelative(-0.8f, -1.39f)
-                arcToRelative(0.19f, 0.19f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0.05f, -0.25f)
+                curveToRelative(-0.05f, -0.08f, -0.03f, -0.19f, 0.05f, -0.25f)
                 lineToRelative(0.84f, -0.66f)
-                curveToRelative(-0.01f, -0.13f, -0.02f, -0.26f, -0.02f, -0.39f)
-                reflectiveCurveToRelative(0.02f, -0.27f, 0.04f, -0.39f)
-                lineToRelative(-0.85f, -0.66f)
+                curveTo(10.01f, 10.26f, 10f, 10.13f, 10f, 10f)
+                curveToRelative(0f, -0.13f, 0.02f, -0.27f, 0.04f, -0.39f)
+                lineTo(9.19f, 8.95f)
                 curveToRelative(-0.08f, -0.06f, -0.1f, -0.16f, -0.05f, -0.26f)
                 lineToRelative(0.8f, -1.38f)
                 curveToRelative(0.05f, -0.09f, 0.15f, -0.12f, 0.24f, -0.09f)
                 lineToRelative(1f, 0.4f)
                 curveToRelative(0.2f, -0.15f, 0.43f, -0.29f, 0.67f, -0.39f)
-                lineTo(12f, 6.17f)
-                curveToRelative(0.02f, -0.1f, 0.1f, -0.17f, 0.2f, -0.17f)
+                lineToRelative(0.15f, -1.06f)
+                curveTo(12.02f, 6.07f, 12.1f, 6f, 12.2f, 6f)
                 horizontalLineToRelative(1.6f)
                 curveToRelative(0.1f, 0f, 0.18f, 0.07f, 0.2f, 0.17f)
                 lineToRelative(0.15f, 1.06f)
@@ -763,9 +739,9 @@ val CIRISMaterialIcons.Filled.Psychology: ImageVector
                 lineToRelative(1f, -0.4f)
                 curveToRelative(0.09f, -0.03f, 0.2f, 0f, 0.24f, 0.09f)
                 lineToRelative(0.8f, 1.38f)
-                arcToRelative(0.2f, 0.2f, 0f, isMoreThanHalf = false, isPositiveArc = true, -0.05f, 0.26f)
+                curveToRelative(0.05f, 0.09f, 0.03f, 0.2f, -0.05f, 0.26f)
                 lineToRelative(-0.85f, 0.66f)
-                curveToRelative(0.03f, 0.12f, 0.04f, 0.25f, 0.04f, 0.39f)
+                curveTo(15.99f, 9.73f, 16f, 9.86f, 16f, 10f)
                 close()
             }
         }.build()
@@ -785,13 +761,7 @@ val CIRISMaterialIcons.Filled.CameraAlt: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(8.8f, 12f)
-                arcToRelative(3.2f, 3.2f, 0f, isMoreThanHalf = true, isPositiveArc = false, 6.4f, 0f)
-                arcToRelative(3.2f, 3.2f, 0f, isMoreThanHalf = true, isPositiveArc = false, -6.4f, 0f)
-                close()
-            }
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(9f, 2f)
                 lineTo(7.17f, 4f)
                 horizontalLineTo(4f)
@@ -806,7 +776,7 @@ val CIRISMaterialIcons.Filled.CameraAlt: ImageVector
                 lineTo(15f, 2f)
                 horizontalLineTo(9f)
                 close()
-                moveToRelative(3f, 15f)
+                moveTo(12f, 17f)
                 curveToRelative(-2.76f, 0f, -5f, -2.24f, -5f, -5f)
                 reflectiveCurveToRelative(2.24f, -5f, 5f, -5f)
                 reflectiveCurveToRelative(5f, 2.24f, 5f, 5f)
@@ -830,7 +800,7 @@ val CIRISMaterialIcons.Filled.Insights: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(21f, 8f)
                 curveToRelative(-1.45f, 0f, -2.26f, 1.44f, -1.93f, 2.51f)
                 lineToRelative(-3.55f, 3.56f)
@@ -848,28 +818,8 @@ val CIRISMaterialIcons.Filled.Insights: ImageVector
                 curveTo(12.73f, 16.55f, 13.54f, 18f, 15f, 18f)
                 curveToRelative(1.45f, 0f, 2.27f, -1.44f, 1.93f, -2.52f)
                 lineToRelative(3.56f, -3.55f)
-                curveToRelative(1.07f, 0.33f, 2.51f, -0.48f, 2.51f, -1.93f)
-                curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
-                close()
-            }
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveToRelative(15f, 9f)
-                lineToRelative(0.94f, -2.07f)
-                lineTo(18f, 6f)
-                lineToRelative(-2.06f, -0.93f)
-                lineTo(15f, 3f)
-                lineToRelative(-0.92f, 2.07f)
-                lineTo(12f, 6f)
-                lineToRelative(2.08f, 0.93f)
-                close()
-                moveTo(3.5f, 11f)
-                lineTo(4f, 9f)
-                lineToRelative(2f, -0.5f)
-                lineTo(4f, 8f)
-                lineToRelative(-0.5f, -2f)
-                lineTo(3f, 8f)
-                lineToRelative(-2f, 0.5f)
-                lineTo(3f, 9f)
+                curveTo(21.56f, 12.26f, 23f, 11.45f, 23f, 10f)
+                curveTo(23f, 8.9f, 22.1f, 8f, 21f, 8f)
                 close()
             }
         }.build()
@@ -889,7 +839,7 @@ val CIRISMaterialIcons.Filled.BugReport: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(20f, 8f)
                 horizontalLineToRelative(-2.81f)
                 curveToRelative(-0.45f, -0.78f, -1.07f, -1.45f, -1.82f, -1.96f)
@@ -960,7 +910,7 @@ val CIRISMaterialIcons.Filled.RadioButtonUnchecked: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 2f)
                 curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
                 reflectiveCurveToRelative(4.48f, 10f, 10f, 10f)
@@ -991,7 +941,7 @@ val CIRISMaterialIcons.Filled.Hub: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(8.4f, 18.2f)
                 curveTo(8.78f, 18.7f, 9f, 19.32f, 9f, 20f)
                 curveToRelative(0f, 1.66f, -1.34f, 3f, -3f, 3f)
@@ -1051,7 +1001,7 @@ val CIRISMaterialIcons.Filled.FlashOn: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(7f, 2f)
                 verticalLineToRelative(11f)
                 horizontalLineToRelative(3f)
@@ -1078,7 +1028,7 @@ val CIRISMaterialIcons.Filled.HealthAndSafety: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(10.5f, 13f)
                 horizontalLineTo(8f)
                 verticalLineToRelative(-3f)
@@ -1119,7 +1069,7 @@ val CIRISMaterialIcons.Filled.Badge: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(20f, 7f)
                 horizontalLineToRelative(-5f)
                 verticalLineTo(4f)
@@ -1185,7 +1135,7 @@ val CIRISMaterialIcons.Filled.Inventory2: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(20f, 2f)
                 horizontalLineTo(4f)
                 curveTo(3f, 2f, 2f, 2.9f, 2f, 4f)
@@ -1230,7 +1180,7 @@ val CIRISMaterialIcons.Filled.Cancel: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 2f)
                 curveTo(6.47f, 2f, 2f, 6.47f, 2f, 12f)
                 reflectiveCurveToRelative(4.47f, 10f, 10f, 10f)
@@ -1269,7 +1219,7 @@ val CIRISMaterialIcons.Filled.Circle: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 2f)
                 curveTo(6.47f, 2f, 2f, 6.47f, 2f, 12f)
                 reflectiveCurveToRelative(4.47f, 10f, 10f, 10f)
@@ -1294,7 +1244,7 @@ val CIRISMaterialIcons.Filled.ContentCopy: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(16f, 1f)
                 horizontalLineTo(4f)
                 curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
@@ -1338,7 +1288,7 @@ val CIRISMaterialIcons.Filled.Download: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(5f, 20f)
                 horizontalLineToRelative(14f)
                 verticalLineToRelative(-2f)
@@ -1372,7 +1322,7 @@ val CIRISMaterialIcons.Filled.Extension: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(20.5f, 11f)
                 horizontalLineTo(19f)
                 verticalLineTo(7f)
@@ -1421,7 +1371,7 @@ val CIRISMaterialIcons.Filled.Language: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(11.99f, 2f)
                 curveTo(6.47f, 2f, 2f, 6.48f, 2f, 12f)
                 reflectiveCurveToRelative(4.47f, 10f, 9.99f, 10f)
@@ -1500,7 +1450,7 @@ val CIRISMaterialIcons.Filled.PhoneAndroid: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(16f, 1f)
                 horizontalLineTo(8f)
                 curveTo(6.34f, 1f, 5f, 2.34f, 5f, 4f)
@@ -1541,7 +1491,7 @@ val CIRISMaterialIcons.Filled.Remove: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(19f, 13f)
                 horizontalLineTo(5f)
                 verticalLineToRelative(-2f)
@@ -1566,7 +1516,7 @@ val CIRISMaterialIcons.Filled.Sensors: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(7.76f, 16.24f)
                 curveTo(6.67f, 15.16f, 6f, 13.66f, 6f, 12f)
                 reflectiveCurveToRelative(0.67f, -3.16f, 1.76f, -4.24f)
@@ -1623,7 +1573,7 @@ val CIRISMaterialIcons.Filled.Speaker: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(17f, 2f)
                 horizontalLineTo(7f)
                 curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
@@ -1670,24 +1620,35 @@ val CIRISMaterialIcons.Filled.Speed: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveToRelative(20.38f, 8.57f)
+            path {
+                moveTo(20.38f, 8.57f)
                 lineToRelative(-1.23f, 1.85f)
-                arcToRelative(8f, 8f, 0f, isMoreThanHalf = false, isPositiveArc = true, -0.22f, 7.58f)
+                curveToRelative(0.78f, 1.22f, 1.24f, 2.65f, 1.24f, 4.18f)
+                curveToRelative(0f, 0.97f, -0.18f, 1.9f, -0.5f, 2.76f)
+                lineToRelative(-0.02f, 0.22f)
                 horizontalLineTo(5.07f)
-                arcTo(8f, 8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 15.58f, 6.85f)
+                curveTo(3.76f, 15.9f, 3.39f, 13.99f, 3.61f, 12.13f)
+                curveToRelative(0.25f, -2.08f, 1.2f, -3.94f, 2.65f, -5.33f)
+                curveToRelative(1.6f, -1.53f, 3.7f, -2.39f, 5.89f, -2.39f)
+                curveToRelative(1.36f, 0f, 2.67f, 0.31f, 3.84f, 0.89f)
                 lineToRelative(1.85f, -1.23f)
-                arcTo(10f, 10f, 0f, isMoreThanHalf = false, isPositiveArc = false, 3.35f, 19f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 1.72f, 1f)
+                curveTo(16.09f, 3.11f, 14.09f, 2.5f, 12f, 2.5f)
+                curveToRelative(-2.63f, 0f, -5.11f, 1.03f, -6.97f, 2.89f)
+                curveTo(3.12f, 7.31f, 2.06f, 9.82f, 2.06f, 12.5f)
+                curveToRelative(0f, 2.36f, 0.78f, 4.54f, 2.07f, 6.31f)
+                lineToRelative(-0.78f, 0.19f)
+                curveToRelative(0.52f, 0.6f, 1.06f, 0.6f, 1.72f, 1f)
                 horizontalLineToRelative(13.85f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 1.74f, -1f)
-                arcToRelative(10f, 10f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.27f, -10.44f)
+                curveToRelative(0.66f, -0.4f, 1.2f, -0.4f, 1.74f, -1f)
+                curveToRelative(1.5f, -1.94f, 2.4f, -4.37f, 2.4f, -7f)
+                curveToRelative(0f, -2.37f, -0.73f, -4.57f, -1.97f, -6.39f)
+                lineToRelative(-0.7f, -0.04f)
                 close()
-                moveToRelative(-9.79f, 6.84f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 2.83f, 0f)
+                moveTo(10.59f, 15.41f)
+                curveToRelative(0.78f, 0.78f, 2.05f, 0.78f, 2.83f, 0f)
                 lineToRelative(5.66f, -8.49f)
                 lineToRelative(-8.49f, 5.66f)
-                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0f, 2.83f)
+                curveToRelative(-0.78f, 0.78f, -0.78f, 2.05f, 0f, 2.83f)
                 close()
             }
         }.build()
@@ -1707,7 +1668,7 @@ val CIRISMaterialIcons.Filled.Terminal: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(20f, 4f)
                 horizontalLineTo(4f)
                 curveTo(2.89f, 4f, 2f, 4.9f, 2f, 6f)
@@ -1756,7 +1717,7 @@ val CIRISMaterialIcons.Filled.Thermostat: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(15f, 13f)
                 verticalLineTo(5f)
                 curveToRelative(0f, -1.66f, -1.34f, -3f, -3f, -3f)
@@ -1801,7 +1762,7 @@ val CIRISMaterialIcons.Filled.ToggleOn: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(17f, 7f)
                 horizontalLineTo(7f)
                 curveToRelative(-2.76f, 0f, -5f, 2.24f, -5f, 5f)
@@ -1834,7 +1795,7 @@ val CIRISMaterialIcons.Filled.WbSunny: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(6.76f, 4.84f)
                 lineToRelative(-1.8f, -1.79f)
                 lineToRelative(-1.41f, 1.41f)
@@ -1907,7 +1868,7 @@ val CIRISMaterialIcons.Filled.Wifi: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(1f, 9f)
                 lineToRelative(2f, 2f)
                 curveToRelative(4.97f, -4.97f, 13.03f, -4.97f, 18f, 0f)
@@ -1943,7 +1904,7 @@ val CIRISMaterialIcons.Filled.Air: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(14.5f, 17f)
                 curveToRelative(0f, 1.65f, -1.35f, 3f, -3f, 3f)
                 reflectiveCurveToRelative(-3f, -1.35f, -3f, -3f)
@@ -1996,32 +1957,8 @@ val CIRISMaterialIcons.Filled.DataObject: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(4f, 7f)
-                verticalLineToRelative(2f)
-                curveToRelative(0f, 0.55f, -0.45f, 1f, -1f, 1f)
-                horizontalLineTo(2f)
-                verticalLineToRelative(4f)
-                horizontalLineToRelative(1f)
-                curveToRelative(0.55f, 0f, 1f, 0.45f, 1f, 1f)
-                verticalLineToRelative(2f)
-                curveToRelative(0f, 1.65f, 1.35f, 3f, 3f, 3f)
-                horizontalLineToRelative(3f)
-                verticalLineToRelative(-2f)
-                horizontalLineTo(7f)
-                curveToRelative(-0.55f, 0f, -1f, -0.45f, -1f, -1f)
-                verticalLineToRelative(-2f)
-                curveToRelative(0f, -1.3f, -0.84f, -2.42f, -2f, -2.83f)
-                verticalLineToRelative(-0.34f)
-                curveTo(5.16f, 11.42f, 6f, 10.3f, 6f, 9f)
-                verticalLineTo(7f)
-                curveToRelative(0f, -0.55f, 0.45f, -1f, 1f, -1f)
-                horizontalLineToRelative(3f)
-                verticalLineTo(4f)
-                horizontalLineTo(7f)
-                curveTo(5.35f, 4f, 4f, 5.35f, 4f, 7f)
-                close()
-                moveToRelative(17f, 3f)
+            path {
+                moveTo(21f, 10f)
                 curveToRelative(-0.55f, 0f, -1f, -0.45f, -1f, -1f)
                 verticalLineTo(7f)
                 curveToRelative(0f, -1.65f, -1.35f, -3f, -3f, -3f)
@@ -2043,7 +1980,7 @@ val CIRISMaterialIcons.Filled.DataObject: ImageVector
                 curveToRelative(0f, -0.55f, 0.45f, -1f, 1f, -1f)
                 horizontalLineToRelative(1f)
                 verticalLineToRelative(-4f)
-                horizontalLineToRelative(-1f)
+                horizontalLineTo(21f)
                 close()
             }
         }.build()
@@ -2063,7 +2000,7 @@ val CIRISMaterialIcons.Filled.Devices: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(4f, 6f)
                 horizontalLineToRelative(18f)
                 verticalLineTo(4f)
@@ -2111,7 +2048,7 @@ val CIRISMaterialIcons.Filled.PowerOff: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(18f, 14.49f)
                 verticalLineTo(9f)
                 curveToRelative(0f, -1f, -1.01f, -2.01f, -2f, -2f)
@@ -2160,7 +2097,7 @@ val CIRISMaterialIcons.Filled.RadioButtonChecked: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
+            path {
                 moveTo(12f, 7f)
                 curveToRelative(-2.76f, 0f, -5f, 2.24f, -5f, 5f)
                 reflectiveCurveToRelative(2.24f, 5f, 5f, 5f)
@@ -2197,32 +2134,23 @@ val CIRISMaterialIcons.Filled.AccountBalance: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(4f, 10f)
-                horizontalLineToRelative(3f)
-                verticalLineToRelative(7f)
-                horizontalLineTo(4f)
+            path {
+                moveTo(12f, 1f)
+                lineTo(3f, 5f)
+                verticalLineToRelative(6f)
+                curveToRelative(0f, 5.55f, 3.84f, 10.74f, 9f, 12f)
+                curveToRelative(5.16f, -1.26f, 9f, -6.45f, 9f, -12f)
+                verticalLineTo(5f)
+                lineToRelative(-9f, -4f)
                 close()
-                moveToRelative(6.5f, 0f)
-                horizontalLineToRelative(3f)
-                verticalLineToRelative(7f)
-                horizontalLineToRelative(-3f)
-                close()
-                moveTo(2f, 19f)
-                horizontalLineToRelative(20f)
-                verticalLineToRelative(3f)
-                horizontalLineTo(2f)
-                close()
-                moveToRelative(15f, -9f)
-                horizontalLineToRelative(3f)
-                verticalLineToRelative(7f)
-                horizontalLineToRelative(-3f)
-                close()
-                moveToRelative(-5f, -9f)
-                lineTo(2f, 6f)
-                verticalLineToRelative(2f)
-                horizontalLineToRelative(20f)
-                verticalLineTo(6f)
+                moveTo(12f, 11.99f)
+                horizontalLineToRelative(7f)
+                curveToRelative(-0.53f, 4.12f, -3.28f, 7.79f, -7f, 8.94f)
+                verticalLineTo(12f)
+                horizontalLineTo(5f)
+                verticalLineTo(6.3f)
+                lineToRelative(7f, -3.11f)
+                verticalLineToRelative(8.8f)
                 close()
             }
         }.build()
@@ -2242,51 +2170,12 @@ val CIRISMaterialIcons.Filled.Blinds: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(20f, 19f)
-                verticalLineTo(3f)
-                horizontalLineTo(4f)
-                verticalLineToRelative(16f)
-                horizontalLineTo(2f)
-                verticalLineToRelative(2f)
-                horizontalLineToRelative(20f)
+            path {
+                moveTo(19f, 13f)
+                horizontalLineTo(5f)
                 verticalLineToRelative(-2f)
-                horizontalLineToRelative(-2f)
-                close()
-                moveTo(16f, 9f)
-                horizontalLineToRelative(2f)
+                horizontalLineToRelative(14f)
                 verticalLineToRelative(2f)
-                horizontalLineToRelative(-2f)
-                verticalLineTo(9f)
-                close()
-                moveToRelative(-2f, 2f)
-                horizontalLineTo(6f)
-                verticalLineTo(9f)
-                horizontalLineToRelative(8f)
-                verticalLineToRelative(2f)
-                close()
-                moveToRelative(4f, -4f)
-                horizontalLineToRelative(-2f)
-                verticalLineTo(5f)
-                horizontalLineToRelative(2f)
-                verticalLineToRelative(2f)
-                close()
-                moveToRelative(-4f, -2f)
-                verticalLineToRelative(2f)
-                horizontalLineTo(6f)
-                verticalLineTo(5f)
-                horizontalLineToRelative(8f)
-                close()
-                moveTo(6f, 19f)
-                verticalLineToRelative(-6f)
-                horizontalLineToRelative(8f)
-                verticalLineToRelative(1.82f)
-                arcTo(1.746f, 1.746f, 0f, isMoreThanHalf = false, isPositiveArc = false, 15f, 18f)
-                arcToRelative(1.746f, 1.746f, 0f, isMoreThanHalf = false, isPositiveArc = false, 1f, -3.18f)
-                verticalLineTo(13f)
-                horizontalLineToRelative(2f)
-                verticalLineToRelative(6f)
-                horizontalLineTo(6f)
                 close()
             }
         }.build()
@@ -2306,54 +2195,28 @@ val CIRISMaterialIcons.Filled.AutoMode: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(19.03f, 3.56f)
-                curveToRelative(-1.67f, -1.39f, -3.74f, -2.3f, -6.03f, -2.51f)
-                verticalLineToRelative(2.01f)
-                curveToRelative(1.73f, 0.19f, 3.31f, 0.88f, 4.61f, 1.92f)
-                lineToRelative(1.42f, -1.42f)
+            path {
+                moveTo(12f, 4f)
+                verticalLineTo(1f)
+                lineTo(8f, 5f)
+                lineToRelative(4f, 4f)
+                verticalLineTo(6f)
+                curveToRelative(3.31f, 0f, 6f, 2.69f, 6f, 6f)
+                curveToRelative(0f, 1.01f, -0.25f, 1.97f, -0.7f, 2.8f)
+                lineToRelative(1.46f, 1.46f)
+                curveTo(19.54f, 15.03f, 20f, 13.57f, 20f, 12f)
+                curveToRelative(0f, -4.42f, -3.58f, -8f, -8f, -8f)
                 close()
-                moveTo(11f, 3.06f)
-                verticalLineTo(1.05f)
-                curveToRelative(-2.29f, 0.2f, -4.36f, 1.12f, -6.03f, 2.51f)
-                lineToRelative(1.42f, 1.42f)
-                arcTo(8.928f, 8.928f, 0f, isMoreThanHalf = false, isPositiveArc = true, 11f, 3.06f)
-                close()
-                moveTo(4.98f, 6.39f)
-                lineTo(3.56f, 4.97f)
-                curveTo(2.17f, 6.64f, 1.26f, 8.71f, 1.05f, 11f)
-                horizontalLineToRelative(2.01f)
-                curveToRelative(0.19f, -1.73f, 0.88f, -3.31f, 1.92f, -4.61f)
-                close()
-                moveTo(20.94f, 11f)
-                horizontalLineToRelative(2.01f)
-                curveToRelative(-0.21f, -2.29f, -1.12f, -4.36f, -2.51f, -6.03f)
-                lineToRelative(-1.42f, 1.42f)
-                arcTo(8.928f, 8.928f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.94f, 11f)
-                close()
-                moveTo(7f, 12f)
-                lineToRelative(3.44f, 1.56f)
-                lineTo(12f, 17f)
-                lineToRelative(1.56f, -3.44f)
-                lineTo(17f, 12f)
-                lineToRelative(-3.44f, -1.56f)
-                lineTo(12f, 7f)
-                lineToRelative(-1.56f, 3.44f)
-                close()
-            }
-            path(fill = SolidColor(Color.Black)) { // lint: tint-anchor
-                moveTo(12f, 21f)
-                arcToRelative(8.96f, 8.96f, 0f, isMoreThanHalf = false, isPositiveArc = true, -7.46f, -4f)
-                horizontalLineTo(7f)
-                verticalLineToRelative(-2f)
-                horizontalLineTo(1f)
-                verticalLineToRelative(6f)
-                horizontalLineToRelative(2f)
-                verticalLineToRelative(-2.7f)
-                curveToRelative(1.99f, 2.84f, 5.27f, 4.7f, 9f, 4.7f)
-                curveToRelative(4.87f, 0f, 9f, -3.17f, 10.44f, -7.56f)
-                lineToRelative(-1.96f, -0.45f)
-                curveTo(19.25f, 18.48f, 15.92f, 21f, 12f, 21f)
+                moveTo(12f, 18f)
+                curveToRelative(-3.31f, 0f, -6f, -2.69f, -6f, -6f)
+                curveToRelative(0f, -1.01f, 0.25f, -1.97f, 0.7f, -2.8f)
+                lineTo(5.24f, 7.74f)
+                curveTo(4.46f, 8.97f, 4f, 10.43f, 4f, 12f)
+                curveToRelative(0f, 4.42f, 3.58f, 8f, 8f, 8f)
+                verticalLineToRelative(3f)
+                lineToRelative(4f, -4f)
+                lineToRelative(-4f, -4f)
+                verticalLineToRelative(3f)
                 close()
             }
         }.build()
@@ -2879,10 +2742,9 @@ val CIRISMaterialIcons.Filled.CIRISTaskComplete: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            // One shape in one colour: the tick is cut out of the disc (even-odd), so it shows on any ground.
+            // Filled circle background (will be tinted)
             path(
-                fill = SolidColor(Color.Black), // lint: tint-anchor
-                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)
             ) {
                 moveTo(12f, 4f)
                 curveToRelative(4.42f, 0f, 8f, 3.58f, 8f, 8f)
@@ -2890,13 +2752,17 @@ val CIRISMaterialIcons.Filled.CIRISTaskComplete: ImageVector
                 reflectiveCurveToRelative(-8f, -3.58f, -8f, -8f)
                 reflectiveCurveToRelative(3.58f, -8f, 8f, -8f)
                 close()
-                moveTo(6.7f, 12.95f)
-                lineTo(10.85f, 17.1f)
-                lineTo(17.3f, 9.2f)
-                lineTo(15.6f, 7.8f)
-                lineTo(10.7f, 13.85f)
-                lineTo(8.25f, 11.4f)
-                close()
+            }
+            // Checkmark (will show through as background color)
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
+            ) {
+                moveTo(7.5f, 12.2f)
+                lineTo(10.8f, 15.5f)
+                lineTo(16.5f, 8.5f)
             }
         }.build()
         return _cirisTaskComplete!!
@@ -4752,43 +4618,51 @@ val CIRISMaterialIcons.Filled.CIRISInstructions: ImageVector
             // Number 1
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(3.1f, 4.95f)
-                lineTo(4.2f, 4.4f)
-                lineTo(4.2f, 8.1f)
-                moveTo(3.1f, 8.1f)
-                lineTo(5.3f, 8.1f)
+                moveTo(3.5f, 5.75f)
+                lineTo(4.5f, 5f)
+                lineTo(4.5f, 8.25f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(3.5f, 8.25f)
+                lineTo(5.25f, 8.25f)
             }
             // Number 2
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(3.1f, 10.4f)
-                lineTo(5.3f, 10.4f)
-                lineTo(5.3f, 12.25f)
-                lineTo(3.1f, 12.25f)
-                lineTo(3.1f, 14.1f)
-                lineTo(5.3f, 14.1f)
+                moveTo(3.25f, 12.5f)
+                lineTo(4f, 12f)
+                lineTo(5f, 12f)
+                lineTo(5f, 13f)
+                lineTo(3.25f, 14.5f)
+                lineTo(5.25f, 14.5f)
             }
             // Number 3
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(3.1f, 16.4f)
-                lineTo(5.3f, 16.4f)
-                lineTo(5.3f, 20.1f)
-                lineTo(3.1f, 20.1f)
-                moveTo(3.8f, 18.25f)
-                lineTo(5.3f, 18.25f)
+                moveTo(3.5f, 18f)
+                lineTo(4.5f, 17.25f)
+                lineTo(5f, 17.75f)
+                lineTo(4.25f, 18.5f)
+                lineTo(5f, 19.25f)
+                lineTo(4.5f, 19.75f)
+                lineTo(3.5f, 19f)
             }
             // Lines
             path(
@@ -4797,7 +4671,7 @@ val CIRISMaterialIcons.Filled.CIRISInstructions: ImageVector
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(9f, 6.25f)
+                moveTo(8f, 6.25f)
                 lineTo(18.5f, 6.25f)
             }
             path(
@@ -4806,7 +4680,7 @@ val CIRISMaterialIcons.Filled.CIRISInstructions: ImageVector
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(9f, 12.25f)
+                moveTo(8f, 12.25f)
                 lineTo(18.5f, 12.25f)
             }
             path(
@@ -4815,7 +4689,7 @@ val CIRISMaterialIcons.Filled.CIRISInstructions: ImageVector
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(9f, 18.25f)
+                moveTo(8f, 18.25f)
                 lineTo(18.5f, 18.25f)
             }
         }.build()
@@ -5001,27 +4875,34 @@ val CIRISMaterialIcons.Filled.CIRISSkill: ImageVector
             // Inner diamond
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.2f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(11f, 6.4f)
-                lineTo(15.6f, 11f)
-                lineTo(11f, 15.6f)
-                lineTo(6.4f, 11f)
+                moveTo(11f, 7f)
+                lineTo(14.25f, 11f)
+                lineTo(11f, 15f)
+                lineTo(7.75f, 11f)
                 close()
             }
-            // Cross inside diamond, thin enough to leave its four fields open
+            // Cross inside diamond
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 0.9f,
-                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Butt,
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(11f, 6.4f)
-                lineTo(11f, 15.6f)
-                moveTo(6.4f, 11f)
-                lineTo(15.6f, 11f)
+                moveTo(11f, 7f)
+                lineTo(11f, 15f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(7.75f, 11f)
+                lineTo(14.25f, 11f)
             }
         }.build()
         return _cirisSkill!!
@@ -5040,54 +4921,89 @@ val CIRISMaterialIcons.Filled.CIRISModel: ImageVector
             viewportWidth = 22f,
             viewportHeight = 22f
         ).apply {
-            // Three layers, open inside and apart from each other
+            // Three layers
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.35f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(4.5f, 3.5f)
-                lineTo(17.5f, 3.5f)
-                lineTo(17.5f, 7f)
-                lineTo(4.5f, 7f)
+                moveTo(5f, 3.75f)
+                lineTo(17f, 3.75f)
+                lineTo(17f, 7.25f)
+                lineTo(5f, 7.25f)
                 close()
             }
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.35f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(4.5f, 9.25f)
-                lineTo(17.5f, 9.25f)
-                lineTo(17.5f, 12.75f)
-                lineTo(4.5f, 12.75f)
+                moveTo(5f, 9.25f)
+                lineTo(17f, 9.25f)
+                lineTo(17f, 12.75f)
+                lineTo(5f, 12.75f)
                 close()
             }
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.35f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(4.5f, 15f)
-                lineTo(17.5f, 15f)
-                lineTo(17.5f, 18.5f)
-                lineTo(4.5f, 18.5f)
+                moveTo(5f, 14.75f)
+                lineTo(17f, 14.75f)
+                lineTo(17f, 18.25f)
+                lineTo(5f, 18.25f)
                 close()
             }
             // Connectors
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.35f,
-                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Butt,
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(11f, 7f)
+                moveTo(11f, 7.25f)
                 lineTo(11f, 9.25f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
                 moveTo(11f, 12.75f)
-                lineTo(11f, 15f)
+                lineTo(11f, 14.75f)
+            }
+            // Lines in layers
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(8f, 5.5f)
+                lineTo(14f, 5.5f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(8f, 11f)
+                lineTo(14f, 11f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(8f, 16.5f)
+                lineTo(14f, 16.5f)
             }
         }.build()
         return _cirisModel!!
@@ -5180,58 +5096,65 @@ val CIRISMaterialIcons.Filled.CIRISAdapter: ImageVector
             path(
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.75f,
-                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Butt,
-                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
-            ) {
-                moveTo(2.6f, 11f)
-                lineTo(7f, 11f)
-            }
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.4f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(7f, 7.5f)
-                lineTo(7f, 14.5f)
-                lineTo(10f, 14.5f)
-                lineTo(10f, 7.5f)
+                moveTo(3.5f, 11f)
+                lineTo(8.5f, 11f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(8.5f, 8f)
+                lineTo(8.5f, 14f)
+                lineTo(11f, 14f)
+                lineTo(11f, 8f)
                 close()
             }
             // Connector
             path(
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.75f,
-                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Butt,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(10f, 11f)
-                lineTo(13f, 11f)
+                moveTo(11f, 11f)
+                lineTo(14f, 11f)
             }
             // Right side
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.4f,
+                strokeLineWidth = 1.75f,
                 strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(13f, 6.5f)
-                lineTo(19f, 6.5f)
-                lineTo(19f, 15.5f)
-                lineTo(13f, 15.5f)
+                moveTo(14f, 7.5f)
+                lineTo(18.5f, 7.5f)
+                lineTo(18.5f, 14.5f)
+                lineTo(14f, 14.5f)
                 close()
             }
-            // Pins, clear of the box around them
+            // Pins
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.2f,
-                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Butt,
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
                 strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
             ) {
-                moveTo(15f, 9f)
-                lineTo(17.2f, 9f)
-                moveTo(15f, 13f)
-                lineTo(17.2f, 13f)
+                moveTo(15.75f, 9.5f)
+                lineTo(16.75f, 9.5f)
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.75f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Square,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Miter
+            ) {
+                moveTo(15.75f, 12.5f)
+                lineTo(16.75f, 12.5f)
             }
         }.build()
         return _cirisAdapter!!

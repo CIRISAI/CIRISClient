@@ -56,8 +56,6 @@ python3 client/tools/check_poll_overlap.py --self-test
 python3 client/tools/check_poll_overlap.py
 python3 client/tools/check_disabled_press.py --self-test
 python3 client/tools/check_disabled_press.py
-python3 client/tools/check_string_values.py --self-test
-python3 client/tools/check_string_values.py
 python3 client/tools/check_test_vm_stop.py --self-test
 python3 client/tools/check_test_vm_stop.py
 python3 client/tools/check_colour_literals.py

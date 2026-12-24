@@ -156,7 +156,7 @@ private fun MessageCard(msg: String, container: androidx.compose.ui.graphics.Col
         color = container,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag, msg))
+        Text(msg, fontSize = 12.sp, color = on, modifier = Modifier.padding(10.dp).testable(tag))
     }
 }
 

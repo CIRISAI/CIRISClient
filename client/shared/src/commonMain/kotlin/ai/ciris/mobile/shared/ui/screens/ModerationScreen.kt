@@ -739,9 +739,9 @@ private fun EnforcementLadderCard(
             }
 
             // ── The outcome of the last commit ──
-            if (state.commitError != null) {
+            state.commitError?.let {
                 Spacer(Modifier.height(10.dp))
-                val noAnswer = localizedString("moderation.ladder.transport_error")
+                val noAnswer = localizedString("moderation.ladder.transport_error", "detail", it)
                 Text(
                     noAnswer,
                     fontSize = 12.sp,
@@ -1110,10 +1110,10 @@ private fun LadderConfirmSheet(
                 )
             }
 
-            if (state.commitError != null) {
+            state.commitError?.let {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    localizedString("moderation.ladder.transport_error"),
+                    localizedString("moderation.ladder.transport_error", "detail", it),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                 )

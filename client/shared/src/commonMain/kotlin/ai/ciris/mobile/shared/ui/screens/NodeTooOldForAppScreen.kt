@@ -2,8 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,14 +25,13 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun NodeTooOldForAppScreen(modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxSize().testable("screen_node_too_old_for_app")) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 localizedString("mobile.node_too_old_for_app"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(24.dp)
                     .testable("txt_node_too_old_for_app"),
             )
-            HelpLink()
         }
     }
 }

@@ -222,8 +222,7 @@
        "enabled": "email != blank",
        "per": null,
        "tags": {
-        "root": "btn_tickets_submit",
-        "reason": "btn_tickets_submit__reason"
+        "root": "btn_tickets_submit"
        }
       }
      ]

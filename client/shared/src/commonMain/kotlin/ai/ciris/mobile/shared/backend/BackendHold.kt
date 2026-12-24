@@ -13,21 +13,11 @@ import kotlinx.datetime.Clock
  * Held BEFORE the act that stops CIRIS, because the node ends itself a moment after it answers a reset. Released when
  * the start that follows has ended, well or badly, or when the act did not happen. It ends by itself after
  * [LONGEST_MS]: a flow that was given up halfway must not leave the app without its supervisor.
- *
- * A Stop is not a restart: what a person stopped on the connection screen stays stopped ([stop]) until they start it
- * again there, or with the banner's Try again ([BackendSupervisor.retryNow]) (CSD-084).
  */
 object BackendHold {
     const val LONGEST_MS = 180_000L
 
-    private const val NEVER = Long.MAX_VALUE
-
     private val until = MutableStateFlow(0L)
-
-    /** A person stopped CIRIS on this device: held without an end of its own. */
-    fun stop() { until.value = NEVER }
-
-    val stoppedByPerson: Boolean get() = until.value == NEVER
 
     fun hold(nowMs: Long = nowMs()) { until.value = nowMs + LONGEST_MS }
 

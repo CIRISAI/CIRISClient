@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2828 distinct states with this model; TLC
+   The Python explorer reaches 4032 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -137,7 +137,7 @@ Press_refresh ==
     /\ st.sheet = "none"
     /\ (~(st.l_editing = "true"))
     /\ (st.r_list # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_list(Set_write_result_none(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_list(st)}}
 
 Press_section_toggle ==
     /\ st.sheet = "none"
@@ -166,7 +166,7 @@ Press_edit_reveal ==
 Press_edit_save ==
     /\ st.sheet = "none"
     /\ (st.l_editing = "true")
-    /\ (st.l_edit_text # "blank")
+    /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_edit(st)}}
 
 Press_edit_cancel ==

@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -10,12 +12,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -25,7 +27,6 @@ import ai.ciris.mobile.shared.platform.getAppBuildNumber
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
-import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 
 /**
  * Where the app sends a person for help and to report a problem. One source: the Help screen's two buttons, and
@@ -49,8 +50,6 @@ object HelpLinks {
 @Composable
 fun HelpScreen(
     onNavigateBack: () -> Unit,
-    /** This device's version as the app read it when it connected; null while nothing answered. Never read here. */
-    deviceVersion: String?,
     modifier: Modifier = Modifier
 ) {
     val helpSections = remember { getHelpSections() }
@@ -61,22 +60,29 @@ fun HelpScreen(
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_help")) },
                 navigationIcon = {
-                    // Drawn only without the shell (a page before sign-in, HelpDoor): inside it ScreenTopBar leaves the
-                    // arrow out and the shell's own back leaves.
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testableClickable("btn_help_back") { onNavigateBack() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.arrowBack,
-                            contentDescription = localizedString("mobile.common_back")
-                        )
+                    // Suppressed on compact viewports — the global 3-state
+                    // overlay button in CIRISApp handles back navigation
+                    // there to avoid the prior "back arrow + signet stacked"
+                    // bug. Wider viewports (tablet/desktop) keep this arrow.
+                    if (!LocalIsCompactWindow.current) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testableClickable("btn_help_back") { onNavigateBack() }
+                        ) {
+                            Icon(
+                                imageVector = CIRISIcons.arrowBack,
+                                contentDescription = localizedString("mobile.common_back")
+                            )
+                        }
+                    } else {
+                        // Reserve the global signet/back overlay's footprint so the
+                        // TopAppBar title doesn't slide underneath it on compact.
+                        Spacer(Modifier.width(56.dp))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
         }
@@ -181,9 +187,7 @@ fun HelpScreen(
 
             // Version info
             item {
-                val version = localizedString("mobile.help_version_app", mapOf("version" to "v${getAppVersion()} (${getAppBuildNumber()})"))
-                val device = deviceVersion?.let { localizedString("mobile.help_version_device", mapOf("version" to "v$it")) }
-                    ?: localizedString("mobile.help_version_device_unknown")
+                val version = "v${getAppVersion()} (${getAppBuildNumber()})"
                 Card(
                     modifier = Modifier.fillMaxWidth().testable("card_help_about"),
                     colors = CardDefaults.cardColors(
@@ -206,13 +210,6 @@ fun HelpScreen(
                             text = version,
                             modifier = Modifier.testable("txt_help_version", version),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = device,
-                            modifier = Modifier.testable("txt_help_device_version", device),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
@@ -243,7 +240,7 @@ private fun HelpSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testableWithHandler("item_help_${section.id}") { onToggle() }
+                .testableClickable("item_help_${section.id}") { onToggle() }
         ) {
             // Header
             Row(
@@ -261,7 +258,7 @@ private fun HelpSectionCard(
                 )
                 Icon(
                     imageVector = if (isExpanded) CIRISIcons.arrowUp else CIRISIcons.arrowDown,
-                    contentDescription = localizedString(if (isExpanded) "mobile.common_collapse" else "mobile.common_expand"),
+                    contentDescription = if (isExpanded) "Collapse" else "Expand",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -269,7 +266,7 @@ private fun HelpSectionCard(
             // Content (when expanded)
             if (isExpanded) {
                 HorizontalDivider()
-                val answers = section.items.map { listOfNotNull(localizedString(it.questionKey), it.answer(), it.cc).joinToString("\n") }
+                val answers = section.items.map { "${localizedString(it.questionKey)}\n${localizedString(it.answerKey)}" }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -302,13 +299,10 @@ private fun HelpItem(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = item.answer(),
+            text = localizedString(item.answerKey),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        item.cc?.let {
-            Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -321,15 +315,8 @@ private data class HelpSection(
 
 private data class HelpItem(
     val questionKey: String,
-    val answerKey: String,
-    /** What the answer names that the app knows better than a sentence does. */
-    val params: Map<String, String> = emptyMap(),
-    /** Where the CIRIS Constitution says it, on an answer that names a limit (CC 1.15.4). A reference, the same in every language. */
-    val cc: String? = null
-) {
-    @Composable
-    fun answer(): String = localizedString(answerKey, params)
-}
+    val answerKey: String
+)
 
 // Help content
 private fun getHelpSections(): List<HelpSection> = listOf(
@@ -347,7 +334,7 @@ private fun getHelpSections(): List<HelpSection> = listOf(
         titleKey = "mobile.help_section_features",
         items = listOf(
             HelpItem("mobile.help_q_cognitive_states", "mobile.help_a_cognitive_states"),
-            HelpItem("mobile.help_q_memory", "mobile.help_a_memory_graph"),
+            HelpItem("mobile.help_q_memory", "mobile.help_a_memory"),
             HelpItem("mobile.help_q_tools", "mobile.help_a_tools")
         )
     ),
@@ -357,15 +344,15 @@ private fun getHelpSections(): List<HelpSection> = listOf(
         items = listOf(
             HelpItem("mobile.help_q_llm_config", "mobile.help_a_llm_config"),
             HelpItem("mobile.help_q_byok", "mobile.help_a_byok"),
-            HelpItem("mobile.help_q_language", "mobile.help_a_language_choice", mapOf("count" to "${SUPPORTED_LANGUAGES.size}"))
+            HelpItem("mobile.help_q_language", "mobile.help_a_language")
         )
     ),
     HelpSection(
         id = "privacy",
         titleKey = "mobile.help_section_privacy",
         items = listOf(
-            HelpItem("mobile.help_q_data_stored", "mobile.help_a_data_kept"),
-            HelpItem("mobile.help_q_delete_data", "mobile.help_a_data_erase"),
+            HelpItem("mobile.help_q_data_stored", "mobile.help_a_data_stored"),
+            HelpItem("mobile.help_q_delete_data", "mobile.help_a_delete_my_data"),
             HelpItem("mobile.help_q_attestation", "mobile.help_a_attestation")
         )
     ),
@@ -376,16 +363,6 @@ private fun getHelpSections(): List<HelpSection> = listOf(
             HelpItem("mobile.help_q_app_slow", "mobile.help_a_app_slow"),
             HelpItem("mobile.help_q_no_response", "mobile.help_a_no_response"),
             HelpItem("mobile.help_q_credits_gone", "mobile.help_a_credits_gone")
-        )
-    ),
-    HelpSection(
-        id = "limits",
-        titleKey = "mobile.help_section_limits",
-        items = listOf(
-            HelpItem("mobile.help_q_limit_translation", "mobile.help_a_limit_translation", cc = "CC 1.15.4"),
-            HelpItem("mobile.help_q_limit_scores", "mobile.help_a_limit_scores", cc = "CC 3.4.5"),
-            HelpItem("mobile.help_q_limit_removed_device", "mobile.help_a_limit_removed_device", cc = "CC 4.5.12.1, CC 3.3.6.1"),
-            HelpItem("mobile.help_q_limit_deletion", "mobile.help_a_limit_deletion", cc = "CC 3.3.1")
         )
     )
 )
