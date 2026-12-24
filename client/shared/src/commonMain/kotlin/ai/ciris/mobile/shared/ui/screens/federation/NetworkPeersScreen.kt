@@ -10,13 +10,20 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
+import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
+import ai.ciris.mobile.shared.ui.screens.stateWord
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
+import ai.ciris.mobile.shared.viewmodels.AddPeerProblem
 import ai.ciris.mobile.shared.viewmodels.NetworkPeersViewModel
+import ai.ciris.mobile.shared.viewmodels.PageRead
 import ai.ciris.mobile.shared.viewmodels.PeerTrustFilter
+import ai.ciris.mobile.shared.viewmodels.PeersAnswer
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.launch
 
 /**
  * Network → Peers sub-screen (T-E-UI Batch A).
@@ -62,7 +68,8 @@ import kotlinx.coroutines.launch
  * "Show CIRIS infrastructure" toggle is independent — toggles whether
  * canonical peers are included alongside organic peers.
  *
- * FAB → ModalBottomSheet for adding a peer from a NodeCode (paste / QR).
+ * FAB → ModalBottomSheet for adding a peer from a NodeCode (paste). Add asks
+ * first (ConfirmSheet): no route removes a peer that was added by a code.
  * Tapping a row navigates to the parameterised peer-detail route.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,22 +82,17 @@ fun NetworkPeersScreen(
 ) {
     val viewModel: NetworkPeersViewModel = viewModel { NetworkPeersViewModel(apiClient) }
 
-    val peers by viewModel.peers.collectAsState()
+    val list by viewModel.list.collectAsState()
     val filter by viewModel.filter.collectAsState()
     val showInfra by viewModel.showCirisInfrastructure.collectAsState()
-    val loading by viewModel.loading.collectAsState()
-    val error by viewModel.error.collectAsState()
-    val readFailure by viewModel.readFailure.collectAsState()
-    val sheetOpen by viewModel.addPeerSheetOpen.collectAsState()
+    val sheet by viewModel.addPeerSheet.collectAsState()
     val sheetInput by viewModel.addPeerInput.collectAsState()
-    val sheetError by viewModel.addPeerError.collectAsState()
-    val sheetInFlight by viewModel.addPeerInFlight.collectAsState()
+    val sheetProblem by viewModel.addPeerProblem.collectAsState()
+    val addOut by viewModel.addPeerOut.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.load() }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -116,7 +118,7 @@ fun NetworkPeersScreen(
                     }
                 },
                 actions = {
-                    RefreshAction("btn_federation_peers_refresh", reading = loading, onRefresh = { viewModel.refresh() })
+                    RefreshAction("btn_federation_peers_refresh", reading = list is PageRead.Loading, onRefresh = { viewModel.refresh() })
                 },
             )
         },
@@ -128,7 +130,6 @@ fun NetworkPeersScreen(
                 modifier = Modifier.testableClickable("btn_add_peer") { viewModel.openAddPeerSheet() },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -143,83 +144,92 @@ fun NetworkPeersScreen(
                 onShowInfraChange = viewModel::setShowCirisInfrastructure,
             )
 
-            // A failed LIST read with nothing to show is the read-failure
-            // block, never the dismissable banner over the empty state: once
-            // dismissed, that collapsed into "no peers yet" (CSD-033).
-            val listUnread = peers.isEmpty() && readFailure != null
-            if (error != null && !listUnread) {
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    ErrorBanner(message = error!!, onDismiss = { viewModel.clearError() })
-                }
-            }
-
-            // The read's state, whatever is still drawn (CSD-033 `list`).
-            val listState = when {
-                loading -> "loading"
-                readFailure != null -> "error"
-                peers.isEmpty() -> "empty"
-                else -> "populated"
-            }
-            Box(modifier = Modifier.fillMaxSize().testable("state_network_peers_list", listState)) {
-                if (listUnread && !loading) {
-                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                        failure = readFailure!!,
-                        tagPrefix = "federation_peers",
-                        refusedTag = "state_network_peers_list__refused",
-                        modifier = Modifier.padding(16.dp),
-                    )
-                } else if (loading && peers.isEmpty()) {
-                    Box(
+            // The read's state is the block (CSD-033 `list`): one body at a time, so no row of an earlier answer stands
+            // under a read that is out or that failed, and "no peers" is said only by an answer that names none.
+            Box(modifier = Modifier.fillMaxSize().testable("state_network_peers_list", peersListState(list, showInfra))) {
+                when (val read = list) {
+                    PageRead.Idle -> Unit
+                    PageRead.Loading -> Box(
                         modifier = Modifier.fillMaxSize().testable("state_network_peers_list__loading"),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator()
                     }
-                } else if (peers.isEmpty()) {
-                    EmptyState()
-                } else {
-                    LazyColumn(
-                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                        state = rememberTestableLazyListState(name = "network_peers_list"),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testable("list_peers"),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(peers, key = { it.keyId }) { peer ->
-                            PeerRow(peer = peer, onClick = { onPeerClick(peer.keyId) })
+                    is PageRead.Failed -> ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                        failure = read.failure,
+                        tagPrefix = "federation_peers",
+                        refusedTag = "state_network_peers_list__refused",
+                        modifier = Modifier.padding(16.dp),
+                    )
+                    is PageRead.Ok -> {
+                        val peers = read.answer.drawn(showInfra)
+                        if (peers.isEmpty()) {
+                            EmptyState(nothingMatches = read.answer.any)
+                        } else {
+                            LazyColumn(
+                                // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                                state = rememberTestableLazyListState(name = "network_peers_list"),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testable("list_peers"),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(peers, key = { it.keyId }) { peer ->
+                                    PeerRow(peer = peer, onClick = { onPeerClick(peer.keyId) })
+                                }
+                                item { Spacer(Modifier.height(80.dp)) } // FAB clearance
+                            }
                         }
-                        item { Spacer(Modifier.height(80.dp)) } // FAB clearance
                     }
                 }
             }
         }
 
-        if (sheetOpen) {
+        if (sheet != null) {
+            var confirming by remember(sheet) { mutableStateOf(false) }
             ModalBottomSheet(
                 onDismissRequest = { viewModel.closeAddPeerSheet() },
                 sheetState = sheetState,
             ) {
                 AddPeerSheet(
                     input = sheetInput,
-                    error = sheetError,
-                    inFlight = sheetInFlight,
+                    problem = sheetProblem,
+                    sending = addOut == sheet,
+                    busy = addOut != null,
                     onInputChange = viewModel::setAddPeerInput,
                     onCancel = { viewModel.closeAddPeerSheet() },
-                    onSubmit = { viewModel.submitAddPeer() },
-                    onScanQr = {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                message = "QR scanning coming soon",
-                            )
-                        }
-                    },
+                    onSubmit = { viewModel.askAddPeer(); confirming = true },
+                )
+            }
+            if (confirming) {
+                ConfirmSheet(
+                    title = localizedString("network.peers.add_confirm_title"),
+                    facts = listOf(
+                        ConfirmFact(localizedString("network.peers.add_confirm_code"), codeEnds(sheetInput), mono = true),
+                        ConfirmFact(localizedString("mobile.data_fact_changes"), localizedString("network.peers.add_confirm_changes")),
+                        ConfirmFact(localizedString("network.peers.add_confirm_back"), localizedString("network.peers.add_confirm_back_value")),
+                    ),
+                    confirmLabel = localizedString("network.peers.add_peer_submit"),
+                    onConfirm = { confirming = false; viewModel.submitAddPeer() },
+                    onDismiss = { confirming = false },
+                    tagPrefix = "network_peers_add_confirm",
                 )
             }
         }
     }
 }
+
+/** The list block's state, for a driver to read: `idle`, `loading`, the failure's word, `empty` or `populated`. */
+internal fun peersListState(read: PageRead<PeersAnswer>, showInfra: Boolean): String = when (read) {
+    PageRead.Idle -> "idle"
+    PageRead.Loading -> "loading"
+    is PageRead.Failed -> read.failure.stateWord()
+    is PageRead.Ok -> if (read.answer.drawn(showInfra).isEmpty()) "empty" else "populated"
+}
+
+/** A pasted code runs to hundreds of characters: its two ends are what a person can compare. */
+internal fun codeEnds(code: String): String = code.trim().let { if (it.length <= 40) it else "${it.take(24)}…${it.takeLast(12)}" }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Filter row
@@ -310,7 +320,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = peer.trust.wire,
+                    contentDescription = localizedString(trustWord(peer.trust)),
                     tint = tint,
                     modifier = Modifier.size(22.dp),
                 )
@@ -374,15 +384,18 @@ private fun CanonicalChip() {
     }
 }
 
+/** The bundle's word for a trust: what the pill says, and what the glyph beside it says aloud. */
+private fun trustWord(trust: PeerTrustState): String = when (trust) {
+    PeerTrustState.TRUSTED -> "network.peers.trust_trusted"
+    PeerTrustState.UNKNOWN -> "network.peers.trust_unknown"
+    PeerTrustState.UNTRUSTED -> "network.peers.trust_untrusted"
+    PeerTrustState.BLOCKED -> "network.peers.trust_blocked"
+}
+
 @Composable
 private fun TrustPill(trust: PeerTrustState, tag: String) {
     val (_, color) = trustGlyph(trust)
-    val key = when (trust) {
-        PeerTrustState.TRUSTED -> "network.peers.trust_trusted"
-        PeerTrustState.UNKNOWN -> "network.peers.trust_unknown"
-        PeerTrustState.UNTRUSTED -> "network.peers.trust_untrusted"
-        PeerTrustState.BLOCKED -> "network.peers.trust_blocked"
-    }
+    val key = trustWord(trust)
     Box(
         modifier = Modifier
             .testableResting(tag, localizedString(key))
@@ -406,13 +419,22 @@ private fun TrustPill(trust: PeerTrustState, tag: String) {
 @Composable
 private fun AddPeerSheet(
     input: String,
-    error: String?,
-    inFlight: Boolean,
+    problem: AddPeerProblem?,
+    /** The add on its way was sent from this sheet: its code stands as it was sent. */
+    sending: Boolean,
+    /** An add is on its way, from this sheet or an earlier one: another waits for its answer. */
+    busy: Boolean,
     onInputChange: (String) -> Unit,
     onCancel: () -> Unit,
     onSubmit: () -> Unit,
-    onScanQr: () -> Unit,
 ) {
+    var scanSaid by remember { mutableStateOf(false) }
+    val canAdd = input.isNotBlank() && !busy
+    val error = when (problem) {
+        null -> null
+        is AddPeerProblem.Refused -> localizedString(problem.textKey)
+        AddPeerProblem.NotKnown -> localizedString("network.peers.add_error_not_known")
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -443,6 +465,7 @@ private fun AddPeerSheet(
         OutlinedTextField(
             value = input,
             onValueChange = onInputChange,
+            readOnly = sending,
             label = { Text(localizedString("network.peers.add_peer_paste_label")) },
             placeholder = { Text(localizedString("network.peers.add_peer_paste_placeholder")) },
             modifier = Modifier
@@ -470,10 +493,10 @@ private fun AddPeerSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedButton(
-                onClick = onScanQr,
+                onClick = { scanSaid = true },
                 modifier = Modifier
                     .weight(1f)
-                    .testableClickable("btn_scan_qr") { onScanQr() },
+                    .testableClickable("btn_scan_qr") { scanSaid = true },
             ) {
                 Text(localizedString("network.peers.add_peer_scan_qr"))
             }
@@ -487,12 +510,12 @@ private fun AddPeerSheet(
             }
             Button(
                 onClick = onSubmit,
-                enabled = input.isNotBlank() && !inFlight,
+                enabled = canAdd,
                 modifier = Modifier
                     .weight(1f)
-                    .testableClickable("btn_add_peer_submit", enabled = input.isNotBlank() && !inFlight) { onSubmit() },
+                    .testableClickable("btn_add_peer_submit", enabled = canAdd) { onSubmit() },
             ) {
-                if (inFlight) {
+                if (busy) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
@@ -502,6 +525,18 @@ private fun AddPeerSheet(
                 }
             }
         }
+        // Why Add is off (CSD/5 L5): the field's own label.
+        OffReason("btn_add_peer_submit", off = input.isBlank() && !busy, reason = localizedString("network.peers.add_peer_paste_label"))
+        // In the sheet, which covers the page: a message at the foot of the page would be behind it.
+        if (scanSaid) {
+            val said = localizedString("network.peers.add_peer_scan_qr_unavailable")
+            Text(
+                said,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp).testable("txt_network_peers_scan_unavailable", said),
+            )
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -510,13 +545,15 @@ private fun AddPeerSheet(
 // Empty state
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** An answer that names no peer to draw: none at all, or none that the filter and the switch let through. */
 @Composable
-private fun EmptyState() {
+private fun EmptyState(nothingMatches: Boolean) {
+    val title = localizedString(if (nothingMatches) "network.peers.nothing_matches" else "network.peers.empty_title")
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(32.dp)
-            .testable("empty_peers"),
+            .testable("empty_peers", title),
         contentAlignment = Alignment.Center,
     ) {
         Card(
@@ -536,16 +573,18 @@ private fun EmptyState() {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = localizedString("network.peers.empty_title"),
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = localizedString("network.peers.empty_subtitle"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (!nothingMatches) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = localizedString("network.peers.empty_subtitle"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
