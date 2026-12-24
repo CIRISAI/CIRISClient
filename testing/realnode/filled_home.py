@@ -1,0 +1,60 @@
+"""leg ver base tp: a home with things in it, for card_cases.py. Each thing of testing/gate/case_overlays/given.yaml is made on real nodes, over their own
+routes: A is set up in the app; S (the relay's owner) and B to E are people on nodes nobody looks at. The home is kept as RUNROOT/<leg>/filled.tgz and put
+back before each run, because a case that the node says yes to uses a thing up."""
+from legs import *
+import base64, tarfile
+HOLDS = ("contact", "chat", "message", "group", "note", "file", "request_sent", "request_waiting", "request_in", "invite", "chat_invite", "device", "peer")
+
+def made(leg): return R / os.environ.get("RUNROOT", "run") / leg / "filled.tgz"
+def device(leg, ver, base, tp): return Dev(leg, "a", base + 4, tp, ver=ver, dial=[f"127.0.0.1:{base}"])
+
+def take(d, what, m, path, body=None, ok=(200, 201, 202)):
+    st, r = d.api(m, path, body, timeout=90)
+    if st not in ok: raise SystemExit(f"{what}: {m} {path} answered {st} {json.dumps(r)[:300]}")
+    return r
+def accept(d, wait=90):
+    """Every invitation of this person, accepted over the route."""
+    def go():
+        n = [d.api("POST", f"/v1/self/invites/{i['proposal_id']}/accept", {})[0] for i in (d.api("GET", "/v1/self/invites")[1] or {}).get("invites", [])]
+        return n and all(s in (200, 201, 202) for s in n)
+    return until(f"{d.name} accepts", go, wait, 1.5)
+
+def make(leg, ver, base, tp):
+    s, a = Dev(leg, "s", base, ver=ver), device(leg, ver, base, tp)
+    b, c, e, g = (Dev(leg, n, base + 4 * (i + 2), ver=ver, dial=[f"127.0.0.1:{base}"]) for i, n in enumerate("bcde"))
+    for d in (s, b, c, e, g):
+        settle(d); d.node_up(); d.claim_cli()
+    settle(a)
+    if reopen(a) == "Setup" and a.setup("new_id") != 0: raise SystemExit("the first run did not finish")
+    a.login(); f = lambda name, text: {"name": name, "format": "text/plain", "data_base64": base64.b64encode(text.encode()).decode()}
+    ben = take(a, "contact", "POST", "/v1/contacts", {"key_id": code_of(b)["code"]})["key_id"]
+    room = take(a, "chat", "POST", "/v1/chat", {"key_id": ben})["community_id"]; accept(b)
+    until("the chat has two", lambda: any(m == 2 and k == room for m, k in members(a)) and any(m == 2 and k == room for m, k in members(b)), 90)
+    take(a, "message", "POST", f"/v1/chat/{room}/messages", {"body": "Are you coming on Friday?"}); take(b, "message", "POST", f"/v1/chat/{room}/messages", {"body": "Yes, at seven."})
+    group = take(a, "group", "POST", "/v1/communities", {"name": "Reading group"})["community_id"]; take(a, "group invite", "POST", f"/v1/communities/{group}/members", {"key_id": ben}); accept(b)
+    until("the group has two", lambda: any(m == 2 and k == group for m, k in members(a)), 90)
+    take(a, "note", "POST", "/v1/notes", {"body": "Buy bread."}); take(a, "file in the group", "POST", "/v1/files", {"community_id": group, **f("chapter-one.txt", "It was a dark night.")}); take(a, "file in the notes", "POST", "/v1/files", f("list.txt", "bread, tea"))
+    # a stranger who asks, and invites; and somebody who has not answered yet
+    ava = code_of(a)["code"]; me = take(c, "stranger's contact", "POST", "/v1/contacts", {"key_id": ava})["key_id"]; take(c, "stranger's request", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
+    theirs = take(c, "stranger's group", "POST", "/v1/communities", {"name": "Choir"})["community_id"]; take(c, "stranger's invitation", "POST", f"/v1/communities/{theirs}/members", {"key_id": me})
+    sam = take(a, "contact who has not answered", "POST", "/v1/contacts", {"key_id": code_of(s)["code"]})["key_id"]; take(a, "request sent", "POST", "/v1/chat", {"key_id": sam, "connect_request": True})
+    take(a, "contact who invites", "POST", "/v1/contacts", {"key_id": code_of(e)["code"]}); take(e, "their contact", "POST", "/v1/contacts", {"key_id": ava}); take(e, "their invitation to a chat", "POST", "/v1/chat", {"key_id": me, "connect_request": True})
+    eve = take(a, "contact who goes away", "POST", "/v1/contacts", {"key_id": code_of(g)["code"]})["key_id"]
+    seen = until("the messages, the request and the invitations are here", lambda: len((a.api("GET", f"/v1/chat/{room}/messages")[1] or {}).get("messages", [])) >= 2 and len((a.api("GET", "/v1/self/invites")[1] or {}).get("invites", [])) >= 3, 120, 2, soft=True)
+    a.say(f"everything arrived: {bool(seen)}"); [d.node_down() for d in (g, b, c, e, s)]
+    take(a, "request that cannot leave", "POST", "/v1/chat", {"key_id": eve, "connect_request": True}); a.keep("filled", {p: a.api("GET", p) for p in (*READS, "/v1/contacts/requests", "/v1/notes", "/v1/drive", "/v1/self/nodes", f"/v1/chat/{room}/messages")})
+    for place in ("people", "chats", "files", "me"): a.tap(f"destination_{place}"); time.sleep(3); a.still(f"filled-{place}")
+    close_all(a)
+    with tarfile.open(made(leg), "w:gz") as z: z.add(a.dir, arcname="a")
+    a.say(f"kept as {made(leg)}"); return a
+
+def put_back(leg, ver, base, tp):
+    """The home as it was made, at the place it was made at. Nothing of this device may be running."""
+    a = device(leg, ver, base, tp)
+    if a.listen_pid() or a._pid("app"): raise SystemExit("the filled home is in use")
+    shutil.rmtree(a.dir)
+    with tarfile.open(made(leg)) as z: z.extractall(a.dir.parent, filter="tar")
+    return device(leg, ver, base, tp)
+
+if __name__ == "__main__":
+    leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); make(leg, ver, base, tp)

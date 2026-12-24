@@ -1,0 +1,18 @@
+# The things a filled home holds. `testing/realnode/filled_home.py` makes each of them on real nodes, through routes the
+# nodes serve, and a run names the ones its home has. A card's overlay says which of its own names a thing makes true:
+#     given: {contact: contact, '/v1/contacts/{key_id}': contact}
+# `rows` are the presses of the shell's own walk (nav_map) that need the thing: without it the page cannot be reached.
+# `only_with: agent`: a device with the AI assistant has it from the start. `todo: true`: no home has it yet; `made` says how one would.
+contact:      {made: "a second person, on a node of their own, who is a contact"}
+chat:         {made: "the two-person chat with that contact, both in it"}
+message:      {made: "a message each way in that chat"}
+group:        {made: "a group this person founded, with the contact in it", rows: ["row_contacts_group.<group>", "row_community_chats_room.<room>"]}
+note:         {made: "a note to oneself"}
+file:         {made: "a file in the group, and one in the notes"}
+request_sent: {made: "a contact request this person sent, which has arrived and nobody has answered"}
+request_waiting: {made: "a contact request this person sent that has not left: the other person's device is off"}
+request_in:   {made: "a request from a stranger, not answered yet"}
+invite:       {made: "an invitation from that stranger to a group of theirs, not answered yet"}
+chat_invite:  {made: "an invitation to a chat from a contact, not answered yet"}
+device:       {made: "this device itself, in the list of the person's own devices"}
+peer:         {made: "another node this node knows", rows: ["peer_row_<peer>"]}

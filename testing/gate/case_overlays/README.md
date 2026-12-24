@@ -11,6 +11,53 @@ overlay is deleted. `check_csd5.py` never reads this directory.
 * `blocks:` whole `csd:` blocks, for a card that is not a CSD/5 card yet (none today; CSD-008 was the
   example until it became a CSD/5 card).
 * `merge:` members merged into the card's own blocks (CSD-005, CSD-008).
+* `given:` which thing of the home makes a name of the card true (below).
+* `tags:` what the app draws an instance as today, where the card's own `was:` cannot say it.
+
+## Writing one
+
+    python3 -m testing.gate.case_flows --owed --have all CSD-005               # every case that still can't run, and what it lacks
+    python3 -m testing.gate.case_flows --owed --have all --with-agent CSD-021  # the same, on a device with the AI assistant
+
+```yaml
+given:                                          # the card's own name -> a thing of given.yaml
+  contact: contact                              # `per: contact`: there is such a row
+  /v1/contacts/{key_id}: contact                # a route with an object in it: there is such an object
+tags:                                           # only where a shared building block makes the tag: a card's `was:` needs a Kotlin
+  receipt: ["btn_receipt_$keyId"]               # file of its own that holds it, and comes first
+merge:
+  inputs:
+    reads:
+      contacts:
+        only_with: agent                        # only for a route of the AI assistant (this one is the node's: leave it out)
+        asked: [refresh]                        # which act asks it, where the module picks a wrong one; `open`: opening the page
+        also: ["GET /v1/contacts/connect-requests"]   # another request the card folds into this read, in its own words
+        answers:
+          populated: {real: contact, carries: {refused: false, rows: true}}     # the node's own answer, on a home that holds one
+          empty:     {absent: contact, carries: {refused: false, rows: false}}  # its own answer, on a home that holds none
+          refused:   {status: 403, keyed_on: reason_id, reasons: [contacts.owner_only], carries: {refused: true, rows: false}}
+    writes:
+      remove:
+        refused: {status: 409, keyed_on: reason_id, reasons: [contacts.not_yours]}
+        then_press: [btn_contacts_remove_confirm]   # the app still asks where the card has one press; name the gap that says so
+    local:
+      add_key: {example: "..."}                 # a value the real node takes
+```
+
+- **The node's own answer first** (`real:`, `absent:`). A written body (`status:`, `body:`) is for what a healthy home can't be
+  brought to say: a refusal, an empty list a home always fills, an older server. Its shape is read off the server's source, and a
+  comment names the file and the line.
+- `carries:` gives every carried value of the read that a guard of the card names; one left out is judged by nobody.
+- `only_with: agent`, on a read or a write, says that only a device with the AI assistant serves the route: all its cases, "no answer"
+  and "still loading" too, are then run there. Without it a case is run in the first round that can run it, and a device without the
+  assistant answers 404 or never asks.
+- `keyed_on:` is the member of the answer that holds the reason id; `reasons:` the ids the server really sends there. The case then
+  looks for the id's sentence on the screen, not only for a line.
+- `then_press:` only while the gap that says so stands in the card.
+- Nothing the card says is changed here. A card that is wrong is corrected in the card; a card and an app that disagree are a gap.
+
+Two files here belong to no card. `given.yaml` lists what a filled home holds; `testing/realnode/filled_home.py` makes each of them
+on real nodes. `reach.yaml` lists the pages that open from another page, one press deeper than the shell's own walk.
 
 ## `destinations/`: where a run can be dialled TO
 
