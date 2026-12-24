@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.OffReason
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -64,11 +65,14 @@ fun AgentModeSelector(
         if (status.mode != AgentMode.CLIENT) ModeButton(AgentMode.CLIENT, "btn_mode_client", enabled = !saving, saving = saving, onSwitch = onSwitch)
         if (status.mode != AgentMode.PROXY) ModeButton(AgentMode.PROXY, "btn_mode_proxy", enabled = !saving, saving = saving, onSwitch = onSwitch)
         if (status.mode != AgentMode.SERVER) {
-            ModeButton(AgentMode.SERVER, "btn_mode_server", enabled = !saving && status.serverEligible, saving = saving, onSwitch = onSwitch)
-            if (!status.serverEligible) {
+            ModeButton(AgentMode.SERVER, "btn_mode_server", enabled = !saving && status.serverEligible == true, saving = saving, onSwitch = onSwitch)
+            if (status.serverEligible != true) {
                 val gate = localizedString(
                     "network.mode_card.server_disk_gate",
-                    mapOf("available" to humanGiB(status.availableDiskBytes), "required" to humanGiB(status.serverMinimumDiskBytes)),
+                    mapOf(
+                        "available" to (status.availableDiskBytes?.let { humanGiB(it) } ?: NOT_READ),
+                        "required" to (status.serverMinimumDiskBytes?.let { humanGiB(it) } ?: NOT_READ),
+                    ),
                 )
                 Text(
                     text = gate,

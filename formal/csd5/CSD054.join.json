@@ -254,7 +254,8 @@
      "id": "partner",
      "primitive": "Action",
      "tags": {
-      "root": "btn_consent_partner"
+      "root": "btn_consent_partner",
+      "reason": "btn_consent_partner__reason"
      },
      "shows": [],
      "sent_from": "action",

@@ -527,6 +527,7 @@ acts:
   - id: refresh
     enabled: "record != pending"
     reason: mobile.state_loading
+    slots: [reason]
     effect: [{set: {write_result: none, requested: false}}, {ask: record}, {ask: options}, {ask: queue}]
   # Not a press: while a request is pending and the page is open the view model asks GET /v1/consent/partnership/status
   # every 5 s (PARTNERSHIP_POLL_INTERVAL_MS) and reads the record again once the answer has moved
@@ -560,6 +561,8 @@ acts:
     present: answered
     enabled: "record.stream != partnered and options_read"
     reason: mobile.consent_partner_unread
+    slots: [reason]
+    was: {reason: btn_stream_partnered__reason}
     effect:
       - set: {write_result: none}
       - issue: request
@@ -669,9 +672,9 @@ the derived one or is recorded under `was:` (`python3 packaging/check_csd5.py
 `btn_stream_${stream.id}`, whose slot is a property the
 scan cannot fill, so `btn_stream_temporary`, `btn_stream_anonymous` and
 `btn_stream_partnered` cannot be the `was:` of `to_temporary`, `to_anonymous` and
-`partner` and the template is left unclaimed (with its `__reason`, the line that says
-why a request can't be made); the stream sheet's are the draft
-fence's (below). So the draft flow
+`partner` and the template is left unclaimed; the line that says why a request can't
+be made is `btn_stream_partnered__reason`, which `partner` claims; the stream sheet's are
+the draft fence's (below). So the draft flow
 `testing/flows/drafts/csd-054-partnership-queue.yaml` drives the same tags as
 before; its `btn_partnership_accept_0`/`reject_0`/`defer_0` are absences
 and stay absent. The stream sheet's tags (`sheet_stream`, `stream_fact_1..3`,

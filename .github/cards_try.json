@@ -1,6 +1,4 @@
 {
- "state": "x8pic",
- "tests": [
-  "*X8PictureTest*"
- ]
+ "state": "rel08m",
+ "tests": []
 }

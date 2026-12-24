@@ -24,10 +24,7 @@ sealed interface LogsDownload {
      * answering.
      */
     data object AgentNotAnswering : LogsDownload
-    /**
-     * Anything else: the status, the answer's own words when it said any, and the bundle's key for why: its reason id when
-     * it named one, or the sentence for a no without an id (the owner's stop, too many requests, an ended session).
-     */
+    /** Anything else: the status, the answer's own words when it said any, and its reason id when it named one. */
     data class Failed(val status: Int, val detail: String?, val reasonId: String? = null) : LogsDownload
 }
 

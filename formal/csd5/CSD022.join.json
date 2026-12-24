@@ -202,7 +202,8 @@
      "id": "to_client",
      "primitive": "Action",
      "tags": {
-      "root": "btn_agent_settings_to_client"
+      "root": "btn_agent_settings_to_client",
+      "reason": "btn_agent_settings_to_client__reason"
      },
      "shows": [],
      "sent_from": "action",
@@ -214,7 +215,8 @@
      "id": "to_proxy",
      "primitive": "Action",
      "tags": {
-      "root": "btn_agent_settings_to_proxy"
+      "root": "btn_agent_settings_to_proxy",
+      "reason": "btn_agent_settings_to_proxy__reason"
      },
      "shows": [],
      "sent_from": "action",

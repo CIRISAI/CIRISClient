@@ -31,8 +31,7 @@ substrate families of CC 3.1.3 and CC 3.1.4 are a node's reports about itself,
 signed by the node the row is about, which holds `infra:attest` from its owner;
 a row on these prefixes from any other signer concludes nothing. So what this
 screen draws from the node's reading is the node speaking about itself, and it
-is drawn as that: in the node's own tokens or the person's words for them, never
-as a verdict of the client's.
+is drawn as that: in the node's own tokens, never as a verdict of the client's.
 
 ## 2. Surface (what)
 
@@ -60,8 +59,8 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["node", "owner", "mesh", "rooms", "disk", "lifecycle"]
-    renders: "an edition-2 node's reading: one card per block it sent, each a title over lines of fact and value, or the sentence that it could not be read and the reason the node gave ({unreadable: why}), never a 0 nobody counted (CIRISServer src/operator_surface.rs; section 2.1, reading the blocks)"
-    tag: "card_system_plane.*"
+    renders: "an edition-2 node's reading: one card per block it sent, each with its facts or the reason the node could not read it ({unreadable: why}), never a 0 (CIRISServer src/operator_surface.rs). Not built (section 2.2, planes-drawn-as-composed)"
+    tag: "proposed:card_system_plane"
   - ceg: x_private:standing_token_unknown
     use: display-only
     type: "list[string]"
@@ -93,6 +92,13 @@ fields:
     example: ["edge", "verify"]
     renders: "Two of the four sources contributed nothing — with each one's stated reason, never a blank. `OperatorSource.present = false` means 'contributed NOTHING', not 'read clean'."
     tag: node_state_absent_sources
+  - ceg: "health:liveness:{version}"
+    bind: {version: v1}
+    use: display-only
+    type: "enum[operational,degraded,outage]"
+    example: "degraded"
+    renders: "Services Health (23 Services) (mobile.system_services_health). CC 3.1.9.4 fixes the mapping operational/degraded/outage → +1/0/−1, and pins that this is an EXTERNAL observation — 'never as the substrate', because `system:*` is reserved. Never drawn today (section 2.2); whether the family fits is open (section 6)"
+    tag: "proposed:system_services_health"
   - ceg: x_private:environmental_cost
     use: display-only
     type: float
@@ -108,38 +114,31 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: state_system_node_state, renders: "the node's reading; the tag's value is 'populated'. From an edition-2 node, one card per block the node sent (card_system_plane.*). From a 0.5 node, 0.5's composed surface: the headline band and its wire token (node_state_headline), then the trace plane, the ingest plane and whatever else the answer carried"}
+populated: {tag: node_state_headline, renders: "the node's reading. From a 0.5 node, 0.5's composed surface: the headline band and its wire token, then the trace plane, the ingest plane and whatever else the answer carried. From an edition-2 node, one card per block the node sent (proposed:card_system_plane). That is not built: the code draws an edition-2 answer as an empty 0.5 reading (section 2.2, planes-drawn-as-composed)"}
 empty:     {renders: "the node's reading has no empty state: every answer carries its blocks, and a block the node could not read says so by name. Without an AI assistant the agent half is not drawn and the screen says why (system_agent_half_absent); that says what this install is, it is not an empty answer"}
 loading:   {tag: node_state_loading, renders: "'Still asking' (operator_ui.reading_title, operator_ui.reading_body) while the read the opening or a press of Refresh asked is out. A timed read keeps the last answer drawn (section 2.2, poll-keeps-answer)"}
-error:     {tag: state_system_node_state__error, renders: "a read that failed, with the words that fit: no answer or a timeout ('Not reached', operator_ui.unreachable_title), an answer that is not the reading, a 5xx or a bare 404 (mobile.state_read_failed, and the sentence for a cause the node named by id), or a body that does not decode or is no reading ('Answer not understood', operator_ui.malformed_title). No status and no English of the node's"}
+error:     {tag: state_system_node_state__error, renders: "a read that failed, with the words that fit: no answer or a timeout ('Not reached', operator_ui.unreachable_title), an answer that is not the reading, a 5xx or a bare 404 (mobile.state_read_failed, and the sentence for a cause the node named by id), or a body that does not decode ('Answer not understood', operator_ui.malformed_title). No status and no English of the node's"}
 refused:   {tag: node_state_refused, renders: "the node's no, a 401 or a 403 from its operator gate: 'Read refused' (operator_ui.refused_title), and the sentence that fits what this device sent (section 2.1, reading the blocks)"}
 idle:      {tag: "proposed:state_system_node_state__idle", renders: "before the screen's first ask. The reads are asked as the screen opens, so nothing rests here"}
 ```
 
 **One state per question, and the node's own words.** `NodeStateReadout` is a
-sealed hierarchy (`Loading`, `Planes`, `Present`, `Refused`, `Failed`,
-`Unreachable`, `Malformed`), so "the node is unwell" (0.5's band), "the node
-could not read itself" (0.5's `unknown` signals, v62's named `unreadable`),
-"you may not ask" (refused) and "it did not answer" (error) are never drawn
-alike. Section 2.1 models it as one block with one state per outcome: the last
-three are all a read that failed, one state whose words say which. What v62
-changed is the answer itself: an edition-2 node sends six blocks (`Planes`) and
-none of 0.5's readings (`Present`), and each is drawn as what it is.
-
-**The AI assistant's services are not on this page.** Services (CSD-016) draws
-them: how many are well, and each with its own word. The way there, on a device
-with an AI assistant, is More, This AI assistant, Services
-(`destination_more -> nav_more_agent -> nav_epistemic_services`). The overview
-this screen reads carries their counts, and nothing here is made from them.
+sealed hierarchy (`Loading`, `Present`, `Refused`, `Failed`, `Unreachable`,
+`Malformed`), so "the node is unwell" (a band), "the node could not read
+itself" (0.5's `unknown` signals, v62's named `unreadable`), "you may not ask"
+(refused) and "it did not answer" (error) are never drawn alike. Section 2.1
+models it as one block with one state per outcome: the last three are all a read
+that failed, one state whose words say which. What v62 changed is
+the answer itself: an edition-2 node sends six blocks and none of 0.5's
+readings, and the client does not read them yet (section 2.2).
 
 Every tag this card named before CSD/5 is drawn by `SystemScreen.kt` today, but
 `system_channels`, which every channel row shared (each row now has its own,
 `row_system_channel`), and the three cards a failed read of the node's state
 used to have (`node_state_unreachable`, `node_state_malformed`,
 `node_state_not_offered`), now one, `state_system_node_state__error`. The
-section 2.1 view accounts for every tag that file and `SystemPlaneCards.kt`,
-the six blocks' cards, draw (`check_csd5.py --tags CSD-025` prints old →
-derived).
+section 2.1 view accounts for every tag
+the file draws (`check_csd5.py --tags CSD-025` prints old → derived).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -151,9 +150,8 @@ the node passes on to it. Every 5 s while the screen is drawn the health and
 the AI assistant's two reads are asked again, and the node's state every third
 time (about 15 s); Refresh asks them all. Every route goes to the node
 (`NodeRoutes.baseFor`, CIRISServer#1041). What each answer can be is read from
-CIRISServer v0.7.5 (the node's state from v0.7.8) and CIRISAgent v3.0.13 and
-cited in `csd:inputs`. The state's six blocks were recorded from two test nodes
-(§5); nothing else in this section was observed on a node.
+CIRISServer v0.7.5 and CIRISAgent v3.0.13 and cited in `csd:inputs`. Nothing in
+this section was observed on a node.
 
 **The screen reads `mode`.** `SystemViewModel.loadSystemData` stops after the
 health when no AI assistant is attached (`agentAttached`, which the screen's arm
@@ -163,40 +161,33 @@ it draws neither. A mode that changes while the screen is open resets the agent
 half and asks again (`LaunchedEffect(clientMode)`); the model takes the mode as
 settled when the screen opens (CSD5 §1).
 
-**Which answer a node sends is its edition's.** An edition-2 node (since 0.6
-rev 20, CIRISServer#912) answers the state read with six blocks, `node`,
-`owner`, `mesh`, `rooms`, `disk` and `lifecycle`, each with its facts or
-`{"unreadable": "<why>"}`. A 0.5 node answers with
+**Which answer a node sends is its edition's.** An edition-2 node (v62,
+CIRISServer v0.7.5) answers the state read with six blocks, `node`, `owner`,
+`mesh`, `rooms`, `disk` and `lifecycle`, each with its facts or
+`{"unreadable": "<why>"}` (0.6 rev 20, CIRISServer#912). A 0.5 node answers with
 0.5's composed operator surface: a band and its headline, the trace and ingest
-planes, the two edge halves and persist's signals. The client tells them apart
-by what the answer holds: one of the six blocks and no band is an edition-2
-answer (`models/NodePlanes.kt`), a band is 0.5's. The node's edition
-(`NodeEdition`, from `GET /v1/federation/conformance`) stands over it, never the
-version string: from a node known to be of edition 2 nothing is drawn as 0.5's.
-An answer with neither a block nor a band is no reading, and draws `error`
-("Answer not understood"). The 0.5 answer is inferred from the client's own
-model of it (`models/NodeOperatorState.kt`); no 0.5 checkout was read for this
-card.
+planes, the two edge halves and persist's signals. The client is to tell them
+apart by the node's edition (`NodeEdition`, from
+`GET /v1/federation/conformance`), never by the version string, and the body
+agrees. The 0.5 answer is inferred from the client's own model of it
+(`models/NodeOperatorState.kt`); no 0.5 checkout was read for this card.
 
 ```yaml csd:inputs
 context: [mode]
 reads:
-  # GET /v1/node/state, the node's own (CIRISServer v0.7.8 src/operator_surface.rs:45-62, merged at src/compose.rs:1669-1673
+  # GET /v1/node/state, the node's own (CIRISServer v0.7.5 src/operator_surface.rs:45-62, merged at src/compose.rs:1590-1596
   # on every node). Behind auth::operator_gate::require_operator (src/auth/operator_gate.rs:35-47): the node's own host
   # (loopback) always passes, so a desktop or phone reading its own node is never refused; anyone else needs the owner's
-  # session (federation_peers::require_owner_session, src/federation_peers.rs:179-208).
-  #   planes: 200, edition 2, not wrapped in {data} (operator_surface.rs:65-125): node {key_id, version, identity
-  #     {started_at, ...}}, owner {owned, owner}, mesh {started, links, attributed_peers, peers, counters, ...}, rooms
-  #     {count}, disk {level, free_bytes, left_bytes, cap_bytes, footprint {database, wal, logs, other}, footprint_bytes,
-  #     ...} (src/disk_watch.rs:381-399), lifecycle {phase, loops_in_pass, load_pressure, cpu_level, ...}. A block the
-  #     node could not read is {"unreadable": "<why>"} (:55-57, :76-78, :97, :101); a node with no mesh sends
-  #     {"started": false}, and one that read no owner {"count": 0, "why": "no owner: ..."} for the rooms (:98).
+  # session (federation_peers::require_owner_session, src/federation_peers.rs:172-200).
+  #   planes: 200, edition 2: {node: {key_id, version, identity}, owner, mesh, rooms, disk, lifecycle}, not wrapped in
+  #     {data} (operator_surface.rs:65-125). A block the node could not read is {"unreadable": "<why>"} (:55-57, :76-78,
+  #     :97, :101); a node with no mesh sends {"started": false}.
   #   composed: 200, a 0.5 node's composed operator surface (CIRISServer#356, #369, #370): band, headline, unknown,
   #     sources, node_explains, carriage, receive, trace_plane, ingest, as_of. Inferred from models/NodeOperatorState.kt.
   #   declined: 401 {"error": "missing bearer session token" | "invalid or expired session"}, or 403 {"error":
   #     "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"} for a session that is not the owner's
-  #     (federation_peers.rs:121-123, :188-205). Prose and no id, so it is not named `refused` and nothing is keyed on it.
-  # Any other answer is `failed`: the 503 {"error": "store: ..."} when the node cannot read its sessions (:206), no answer,
+  #     (federation_peers.rs:114-116, :181-198). Prose and no id, so it is not named `refused` and nothing is keyed on it.
+  # Any other answer is `failed`: the 503 {"error": "store: ..."} when the node cannot read its sessions (:199), no answer,
   # a timeout, a body that does not decode. So is a bare 404: every node this client serves mounts the route, so a 404
   # is not an answer from the node's own router.
   node_state:
@@ -281,7 +272,6 @@ defs:
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
-  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemPlaneCards.kt
 instances:
   # The node's reading, first on the page (SystemScreen.kt, NodeStateSection). `refused` is the node's no, a 401 or a
   # 403 with no id: the sentence follows from what this device sent (section 2.1, reading the blocks).
@@ -297,11 +287,10 @@ instances:
     was:
       loading: node_state_loading
       refused: node_state_refused
-  # Edition 2 (NodePlaneCards): one card per block the node sent, with its facts, or the line that says it could not be
-  # read and the reason the node gave.
-  - {id: plane, primitive: CardShell, of: node_state, per: block, present: planes, was: "card_system_plane.$block"}
-  - {id: plane_facts, primitive: FieldRow, of: node_state, per: block, present: "planes and not node_state.unreadable", was: "txt_system_plane_facts.$block"}
-  - {id: plane_unreadable, primitive: FieldRow, of: node_state, per: block, present: "planes and node_state.unreadable", was: "txt_system_plane_unreadable.$block"}
+  # Edition 2: one card per block the node sent, with its facts, or the reason it could not read that block. Not built.
+  - {id: plane, primitive: CardShell, of: node_state, per: block, present: planes}
+  - {id: plane_facts, primitive: FieldRow, of: node_state, per: block, present: "planes and not node_state.unreadable"}
+  - {id: plane_unreadable, primitive: FieldRow, of: node_state, per: block, present: "planes and node_state.unreadable"}
   # 0.5: the headline band, then each reading the answer carried, or the line that says it carried none
   # (NodeStatePresent, TracePlaneCard, IngestCard, EdgeHalfCard, NodeSignalsCard, AbsentSourcesCard).
   - {id: headline, primitive: CardShell, of: node_state, present: composed, was: node_state_headline}
@@ -397,7 +386,7 @@ acts:
   # The top bar's refresh: every read again. Disabled while the health or the AI assistant's reads are out, and it says
   # why. Two acts stand for one button because the gate has no ask guarded by the mode (as CSD-039 has it).
   - {id: refresh, present: "mode = agent", slots: [reason], enabled: "not data_out", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}, {ask: telemetry}, {ask: channels}]}
-  - {id: refresh_node, present: "mode = node", slots: [reason], enabled: "health != pending", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}], was: btn_system_refresh}
+  - {id: refresh_node, present: "mode = node", slots: [reason], enabled: "health != pending", reason: mobile.state_loading, effect: [{ask: node_state}, {ask: health}], was: {root: btn_system_refresh, reason: btn_system_refresh__reason}}
   # The processor card's way to Runtime (CSD-024), the one runtime control. This screen has none.
   - {id: open_runtime, present: agent_read, effect: [{leave: true}]}
 ```
@@ -406,37 +395,13 @@ acts:
 draws what came back; pausing, stepping and resuming are Runtime's (CSD-024),
 which `btn_system_open_runtime` opens.
 
-*The node's reading.* An edition-2 answer is one card per block, in the order
-the node sends them, each a title over lines of fact and value. A block that was
-not sent has no card, and a fact it did not carry has no line.
-
-| block | what its card says | what it leaves out |
-|---|---|---|
-| `node` | the version, and since when it runs | its key and its ids |
-| `owner` | whether the device has an owner | who, which is a key |
-| `mesh` | whether the network runs, and while it does how many connections are open and how many of them go to a device it could identify | the peers' keys, its own address, edge's counters |
-| `rooms` | how many rooms the owner is in | |
-| `disk` | how short of space it is, by the node's own `level`; the free space; the limit set for CIRIS and how much CIRIS may still use, where a limit is set; what CIRIS keeps here, whole and in its four parts | how much may still be used where no limit is set, which is the free space again; the reserve; the path, always "home" |
-| `lifecycle` | whether the device is active or its app is in the background (its regular jobs wait then), how many of those jobs run now, and its own words for its load and its processor's | which of the engine's hooks are bound |
-
-A word of the node's that this app does not know is drawn as it was sent. Times
-are in the person's own zone. Sizes are in megabytes and gigabytes by
-thousands, as the node counts them (a limit is set in whole GB of
-1,000,000,000), and what is under one megabyte says so. A count the node did
-not make is not a 0: a network that does not run has no connections, a node that
-has not gone through its files yet sends 0 for all of them and has no line for
-them, and a device without an owner has no rooms to count, so the card says that
-it has no owner (`config.node_unowned`). The node sends the same "no owner" for
-the rooms where it could not read its owner; the card then says only that this
-part couldn't be read (an ask of CIRISServer, §6). Where the node could not read
-a block, the card says so in the person's language (`operator_ui.part_unread`),
-and under it, as the node's own words, the reason it gave, in its English.
-
-A 0.5 answer is the headline band, then each reading the answer carried, and for
-the trace and ingest planes a line saying the answer carried none. Which
-readings an answer carries changes only what is drawn, so the model treats them
-as facets (CSD5 §7.4). The node's operator read hits its store, and the server
-asks a dashboard not to poll it at a seconds cadence (`src/operator_surface.rs`
+*The node's reading.* An edition-2 answer is one card per block, each with its
+facts or, where the node could not read the block, the reason it gave. A 0.5
+answer is the headline band, then each reading the answer carried, and for the
+trace and ingest planes a line saying the answer carried none. Which readings
+an answer carries changes only what is drawn, so the model treats them as
+facets (CSD5 §7.4). The node's operator read hits its store, and the server asks
+a dashboard not to poll it at a seconds cadence (`src/operator_surface.rs`
 module doc): every third cycle, about 15 s, is within that.
 
 *`refused` is one state for several answers, each with its own sentence.* The
@@ -527,6 +492,13 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: planes-drawn-as-composed
+  card: 'an edition-2 node answers the state read with six blocks (node, owner, mesh, rooms, disk, lifecycle), drawn one card per block (card_system_plane.<block>) with its facts or the reason the node could not read it; 0.5''s composed cards are drawn only for a 0.5 answer, told apart by the node''s edition'
+  code: 'getNodeOperatorState decodes every 200 as 0.5''s NodeOperatorState (decodeFederationEnvelope, which ignores unknown keys, and every member has a default), so a v0.7.5 answer is drawn as a 0.5 reading with nothing in it: a band chip that says UNKNOWN, the client''s default and not the node''s word, "Read at" with no time, and trace plane and ingest cards that say the answer carried no such reading. The six blocks the node sent are drawn nowhere'
+  issue: 'CIRISClient#729'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
+  open_until: 'card_system_plane'
+  blocked_on: 'CIRISClient: how the six blocks are drawn is open (section 6)'
 - id: poll-keeps-answer
   card: 'the timed reads are `ask`s, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read'
   code: 'startPolling asks the health and the AI assistant''s reads every REFRESH_INTERVAL_MS (5 s) and the node''s state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
@@ -534,11 +506,19 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
   open_while: 'pace\.pause\(REFRESH_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: services-grid-never-drawn
+  card: 'the AI assistant''s services are summed up on this screen (section 2, health:liveness:{version}, proposed:system_services_health), from what the node''s health carries of them; whether this screen or Services (CSD-016) draws them is open (section 6)'
+  code: 'getUnifiedTelemetry sets services to an empty map (the overview carries none), so systemData.services is always empty and ServicesHealthGrid is never drawn; the node''s health carries the AI assistant''s services summary (CIRISServer src/health.rs, folded_health) and getSystemHealth does not read it'
+  issue: 'CIRISClient#729'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'services = emptyMap\(\) // Not available from overview'
 ```
 
-**Strings these need that the English bundle does not hold.** A sentence for a
-401 on a session the node still holds live (the AI assistant did not accept this
-device's session). Strings that exist and fit:
+**Strings these need that the English bundle does not hold.** The words for
+the six blocks of an edition-2 reading and their facts, and a line for a block
+the node could not read (the node's own reason is English and is drawn as its
+detail). A sentence for a 401 on a session the node still holds live (the AI
+assistant did not accept this device's session). Strings that exist and fit:
 `auth.not_signed_in`, `auth.session_expired` and `auth.not_the_owner` for the
 node's no and the AI assistant's 401, `notice.stop.text` for the owner's stop,
 `mobile.state_too_many_requests` for the rate limiter's no,
@@ -547,14 +527,14 @@ node's no and the AI assistant's 401, `notice.stop.text` for the owner's stop,
 `mobile.telemetry_not_on_this_node` for an overview the AI assistant does not
 serve, `mobile.state_read_failed` and `mobile.state_read_failed_body` for a
 failed read of the agent half, `mobile.state_loading` for Refresh's reason,
-`operator_ui.*` for the node's reading, the words of its six blocks among them,
-and `mobile.system_agent_half_absent` for an install without an AI assistant.
+`operator_ui.*` for the node's reading, and `mobile.system_agent_half_absent`
+for an install without an AI assistant.
 
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the node's reading | `GET /v1/node/state` | CIRISServer | live, operator-gated (loopback or the owner's session). Edition 2 answers six blocks (`src/operator_surface.rs`, 0.6 rev 20, CIRISServer#912); 0.5 answered the composed surface (#356 / #369 / #370). The client draws each as what it is (§2.1) |
+| the node's reading | `GET /v1/node/state` | CIRISServer | live, operator-gated (loopback or the owner's session). Edition 2 answers six blocks (`src/operator_surface.rs`, 0.6 rev 20, CIRISServer#912); 0.5 answered the composed surface (#356 / #369 / #370). The client draws only the 0.5 shape (§2.2) |
 | the node's health, and the AI assistant's cognitive state | `GET /v1/system/health` | CIRISServer | live, public: the node's own verdict (`ok` / `degraded`), with four members of a folded AI assistant's health copied in (`src/health.rs`, `folded_health`) |
 | uptime, resources, the last hour's tokens, cost, carbon and energy | `GET /v1/telemetry/overview` | CIRISAgent | live (`routes/telemetry.py:682`), passed on by the node; asked only with an AI assistant, once a cycle |
 | channels | `GET /v1/agent/channels` | CIRISAgent | live (`routes/agent.py:2280`), passed on by the node; asked only with an AI assistant |
@@ -576,13 +556,14 @@ expect:
   absent: [state_system_channels, system_environmental, btn_pause_runtime]
 ```
 
-Open it on an edition-2 node (0.6 and later). None of 0.5's cards is there.
+Open it on a v0.7.5 node (edition 2). Today the code draws the six blocks as an
+empty 0.5 reading (§2.2), so this is what a flow sees until that gap closes.
 
 ```yaml
 expect:
   state: populated
-  visible: [card_system_plane.node, card_system_plane.owner, card_system_plane.mesh, card_system_plane.rooms, card_system_plane.disk, card_system_plane.lifecycle]
-  absent: [node_state_headline, node_state_trace_absent, node_state_ingest_absent]
+  visible: [node_state_headline, node_state_trace_absent, node_state_ingest_absent]
+  absent: [node_state_trace_plane, node_state_ingest]
 ```
 
 Point the app at something that answers the state read with a bare 404, or at a
@@ -607,15 +588,12 @@ expect:
 ## 5. QA plan
 
 **Platforms.** All five. The state matrix is driven against stub nodes (404,
-401, 403, timeout, malformed body, a 0.5 answer, an edition-2 answer) on desktop;
+401, 403, timeout, malformed body, a 0.5 answer, a v0.7.5 answer) on desktop;
 the other four platforms drive the good case only.
 
-**Observed and read.** The edition-2 answer to the state read was recorded from
-two test nodes, v0.7.8 with an owner and v0.7.7 without one, and has the shape
-read in §2.1; nothing else on this card was observed on a node for CSD/5.
-Every answer in §2.1 is read from source: CIRISServer v0.7.8
-(`src/operator_surface.rs`, `src/disk_watch.rs`, `src/node_lifecycle.rs`,
-`src/capacity_monitor.rs`) and v0.7.5 (`src/auth/operator_gate.rs`,
+**Observed and read.** Nothing on this card was observed on a node for CSD/5.
+Every answer in §2.1 is read from source: CIRISServer v0.7.5
+(`src/operator_surface.rs`, `src/auth/operator_gate.rs`,
 `src/federation_peers.rs`, `src/health.rs`, `src/proxy.rs`, `src/compose.rs`)
 and CIRISAgent v3.0.13 (`routes/telemetry.py`, `routes/agent.py`,
 `middleware/held_allowlist.py`, `middleware/rate_limiter.py`,
@@ -637,18 +615,22 @@ default."
    build's, because the node's reading is the reason it exists.
 2. **The agent half has an error state of its own** (`ReadFailureBlock`, §7),
    not defaults that read as health.
-3. **v62 rebuilt the node's reading.**
+3. **v62 rebuilt the node's reading, and the client has not followed.**
    CIRISServer 0.6 rev 20 (CIRISServer#912) answers `GET /v1/node/state` with
    six blocks over what 0.6 runs, and none of 0.5's readings: persist 62 and
    edge 47 have no trace-plane drill, key standing, quarantine, consent SLA or
-   carriage counters to compose. The client draws the six blocks, and keeps
-   0.5's cards for a 0.5 answer only (§2.1).
+   carriage counters to compose. The client still models only the 0.5 answer
+   (§2.2, `planes-drawn-as-composed`).
 4. **CC, read at the pin.** `system:*` is the node's report about itself
    (CC 3.4.3), and this screen draws it as that, with the emitter's own tokens.
    `trace_summary:{kind}` is pro-self (CC 3.4.5). `corpus_health:*` is a
    substrate family under CC 3.4.3, and `detection:hash_chain_integrity` is
    detector-only (CC 3.4.8: its signer holds `infra:detect`). All are drawn
    read-only here (`use: display-only` throughout, no `emit`).
+   `health:liveness:{version}` (CC 3.1.9.4) is an external verdict, a
+   third-person claim about a keyed service signed by another key, and "never
+   as the substrate". Whether the AI assistant's own report of its services
+   fits it is open (below).
 5. **The routes this screen does not call.** The AI assistant serves
    `GET /v1/system/processors` (every processor state and which is active,
    OBSERVER), `GET /v1/system/resources` and `GET /v1/system/time`; this screen
@@ -659,33 +641,34 @@ default."
 
 **Asks of other repos.**
 - *CIRISServer.* The state read's operator gate answers its 401 and 403 in
-  prose (`{"error": ...}`, `src/federation_peers.rs:179-208`, shared by
+  prose (`{"error": ...}`, `src/federation_peers.rs:172-200`, shared by
   `src/auth/operator_gate.rs`), where the same gate elsewhere sends the ids
   `auth.owner_gate.missing_bearer`, `auth.owner_gate.invalid_session` and
   `auth.owner_gate.not_owner` (`src/contacts_chat.rs`); its 403 names
   "federation peer sideband writes" for a read of the node's state. And the
   node's health copies only four members of the AI assistant's
   (`src/health.rs:258`), so the AI assistant's `install` block, which the
-  install card reads, never reaches the client. The state read's `rooms` say
-  `{"count": 0, "why": "no owner: ..."}` also where the owner could not be read
-  (`src/operator_surface.rs:98`), which a client can only tell by the owner's own
-  block. And `load_pressure` and `cpu_level` say `normal` on a host where neither
-  is measured (`src/capacity_monitor.rs`, a platform without `/proc`: a Mac, an
-  iPhone, Windows), so the card's "Normal" there is the node's word and no
-  measurement.
+  install card reads, never reaches the client.
 - *CIRISAgent.* The overview sends 0 for a figure it could not measure
   (`_create_empty_system_overview`, `_update_resource_usage`), so 0 and "not
   measured" cannot be told apart; and its 401s are prose with no id.
 
 **Open questions.**
-- Whether the AI assistant's report of its own services, which Services
-  (CSD-016) draws, is `health:liveness:{version}`, which CC 3.1.9.4 defines as a
-  third-person verdict signed by a key other than the service's, or a
-  self-report of another family. CIRISConstitution decides.
+- How an edition-2 reading is drawn: which facts of each block, in what words,
+  and in which order beside 0.5's cards while the client serves both. The
+  CIRISClient owner decides; until then the card models one card per block with
+  its facts or its `unreadable` reason.
+- Whether the AI assistant's report of its own services is
+  `health:liveness:{version}`, which CC 3.1.9.4 defines as a third-person
+  verdict signed by a key other than the service's, or a self-report of
+  another family. CIRISConstitution decides.
+- Whether this screen sums up the AI assistant's services at all, or leaves
+  them to Services (CSD-016), which reads them in full. The CIRISClient owner
+  decides.
 
 ## 7. Review — runtime group
 
-Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5 (the node's state: v0.7.8), in source (§2.1). Tests: `client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt` and `.../ui/screens/SystemPageTest.kt`.
+Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, in source (§2.1). Tests: `client/shared/src/desktopTest/.../viewmodels/RuntimeGroupReviewTest.kt` and `.../ui/screens/SystemPageTest.kt`.
 
 **One runtime control (System ↔ Runtime CSD-024).** This card has no
 pause/resume; Runtime is the one runtime control. The processor card is
@@ -712,16 +695,17 @@ read-only (`system_processor`, the cognitive state or "—") with
   `getNodeOperatorState` asks is closed.
 - *A read of the node's state that failed* is one card, and says whether the node
   did not answer, answered with something else, or was not understood (§2).
-- *The node's six blocks* (edition 2) are drawn, one card each, and none of them
-  as an empty 0.5 reading with a band nobody sent (§2.1; `NodePlanesTest.kt`).
-- *The AI assistant's services* are Services' (CSD-016). The grid this page had
-  for them was never filled, and is gone (§2).
 - *No verdict and no figure nobody sent.* The verdict comes from the health read
   alone, the overview is read once a cycle, and what it does not carry is "—"
   (§2.1).
 
 **Still open**
+- The services health grid never renders (§2.2, `services-grid-never-drawn`).
+  The card recorded it as `blocked_by: CIRISAgent#1208`; at v0.7.5 the node's
+  health carries the AI assistant's services summary, and the client does not
+  read it there.
 - The back arrow is never drawn: inside the shell the top bar drops it (§2.1,
   the draft fence).
+- The edition-2 reading is not drawn (§2.2).
 
 **Stage:** building → building.

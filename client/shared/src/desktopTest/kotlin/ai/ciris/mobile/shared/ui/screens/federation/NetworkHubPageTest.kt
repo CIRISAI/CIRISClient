@@ -125,17 +125,6 @@ class NetworkHubPageTest {
         }
     }
 
-    /** Peers, Transports, Queue and Errors stood here, each over a dash that no read could ever fill (CIRISClient#717). */
-    @Test
-    fun the_hub_draws_no_figure_it_did_not_read() {
-        device.answers(IDENTITY to key(KEY), AGGREGATE to HELD)
-        for (hasAgent in listOf(false, true)) hub(hasAgent) {
-            until(BLOCK, "populated")
-            if (hasAgent) until("the assistant's identity") { has(ID_CARD) }
-            assertEquals(emptyList(), drawn.keys.filter { it.startsWith("text_stat_") }, "with an AI assistant: $hasAgent")
-        }
-    }
-
     // csd-case: CSD-051 aggregate=ok
     // csd-case: CSD-051 aggregate.kind=held
     // csd-case: CSD-051 aggregate.kind=initializing

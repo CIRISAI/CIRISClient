@@ -91,24 +91,27 @@ fun VerifyAgentCapabilityNotice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
+            // The two remedies are different, so the two sentences are.
+            val said = localizedString(
+                when (state) {
+                    CapabilityState.UNDECLARED -> "mobile.verify_undeclared_body"
+                    // COULD NOT ASK. Distinct copy, because the remedy is
+                    // "try again" and not an upgrade: telling someone their
+                    // node is old because a request timed out is a false
+                    // diagnosis.
+                    CapabilityState.UNREACHABLE -> "mobile.verify_unreachable_body"
+                    // The NODE said it does not know — its answer, not our
+                    // failure to ask. Remedy is retry, not upgrade.
+                    CapabilityState.UNDETERMINED -> "mobile.verify_undetermined_body"
+                    else -> "mobile.verify_absent_cannot"
+                }
+            )
+            val line = "state_verify_declared__" + declaredState(state)
             Text(
-                // The two remedies are different, so the two sentences are.
-                text = localizedString(
-                    when (state) {
-                        CapabilityState.UNDECLARED -> "mobile.verify_undeclared_body"
-                        // COULD NOT ASK. Distinct copy, because the remedy is
-                        // "try again" and not an upgrade: telling someone their
-                        // node is old because a request timed out is a false
-                        // diagnosis.
-                        CapabilityState.UNREACHABLE -> "mobile.verify_unreachable_body"
-                        // The NODE said it does not know — its answer, not our
-                        // failure to ask. Remedy is retry, not upgrade.
-                        CapabilityState.UNDETERMINED -> "mobile.verify_undetermined_body"
-                        else -> "mobile.verify_absent_cannot"
-                    }
-                ),
+                text = said,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable(line, said),
             )
             // EVERY non-PRESENT state gets a retry. I first withheld it from
             // ABSENT and UNDECLARED, reasoning that pressing again cannot change
@@ -188,21 +191,22 @@ fun VerifyAgentResult(
                 // THE DEVICE'S ANSWER, and it is about the device: it declared
                 // the lookup and does not serve it. The notice's words for that.
                 LookupResult.NotServed -> {
+                    val said = localizedString("mobile.verify_absent_cannot")
                     Text(localizedString("mobile.verify_absent_title"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(localizedString("mobile.verify_absent_cannot"), fontSize = 13.sp)
+                    Text(said, fontSize = 13.sp, modifier = Modifier.testable("state_verify_lookup__not_on_this_node", said))
                 }
                 // The AI assistant's rate limiter: a no for now.
-                LookupResult.TooManyRequests ->
-                    Text(localizedString("mobile.state_too_many_requests"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                LookupResult.TooManyRequests -> {
+                    val said = localizedString("mobile.state_too_many_requests")
+                    Text(said, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.testable("state_verify_lookup__refused", said))
+                }
                 // NOT ANSWERED, or answered with something that is no word
                 // about this build. Never rendered as "no record": that would
                 // tell someone an unverified build was checked and cleared.
                 is LookupResult.Unavailable -> {
+                    val said = localizedString(if (result.answered) "mobile.verify_unreadable_body" else "mobile.verify_unavailable_body")
                     Text(localizedString("mobile.verify_unavailable_title"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(
-                        localizedString(if (result.answered) "mobile.verify_unreadable_body" else "mobile.verify_unavailable_body"),
-                        fontSize = 13.sp,
-                    )
+                    Text(said, fontSize = 13.sp, modifier = Modifier.testable("state_verify_lookup__error", said))
                 }
             }
         }

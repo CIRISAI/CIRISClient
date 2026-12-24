@@ -4,7 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.GenesisVoice
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.OneThread
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.TrustRootRead
 import ai.ciris.mobile.shared.viewmodels.TrustRootViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
@@ -36,7 +36,6 @@ class TrustRootScreenTest {
     private val answers = ConcurrentHashMap<String, Pair<Int, String>>()
     private val asked = CopyOnWriteArrayList<Pair<String, String>>()
     private val made = mutableListOf<TrustRootViewModel>()
-    private val main = OneThread()
     private val threads = Executors.newCachedThreadPool()
 
     /** The call that isn't answered until [answer] lets it. */
@@ -62,7 +61,7 @@ class TrustRootScreenTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        Dispatchers.setMain(PageThread)
         FirstRunKit.arm()
         CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:${device.address.port}")
         answers[LIST] = listing(true)
@@ -74,7 +73,6 @@ class TrustRootScreenTest {
     @AfterTest
     fun tearDown() {
         FirstRunKit.disarm()
-        main.letGo()
         stopViewModels(made)
         CIRISApiClient.setLocalNodeUrl(before)
         device.stop(0)
@@ -104,7 +102,7 @@ class TrustRootScreenTest {
 
     private fun page(use: (FirstRunKit.Scene, TrustRootViewModel) -> Unit) {
         val vm = TrustRootViewModel(CIRISApiClient(CIRISApiClient.LOCAL_NODE_URL, "owner-token")).also { made += it }
-        FirstRunKit.Scene(1000, 2600, 1f, main = main) { FirstRunKit.Themed { TrustRootScreen(vm, onBack = {}, nodeUrl = "http://this-device") } }.use { use(it, vm) }
+        FirstRunKit.Scene(1000, 2600, 1f) { FirstRunKit.Themed { TrustRootScreen(vm, onBack = {}, nodeUrl = "http://this-device") } }.use { use(it, vm) }
     }
 
     private fun FirstRunKit.Scene.read(word: String) = until("the listing isn't $word") { text("state_trust_root_roots") == word }
@@ -297,7 +295,7 @@ class TrustRootScreenTest {
         fun visit(use: (FirstRunKit.Scene) -> Unit) {
             FirstRunKit.registered.clear()
             val lists = sent(LIST).size
-            FirstRunKit.Scene(1000, 2600, 1f, main = main) { FirstRunKit.Themed { TrustRootScreen(vm, onBack = {}, nodeUrl = "n") } }.use { scene ->
+            FirstRunKit.Scene(1000, 2600, 1f) { FirstRunKit.Themed { TrustRootScreen(vm, onBack = {}, nodeUrl = "n") } }.use { scene ->
                 scene.until("the page doesn't ask anew") { sent(LIST).size > lists && vm.read.value is TrustRootRead.Loaded }
                 scene.frames(5)
                 scene.read("populated")

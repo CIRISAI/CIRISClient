@@ -721,7 +721,10 @@ private fun CreateTaskDialog(
                             text = reason,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("${submitTag}__reason", reason)
+                            modifier = Modifier.testable(
+                                if (isRecurring) "btn_scheduler_submit_repeating__reason" else "btn_scheduler_submit_once__reason",
+                                reason,
+                            )
                         )
                     }
                 }
