@@ -1316,7 +1316,7 @@
     "chat_replace_reason_empty": "Напишите замену, чтобы сохранить её.",
     "chat_refresh_reason_loading": "Комната читается заново.",
     "chat_reply_to": "В ответ на: {words}",
-    "chat_reply_to_missing": "В ответ на сообщение, которое здесь не показано.",
+    "chat_reply_to_missing": "В ответ на более раннее сообщение.",
     "chat_subtitle_widened": "В этой комнате находится не менее {count} человек, а не только вы и они. Здесь писали: {names}",
     "chat_subtitle_roster_unknown": "Неизвестно, кто ещё в этой комнате.",
     "community_chat_roster_unknown": "Неизвестно, кто в ней находится",

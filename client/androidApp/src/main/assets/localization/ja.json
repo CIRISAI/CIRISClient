@@ -1197,7 +1197,7 @@
     "chat_replace_reason_empty": "保存するには、差し替え内容を入力してください。",
     "chat_refresh_reason_loading": "ルームを読み直しています。",
     "chat_reply_to": "返信先: {words}",
-    "chat_reply_to_missing": "ここには表示されていないメッセージへの返信です。",
+    "chat_reply_to_missing": "以前のメッセージへの返信です。",
     "chat_subtitle_widened": "このルームには、あなたと相手だけでなく、少なくとも {count} 人がいます。ここで発言しているのが確認された人: {names}",
     "chat_subtitle_roster_unknown": "このルームに他に誰がいるかは分かっていません。",
     "community_chat_roster_unknown": "誰が参加しているかは分かりません",

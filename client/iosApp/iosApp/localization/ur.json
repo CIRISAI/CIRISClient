@@ -4525,7 +4525,7 @@
     "chat_replace_reason_empty": "اسے محفوظ کرنے کے لیے متبادل تحریر لکھیں۔",
     "chat_refresh_reason_loading": "کمرہ دوبارہ پڑھا جا رہا ہے۔",
     "chat_reply_to": "اس کے جواب میں: {words}",
-    "chat_reply_to_missing": "ایسے پیغام کے جواب میں جو یہاں نہیں دکھایا گیا۔",
+    "chat_reply_to_missing": "ایک پہلے کے پیغام کے جواب میں۔",
     "chat_subtitle_widened": "اس کمرے میں کم از کم {count} افراد موجود ہیں، صرف آپ اور وہ نہیں۔ یہاں لکھتے دیکھے گئے: {names}",
     "chat_subtitle_roster_unknown": "یہ معلوم نہیں کہ اس کمرے میں اور کون ہے۔",
     "community_chat_roster_unknown": "معلوم نہیں کہ اس میں کون ہے",

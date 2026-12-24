@@ -2418,7 +2418,7 @@
     "chat_replace_reason_empty": "Ku rubuta maye gurbin don ajiye shi.",
     "chat_refresh_reason_loading": "Ana sake karanta ɗakin.",
     "chat_reply_to": "Amsa ga: {words}",
-    "chat_reply_to_missing": "Amsa ga saƙon da ba a nuna shi a nan ba.",
+    "chat_reply_to_missing": "Amsa ga wani saƙo na baya.",
     "chat_subtitle_widened": "Akalla mutane {count} ne ke cikin wannan ɗaki, ba ku da su kawai ba. An ga suna rubutu a nan: {names}",
     "chat_subtitle_roster_unknown": "Ba a san sauran waɗanda ke cikin wannan ɗaki ba.",
     "community_chat_roster_unknown": "Ba a san wanda ke cikinsa ba",

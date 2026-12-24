@@ -4618,7 +4618,7 @@
     "chat_replace_reason_empty": "Hãy viết nội dung thay thế để lưu lại.",
     "chat_refresh_reason_loading": "Đang đọc lại phòng.",
     "chat_reply_to": "Trả lời: {words}",
-    "chat_reply_to_missing": "Trả lời một tin nhắn không hiển thị ở đây.",
+    "chat_reply_to_missing": "Trả lời một tin nhắn trước đó.",
     "chat_subtitle_widened": "Có ít nhất {count} người trong phòng này, không chỉ bạn và họ. Những người đã thấy viết ở đây: {names}",
     "chat_subtitle_roster_unknown": "Không rõ còn ai khác trong phòng này.",
     "community_chat_roster_unknown": "Không rõ ai đang ở trong đó",

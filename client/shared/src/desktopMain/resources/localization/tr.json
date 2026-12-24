@@ -1103,7 +1103,7 @@
     "chat_replace_reason_empty": "Kaydetmek için yerine geçecek metni yazın.",
     "chat_refresh_reason_loading": "Oda yeniden okunuyor.",
     "chat_reply_to": "Yanıtlanan mesaj: {words}",
-    "chat_reply_to_missing": "Burada gösterilmeyen bir mesaja yanıt.",
+    "chat_reply_to_missing": "Daha önceki bir mesaja yanıt.",
     "chat_subtitle_widened": "Bu odada en az {count} kişi var, yalnızca siz ve onlar değil. Burada yazdığı görülenler: {names}",
     "chat_subtitle_roster_unknown": "Bu odada başka kimlerin olduğu bilinmiyor.",
     "community_chat_roster_unknown": "İçinde kimlerin olduğu bilinmiyor",

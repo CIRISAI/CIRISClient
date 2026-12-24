@@ -1788,7 +1788,7 @@
     "chat_replace_reason_empty": "ते जतन करण्यासाठी बदली मजकूर लिहा.",
     "chat_refresh_reason_loading": "रूम पुन्हा वाचत आहे.",
     "chat_reply_to": "याला उत्तर: {words}",
-    "chat_reply_to_missing": "इथे न दाखवलेल्या संदेशाला उत्तर.",
+    "chat_reply_to_missing": "आधीच्या एका संदेशाला उत्तर.",
     "chat_subtitle_widened": "या रूममध्ये किमान {count} लोक आहेत, फक्त तुम्ही आणि ते नाहीत. येथे लिहिताना दिसले: {names}",
     "chat_subtitle_roster_unknown": "या रूममध्ये आणखी कोण आहे हे माहीत नाही.",
     "community_chat_roster_unknown": "त्यात कोण आहे हे माहीत नाही",

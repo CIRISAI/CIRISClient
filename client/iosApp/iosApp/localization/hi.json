@@ -1271,7 +1271,7 @@
     "chat_replace_reason_empty": "इसे सहेजने के लिए प्रतिस्थापन लिखें।",
     "chat_refresh_reason_loading": "रूम को फिर से पढ़ा जा रहा है।",
     "chat_reply_to": "इसके जवाब में: {words}",
-    "chat_reply_to_missing": "ऐसे संदेश के जवाब में, जो यहाँ नहीं दिखाया गया है।",
+    "chat_reply_to_missing": "पहले के एक संदेश के जवाब में।",
     "chat_subtitle_widened": "इस रूम में कम से कम {count} लोग हैं, केवल आप और वे ही नहीं। यहां लिखते हुए देखे गए: {names}",
     "chat_subtitle_roster_unknown": "यह ज्ञात नहीं है कि इस रूम में और कौन है।",
     "community_chat_roster_unknown": "इसमें कौन है, यह ज्ञात नहीं है",

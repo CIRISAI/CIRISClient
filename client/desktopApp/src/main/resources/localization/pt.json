@@ -4667,7 +4667,7 @@
     "chat_replace_reason_empty": "Escreva a substituição para salvá-la.",
     "chat_refresh_reason_loading": "Lendo a sala novamente.",
     "chat_reply_to": "Em resposta a: {words}",
-    "chat_reply_to_missing": "Em resposta a uma mensagem que não é mostrada aqui.",
+    "chat_reply_to_missing": "Em resposta a uma mensagem anterior.",
     "chat_subtitle_widened": "Pelo menos {count} pessoas estão nesta sala, não só você e eles. Vistos escrevendo aqui: {names}",
     "chat_subtitle_roster_unknown": "Não se sabe quem mais está nesta sala.",
     "community_chat_roster_unknown": "Não se sabe quem está nela",

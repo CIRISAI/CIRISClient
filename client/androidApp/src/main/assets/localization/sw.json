@@ -1582,7 +1582,7 @@
     "chat_replace_reason_empty": "Andika kibadala ili kukihifadhi.",
     "chat_refresh_reason_loading": "Inasoma chumba tena.",
     "chat_reply_to": "Kujibu: {words}",
-    "chat_reply_to_missing": "Kujibu ujumbe ambao hauonyeshwi hapa.",
+    "chat_reply_to_missing": "Kujibu ujumbe wa awali.",
     "chat_subtitle_widened": "Angalau watu {count} wamo kwenye chumba hiki, si wewe na wao tu. Walioonekana wakiandika hapa: {names}",
     "chat_subtitle_roster_unknown": "Haijulikani ni nani mwingine aliye kwenye chumba hiki.",
     "community_chat_roster_unknown": "Waliomo hawajulikani",

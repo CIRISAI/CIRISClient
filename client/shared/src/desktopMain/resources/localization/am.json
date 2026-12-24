@@ -1644,7 +1644,7 @@
     "chat_replace_reason_empty": "ለማስቀመጥ ምትኩን ይጻፉ።",
     "chat_refresh_reason_loading": "ክፍሉ እንደገና እየተነበበ ነው።",
     "chat_reply_to": "ለዚህ የተሰጠ ምላሽ፦ {words}",
-    "chat_reply_to_missing": "እዚህ ለማይታይ መልዕክት የተሰጠ ምላሽ።",
+    "chat_reply_to_missing": "ከዚህ በፊት ለተላከ መልዕክት የተሰጠ ምላሽ።",
     "chat_subtitle_widened": "ቢያንስ {count} ሰዎች በዚህ ክፍል ውስጥ አሉ፣ እርስዎ እና እነሱ ብቻ አይደሉም። እዚህ ሲጽፉ የታዩት፦ {names}",
     "chat_subtitle_roster_unknown": "በዚህ ክፍል ውስጥ ሌላ ማን እንዳለ አይታወቅም።",
     "community_chat_roster_unknown": "በውስጡ ማን እንዳለ አይታወቅም",

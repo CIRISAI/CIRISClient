@@ -4505,7 +4505,7 @@
     "chat_replace_reason_empty": "กรุณาเขียนข้อความแทนที่เพื่อบันทึก",
     "chat_refresh_reason_loading": "กำลังอ่านห้องอีกครั้ง",
     "chat_reply_to": "ตอบกลับ: {words}",
-    "chat_reply_to_missing": "ตอบกลับข้อความที่ไม่ได้แสดงที่นี่",
+    "chat_reply_to_missing": "ตอบกลับข้อความก่อนหน้านี้",
     "chat_subtitle_widened": "มีอย่างน้อย {count} คนในห้องนี้ ไม่ใช่แค่คุณกับพวกเขา ผู้ที่เห็นว่ากำลังเขียนที่นี่: {names}",
     "chat_subtitle_roster_unknown": "ไม่ทราบว่ามีใครอีกบ้างในห้องนี้",
     "community_chat_roster_unknown": "ไม่ทราบว่ามีใครอยู่ในห้องนี้",

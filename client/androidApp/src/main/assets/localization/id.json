@@ -1174,7 +1174,7 @@
     "chat_replace_reason_empty": "Tulis penggantinya untuk menyimpannya.",
     "chat_refresh_reason_loading": "Membaca ulang ruangan.",
     "chat_reply_to": "Membalas: {words}",
-    "chat_reply_to_missing": "Membalas pesan yang tidak ditampilkan di sini.",
+    "chat_reply_to_missing": "Membalas pesan sebelumnya.",
     "chat_subtitle_widened": "Setidaknya {count} orang ada di ruangan ini, bukan hanya Anda dan mereka. Terlihat menulis di sini: {names}",
     "chat_subtitle_roster_unknown": "Siapa lagi yang ada di ruangan ini tidak diketahui.",
     "community_chat_roster_unknown": "Siapa saja yang ada di dalamnya tidak diketahui",

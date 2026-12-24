@@ -4731,7 +4731,7 @@
     "chat_replace_reason_empty": "Напишіть заміну, щоб зберегти її.",
     "chat_refresh_reason_loading": "Знову читаємо кімнату.",
     "chat_reply_to": "У відповідь на: {words}",
-    "chat_reply_to_missing": "У відповідь на повідомлення, якого тут не показано.",
+    "chat_reply_to_missing": "У відповідь на повідомлення, надіслане раніше.",
     "chat_subtitle_widened": "У цій кімнаті принаймні {count} людей, а не лише ви і вони. Тут бачили, як писали: {names}",
     "chat_subtitle_roster_unknown": "Невідомо, хто ще є в цій кімнаті.",
     "community_chat_roster_unknown": "Невідомо, хто в ній є",

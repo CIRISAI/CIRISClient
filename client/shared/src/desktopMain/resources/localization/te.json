@@ -2838,7 +2838,7 @@
     "chat_replace_reason_empty": "దాన్ని సేవ్ చేయడానికి భర్తీని రాయండి.",
     "chat_refresh_reason_loading": "గదిని మళ్ళీ చదువుతున్నారు.",
     "chat_reply_to": "దీనికి సమాధానంగా: {words}",
-    "chat_reply_to_missing": "ఇక్కడ చూపబడని సందేశానికి సమాధానంగా.",
+    "chat_reply_to_missing": "అంతకుముందు వచ్చిన ఒక సందేశానికి సమాధానంగా.",
     "chat_subtitle_widened": "ఈ గదిలో కనీసం {count} మంది ఉన్నారు, కేవలం మీరు మరియు వారు మాత్రమే కాదు. ఇక్కడ రాస్తున్నట్లు కనిపించినవారు: {names}",
     "chat_subtitle_roster_unknown": "ఈ గదిలో ఇంకెవరు ఉన్నారో తెలియదు.",
     "community_chat_roster_unknown": "అందులో ఎవరు ఉన్నారో తెలియదు",

@@ -1392,7 +1392,7 @@
     "chat_replace_reason_empty": "저장하려면 교체할 내용을 입력하세요.",
     "chat_refresh_reason_loading": "룸을 다시 읽는 중입니다.",
     "chat_reply_to": "답장 대상: {words}",
-    "chat_reply_to_missing": "여기에 표시되지 않은 메시지에 대한 답장입니다.",
+    "chat_reply_to_missing": "이전 메시지에 대한 답장입니다.",
     "chat_subtitle_widened": "이 룸에는 당신과 그들뿐 아니라 적어도 {count}명이 있습니다. 여기서 글을 쓴 것으로 보이는 사람: {names}",
     "chat_subtitle_roster_unknown": "이 방에 누가 더 있는지 알 수 없습니다.",
     "community_chat_roster_unknown": "누가 있는지 알 수 없습니다",

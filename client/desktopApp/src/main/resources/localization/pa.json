@@ -4796,7 +4796,7 @@
     "chat_replace_reason_empty": "ਇਸਨੂੰ ਸੁਰੱਖਿਅਤ ਕਰਨ ਲਈ ਬਦਲਵਾਂ ਲਿਖੋ।",
     "chat_refresh_reason_loading": "ਕਮਰੇ ਨੂੰ ਦੁਬਾਰਾ ਪੜ੍ਹਿਆ ਜਾ ਰਿਹਾ ਹੈ।",
     "chat_reply_to": "ਇਸ ਦੇ ਜਵਾਬ ਵਿੱਚ: {words}",
-    "chat_reply_to_missing": "ਅਜਿਹੇ ਸੁਨੇਹੇ ਦੇ ਜਵਾਬ ਵਿੱਚ, ਜੋ ਇੱਥੇ ਨਹੀਂ ਦਿਖਾਇਆ ਗਿਆ।",
+    "chat_reply_to_missing": "ਪਹਿਲਾਂ ਦੇ ਇੱਕ ਸੁਨੇਹੇ ਦੇ ਜਵਾਬ ਵਿੱਚ।",
     "chat_subtitle_widened": "ਘੱਟੋ-ਘੱਟ {count} ਲੋਕ ਇਸ ਕਮਰੇ ਵਿੱਚ ਹਨ, ਸਿਰਫ਼ ਤੁਸੀਂ ਅਤੇ ਉਹ ਨਹੀਂ। ਇੱਥੇ ਲਿਖਦੇ ਦੇਖੇ ਗਏ: {names}",
     "chat_subtitle_roster_unknown": "ਇਹ ਨਹੀਂ ਪਤਾ ਕਿ ਇਸ ਕਮਰੇ ਵਿੱਚ ਹੋਰ ਕੌਣ ਹੈ।",
     "community_chat_roster_unknown": "ਇਸ ਵਿੱਚ ਕੌਣ ਹੈ ਇਹ ਪਤਾ ਨਹੀਂ ਹੈ",

@@ -1195,7 +1195,7 @@
     "chat_replace_reason_empty": "সংরক্ষণ করতে প্রতিস্থাপনটি লিখুন।",
     "chat_refresh_reason_loading": "রুমটি আবার পড়া হচ্ছে।",
     "chat_reply_to": "এর উত্তরে: {words}",
-    "chat_reply_to_missing": "এমন একটি বার্তার উত্তরে, যা এখানে দেখানো হয়নি।",
+    "chat_reply_to_missing": "আগের একটি বার্তার উত্তরে।",
     "chat_subtitle_widened": "এই রুমে অন্তত {count} জন মানুষ আছে, শুধু আপনি এবং তারা নয়। এখানে লিখতে দেখা গেছে: {names}",
     "chat_subtitle_roster_unknown": "এই রুমে আর কে আছে তা জানা নেই।",
     "community_chat_roster_unknown": "এতে কে আছে তা জানা নেই",

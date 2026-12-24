@@ -1267,7 +1267,7 @@
     "chat_replace_reason_empty": "Schreiben Sie den Ersatztext, um ihn zu speichern.",
     "chat_refresh_reason_loading": "Der Raum wird erneut gelesen.",
     "chat_reply_to": "Antwort auf: {words}",
-    "chat_reply_to_missing": "Antwort auf eine Nachricht, die hier nicht angezeigt wird.",
+    "chat_reply_to_missing": "Antwort auf eine frühere Nachricht.",
     "chat_subtitle_widened": "Mindestens {count} Personen sind in diesem Raum, nicht nur Sie und sie. Hier schreibend gesehen: {names}",
     "chat_subtitle_roster_unknown": "Es ist nicht bekannt, wer sonst noch in diesem Raum ist.",
     "community_chat_roster_unknown": "Wer darin ist, ist nicht bekannt",

@@ -1375,7 +1375,7 @@
     "chat_replace_reason_empty": "اكتب البديل لحفظه.",
     "chat_refresh_reason_loading": "تُقرأ الغرفة مرة أخرى.",
     "chat_reply_to": "ردًا على: {words}",
-    "chat_reply_to_missing": "ردًا على رسالة غير معروضة هنا.",
+    "chat_reply_to_missing": "ردًا على رسالة سابقة.",
     "chat_subtitle_widened": "يوجد في هذه الغرفة {count} شخص على الأقل، وليس أنت وهم فقط. مَن شوهد يكتب هنا: {names}",
     "chat_subtitle_roster_unknown": "لا يُعرف من غيرك في هذه الغرفة.",
     "community_chat_roster_unknown": "من فيها غير معروف",

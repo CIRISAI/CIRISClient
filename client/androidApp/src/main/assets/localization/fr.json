@@ -1175,7 +1175,7 @@
     "chat_replace_reason_empty": "Rédigez le remplacement pour l'enregistrer.",
     "chat_refresh_reason_loading": "Relecture du salon en cours.",
     "chat_reply_to": "En réponse à : {words}",
-    "chat_reply_to_missing": "En réponse à un message qui n'est pas affiché ici.",
+    "chat_reply_to_missing": "En réponse à un message antérieur.",
     "chat_subtitle_widened": "Au moins {count} personnes se trouvent dans ce salon, pas seulement vous et eux. Vues en train d'écrire ici : {names}",
     "chat_subtitle_roster_unknown": "On ne sait pas qui d'autre se trouve dans ce salon.",
     "community_chat_roster_unknown": "On ne sait pas qui en fait partie",

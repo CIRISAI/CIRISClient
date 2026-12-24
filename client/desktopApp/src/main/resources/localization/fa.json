@@ -1240,7 +1240,7 @@
     "chat_replace_reason_empty": "برای ذخیره، جایگزین را بنویسید.",
     "chat_refresh_reason_loading": "اتاق دوباره خوانده می‌شود.",
     "chat_reply_to": "در پاسخ به: {words}",
-    "chat_reply_to_missing": "در پاسخ به پیامی که اینجا نشان داده نمی‌شود.",
+    "chat_reply_to_missing": "در پاسخ به پیامی قبلی.",
     "chat_subtitle_widened": "دست‌کم {count} نفر در این اتاق هستند، نه فقط شما و آن‌ها. دیده شده که اینجا نوشته‌اند: {names}",
     "chat_subtitle_roster_unknown": "مشخص نیست چه کسان دیگری در این اتاق هستند.",
     "community_chat_roster_unknown": "مشخص نیست چه کسانی در آن هستند",

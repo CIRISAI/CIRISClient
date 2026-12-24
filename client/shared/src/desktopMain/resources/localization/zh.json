@@ -4525,7 +4525,7 @@
     "chat_replace_reason_empty": "请输入替换内容以保存。",
     "chat_refresh_reason_loading": "正在重新读取房间。",
     "chat_reply_to": "回复：{words}",
-    "chat_reply_to_missing": "回复的是一条未在此处显示的消息。",
+    "chat_reply_to_missing": "回复的是较早的一条消息。",
     "chat_subtitle_widened": "此房间中至少有 {count} 人，不只是您和对方。曾在此处发言的有：{names}",
     "chat_subtitle_roster_unknown": "目前不知道此房间中还有谁。",
     "community_chat_roster_unknown": "不确定其中有谁",

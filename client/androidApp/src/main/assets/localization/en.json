@@ -4653,7 +4653,7 @@
     "chat_replace_reason_empty": "Write the replacement to save it.",
     "chat_refresh_reason_loading": "Reading the room again.",
     "chat_reply_to": "In reply to: {words}",
-    "chat_reply_to_missing": "In reply to a message that isn't shown here.",
+    "chat_reply_to_missing": "In reply to an earlier message.",
     "chat_subtitle_widened": "At least {count} people are in this room, not only you and them. Seen writing here: {names}",
     "chat_subtitle_roster_unknown": "Who else is in this room isn't known.",
     "community_chat_roster_unknown": "Who is in it isn't known",

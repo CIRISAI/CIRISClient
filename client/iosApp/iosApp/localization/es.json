@@ -4707,7 +4707,7 @@
     "chat_replace_reason_empty": "Escribe el reemplazo para guardarlo.",
     "chat_refresh_reason_loading": "Leyendo la sala de nuevo.",
     "chat_reply_to": "En respuesta a: {words}",
-    "chat_reply_to_missing": "En respuesta a un mensaje que no se muestra aquí.",
+    "chat_reply_to_missing": "En respuesta a un mensaje anterior.",
     "chat_subtitle_widened": "Al menos {count} personas están en esta sala, no solo tú y ellos. Se ha visto escribir aquí a: {names}",
     "chat_subtitle_roster_unknown": "No se sabe quién más está en esta sala.",
     "community_chat_roster_unknown": "No se sabe quién está en ella",

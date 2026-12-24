@@ -1412,7 +1412,7 @@
     "chat_replace_reason_empty": "Scrivi la sostituzione per salvarla.",
     "chat_refresh_reason_loading": "La stanza viene letta di nuovo.",
     "chat_reply_to": "In risposta a: {words}",
-    "chat_reply_to_missing": "In risposta a un messaggio che non è mostrato qui.",
+    "chat_reply_to_missing": "In risposta a un messaggio precedente.",
     "chat_subtitle_widened": "In questa stanza ci sono almeno {count} persone, non solo tu e loro. Visti scrivere qui: {names}",
     "chat_subtitle_roster_unknown": "Non è noto chi altro sia in questa stanza.",
     "community_chat_roster_unknown": "Non si sa chi è in questa stanza",
