@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -18,7 +19,9 @@ import kotlinx.coroutines.launch
  *
  * Owns the agent-mode READ (`GET /v1/system/agent-mode`, the Network card,
  * CSD-036) plus the
- * Edge-federation address surface.
+ * Edge-federation address surface. The hub's live-stats strip stays in
+ * placeholder mode until Edge 1.0 exposes the corresponding FFI surface;
+ * we model that as the absence of values rather than fake numbers.
  */
 class NetworkViewModel(
     private val apiClient: CIRISApiClient,
@@ -84,7 +87,7 @@ class NetworkViewModel(
             } catch (e: Exception) {
                 recordModeRead(null, e)
                 _error.value = e.message ?: e::class.simpleName ?: "unknown error"
-                PlatformLogger.e(TAG, "loadAgentMode failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "loadAgentMode failed: ${errorForLog(e)}")
             } finally {
                 _loading.value = false
             }
@@ -135,13 +138,13 @@ class NetworkViewModel(
                 // and say why, so "—" is never the whole story.
                 _federationAddress.value = null
                 _identityFailure.value = ReadFailure.of(e)
-                PlatformLogger.d(TAG, "federation identity unavailable (Edge degraded?): ${e.message}")
+                PlatformLogger.d(TAG, "federation identity unavailable (Edge degraded?): ${errorForLog(e)}")
             }
             // persist's full identity aggregate (null on 503 — initializing)
             runCatching { apiClient.getFederationIdentityAggregate() }
                 .onSuccess { _federationId.value = it }
                 .onFailure { e ->
-                    PlatformLogger.d(TAG, "federation aggregate unavailable: ${e.message}")
+                    PlatformLogger.d(TAG, "federation aggregate unavailable: ${errorForLog(e)}")
                 }
         }
     }

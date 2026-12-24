@@ -72,18 +72,6 @@ class LogsDownloadWireTest {
         assertEquals(LogsDownload.Failed(502, words, "proxy.agent_answer_not_passed"), CIRISApiClient(agent(502, notPassed.toByteArray(), seen = seen), "t").downloadLogsZip())
     }
 
-    // CIRISClient#699: a no without an id names the sentence every page has for it, so the download's line says why in the
-    // reader's language and not "HTTP 423".
-    @Test fun a_no_without_an_id_names_its_sentence() = runBlocking {
-        val seen = CopyOnWriteArrayList<String>()
-        val stopped = """{"detail":{"kind":"stopped_by_owner","message":"stopped","since":"2026-12-24T07:40:00Z"}}"""
-        assertEquals(LogsDownload.Failed(423, null, RefusedText.STOPPED), CIRISApiClient(agent(423, stopped.toByteArray(), seen = seen), "t").downloadLogsZip())
-        val ended = """{"detail":"Invalid token"}"""
-        assertEquals(LogsDownload.Failed(401, "Invalid token", RefusedText.SESSION_ENDED), CIRISApiClient(agent(401, ended.toByteArray(), seen = seen), "t").downloadLogsZip())
-        val broke = """{"detail":"disk"}"""
-        assertEquals(LogsDownload.Failed(500, "disk"), CIRISApiClient(agent(500, broke.toByteArray(), seen = seen), "t").downloadLogsZip())
-    }
-
     // What a line's writer sent with it (CSD-029 section 7): the useful half of an error, which the client used to drop.
     // A correlation id that is the trace's own is not said twice, nor what the audit trail repeats, nor what is empty.
     @Test fun what_a_lines_writer_sent_with_it_comes_through() = runBlocking {

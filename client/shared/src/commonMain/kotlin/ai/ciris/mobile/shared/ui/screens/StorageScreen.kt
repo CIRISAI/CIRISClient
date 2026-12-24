@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.MemoryStatsApiData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AgentModeStatus
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.ListState
@@ -57,7 +58,7 @@ fun StorageScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.d("StorageScreen", "getMemoryStats failed: ${e.message}")
+            PlatformLogger.d("StorageScreen", "getMemoryStats failed: ${errorForLog(e)}")
             StorageRead.Not(graphFailure(e))
         }
     }
@@ -68,7 +69,7 @@ fun StorageScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.d("StorageScreen", "getAgentMode failed: ${e.message}")
+            PlatformLogger.d("StorageScreen", "getAgentMode failed: ${errorForLog(e)}")
             StorageRead.Not(ReadFailure.of(e))
         }
     }

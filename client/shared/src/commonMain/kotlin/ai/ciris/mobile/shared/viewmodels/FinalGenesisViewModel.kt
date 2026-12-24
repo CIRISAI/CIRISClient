@@ -26,6 +26,7 @@ import ai.ciris.mobile.shared.models.federation.initialDialHint
 import ai.ciris.mobile.shared.models.federation.isDialHint
 import ai.ciris.mobile.shared.models.federation.planConfirmFor
 import ai.ciris.mobile.shared.models.federation.shortCommitment
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -253,7 +254,7 @@ class FinalGenesisViewModel(
                 FinalGenesisProbe.REFUSED -> ({ _phase.value = FinalGenesisPhase.Unavailable(FinalGenesisRefusal.of(e)) })
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[probe] ${e.message}")
+            PlatformLogger.w(TAG, "[probe] ${errorForLog(e)}")
             ({ _phase.value = FinalGenesisPhase.Unavailable(FinalGenesisRefusal.transport(e)) })
         }
         if (stateEpoch == started) {
@@ -301,7 +302,7 @@ class FinalGenesisViewModel(
                 c.keyId to (_dialHints.value[c.keyId] ?: initialDialHint(c.transportHints))
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[loadSource] ${e.message}")
+            PlatformLogger.w(TAG, "[loadSource] ${errorForLog(e)}")
             _sourceRefusal.value = (e as? NodeRefusal)?.let { FinalGenesisRefusal.of(it) }
                 ?: FinalGenesisRefusal.transport(e)
         }
@@ -349,7 +350,7 @@ class FinalGenesisViewModel(
             } else {
                 // Anything else is a node that has the route and did not answer:
                 // never draw keys it did not supply, and hold Plan until Retry.
-                PlatformLogger.w(TAG, "[loadRecoveryKeys] ${e.message}")
+                PlatformLogger.w(TAG, "[loadRecoveryKeys] ${errorForLog(e)}")
                 _recoveryRefusal.value = refusal?.let { FinalGenesisRefusal.of(it) } ?: FinalGenesisRefusal.transport(e)
                 _recoveryUnavailable.value = true
                 _recovery.value = holders.associateWith { RecoveryRow.Unread }
@@ -638,7 +639,7 @@ class FinalGenesisViewModel(
                 else -> AmendPhase.Unavailable(FinalGenesisRefusal.of(e))
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[probeAmend] ${e.message}")
+            PlatformLogger.w(TAG, "[probeAmend] ${errorForLog(e)}")
             _amendPhase.value = AmendPhase.Unavailable(FinalGenesisRefusal.transport(e))
         }
     }
@@ -658,7 +659,7 @@ class FinalGenesisViewModel(
                 if (e.statusCode == 404 && e.reasonId == null && e.body.isNullOrBlank()) TransitFetch.TooOld
                 else TransitFetch.Refused(FinalGenesisRefusal.of(e))
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[fetchTransitRow] ${e.message}")
+                PlatformLogger.w(TAG, "[fetchTransitRow] ${errorForLog(e)}")
                 TransitFetch.Refused(FinalGenesisRefusal.transport(e))
             }
         }
@@ -782,7 +783,7 @@ class FinalGenesisViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[finishAmend] transport failure, asking once more: ${e.message}")
+                PlatformLogger.w(TAG, "[finishAmend] transport failure, asking once more: ${errorForLog(e)}")
                 apiClient.finishFinalGenesisAmend(nodeUrl())
             }
         }

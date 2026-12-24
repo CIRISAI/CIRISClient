@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.auth
 
 import ai.ciris.mobile.shared.models.NodeProfile
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 
 /**
@@ -70,7 +71,7 @@ suspend fun forgetWipedNode(
         try {
             block()
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[forgetWipedNode] $name failed: ${e.message}")
+            PlatformLogger.w(TAG, "[forgetWipedNode] $name failed: ${errorForLog(e)}")
             failed += name
         }
     }
@@ -80,7 +81,7 @@ suspend fun forgetWipedNode(
         Result.failure(e)
     }
     stored.exceptionOrNull()?.let {
-        PlatformLogger.w(TAG, "[forgetWipedNode] stored_token failed: ${it.message}")
+        PlatformLogger.w(TAG, "[forgetWipedNode] stored_token failed: ${errorForLog(it)}")
         failed += "stored_token"
     }
     step("live_token") { clearLiveToken() }

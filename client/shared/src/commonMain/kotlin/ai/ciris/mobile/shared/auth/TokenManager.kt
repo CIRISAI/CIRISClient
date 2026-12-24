@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.auth
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.wordsForLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -348,7 +350,7 @@ class TokenManager(
                     false
                 }
                 is SilentSignInResult.Error -> {
-                    logError(method, "Silent sign-in failed: ${result.message} (for: $use)")
+                    logError(method, "Silent sign-in failed: ${wordsForLog(result.message)} (for: $use)")
                     if (quiet) {
                         _tokenState.value = stateBefore
                     } else {
@@ -361,7 +363,7 @@ class TokenManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logError(method, "Silent sign-in exception: ${e::class.simpleName}: ${e.message} (for: $use)")
+            logError(method, "Silent sign-in exception: ${errorForLog(e)} (for: $use)")
             if (quiet) {
                 _tokenState.value = stateBefore
             } else {
@@ -628,7 +630,7 @@ class TokenManager(
                 null
             }
         } catch (e: Exception) {
-            logError(method, "Failed to parse JWT: ${e::class.simpleName}: ${e.message}")
+            logError(method, "Failed to parse JWT: ${errorForLog(e)}")
             null
         }
     }

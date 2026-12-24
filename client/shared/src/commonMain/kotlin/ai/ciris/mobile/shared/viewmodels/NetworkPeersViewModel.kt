@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,7 +153,7 @@ class NetworkPeersViewModel(
                 refresh()
             } catch (e: Exception) {
                 val msg = e.message ?: e::class.simpleName ?: "unknown error"
-                PlatformLogger.e(tag, "addPeerFromNodeCode failed: $msg", e)
+                PlatformLogger.e(tag, "addPeerFromNodeCode failed: ${errorForLog(e)}")
                 _addPeerError.value = msg
             } finally {
                 _addPeerInFlight.value = false

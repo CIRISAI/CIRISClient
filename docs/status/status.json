@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "0a4ca415629534af70a52b9c3fdfc2100bf30337",
+  "commit": "969baa00fdf4e827322c8ac3ef2d334939250832",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -110,10 +110,10 @@
   },
   "model_checked": 87,
   "model_draft": 18,
-  "cases": 1962,
-  "cases_tested": 1288,
-  "gaps": 355,
-  "cards_with_gaps": 91,
+  "cases": 1953,
+  "cases_tested": 1246,
+  "gaps": 390,
+  "cards_with_gaps": 92,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -357,7 +357,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 603204,
+    "states": 356736,
     "parts": 0
    },
    "cases": {
@@ -395,7 +395,7 @@
    },
    "cases": {
     "total": 14,
-    "tested": 1
+    "tested": 0
    },
    "gaps": [
     {
@@ -403,6 +403,18 @@
      "card": "armed is read from the node: a genesis in force, N holders seated, and an acceptance edge for this node",
      "code": "armed and standing are two fields (KillSwitch.kt), but armed is always unknown: no node reports it yet",
      "issue": "CIRISClient#736"
+    },
+    {
+     "id": "disarmed-string-in-bundle",
+     "card": "no string says a node that is not halted is disarmed, or that all is nominal (§1)",
+     "code": "en.json still carries mobile.constitutional_killswitch_disarmed, \"Kill-switch disarmed — all systems nominal\", which no screen draws",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "none-says-registered",
+     "card": "on edition 2 the holders are seated by the trust root, and a device that lists none says that nobody is seated",
+     "code": "the line reads \"No registered accord holders\" (mobile.constitutional_holders_none) on every node: \"registered\" is what a 0.5.x holder was",
+     "issue": "CIRISClient#721"
     }
    ],
    "flows": [],
@@ -1486,7 +1498,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 112554,
+    "states": 95238,
     "parts": 0
    },
    "cases": {
@@ -1499,12 +1511,6 @@
      "card": "a memory whose words are the AI assistant's carries the AI mark (CC 3.4.14 R1, R2) in the recent list, the search's answer and the opened memory (recent_origin, found_origin, opened_origin)",
      "code": "the Kotlin draws no origin chip at all (no chip_memory_*_origin tag), and the client reads no generated marking from the node, which sends none yet (§6)",
      "issue": "CIRISClient#741"
-    },
-    {
-     "id": "search-leaves-out-older-unsaid",
-     "card": "\"No memories match this search.\" is said only when none on the device does, and a list without found_cut holds every match (found, found_cut)",
-     "code": "a device without an AI assistant looks through the newest 500 memories of each scope (CIRISServer src/memory_api.rs, query_memory), an AI assistant through 5,000 (CIRISAgent memory_query_helpers.py, _paginate_nodes); neither answer says that older ones were left out, so a match among them is missing and the page cannot tell",
-     "issue": "CIRISClient#708"
     }
    ],
    "flows": [],
@@ -1609,7 +1615,7 @@
    "stage": "envisioned",
    "model": {
     "kind": "checked",
-    "states": 375376,
+    "states": 378736,
     "parts": 0
    },
    "cases": {
@@ -3029,7 +3035,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 64546,
+    "states": 46114,
     "parts": 0
    },
    "cases": {
@@ -3044,10 +3050,40 @@
      "issue": "CIRISClient#722"
     },
     {
+     "id": "read-failure-called-attestation-failed",
+     "card": "a read that could not be read is the error state: \"Couldn't read this\" and its second line (mobile.state_read_failed, mobile.state_read_failed_body). It says nothing about the attestation, which nobody read",
+     "code": "getVerifyStatus catches every failure (no answer, a timeout, any status but 200, a body with no data) and returns loaded = false with the message, and the page draws that, and a 200 that says loaded: false, as ErrorCard: \"Attestation Failed\" (mobile.trust_failed) over the English exception text. Since #618, with the mode probed as with an AI assistant, that includes the node's 502 when its AI assistant does not answer and the AI assistant's 401 (its owner's stop; the read sends no session) or 429, none of them about the attestation",
+     "issue": "CIRISClient#695"
+    },
+    {
      "id": "poll-keeps-answer",
      "card": "the timed read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read",
      "code": "while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "copy-reason",
+     "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)",
+     "code": "Copy is a greyed TextButton with no words; \"Not reported\" is drawn only inside the opened log",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "assistant-badge-is-node-version",
+     "card": "what is drawn as the AI assistant's version is the AI assistant's own report (CC 3.4.5: a running configuration is a self-report)",
+     "code": "with an AI assistant attached the page draws \"AI assistant v{version}\" (mobile.trust_agent_ver) from agent_version. Where the node's answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node's own version (CIRISServer v0.7.5 src/health.rs:671, env!(\"CARGO_PKG_VERSION\")). From the AI assistant's 3.1 answer it is the AI assistant's (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the page draws, speaks or copies is in the person's language, from the bundle",
+     "code": "the tier titles (\"Binary Loaded\", \"Environment\", \"Registry Network\", \"Registry & Audit\"), the checks lines, every explanation, the detail rows' labels and values (\"Registry Key\", \"Audit Trail\", \"Verified\", \"Pending\"), \"Verify Log\", \"Level Debug\"'s rows, the icons' spoken labels (\"Back\", \"Refresh\") and the words \"No diagnostics\" that the fifth tier's Copy puts on the clipboard are English literals",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "level-beside-an-older-assistant",
+     "card": "a level is drawn from the AI assistant's own answer; this device's answer alone makes none (section 2.2)",
+     "code": "beside an AI assistant before 3.1, whose /v1/agent/verify-status is a 404, the ladder is computed from this device's own answer: level 1 to 0.7.6, and on 0.7.7 and later level 0 of 5, beside \"Nothing was found wrong.\"",
+     "issue": "CIRISClient#722"
     }
    ],
    "flows": [],
@@ -3256,12 +3292,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 12361,
+    "states": 10711,
     "parts": 0
    },
    "cases": {
-    "total": 25,
-    "tested": 22
+    "total": 24,
+    "tested": 21
    },
    "gaps": [],
    "flows": [
@@ -3288,12 +3324,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 7500,
+    "states": 12996,
     "parts": 2
    },
    "cases": {
     "total": 31,
-    "tested": 4
+    "tested": 0
    },
    "gaps": [
     {
@@ -3301,6 +3337,12 @@
      "card": "quarantine and its release are signed by the community's slash holder with their own statement; v62 refuses a node-signed marker",
      "code": "the client posts /v1/admin/quarantine, which server 0.5.252 signs with the node key; the 0.5 route stays for 0.5 nodes",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "self-key-record-unread-as-no-identity",
+     "card": "a key record of the node that could not be read (404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable`, no answer) is said as a read that failed, not as a device with no identity",
+     "code": "any failure of that read leaves the key id empty, and the report and flag forms stop at \"No federation identity on this device yet.\" with nothing sent",
+     "issue": "CIRISClient#722"
     },
     {
      "id": "admin-self-refusal-drawn-as-error",
@@ -3321,10 +3363,16 @@
      "issue": "CIRISClient#732"
     },
     {
-     "id": "ladder-lines-carry-the-errors-text",
-     "card": "a read that failed is said in the page's own words; what the system said of it (a timeout, a status) is for the log",
-     "code": "three lines of the ladder carry the text of the error: the ladder that could not be read, the owner's delegation ids, and the preview. Only an edition one device serves the ladder",
-     "issue": "CIRISClient#732"
+     "id": "report-errors-in-english-only",
+     "card": "every line the report form draws is a localized sentence (CC 5.3.2.6 words in 29 locales)",
+     "code": "four failures of the report form are English strings written in the view model",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "second-look-has-no-line",
+     "card": "after a rung that got no answer, the selection is asked again and the page says how that read stands (`held_rows_line`)",
+     "code": "the second look (AdminLadderViewModel.noAnswerAfterCommit) puts its answer in the preview's place without a word: no line says that it is out, and one that failed is written to the log only",
+     "issue": "CIRISClient#722"
     },
     {
      "id": "hide-again-not-offered",
@@ -3362,9 +3410,39 @@
    },
    "cases": {
     "total": 12,
-    "tested": 6
+    "tested": 0
    },
    "gaps": [
+    {
+     "id": "enable-from-blank-form",
+     "card": "Enable and Disable open the confirm only when the group key and the watchlist id are filled; a press with either blank names the missing field and opens nothing",
+     "code": "both buttons open the confirm whatever the form holds, and setWatchlistEnabled refuses a blank group or id after the confirm with an English error line",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "lines-not-localized",
+     "card": "every line under the form (the error line and the message line) is a key in the bundle, in every locale",
+     "code": "SafetyViewModel writes English literals for \"Enter a group key_id first.\", \"Group and watchlist id are required.\" and \"Watchlist enabled for this group.\" (and \"disabled\")",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "busy-disables-without-reason",
+     "card": "while a write is in flight, Enable, Disable and the two age buttons stay drawn, disabled, with a line saying a change is being sent (key mobile.child_safety_busy)",
+     "code": "they are enabled = !working or canWrite, and a spinner stands in for the reason (L5)",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "adult-statement-said-to-record-nothing",
+     "card": "since server 0.6.10 stating \"18 or older\" is recorded and reads `adult`, so a person with no age range on record is told that nothing is on record, and no more",
+     "code": "the line goes on: \"Stating 18 or older records nothing here, so it reads the same as not answering.\" (mobile.child_safety_posture_none_recorded), which was true before 0.6.10",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "minor-statement-not-said-to-stand",
+     "card": "the sheet for \"under 18\" says that it stands: since server 0.6.10 the lowest of the person's own statements is what the device reads, whatever they state or withdraw later (section 2.5)",
+     "code": "the sheet says that the record becomes under 18 and nothing about a way back. A later \"18 or older\" is answered with 200 and drawn as \"Your age range is set.\", while the posture goes on reading under 18",
+     "issue": "CIRISClient#722"
+    },
     {
      "id": "age-asks-first-for-a-row-kept-at-self",
      "card": "a statement of age is one press on a node that keeps its row at self, as every current one does: CC's cell confirms it only when it widens (CSD/5 L6; CSD-147 record_age). The model keeps the 0.5 placement and its sheet until the question is answered",
@@ -3401,12 +3479,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1663250,
+    "states": 959150,
     "parts": 0
    },
    "cases": {
-    "total": 34,
-    "tested": 10
+    "total": 31,
+    "tested": 0
    },
    "gaps": [
     {
@@ -3447,8 +3525,8 @@
     },
     {
      "id": "history-absent-drawn-as-none",
-     "card": "on a node of the earlier mesh too, the history section is error when a read failed, and says \"nothing withdrawn, superseded, or recanted yet\" only when the node answered empty",
-     "code": "on edition 1 the outcome of the events read is not drawn, a failure and a bare 404 included, and the section draws accord_history_empty for any empty history",
+     "card": "the history section says it is not available here on a node whose events this app does not read (edition 2), error when a read failed, and \"nothing withdrawn, superseded, or recanted yet\" only when the node answered empty",
+     "code": "the events read is swallowed on failure, a bare 404 included, and the section draws accord_history_empty for any empty history",
      "issue": "CIRISClient#732"
     },
     {
@@ -3459,8 +3537,8 @@
     },
     {
      "id": "events-failure-keeps-last-lists",
-     "card": "on a node of the earlier mesh too, a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it",
-     "code": "on edition 1 the failure is logged only, and the drills and announcements of the last answer stay on the screen",
+     "card": "a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it",
+     "code": "the events read is caught and logged, and the drills and announcements of the last answer stay on the screen",
      "issue": "CIRISClient#732"
     },
     {
@@ -3486,6 +3564,12 @@
      "card": "a concurrence is a confirmed row (a CC cell); the holder dialog's one button opens a confirm sheet that states what is sent, and the write is sent from that sheet",
      "code": "the dialog's button sends: HardwareScrubSheet.onSubmit calls concur and closes the dialog",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "holder-sheet-disabled-no-reason",
+     "card": "the dialog's button, disabled until a holder is chosen from the roster and the USB folder is filled, draws a reason by cause: the roster sentence when the node listed no holders, mobile.accord_sign_as_holder_needed otherwise",
+     "code": "the button is disabled and draws no reason",
+     "issue": "CIRISClient#721"
     },
     {
      "id": "menu-items-disabled-no-reason",
@@ -3518,10 +3602,22 @@
      "issue": "CIRISClient#736"
     },
     {
-     "id": "earlier-mesh-acts-in-english",
-     "card": "every notice and every refusal of the page is a sentence in the person's language, and none names a status",
-     "code": "the acts only an edition 1 node serves (a drill's count, announce, concur, admit, the canonical servers, the CI keys, the re-mint) compose theirs in English in the view model, and most read the status out of the error's text",
-     "issue": "CIRISClient#732"
+     "id": "cosign-offered-where-it-cannot-land",
+     "card": "Co-sign is offered on an invocation only when the device can take another holder's voice for it",
+     "code": "every pending invocation offers it. Server 0.7.8 lists a resumption short of voices among them (GET /v1/accord/invocations) and has no route that takes a second voice, so the press can only fail there",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "history-read-and-not-drawn",
+     "card": "on a device that lists its accord's history (`accord:history`, from server 0.7.7) the section draws what the answer holds",
+     "code": "the app reads GET /v1/accord/events there and keeps the drills and announcements, and the section still says \"This isn't available on this device yet.\" for every node but the earlier mesh's",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "refused-invocations-say-error",
+     "card": "a refused read of the pending invocations is the section's `refused` state, and the roster's \"not judged yet\" its `unknown` one; the page's error banner is for a read that failed",
+     "code": "the state word of a refused read is `error`, as of a failed one, and the banner comes for a refused family and for a roster the device has not judged yet too",
+     "issue": "CIRISClient#699"
     },
     {
      "id": "holder-signs-only-on-the-node",
@@ -3565,7 +3661,7 @@
    },
    "cases": {
     "total": 5,
-    "tested": 1
+    "tested": 0
    },
    "gaps": [
     {
@@ -3597,6 +3693,12 @@
      "card": "a disabled Provision says which step is missing (the acknowledgement, the key id or the USB folder)",
      "code": "the button greys out and draws no reason; the three sentences (mobile.provision_holder_err_ack, _err_key_id, _err_usb) are drawn only by provision(), which the disabled button never calls",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "token-banner-english",
+     "card": "the token banner on this screen says its state, the tries left and Re-check in the person's language, from the locale bundle",
+     "code": "YubiKeyStatusBanner (CSD-069's file, drawn here too) writes English literals: \"CHECKING YUBIKEY…\", \"NO YUBIKEY DETECTED\", \"YUBI DETECTED — FIPS COMPLIANT — …\", \"PIN tries: … PUK tries: …\", \"⚠ STALE HOST LIBRARY — UPGRADE REQUIRED\" and the \"Re-check\" label; only its two failure lines are localized",
+     "issue": "CIRISClient#721"
     }
    ],
    "flows": [
@@ -3782,8 +3884,8 @@
     },
     {
      "id": "screen-english",
-     "card": "the touch prompt, and what a check mark is spoken as, are in the person's language, from the locale bundle, as the token banner is",
-     "code": "TouchYubiKeyPrompt draws \"👆 Touch your YubiKey now\" and its sentence as English literals, and the check mark of a finished tier is spoken as \"Done\"",
+     "card": "the touch prompt and the token banner say what they say in the person's language, from the locale bundle",
+     "code": "TouchYubiKeyPrompt draws \"👆 Touch your YubiKey now\" and its sentence as English literals; the token banner's state, tries and Re-check are literals too (CSD-068 token-banner-english, the same composable)",
      "issue": "CIRISClient#732"
     }
    ],
@@ -3818,7 +3920,14 @@
     "total": 13,
     "tested": 0
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "offered-where-the-device-has-none",
+     "card": "the page is offered only where the device serves the commons routes (section 3)",
+     "code": "the page is in the app's navigation whatever the device serves, so on a server from 0.6 on it opens on a form that can only answer that it isn't available",
+     "issue": "CIRISClient#722"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -4170,12 +4279,6 @@
      "card": "the picker offers the scopes a claim may name: this node's own `data.cohort_scopes`",
      "code": "claimAdmin checks the choice against three of its own, so the four widest (affiliations, species, biosphere, federation), offered under More options at a node that declares them, end in an English sentence that names the three, and nothing is sent. At those scopes others can see who owns the device, so sending them needs the question first",
      "issue": "CIRISClient#715"
-    },
-    {
-     "id": "group-scopes-offered-and-never-signed",
-     "card": "the picker offers the scopes a claim may name; a group scope is for an unannounced node joining that group",
-     "code": "the node lists family, community and affiliations among its scopes and signs an owner binding only at self, federation, species and biosphere (CIRISServer 0.7.8, src/auth/ownership.rs:648-665). So of the three scopes that are sent only self can land: a claim for the family or a community ends in \"The owner binding couldn't be signed, so the other device wasn't claimed.\", with no word that the choice was the reason, and every further try ends the same way. Sending affiliations too would add a third such choice",
-     "issue": "CIRISClient#715"
     }
    ],
    "flows": [
@@ -4240,7 +4343,7 @@
    },
    "cases": {
     "total": 6,
-    "tested": 4
+    "tested": 0
    },
    "gaps": [
     {
@@ -4250,10 +4353,58 @@
      "issue": "CIRISServer#669"
     },
     {
+     "id": "unanswered-drawn-as-unreachable",
+     "card": "until the declaration is answered the notice says it is being asked (CSD/5 L3), and a re-ask (Check again, or the backoff) drops the last answer while it is out",
+     "code": "the app's probe starts as NodeCapabilities.UNREACHABLE, so before the first answer the notice says this device did not answer (mobile.verify_unreachable_*) and offers Check again; and every re-ask leaves the last answer drawn until the next one lands",
+     "issue": "CIRISClient#722"
+    },
+    {
      "id": "probe-answer-is-the-apps",
      "card": "as modelled, the declaration is asked when the screen opens (`caps = idle`, then the probe)",
      "code": "the declaration is the app's: asked at launch, on a node switch and until answered, and kept per node URL, so the screen opens on the last answer for this device. That is right for one question about one device; CSD/5 has no way to write a read the shell holds before a screen opens",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "not-served-drawn-as-no-answer",
+     "card": "a 404 from the lookup is the node saying it does not serve it (`not_on_this_node`), drawn with the notice's words for that fact (mobile.verify_absent_title); a 429 from the AI assistant's rate limiter is its no (`refused`, keyed on error: rate_limit_exceeded), drawn as wait and check again (a sentence the bundle does not hold yet); only no answer is drawn as a check that could not be made",
+     "code": "lookupAgentHash turns every non-2xx into Unavailable(\"the node answered HTTP 404\", or 429) without reading the body, and the card draws it as \"Could not check\" and \"the registry did not answer\" (mobile.verify_unavailable_*), with that English reason appended",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "resubmit-keeps-old-answer",
+     "card": "pressing Check drops the last answer while the new check is out (CSD/5 L3)",
+     "code": "submit sets inFlight and launches without clearing `result`, so pressing Check again on the same hash leaves the last verdict drawn until the new one lands",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "edit-while-checking-waits",
+     "card": "editing the hash while a check is out lets that check go: its answer is dropped and Check is enabled for the new hash",
+     "code": "the edit clears the result, but inFlight stays set until the old check returns (up to its 10 s timeout), so Check stays disabled for the new hash; the old answer is then discarded",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "submit-reason-not-drawn",
+     "card": "Check, disabled, says why: a build hash is needed, or a check is out (mobile.common_required stands in; the bundle has no sentence for either)",
+     "code": "the button is disabled with no words",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle, and says \"this device\", not \"node\" (the registry's raw status token excepted: it is the registry's, drawn as sent)",
+     "code": "a record's date is drawn as the English \"registered <date>\", and Unavailable's reasons are English sentences built in CIRISApiClient (\"the node answered HTTP 404\", \"the node answered about a different build than the one asked about\", \"the node returned a record without the hash it verified\", or an exception's own message), appended to the bundle's sentence",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "back-ignores-entry",
+     "card": "Back returns to the screen that opened this one: Manage nodes (CSD-035), or AI assistants you own (CSD-132)",
+     "code": "Back, and the shell's back, always go to Manage nodes, so a person who pressed Check its build on My devices lands on a screen under More they did not come from",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "absent-names-another-node",
+     "card": "the notice of a device without the registry says that it can't check builds, and names another device only once a server serves the lookup (`registry-lookup-not-served`)",
+     "code": "mobile.verify_absent_body ends with Another node can, in every language, and no released server serves GET /v1/registry/lookup",
+     "issue": "CIRISClient#722"
     }
    ],
    "flows": [
@@ -5066,12 +5217,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1471736,
+    "states": 881336,
     "parts": 0
    },
    "cases": {
-    "total": 23,
-    "tested": 15
+    "total": 18,
+    "tested": 0
    },
    "gaps": [
     {
@@ -5093,9 +5244,69 @@
      "issue": "CIRISClient#736"
     },
     {
+     "id": "lineage-head-unread",
+     "card": "the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.0",
+     "code": "no client method reads GET /v1/trust-root/lineage-head; the import attaches with no head",
+     "issue": "CIRISClient#734"
+    },
+    {
+     "id": "listing-wire-shape",
+     "card": "the listing is read in the shape CIRISServer v0.7.5 sends: {owner, roots[{root, bundle, owner_accepts}], entrenched, banner, held, valid, has_head, forks, other_roots, statements} (src/trust_root_api.rs:63-101); a root is named by `root` and its acceptance is `owner_accepts`",
+     "code": "TrustRootListingDto reads posture and roots[{root_key_id, root_kind, accepted, verdict}] (the 0.5 shape), so on v0.7.5 the posture reads as a state this app does not know, every root is drawn with a blank id and every line of it as not said, Un-trust is offered on every root, and it sends DELETE /v1/trust-root/ with an empty id, which no route of the node matches: the node passes it to the AI assistant or answers a bare 404 (src/compose.rs:1612-1626), drawn as trust_root_untrust_not_on_this_node, and nothing is withdrawn",
+     "issue": "CIRISClient#629"
+    },
+    {
+     "id": "loopback-refusal-unread",
+     "card": "off this device the answer is the loopback sentence (trust_root_loopback_only), a fact about place, never the generic refusal block; v0.7.5 answers 403 {reason_id: auth.loopback_only} (src/auth/loopback.rs require_loopback, src/auth/refusal.rs:67-71)",
+     "code": "trustRootFailure maps a 403 to LoopbackOnly only when reason_id is absent or trust_root.loopback_required, so the v0.7.5 refusal is drawn as an unnamed refusal under trust_root_error and the loopback block is never drawn",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "import-wire-shape",
+     "card": "adopting sends what the v0.7.5 door reads, {statements: [hex]} or {statements_base64: [...]} (src/trust_root_api.rs:114-152), and reads {placed, entrenched, banner} (:154-161); fact 2 of the confirm names the root the statements found",
+     "code": "importTrustRoot sends {bundle, allegiance_from?}, which v0.7.5 reads as no statements and refuses 400 trust_root.malformed_body (:150-151) every time; TrustRootImportResult reads installed/accepted, which v0.7.5 does not send; seedCharterRoot looks for a genesis-charter attestation a v62 seed does not carry",
+     "issue": "CIRISClient#629"
+    },
+    {
+     "id": "served-bundle-frozen",
+     "card": "the seed card shows the genesis this device runs on, for the out-of-band compare of its object id (section 1.1): on v0.7.5 GET /v1/trust-root/lineage-head answers that id as `genesis`, with the head and the lineage's family_key_id (src/trust_root_api.rs:265-322, :371), and GET /v1/trust-root/statements serves the statements themselves (serve_bundle :234-247, :369)",
+     "code": "getTrustRootBundle reads GET /v1/trust-root/bundle, which v0.7.5 answers with the frozen v4 registry body for old Verify releases, the same bytes on every node (:325-334, :375). Its served_by is an object ({node_key_id, accepts_this_root}) where TrustRootBundleDto reads a string, so the decode throws and servedBundleRead(e) draws no seed card at all (TrustRoot.kt:126-128); were it read, its fingerprint would be the v4 registry's, not this device's genesis",
+     "issue": "CIRISClient#721"
+    },
+    {
      "id": "untrust-behind-confirm",
      "card": "withdrawing this device's acceptance takes one step: the row is trust:{job}:{version} withdraw, whose pinned confirm cell is false (a way out, L6)",
      "code": "Un-trust opens a destructive ConfirmSheet (sheet_trust_root_untrust) and sends only from its confirm",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "refusal-ids-unread",
+     "card": "each refusal v0.7.5 sends has its own sentence: trust_root.genesis_unreadable, trust_root.malformed_body, trust_root.import_refused, trust_root.withdraw_failed, trust_root.no_root, auth.loopback_only",
+     "code": "trustRootRefusalKey knows only the 0.5 ids, so genesis_unreadable, malformed_body and import_refused are drawn as This device refused ({id})",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "untrust-copy-way-back",
+     "card": "no copy promises a way back this screen does not offer: on v0.7.5 an import writes no acceptance (src/trust_root_api.rs:153-161) and no other route this screen reaches writes one (section 2.2)",
+     "code": "mobile.trust_root_untrust_signs tells the person that adopting the seed again restores trust",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "adopt-copy-acceptance",
+     "card": "the adopt confirm says who signs what the import writes: on v0.7.5 the import places the holders' signed genesis statements and this device signs nothing (src/trust_root_api.rs:153-161)",
+     "code": "mobile.trust_root_import_signs says this device writes its own acceptance, and the owner's too",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "adopt-copy-trusts",
+     "card": "fact 2 of the adopt confirm says what the import changes: on v0.7.5 it places a bundle of a lineage this device already holds (a later bundle, or the one in force again) and makes no root trusted; a first bundle of any other lineage is refused, since the route passes the door no anchor (src/trust_root_api.rs:123-128, :153)",
+     "code": "mobile.trust_root_import_what says \"It will trust {root}, and every trace:* row it serves will rest on that root\", and mobile.trust_root_import_what_unknown says it will trust the root the charter names",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "untrust-way-back-not-offered",
+     "card": "on a device whose server serves it (0.7.7 and later), a root this device holds and no longer trusts offers to be trusted again (section 2.2)",
+     "code": "no client method calls POST /v1/trust-root/{root_key_id}/accept (CIRISServer#1079, src/trust_root_api.rs:225-277 at 0.7.8), so from this app an un-trust cannot be taken back",
      "issue": "CIRISClient#721"
     }
    ],
