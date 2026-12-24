@@ -106,9 +106,11 @@ steps:
     description: >-
       Five tags, not one sheet check (CSD-006 §5). CSD-005 §3.1, "the receipt
       on a row": 0.6 has no grant, so "What it is", who sent it, who can see it and
-      the rule each read "This was not provided." (en `ceg.envelope.not_sent`), and under
-      "What it is" stands the app's own line, "A contact kept on this device only.
-      Nothing was signed." (CSD-006 §3). A receipt that still
+      the rule each read "This was not provided." (en `ceg.envelope.not_sent`). The app says
+      nothing of its own under "What it is": this node ends a removed contact on all of the
+      person's devices (`contacts:remove-ends-contact`, 0.7.7 on), and the same sheet says so
+      under Remove. An older node's receipt has the app's line there, "A contact kept on this
+      device only. Nothing was signed." (CSD-006 §6, open question 3). A receipt that still
       said `consent:replication` here would be claiming a signed row that does
       not exist.
     do:
@@ -117,8 +119,9 @@ steps:
         wait_ms: 2500
     expect:
       visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
+      matches:
+        receipt_dimension: '^This was not provided\.$'
       text:
-        receipt_dimension: "This was not provided. A contact kept on this device only. Nothing was signed."
         receipt_attester: "was not provided"
         receipt_scope: "was not provided"
         receipt_rule: "was not provided"
