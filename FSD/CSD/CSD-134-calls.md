@@ -413,7 +413,7 @@ about people actually in the call.
 | The path comes up | The panel goes; a short line says how (`row_call_path_restored.<member>`, value = `via`): "Connected to Ada through Ben." when another member relays it (`via: peer_relay`, `through` named from the node's `through_person` or the attendee map, else "another member"); every other path kind reads "directly", `direct_lan` as "over your local network". Re-sent when the relaying member changes |
 | Edge says trying again could help (`retryable`) | **Try again** (`row_call_path__act.<member>`) leaves and rejoins, as a new stream; the join waits for the node's answer to the leave (§2.2). Never offered where edge says it cannot help |
 | Rate-limited (`budget_refused`) | "Try again in {seconds} s." from `retry_after_s`, or "Try again shortly." when edge gives none |
-| Details | The node's tokens, verbatim and untranslated (cause, `detail`, relay, both NAT reports axis by axis, each attempt with its counts), behind a Details toggle and in the call log |
+| Details | The node's tokens, verbatim and untranslated (cause, `detail`, relay, both NAT reports axis by axis, each attempt with its counts), in More under the sentence that says who could not be reached, and in the call log. Where trying again cannot help, the notice's own act is **Details**, which opens More |
 
 **The sentences are built from translated parts, never from the node's English**
 (`calls/MediaPathText.kt`, each key written out literally): one headline per cause, one
@@ -1195,7 +1195,7 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
 |---|---|
 | One call at a time | A device is in at most one call. A call belongs to one room |
 | Looking is not joining | Opening a room never joins its call. A room with a live call says how many are in it and offers Join. Nothing connects a microphone until the person presses Join, Voice or Video |
-| The room's chat is with the call | In a call, that room's messages and files are one press away and the call keeps running: beside the call on a wide window, below it on a narrower one and on a phone; the people and the controls stay in sight (CIRISClient#370) |
+| The room's chat is with the call | In a call, that room's messages and files are one press away and the call keeps running: beside the call on a wide window and on a phone on its side, below it on a narrower window and on an upright phone; the people and the controls stay in sight (CIRISClient#370) |
 | You can go anywhere | Any other room, People, Files: the call goes with you as the call bar. Pressing the bar's room name comes back to the call |
 | The bar is the call | The call bar shows the room, the number of people, and controls with words on them: Mute, Stop video or Start video in a video call, Leave; and what this device shares, with Stop sharing. It is on every screen while in a call and cannot be dismissed without leaving |
 | A second call asks first | Join in another room while in a call says "Leave the call in <room> and join this one?" Nothing is left until the person answers |
@@ -1211,7 +1211,8 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
 * **Phone, one part at a time:** the call bar sits above the bottom navigation on every
   screen that has it, and across the top in a chat, whose composer has the bottom edge and the
   keyboard over it (CSD-149 §6.3). The call screen has Chat in its controls; the chat opens below
-  the call, and the same control, or the panel's close, puts it away.
+  the call, or beside it with the phone on its side, and the same control, or the panel's close,
+  puts it away.
 
 **The room list while in a call.** One list, not a tree. The room this device is in a call
 with is first and marked. Then rooms with a live call, each with its count and Join. Then
@@ -1232,11 +1233,17 @@ fills it with `ChatScreen` (CSD-091) for the call's room.
   each press opens or closes the panel. The number of messages that came is on it (§2.8).
 * **`card_call_chat`** is the panel (`callChatPlace`, `CallChatPlaceTest`): one of four, of which one
   is open at a time, and none when a call starts (§2.8). On a window that is not compact and at
-  least 900 dp wide it is beside the stage, 420 dp wide; the tag's value is `beside`. On a narrower
-  window and on a phone it is under the stage, which keeps 45 % of the height with the people and
-  the controls in it; the tag's value is `below` (CIRISClient#370: the panel once covered the call
-  on a phone, so that no picture was in view). Like every panel it has its name and a close
-  (`btn_call_panel_close`), which does not leave the call.
+  least 900 dp wide it is beside the stage, 420 dp wide; the tag's value is `beside`. On a phone on
+  its side (a page under 480 dp high and at least 560 dp wide) it is beside the stage too, each half
+  of the page: it was under it, where the field to write in left no room for a message. On a narrower
+  window and on an upright phone it is under the stage, which keeps 45 % of the height with the
+  people and the controls in it; the tag's value is `below` (CIRISClient#370: the panel once covered
+  the call on a phone, so that no picture was in view). A phone's keyboard takes its room from the
+  whole page and not from the panel alone, so what is written stays in sight over it. Like every
+  panel it has its name and a close (`btn_call_panel_close`), which does not leave the call. Where the
+  panel is too low for them (a phone on its side with its keyboard open, a small phone with its
+  keyboard or with large words) the chat has the whole panel, so that the field to write in and the
+  line under it are never cut; Chat among the controls is lit, and closes it (`chatPanelHasHead(...)`).
 * **Share screen stays in view.** On a window it is one of the round controls (`btn_call_share`), on
   a phone it is in More; what is being shared and Stop are on the top line (§2.8).
 * **The call keeps running.** The stage stays composed above or beside the panel, so
@@ -1689,9 +1696,11 @@ stay for the whole call.
 
 **Who `{name}` is.** The name this device knows for that person: a contact's, found by the
 fed-ID the node sent for their key or by the key itself, else a name learned from the
-room. When it knows none, and when the node names only a device (`member: null`), the
-sentence says "Someone in this room" (`mobile.call_someone`). Never a key, and never the
-head of one, which a tile's label may fall back to.
+room. The node sends that fed-ID as `person` beside `member` in the event itself, where it
+knows it (CIRISServer 0.7.8); for someone it names so and this device has no name for, the
+contacts are read again, once. When it knows none, and when the node names only a device
+(`member: null`), the sentence says "Someone in this room" (`mobile.call_someone`). Never a
+key, and never the head of one, which a tile's label may fall back to.
 
 **A `cause` is not drawn.** `call_waiting` and `member_waits` carry edge's token for why
 (`call_waiting_to_be_let_in`, `call_group_unavailable` and others). The line is the same
@@ -1783,7 +1792,8 @@ on whatever device: a phone on its side is one, and so is a window made as small
 | **Focus** | One person large, the others in a strip: at the side on a wide window, at the bottom on a phone. The strip's last tile, "+30", opens People. The large place goes to whoever speaks, or to the person someone picked |
 | **A shared screen** | It takes the large place by itself, fitted whole and never cropped. A pinch or the mouse's wheel brings it closer, and a drag then moves it. The people are in the strip, whoever speaks first. With two shares the newest is large and the other is a tile. When it ends, the arrangement from before comes back |
 
-*To begin with:* one other person fills the stage, with one's own picture small in the lower corner (none in a voice
+*To begin with:* alone, there is the room's circle, as on the way in, or one's own picture with the camera on. One other
+person fills the stage, with one's own picture small in the lower corner (none in a voice
 call); two to four others are a grid; five or more are Focus. The person's own choice, Everyone or Focus, wins and lasts
 for the call. The two stand over the controls, on a very wide window at the start of their row, and on a phone in More;
 neither is on until the person chooses.
@@ -1802,8 +1812,10 @@ Someone who speaks on a further page changes places with whoever on this page ha
 is still there is never drawn anew.
 
 *A camera is cropped to its tile, never stretched, with room kept over the head. Without a picture, a tile is a calm
-circle with the initials, and the name.* Every tile has the name on it, except where one person fills the page and the top
-line has it. That somebody's microphone is off is not said: muting stops the frames and the node tells nobody, and
+circle with the initials, and the name.* The circle's colour goes by the name, so a person has the same one on the ring,
+before the call and in it; for someone nobody here can name it has a question mark. It stands clear of the name, and a tile
+too low for both has the name alone. Every tile has the name on it, except
+where one person fills the page and the top line has it. That somebody's microphone is off is not said: muting stops the frames and the node tells nobody, and
 frames that stopped can also be a link that is bad.
 
 **`stage(...)` is a function, with no drawing in it:** `(others, self, shares, pinned, speaker, arrangement, size, page) ->
@@ -1830,16 +1842,21 @@ control but Leave.
 **Whoever shares sees it all the time.** While a share lives, a mark on the top line says "You're sharing your whole
 screen" or "You're sharing one window", with Stop sharing beside it. On every other page the call bar says the same, with
 the same button. No notice takes its place and no panel covers it: a person who has forgotten that they share shows
-others what they did not mean to.
+others what they did not mean to. A phone's system is asked once what to share: while it asks, another press asks nothing.
 
 **The controls** are round, at the bottom, each an icon with its word under it: Mute, Stop video, Share, People, Chat,
 More, Leave. The one for the camera is there in a video call the node carries video for, while this device has a camera.
 On a phone Share is in More. Leave is red, the only one that is, and always the last. A control says its state in
 the icon and in the word: Unmute, Start video. They are at least 48 dp, and they do not hide by themselves. A word is never
-cut: at large text or in a long language the row wraps.
+cut: at large text or in a long language the row wraps. Where the stage is too low for that (a panel open on a small phone,
+a phone's keyboard under the chat), the words go, all of them at once, and the circles stand in one row: nothing stands
+over the top line, the notice or a person. A screen reader hears the words all the same, and with the room they are back.
+The line with the pages goes in the same way, after them (`stageRoom(...)`, with its own test), and a row of pictures too
+low to press is not drawn, nor is anything decoded for it.
 
-**One panel at a time:** Chat, People, More, or what can be shared. On a wide window it stands beside the stage, on a
-phone it takes the lower part of the page and the stage the upper, and the call stays in sight. Each has its name and a
+**One panel at a time:** Chat, People, More, or what can be shared. On a wide window, and on a phone on its side, it
+stands beside the stage; on an upright phone it takes the lower part of the page and the stage the upper (§2.3). The call
+stays in sight. Each has its name and a
 close, and the control that opened it closes it too. Opening one puts the other away. No panel is
 open when a call starts, so a message could go unseen: the Chat control carries the number of messages that came since
 the call began or the chat was last on screen, beside the call or on its own page. It is the value of `btn_call_chat`, and
@@ -1847,7 +1864,10 @@ is read out once when it goes from none to one, not for each message. `unread(..
 messages are not counted, and none is until the room was read once.
 
 **One notice at a time,** over the picture under the top line, in words, with its one act beside it. The others are
-counted ("2 more", which opens More, where they are listed). The order:
+counted ("2 more", which opens More, where they are listed). It leaves a grid or a strip the room of one row; where one
+picture is the page it may reach down to the controls, and one's own small picture gives way to it. What does not fit of
+its words is reached by a scroll. Where there is no room for a line of it with its act (a phone's keyboard is open, large
+text beside a panel), it waits until there is, and More lists it with the others meanwhile. The order:
 
 1. *The call does not work, or something needs the person:* can't reach the others (Rejoin); can't connect to {who} (Try
    again, where it helps; else More, where the reason is in full); the microphone did not start (Try again); the camera did
@@ -1863,24 +1883,33 @@ An act that opens More is not there while More is open. In a call too big for vi
 not start: it would not be sent.
 
 `rank(...)` is a function too, tested over every value of `call.line`, so a line with no place in the order fails the
-test. The person is always named. A contact who is not named yet makes the app read the contacts again, once per person;
-until then, and for someone who is no contact, the short key stands, as in the chat (§2). It never says "Someone left".
+test. Whoever is or was in the call is always named. A contact who is not named yet makes the app read the contacts
+again, once per person; until then, and for someone who is no contact, the short key stands, as in the chat (§2). It never
+says "Someone left". A sentence about someone who is not in the call (must update, is in another call, waits) has a name
+in it or "Someone in this room", and no key (§2.7); and that somebody is in another call is said once, by the ring's own
+line where it found them so.
 
-**Before a call:** the name, and two large buttons, Voice call and Video call. Under them is one quiet row with how the
+**Before a call:** the name, once, in the top line as on every page (CSD-149 §2.1); the room's circle; and two large
+buttons, Voice call and Video call, in sight without a scroll on a phone on its side too. Under them is one quiet row with how the
 others hear of it ("Ring them"), which opens the three choices. Then, only where it is true, one short line: the call
 ends when the app leaves the screen (a phone or a browser, never a computer, whatever the width of its window). Who may
 keep what is sent belongs here too, once a node says it (below).
 
-**A ring** is the same banner in the same language: the name, "Video call", and two round buttons, Decline and Answer.
+**A ring** is the same banner in the same language: the name, "Video call", and two round buttons, Decline and Answer:
+beside the name, or under it where the words need the width, and both there at any text size. Each is pressed once: a
+second press in the same breath tells the caller nothing more. Over a call's stage the banner keeps clear of the notch.
 
 **After a call** the page says "Call ended", how long it was where somebody else was in it, Call again, and Back to the
 chat. Under Call again stands what it sends, "Video call · Ring them" (L12). Why it ended is said only
-where it is more than that somebody left. The person who presses Leave is not shown this page: they are back in the chat
+where it is more than that somebody left. On a phone on its side the time stands beside "Call ended", so that Call again is
+in sight without a scroll. The person who presses Leave is not shown this page: they are back in the chat
 at once, as today, because they know it ended.
 
-**Over any picture everything can be read.** A dark shade lies under the top line and the controls, and words over a
-picture stand on a dark ground, at 4.5 to 1 against white and black pictures alike. The page keeps clear of the notch and
-the system's bars, upright and on its side, and works at twice the text size, right to left, and with every row of a
+**Over any picture everything can be read.** Where a picture is the page a dark shade lies under the top line and the
+controls, and words over a
+picture stand on a dark ground, at 4.5 to 1 against white and black pictures alike. A mouse that rests on the large picture
+does not change its colours. The page keeps clear of the notch and
+the system's bars and the keyboard, upright and on its side, and works at twice the text size, right to left, and with every row of a
 panel reached by scrolling.
 
 **"You're muted" and the microphone.** Muting stops what is sent, at once; it does not close the microphone (`CallAudio`:
@@ -1890,8 +1919,9 @@ is looked at, it stays in memory for a moment, and nothing of it is kept, sent o
 **What a picture costs.** This device decodes only what it draws: a tile on another page, a stage behind another screen
 and a hidden window decode nothing. A picture that comes back into view waits for the next keyframe, at most 2 s, and
 shows the initials until then. Sound is never cut for it. Decoding less saves work on this device and nothing on the
-network. How many pictures one device can show at once is to be measured before a number is written here (to begin with,
-9 on a computer and 6 on a phone); the rest show initials.
+network. The app sets no limit to how many pictures it shows at once: today's node carries video between two people, so
+more than the other's picture and what is shared does not come. Before a node carries more, the number is measured and
+written here (to begin with, 9 on a computer and 6 on a phone), and the rest show initials.
 
 **What today's node carries, said as it is.** Four people with sound, and video and sharing for two. Over two, the stage
 shows initials and one line with the node's own number. There is no empty grid and no greyed-out button. The stage with
@@ -1958,7 +1988,7 @@ refused before any screen is drawn. `NodeRoutesTableTest` holds the client to bo
 | is a call live, before joining | `GET /v1/chat/{room}/call` → `{live, attendees[], my_state, frame_budget_bytes, service_tier, save_state, room_may_keep: {allowed, says}, visible_to_watcher: {visible, says}}` | CIRISServer | **agreed for 0.5.246** (CIRISServer#859). `live` = a `chat:call:v1` row seen within 60 s, re-issued while attending. Both facts are present before join; each `says` is a `call.*` id with English, localized like the refusals. 0.6.0 carries no stream list here (CIRISServer): streams come from `stream_added` |
 | which call this node is in, and a call that gives way | `GET /v1/chat/{room}/call` → `joined: null \| {call_id, stream_id, in_call, attendees, legs, …}`; on the call's socket `call_replaced {call_id, why}` (`call_id` is the call that stays; `why`: `both_called`, `rung`, `live_call`), then `call_ended`; `POST …/call` on a node already in a call answers `already_joined: true` with that call, a new `stream_id` and a new `frames_ticket` | CIRISServer | **live on 0.7.1** (`src/call_ring.rs` `give_way`; `call_scenarios.py` `both_press_call`). The end's word is `hung_up` on 0.7.1 and `replaced` (`call.end.replaced`) on a 0.7.2 node (seen 2026-12-17, §2.7). Read by §2.5 |
 | join | `POST /v1/chat/{room}/call {video, relay?, default_layer?}` → `{call_id, stream_id, epoch, frame_budget_bytes, service_tier, attendees[], legs[]}`; refusals `call.not_a_member`, `call.anonymous_mode`, `call.privacy_rung`, `call.room_locked`, `call.keep_refused` (the call goes on unkept), `call.plumbing` | CIRISServer | **agreed for 0.5.246**; the person's signer goes to `join_call_as` |
-| what a node with per-device calls says | on the call's socket: `call_waiting {cause}`, `call_started`, `first_sound {asked_ms, let_in_ms, heard_ms}`, `start_a_new_call {why}`, `member_waits {member \| null, cause}`, `member_must_update {member, node}`, `member_in_other_call {member, node}`, `own_media_withheld {stream}`, `own_media_resumed {withheld_ms}`, `target_bitrate {bps}`, `not_alerted {why}`, `attendee_device_joined \| attendee_device_left {member, node}`, and `call_ended {ended, reason_id}` with `call.end.not_let_in \| removed \| start_a_new_call \| not_started \| backgrounded \| replaced` | CIRISServer · CIRISEdge 47.4.4 | **0.7.1: not sent. 0.7.2** (`next/0.7.2` at ee4717bd, `src/call_routes.rs`), promised by `chat:call:devices` in `features`; untagged when this was written. Read by §2.7. On two real nodes a join was not let in (§2.7): **open (CIRISServer)** |
+| what a node with per-device calls says | on the call's socket: `call_waiting {cause}`, `call_started`, `first_sound {asked_ms, let_in_ms, heard_ms}`, `start_a_new_call {why}`, `member_waits {member \| null, cause}`, `member_must_update {member, node}`, `member_in_other_call {member, node}`, `own_media_withheld {stream}`, `own_media_resumed {withheld_ms}`, `target_bitrate {bps}`, `not_alerted {why}`, `attendee_device_joined \| attendee_device_left {member, node}`, and `call_ended {ended, reason_id}` with `call.end.not_let_in \| removed \| start_a_new_call \| not_started \| backgrounded \| replaced` | CIRISServer · CIRISEdge 47.4.4 | **0.7.1: not sent. 0.7.2** (`next/0.7.2` at ee4717bd, `src/call_routes.rs`), promised by `chat:call:devices` in `features`; untagged when this was written. On 0.7.8 each of these has `person`, the fed-ID, beside a `member` it knows (`src/call_routes.rs`, `name_people`). Read by §2.7. On two real nodes a join was not let in (§2.7): **open (CIRISServer)** |
 | leave | `DELETE /v1/chat/{room}/call` | CIRISServer | **agreed for 0.5.246** |
 | the room's chat beside the call | `POST /v1/communities/{community_id}/leave` (CSD-091 `leave`) | CIRISServer | **not offered here**: the chat drawn beside a call is CSD-091's screen with `onLeft = null`, so Leave (leaving the ROOM, not the call) is hidden while the call goes on; it is on the room's own chat |
 | an encoded frame in and out | `WS /v1/chat/{room}/call/frames` v1. One binary message is one frame, integers big-endian. Out: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| payload`. In: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| pub_len u16 \| publisher (UTF-8 key_id) \| stream_id [32] \| epoch u64 \| chunk_seq u64 \| payload`. A payload over `frame_budget_bytes` is refused by event, never cut. Text events, one JSON object each, members as key ids only (never display names): `attendee_joined {member, stream_id}`, `attendee_left {member, stream_id}`, `epoch_rolled {epoch}`, `tier_changed {tier}`, `video_paused {member, reason}`, `keep_refused {reason_id}`, `publish_refused {reason, budget?}` | CIRISServer | **agreed for 0.5.246**. Golden vectors at CIRISServer `tests/vectors/call_frames_v1.json`, pinned on both sides; a `ver` other than 1 is refused by name |

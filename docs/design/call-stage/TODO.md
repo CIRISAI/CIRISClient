@@ -15,8 +15,6 @@ English. What that round found is fixed:
 - "Stop everything" was 34 by 30 dp to press on a phone, in the whole app. It is 48 by 48 now, and looks the same.
 - "Reconnecting…" covered the initials in a small tile, and one's own name stood behind the controls when alone.
 
-Still weak: at 200 % on a phone a call of five shows one face a page, and alone one's own name is dim under the shade.
-
 ## The next set of pictures, with the real screen
 
 - before the call, ringing out, the incoming ring, after the call

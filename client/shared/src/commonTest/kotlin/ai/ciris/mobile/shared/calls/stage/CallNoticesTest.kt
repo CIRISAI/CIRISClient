@@ -52,6 +52,13 @@ class CallNoticesTest {
         assertEquals(NoticeKind.CAMERA, rank(s, NoticeFacts(cameraMissing = true)).first().kind)
     }
 
+    /** The node says it twice of one person, as the ring's answer and as an event of its own; the person reads it once. */
+    @Test
+    fun whomTheRingFoundInAnotherCallIsSaidOnce() {
+        val s = call.copy(inOtherCall = setOf("b", "c"), rung = mapOf("b" to RungState.BUSY, "c" to RungState.RINGING))
+        assertEquals(listOf(NoticeKind.IN_OTHER_CALL to "c"), rank(s, NoticeFacts()).map { it.kind to it.who })
+    }
+
     @Test
     fun aDeviceWaitingToBeLetInIsNotStranded() =
         assertFalse(rank(call.copy(strandedSaid = true, waiting = true), NoticeFacts()).any { it.kind == NoticeKind.STRANDED })

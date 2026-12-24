@@ -117,6 +117,17 @@ class RingingTest {
         assertEquals(listOf("c-2"), w.ringing.value.map { it.callId })
     }
 
+    @Test fun aRingIsDeclinedOnceAndNotAfterItWasAnswered() = runTest {
+        val t = FakeRing()
+        val w = RingWatcher(t, backgroundScope)
+        w.apply(RingEvent.Ringing(ring("a")))
+        w.decline("a", DeclineReason.DECLINED); w.decline("a", DeclineReason.DECLINED)
+        assertEquals(listOf("a" to DeclineReason.DECLINED), t.declined)
+        w.apply(RingEvent.Ringing(ring("b")))
+        w.answered("b"); w.decline("b", DeclineReason.DECLINED)
+        assertEquals(1, t.declined.size)
+    }
+
     @Test fun answeringStopsTheRingHere() = runTest {
         val w = RingWatcher(FakeRing(), backgroundScope)
         w.apply(RingEvent.Ringing(ring("a")))

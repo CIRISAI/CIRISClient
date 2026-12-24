@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +72,7 @@ fun CallBar(
         // The room's name beside the buttons where they leave it room, else over them: on a phone their words fill the line.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             TextButton(
@@ -92,16 +95,21 @@ fun CallBar(
                     )
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterVertically)) {
+            // In the bar's own ink: the brand's red is too faint on this ground.
+            val ink = MaterialTheme.colorScheme.onPrimaryContainer
+            val quiet = ButtonDefaults.outlinedButtonColors(contentColor = ink)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.align(Alignment.CenterVertically),
+            ) {
             if (live != null) {
                 OutlinedButton(
-                    onClick = { call.setMuted(!muted) },
+                    onClick = { call.setMuted(!muted) }, colors = quiet, border = BorderStroke(1.dp, ink),
                     modifier = Modifier.testableWithHandler("btn_call_bar_mute") { call.setMuted(!muted) },
                 ) { Text(localizedString(if (muted) "mobile.call_unmute" else "mobile.call_mute")) }
                 // As on the call's own page: a camera to turn on or off, in a video call the node carries video for.
                 if (call.videoCall && live.videoAllowed && !videoUnavailable) {
                     OutlinedButton(
-                        onClick = { call.setCameraOff(!cameraOff) },
+                        onClick = { call.setCameraOff(!cameraOff) }, colors = quiet, border = BorderStroke(1.dp, ink),
                         modifier = Modifier.testableWithHandler("btn_call_bar_camera") { call.setCameraOff(!cameraOff) },
                     ) { Text(localizedString(if (cameraOff) "mobile.call_video_start" else "mobile.call_video_stop")) }
                 }
