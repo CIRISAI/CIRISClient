@@ -1875,9 +1875,8 @@ private fun CIRISAppSession(
     val consentViewModel: ConsentViewModel = viewModel {
         ConsentViewModel(apiClient)
     }
-    // The person's own consent record (CSD-054) is app-scoped, and its screen
-    // shows the record it holds while it reloads: without this the next
-    // signer-in read the previous owner's stream for the whole reload. Same
+    // The person's own consent record (CSD-054) is app-scoped: without this it
+    // held the previous owner's stream after they had signed out. Same
     // key and condition as the Manage Consent reset above (PR #116): under
     // Home Assistant ingress the token stays null by design and is a session.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
@@ -3858,9 +3857,8 @@ private fun CIRISAppSession(
             Screen.Consent -> {
                 val consentData by consentViewModel.consentData.collectAsState()
                 val isConsentLoading by consentViewModel.isLoading.collectAsState()
-                val consentError by consentViewModel.error.collectAsState()
 
-                // Start/stop polling based on screen visibility
+                // Each visit asks anew (CSD-054); leaving stops the poll.
                 DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
                     consentViewModel.startPolling()
@@ -3870,36 +3868,19 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(consentError) {
-                    consentError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
-                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
-
                 ConsentScreen(
                     consentData = consentData,
                     isLoading = isConsentLoading,
-                    onStreamSelect = { streamId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
-                        consentViewModel.changeStream(streamId)
-                    },
-                    onRequestPartnership = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
-                        consentViewModel.requestPartnership()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
-                        consentViewModel.refresh()
-                    },
+                    onStreamSelect = consentViewModel::changeStream,
+                    onRequestPartnership = consentViewModel::requestPartnership,
+                    onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
+                    writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
                     // The partnership queue (CSD-054 §7).
                     partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
                     partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
+                    onTogglePartnershipHistory = consentViewModel::togglePartnershipHistory,
                 )
             }
 

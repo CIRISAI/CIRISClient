@@ -7,6 +7,8 @@ import ai.ciris.mobile.shared.approvals.IdentityCapabilities
 import ai.ciris.mobile.shared.approvals.IdentityChange
 import ai.ciris.mobile.shared.approvals.IdentityProfile
 import ai.ciris.mobile.shared.approvals.IdentityProfileStatus
+import ai.ciris.mobile.shared.models.AgentRead
+import ai.ciris.mobile.shared.models.PartnershipOptionsDto
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.federation.YubiKeyStatus
@@ -265,7 +267,7 @@ class GreyedControlDrawnTest {
         }
     }
 
-    // ── the consent page: the arrangement the person is on, and reading it again ──
+    // ── the consent page: the arrangement the person is on ──
 
     @Test
     fun theConsentPagesGreyedButtonsStartNothing() {
@@ -273,6 +275,7 @@ class GreyedControlDrawnTest {
         var read = 0
         val current = mutableStateOf("temporary")
         val loading = mutableStateOf(false)
+        val named = AgentRead.Ok(PartnershipOptionsDto(requiredCategories = listOf("interaction")))
         draw({
             ConsentScreen(
                 consentData = ConsentScreenData(
@@ -280,16 +283,20 @@ class GreyedControlDrawnTest {
                     availableStreams = listOf(ConsentStreamInfo("partnered", "Partnered", "You both agree.")),
                 ),
                 isLoading = loading.value, onStreamSelect = {}, onRequestPartnership = { asked += 1 },
-                onRefresh = { read += 1 }, onNavigateBack = {},
+                onRefresh = { read += 1 }, onNavigateBack = {}, partnershipOptions = named,
             )
         }) {
             runsOnce("btn_stream_partnered") { asked }
             runsOnce("btn_consent_refresh") { read }
 
             current.value = "partnered"
+            frames()
+            startNothing("btn_stream_partnered") { asked }
+
+            // While a read is out its cards are gone (CSD-054), and only the refresh stands, off.
             loading.value = true
             frames()
-            startNothing("btn_stream_partnered", "btn_consent_refresh") { asked to read }
+            startNothing("btn_consent_refresh") { asked to read }
         }
     }
 

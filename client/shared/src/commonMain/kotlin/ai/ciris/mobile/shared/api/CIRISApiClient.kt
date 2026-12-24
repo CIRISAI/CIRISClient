@@ -98,7 +98,6 @@ import ai.ciris.api.models.ShutdownRequest as SdkShutdownRequest
 import ai.ciris.api.models.NativeTokenRequest as SdkNativeTokenRequest
 import ai.ciris.api.models.StateTransitionRequest as SdkStateTransitionRequest
 import ai.ciris.api.models.ConfigUpdate as SdkConfigUpdate
-import ai.ciris.api.models.ConsentRequest as SdkConsentRequest
 import ai.ciris.api.models.ConfigValue
 import ai.ciris.api.models.AdapterActionRequest
 import io.ktor.client.*
@@ -12477,49 +12476,30 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    suspend fun grantConsent(stream: String, categories: List<String> = emptyList(), reason: String? = null): ConsentGrantData {
+    /**
+     * Change the person's consent stream, or ask for a partnership (stream `partnered`). [stream] and [categories] go out in
+     * the AI assistant's own spelling: one that this app doesn't know must not be sent as another, or left out.
+     */
+    suspend fun grantConsent(stream: String, categories: List<String> = emptyList()) {
         val method = "grantConsent"
-        logInfo(method, "Granting consent: stream=$stream, categories=$categories")
-
-        return try {
-            val streamEnum = try {
-                ai.ciris.api.models.ConsentStream.valueOf(stream.uppercase())
-            } catch (e: IllegalArgumentException) {
-                ai.ciris.api.models.ConsentStream.TEMPORARY
+        logInfo(method, "POST $baseUrl/v1/consent/grant stream=$stream categories=$categories")
+        val client = federationHttpClient()
+        try {
+            val response = client.post("$baseUrl/v1/consent/grant") {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject {
+                    put("user_id", "current_user") // required, and replaced by the session's own
+                    put("stream", stream)
+                    put("categories", JsonArray(categories.map(::JsonPrimitive)))
+                }.toString())
             }
-            val categoryEnums = categories.mapNotNull { cat ->
-                try {
-                    ai.ciris.api.models.ConsentCategory.valueOf(cat.uppercase())
-                } catch (e: IllegalArgumentException) {
-                    null
-                }
-            }
-            val request = SdkConsentRequest(
-                stream = streamEnum,
-                categories = categoryEnums,
-                reason = reason,
-                userId = "current_user" // userId is required
-            )
-            val response = consentApi.grantConsentV1ConsentGrantPost(request, authHeader())
-            logDebug(method, "Response: status=${response.status}")
-
-            if (!response.success) {
-                logError(method, "API returned non-success status: ${response.status}")
-                throw answered(response, "API error: HTTP ${response.status}")
-            }
-
-            val body = response.body()
-            logInfo(method, "Consent granted: userId=${body.userId}, stream=${body.stream}")
-
-            ConsentGrantData(
-                userId = body.userId,
-                stream = body.stream.value,
-                grantedAt = body.grantedAt.toString(),
-                expiresAt = body.expiresAt?.toString()
-            )
+            if (!response.status.isSuccess()) throw answered(response, "API error: HTTP ${response.status.value}")
         } catch (e: Exception) {
             logException(method, e, "stream=$stream")
             throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -12607,33 +12587,6 @@ class CIRISApiClient internal constructor(
                 decidedAt = null,
                 reason = body.message
             )
-        } catch (e: Exception) {
-            logException(method, e)
-            throw e
-        }
-    }
-
-    suspend fun requestPartnership(reason: String? = null) {
-        val method = "requestPartnership"
-        logInfo(method, "Requesting partnership, reason=$reason")
-
-        try {
-            // Use grantConsent with PARTNERED stream to request partnership
-            val request = SdkConsentRequest(
-                stream = ai.ciris.api.models.ConsentStream.PARTNERED,
-                categories = emptyList(),
-                reason = reason ?: "Partnership requested via mobile app",
-                userId = "current_user"
-            )
-            val response = consentApi.grantConsentV1ConsentGrantPost(request, authHeader())
-            logDebug(method, "Response: status=${response.status}")
-
-            if (!response.success) {
-                logError(method, "API returned non-success status: ${response.status}")
-                throw answered(response, "API error: HTTP ${response.status}")
-            }
-
-            logInfo(method, "Partnership request submitted")
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -18501,13 +18454,6 @@ data class StreamMetadataData(
     val learningEnabled: Boolean,
     val identityRemoved: Boolean,
     val requiresCategories: Boolean
-)
-
-data class ConsentGrantData(
-    val userId: String,
-    val stream: String,
-    val grantedAt: String,
-    val expiresAt: String?
 )
 
 data class ConsentImpactReportData(
