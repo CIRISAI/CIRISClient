@@ -141,9 +141,7 @@ private fun positionCost(pos: String, shaping: ShapingOptions): String {
     val here = PrivacyFigures.of(shaping.thisDevice)
     val figures = listOfNotNull(
         here.latencySeconds?.let { localizedString("mobile.setup_privacy_fig_wait", mapOf("time" to timeFigure(it))) },
-        here.bytesPerSecond?.let {
-            localizedString("mobile.setup_privacy_fig_speed", mapOf("speed" to localizedString("mobile.setup_privacy_unit_bytes_per_s", mapOf("n" to it.toString()))))
-        },
+        here.bytesPerSecond?.let { localizedString("mobile.setup_privacy_fig_speed", mapOf("speed" to speedFigure(it))) },
         here.monthlyBytes?.let { localizedString("mobile.setup_privacy_fig_data", mapOf("data" to dataFigure(it))) },
     )
     val mobile = PrivacyFigures.of(shaping.mobileData.takeIf { shaping.isPhone })
@@ -187,6 +185,10 @@ private fun timeFigure(seconds: Double): String {
     }
     return localizedString(if (one) "mobile.setup_privacy_unit_second" else "mobile.setup_privacy_unit_seconds", mapOf("n" to figure(seconds, language)))
 }
+
+@Composable
+private fun speedFigure(bytesPerSecond: Long): String =
+    localizedString("mobile.setup_privacy_unit_bytes_per_s", mapOf("n" to bytesPerSecond.toString()))
 
 @Composable
 private fun dataFigure(bytes: Long): String {
