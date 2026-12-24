@@ -73,14 +73,14 @@ fields:
     use: display-only
     type: "enum[phone,laptop,agent]"
     example: "laptop"
-    renders: "the wire's token as text (laptop, phone, agent), not translated, beside an icon for the class; untagged"
-    tag: "proposed:txt_identity_management_key_class.<occurrence>"
+    renders: "the wire's token as text (laptop, phone, agent), not translated, beside an icon for the class"
+    tag: "txt_identity_management_key_class.*"
   - ceg: x_private:has_encryption_pubkeys
     use: display-only
     type: bool
     example: true
     renders: "a chip (mobile.identity_has_encryption) when the occurrence is a Self-DEK recipient; nothing when it is not — an occurrence without them is fail-secure EXCLUDED from the cascade, and that absence is currently drawn as an absence"
-    tag: "proposed:chip_identity_management_key_encryption.<occurrence>"
+    tag: "chip_identity_management_key_encryption.*"
   - ceg: "hardware_custody:{platform}"
     bind: {platform: tpm}
     use: display-only
@@ -93,8 +93,8 @@ fields:
     use: display-only
     type: timestamp
     example: "2026-09-01T11:02:44Z"
-    renders: "2026-09-01T11:02:44Z (raw RFC-3339, unformatted; untagged)"
-    tag: "proposed:txt_identity_management_key_since.<occurrence>"
+    renders: "2026-09-01T11:02:44Z (raw RFC-3339, unformatted)"
+    tag: "txt_identity_management_key_since.*"
   - ceg: x_private:occurrence_label
     use: display-only
     type: string
@@ -128,14 +128,14 @@ fields:
     tag: "identity_revoke_incomplete"
 ```
 
-Five of the twelve rows are `proposed:` (the class, the encryption chip, when the key was
-added, hardware custody and reachability), and two of those are `unconfirmed`. The roster
+Two of the twelve rows are `proposed:` (hardware custody and reachability), and both
+are `unconfirmed`. The roster
 and two things inside each row are tagged (`identity_device_list`,
 `identity_row_{occurrenceKeyId}`, `identity_label_{occurrenceKeyId}`,
 `identity_revoked_{occurrenceKeyId}`: `IdentityManagementScreen.kt:308, 316, 337, 349`; the
 self key, `identity_self_key_id` at `:230`; the enrolled fedcode, `identity_enroll_fedcode`
 at `:582`), so a flow can count devices, read their names and see which are revoked. The
-class, the chip and the date are drawn untagged.
+class, the chip and the date are drawn under their derived tags.
 
 **Reachable or private, per device (0.5.218).** Announce is per device, and
 the public roster is exactly the devices a person chose to announce on (#655).
@@ -154,9 +154,9 @@ adds a device to this person's identity (CC 3.3.6).
 
 ```yaml csd:states
 populated: {tag: identity_device_list}
-empty:     {tag: "proposed:state_identity_management_keys__empty", renders: "an answered roster with no rows. The code draws mobile.identity_roster_unreadable for it (IdentityManagementScreen.kt:294, untagged; gap roster-empty-drawn-unreadable)"}
-loading:   {tag: "proposed:state_identity_management_keys__loading", renders: "a 14dp progress affordance and mobile.common_loading under the roster heading (:288), untagged, and only while no rows are held (gap roster-reread-keeps-rows)"}
-error:     {tag: "proposed:state_identity_management_keys__error", renders: "mobile.identity_roster_unreadable in the roster's place (:294, untagged), under the error banner identity_error (:275), which is section 2.1's load_error"}
+empty:     {tag: "proposed:state_identity_management_keys__empty", renders: "an answered roster with no rows. The code draws mobile.identity_roster_unreadable for it (IdentityManagementScreen.kt:294, as __error; gap roster-empty-drawn-unreadable)"}
+loading:   {tag: state_identity_management_keys__loading, renders: "a 14dp progress affordance and mobile.common_loading under the roster heading (:288), and only while no rows are held (gap roster-reread-keeps-rows)"}
+error:     {tag: state_identity_management_keys__error, renders: "mobile.identity_roster_unreadable in the roster's place (:294), under the error banner identity_error (:275), which is section 2.1's load_error"}
 ```
 
 `identity_notice` (:260) is the success counterpart and must never carry a
@@ -350,15 +350,15 @@ instances:
   # roster-audience-unread). The bundle has no sentence for it yet (section 7, question 5).
   - {id: public_note, primitive: FieldRow, of: roster, present: "roster = ok and roster.public"}
   # One card per key: its name or 'A device you haven't named yet' (mobile.device_unnamed_title), the short key in
-  # mono under it, then 'Revoked', the class, the encryption chip and when it was added (the last three untagged).
+  # mono under it, then 'Revoked', the class, the encryption chip and when it was added.
   - {id: key, primitive: ItemRow, of: roster, per: occurrence, present: listed, was: "identity_row_${occ.occurrenceKeyId}"}
   - {id: key_name, primitive: FieldRow, of: roster, per: occurrence, present: listed, was: "identity_label_${occ.occurrenceKeyId}"}
-  - {id: key_class, primitive: FieldRow, of: roster, per: occurrence, present: listed}
-  - {id: key_since, primitive: FieldRow, of: roster, per: occurrence, present: listed}
+  - {id: key_class, primitive: FieldRow, of: roster, per: occurrence, present: listed, was: "txt_identity_management_key_class.${occ.occurrenceKeyId}"}
+  - {id: key_since, primitive: FieldRow, of: roster, per: occurrence, present: listed, was: "txt_identity_management_key_since.${occ.occurrenceKeyId}"}
   - {id: key_revoked, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.revoked", was: "identity_revoked_${occ.occurrenceKeyId}"}
   # 'Hasn't agreed yet' (mobile.identity_not_agreed_badge): listed, and the device never agreed to the binding.
   - {id: key_unagreed, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.unagreed", was: "identity_unagreed_${occ.occurrenceKeyId}"}
-  - {id: key_encryption, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.encryption"}
+  - {id: key_encryption, primitive: Chip, of: roster, per: occurrence, present: "listed and roster.encryption", was: "chip_identity_management_key_encryption.${occ.occurrenceKeyId}"}
   - {id: label_editor, primitive: CardShell, present: editing, was: identity_label_editor}
   - {id: label_field, primitive: Field, var: label_draft, present: editing, was: input_identity_device_label}
   - {id: label_refusal, primitive: FieldRow, present: "editing and label_result = refused", was: identity_label_refusal}
@@ -813,7 +813,7 @@ expect:
   state: populated
   visible: [identity_self_key_id, identity_device_list]
   count: {of: "identity_row_*", min: 1}
-  each: {of: "proposed:txt_identity_management_key_class.*", one_of: [phone, laptop, agent]}
+  each: {of: "txt_identity_management_key_class.*", one_of: [phone, laptop, agent]}
 ```
 
 Name a device that has no name: click `btn_identity_label_<occurrenceKeyId>`, type into

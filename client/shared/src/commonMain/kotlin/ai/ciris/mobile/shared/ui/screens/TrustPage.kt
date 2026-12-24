@@ -674,7 +674,7 @@ private fun LoadingCard() {
 @Composable
 private fun ErrorCard(error: String, onRetry: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("state_trust_ladder__error"),
         colors = CardDefaults.cardColors(containerColor = SemanticColors.Default.surfaceError)
     ) {
         Column(

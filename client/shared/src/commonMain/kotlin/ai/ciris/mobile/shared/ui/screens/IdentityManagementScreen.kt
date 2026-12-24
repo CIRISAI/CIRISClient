@@ -72,6 +72,17 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
+ * The roster's state, as CSD-037 names it. `loading` while a read is out, also under rows read before. The view model
+ * keeps an answer with no rows as unreadable, so that one says `error` too.
+ */
+private fun keysState(loading: Boolean, unreadable: Boolean, noRows: Boolean): String = when {
+    loading -> "loading"
+    unreadable -> "error"
+    noRows -> "empty"
+    else -> "populated"
+}
+
+/**
  * **My keys** (the Identity Management surface) — "manage my self + log in as myself on another device"
  * (CIRISServer#76, CEG §5.6.8.8 / §11.7). The client half of the second-occurrence /
  * laptop-loss-resilience feature.
@@ -184,7 +195,8 @@ fun IdentityManagementScreen(
                 .fillMaxSize()
                 .padding(pad)
                 .padding(horizontal = 16.dp)
-                .testableVerticalScroll(),
+                .testableVerticalScroll()
+                .testable("state_identity_management_keys", keysState(loading, rosterUnreadable, occurrences.isEmpty())),
         ) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -269,17 +281,22 @@ fun IdentityManagementScreen(
             )
             Spacer(Modifier.height(8.dp))
             if (loading && occurrences.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testable("state_identity_management_keys__loading"),
+                ) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(localizedString("mobile.common_loading"), fontSize = 12.sp)
                 }
             } else if (rosterUnreadable && occurrences.isEmpty()) {
                 // A failed or empty read: never "no keys enrolled" under it.
+                val unreadable = localizedString("mobile.identity_roster_unreadable")
                 Text(
-                    localizedString("mobile.identity_roster_unreadable"),
+                    unreadable,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("state_identity_management_keys__error", unreadable),
                 )
             } else if (occurrences.isEmpty()) {
                 Text(
@@ -363,15 +380,18 @@ fun IdentityManagementScreen(
                                             occ.deviceClass,
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.testable("txt_identity_management_key_class.${occ.occurrenceKeyId}", occ.deviceClass),
                                         )
                                         if (occ.hasEncryptionPubkeys) {
+                                            val encryption = localizedString("mobile.identity_has_encryption")
                                             Spacer(Modifier.width(8.dp))
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
                                                 color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                modifier = Modifier.testable("chip_identity_management_key_encryption.${occ.occurrenceKeyId}", encryption),
                                             ) {
                                                 Text(
-                                                    localizedString("mobile.identity_has_encryption"),
+                                                    encryption,
                                                     fontSize = 10.sp,
                                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
@@ -384,6 +404,7 @@ fun IdentityManagementScreen(
                                             it,
                                             fontSize = 10.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.testable("txt_identity_management_key_since.${occ.occurrenceKeyId}", it),
                                         )
                                     }
                                 }

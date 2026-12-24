@@ -244,7 +244,7 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
 instances:
-  - {id: directed, primitive: CardShell}
+  - {id: directed, primitive: CardShell, was: card_self_directed}
   - id: standings
     primitive: StateBlock
     of: standings
@@ -255,7 +255,7 @@ instances:
       refused:          "standings = ok and standings.kind = refused"
       not_on_this_node: "standings = ok and standings.kind = not_mounted"
       populated:        answered
-    was: {loading: progress_self_standing, error: banner_self_unreachable, refused: banner_self_refused, not_on_this_node: state_node_self_standings, populated: row_self_node_key}
+    was: {loading: progress_self_standing, error: banner_self_unreachable, refused: banner_self_refused}
   - {id: node_key, primitive: FieldRow, of: standings, present: answered, was: row_self_node_key}
   - {id: unreadable_axes, primitive: FieldRow, of: standings, present: "answered and standings.partial", was: banner_self_unreadable_axes}
   - {id: distinct_zeroes, primitive: FieldRow, of: standings, present: "answered and standings.notes", was: text_self_distinct_zeroes}
@@ -268,8 +268,8 @@ instances:
   - {id: under_delegation, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_delegation_$tag"}
   - {id: event, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_event_$tag"}
   - {id: counts, primitive: FieldRow, of: standings, per: axis, present: answered, was: "text_self_counts_$tag"}
-  - {id: act_result, primitive: FieldRow, present: "act_result != none"}
-  - {id: delegation_named, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = one"}
+  - {id: act_result, primitive: FieldRow, present: "act_result != none", was: [banner_self_act_recorded, banner_self_act_refused, banner_self_act_unreachable], was_why: "each outcome of an act is a banner of its own"}
+  - {id: delegation_named, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = one", was: row_self_owner_delegation}
   - {id: delegation_pick, primitive: Choice, var: picked, present: "composing and answered and standings.authority = several", was: "opt_${tagPrefix}_owner_delegation_$i"}
   - {id: no_delegation, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = none_held", was: text_self_no_owner_delegation}
   - {id: delegation_fallback, primitive: FieldRow, of: standings, present: "composing and answered and typed", was: text_self_delegation_fallback}
@@ -304,9 +304,8 @@ acts:
   - {id: dialog_cancel, present: composing, effect: [{set: {dialog: none}}], was: btn_self_cancel}
 ```
 
-**Old tags.** The tags the scan can read are under `was:` above. The rest are
-passed to a helper as an argument or built in a `testTag =` named argument, which
-the scan does not read, so they cannot be listed there. Nothing is renamed with
+**Old tags.** Each is under `was:` above, but for `btn_self_declare_legal_compulsion`,
+one of `declare`'s family there. Nothing is renamed with
 this card; the flow and CIRISAgent's five-platform gate drive the old names.
 
 | today | derived |

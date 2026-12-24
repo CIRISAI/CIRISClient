@@ -66,7 +66,7 @@ fields:
 ```yaml csd:states
 populated: {tag: canvas_trust_graph, renders: "the canvas with one vertex per peer the list named, around this device at the centre, the legend under it, and in the top bar the count line, '{count} peers · {canonical} canonical' (network.trust_graph.summary)"}
 empty:     {tag: empty_trust_graph, renders: "'No peers to visualize.' (network.trust_graph.empty), over the canvas with only this device at its centre: a 200 whose list is empty. Today it is also drawn on the first frame, before the read is asked (gap empty-drawn-before-the-first-read)"}
-loading:   {tag: "proposed:state_federation_trust_graph_peers__loading", renders: "a spinner over the empty canvas. Today a CircularProgressIndicator with no tag, drawn only while no peers are held (gaps loading-untagged, refresh-keeps-rows)"}
+loading:   {tag: state_federation_trust_graph_peers__loading, renders: "a spinner over the empty canvas. Today drawn only while no peers are held (gap refresh-keeps-rows)"}
 error:     {tag: federation_trust_graph_error, renders: "'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, a 404, or a body that does not decode. Never 'No peers to visualize.' with a red line under it. The code draws a 404 in a second block, federation_trust_graph_not_on_this_node (gap bare-404-drawn-as-not-on-this-node)"}
 refused:   {tag: "proposed:state_federation_trust_graph_peers__refused", renders: "the operator gate's 401 or 403, to a caller off the node's host with no owner session: auth.not_signed_in, auth.session_expired or auth.not_the_owner. Not built: drawn today as the error block (gap gate-refusal-drawn-as-failed-read)"}
 idle:      {tag: "proposed:state_federation_trust_graph_peers__idle", renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here"}
@@ -197,7 +197,7 @@ acts:
   # The top bar's refresh: always drawn and always enabled. It asks both again and sends nothing.
   - {id: refresh, effect: [{ask: peers}, {ask: identity}], was: btn_trust_graph_refresh}
   # A vertex: the tap leaves for the peer's detail (CIRISApp.kt:5093-5097, Screen.NetworkPeerDetail, CSD-104).
-  - {id: open_peer, per: peer, present: has_rows, effect: [{leave: true}]}
+  - {id: open_peer, per: peer, present: has_rows, effect: [{leave: true}], was: "btn_federation_trust_graph_open_peer.${v.peer.peer.keyId}"}
 ```
 
 **Reading the blocks.** Nothing on this screen writes. It reads the peer list
@@ -242,13 +242,10 @@ screen has today, so the draft flow drives the same tags it does now.
 | `federation_trust_graph_error`, `federation_trust_graph_not_on_this_node` (`ReadFailureBlock`, `:184-188`) | `state_federation_trust_graph_peers__error` |
 | `empty_trust_graph` (`:212`) | `state_federation_trust_graph_peers__empty` |
 
-Not in the Kotlin today: the block's root `state_federation_trust_graph_peers`
-and its `__idle`, `__loading`, `__refused` and `__populated` bodies; the centre's
-label `txt_federation_trust_graph_centre`; the count line
-`stat_federation_trust_graph_count`; the legend
-`card_federation_trust_graph_legend`; and a vertex,
-`btn_federation_trust_graph_open_peer.<peer>`, which is a hit test on the canvas
-with no tag. `entry` is not a control and draws nothing.
+Not in the Kotlin today: the block's `__idle`, `__refused` and `__populated`
+bodies, and the centre's label `txt_federation_trust_graph_centre`. A vertex,
+`btn_federation_trust_graph_open_peer.<peer>`, is a hit test on the canvas; its
+tag stands on the spot where the canvas draws it. `entry` is not a control and draws nothing.
 
 A rename touches the draft flow (`testing/flows/drafts/csd-046-network-trust-graph.yaml`,
 which drives `screen_federation_trust_graph`, `canvas_trust_graph` and
@@ -314,18 +311,6 @@ its entry in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
   open_while: 'InlineError\(msg\)'
-- id: loading-untagged
-  card: 'the block says its state in a tag, state_federation_trust_graph_peers, with state_federation_trust_graph_peers__loading while a read is out'
-  code: 'loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank canvas'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
-  open_until: 'state_federation_trust_graph_peers__loading'
-- id: parts-untagged
-  card: 'a vertex is btn_federation_trust_graph_open_peer.<peer>, the count line is stat_federation_trust_graph_count and the legend is card_federation_trust_graph_legend'
-  code: 'a vertex is a hit test on the canvas (detectTapGestures over the drawn positions) with no tag, and the count line and the legend register none, so no flow can open a peer from the graph, count its vertices or find the legend'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
-  open_until: '(?s)\A(?=.*btn_federation_trust_graph_open_peer)(?=.*stat_federation_trust_graph_count)(?=.*card_federation_trust_graph_legend)'
 - id: back-from-a-vertex-lands-on-the-list
   card: 'a vertex opens the peer''s detail, and back from it returns to the graph it was opened from'
   code: 'back from Screen.NetworkPeerDetail goes to Screen.NetworkPeers, the list (CSD-033), whichever screen opened it, in both the legacy back map and the shell''s; NetworkPeerDetail does not carry where it came from'
@@ -403,11 +388,9 @@ The draft drives `screen_federation_trust_graph`, `canvas_trust_graph` and
 asserts changes with this card. Its optional step asserts `tile_federation_map`
 absent on the hub, which is CSD-051's surface, not this card's.
 
-**Platforms.** All five. A vertex has no tag, so the populated assertion is the
-canvas and the count is not assertable (the list, CSD-033, carries the count;
-§2.2 `parts-untagged`).
+**Platforms.** All five. The draft's populated assertion is the canvas.
 
-**Not tested here.** Tapping a vertex (CSD-104's entry): it has no tag to press.
+**Not tested here.** Tapping a vertex (CSD-104's entry).
 
 **Observed on a node, and read from source.** Nothing in §2.1 was observed on
 a node. The answers of both reads and the gate's are read from source at

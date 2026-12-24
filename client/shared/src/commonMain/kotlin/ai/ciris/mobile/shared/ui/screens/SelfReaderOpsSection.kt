@@ -122,7 +122,10 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
 
     LaunchedEffect(Unit) { reloadStandings() }
 
-    SelfROpsCard(testTag = "card_self_directed") {
+    SelfROpsCard(
+        testTag = "card_self_directed",
+        inner = Modifier.testable("state_node_self_standings", standingsState(loading, outcome)),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -197,7 +200,7 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
                     glyph = ai.ciris.mobile.shared.ui.glyphs.GlyphName.INFO,
                 ),
                 // The card's derived tag (CSD-045 `standings`, state `not_on_this_node`).
-                tag = "state_node_self_standings",
+                tag = "state_node_self_standings__not_on_this_node",
                 inline = true,
             )
 
@@ -809,7 +812,10 @@ private fun ReaderPolicyCard(apiClient: CIRISApiClient) {
         loading = false
     }
 
-    SelfROpsCard(testTag = "card_reader_policy") {
+    SelfROpsCard(
+        testTag = "card_reader_policy",
+        inner = Modifier.testable("state_network_ops_fold", readerFoldState(loading, outcome)),
+    ) {
         Text(
             uiText("network_ops.reader.title", "What this reader honours (tier R)"),
             style = MaterialTheme.typography.titleSmall,
@@ -1341,14 +1347,34 @@ private fun SelfRBanner(
     }
 }
 
+/** The own-standing read's state, as CSD-045 names it. A re-read is `loading`, also while the last answer is still drawn. */
+private fun standingsState(loading: Boolean, outcome: SelfStandingOutcome?): String = if (loading) "loading" else when (outcome) {
+    null -> "idle"
+    is SelfStandingOutcome.Read -> "populated"
+    is SelfStandingOutcome.Refused -> "refused"
+    is SelfStandingOutcome.NotMounted -> "not_on_this_node"
+    is SelfStandingOutcome.Unreachable -> "error"
+}
+
+/** The reader's fold, as CSD-036 names its states. `unknown` is the node saying that it cannot read its own policy. */
+private fun readerFoldState(loading: Boolean, outcome: ReaderFoldOutcome?): String = if (loading) "loading" else when (outcome) {
+    null -> "idle"
+    is ReaderFoldOutcome.Read ->
+        if (outcome.response.standingValue == ReaderStanding.NO_JUDGEMENTS_HELD) "empty" else "populated"
+    is ReaderFoldOutcome.Unreadable -> "unknown"
+    is ReaderFoldOutcome.Refused -> "refused"
+    is ReaderFoldOutcome.Unreachable -> "error"
+}
+
+/** [inner] is the column's: it carries the state block of the read the card draws. */
 @Composable
-private fun SelfROpsCard(testTag: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SelfROpsCard(testTag: String, inner: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().testable(testTag),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = inner.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )

@@ -111,8 +111,8 @@ CSD-051's instance (`open_tile`); this card models only `NetworkPeersScreen.kt`.
   the trust pill, the last ten characters of its key id. The model keeps the
   row and its trust (`trust`, a Chip). The canonical mark, the label and the key
   are parts of the row and untagged. A tap opens the peer (CSD-104), which is
-  `open_peer`; its derived tag is drawn by nothing today, as the tap is on the
-  row itself (`peer_row_{keyId}`).
+  `open_peer`; the tap is on the row itself (`peer_row_{keyId}`), and its derived
+  tag is on what the row holds and does the same.
 * **Adding a peer.** `Add peer` opens a sheet with the paste field, Scan QR,
   Cancel and Add. The sheet is modal, so the model hides the filter, the switch,
   Refresh, Add peer and a row's tap while it is open; the rows stay drawn
@@ -260,7 +260,7 @@ instances:
       error: [federation_peers_error, federation_peers_not_on_this_node]
     was_why: "a failed read is one state; the code draws a 404 in a second block, federation_peers_not_on_this_node, whose sentence speaks of an AI assistant, and every node this client serves mounts this route as its own, so a 404 here is the same failed read"
   - {id: peer, primitive: ItemRow, of: peers, per: peer, present: has_rows, was: "peer_row_${peer.keyId}"}
-  - {id: trust, primitive: Chip, of: peers, per: peer, present: has_rows}
+  - {id: trust, primitive: Chip, of: peers, per: peer, present: has_rows, was: "chip_network_peers_trust.${peer.keyId}"}
   # The add sheet (ModalBottomSheet → AddPeerSheet), where the code is pasted. It is not the confirm: its Add opens
   # add_confirm.
   - id: add_sheet
@@ -291,7 +291,7 @@ acts:
   - {id: refresh, present: "not adding", enabled: "peers != pending", reason: mobile.state_loading,
      effect: [{ask: peers}], was: btn_federation_peers_refresh}
   # A row's tap opens the peer (Screen.NetworkPeerDetail, CSD-104).
-  - {id: open_peer, per: peer, present: "has_rows and not adding", effect: [{leave: true}], was: "peer_row_${peer.keyId}"}
+  - {id: open_peer, per: peer, present: "has_rows and not adding", effect: [{leave: true}], was: "btn_network_peers_open_peer.${peer.keyId}"}
   # The floating "Add peer" button.
   - {id: add, present: "not adding", effect: [{set: {adding: true}}], was: btn_add_peer}
   - id: add_submit
@@ -337,7 +337,7 @@ names (`python3 packaging/check_csd5.py --tags CSD-033`).
 | `switch_show_infra` | `opt_network_peers_show_infra.<true/false>` |
 | `list_peers` / `empty_peers` / `federation_peers_error` and `federation_peers_not_on_this_node` | `state_network_peers_list` (its value is the state), with the bodies `state_network_peers_list__populated` / `__empty` / `__error` (both failure tags) |
 | (none: the confirm is not built) | `add_confirm`'s ConfirmSheet tags |
-| `peer_row_{keyId}` | `row_network_peers_peer.<keyId>`; the tap, `btn_network_peers_open_peer.<keyId>` |
+| `peer_row_{keyId}` | `row_network_peers_peer.<keyId>`; the tap's own tag is `btn_network_peers_open_peer.<keyId>` |
 | `btn_federation_peers_refresh` | `btn_network_peers_refresh` |
 | `btn_add_peer` | `btn_network_peers_add` |
 | `sheet_add_peer`, `dialog_add_peer` | `card_network_peers_add_sheet` |
@@ -425,12 +425,6 @@ entry in the same commit.
   issue: 'CIRISClient#716'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkPeersViewModel.kt
   open_while: '_addPeerError\.value = msg\s*\} finally \{'
-- id: add-error-row-drawn-empty
-  card: 'the error line is drawn only when an add was refused or failed, so a flow that sees text_add_peer_error knows the add did not land'
-  code: 'AddPeerSheet always draws the tagged Text, empty when there is no error ("so text_add_peer_error is discoverable … even when the error string hasn''t arrived yet"), so seeing the tag proves nothing'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkPeersScreen.kt
-  open_while: 'text = error\.orEmpty\(\),'
 - id: filtered-empty-says-no-peers
   card: 'when the node answered rows and the filter or the switch hides every one, the empty block says that nothing matches what is picked, not that there are no peers'
   code: 'EmptyState takes no argument and always draws "No peers yet" and "Share your node code to invite, or add a peer''s code", under the Blocked chip and with the switch off alike'
@@ -517,9 +511,8 @@ asserts the sheet's "not on this node" copy instead.
 
 **What the draft flow proves, against §2.1 (read from source; the flow has not
 run).** Its `the_paste_field_takes_input` step asserts `text_add_peer_error`
-visible after Add, and that tag is drawn, empty, whenever the sheet is open
-(gap `add-error-row-drawn-empty`): the step passes whether or not an error came
-back. Its `back_returns_to_the_hub` step presses `btn_network_peers_back`,
+visible after Add, and that tag is drawn only while the sheet holds an error
+line. Its `back_returns_to_the_hub` step presses `btn_network_peers_back`,
 which is never drawn inside the shell (§2.1, the draft fence): that step cannot
 pass as written and wants the shell's back. Its "bare-node leg asserts the
 sheet's 'not on this node' copy" is the English exception message today (gap

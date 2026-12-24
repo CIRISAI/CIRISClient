@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsViewModel
@@ -130,7 +131,17 @@ fun ManageConsentScreen(
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The owned-nodes read (CSD-053 `nodes`): node A is held once it has ended. A read that failed can't
+                // be told from one that named no second node.
+                val nodesState = when {
+                    state.nodeA == null -> "loading"
+                    state.nodeB == null -> "empty"
+                    else -> "populated"
+                }
+                Column(
+                    Modifier.testable("state_manage_consent_nodes", nodesState).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         localizedString("mobile.manage_consent_replication_title"),
                         fontWeight = FontWeight.SemiBold,
@@ -297,12 +308,15 @@ internal fun revokeNote(state: ai.ciris.mobile.shared.viewmodels.ConsentObjectsS
 @Composable
 private fun RevokeStatus(state: ai.ciris.mobile.shared.viewmodels.ConsentObjectsState) {
     revokeNote(state)?.let { (key, tag) ->
-        Text(
-            localizedString(key),
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable(tag),
-        )
+        // The card's tag goes around the line: the line keeps the one it has had, which no `was:` can name.
+        Column(Modifier.testable("txt_manage_consent_revoke_needs_grant", localizedString(key))) {
+            Text(
+                localizedString(key),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testable(tag),
+            )
+        }
     }
 
     // Still active: in the NORMAL tone, never struck through or greyed as if gone.
@@ -408,7 +422,10 @@ private fun MessageBar(msg: String, isError: Boolean, tag: String, onDismiss: ()
                 else MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text(localizedString("mobile.common_close")) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testableWithHandler("btn_manage_consent_message_dismiss") { onDismiss() },
+            ) { Text(localizedString("mobile.common_close")) }
         }
     }
 }

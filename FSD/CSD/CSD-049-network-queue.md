@@ -104,7 +104,7 @@ fields:
 ```yaml csd:states
 populated: {tag: text_queue_depth, renders: "the page: the three top figures, the replication card, the two failure counts and the throughput card"}
 empty:     {tag: text_replication_not_reported, renders: "'This device does not report replication yet … not the same as nothing moving' — the replication card on a node that sends no replication standing (every node on 0.6 or later, and a 0.5.x node older than the plane fields); the counters above still render"}
-loading:   {tag: "proposed:state_federation_queue_snapshot__loading", renders: "a read is out and no snapshot is held. Today a CircularProgressIndicator that registers no tag (section 2.2)"}
+loading:   {tag: state_federation_queue_snapshot__loading, renders: "a read is out and no snapshot is held"}
 error:     {tag: federation_queue_error, renders: "the read-failure block in place of the whole page when no snapshot was ever read: 'Couldn't read this'. A 404 is drawn today as federation_queue_not_on_this_node, a second block (section 2.2). A later poll that fails keeps the last reading beneath an untagged card holding the exception's text (section 2.2)"}
 refused:   {tag: "proposed:state_federation_queue_snapshot__refused", renders: "the operator gate's 401 or 403, to a caller that is off the node's host and holds no owner session. Not built: drawn today as the error block (section 2.2)"}
 idle:      {tag: "proposed:state_federation_queue_snapshot__idle", renders: "before the screen's first ask. The read is asked as the screen opens; the code draws the whole page, dashes and the not-reported line, in that first frame (section 2.2)"}
@@ -273,11 +273,8 @@ screen has today.
 | `text_replication_served`, `text_replication_applied` | `stat_federation_queue_served`, `stat_federation_queue_applied` |
 | `text_send_failures`, `text_verify_failures` | `stat_federation_queue_send_failures`, `stat_federation_queue_verify_failures` |
 
-Not in the Kotlin today: the block's root `state_federation_queue_snapshot` and
-its `__idle`, `__loading`, `__refused` and `__populated` bodies, and the two
-throughput figures (`stat_federation_queue_bytes_in`,
-`stat_federation_queue_bytes_out`). `entry` and `poll` are not controls and
-draw nothing.
+Not in the Kotlin today: the block's `__idle`, `__refused` and `__populated`
+bodies. `entry` and `poll` are not controls and draw nothing.
 
 A rename touches the draft flow and two other repositories' tag lists, which
 name these tags: CIRISAgent
@@ -316,12 +313,6 @@ entry in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_while: 'sent = vm\.envelopesSent \?: 0L'
-- id: loading-untagged
-  card: 'the block says its state in a tag, state_federation_queue_snapshot, with state_federation_queue_snapshot__loading while a read is out'
-  code: 'loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank screen'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
-  open_until: 'state_federation_queue_snapshot__loading'
 - id: failed-reread-keeps-counters
   card: 'a read that fails draws the error state and no figure (CSD/5 L3, whose named break is the last answer left on screen under an error). For a timed read that fails, section 6.3 question 2 is open; exception text over old figures is neither answer'
   code: 'after a failed poll or refresh the last snapshot stays drawn, with the exception''s English in an untagged card above it (the error banner); the next read clears that text when it starts, so on a node that keeps failing it goes and comes back every 5 s'
@@ -346,12 +337,6 @@ entry in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
   open_while: 'vm\.refreshNow\(\)\s+vm\.startAutoRefresh'
-- id: figures-tagged-as-text
-  card: 'each figure is a Metric with its own stat_ tag (stat_federation_queue_depth and the rest of section 2.1), the throughput figures included, and the two standings are chips'
-  code: 'the figures carry text_ tags, the replication card card_queue_replication, and bytes in and bytes out carry none, so no flow can read the throughput'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkQueueScreen.kt
-  open_until: 'stat_federation_queue_bytes_in'
 ```
 
 ## 3. Contracts (who)

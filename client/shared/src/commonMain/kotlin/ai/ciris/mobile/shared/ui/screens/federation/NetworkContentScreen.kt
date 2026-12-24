@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.viewmodels.federation.ContentStep
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkContentViewModel
@@ -101,7 +102,10 @@ fun NetworkContentScreen(
                 },
                 flowNavigationIcon = {
                     if (step == ContentStep.FETCH) {
-                        IconButton(onClick = { vm.backToPicker() }) {
+                        IconButton(
+                            onClick = { vm.backToPicker() },
+                            modifier = Modifier.testableWithHandler("btn_federation_content_back") { vm.backToPicker() },
+                        ) {
                             Icon(
                                 imageVector = CIRISIcons.arrowBack,
                                 contentDescription = localizedString("network.content.back"),
@@ -111,7 +115,10 @@ fun NetworkContentScreen(
                 },
                 actions = {
                     if (step == ContentStep.PICK_PEER) {
-                        IconButton(onClick = { vm.loadPeers() }) {
+                        IconButton(
+                            onClick = { vm.loadPeers() },
+                            modifier = Modifier.testableWithHandler("btn_federation_content_refresh") { vm.loadPeers() },
+                        ) {
                             Icon(
                                 imageVector = CIRISIcons.refresh,
                                 contentDescription = localizedString("network.content.refresh"),
@@ -147,8 +154,15 @@ private fun PeerPickerStep(vm: NetworkContentViewModel, loading: Boolean) {
     val readFailure by vm.readFailure.collectAsState()
     val filtered = remember(peers, search) { vm.filteredPeers() }
     val listUnread = peers.isEmpty() && readFailure != null
+    // The peer read's state (CSD-047 `peer_list`). First frame and an empty answer read the same here: `empty`.
+    val peerListState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        peers.isEmpty() -> "empty"
+        else -> "populated"
+    }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().testable("state_federation_content_peer_list", peerListState)) {
         // Search box
         ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver(
             tag = "input_peer_search", value = search, onValueChange = { vm.setPeerSearch(it) },
@@ -192,7 +206,7 @@ private fun PeerPickerStep(vm: NetworkContentViewModel, loading: Boolean) {
             )
             peers.isEmpty() && loading -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testable("state_federation_content_peer_list__loading"),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -238,6 +252,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .testable("row_federation_content_peer.${peer.keyId}", peer.aliasOverride ?: shortKey(peer.keyId))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -306,11 +321,19 @@ private fun FetchStep(vm: NetworkContentViewModel, loading: Boolean) {
     val result by vm.result.collectAsState()
     val cidError by vm.contentIdError.collectAsState()
     val vmError by vm.error.collectAsState()
+    // The fetch's state (CSD-047 `result`), by what is drawn under the form. A refusal reads as `error` here.
+    val resultState = when {
+        fetching -> "loading"
+        vmError != null -> "error"
+        result != null -> "populated"
+        else -> "idle"
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .testableVerticalScroll()
+            .testable("state_federation_content_result", resultState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -325,10 +348,12 @@ private fun FetchStep(vm: NetworkContentViewModel, loading: Boolean) {
                 TrustGlyph(peer.trust)
                 Spacer(Modifier.size(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    val pickedName = peer.aliasOverride ?: shortKey(peer.keyId)
                     Text(
-                        text = peer.aliasOverride ?: shortKey(peer.keyId),
+                        text = pickedName,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.testable("txt_federation_content_picked", pickedName),
                     )
                     Text(
                         text = shortKey(peer.keyId),
@@ -337,7 +362,10 @@ private fun FetchStep(vm: NetworkContentViewModel, loading: Boolean) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { vm.backToPicker() }) {
+                TextButton(
+                    onClick = { vm.backToPicker() },
+                    modifier = Modifier.testableWithHandler("btn_federation_content_change") { vm.backToPicker() },
+                ) {
                     Text(localizedString("network.content.peer.change"))
                 }
             }
@@ -365,6 +393,11 @@ private fun FetchStep(vm: NetworkContentViewModel, loading: Boolean) {
         )
 
         // Timeout slider
+        ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver(
+            tag = "input_federation_content_timeout",
+            value = timeoutMs.toString(),
+            onValueChange = { ms -> ms.toIntOrNull()?.let { vm.setTimeout(it) } },
+        )
         Column {
             Text(
                 text = "${localizedString("network.content.fetch.timeout_label")}: ${timeoutMs}ms",
@@ -375,6 +408,7 @@ private fun FetchStep(vm: NetworkContentViewModel, loading: Boolean) {
                 onValueChange = { vm.setTimeout(it.toInt()) },
                 valueRange = 1_000f..30_000f,
                 steps = 28,
+                modifier = Modifier.testable("input_federation_content_timeout", timeoutMs.toString()),
             )
         }
 

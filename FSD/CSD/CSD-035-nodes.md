@@ -291,7 +291,7 @@ acts:
   # ── The list ──
   - {id: rename, per: node, present: "view = list and row_drawn and not editing", effect: [{set: {editing: true}}], was: "btn_node_edit_${profile.id}"}
   - {id: rename_save, per: node, present: "view = list and row_drawn and editing", effect: [{set: {editing: false}}], was: "btn_node_save_${profile.id}"}
-  - {id: rename_cancel, per: node, present: "view = list and row_drawn and editing", effect: [{set: {editing: false}}]}
+  - {id: rename_cancel, per: node, present: "view = list and row_drawn and editing", effect: [{set: {editing: false}}], was: "btn_nodes_rename_cancel.${profile.id}"}
   - id: switch
     per: node
     present: "view = list and row_drawn and not editing and not active"
@@ -417,10 +417,10 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: states-not-said
   card: 'the read''s block says its state on one root tag, state_nodes_owned, whose value is the state; the pin''s on state_nodes_pin'
-  code: 'the list draws one tag per state (nodes_loading, nodes_empty, nodes_error, nodes_not_on_this_node, and nodes_list with the value list or list_unverified); the pin''s state is drawn untagged: a spinner inside Connect & pin, and bootstrap.error and the "Identity-pinned" line as plain text'
+  code: 'state_nodes_pin says error for a node that serves another key, which is refused, as for a node that did not answer: connectByNodeCode keeps one sentence for either and nothing that tells them apart'
   issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
-  open_until: '(?s)\A(?=.*state_nodes_owned)(?=.*state_nodes_pin)'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
+  open_while: 'error = "Identity mismatch — the node at \$baseUrl is NOT the one this code is for'
 - id: read-state-list-view-only
   card: 'the read''s state and the unverified line are drawn whichever view is open (section 2.1)'
   code: 'both are drawn only in NodesListView; the graph, where the screen opens, draws the fallback after a failed read as the mesh with nothing to say it was not checked'
@@ -457,12 +457,6 @@ entry in the same commit.
   issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_while: 'tagPrefix = "nodes",'
-- id: error-tag-shared
-  card: 'the error line is its own instance (card_nodes_banner); the read that failed is state_nodes_owned = error (CSD/5 L1)'
-  code: 'the error line and the read''s failure block are both tagged nodes_error, so a flow cannot tell a failed switch or USB write from a failed read'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
-  open_while: 'testable\("nodes_error", msg\)'
 - id: lines-built-in-code
   card: 'the error and notice lines are in the person''s language, from the bundle'
   code: 'switchTo, the USB pair and importNodeListJson write English sentences with the exception''s message in them ("Could not switch to …", "Couldn''t write ciris-nodes.json …", "Saved 3 node(s) …"), and one of them tells the person a node is "reachable over the mesh — switching to it is coming soon"'
@@ -493,18 +487,6 @@ entry in the same commit.
   issue: 'CIRISClient#712'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
   open_until: 'mobile\.common_required'
-- id: untagged-controls
-  card: 'Rename''s Cancel, and the Close of the error and notice lines, are btn_nodes_rename_cancel.<id>, btn_nodes_banner_close and btn_nodes_notice_close'
-  code: 'the three are drawn with no tag, so a flow cannot press them'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ManageNodesScreen.kt
-  open_until: '(?s)\A(?=.*btn_nodes_rename_cancel)(?=.*btn_nodes_banner_close)(?=.*btn_nodes_notice_close)'
-- id: vertex-close-untagged
-  card: 'the vertex panel''s Close is btn_nodes_vertex_close'
-  code: 'the IconButton is drawn with no tag'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/NodeGraphView.kt
-  open_until: 'btn_nodes_vertex_close'
 - id: graph-reads-owner-again
   card: 'the screen asks the owned-nodes question once, and the graph draws the person from that answer'
   code: 'NodeGraphView asks GET /v1/setup/owned-nodes again each time the graph is composed, for the centre vertex''s label, and a failure is drawn as the generic "You (Fed ID)"'

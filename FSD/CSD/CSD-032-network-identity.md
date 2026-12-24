@@ -75,7 +75,7 @@ forever.
 ```yaml csd:states
 populated: {tag: card_identity_header, renders: "the header with this node's key (and the owner's fed-ID when the node names one), the counts, the capabilities, then this node's code and the Federation ID block"}
 empty:     {tag: text_peer_count_total, renders: "not a whole-card state: a node always has a signer key; 'Peers total: 0' with peer_counts_standing = measured is a real zero"}
-loading:   {renders: "the identity block is loading while the read is out. Today an untagged CircularProgressIndicator over the header of dashes, drawn only while no identity is held (section 2.2, gap states-untagged)"}
+loading:   {renders: "the identity block is loading while the read is out. Today a CircularProgressIndicator over the header of dashes, drawn only while no identity is held (section 2.2, gap states-untagged)"}
 error:     {tag: federation_identity_error, renders: "'Couldn't read this' in place of the header, stats and capabilities. NOT the dismissable banner over a header of dashes. The Kotlin draws federation_identity_not_on_this_node for a 404, which no v0.7.5 node sends at this route (section 2.2, gap not-reported-on-404)"}
 unknown:   {tag: "proposed:state_network_identity_identity__unknown", renders: "the node answered and could not read its own key (signer_key_id null: no mesh runs). Not built: the client's decode refuses the answer and draws the error block (section 2.2, gap identity-answers-drawn-as-failed)"}
 ```
@@ -382,9 +382,9 @@ screen has today (`check_csd5.py --tags CSD-032` prints the same).
 | `federation_id_card_not_on_this_node`, `federation_id_card_error` | `state_network_identity_federation_id__not_on_this_node`, `__error` |
 | `btn_federation_identity_refresh`, `btn_node_key_expand`, `btn_copy_signer_key`, `btn_copy_my_node_code` | `btn_network_identity_refresh`, `btn_network_identity_expand`, `btn_network_identity_copy_key`, `btn_network_identity_copy_code` |
 
-Not in the Kotlin today: the three blocks' roots (`state_network_identity_identity`,
+In the Kotlin under their derived tags: the three blocks' roots (`state_network_identity_identity`,
 `state_network_identity_code_read`, `state_network_identity_federation_id`) and
-their other bodies (gap `states-untagged`). `entry`, `read_code`,
+`state_network_identity_identity__loading`. Their other bodies are not in it. `entry`, `read_code`,
 `read_aggregate` and `read_owner` are not presses and draw nothing. A rename
 touches the draft flow, which names `screen_federation_identity`,
 `card_identity_header`, `text_signer_key_id`, `row_identity_stats`,
@@ -410,10 +410,10 @@ entry in the same commit.
   blocked_on: '0.6: pending (CIRISServer)'
 - id: states-untagged
   card: 'each of the three blocks is in exactly one state and says which (state_network_identity_identity, state_network_identity_code_read, state_network_identity_federation_id, whose value is the state): the identity read loading while it is out, its failure as soon as it fails, the code read''s failure in the code''s own block'
-  code: 'only a failed identity read (federation_identity_error / _not_on_this_node, from ReadFailureBlock) and a device with no AI assistant (federation_id_card_not_on_this_node) are tagged. Loading is an untagged CircularProgressIndicator over a header of dashes, drawn while the whole chain of four reads is out and no identity is held. A failed identity read is drawn only once all four reads have ended (`identityUnread && !loading`); until then the header of dashes stands under the spinner. A failed code read is the shared dismissable banner, which draws the exception''s own English ("node-code fetch failed: 500 … for http://127.0.0.1:…") over the code card''s dash, and is not drawn at all when the identity read failed too (the banner is suppressed while the identity is unread)'
+  code: 'the view model holds one loading flag for the chain of four reads, so each block''s tag says loading until the last of the four has ended, whichever is out. A failed identity read is drawn only once all four reads have ended (`identityUnread && !loading`); until then the header of dashes stands under the spinner. A failed code read is the shared dismissable banner, which draws the exception''s own English ("node-code fetch failed: 500 … for http://127.0.0.1:…") over the code card''s dash, and is not drawn at all when the identity read failed too (the banner is suppressed while the identity is unread)'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkIdentityScreen.kt
-  open_until: 'state_network_identity_identity'
+  open_while: 'if \(identityUnread && !loading\)'
 - id: identity-answers-drawn-as-failed
   card: 'an answer whose signer_key_id is null (no mesh runs, CIRISServer src/federation_surface.rs:131-141) is the identity block''s unknown state, and an answer with no peer counts (a caller that is not the node''s operator, :150-157) draws the key, the capabilities and the counts as not read'
   code: 'FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the screen draws "Couldn''t read this" in place of the header (the same defect CSD-031 and CSD-051 record)'

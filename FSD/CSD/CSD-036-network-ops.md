@@ -286,6 +286,7 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkOpsScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/FederationIdCard.kt
 instances:
   - {id: page, primitive: CardShell, was: screen_network_ops}
   - id: identity
@@ -303,7 +304,7 @@ instances:
   - {id: mode_card, primitive: CardShell, was: card_netops_mode}
   - {id: disk_card, primitive: CardShell, present: mode_read, was: card_netops_disk}
   - {id: signer_key, primitive: FieldRow, was: row_netops_signer_key}
-  - {id: federation_id, primitive: CardShell, of: aggregate, present: "aggregate = ok"}
+  - {id: federation_id, primitive: CardShell, of: aggregate, present: "aggregate = ok", was: federation_id_card}
   - id: mode
     primitive: StateBlock
     of: agent_mode
@@ -333,20 +334,20 @@ instances:
       unknown:          "fold = ok and fold.kind = unreadable"
       empty:            "folded and fold.standing = none_held"
       populated:        "folded and fold.standing != none_held"
-    was: {error: banner_reader_unreachable, refused: banner_reader_refused, unknown: banner_reader_unreadable, empty: chip_reader_standing, populated: chip_reader_standing}
+    was: {error: banner_reader_unreachable, refused: banner_reader_refused, unknown: banner_reader_unreadable}
   - {id: fold_read_reason, primitive: FieldRow, present: "subject = blank"}
   - {id: standing, primitive: Chip, of: fold, present: folded, was: chip_reader_standing}
   - {id: held, primitive: FieldRow, of: fold, present: folded, was: row_reader_held}
   - {id: subscription, primitive: FieldRow, of: fold, present: folded, was: row_reader_subscription}
-  - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any"}
-  - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any"}
+  - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any", was: "row_reader_judgement_$id"}
+  - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any", was: "chip_reader_decision_$id"}
   - {id: comparison, primitive: CardShell, of: fold, present: folded, was: card_reader_fold_comparison}
-  - {id: decision_result, primitive: FieldRow, present: "decision_result != none"}
-  - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one"}
-  - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several"}
-  - {id: no_delegation, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = none_held"}
-  - {id: delegation_fallback, primitive: FieldRow, present: "deciding != none and typed"}
-  - {id: delegation_id, primitive: Field, var: typed_delegation, present: "deciding != none and typed"}
+  - {id: decision_result, primitive: FieldRow, present: "decision_result != none", was: [banner_reader_decision_recorded, banner_reader_decision_refused, banner_reader_decision_unreachable], was_why: "each outcome of the decision is a banner of its own"}
+  - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one", was: row_reader_owner_delegation}
+  - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several", was: "opt_reader_owner_delegation_$i"}
+  - {id: no_delegation, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = none_held", was: text_reader_no_owner_delegation}
+  - {id: delegation_fallback, primitive: FieldRow, present: "deciding != none and typed", was: text_reader_delegation_fallback}
+  - {id: delegation_id, primitive: Field, var: typed_delegation, present: "deciding != none and typed", was: input_reader_delegation_id}
   - {id: reason, primitive: Field, var: reason, present: "deciding != none", was: input_reader_reason}
 ```
 
@@ -366,9 +367,9 @@ acts:
     effect: [{ask: fold}]
     was: btn_reader_fold
   - {id: honour, per: judgement, present: "folded and fold.any and deciding = none",
-     effect: [{set: {deciding: honour}}]}
+     effect: [{set: {deciding: honour}}], was: "btn_reader_honour_$id"}
   - {id: decline, per: judgement, present: "folded and fold.any and deciding = none",
-     effect: [{set: {deciding: decline}}]}
+     effect: [{set: {deciding: decline}}], was: "btn_reader_decline_$id"}
   - id: decide_record
     present: "deciding != none"
     enabled: ready
@@ -383,9 +384,7 @@ acts:
   - {id: decide_cancel, present: "deciding != none", effect: [{set: {deciding: none}}], was: btn_reader_cancel}
 ```
 
-**Old tags.** The tags the scan can read are under `was:` above. The rest are
-built by a helper from an argument or a `testTag =` named argument, or by
-interpolation, which the scan does not read, so they cannot be listed there.
+**Old tags.** Each is under `was:` above.
 Nothing is renamed with this card; the flow and CIRISAgent's five-platform gate
 drive the old names.
 
@@ -407,7 +406,8 @@ drive the old names.
 | `card_reader_fold_comparison` | `card_network_ops_comparison` |
 | `banner_reader_decision_recorded` / `_refused` / `_unreachable` | `txt_network_ops_decision_result` (value `recorded` / `refused` / `failed`) |
 | `row_reader_owner_delegation`, `opt_reader_owner_delegation_{i}`, `text_reader_no_owner_delegation`, `text_reader_delegation_fallback`, `input_reader_delegation_id` | `txt_network_ops_delegation_named`, `opt_network_ops_delegation_pick`, `txt_network_ops_no_delegation`, `txt_network_ops_delegation_fallback`, `input_network_ops_delegation_id` |
-| `section_reader_ops`, `card_netops_identity`, `card_netops_mode`, `card_netops_disk`, `federation_id_card` | shell, wrapper and layout tags, not instances |
+| `card_netops_identity`, `card_netops_mode`, `card_netops_disk`, `federation_id_card` | `card_network_ops_identity_card`, `card_network_ops_mode_card`, `card_network_ops_disk_card`, `card_network_ops_federation_id` |
+| `section_reader_ops` | a wrapper tag, not an instance |
 
 ### 2.2 On a 0.6 node (edition 2)
 

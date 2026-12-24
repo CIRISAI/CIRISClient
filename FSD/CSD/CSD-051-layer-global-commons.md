@@ -204,6 +204,7 @@ defs:
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/FederationIdCard.kt
 instances:
   # The hub (NetworkScreen.kt:94-125): the title "Network", then the cards below, then the stats strip and the tiles.
   - {id: page, primitive: CardShell, was: screen_network_hub}
@@ -227,7 +228,7 @@ instances:
     was_why: "ReadFailureBlock draws network_identity_not_on_this_node for a 404, which the node never sends at this route (served unconditionally, compose.rs:1533); a 404 here is a read that failed (gap not-reported-on-404)"
   # The Federation ID card (FederationIdCard.kt), with an AI assistant only, and only beside its answer: the keys for
   # `held`, "Identity initializing…" for the 503.
-  - {id: federation_id, primitive: CardShell, of: aggregate, present: "mode = agent and aggregate_said"}
+  - {id: federation_id, primitive: CardShell, of: aggregate, present: "mode = agent and aggregate_said", was: federation_id_card}
   # "Your AI assistant's network mode is set in Settings" and its link (ModeSettingsLink, :259-289).
   - {id: mode_link, primitive: CardShell, present: "mode = agent", was: card_network_mode_link}
 ```
@@ -282,8 +283,8 @@ prints the same):
 | `card_layer_global_commons_page` | `screen_network_hub` (`:98`) |
 | `card_layer_global_commons_identity_card` | `card_network_identity` (`:183`) |
 | `txt_layer_global_commons_key` | `text_network_identity_key` (`:221`) |
-| `state_layer_global_commons_identity` (value: the state), `__error` | none says the state (gap `identity-state-untagged`); `network_identity_error` and `network_identity_not_on_this_node` (`ReadFailureBlock`, `:114`) |
-| `card_layer_global_commons_federation_id` | none here: `federation_id_card` is drawn by `FederationIdCard.kt`, which this card does not scan |
+| `state_layer_global_commons_identity` (value: the state; a read not asked yet says `loading`), `__error` | the same; `network_identity_error` and `network_identity_not_on_this_node` (`ReadFailureBlock`, `:114`) |
+| `card_layer_global_commons_federation_id` | `federation_id_card` (`FederationIdCard.kt`) |
 | `card_layer_global_commons_mode_link` | `card_network_mode_link` (`:264`) |
 | `btn_layer_global_commons_copy` | `btn_network_identity_copy` (`:226`) |
 | `btn_layer_global_commons_open_mode_settings` | `btn_network_mode_open_settings` (`:285`) |
@@ -302,12 +303,6 @@ say, with a pattern that holds while it is so. Closing a gap deletes its entry
 in the same commit.
 
 ```yaml csd:code_gaps
-- id: identity-state-untagged
-  card: 'the identity block is in exactly one state and says which (state_layer_global_commons_identity, whose value is the state): idle, loading, error, unknown or populated'
-  code: 'only a failed read is tagged (network_identity_error / network_identity_not_on_this_node, from ReadFailureBlock); before the read, while it is out and beside a key nothing says the state'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
-  open_until: 'state_layer_global_commons_identity'
 - id: loading-not-drawn
   card: 'while the identity read is out the block is loading (CSD/5 L3)'
   code: 'nothing is drawn for a read in flight: the key row shows the not-read dash, the same as before the read and as beside a failure, and no spinner or line says a read is out'

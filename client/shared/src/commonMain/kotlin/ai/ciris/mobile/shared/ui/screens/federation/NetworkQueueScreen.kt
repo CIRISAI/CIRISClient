@@ -68,6 +68,13 @@ fun NetworkQueueScreen(
     val loading by vm.loading.collectAsState()
     val error by vm.error.collectAsState()
     val readFailure by vm.readFailure.collectAsState()
+    // The read's state, whatever is still drawn; the 5 s read is one too (CSD-049 `snapshot`).
+    val snapshotState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        metrics == null -> "idle"
+        else -> "populated"
+    }
 
     DisposableEffect(vm) {
         vm.refreshNow()
@@ -76,6 +83,7 @@ fun NetworkQueueScreen(
     }
 
     Scaffold(
+        modifier = Modifier.testable("state_federation_queue_snapshot", snapshotState),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("network.tiles.queue")) },
@@ -97,7 +105,8 @@ fun NetworkQueueScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
+                    .testable("state_federation_queue_snapshot__loading"),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator()
@@ -201,6 +210,8 @@ fun NetworkQueueScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    val bytesIn = vm.bytesIn?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+                    val bytesOut = vm.bytesOut?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -210,10 +221,11 @@ fun NetworkQueueScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = vm.bytesIn?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
+                                text = bytesIn,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.testable("stat_federation_queue_bytes_in", bytesIn),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -224,10 +236,11 @@ fun NetworkQueueScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = vm.bytesOut?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
+                                text = bytesOut,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.testable("stat_federation_queue_bytes_out", bytesOut),
                             )
                         }
                     }

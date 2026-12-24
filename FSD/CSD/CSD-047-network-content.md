@@ -194,7 +194,7 @@ instances:
       populated: has_peers
     was: {error: [federation_content_peers_error, federation_content_peers_not_on_this_node], empty: empty_content_peers, populated: "peer_pick_row_${peer.keyId}"}
     was_why: "a failed read is one state; ReadFailureBlock draws a 404 in a second block, federation_content_peers_not_on_this_node, and every supported node serves this route, so a 404 here is the same failed read"
-  - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers", was: "peer_pick_row_${peer.keyId}"}
+  - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers", was: "row_federation_content_peer.${peer.keyId}"}
   # The fetch step: the picked peer, the digest, the timeout, and what the fetch answered.
   - {id: picked, primitive: FieldRow, present: "step = fetch"}
   - {id: content_id, primitive: Field, var: content_id, present: "step = fetch", on_change: [{drop: [content]}], was: input_content_id}
@@ -274,11 +274,8 @@ screen has today, so the five-platform flow keeps driving it. The flow drives
 | `text_content_fetch_error` | `state_federation_content_result__error` (and, drawn under it today, `__refused` and `__not_on_this_node`) |
 | `card_content_result` | `state_federation_content_result__populated` |
 
-Not in the Kotlin today (gap `controls-untagged`): the two blocks' roots and
-their other bodies, the row `row_federation_content_peer.<peer>`, the picked
-peer `txt_federation_content_picked`, the timeout `input_federation_content_timeout`,
-and `btn_federation_content_refresh`, `btn_federation_content_back`,
-`btn_federation_content_change`. `entry` is not a control and draws nothing. A
+Not in the Kotlin today: the two blocks' other bodies, but for
+`state_federation_content_peer_list__loading`. `entry` is not a control and draws nothing. A
 rename touches `testing/flows/csd-047-network-content.yaml`.
 
 ### 2.2 Where the code is behind the card
@@ -344,12 +341,6 @@ a gap means deleting its entry in the same commit.
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
   open_while: 'if \(cidError != null\) \{\s*Text\(localizedString\("network\.content\.fetch\.invalid_id"\)\)'
-- id: controls-untagged
-  card: 'every control and line is tagged (section 2.1, Tags): the refresh btn_federation_content_refresh, the back arrow btn_federation_content_back, Change peer btn_federation_content_change, the picked peer txt_federation_content_picked, the timeout input_federation_content_timeout, and the two blocks'' roots state_federation_content_peer_list and state_federation_content_result'
-  code: 'the refresh and the back arrow are bare IconButtons, Change peer a bare TextButton, the picked-peer card, the slider and the spinners register no tag, and neither block has a root tag whose value is its state, so a flow can neither refresh, go back, nor change the timeout'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkContentScreen.kt
-  open_until: '(?s)\A(?=.*btn_federation_content_refresh)(?=.*btn_federation_content_back)(?=.*btn_federation_content_change)(?=.*txt_federation_content_picked)(?=.*input_federation_content_timeout)(?=.*state_federation_content_peer_list)(?=.*state_federation_content_result)'
 ```
 
 **Sentences the bundle does not hold.** The fetch's `not_on_this_node` (this

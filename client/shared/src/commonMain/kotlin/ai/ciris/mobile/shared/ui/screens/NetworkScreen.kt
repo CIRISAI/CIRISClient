@@ -103,7 +103,14 @@ fun NetworkScreen(
         ScreenTitle()
 
         // ── Identity card ────────────────────────────────────────────────────
-        IdentityCard(address = federationAddress)
+        // The identity read's state (CSD-051 `identity`). The view model keeps no flag for this read, so one that
+        // has not ended yet is `loading`.
+        val identityState = when {
+            identityFailure != null -> "error"
+            federationAddress != null -> "populated"
+            else -> "loading"
+        }
+        IdentityCard(address = federationAddress, state = identityState)
 
         // ── Federation ID (persist identity aggregate) — top-level, not
         //    buried in the Identity sub-screen ─────────────────────────────────
@@ -168,7 +175,7 @@ private fun ScreenTitle() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun IdentityCard(address: String?) {
+private fun IdentityCard(address: String?, state: String) {
     val clipboardManager = LocalClipboardManager.current
     // Always compose AddressRow so its `testable("text_network_identity_key")`
     // + `testableClickable("btn_network_identity_copy")` modifiers fire
@@ -185,7 +192,7 @@ private fun IdentityCard(address: String?) {
             containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.testable("state_layer_global_commons_identity", state).padding(16.dp)) {
             Text(
                 text = localizedString("network.identity_card.title"),
                 style = MaterialTheme.typography.titleMedium,

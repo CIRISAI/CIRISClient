@@ -67,7 +67,7 @@ fields:
 ```yaml csd:states
 populated: {tag: card_transport_tcp, renders: "one row per medium a per-medium answer names; tcp on a 0.5.x node that carries tcp traffic"}
 empty:     {tag: empty_interfaces, renders: "a per-medium answer that names no medium. The bundle's sentence is 'No transports configured.', which says more than the node did (section 6.1)"}
-loading:   {tag: "proposed:state_federation_interfaces_list__loading", renders: "a read is out. Today a CircularProgressIndicator that registers nothing, drawn only while no rows are held (section 6.1)"}
+loading:   {tag: state_federation_interfaces_list__loading, renders: "a read is out. Today drawn only while no rows are held (section 6.1)"}
 error:     {tag: federation_interfaces_error, renders: "no answer, a 404 or a 5xx, or a body that does not decode: 'Couldn't read this', never the empty sentence. The code draws a 404 in a second block, federation_interfaces_not_on_this_node, and draws the gate's 401 or 403 here too (section 6.1)"}
 refused:   {tag: "proposed:state_federation_interfaces_list__refused", renders: "the operator gate answered 401 or 403 to a caller that is off the node's host and holds no owner session. Not built: drawn today as the error block (section 6.1)"}
 not_on_this_node: {tag: "proposed:state_federation_interfaces_list__not_on_this_node", renders: "the node answered and counts nothing per medium: every node on 0.6 or later. Not built: the code draws the node's counter names as rows (section 6.1)"}
@@ -182,9 +182,9 @@ instances:
   # One row per medium the answer names. The three figures are on every row; each shows a number only when the node
   # sent one for that medium (L4).
   - {id: transport, primitive: ItemRow, of: metrics, per: transport, present: has_rows, was: "card_transport_${row.id}"}
-  - {id: bytes_in, primitive: Metric, of: metrics, per: transport, present: has_rows, shown: "has_rows and metrics.bytes_in", sent: metrics.bytes_in}
-  - {id: bytes_out, primitive: Metric, of: metrics, per: transport, present: has_rows, shown: "has_rows and metrics.bytes_out", sent: metrics.bytes_out}
-  - {id: reach, primitive: Metric, of: metrics, per: transport, present: has_rows, shown: "has_rows and metrics.reach", sent: metrics.reach}
+  - {id: bytes_in, primitive: Metric, of: metrics, per: transport, present: has_rows, shown: "has_rows and metrics.bytes_in", sent: metrics.bytes_in, was: "stat_federation_interfaces_bytes_in.${row.id}"}
+  - {id: bytes_out, primitive: Metric, of: metrics, per: transport, present: has_rows, shown: "has_rows and metrics.bytes_out", sent: metrics.bytes_out, was: "stat_federation_interfaces_bytes_out.${row.id}"}
+  - {id: reach, primitive: Metric, of: metrics, per: transport, present: has_rows, shown: "has_rows and metrics.reach", sent: metrics.reach, was: "stat_federation_interfaces_reach.${row.id}"}
 ```
 
 ```yaml csd:acts
@@ -222,11 +222,8 @@ screen has today.
 | `empty_interfaces` | `state_federation_interfaces_list__empty` |
 | `card_transport_${row.id}` | `row_federation_interfaces_transport.<transport>` |
 
-Not in the Kotlin today: the block's root `state_federation_interfaces_list`,
-its `__idle`, `__loading`, `__refused`, `__not_on_this_node` and `__populated`
-bodies, and the three figures (`stat_federation_interfaces_bytes_in.<transport>`,
-`stat_federation_interfaces_bytes_out.<transport>`,
-`stat_federation_interfaces_reach.<transport>`). `entry` and `poll` are not
+Not in the Kotlin today: the block's `__idle`, `__refused`,
+`__not_on_this_node` and `__populated` bodies. `entry` and `poll` are not
 controls and draw nothing.
 
 A rename touches the draft flow and two other repositories' tag lists, which
@@ -497,22 +494,10 @@ deleted in the commit that closes it.
   open_while: 'runRead\("getFederationMetrics:auto"\)'
 - id: empty-drawn-before-the-first-read
   card: 'before the first read is asked the block is idle; the empty sentence is drawn only for an answer (CSD/5 L3)'
-  code: 'with no rows, no read in flight and no failure the screen draws empty_interfaces, which is the first frame, before refreshNow has set the loading flag: nothing holds not asked apart from an empty answer'
+  code: 'with no rows, no read in flight and no failure the screen draws empty_interfaces, which is the first frame, before refreshNow has set the loading flag, while the block''s root says idle'
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
   open_until: 'state_federation_interfaces_list__idle'
-- id: loading-untagged
-  card: 'the block says its state in a tag, state_federation_interfaces_list, with state_federation_interfaces_list__loading while a read is out'
-  code: 'loading is a CircularProgressIndicator with no tag, and no tag carries the state as its value, so a flow cannot tell a pending read from a blank screen'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_until: 'state_federation_interfaces_list__loading'
-- id: figures-untagged
-  card: 'each figure of a row is its own Metric with a tag: stat_federation_interfaces_bytes_in, stat_federation_interfaces_bytes_out and stat_federation_interfaces_reach, keyed by the medium'
-  code: 'the lines of a card are untagged text inside card_transport_<id>, so no flow can read a figure'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkInterfacesScreen.kt
-  open_until: 'stat_federation_interfaces_bytes_in'
 - id: status-word-is-the-clients
   card: 'a row draws what the node sent: the medium, its two byte figures and its reachability. The node sends no status for a medium and the row draws none'
   code: 'statusOf grades each row Active, Idle, Degraded or Unknown from the cumulative byte totals and a 0.5 cut on the mean reachability, and the card draws that word twice, beside the name and under the label Status, with a coloured dot; Idle (no bytes either way, reachability at or above the cut) is drawn in red'

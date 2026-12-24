@@ -185,6 +185,10 @@ fun DataManagementScreen(
     }
 
     Scaffold(
+        modifier = Modifier.testable(
+            "state_data_page",
+            pageState(isLoading, errorMessage != null, accordSettings != null, accordFailure),
+        ),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_data_management")) },
@@ -341,6 +345,16 @@ fun DataManagementScreen(
 }
 
 /**
+ * The page read's state, as CSD-039 names it. The error line is a failed act's too (gap act-failure-one-line), so a
+ * failed page is told by what only that leaves behind: the line, no settings, and a settings read that failed.
+ */
+private fun pageState(loading: Boolean, errorLine: Boolean, settings: Boolean, accordFailure: ReadFailure?): String = when {
+    loading -> "loading"
+    errorLine && !settings && accordFailure is ReadFailure.Failed -> "error"
+    else -> "populated"
+}
+
+/**
  * Card for managing CIRISLens trace collection and deletion.
  * Uses accordSettings as the source of truth (matches adapter state shown in Adapters screen).
  *
@@ -378,7 +392,7 @@ private fun DeleteTracesCard(
     val isConsentActive = capture == ai.ciris.mobile.shared.api.CaptureSetting.ON
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("card_data_sharing"),
         colors = CardDefaults.cardColors(
             containerColor = if (isConsentActive)
                 MaterialTheme.colorScheme.primaryContainer

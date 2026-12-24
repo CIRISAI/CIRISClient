@@ -80,6 +80,29 @@ fun NetworkIdentityScreen(
 
     LaunchedEffect(Unit) { viewModel.load() }
 
+    // One flag covers the four reads, so each block says `loading` until the last of them has ended (CSD-032 §2.2).
+    val asked = identity != null || readFailure != null
+    val identityState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        identity == null -> "idle"
+        else -> "populated"
+    }
+    val codeState = when {
+        loading -> "loading"
+        // The banner's text with no failed identity read is the code read's.
+        (error != null && readFailure == null) || (asked && nodeCode == null) -> "error"
+        nodeCode == null -> "idle"
+        else -> "populated"
+    }
+    val federationIdState = when {
+        loading -> "loading"
+        federationIdNotServed -> "not_on_this_node"
+        federationId?.aggregate != null -> "populated"
+        asked -> "unknown"
+        else -> "idle"
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -120,7 +143,10 @@ fun NetworkIdentityScreen(
             )
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+        Box(
+            modifier = Modifier.padding(paddingValues).fillMaxSize()
+                .testable("state_network_identity_identity", identityState),
+        ) {
             // Bounded content (4 cards) — switched from LazyColumn to
             // Column.verticalScroll for the same reason as T-T4 on the hub:
             // narrow mobile viewports pushed NodeCodeCard below the
@@ -152,24 +178,27 @@ fun NetworkIdentityScreen(
                     StatsRow(identity = identity)
                     CapabilitiesCard(identity = identity)
                 }
-                NodeCodeCard(nodeCode = nodeCode)
-                if (federationIdNotServed) {
-                    // The aggregate is the AGENT's route; a bare node serves
-                    // none, so the card would sit in "initializing" forever.
-                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                        failure = ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode(),
-                        tagPrefix = "federation_id_card",
-                        inline = true,
-                    )
-                } else {
-                    FederationIdCard(federationId = federationId)
+                NodeCodeCard(nodeCode = nodeCode, state = codeState)
+                Column(Modifier.fillMaxWidth().testable("state_network_identity_federation_id", federationIdState)) {
+                    if (federationIdNotServed) {
+                        // The aggregate is the AGENT's route; a bare node serves
+                        // none, so the card would sit in "initializing" forever.
+                        ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                            failure = ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode(),
+                            tagPrefix = "federation_id_card",
+                            inline = true,
+                        )
+                    } else {
+                        FederationIdCard(federationId = federationId)
+                    }
                 }
             }
             if (loading && identity == null) {
                 CircularProgressIndicator(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 16.dp),
+                        .padding(top = 16.dp)
+                        .testable("state_network_identity_identity__loading"),
                 )
             }
         }
@@ -501,7 +530,7 @@ private fun FlowRowChips(items: List<String>) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
+private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -514,7 +543,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
             containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.testable("state_network_identity_code_read", state).padding(16.dp)) {
             Text(
                 text = localizedString("network.identity_card.device_code_title"),
                 style = MaterialTheme.typography.titleSmall,

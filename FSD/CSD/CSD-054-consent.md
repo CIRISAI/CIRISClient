@@ -78,26 +78,26 @@ fields:
     type: "enum[temporary,partnered,anonymous]"
     example: "temporary"
     renders: "one selectable row per stream, with its duration, what it forgets, and what it enables"
-    tag: "proposed:row_consent_stream"
+    tag: "row_consent_stream.*"
   - ceg: "consent:{kind}"
     bind: {kind: partnership_grant}
     use: display-only
     type: "enum[pending,accepted,none]"
     example: "pending"
     renders: "Partnership requested — waiting on the other side"
-    tag: "proposed:text_consent_partnership"
+    tag: txt_consent_pending
   - ceg: x_private:consent_audit
     use: display-only
     type: "list[string]"
     example: ["2026-09-01 granted temporary"]
     renders: "What changed and when — the last ten entries"
-    tag: "proposed:list_consent_audit"
+    tag: "row_consent_audit.*"
   - ceg: x_private:consent_impact
     use: display-only
     type: "list[int]"
     example: [412, 7, 3]
     renders: "What your consent made possible — interactions, patterns contributed, users helped, and a score; shown only for partnered and anonymous (`GET /v1/consent/impact`, live on the agent)"
-    tag: "proposed:card_consent_impact"
+    tag: card_consent_impact
   - ceg: "consent:{kind}"
     bind: {kind: stream}
     use: display-only
@@ -170,11 +170,11 @@ impact report are derived views, not wire dimensions, so they are `x_private:`.
 `btn_stream_{id}` (one per stream card), `btn_stream_confirm`,
 `btn_stream_cancel`. Values and states: `card_consent_status`, `consent_none`,
 `consent_loading`, `consent_not_on_this_node` / `consent_error`, the confirm's
-`sheet_stream` + `stream_fact_1..3`, and the §7 partnership tags. Still
-`proposed:`: the stream rows' values, the partnership-pending line, the audit
-list and the impact card — real pixels, untagged. The stage is `building`
-on the states and the contracts (every §3 row is live or names its blocker),
-not on those four; `testable` waits on them and on a release carrying the tags.
+`sheet_stream` + `stream_fact_1..3`, the §7 partnership tags, the stream rows
+(`row_consent_stream.*`), the partnership-pending line (`txt_consent_pending`),
+the audit rows (`row_consent_audit.*`) and the impact card (`card_consent_impact`).
+The stage is `building` on the states and the contracts (every §3 row is live or
+names its blocker); `testable` waits on a release carrying the tags.
 
 ```yaml csd:states
 populated: {tag: card_consent_status, renders: "the current stream, its dates, and the stream rows"}
@@ -404,7 +404,7 @@ instances:
   # "Partnership Request Pending" (PartnershipPendingBanner, :168-172, and the line in the banner, :348-354).
   - {id: pending, primitive: FieldRow, of: record, present: "answered and (requested or record.pending)"}
   # One card per stream the AI assistant offers (StreamCard, :188-200), drawn for a record and for the true empty.
-  - {id: stream, primitive: ItemRow, of: record, per: stream, present: answered}
+  - {id: stream, primitive: ItemRow, of: record, per: stream, present: answered, was: "row_consent_stream.${stream.id}"}
   # What the person's consent made possible, for partnered and anonymous (ImpactDashboardCard, :203-207).
   - {id: impact, primitive: CardShell, of: record, present: "answered and record.stream in [partnered, anonymous] and record.impact"}
   - {id: interactions, primitive: Metric, of: record, present: "answered and record.impact", shown: "answered and record.impact", sent: record.impact}
@@ -412,7 +412,7 @@ instances:
   - {id: helped, primitive: Metric, of: record, present: "answered and record.impact", shown: "answered and record.impact", sent: record.impact}
   - {id: score, primitive: Metric, of: record, present: "answered and record.impact", shown: "answered and record.impact", sent: record.impact}
   # What changed and when, the last ten entries (AuditTrailCard, :210-222).
-  - {id: audit, primitive: ItemRow, of: record, per: audit_entry, present: "answered and record.audit"}
+  - {id: audit, primitive: ItemRow, of: record, per: audit_entry, present: "answered and record.audit", was: "row_consent_audit.${entry.entryId}"}
   # What the AI assistant said to the last change or request: refused, or no answer.
   - {id: write_refused, primitive: FieldRow, present: "write_result = declined"}
   - {id: write_failed, primitive: FieldRow, present: "write_result = failed"}
@@ -480,6 +480,10 @@ instances:
       empty:            "history_read and not history.outcomes"
       populated:        "history_read and history.outcomes"
     was:
+      root: "state_consent_history.$taskId"
+      loading: "state_consent_history__loading.$taskId"
+      refused: "state_consent_history__refused.$taskId"
+      empty: "state_consent_history__empty.$taskId"
       populated: "partnership_history_$i"
 ```
 
@@ -529,8 +533,8 @@ acts:
         on_refused: [{set: {write_result: declined}}]
         on_fail:    [{set: {write_result: failed}}, {ask: record}]
   # A row's tap opens or closes that person's earlier answers (ItemRow onClick, ConsentPartnershipSection.kt:199).
-  - {id: open_history, per: request, present: "has_requests and not history_open", effect: [{set: {history_open: true}}, {ask: history}]}
-  - {id: close_history, per: request, present: "has_requests and history_open", effect: [{set: {history_open: false}}, {drop: [history]}]}
+  - {id: open_history, per: request, present: "has_requests and not history_open", effect: [{set: {history_open: true}}, {ask: history}], was: "partnership_request_$i"}
+  - {id: close_history, per: request, present: "has_requests and history_open", effect: [{set: {history_open: false}}, {drop: [history]}], was: "partnership_request_$i"}
 ```
 
 **Reading the blocks.** The screen asks three things when it opens: the
@@ -658,12 +662,6 @@ in the same commit.
   issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: 'logWarn\(method, "Failed to load partnership status: \$\{e\.message\}"\)\s*null'
-- id: history-one-tag
-  card: 'an opened row''s earlier answers carry one tag per state: loading, the 403, empty and the answers each their own'
-  code: 'PartnershipHistoryBlock tags the loading block, the administrators-only block and the answered column (empty or not) all partnership_history_<i>, so a flow cannot tell a read in flight from a 403 from an answer'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentPartnershipSection.kt
-  open_while: 'null -> StateBlock\(ListState\.Loading, tag = tag, inline = true\)'
 - id: pressable-while-disabled
   card: 'the current stream''s button and the refresh glyph, disabled, cannot be pressed (CSD5 L5)'
   code: 'both pass enabled to their Button or IconButton and not to testableClickable, whose own clickable(enabled = true) sits on the control: a tap on the current stream''s "Current Stream" button opens the sheet for the stream the person is on, or files another partnership request on the partnered card, and refresh can be pressed while a load is out; /click presses both too'
@@ -706,12 +704,6 @@ in the same commit.
   issue: 'CIRISClient#727'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ConsentViewModel.kt
   open_while: '"No tracking",'
-- id: parts-untagged
-  card: 'each stream card is row_consent_stream.<stream>, the pending line txt_consent_pending, the impact card card_consent_impact with stat_consent_interactions, stat_consent_patterns, stat_consent_helped and stat_consent_score, an audit entry row_consent_audit.<entry>, and the options rows txt_consent_covers and txt_consent_may_add'
-  code: 'StreamCard, PartnershipPendingBanner, ImpactDashboardCard, AuditTrailCard and the options'' first two FieldRows register no tag, so a flow cannot see the streams, the pending request, the impact or the history'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConsentScreen.kt
-  open_until: '(?s)\A(?=.*row_consent_stream)(?=.*txt_consent_pending)(?=.*card_consent_impact)(?=.*row_consent_audit)'
 - id: refresh-reason
   card: 'Refresh, disabled while the record is out, says why (mobile.state_loading)'
   code: 'the refresh glyph is greyed with no words'
@@ -820,9 +812,8 @@ driven too**, and that run is the one that matters: it is the only way the
 a check whose red path has never run.
 
 **Not tested here.**
-* The values the `proposed:` rows display (the stream rows' values, the
-  partnership-pending line, the audit list and the impact card) — they carry
-  no tag.
+* The values the stream rows, the partnership-pending line, the audit list and
+  the impact card display — they carry tags, and no flow reads them.
 
 **Observed and read from source.** Every `where:`, refusal and outcome in §2.1
 is read from source (CIRISAgent v3.0.13, CIRISServer v0.7.5); none was observed

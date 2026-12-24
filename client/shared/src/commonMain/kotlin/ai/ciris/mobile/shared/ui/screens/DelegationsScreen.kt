@@ -254,12 +254,16 @@ fun DelegationsScreen(
                     else "mobile.delegations_edition_unread",
                 )
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = line,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_delegations_unavailable", offerNow.name.lowercase()),
-                )
+                // The view model holds one word for a probe still out, a failed one and an edition it does not know.
+                val door = if (offerNow == ai.ciris.mobile.shared.viewmodels.DelegationsViewModel.Offer.NOT_YET) "not_on_this_node" else "error"
+                Column(modifier = Modifier.testable("state_delegations_door", door)) {
+                    Text(
+                        text = line,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("txt_delegations_unavailable", offerNow.name.lowercase()),
+                    )
+                }
                 return@Column
             }
 
@@ -1165,90 +1169,99 @@ private fun ManagePane(
     onRefresh: () -> Unit,
     onRevoke: (ai.ciris.mobile.shared.models.federation.DelegationDto) -> Unit,
 ) {
+    // The list's state, as CSD-055 names it. A refusal and no answer reach the screen as one line, so both are `error`.
+    val listState = when {
+        loading -> "loading"
+        listError != null -> "error"
+        delegations.isEmpty() -> "empty"
+        else -> "populated"
+    }
     Column(modifier = Modifier.fillMaxWidth().testable("card_delegation_outbound")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                localizedString("mobile.delegations_active_title"),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp).testable("delegations_loading"),
-                    strokeWidth = 2.dp,
+        Column(modifier = Modifier.fillMaxWidth().testable("state_delegations_list", listState)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    localizedString("mobile.delegations_active_title"),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
-            } else {
-                OutlinedButton(
-                    onClick = onRefresh,
-                    enabled = !busy,
-                    modifier = Modifier.testableClickable("btn_delegation_refresh") { onRefresh() },
-                ) {
-                    Text(localizedString("mobile.delegations_refresh"), fontSize = 12.sp)
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp).testable("delegations_loading"),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onRefresh,
+                        enabled = !busy,
+                        modifier = Modifier.testableClickable("btn_delegation_refresh") { onRefresh() },
+                    ) {
+                        Text(localizedString("mobile.delegations_refresh"), fontSize = 12.sp)
+                    }
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
 
-        when {
-            // A read that failed is said, never rendered as "no delegations".
-            listError != null && delegations.isEmpty() -> Text(
-                localizedString("mobile.delegations_list_error", "error", listError),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testable("delegations_list_error"),
-            )
-            delegations.isEmpty() && !loading -> Text(
-                localizedString("mobile.delegations_empty"),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("text_delegations_empty"),
-            )
-            else -> Column(modifier = Modifier.fillMaxWidth().testable("delegations_list")) {
-                if (listError != null) {
-                    // Stale rows under a failed refresh: keep them, and say so.
-                    Text(
-                        localizedString("mobile.delegations_list_error", "error", listError),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(bottom = 8.dp).testable("delegations_list_error"),
-                    )
-                }
-                delegations.forEach { d ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                            .testable("row_delegation_${d.clientId}"),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            when {
+                // A read that failed is said, never rendered as "no delegations".
+                listError != null && delegations.isEmpty() -> Text(
+                    localizedString("mobile.delegations_list_error", "error", listError),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testable("delegations_list_error"),
+                )
+                delegations.isEmpty() && !loading -> Text(
+                    localizedString("mobile.delegations_empty"),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("text_delegations_empty"),
+                )
+                else -> Column(modifier = Modifier.fillMaxWidth().testable("delegations_list")) {
+                    if (listError != null) {
+                        // Stale rows under a failed refresh: keep them, and say so.
+                        Text(
+                            localizedString("mobile.delegations_list_error", "error", listError),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(bottom = 8.dp).testable("delegations_list_error"),
+                        )
+                    }
+                    delegations.forEach { d ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .testable("row_delegation_${d.clientId}"),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(d.clientId, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    d.scope,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                d.attestationId?.let { att ->
-                                    Text(
-                                        localizedString("mobile.delegations_signed_record", "id", att),
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.testable("text_delegation_record_${d.clientId}"),
-                                    )
-                                }
-                            }
-                            OutlinedButton(
-                                onClick = { onRevoke(d) },
-                                enabled = !busy,
-                                modifier = Modifier.testableClickable("btn_revoke_${d.clientId}") { onRevoke(d) },
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(localizedString("mobile.delegations_revoke"))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(d.clientId, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        d.scope,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    d.attestationId?.let { att ->
+                                        Text(
+                                            localizedString("mobile.delegations_signed_record", "id", att),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.testable("text_delegation_record_${d.clientId}"),
+                                        )
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { onRevoke(d) },
+                                    enabled = !busy,
+                                    modifier = Modifier.testableClickable("btn_revoke_${d.clientId}") { onRevoke(d) },
+                                ) {
+                                    Text(localizedString("mobile.delegations_revoke"))
+                                }
                             }
                         }
                     }

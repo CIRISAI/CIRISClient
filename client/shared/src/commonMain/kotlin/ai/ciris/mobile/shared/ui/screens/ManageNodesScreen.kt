@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.screens.graph.NodeGraphView
@@ -13,6 +14,7 @@ import ai.ciris.mobile.shared.viewmodels.BootstrapPhase
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsState
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsViewModel
 import ai.ciris.mobile.shared.viewmodels.DelegationsViewModel
+import ai.ciris.mobile.shared.viewmodels.NodeBootstrapState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import ai.ciris.mobile.shared.viewmodels.NodesListBody
 import ai.ciris.mobile.shared.viewmodels.OwnedNodesRead
@@ -64,6 +66,28 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
+ * The owned-nodes read's state, as CSD-035 names it, whichever view is open. Null is the read the view model asked
+ * when it was made; whether an answer is `empty` is what [nodesListBody] says of the rows.
+ */
+private fun ownedState(read: OwnedNodesRead?, rows: List<NodeProfile>): String = when (read) {
+    null, OwnedNodesRead.Loading -> "loading"
+    is OwnedNodesRead.Failed -> "error"
+    is OwnedNodesRead.Refused -> "refused"
+    OwnedNodesRead.Read -> if (nodesListBody(read, rows) == NodesListBody.EMPTY) "empty" else "populated"
+}
+
+/**
+ * The pin's state, as CSD-035 names it. A code this device turns down by itself is `refused`; a node that serves
+ * another key and one that did not answer leave a sentence and nothing to tell them apart, so both are `error`.
+ */
+private fun pinState(pin: NodeBootstrapState): String = when {
+    pin.inProgress -> "loading"
+    pin.error != null -> if (pin.decoded == null || pin.phase == BootstrapPhase.NEED_URL) "refused" else "error"
+    pin.pinnedProfile != null -> "populated"
+    else -> "idle"
+}
+
+/**
  * Manage Nodes (CRUD) — the management surface for every saved fabric node.
  *
  * In fabric terms there is no "server list" — the user participates in several
@@ -106,6 +130,8 @@ fun ManageNodesScreen(
 ) {
     // graph ⇄ list toggle — defaults to GRAPH (the headline node-mesh view).
     var view by remember { mutableStateOf("graph") }
+    val ownedRead by viewModel.ownedNodesRead.collectAsState()
+    val rows by viewModel.profiles.collectAsState()
 
     Scaffold(
         topBar = {
@@ -130,7 +156,8 @@ fun ManageNodesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .testable("state_nodes_owned", ownedState(ownedRead, rows)),
         ) {
             // ── Graph / List segmented selector ──────────────────────────────
             Row(
@@ -258,7 +285,7 @@ private fun NodesListView(
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth().testable("nodes_error", msg),
+                    modifier = Modifier.fillMaxWidth().testable("card_nodes_banner", msg),
                 ) {
                     Row(
                         modifier = Modifier.padding(10.dp),
@@ -270,7 +297,10 @@ private fun NodesListView(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { viewModel.clearError() }) {
+                        TextButton(
+                            onClick = { viewModel.clearError() },
+                            modifier = Modifier.testableWithHandler("btn_nodes_banner_close") { viewModel.clearError() },
+                        ) {
                             Text(localizedString("mobile.common_close"))
                         }
                     }
@@ -281,7 +311,7 @@ private fun NodesListView(
             Surface(
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testable("card_nodes_notice", msg),
             ) {
                 Row(
                     modifier = Modifier.padding(10.dp),
@@ -293,7 +323,10 @@ private fun NodesListView(
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { viewModel.clearNotice() }) {
+                    TextButton(
+                        onClick = { viewModel.clearNotice() },
+                        modifier = Modifier.testableWithHandler("btn_nodes_notice_close") { viewModel.clearNotice() },
+                    ) {
                         Text(localizedString("mobile.common_close"))
                     }
                 }
@@ -389,7 +422,10 @@ private fun NodesListView(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        Modifier.testable("state_nodes_pin", pinState(bootstrap)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Text(
                             localizedString("mobile.manage_nodes_add_by_code"),
                             fontWeight = FontWeight.SemiBold,
@@ -676,7 +712,10 @@ private fun NodeRow(
                     Button(onClick = onSaveEdit, modifier = Modifier.testable("btn_node_save_${profile.id}")) {
                         Text(localizedString("mobile.manage_nodes_save"))
                     }
-                    OutlinedButton(onClick = onCancelEdit) {
+                    OutlinedButton(
+                        onClick = onCancelEdit,
+                        modifier = Modifier.testableWithHandler("btn_nodes_rename_cancel.${profile.id}") { onCancelEdit() },
+                    ) {
                         Text(localizedString("mobile.common_cancel"))
                     }
                 } else {
