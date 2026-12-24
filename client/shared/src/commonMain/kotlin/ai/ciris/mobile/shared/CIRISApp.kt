@@ -4244,10 +4244,6 @@ private fun CIRISAppSession(
                     onResetCircuitBreakers = { serviceType ->
                         PlatformLogger.i("CIRISApp", "[Screen.Services] Reset circuit breakers: $serviceType")
                         servicesViewModel.resetCircuitBreakers(serviceType)
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Navigating back to Interact")
-                        currentScreen = Screen.Interact
                     }
                 )
             }
