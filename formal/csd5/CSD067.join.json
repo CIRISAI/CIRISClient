@@ -7,7 +7,7 @@
  "card": "CSD-067",
  "surface": "accord",
  "registry_draft": 7,
- "distinct_states": 1663250,
+ "distinct_states": 959150,
  "context": [],
  "locals": {
   "edition": {
@@ -166,27 +166,11 @@
   "lists": {
    "of": [],
    "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "listed",
-      "not_mounted",
-      "refused"
-     ],
-     "keyed_on": "reason_id"
-    },
     "any": {
      "type": "bool"
-    },
-    "standing": {
-     "type": "bool",
-     "facet": "data"
     }
    },
-   "where": [
-    "lists.kind = listed or not lists.any",
-    "lists.any or not lists.standing"
-   ],
+   "where": [],
    "via": {
     "verb": "GET",
     "path": "/v1/accord/events"
@@ -195,9 +179,7 @@
  },
  "previews": {},
  "defs": {
-  "lists_any": "lists = ok and lists.kind = listed and lists.any",
-  "lists_none": "lists = ok and lists.kind = listed and not lists.any",
-  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and roster.holders) or (invocations = ok and invocations.kind = listed and invocations.pending) or lists_any",
+  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and roster.holders) or (invocations = ok and invocations.kind = listed and invocations.pending) or (lists = ok and lists.any)",
   "roster_listed": "roster = ok and roster.kind = listed",
   "has_holders": "roster = ok and roster.kind = listed and roster.holders",
   "invocations_listed": "invocations = ok and invocations.kind = listed",
@@ -209,7 +191,7 @@
   "cosign_ready": "dialog = cosign and has_holders and holder = picked and usb_folder != blank",
   "halt_standing_known": "not (write_outcome = halt_sent and halt != ok)",
   "edition_one": "edition = one",
-  "any_failed": "family = failed or roster = failed or invocations = failed or halt = failed or lists = failed"
+  "any_failed": "family = failed or roster = failed or invocations = failed or (invocations = ok and invocations.kind = refused) or halt = failed or (edition = one and lists = failed)"
  },
  "writes": {
   "drill": {
@@ -246,12 +228,11 @@
      "opened_by": [
       {
        "id": "drill_submit",
-       "present": "dialog = drill and edition = one",
+       "present": "dialog = drill and edition = one and has_holders",
        "enabled": "drill_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_drill_submit",
-        "reason": "btn_accord_drill_submit__reason"
+        "root": "btn_accord_drill_submit"
        }
       }
      ]
@@ -295,12 +276,11 @@
      "opened_by": [
       {
        "id": "drill_node_submit",
-       "present": "dialog = drill and edition = other",
+       "present": "dialog = drill and edition = other and has_holders",
        "enabled": "drill_node_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_drill_node_submit",
-        "reason": "btn_accord_drill_node_submit__reason"
+        "root": "btn_accord_drill_node_submit"
        }
       }
      ]
@@ -344,12 +324,11 @@
      "opened_by": [
       {
        "id": "announce_submit",
-       "present": "dialog = announce",
+       "present": "dialog = announce and has_holders",
        "enabled": "announce_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_announce_submit",
-        "reason": "btn_accord_announce_submit__reason"
+        "root": "btn_accord_announce_submit"
        }
       }
      ]
@@ -393,12 +372,11 @@
      "opened_by": [
       {
        "id": "halt_submit",
-       "present": "dialog = halt",
+       "present": "dialog = halt and has_holders",
        "enabled": "halt_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_halt_submit",
-        "reason": "btn_accord_halt_submit__reason"
+        "root": "btn_accord_halt_submit"
        }
       }
      ]
@@ -441,12 +419,11 @@
      "opened_by": [
       {
        "id": "cosign_submit",
-       "present": "dialog = cosign",
+       "present": "dialog = cosign and has_holders",
        "enabled": "cosign_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_cosign_submit",
-        "reason": "btn_accord_cosign_submit__reason"
+        "root": "btn_accord_cosign_submit"
        }
       }
      ]
@@ -690,8 +667,6 @@
     "idle": "state_accord_canonical__idle",
     "loading": "state_accord_canonical__loading",
     "error": "state_accord_canonical__error",
-    "refused": "state_accord_canonical__refused",
-    "not_on_this_node": "state_accord_canonical__not_on_this_node",
     "empty": "state_accord_canonical__empty",
     "populated": "state_accord_canonical__populated"
    },
@@ -699,10 +674,8 @@
     "idle": "lists = idle",
     "loading": "lists = pending",
     "error": "lists = failed",
-    "refused": "lists = ok and lists.kind = refused",
-    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
-    "empty": "lists_none",
-    "populated": "lists_any"
+    "empty": "lists = ok and not lists.any",
+    "populated": "lists = ok and lists.any"
    }
   },
   {
@@ -718,8 +691,6 @@
     "idle": "state_accord_coscrub__idle",
     "loading": "state_accord_coscrub__loading",
     "error": "state_accord_coscrub__error",
-    "refused": "state_accord_coscrub__refused",
-    "not_on_this_node": "state_accord_coscrub__not_on_this_node",
     "empty": "state_accord_coscrub__empty",
     "populated": "state_accord_coscrub__populated"
    },
@@ -727,10 +698,8 @@
     "idle": "lists = idle",
     "loading": "lists = pending",
     "error": "lists = failed",
-    "refused": "lists = ok and lists.kind = refused",
-    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
-    "empty": "lists_none",
-    "populated": "lists_any"
+    "empty": "lists = ok and not lists.any",
+    "populated": "lists = ok and lists.any"
    }
   },
   {
@@ -740,14 +709,12 @@
     "read": "lists"
    },
    "per": null,
-   "present": null,
+   "present": "edition_one",
    "tags": {
     "root": "state_accord_history",
     "idle": "state_accord_history__idle",
     "loading": "state_accord_history__loading",
     "error": "state_accord_history__error",
-    "refused": "state_accord_history__refused",
-    "not_on_this_node": "state_accord_history__not_on_this_node",
     "empty": "state_accord_history__empty",
     "populated": "state_accord_history__populated"
    },
@@ -755,34 +722,18 @@
     "idle": "lists = idle",
     "loading": "lists = pending",
     "error": "lists = failed",
-    "refused": "lists = ok and lists.kind = refused",
-    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
-    "empty": "lists_none",
-    "populated": "lists_any"
+    "empty": "lists = ok and not lists.any",
+    "populated": "lists = ok and lists.any"
    }
   },
   {
-   "id": "history_row",
-   "primitive": "ItemRow",
-   "bound_to": {
-    "read": "lists"
-   },
-   "per": "event",
-   "present": "not edition_one and lists_any",
-   "tags": {
-    "root": "row_accord_history_row.<event>"
-   }
-  },
-  {
-   "id": "history_standing",
+   "id": "history_not_here",
    "primitive": "FieldRow",
-   "bound_to": {
-    "read": "lists"
-   },
-   "per": "event",
-   "present": "not edition_one and lists_any and lists.standing",
+   "bound_to": null,
+   "per": null,
+   "present": "not edition_one",
    "tags": {
-    "root": "txt_accord_history_standing.<event>"
+    "root": "txt_accord_history_not_here"
    }
   },
   {

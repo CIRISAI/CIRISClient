@@ -20,11 +20,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.InetSocketAddress
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -35,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.days
 
 /**
  * **What the chat with the AI assistant says, it says in the person's language** (CSD-010, CIRISClient#703): the real page
@@ -53,6 +58,9 @@ class InteractWordsTest {
 
     /** What the stream says over and over, one step at a time. */
     @Volatile private var step = """{"event_type":"thought_start","thought_content":"мысль"}"""
+
+    /** The messages of the assistant's history. */
+    @Volatile private var earlier = ""
 
     /** What was written to the assistant. */
     private val sent = CopyOnWriteArrayList<String>()
@@ -81,7 +89,7 @@ class InteractWordsTest {
                 "/v1/api/billing/credits" -> 200 to credits
                 "/v1/system/health" -> 200 to """{"data":{"status":"healthy","cognitive_state":"WORK"}}"""
                 "/v1/system/runtime/state" -> 200 to """{"data":{"success":true,"message":"m","processor_state":"active","cognitive_state":"WORK","queue_depth":0}}"""
-                "/v1/agent/history" -> 200 to """{"data":{"messages":[],"total_count":0,"has_more":false}}"""
+                "/v1/agent/history" -> 200 to """{"data":{"messages":[$earlier],"total_count":0,"has_more":false}}"""
                 "/v1/agent/interact" -> {
                     sent += body
                     200 to """{"data":{"message_id":"srv-1","response":"да","state":"WORK","processing_time_ms":5}}"""
@@ -180,8 +188,7 @@ class InteractWordsTest {
         server.stop(0)
         page(marked) { until("no answer") { vm.agentStatus.value == "Disconnected" }; seen += words() }
         assertTrue(seen.count { "ж" in it } > 50, "the chat was not drawn with the marked bundle: $seen")
-        val time = Regex("""\d{1,2}:\d{2} [AP]M""")
-        assertEquals(emptyList(), seen.filter { Regex("[A-Za-z]").containsMatchIn(it) && !time.matches(it) }.distinct())
+        assertEquals(emptyList(), seen.filter { Regex("[A-Za-z]").containsMatchIn(it) }.distinct())
         assertFalse(Regex("[A-Za-z]").containsMatchIn(message(sent.single())), "and what goes out for files without words: ${sent.single()}")
     }
 
@@ -236,6 +243,32 @@ class InteractWordsTest {
         row("""{"event_type":"verb_second_pass_result","verb":"tool"}""", "Working out the action's details")
         row("""{"event_type":"action_result","action_executed":"handler_action_memorize"}""", "Memorize")
         row("""{"event_type":"something_new"}""", "Something New")
+    }
+
+    /** A message read "3:05 PM" in every language, and a step in the timeline "3:05:09", which is also a time at night. */
+    @Test
+    fun aTimeIsWrittenAsInTheRestOfTheApp() {
+        val own = TimeZone.getDefault()
+        // Wherever this runs, and whenever: it is three in the afternoon.
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT%+03d:00".format(15 - ZonedDateTime.now(ZoneOffset.UTC).hour)))
+        try {
+            val then = Clock.System.now().minus(3.days)
+            earlier = listOf(true, false).joinToString(",") {
+                """{"id":"srv-$it","author":"x","content":"$it","timestamp":"$then","is_agent":$it,"message_type":"${if (it) "agent" else "user"}"}"""
+            }
+            page(FirstRunKit.english) {
+                until("both messages of the other day") { words().count { Regex("""\d{4}-\d{2}-\d{2} 1[56]:\d{2}""").matches(it) } == 2 }
+                vm.onInputTextChanged("да?")
+                vm.sendMessage()
+                until("the answer") { "да" in words() }
+                until("what was written and answered today") { words().count { Regex("""1[56]:\d{2}""").matches(it) } >= 2 }
+                press("btn_toggle_timeline")
+                until("the steps") { words().any { Regex("""1[56]:\d{2}:\d{2}""").matches(it) } }
+                assertEquals(emptyList(), words().filter { Regex("""\b[34]:\d{2}|\d [AP]M\b""").containsMatchIn(it) })
+            }
+        } finally {
+            TimeZone.setDefault(own)
+        }
     }
 
     /** A thought that starts carries the sign of a recall ("?"): the picture lit the memory, though nothing was looked up in it. */

@@ -47,9 +47,6 @@ GET	/v1/self/sessions	not-client	no sessions list in the 0.6.0 client; candidate
 POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClient.kt:3656 selfLogin); delete after 0.6.0
 POST	/v1/accord/canonical/add	not-client	client method exists with no caller: AccordViewModel.addCanonicalServer (AccordViewModel.kt:955) is named only in comments (AccordScreen.kt:127, Attestation.kt:54); delete after 0.6.0
 POST	/v1/accord/ci-key/cosign	not-client	client method exists with no caller: AccordViewModel.cosignCiKeys (AccordViewModel.kt:1194) has no call site outside itself; delete after 0.6.0
-GET	/v1/accord/yubikey-status	not-client	whether the security key in the node's own machine is ready to sign (src/accord_provision.rs); no page here asks for it: the signing acts refuse by themselves when the key is missing or another holder's
-POST	/v1/accord/family/cosign	not-client	refuses every call with 501 accord.family_cosign_awaits_persist (src/accord_provision.rs); nothing to offer a person until a server serves it
-GET	/v1/vocabulary	not-client	the words of the node's model, among them the scopes a delegation may carry (src/vocabulary_surface.rs); no page here offers a delegation of a duty (CIRISClient#441)
 POST	/v1/communities/{}/join	not-client	on 0.6.0 the route only refuses (404 community.not_found, 403 community.private_room, 409 membership.join_by_vouch_only); the client makes no join call and says 'Ask a member to invite you' (CSD-102)
 GET	/v1/auth/oauth/{}/callback	not-client	the sign-in provider's redirect target: the browser lands on it, never the app (CIRISServer v0.7.5 src/auth/oauth.rs:2269); the app starts at /v1/auth/oauth/{provider}/login and collects through /v1/auth/oauth/handoff
 GET	/v1/auth/oauth/{}/{}/callback	not-client	the hosted three-segment shape, kept as defence in depth for a request that skips the proxy (v0.7.5 src/auth/oauth.rs:3797-3816); the app uses the two-segment routes

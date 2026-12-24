@@ -116,13 +116,6 @@ sealed interface ServerTrouble {
 
     /** It stopped for a restart and did not start again. */
     data object NotStarted : ServerTrouble
-
-    /** What the node [said] now makes this line untrue: it is silent and was said to run, or it answers and was said not to. */
-    fun isOver(said: NodeSaid): Boolean = when (this) {
-        LeftRunning, StillRunning -> said == NodeSaid.Silent
-        is NoAnswer, NotStarted -> said is NodeSaid.Answered
-        NotAnAddress, NotSaved -> false
-    }
 }
 
 data class ServerConnectionState(
@@ -338,14 +331,13 @@ class ServerConnectionViewModel(
             // Moved while it was out: ask the one that is set now.
             if (apiClient.baseUrl != asked) continue
             set {
-                val trouble = trouble?.takeUnless { it.isOver(said) }
                 when (said) {
                     // Drawn once for one silence: closed, it stays closed until the node has answered or another is asked.
                     NodeSaid.Silent -> copy(
                         said = said, outcome = null,
                         trouble = if (trouble == null && this.said != NodeSaid.Silent) ServerTrouble.NoAnswer(asked) else trouble,
                     )
-                    else -> copy(said = said, trouble = trouble)
+                    else -> copy(said = said, trouble = trouble.takeIf { it !is ServerTrouble.NoAnswer })
                 }
             }
             return

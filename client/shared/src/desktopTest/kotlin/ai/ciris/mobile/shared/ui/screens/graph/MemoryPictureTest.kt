@@ -3,12 +3,13 @@ package ai.ciris.mobile.shared.ui.screens.graph
 import ai.ciris.api.models.GraphScope
 import ai.ciris.api.models.NodeType
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

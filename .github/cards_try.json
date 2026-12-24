@@ -1,21 +1,18 @@
 {
- "state": "cA",
+ "state": "x4mut",
  "tests": [
-  "*GreyedControlDrawnTest*",
-  "*ScreenResumeTest*",
-  "*ScreenToSurfaceTest*",
-  "*ShellPlacementTest*",
-  "*ShellDestinationTest*",
-  "*NodeCatalogueTest*",
-  "*ModerationCatalogueTest*",
-  "*CommunitiesViewModelTest*",
-  "*CanonicalSupersedeTest*",
-  "*AccordEditionGateTest*",
-  "*AccordPageDrawnTest*",
-  "*AccordReadsWireTest*",
-  "*Constitutional*",
-  "*Accord*",
-  "*Shell*",
-  "*NavSurface*"
+  "*TopBarDrawnTest*",
+  "*LookSettingsDrawnTest*",
+  "*StatusOnAPhoneTest*",
+  "*NetworkTrustGraphPageTest*",
+  "*IconsDrawnTest*",
+  "*OnePressTest*",
+  "*EnvironmentInfoDrawnTest*",
+  "*CardHeaderDrawnTest*",
+  "*GraphMemoryDrawnTest*",
+  "*InteractWordsTest*",
+  "*StorageDrawnTest*",
+  "*TicketsScreenDrawnTest*",
+  "*NetworkContentPageTest*"
  ]
 }

@@ -24,9 +24,10 @@ import ai.ciris.mobile.shared.models.federation.MintedIdentity
 /**
  * A node (and agent) for the first-run tests that records every call, in order, and answers from a script.
  * Each answer is a lambda so a test can make it refuse ([NodeRefusal]), not answer (any other exception) or
- * suspend. A test whose poll records from a thread of its own gives the list, one that takes that.
+ * suspend.
  */
-class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : SetupNode {
+class RecordingSetupNode : SetupNode {
+    val calls = mutableListOf<String>()
     /** The writes only: what "nothing reaches the node before Apply" is checked against. */
     val writes: List<String> get() = calls.filter { it !in READS }
 

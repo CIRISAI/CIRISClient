@@ -1,8 +1,6 @@
 package ai.ciris.mobile.shared
 
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import ai.ciris.mobile.shared.ui.nav.servesCommons
 
 /**
  * THE FIVE DESTINATIONS OF THE SHELL (CSD-149 §2.2), in the frame's order.
@@ -22,7 +20,7 @@ internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
  * one room's chat gives way to another's.
  *
  * A screen with no row of its own follows the card it opens from (§2.7, "Not in the map"), as [screenToSurface]
- * keeps that card lit: the Network tiles follow their hub, the trust root the Accord,
+ * keeps that card lit: the Network tiles follow their hub, the trust root, duty conferral and the ceremony the Accord,
  * claiming and verifying a node the node list, another device of yours My devices, and a call its room. Null is a
  * screen before the shell (startup, sign-in, first run) and the screens §2.7 gives no row: the self hub, the Local
  * community hub, and adding a federation ID, which has no one card to follow.
@@ -63,7 +61,8 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     Screen.Transport, Screen.NetworkOps, Screen.Config, Screen.Logs, Screen.System, Screen.Memory,
     Screen.GraphMemory, Screen.NodeSelfStanding,
     // More, rules.
-    Screen.Accord, Screen.TrustRoot, Screen.Constitutional,
+    Screen.Accord, Screen.TrustRoot, Screen.DutyConferral, Screen.AccordCeremony,
+    Screen.ProvisionAccordHolder, Screen.Constitutional,
     // More, decisions; the record; help.
     Screen.HealthReputation, Screen.EnvironmentInfo, Screen.Commons, Screen.WiseAuthority,
     Screen.Audit, Screen.Help,
@@ -119,7 +118,7 @@ internal enum class ShellEntry(
             NavSurface.Logs, NavSurface.System, NavSurface.Memory, NavSurface.GraphMemory, NavSurface.NodeSelf,
         ),
     ),
-    MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.Constitutional)),
+    MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.ProvisionAccordHolder, NavSurface.Constitutional)),
     MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
     MORE_RECORD(ShellDestination.MORE, "nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)),
     MORE_HELP(ShellDestination.MORE, "nav_more_help", "nav.instrument.help", listOf(NavSurface.Help));
@@ -127,12 +126,9 @@ internal enum class ShellEntry(
     /** The entry's id in [Screen.MePage] and [Screen.MorePage]: its tag without `nav_me_` / `nav_more_`. */
     val id: String get() = tag.substringAfter("nav_${destination.id}_")
 
-    /**
-     * Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3), and Commons only
-     * on a device of an [edition] that serves its routes (CSD-070 §3).
-     */
-    fun cards(hasAgent: Boolean, edition: NodeEdition = NodeEdition.UNKNOWN): List<NavSurface> =
-        surfaces.filter { (hasAgent || !isAgentOnly(it)) && (it != NavSurface.Commons || servesCommons(edition)) }
+    /** Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3). */
+    fun cards(hasAgent: Boolean): List<NavSurface> =
+        surfaces.filter { hasAgent || !isAgentOnly(it) }
 
     /** Is [surface] drawn here only where an AI assistant is attached? */
     fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)
