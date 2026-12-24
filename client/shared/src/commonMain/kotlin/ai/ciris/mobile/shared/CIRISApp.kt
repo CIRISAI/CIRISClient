@@ -4375,15 +4375,9 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(auditState.error) {
-                    auditState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Audit] Audit error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.Audit] Rendering audit screen: " +
                         "entries=${auditState.entries.size}, total=${auditState.totalEntries}, " +
-                        "isLoading=${auditState.isLoading}, error=${auditState.error}")
+                        "isLoading=${auditState.isLoading}, listed=${auditState.listed}")
 
                 AuditScreen(
                     auditState = auditState,
@@ -4398,8 +4392,7 @@ private fun CIRISAppSession(
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
                         auditViewModel.updateFilter(filter)
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Audit, clientMode?.isAgent ?: false) ?: homeTarget() }
+                    }
                 )
             }
 

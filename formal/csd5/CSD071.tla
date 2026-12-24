@@ -215,7 +215,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) => st.r_entries = "ok")
     /\ ((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) => st.r_entries = "ok")
     /\ ((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_has_context = "true")) => st.r_entries = "ok")
-    /\ ((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_chained = "true")) => st.r_entries = "ok")
+    /\ (((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_chained = "true")) /\ (st.c_entries_integrity # "unsaid")) => st.r_entries = "ok")
     /\ ((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_integrity # "unsaid")) => st.r_entries = "ok")
     /\ (((((((st.r_entries = "ok") /\ (st.c_entries_answer = "listed")) /\ (st.c_entries_rows = "true")) /\ (st.l_expanded = "true")) /\ (st.c_entries_integrity = "not_intact")) /\ (st.c_entries_warned = "true")) => st.r_entries = "ok")
 ================================================================
