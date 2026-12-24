@@ -5007,7 +5007,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Ticket selected: ${ticket?.ticketId}")
                         ticketsViewModel.selectTicket(ticket)
                     },
-                    onNavigateBack = { currentScreen = Screen.Interact },
                     onShowCreateDialog = { sop ->
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Show create dialog for SOP: $sop")
                         ticketsViewModel.showCreateTicketDialog(sop)
@@ -5017,7 +5016,7 @@ private fun CIRISAppSession(
                         ticketsViewModel.hideCreateTicketDialog()
                     },
                     onCreateTicket = { sop, email, userIdentifier, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop, email=$email")
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop")
                         ticketsViewModel.createTicket(sop, email, userIdentifier, notes)
                     }
                 )
@@ -5043,7 +5042,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] User triggered refresh")
                         schedulerViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Scheduler, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onShowCreateDialog = {
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Show create dialog")
                         schedulerViewModel.showCreateTaskDialog()
@@ -5056,9 +5054,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
                         schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
                     },
-                    onCancelTask = { taskId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: $taskId")
-                        schedulerViewModel.cancelTask(taskId)
+                    onCancelTask = { task ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: ${task.taskId}")
+                        schedulerViewModel.cancelTask(task)
                     }
                 )
             }
@@ -5094,8 +5092,7 @@ private fun CIRISAppSession(
                     },
                     onProviderFilter = { provider ->
                         toolsViewModel.filterByProvider(provider)
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 

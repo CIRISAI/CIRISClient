@@ -192,6 +192,7 @@ fr	mobile.nav_services	French uses the same word ('Services' is written this way
 fr	mobile.nav_sessions	French uses the same word ('Sessions' is written this way in French UI)
 fr	mobile.nav_tickets	French uses the same word ('Tickets' is written this way in French UI)
 fr	mobile.runtime_pause	French uses the same word ('Pause' is written this way in French UI)
+fr	mobile.scheduler_status_active	French uses the same word ('Active', the feminine: a task is 'une tâche')
 fr	mobile.settings_mode	French uses the same word ('Mode' is written this way in French UI)
 fr	mobile.setup_privacy_unit_minutes	French uses the same word ('{n} minutes' is written this way in French UI)
 fr	mobile.skill_mode_simple	French uses the same word ('Simple' is written this way in French UI)
