@@ -92,7 +92,7 @@ surface: null
 screen: NetworkPeerDetail
 flow_only: true
 entry: Everyone › Rules › Global Commons (the Reticulum hub, CSD-051) → the Peers tile (Screen.NetworkPeers) → a peer row, or a node in the trust graph (Screen.NetworkTrustGraph) — both call `onPeerClick(keyId)` (CIRISApp.kt, the `Screen.NetworkPeers` / `Screen.NetworkTrustGraph` arms)
-exit: back to `Screen.NetworkPeers`; `screenToSurface` keeps `layer-global-commons` lit while it is open
+exit: back to where the peer was opened, the list (`Screen.NetworkPeers`) or the trust graph (`Screen.NetworkTrustGraph`, CSD-046); `screenToSurface` keeps `layer-global-commons` lit while it is open
 ```
 
 **This is the existing peer detail screen.** Nothing here adds a surface, a
