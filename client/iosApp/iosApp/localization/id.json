@@ -5589,7 +5589,7 @@
       "add_confirm_title": "Tambahkan peer ini?",
       "add_confirm_code": "Kode",
       "add_confirm_changes": "Asisten AI perangkat ini menyimpan peer ini dan menandainya tidak diketahui. Tidak ada yang dihubungi dan tidak ada yang dibagikan.",
-      "add_confirm_back": "Membatalkannya",
+      "add_confirm_back": "Mengurungkannya",
       "add_confirm_back_value": "Tidak bisa: peer yang ditambahkan dengan kode tidak dapat dihapus.",
       "add_error_checksum": "Sebagian kode ini salah atau hilang. Salin seluruh kode dan tempelkan lagi.",
       "add_error_version": "Asisten AI tidak dapat membaca jenis kode ini.",
