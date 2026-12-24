@@ -3157,7 +3157,7 @@
     "tickets_stat_pending": "รอดำเนินการ",
     "tickets_stat_progress": "กำลังดำเนินการ",
     "tickets_stat_urgent": "เร่งด่วน",
-    "tickets_status_cancelled": "ยกเลิกled",
+    "tickets_status_cancelled": "ยกเลิกแล้ว",
     "tickets_status_completed": "เสร็จสมบูรณ์",
     "tickets_status_failed": "ล้มเหลว",
     "tickets_status_pending": "รอดำเนินการ",
