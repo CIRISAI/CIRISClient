@@ -184,7 +184,8 @@ internal fun addressOf(typed: String): String? {
     val port = authority.removePrefix(host)
     if (port.isNotEmpty() && (port[0] != ':' || (port.drop(1).toIntOrNull() ?: 0) !in 1..65535)) return null
     val withPort = if (port.isEmpty()) authority + (if (scheme == "https") ":443" else ":8080") else authority
-    return NodeRoutes.baseFor("$scheme://$withPort${rest.removePrefix(authority)}")
+    // A node's address has no query: what stands behind the ? of a pasted link is a code more often than not.
+    return NodeRoutes.baseFor("$scheme://$withPort${rest.removePrefix(authority).takeWhile { it != '?' && it != '#' }}")
 }
 
 /**
