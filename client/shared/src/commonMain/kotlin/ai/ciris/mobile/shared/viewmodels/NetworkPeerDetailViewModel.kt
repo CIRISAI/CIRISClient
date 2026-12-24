@@ -82,6 +82,12 @@ class NetworkPeerDetailViewModel(
     private val _writeNoAnswer = MutableStateFlow(false)
     val writeNoAnswer: StateFlow<Boolean> = _writeNoAnswer.asStateFlow()
 
+    /** Put the banner away, whichever sentence it says (CSD-104 `banner_dismiss`). */
+    fun dismissBanner() {
+        _error.value = null
+        _writeNoAnswer.value = false
+    }
+
     // ─── Trust state ────────────────────────────────────────────────────────
 
     private val _pendingTrust = MutableStateFlow<PeerTrustState?>(null)
@@ -108,7 +114,7 @@ class NetworkPeerDetailViewModel(
         viewModelScope.launch {
             _loading.value = true
             // A retry starts clean: the error it shows is the one this read produces.
-            _error.value = null
+            dismissBanner()
             try {
                 val resp = peers.getFederationPeer(keyId)
                 _detail.value = resp

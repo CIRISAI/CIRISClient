@@ -47,20 +47,6 @@ owner: CIRISClient
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AdminLadder.kt
   open_until: 'dutyHolderSigned'
   blocked_on: '0.6: pending (CIRISServer), O11'
-- id: report-form-not-on-this-node
-  card: 'on a node that does not serve the report route the form says the node does not take reports'
-  code: 'the form shows whatever failure comes back, and on a 0.6 node it never sends (see self-key-record-null-on-0-6)'
-  issue: 'CIRISClient#696'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
-  open_until: 'moderation\.report_not_on_this_node'
-  blocked_on: '0.6: pending (CIRISServer)'
-- id: flag-form-not-on-this-node
-  card: 'on a node that does not serve the flag route the form says the node does not take flags'
-  code: 'the form shows whatever failure comes back, and on a 0.6 node it never sends (see self-key-record-null-on-0-6)'
-  issue: 'CIRISClient#696'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
-  open_until: 'moderation\.flag_not_on_this_node'
-  blocked_on: '0.6: pending (CIRISServer)'
 - id: self-key-record-null-on-0-6
   card: 'a node that serves `null` for the caller''s key record is read as a node that did not answer, not as a device with no identity'
   code: 'the body `null` throws in the parse, the key id stays empty, and the report and flag forms stop at "No federation identity on this device yet." with nothing sent'
@@ -92,12 +78,6 @@ owner: CIRISClient
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
   open_while: 'No federation identity on this device yet\.'
-- id: report-refusal-reason-lost
-  card: 'a refusal of a report is drawn as a sentence for the node''s reason id'
-  code: 'fileModeration throws a plain RuntimeException carrying the status and the first 200 characters of the body, and the form shows that text after "Couldn''t file report"'
-  issue: 'CIRISClient#696'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'file moderation failed: \$\{response.status\}'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -326,7 +306,9 @@ routes behind it are not served, is in §3.1.
   commit and are not in the hash.
 * `file_report` and `flag_subject` land a `moderation:{allegation_type}` row and a
   `content_class:{class}` row. They are entered at the community and placed at its scope, so each is
-  one step.
+  one step. A 4xx is the device's no and nothing was filed: its sentence for the reason id it names, else
+  "Moderation actions aren't available on this device yet." for a 404 and "This device didn't accept that
+  step. Nothing was changed." for any other. Only a 5xx or no answer leaves it open whether the row landed.
 * Four gated writes for the rungs, one per kind: `quarantine` (quarantine and its release),
   `descend`, `deadmit` and `refuse_writes`. Each is entered at the community and placed at the
   federation, so each is confirmed. `judge` (annotate, throttle, throttle release and re-admit:
@@ -1049,7 +1031,7 @@ today on such a node.
 | route | 0.6 | what the screen draws today |
 |---|---|---|
 | `GET /v1/safety/named-moderator/{community_key_id}` | **0.6: pending (CIRISServer)**. Not mounted; the `/v1/safety/*` family is being scoped and its shape is not settled. | the 404 reads as not on this node: `txt_named_moderator_not_on_this_node` |
-| `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer). | the report and flag forms send nothing: they stop at "No federation identity on this device yet." (`txt_moderation_error`), because the key record below is `null` (gaps `self-key-record-null-on-0-6`, `report-form-not-on-this-node`, `flag-form-not-on-this-node`) |
+| `POST /v1/safety/moderation`, `POST /v1/safety/flag`, `POST /v1/safety/reports`, `GET /v1/safety/status/{key_id}`, `GET /v1/safety/age-assurance/{key_id}` | **0.6: pending (CIRISServer)**, same family. Whether each returns for 0.6.0: not stated (decides: Eric / CIRISServer). | the report and flag forms send nothing: they stop at "No federation identity on this device yet." (`txt_moderation_error`), because the key record below is `null` (gap `self-key-record-null-on-0-6`). A form that does send says a 404 as what it is: "Moderation actions aren't available on this device yet." (`moderation.ladder.not_on_this_node`) |
 | `GET /v1/federation/self-key-record` | **served, body `null`**: "not ported" until the peering door is (`src/compose.rs`). **0.6: pending (CIRISServer).** | read as a device with no identity |
 | `POST /v1/admin/{preview, annotate, throttle, un-throttle, quarantine, un-quarantine, descend, deadmit, re-admit, refuse-writes, accept-writes}` | **0.6: pending (CIRISServer)**. Not mounted, "not day one". Return not stated (decides: Eric / CIRISServer). | not asked: the ladder is not offered on edition 2. The section draws `txt_ladder_not_on_this_node` ("Moderation actions aren't available on this device yet."), no rung, no preview and no commit (CIRISServer#914) |
 | `GET /v1/admin/self` | **0.6: pending (CIRISServer)**, same | not asked on edition 2. On an edition one node that refuses it: the error line `txt_ladder_delegations_error` with the status, not the not-returned line (gap `admin-self-refusal-drawn-as-error`) |

@@ -410,7 +410,7 @@ entry in the same commit.
   code: 'the progress bar is drawn over the rows the view model already holds while a read is out (a refresh, a filter, a search, a page), with the count line and the arrows of the last answer; the view model is the app''s (CIRISApp.kt, viewModel { UsersViewModel(apiClient) }), so a second visit draws the last visit''s rows until its first read lands; with no rows held, users_list is drawn empty beside users_loading, because the empty branch is taken only when nothing is loading'
   issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'if \(state\.users\.isEmpty\(\) && !state\.isLoading\)'
+  open_while: 'if \(state\.asked && state\.users\.isEmpty\(\) && !state\.isLoading\)'
 - id: rows-kept-after-a-failed-read
   card: 'a list read that failed is the error state and draws no row and no empty sentence (CSD/5 L3)'
   code: 'fetchUsers keeps the last rows and the last page counts when the call throws, so the error card is drawn over rows from an earlier answer, and over the empty sentence when there were none'

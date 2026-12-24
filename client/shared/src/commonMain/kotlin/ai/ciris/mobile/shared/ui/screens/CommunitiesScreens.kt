@@ -1267,6 +1267,7 @@ fun CommunityRosterScreen(
                 // Edition 2: the held seats are the room's own pending widenings, one row each.
                 if (rosterEdition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
                     RoomPendingRows(
+                        communityId = room.communityId,
                         read = roomPendingRead[room.communityId] ?: ai.ciris.mobile.shared.viewmodels.RoomPendingRead.NotAsked,
                         busy = busy,
                         nameOf = { nameOf(it, contacts) },

@@ -223,18 +223,12 @@ fun NetworkPeerDetailScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    if (error != null) {
+                    // One banner at a time. That a change may or may not have happened comes before a read that failed.
+                    if (writeNoAnswer || error != null) {
                         item {
                             ErrorBanner(
-                                message = error!!, onDismiss = { viewModel.clearError() },
-                                tag = "txt_peer_detail_banner", dismissTag = "btn_peer_detail_banner_dismiss",
-                            )
-                        }
-                    }
-                    if (writeNoAnswer) {
-                        item {
-                            ErrorBanner(
-                                message = localizedString("network.peer_detail.write_no_answer"), onDismiss = {},
+                                message = if (writeNoAnswer) localizedString("network.peer_detail.write_no_answer") else error.orEmpty(),
+                                onDismiss = { viewModel.dismissBanner() },
                                 tag = "txt_peer_detail_banner", dismissTag = "btn_peer_detail_banner_dismiss",
                             )
                         }

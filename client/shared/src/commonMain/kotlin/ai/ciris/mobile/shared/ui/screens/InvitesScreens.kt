@@ -348,6 +348,7 @@ fun PendingInvites(
  */
 @Composable
 fun RoomPendingRows(
+    communityId: String,
     read: ai.ciris.mobile.shared.viewmodels.RoomPendingRead,
     busy: Boolean,
     nameOf: (String) -> String,
@@ -380,7 +381,7 @@ fun RoomPendingRows(
         is ai.ciris.mobile.shared.viewmodels.RoomPendingRead.Failed -> {
             val failedLine = localizedString("mobile.invites_seat_read_failed")
             Text(failedLine, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(InviteTags.SEAT_READ_FAILED, failedLine))
-            CirisTextButton(localizedString("mobile.invites_seat_reload"), tag = InviteTags.seatReload("pending"), onClick = onReload, enabled = !busy)
+            CirisTextButton(localizedString("mobile.invites_seat_reload"), tag = InviteTags.seatReload(communityId), onClick = onReload, enabled = !busy)
         }
         // Loading and not-asked draw nothing of their own (the roster above is already drawn); a node
         // without the route has no seats to show.

@@ -272,6 +272,7 @@ fun MeshConfigSection(
     val loading by viewModel.loading.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val error by viewModel.error.collectAsState()
+    val notServed by viewModel.notServed.collectAsState()
     val writeResult by viewModel.writeResult.collectAsState()
 
     var expanded by remember { mutableStateOf(true) }
@@ -322,7 +323,7 @@ fun MeshConfigSection(
 
             AnimatedVisibility(visible = expanded) {
                 Column(
-                    modifier = Modifier.testable("state_config_mesh", meshPlaneState(loading, error, read)),
+                    modifier = Modifier.testable("state_config_mesh", meshPlaneState(loading, error, read, notServed)),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (loading && read == null) {
@@ -336,6 +337,15 @@ fun MeshConfigSection(
                             modifier = Modifier.testable("state_config_mesh__error"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (notServed) {
+                        val absent = localizedString("mobile.chat_moderation_not_on_this_node")
+                        Text(
+                            text = absent,
+                            modifier = Modifier.testable("state_config_mesh__not_on_this_node", absent),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     read?.let { r ->
@@ -1004,8 +1014,9 @@ private fun MeshConfigWriteDialog(
  * What the plane's own tag says: how its read stands, by CSD-023's names. A failed read leaves the plane it held
  * drawn under the error, and is said as the error.
  */
-private fun meshPlaneState(loading: Boolean, error: String?, read: MeshConfigRead?): String = when {
+internal fun meshPlaneState(loading: Boolean, error: String?, read: MeshConfigRead?, notServed: Boolean): String = when {
     loading -> "loading"
+    notServed -> "not_on_this_node"
     error != null -> "error"
     read != null -> "populated"
     else -> "idle"

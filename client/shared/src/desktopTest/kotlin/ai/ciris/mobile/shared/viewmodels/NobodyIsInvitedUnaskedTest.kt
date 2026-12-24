@@ -109,6 +109,7 @@ class NobodyIsInvitedUnaskedTest {
         awaitThat("the sheet again") { chats.confirming.value != null }
         chats.confirmStart { who, made -> opened += made.communityId; chat.enter(made.communityId, who.keyId) }
         awaitThat("the invitation") { node.chats.map { it.contact } == listOf("bob") }
+        awaitThat("the chat opens") { opened.isNotEmpty() && !chats.starting.value } // The node has the request before the app has its answer.
         assertNull(chats.confirming.value)
     }
 

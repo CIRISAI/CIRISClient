@@ -7,6 +7,7 @@ import ai.ciris.api.models.UserSummary
 import ai.ciris.api.models.WARole
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.viewmodels.UsersFilter
 import ai.ciris.mobile.shared.viewmodels.UsersPagination
 import ai.ciris.mobile.shared.viewmodels.UsersScreenState
@@ -207,7 +208,7 @@ fun UsersScreen(
 
             // User list
             Box(modifier = Modifier.weight(1f)) {
-                if (state.users.isEmpty() && !state.isLoading) {
+                if (state.asked && state.users.isEmpty() && !state.isLoading) {
                     // Empty state
                     Column(
                         modifier = Modifier
@@ -286,6 +287,7 @@ fun UsersScreen(
 private fun usersListState(state: UsersScreenState): String = when {
     state.isLoading -> "loading"
     state.error != null -> "error"
+    !state.asked -> "idle"
     state.users.isEmpty() -> "empty"
     else -> "populated"
 }
@@ -302,7 +304,9 @@ private fun SearchBar(
         onValueChange = onQueryChange,
         placeholder = { Text(localizedString("users_search_placeholder")) },
         leadingIcon = {
-            Icon(CIRISIcons.search, contentDescription = localizedString("users_filters"))
+            IconButton(onClick = onSearch, modifier = Modifier.testableWithHandler("btn_users_search_submit") { onSearch() }) {
+                Icon(CIRISIcons.search, contentDescription = localizedString("users_search_placeholder"))
+            }
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -316,6 +320,8 @@ private fun SearchBar(
         },
         singleLine = true,
         modifier = modifier.testable("input_users_search"),
+        // The key's own meaning is named: without it Enter did nothing.
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(
             onSearch = { onSearch() }
         )

@@ -319,7 +319,7 @@ instances:
       idle:             "mesh = idle"
       loading:          "mesh = pending"
       error:            "mesh = failed"
-      # A 0.6 node: the plane is not served here (gaps `mesh-asked-ungated`, `mesh-not-served-unsaid`).
+      # A 0.6 node: the plane is not served here (gap `mesh-asked-ungated`).
       not_on_this_node: "mesh = ok and mesh.kind = not_served"
       populated:        mesh_answered
     was: {populated: "item_mesh_config_key_${setting.key}"}
@@ -545,12 +545,6 @@ source today, not observed on a node.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MeshConfigViewModel.kt
   open_while: '_read\.value = apiClient\.getMeshConfig\(\)'
   blocked_on: 'CIRISServer (the 0.6 mesh-config routes: 0.6 pending)'
-- id: mesh-not-served-unsaid
-  card: 'a 404 on the mesh plane (mesh.kind = not_served) draws not on this device'
-  code: 'decodeSurfaceBody decodes the body whatever the status: a bare node''s empty 404 body becomes an exception whose text is drawn raw, and an AI assistant''s forwarded 404 {"detail": "Not Found"} decodes as a MeshConfigRead with every default, so the plane is drawn as an unknown-values plane with an empty standing, and Write and History are offered'
-  issue: 'CIRISClient#711'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'return try \{\s*\n\s*jsonConfig\.decodeFromString\(serializer, raw\)'
 - id: mesh-error-raw
   card: 'a failed read of the mesh plane draws the read-failed words (error)'
   code: 'the section draws the exception''s message in the error colour, as English or as a status line'

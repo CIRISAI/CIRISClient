@@ -57,8 +57,9 @@ class HonestEmptyVsErrorTest {
 
     @Test
     fun memory_a_refused_query_is_not_no_memories() {
-        assertFalse(memoryShowsEmpty(MemoryScreenState(error = "Failed to load memory data: 403")))
-        assertTrue(memoryShowsEmpty(MemoryScreenState()))
+        assertFalse(memoryShowsEmpty(MemoryScreenState(asked = true, error = "Failed to load memory data: 403")))
+        assertFalse(memoryShowsEmpty(MemoryScreenState()), "nobody has asked yet")
+        assertTrue(memoryShowsEmpty(MemoryScreenState(asked = true)))
     }
 
     @Test

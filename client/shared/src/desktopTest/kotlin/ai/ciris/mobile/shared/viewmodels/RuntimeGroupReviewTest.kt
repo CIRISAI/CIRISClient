@@ -333,6 +333,35 @@ class RuntimeGroupReviewTest {
         } finally { stub.server.stop(0) }
     }
 
+    // ── Consent (CSD-054) ────────────────────────────────────────────────────
+
+    /** Between "changed" and the new record the page still draws the old one, so it goes on saying that it is loading. */
+    @Test
+    fun consent_a_change_of_stream_is_over_once_the_record_was_read_again() {
+        val stub = Stub(emptyMap(), fallback = 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T00:00:00Z","expires_at":null,"last_modified":"2026-12-24T00:00:00Z","impact_score":0.0,"attribution_count":0}""")
+        try {
+            runBlocking {
+                val second = kotlinx.coroutines.CompletableDeferred<ai.ciris.mobile.shared.ui.screens.ConsentScreenData>()
+                var reads = 0
+                val vm = ConsentViewModel(stub.client(), readRecord = {
+                    reads += 1
+                    if (reads == 1) ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "anonymous") else second.await()
+                }).also { made += it }
+                vm.loadConsentData()
+                awaitThat("the first read") { !vm.isLoading.value && vm.consentData.value.currentStream == "anonymous" }
+                vm.changeStream("temporary")
+                awaitThat("the change is said") { vm.successMessage.value != null && reads == 2 }
+                delay(300)
+                assertTrue(vm.isLoading.value, "the re-read is still out, over the record from before")
+                assertEquals("anonymous", vm.consentData.value.currentStream)
+                second.complete(ai.ciris.mobile.shared.ui.screens.ConsentScreenData(hasConsent = true, currentStream = "temporary"))
+                awaitThat("the re-read") { !vm.isLoading.value }
+                assertEquals("temporary", vm.consentData.value.currentStream)
+                assertNull(vm.error.value)
+            }
+        } finally { stub.server.stop(0) }
+    }
+
     // ── Environment (CSD-002) ────────────────────────────────────────────────
 
     @Test

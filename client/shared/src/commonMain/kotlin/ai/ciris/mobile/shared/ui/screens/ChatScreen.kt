@@ -212,6 +212,7 @@ fun ChatScreen(
     val requestState by viewModel.request.collectAsState()
     val readFailed by viewModel.readFailed.collectAsState()
     val refusalReasonId by viewModel.refusalReasonId.collectAsState()
+    val leaveRefused by viewModel.leaveRefused.collectAsState()
     val refusalDetail by viewModel.refusalDetail.collectAsState()
     val unsent by viewModel.unsent.collectAsState()
     val roomGone by viewModel.roomGone.collectAsState()
@@ -540,8 +541,8 @@ fun ChatScreen(
             val roomState = chatRoomState(
                 loading = loading,
                 gone = roomGone != null,
-                // The line above is about the room itself (its read, or the request to open it), not about an act on a message.
-                failed = readFailed || (refusalReasonId != null && (community == null || joining)),
+                // The line above is about the room itself (its read, or the request to open it), not about an act: on a message, or Leave.
+                failed = readFailed || (refusalReasonId != null && !leaveRefused && (community == null || joining)),
                 reasonId = refusalReasonId,
                 joining = joining,
                 read = transcriptLoaded,
@@ -552,7 +553,7 @@ fun ChatScreen(
                     // A pair room waiting on someone: a state, not an empty chat
                     // and not a refusal. Checked first, because a joining room
                     // has no transcript to load and no messages to show.
-                    joining && refusalReasonId == null && refusalDetail == null -> Box(
+                    joining && (leaveRefused || (refusalReasonId == null && refusalDetail == null)) -> Box(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {

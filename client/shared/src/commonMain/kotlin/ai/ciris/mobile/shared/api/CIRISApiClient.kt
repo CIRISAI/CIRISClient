@@ -5654,6 +5654,11 @@ class CIRISApiClient internal constructor(
         status: HttpStatusCode,
         serializer: kotlinx.serialization.KSerializer<T>,
     ): T {
+        // A server without the route answers a 404 with nothing in it, and the AI assistant's front door its own
+        // {"detail":"Not Found"}. Neither is the surface speaking: its own 404 names what it could not find.
+        if (status == HttpStatusCode.NotFound && (raw.isBlank() || raw.filterNot { it.isWhitespace() } == """{"detail":"NotFound"}""")) {
+            throw RouteNotOnThisHost(method)
+        }
         if (raw.isBlank()) {
             throw RuntimeException("$method: empty body (status=$status)")
         }
@@ -9067,7 +9072,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw RuntimeException("file moderation failed: ${response.status}: ${raw.take(200)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             decodeFederationEnvelope(raw, ModerationResponse.serializer())
         } catch (e: Exception) {

@@ -121,7 +121,7 @@ rather than borrowing a prefix that means something else.
 populated: {tag: list_watchlist_enables, renders: "the enables for this group, each with its class and mode; who turned it on is NOT served (§3), and the card says so under the list"}
 empty:     {tag: txt_watchlist_none, renders: "Nothing is watched in this group. Default is off, and it stays off until a moderator turns it on. — only when the node answered with an empty list"}
 loading:   {tag: spinner_watchlist, renders: "the frame with a progress affordance; the honesty banner stays up, and the previous group's list is dropped"}
-error:     {tag: watchlist_error, renders: "ReadFailureBlock (tagPrefix watchlist; watchlist_not_on_this_node for an absent route) and txt_watchlist_error_note: This is not a report that nothing is watched — the read did not answer."}
+error:     {tag: watchlist_error, renders: "ReadFailureBlock (tagPrefix watchlist; watchlist_not_on_this_node for an absent route) and, for a read that got no answer, txt_watchlist_error_note: This is not a report that nothing is watched — the read did not answer."}
 ```
 
 **All four exist, plus a fifth.** An empty list, a failed read and a group that
@@ -377,6 +377,7 @@ instances:
       empty:            "watchlist = ok and watchlist.kind = answered and not watchlist.any"
       populated:        "watchlist = ok and watchlist.kind = answered and watchlist.any"
     was: {idle: txt_watchlist_not_asked, loading: spinner_watchlist, error: watchlist_error, not_on_this_node: watchlist_not_on_this_node, empty: txt_watchlist_none, populated: list_watchlist_enables}
+  # Only under a read that got no answer: a device without the route has said what it has (`not_on_this_node`).
   - {id: read_failed_note, primitive: FieldRow, present: "watchlist = failed", was: txt_watchlist_error_note}
   - {id: enable_row, primitive: ItemRow, of: watchlist, per: enable, present: "watchlist = ok and watchlist.kind = answered and watchlist.any", was: "row_watchlist_enable_$i"}
   - {id: audit_missing, primitive: FieldRow, of: watchlist, present: "watchlist = ok and watchlist.kind = answered and watchlist.any", was: txt_watchlist_audit_missing}

@@ -1033,7 +1033,7 @@ formal model (pinned in `packaging/model/`) and held to it by
   code: 'the reason is drawn in a notice above the room (state_chat_invite_not_sent) and the composer stays. A 0.6 opener''s answer has no state, so the room is open; were it `invited` with a refusal, the pair-waiting block (chat_pair_waiting) would be drawn under the notice, because the block is chosen without reading inviteNotSent'
   issue: 'CIRISClient#718'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
-  open_while: 'joining && refusalReasonId == null && refusalDetail == null ->'
+  open_while: 'joining && \(leaveRefused \|\| \(refusalReasonId == null && refusalDetail == null\)\) ->'
 - id: invite-needs-introduction
   card: '0.6 until persist 62.0.3 person_rows (CIRISServer#921): the opener sends {key_id, introduction}, the introduction being the invitee''s GET /v1/self/device-rows; without it the node answers membership.invitee_has_no_binding_key, which the screen shows'
   code: 'StartChatRequest carries key_id only, and nothing reads /v1/self/device-rows'

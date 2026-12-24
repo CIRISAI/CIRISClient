@@ -371,6 +371,10 @@ class UserChatViewModel(
     private val _refusalDetail = MutableStateFlow<String?>(null)
     val refusalDetail: StateFlow<String?> = _refusalDetail.asStateFlow()
 
+    /** The refusal on the screen answers Leave, not the room's read or the request to open it: what the room says of itself stands. */
+    private val _leaveRefused = MutableStateFlow(false)
+    val leaveRefused: StateFlow<Boolean> = _leaveRefused.asStateFlow()
+
     /**
      * **THE PUBLICATION GUARD. Nothing may write [_community] or [_messages]
      * without checking it.**
@@ -1348,6 +1352,7 @@ class UserChatViewModel(
                 } else {
                     _refusalReasonId.value = e.reasonId ?: "mobile.community_act_failed"
                     _refusalDetail.value = e.detail
+                    _leaveRefused.value = true
                 }
             } catch (e: Exception) {
                 if (epoch != entryEpoch) return@launch
@@ -1364,6 +1369,7 @@ class UserChatViewModel(
     fun clearRefusal() {
         _refusalReasonId.value = null
         _refusalDetail.value = null
+        _leaveRefused.value = false
     }
 
     // ─── Internals ────────────────────────────────────────────────────────────
@@ -1473,11 +1479,13 @@ class UserChatViewModel(
     private fun noAnswer() {
         _refusalReasonId.value = CHAT_NO_ANSWER
         _refusalDetail.value = null
+        _leaveRefused.value = false
     }
 
     private fun recordRefusal(operation: String, e: NodeRefusal) {
         // A status with no reason id names nothing: it is a read that got no answer, drawn as one.
         _refusalReasonId.value = e.reasonId ?: CHAT_NO_ANSWER
+        _leaveRefused.value = false
         // Out of the room for good: the line is the whole answer ("You left this room."); the node's English
         // for it ("you left room urn:…") would put the room's id on the screen.
         _refusalDetail.value = if (e.reasonId == null || roomIsGone(e.reasonId)) null else e.detail

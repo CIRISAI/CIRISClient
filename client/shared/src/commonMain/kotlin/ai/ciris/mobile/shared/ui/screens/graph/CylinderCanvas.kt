@@ -228,7 +228,7 @@ private fun CylinderCanvasContent(
                     }
                 )
             }
-            .pointerInput(state.nodes) {
+            .pointerInput(state.nodes, canvasWidth, canvasHeight) {
                 detectTapGestures { offset ->
                     lastInteractionTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
 
@@ -238,6 +238,7 @@ private fun CylinderCanvasContent(
                         cylinderLayout = cylinderLayout,
                         centerX = canvasWidth / 2f,
                         centerY = canvasHeight / 2f,
+                        movedX = timeOffset,
                         tapX = offset.x,
                         tapY = offset.y,
                         touchRadius = 60f
@@ -264,7 +265,7 @@ private fun CylinderCanvasContent(
         )
 
         // Project nodes to 2D with depth sorting (with time offset applied)
-        val projectedNodes = cylinderLayout.projectNodes(state.nodes, scrolledCenterX, centerY)
+        val projectedNodes = cylinderLayout.projectNodes(state.nodes, centerX, centerY, timeOffset)
 
         // Draw connecting lines from time rings to their nodes
         drawTimeRingToNodeEdges(
@@ -316,7 +317,7 @@ private fun CylinderCanvasContent(
             // Read here so that the points follow the picture as it turns
             @Suppress("UNUSED_VARIABLE")
             val turned = rotation
-            val point = cylinderLayout.projectNode(node, canvasWidth / 2 + timeOffset, canvasHeight / 2)
+            val point = cylinderLayout.projectNode(node, canvasWidth / 2, canvasHeight / 2, timeOffset)
             Offset(point.screenX, point.screenY)
         },
         onSelect = { id ->
@@ -677,13 +678,14 @@ private fun findNodeAtPosition3D(
     cylinderLayout: CylinderLayout,
     centerX: Float,
     centerY: Float,
+    movedX: Float,
     tapX: Float,
     tapY: Float,
     touchRadius: Float
 ): GraphNodeDisplay? {
     // Project all nodes and find hit, preferring front-facing nodes
     val candidates = nodes.mapNotNull { node ->
-        val projected = cylinderLayout.projectNode(node, centerX, centerY)
+        val projected = cylinderLayout.projectNode(node, centerX, centerY, movedX)
         val scaledRadius = node.radius * projected.scale + touchRadius
 
         val dx = projected.screenX - tapX

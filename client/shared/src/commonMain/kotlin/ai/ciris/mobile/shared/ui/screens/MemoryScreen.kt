@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.localization.LocalizationHelper
@@ -157,7 +158,16 @@ fun MemoryScreen(
                     .testable("input_memory_search"),
                 placeholder = { Text(localizedString("memory_search_placeholder")) },
                 leadingIcon = {
-                    Icon(CIRISIcons.search, contentDescription = localizedString("logs_search_placeholder"))
+                    if (searchQuery.isNotBlank()) {
+                        IconButton(
+                            onClick = { onSearch(searchQuery) },
+                            modifier = Modifier.testableWithHandler("btn_memory_search") { onSearch(searchQuery) }
+                        ) {
+                            Icon(CIRISIcons.search, contentDescription = localizedString("memory_search_placeholder"))
+                        }
+                    } else {
+                        Icon(CIRISIcons.search, contentDescription = null)
+                    }
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -176,8 +186,10 @@ fun MemoryScreen(
                     }
                 },
                 singleLine = true,
+                // The key's own meaning is named: without it a computer's Enter did nothing.
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                    onDone = { onSearch(searchQuery) }
+                    onSearch = { onSearch(searchQuery) }
                 )
             )
 
@@ -342,6 +354,7 @@ private fun memoryBlockState(state: MemoryScreenState): String = when {
     state.searchResults.isNotEmpty() -> if (state.error != null) "error" else "populated"
     state.isLoading -> "loading"
     state.error != null -> "error"
+    !state.asked -> "idle"
     state.timelineNodes.isEmpty() -> "empty"
     else -> "populated"
 }
@@ -754,7 +767,7 @@ private data class ScopeOption(val value: String, val label: String)
  * found nothing. A refused query is the error card, alone (CSD-027).
  */
 internal fun memoryShowsEmpty(state: MemoryScreenState): Boolean =
-    state.selectedNode == null && state.searchResults.isEmpty() && state.timelineNodes.isEmpty() &&
+    state.asked && state.selectedNode == null && state.searchResults.isEmpty() && state.timelineNodes.isEmpty() &&
         !state.isLoading && state.error == null
 
 data class MemoryScreenState(
@@ -765,7 +778,9 @@ data class MemoryScreenState(
     val isLoading: Boolean = false,
     val isSearching: Boolean = false,
     val error: String? = null,
-    val filter: MemoryFilter = MemoryFilter()
+    val filter: MemoryFilter = MemoryFilter(),
+    /** The device was asked at least once. Before that "No memories" would be a claim nobody checked. */
+    val asked: Boolean = false
 )
 
 /**

@@ -86,6 +86,7 @@ fun NetworkContentScreen(
     val vm = remember { NetworkContentViewModel(apiClient) }
     val step by vm.step.collectAsState()
     val loading by vm.loading.collectAsState()
+    val peersLoading by vm.peersLoading.collectAsState()
 
     LaunchedEffect(vm) { vm.loadPeers() }
 
@@ -136,7 +137,7 @@ fun NetworkContentScreen(
                 .testable("screen_federation_content"),
         ) {
             when (step) {
-                ContentStep.PICK_PEER -> PeerPickerStep(vm = vm, loading = loading)
+                ContentStep.PICK_PEER -> PeerPickerStep(vm = vm, loading = peersLoading)
                 ContentStep.FETCH -> FetchStep(vm = vm, loading = loading)
             }
         }

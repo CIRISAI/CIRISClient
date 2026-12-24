@@ -463,6 +463,12 @@ carrying a full body** — they are answers, not transport failures
 an error would turn three distinct facts into one banner. That is a contract
 between the two repos that no test on either side currently pins.
 
+**A server without these routes** (0.6 and later: CIRISServer#919 replaces the
+commons) answers each of them with an empty 404, and the AI assistant's front
+door with its own `{"detail":"Not Found"}`. Neither names an arm, so neither is
+an answer of the surface: `txt_commons_error` says "This isn't available on this
+device yet." (`mobile.chat_moderation_not_on_this_node`), never the status line.
+
 ## 4. Flow (how)
 
 Real tags only, which on this screen means the writes and nothing else.

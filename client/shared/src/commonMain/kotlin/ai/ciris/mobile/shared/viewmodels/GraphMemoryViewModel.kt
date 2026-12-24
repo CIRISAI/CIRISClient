@@ -276,10 +276,8 @@ class GraphMemoryViewModel(
 
                 val shouldContinue = simulation.tick(nodes, edges, nodeMap)
 
-                // Trigger recomposition
-                _displayState.value = _displayState.value.copy(
-                    nodes = nodes.toList()
-                )
+                // The points moved: draw them where they are now.
+                _displayState.value = _displayState.value.moved()
 
                 if (!shouldContinue) {
                     PlatformLogger.d(TAG, "Simulation stabilized")
