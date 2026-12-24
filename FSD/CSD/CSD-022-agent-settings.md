@@ -72,8 +72,8 @@ fields:
     use: read
     type: string
     example: "Lagos, Nigeria"
-    renders: "Where you are — searched (`GET /v1/setup/location-search`) and set (`POST /v1/setup/location`). AGENT-ONLY ROUTE (§3). The search box is `input_agent_settings_search` in the model (section 2.1); the code draws it with no tag (gap `ground-has-no-states`)."
-    tag: "proposed:input_agent_settings_search"
+    renders: "Where you are — searched (`GET /v1/setup/location-search`) and set (`POST /v1/setup/location`). AGENT-ONLY ROUTE (§3)."
+    tag: input_agent_settings_search
   - ceg: x_private:brightness_preference
     use: read
     type: "enum[system,light,dark]"
@@ -386,6 +386,7 @@ acts:
         on_ok: [{ask: place}]
         on_refused: [{set: {place_result: not_saved}}, {ask: place}]
         on_fail: [{set: {place_result: unknown}}, {ask: place}]
+    was: "mi_agent_settings_pick_place.${result.latitude}_${result.longitude}"
   # Clear the search (the field's trailing button, and a tap outside the menu).
   - {id: clear_search, present: "mode = agent and query != blank and not (places = pending)", effect: [{set: {query: blank, results_open: false}}, {drop: [places]}]}
   # Interface (CSD-026), the assistant's renderer.
@@ -458,7 +459,7 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   open_while: '"2\.1\.0 \(KMP\)"'
 - id: mode-section-has-no-states
   card: 'the mode''s read has its own states in its section (state_agent_settings_mode_state: loading, error with Retry, populated), and the line naming the mode and the buttons are drawn only from an answer (mode_read)'
-  code: 'AgentModeSection starts at mutableStateOf(AgentMode.PROXY) with no status, so before an answer it draws Proxy as the mode in effect and the Server button off with 0 GB free; a failed read draws the exception''s own text (errorMsg = e.message), leaves Proxy marked as the mode with Client still pressable, and offers no Retry'
+  code: 'only the section''s tag says how the read stands; AgentModeSection starts at mutableStateOf(AgentMode.PROXY) with no status, so before an answer it draws Proxy as the mode in effect and the Server button off with 0 GB free; a failed read draws the exception''s own text (errorMsg = e.message), leaves Proxy marked as the mode with Client still pressable, and offers no Retry'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'mutableStateOf\(AgentMode\.PROXY\)'
@@ -478,7 +479,7 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   decides: 'CIRISConstitution (the rule), Eric (the screen)'
 - id: mode-outcome-unsaid
   card: 'the outcome of a switch stays under the buttons until the next one: stored, to take effect when the assistant restarts (txt_agent_settings_mode_restart); the assistant''s no (txt_agent_settings_mode_declined); no answer, so whether it was stored is not known (txt_agent_settings_mode_unknown); and the mode is read again'
-  code: 'on success AgentModeSection marks the new mode as in effect and never reads requiresRestart (AgentModeChangeResult.Success carries it), and nothing restarts the assistant, though the confirm''s button says Restart Edge; the disk refusal is an untagged line (network.mode_card.insufficient_disk_error) and every other failure an untagged line of the answer''s or the exception''s English text; the mode is not read again'
+  code: 'on success AgentModeSection marks the new mode as in effect and never reads requiresRestart (AgentModeChangeResult.Success carries it), and nothing restarts the assistant, though the confirm''s button says Restart Edge; the disk refusal is a line of its own (network.mode_card.insufficient_disk_error) and every other failure an untagged line of the answer''s or the exception''s English text; the mode is not read again'
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: 'requiresRestart'
@@ -490,7 +491,7 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   open_while: 'AgentModeChangeResult\.Failure\(e\.message'
 - id: ground-has-no-states
   card: 'where you are has its own states (state_agent_settings_place_state: loading, error with Retry, empty, populated); the search box is input_agent_settings_search; the search''s answer is drawn as loading, error, no place found, or the places (state_agent_settings_places_state, mi_agent_settings_pick_place)'
-  code: 'LocationSection draws the current place only when currentLocationDisplay is not null, so a failed read (loadCurrentLocation sets null) and a place never set draw the same nothing; the box, its clear button and the places carry no tag; a failed or empty search draws nothing (searchLocations sets an empty list). The view model is the app''s (CIRISApp), so the last search''s text and places are still there on the next visit'
+  code: 'LocationSection draws the current place only when currentLocationDisplay is not null, so a read that is out, a failed one (loadCurrentLocation sets null) and a place never set draw the same nothing, and the section''s tag says empty for all three; a failed or empty search draws nothing (searchLocations sets an empty list) and its tag says empty for both. The view model is the app''s (CIRISApp), so the last search''s text and places are still there on the next visit'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'currentLocationDisplay\?\.let \{ location ->'
@@ -535,7 +536,7 @@ said; and the one door to set up an assistant later is keyed on an answer that i
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: lines-untagged
   card: 'every line the model draws carries its derived tag, among them the AI configuration''s route line (txt_agent_settings_ai_route), the re-run confirmation (sheet_agent_settings_rerun_confirm), the communities card (card_agent_settings_communities_card) and App info (card_agent_settings_app_info, txt_agent_settings_app_version, txt_agent_settings_app_mode)'
-  code: 'the provider and model line under LLM settings, the AlertDialog of Set up the AI assistant again itself (its buttons are btn_reset_confirm and btn_reset_cancel), the communities column and the App info rows carry no tag'
+  code: 'the AlertDialog of Set up the AI assistant again itself carries no tag (its buttons are btn_reset_confirm and btn_reset_cancel)'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_until: '(?s)\A(?=.*txt_agent_settings_ai_route)(?=.*sheet_agent_settings_rerun_confirm)(?=.*card_agent_settings_communities_card)(?=.*card_agent_settings_app_info)'

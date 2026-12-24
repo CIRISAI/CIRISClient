@@ -86,8 +86,18 @@ fun ConfigScreen(
 ) {
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
     var editingConfig by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val filteredSections = configData.sections
+        .filter { section ->
+            (selectedCategory == null || section.category == selectedCategory) &&
+            (searchQuery.isEmpty() ||
+             section.name.contains(searchQuery, ignoreCase = true) ||
+             section.items.any { it.key.contains(searchQuery, ignoreCase = true) })
+        }
 
     Scaffold(
+        modifier = Modifier.testable(
+            "state_config_settings", configSettingsState(isLoading, configData.readFailure, filteredSections)
+        ),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_configuration")) },
@@ -208,14 +218,6 @@ fun ConfigScreen(
                             }
                         }
                     }
-
-                    val filteredSections = configData.sections
-                        .filter { section ->
-                            (selectedCategory == null || section.category == selectedCategory) &&
-                            (searchQuery.isEmpty() ||
-                             section.name.contains(searchQuery, ignoreCase = true) ||
-                             section.items.any { it.key.contains(searchQuery, ignoreCase = true) })
-                        }
 
                     val readFailure = configData.readFailure
                     if (readFailure != null) {
@@ -361,7 +363,7 @@ private fun ConfigSectionCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("row_config_section.${section.name}", section.name),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -455,7 +457,7 @@ internal fun ConfigItemRow(
     var revealed by remember(item.key) { mutableStateOf(false) }
     val tagKey = configTagKey(item.key)
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable("row_config_setting.${item.key}", item.key),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         )
@@ -485,9 +487,11 @@ internal fun ConfigItemRow(
                             color = SemanticColors.Default.warning.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(4.dp)
                         ) {
+                            val sensitive = localizedString("mobile.config_sensitive")
                             Text(
-                                text = localizedString("mobile.config_sensitive"),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                text = sensitive,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .testable("txt_config_sensitive.${item.key}", sensitive),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SemanticColors.Default.warning
                             )
@@ -532,9 +536,11 @@ internal fun ConfigItemRow(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val shown = configValueShown(item, revealed)
+                val masked = item.isSensitive && !revealed
                 Text(
                     text = shown,
-                    modifier = Modifier.padding(8.dp).testable("txt_config_value_$tagKey", text = shown),
+                    modifier = Modifier.padding(8.dp).testable("txt_config_value_$tagKey", text = shown)
+                        .then(if (masked) Modifier.testable("txt_config_value_masked.${item.key}", shown) else Modifier),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 3
@@ -542,10 +548,12 @@ internal fun ConfigItemRow(
             }
 
             // Metadata
+            val changedBy = localizedString("mobile.config_updated")
+                .replace("{date}", item.updatedAt)
+                .replace("{user}", item.updatedBy)
             Text(
-                text = localizedString("mobile.config_updated")
-                    .replace("{date}", item.updatedAt)
-                    .replace("{user}", item.updatedBy),
+                text = changedBy,
+                modifier = Modifier.testable("txt_config_changed_by.${item.key}", changedBy),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -667,3 +675,12 @@ val CONFIG_CATEGORIES = listOf(
     ConfigCategory("workflow", "Workflow", "Task and workflow settings", SemanticColors.Default.accentTertiary),
     ConfigCategory("telemetry", "Telemetry", "Monitoring and telemetry", Color(0xFFF97316)) // Orange - no direct semantic equivalent
 )
+
+/** What the list's own tag says: how its read stands, by CSD-023's names. `isLoading` is a write's too. */
+private fun configSettingsState(isLoading: Boolean, failure: ReadFailure?, shown: List<ConfigSection>): String = when {
+    isLoading -> "loading"
+    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    failure != null -> "error"
+    shown.isEmpty() -> "empty"
+    else -> "populated"
+}

@@ -1,9 +1,6 @@
 # CSD-021, the AI model settings. Lines are ciris_agent 3.1.1's (the assistant of the test home): `config.py` is
 # ciris_engine/logic/adapters/api/routes/setup/config.py, `llm_routes.py` the one in routes/system/. The node serves only
 # /v1/auth/owner-hint itself (srv078 src/auth/session.rs:1375).
-#
-# Four of the page's sections are closed until their header is pressed, and no header has a tag (gap `parts-untagged`): what stands in
-# them can't be performed yet, `given:` or not.
 given:
   strategy: assistant                                   # all four are offered once the bus said which one it uses
   priority: llm_provider
@@ -42,8 +39,6 @@ merge:
             carries: {rows: true}
       bus:
         only_with: agent
-        # A press of Refresh by the harness asks the configuration only (gap `refresh-test-path`); opening the page asks the bus.
-        asked: [open]
         answers:
           loaded: {real: assistant}                     # llm_routes.py:327-396
       providers:

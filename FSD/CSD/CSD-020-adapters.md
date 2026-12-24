@@ -50,25 +50,25 @@ fields:
     type: string
     example: "agent_files:adapter:discord"
     renders: "Discord — the adapter this row is. The family is the adapter's BYTES (CC 3.1.1 / CC 3.1.9.1), which is what a person is trusting when they load one."
-    tag: "adapters_row_*"
+    tag: "row_adapters_adapter.*"
   - ceg: x_private:adapter_is_running
     use: display-only
     type: "enum[running,stopped,needs_reauth]"
     example: "running"
     renders: "a chip on the row: Running / Stopped / Sign in again"
-    tag: "proposed:adapters_row_state_discord"
+    tag: "chip_adapters_adapter_state.*"
   - ceg: x_private:services_registered
     use: display-only
     type: "list[string]"
     example: ["communication", "tool", "wise_authority"]
     renders: "What this gives the AI assistant — Messaging · Tools · Wise Authority. Today this is `GET /v1/system/adapters/{id}`'s `services_registered`, rendered as a bare list with no statement that these ARE the agent's new abilities."
-    tag: "adapters_services_*"
+    tag: "txt_adapters_services.*"
   - ceg: x_private:adapter_tools
     use: display-only
     type: "list[string]"
     example: ["send_message", "list_channels"]
     renders: "What it can do there — send_message, list_channels (`tools` on the details route)"
-    tag: "adapters_tools_*"
+    tag: "txt_adapters_tools.*"
   - ceg: x_private:agency_scope
     use: display-only
     type: unconfirmed
@@ -88,7 +88,7 @@ fields:
     type: int
     example: 1284
     renders: "1,284 messages · 0 errors · up 6d — `metrics` on the details route"
-    tag: "adapters_metrics_*"
+    tag: "stat_adapters_activity.*"
   # §7 — connectors: database credentials handed to the SQL adapter via /v1/connectors.
   - ceg: x_private:connector
     use: display-only
@@ -133,7 +133,7 @@ are three different things with three revocation paths; a UI that renders all
 three as a green "Connected!" has collapsed them.
 
 ```yaml csd:states
-populated: {tag: adapters_list, renders: "one card per adapter under the header, and the connectors section under them (§7). adapters_list is the scroll list, drawn whenever rows are held: while a re-read is out and after one failed too, so it does not say the state alone (gaps list-state-not-said, refresh-keeps-rows, failed-reread-keeps-rows)"}
+populated: {tag: adapters_list, renders: "one card per adapter under the header, and the connectors section under them (§7). adapters_list is the scroll list, drawn whenever rows are held: while a re-read is out and after one failed too, so it does not say the state alone: state_adapters_list does (gaps refresh-keeps-rows, failed-reread-keeps-rows)"}
 empty:     {tag: adapters_empty, renders: "'No Adapters' and 'Tap + to add your first adapter' (mobile.adapter_no_adapters, mobile.adapter_tap_add), and the connectors section under them: drawn only after a list read that succeeded and listed none"}
 loading:   {tag: adapters_loading, renders: "a spinner in place of the list, no sentence. The card draws it for every read that is out; the Kotlin only while no rows are held (gap refresh-keeps-rows)"}
 error:     {tag: adapters_error, renders: "'Couldn't read this' and 'Nothing here is a reading until this works. Try refreshing.' (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, or a status with no reason id. With rows held the same failure is a line over them (adapters_refresh_error), and the rows stay (gap failed-reread-keeps-rows)"}
@@ -165,11 +165,11 @@ those writes failed, which the agent logs and does not answer;
 `GET /v1/system/adapters/persisted` is uncalled. Adding it again is the wizard
 from the start.
 
-**Every control on a row is drivable**: `btn_adapter_expand_<type>`,
-`btn_adapter_reload_<type>`, `btn_adapter_remove_<type>`,
-`btn_adapter_reauth_<type>`, `btn_adapter_edit_config_<type>`, and
-`btn_add_menu_cancel`, which runs its act for automation. §2.1 says what each
-becomes in the derivation.
+**Every control on a row is drivable**, by its adapter's id:
+`btn_adapters_expand.<adapter>`, `btn_adapters_reload.<adapter>`,
+`btn_adapters_remove.<adapter>`, `btn_adapters_reauth.<adapter>`,
+`btn_adapters_edit_config.<adapter>`; and `btn_add_menu_cancel`, which runs its
+act for automation. §2.1 says what each is in the derivation.
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -473,9 +473,9 @@ instances:
       not_on_this_node: [adapters_not_on_this_node, adapters_refresh_not_on_this_node]
     was_why: "a failed read is one state, with rows or without: the code draws it as a page (adapters_error, adapters_not_on_this_node) when no rows are held and as a line over the last rows (adapters_refresh_*) when they are, and the rows it keeps are the gap failed-reread-keeps-rows"
   # One row per adapter.
-  - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: has_rows, was: "adapters_row_$adapter"}
-  - {id: adapter_state, primitive: Chip, of: adapters, per: adapter, present: has_rows}
-  - {id: reauth_needed, primitive: FieldRow, of: adapters, per: adapter, present: "has_rows and adapters.reauth = needed"}
+  - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: has_rows, was: "row_adapters_adapter.${adapter.id}"}
+  - {id: adapter_state, primitive: Chip, of: adapters, per: adapter, present: has_rows, was: "chip_adapters_adapter_state.$key"}
+  - {id: reauth_needed, primitive: FieldRow, of: adapters, per: adapter, present: "has_rows and adapters.reauth = needed", was: "txt_adapters_reauth_needed.$key"}
   # What the open row says about its adapter.
   - id: detail
     primitive: StateBlock
@@ -489,11 +489,11 @@ instances:
       refused:   "detail = ok and detail.answer = refused"
       gone:      "detail = ok and detail.answer = gone"
       populated: detail_read
-  - {id: services, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.services", was: "adapters_services_$key"}
-  - {id: services_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.services"}
-  - {id: tools, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.tools", was: "adapters_tools_$key"}
-  - {id: tools_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.tools"}
-  - {id: activity, primitive: Metric, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.metrics", shown: detail_read, was: "adapters_metrics_$key"}
+  - {id: services, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.services", was: "txt_adapters_services.$key"}
+  - {id: services_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.services", was: "txt_adapters_services_none.$key"}
+  - {id: tools, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.tools", was: "txt_adapters_tools.$key"}
+  - {id: tools_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.tools", was: "txt_adapters_tools_none.$key"}
+  - {id: activity, primitive: Metric, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.metrics", shown: detail_read, was: "stat_adapters_activity.$key"}
   # What the last reload or removal came to.
   - {id: reload_declined, primitive: FieldRow, present: "act_result = reload_declined"}
   - {id: reload_unknown, primitive: FieldRow, present: "act_result = reload_unknown"}
@@ -533,10 +533,10 @@ instances:
   - {id: standing, primitive: FieldRow, of: connectors, per: connector, present: conn_rows, was: "adapters_connector_standing_$i"}
   - {id: grant, primitive: FieldRow, of: connectors, per: connector, present: conn_rows, was: "adapters_connector_grant_$i"}
   - {id: delegation, primitive: FieldRow, of: connectors, per: connector, present: conn_rows, was: "adapters_connector_delegation_$i"}
-  - {id: testing, primitive: FieldRow, of: connector_test, per: connector, present: "conn_rows and connector_test = pending"}
+  - {id: testing, primitive: FieldRow, of: connector_test, per: connector, present: "conn_rows and connector_test = pending", was: "txt_adapters_testing.$id"}
   - {id: test_result, primitive: FieldRow, per: connector, present: "conn_rows and tested != none and connector_test != pending", was: "adapters_connector_test_result_$i"}
-  - {id: connector_remove_declined, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = declined"}
-  - {id: connector_remove_unknown, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = unknown"}
+  - {id: connector_remove_declined, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = declined", was: "txt_adapters_connector_remove_declined.$id"}
+  - {id: connector_remove_unknown, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = unknown", was: "txt_adapters_connector_remove_unknown.$id"}
   - id: remove_connector
     primitive: ConfirmSheet
     while: conn_rows
@@ -547,7 +547,7 @@ instances:
         on_refused: [{set: {conn_removal: declined}}, {ask: connectors}]
         on_fail:    [{set: {conn_removal: unknown}}, {ask: connectors}]
     was: {root: sheet_connector_remove, fact_1: connector_remove_fact_1, fact_2: connector_remove_fact_2, fact_3: connector_remove_fact_3, note: connector_remove_note, confirm: btn_connector_remove_confirm, cancel: btn_connector_remove_cancel}
-  # The add menu, over the page (an AlertDialog, untagged).
+  # The add menu, over the page (an AlertDialog).
   - {id: add_menu, primitive: CardShell, present: "dialog = menu"}
   # The wizard, over the page (AdapterWizardDialog).
   - {id: wizard, primitive: CardShell, present: in_wizard}
@@ -598,7 +598,7 @@ acts:
     reason: mobile.state_loading
     effect: [{set: {act_result: none}}, {ask: adapters}]
     was: btn_adapters_refresh
-  - {id: expand, per: adapter, present: "has_rows and page_open", effect: [{toggle: expanded}], was: "btn_adapter_expand_$key"}
+  - {id: expand, per: adapter, present: "has_rows and page_open", effect: [{toggle: expanded}], was: "btn_adapters_expand.$key"}
   - id: reload
     per: adapter
     present: "has_rows and page_open"
@@ -608,8 +608,8 @@ acts:
         on_ok:      [{drop: [detail]}, {ask: adapters}]
         on_refused: [{set: {act_result: reload_declined}}, {ask: adapters}]
         on_fail:    [{set: {act_result: reload_unknown}}, {ask: adapters}]
-    was: "btn_adapter_reload_$key"
-  - {id: remove, per: adapter, present: "has_rows and page_open", effect: [{set: {act_result: none}}, {open: remove_adapter}], was: "btn_adapter_remove_$key"}
+    was: "btn_adapters_reload.$key"
+  - {id: remove, per: adapter, present: "has_rows and page_open", effect: [{set: {act_result: none}}, {open: remove_adapter}], was: "btn_adapters_remove.$key"}
   # A row opens the wizard on its own adapter: Re-authenticate where the agent says the adapter has a sign-in step
   # (the banner's button while it needs one, the row's otherwise), Edit in the open row.
   - id: reauth
@@ -629,7 +629,7 @@ acts:
           input:           [{set: {at: input}}]
         on_refused: [{set: {at: none}}, {set: {wizard_error: declined}}]
         on_fail:    [{set: {at: none}}, {set: {wizard_error: unknown}}, {ask: adapters}]
-    was: "btn_adapter_reauth_$key"
+    was: "btn_adapters_reauth.$key"
   - id: edit_config
     per: adapter
     present: "has_rows and page_open and expanded"
@@ -647,7 +647,7 @@ acts:
           input:           [{set: {at: input}}]
         on_refused: [{set: {at: none}}, {set: {wizard_error: declined}}]
         on_fail:    [{set: {at: none}}, {set: {wizard_error: unknown}}, {ask: adapters}]
-    was: "btn_adapter_edit_config_$key"
+    was: "btn_adapters_edit_config.$key"
   # The +: absent where the routes are not (AdaptersScreen, `listFailure !is ReadFailure.NotOnThisNode`).
   - {id: add, present: "page_open and not not_here", effect: [{set: {dialog: menu}}], was: btn_add_menu}
   - {id: skill_studio, present: "dialog = menu", effect: [{leave: true}], was: btn_skill_studio}
@@ -687,6 +687,7 @@ acts:
         on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
+    was: "btn_adapters_pick_load.${adapter.adapterType}"
   # A discovery step: pick what the scan found, or scan again when it found nothing.
   - id: discovered
     per: item
@@ -983,38 +984,39 @@ prints the same):
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_adapters_list` (value: the state) | none: no tag says which state the list is in (gap `list-state-not-said`) |
+| `state_adapters_list` (value: the state) | the same name, on the page's column (`adaptersListState`) |
 | `state_adapters_list__populated` | `adapters_list`: the list's scroll column, drawn whenever rows are held (`AdaptersScreen.kt:211-212`) |
 | `state_adapters_list__empty`, `state_adapters_list__loading` | `adapters_empty`, `adapters_loading` (`:172`, `:200`) |
 | `state_adapters_list__error`, `state_adapters_list__not_on_this_node` | `adapters_error`, `adapters_not_on_this_node` from `ReadFailureBlock(tagPrefix = "adapters")` while no rows are held (`:163`), and `adapters_refresh_error`, `adapters_refresh_not_on_this_node`, a line over the rows when some are (`:208`): one state each, merged |
 | `state_adapters_list__idle`, `state_adapters_list__refused` | none |
-| `stat_adapters_count` | none: the header's count is untagged (gap `header-drawn-unread`) |
-| `row_adapters_adapter.<adapter>` | `adapters_row_<type>` (`:217`): one tag per adapter type, not per adapter (gap `rows-keyed-by-type`) |
-| `btn_adapters_expand`, `btn_adapters_reload`, `btn_adapters_remove`, `btn_adapters_reauth`, `btn_adapters_edit_config` (each `.<adapter>`) | `btn_adapter_expand_<type>`, `btn_adapter_reload_<type>`, `btn_adapter_remove_<type>`, `btn_adapter_reauth_<type>` (the banner's and the row's, `:564`, `:788`), `btn_adapter_edit_config_<type>` |
-| `txt_adapters_services`, `txt_adapters_tools`, `stat_adapters_activity` (each `.<adapter>`) | `adapters_services_<type>`, `adapters_tools_<type>`, `adapters_metrics_<type>` (`:664`, `:699`, `:740`) |
-| `chip_adapters_adapter_state`, `txt_adapters_reauth_needed`, `txt_adapters_services_none`, `txt_adapters_tools_none` (each `.<adapter>`) | none: drawn and untagged (gap `row-lines-untagged`) |
+| `stat_adapters_count` | the same name, on the header's count (gap `header-drawn-unread`) |
+| `row_adapters_adapter.<adapter>` | the same name, by the adapter's id |
+| `btn_adapters_expand`, `btn_adapters_reload`, `btn_adapters_remove`, `btn_adapters_reauth`, `btn_adapters_edit_config` (each `.<adapter>`) | the same names (Re-authenticate is the banner's or the row's, never both) |
+| `txt_adapters_services`, `txt_adapters_tools`, `stat_adapters_activity` (each `.<adapter>`) | the same names |
+| `chip_adapters_adapter_state`, `txt_adapters_reauth_needed`, `txt_adapters_services_none`, `txt_adapters_tools_none` (each `.<adapter>`) | the same names |
 | `state_adapters_detail.<adapter>` and its states | none: the detail's state is not kept (gap `detail-failure-drawn-as-none`) |
 | `txt_adapters_reload_declined`, `txt_adapters_reload_unknown`, `txt_adapters_remove_declined`, `txt_adapters_remove_unknown` | none: the outcome is logged, not drawn (gap `act-outcomes-not-drawn`) |
 | `sheet_adapters_remove_adapter` and its slots | `sheet_adapter_remove`, `adapter_remove_fact_1` to `_3`, `adapter_remove_note`, `btn_adapter_remove_confirm`, `btn_adapter_remove_cancel` (ConfirmSheet, `tagPrefix = "adapter_remove"`) |
 | `btn_adapters_refresh` | the same name (`:118`) |
-| `btn_adapters_add`, `card_adapters_add_menu`, `btn_adapters_skill_studio`, `btn_adapters_import_skill`, `btn_adapters_add_adapter`, `btn_adapters_menu_cancel` | `btn_add_menu` (`:138`); the menu itself untagged; `btn_skill_studio`, `btn_import_skill`, `btn_add_adapter`, `btn_add_menu_cancel` (`:270`, `:309`, `:348`, `:388`) |
+| `btn_adapters_add`, `card_adapters_add_menu`, `btn_adapters_skill_studio`, `btn_adapters_import_skill`, `btn_adapters_add_adapter`, `btn_adapters_menu_cancel` | `btn_add_menu`; the menu by its own name; `btn_skill_studio`, `btn_import_skill`, `btn_add_adapter`, `btn_add_menu_cancel` |
 | `card_adapters_connectors_section`; `state_adapters_connectors__loading`, `__error`, `__not_on_this_node`, `__refused`, `__empty` | `adapters_connectors`; `adapters_connectors_loading`, `_error`, `_not_on_this_node`, `_admin_only`, `_empty` (`AdapterConnectorsSection.kt`) |
-| `state_adapters_connectors` itself, `__idle`, `__populated` | none (gap `connectors-tags-not-drawn`) |
+| `state_adapters_connectors` itself; `__idle`, `__populated` | the same name, on the section's column (`connectorsState`); none |
 | `row_adapters_connector`, `txt_adapters_standing`, `txt_adapters_grant`, `txt_adapters_delegation`, `txt_adapters_test_result` (each `.<connector>`) | `adapters_connector_<i>`, `adapters_connector_standing_<i>`, `adapters_connector_grant_<i>`, `adapters_connector_delegation_<i>`, `adapters_connector_test_result_<i>` |
-| `txt_adapters_testing`, `txt_adapters_connector_remove_declined`, `txt_adapters_connector_remove_unknown` (each `.<connector>`) | none: a test in flight is a spinner under the result's tag, and a removal that did not happen is a line or a ReadFailureBlock under `adapters_connector_remove_<i>` (gap `connectors-tags-not-drawn`) |
+| `txt_adapters_testing`, `txt_adapters_connector_remove_declined`, `txt_adapters_connector_remove_unknown` (each `.<connector>`) | the same names; the last is on the ReadFailureBlock that `adapters_connector_remove_<i>_error` and `_not_on_this_node` name too |
 | `btn_adapters_connector_test`, `btn_adapters_connector_remove` (each `.<connector>`) | `btn_connector_test_<i>`, `btn_connector_remove_<i>` |
 | `sheet_adapters_remove_connector` and its slots | `sheet_connector_remove`, `connector_remove_fact_1` to `_3`, `connector_remove_note`, `btn_connector_remove_confirm`, `btn_connector_remove_cancel` |
-| `card_adapters_wizard`; `state_adapters_types` and its states | none: the dialog and its catalog are untagged (gap `wizard-tags-not-drawn`) |
+| `card_adapters_wizard`; `state_adapters_types`, `__error`, `__empty`, `__populated` | the same names (`typesState`); its other states have no tag of their own |
 | `btn_adapters_wizard_close`, `btn_adapters_wizard_back`, `btn_adapters_wizard_dismiss` | `btn_wizard_close`, `btn_wizard_back` (one slot, by whether a session is open, `AdapterWizardDialog.kt:101-102`), `btn_wizard_dismiss` (`:115`) |
-| `btn_adapters_pick_setup.<type>`, `btn_adapters_pick_load.<type>` | `item_adapter_type_<type>` for both (`:263`; gap `type-press-one-tag`) |
+| `btn_adapters_pick_setup.<type>`; `btn_adapters_pick_load.<type>` | `item_adapter_type_<type>`; the same name |
 | `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>` (`:694`), `input_manual_url` (`:664`) |
 | `btn_adapters_sign_in` | `btn_oauth_sign_in` (`:967`) |
-| `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | none: while the sign-in waits, the frame's X (`btn_wizard_dismiss`) closes the wizard and stops it, and the waiting text is untagged |
+| `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | the same names: the frame's X carries the first while the sign-in waits (it closes the wizard and stops it), and `btn_wizard_dismiss` otherwise |
 | `txt_adapters_user_code` | none: a device sign-in's code is never drawn (gap `device-auth-drawn-as-oauth`) |
 | `btn_adapters_choose_next` | `btn_wizard_next`, or `btn_wizard_complete` on the session's last step (`:1058`), merged |
 | `btn_adapters_apply` | `btn_wizard_confirm` (`:514`) |
 | `input_adapters_config_field.<field>` | `input_config_<name>` (`:763`, `:785`, `:831`, `:845`) |
-| `btn_adapters_rescan`, `btn_adapters_finish`, `txt_adapters_nothing_found`, `txt_adapters_options`, `txt_adapters_collected`, `txt_adapters_signed_in`, `txt_adapters_wizard_declined`, `txt_adapters_wizard_unknown` | none ("Retry scan", the step's texts and the error line are untagged; Apply after a sign-in is not built) |
+| `btn_adapters_rescan`, `txt_adapters_nothing_found`, `txt_adapters_options`, `txt_adapters_collected` | the same names; the last carries no text, as what was collected can hold a password |
+| `btn_adapters_finish`, `txt_adapters_signed_in`, `txt_adapters_wizard_declined`, `txt_adapters_wizard_unknown` | none (the error line is untagged; Apply after a sign-in is not built; gap `wizard-tags-not-drawn`) |
 | `btn_adapters_entry`, `btn_adapters_poll`, `btn_adapters_detail_entry`, `btn_adapters_connectors_entry`, `btn_adapters_types_entry` | none, and none is drawn: they are the screen asking |
 
 `btn_adapters_back` is the Kotlin's name and is drafted (below); `btn_submit_manual_url` is the one tag of these files that no block claims (the draft, below).
@@ -1151,12 +1153,6 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: list-state-not-said
-  card: 'the list''s block says its state in a tag of its own (state_adapters_list, with __idle, __loading, __error, __refused, __not_on_this_node, __empty and __populated)'
-  code: 'no tag says the state: adapters_list is the scroll column, drawn whenever rows are held, while a re-read is out and after one failed too, and a failed read is two tags (adapters_error, adapters_refresh_error) by whether rows are held'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: '"state_adapters_list"'
 - id: refresh-keeps-rows
   card: 'while a read of the list is out the block is loading (state_adapters_list__loading), whatever an earlier read listed: the model''s `ask` drops the old answer first (CSD/5 L3)'
   code: 'adaptersBody() puts held rows before isLoading, so while Refresh''s read is out the rows stay drawn and pressable and only the disabled Refresh says a read is out; adapters_loading is drawn only while no rows are held. Keeping the rows is the better screen; the model cannot say so, as for the timed read (poll-keeps-answer)'
@@ -1186,7 +1182,7 @@ entry in the same commit.
   open_while: '(?s)override suspend fun listAdapters\(\): AdaptersListData \{.{0,900}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
 - id: header-drawn-unread
   card: 'the header''s count (stat_adapters_count) is drawn only from a list that was read, and is an em dash before that and after a read that failed (L4); whether the read worked is the list''s block, and the header has no word of its own for it'
-  code: 'AdapterStatusHeader draws "<n> adapters" from the held rows, so "0 adapters" before the first answer and the old count after a failed read, and "Connected" or "Disconnected" from isConnected, which starts false, so "Disconnected" is drawn before anything was asked; neither is tagged'
+  code: 'AdapterStatusHeader draws "<n> adapters" from the held rows, so "0 adapters" before the first answer and the old count after a failed read, and "Connected" or "Disconnected" from isConnected, which starts false, so "Disconnected" is drawn before anything was asked'
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'text = "\$adapterCount \$\{localizedString\("mobile\.nav_adapters"\)\.lowercase\(\)\}"'
@@ -1226,24 +1222,12 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
   open_until: 'mobile\.setup_testing'
-- id: rows-keyed-by-type
-  card: 'one row per adapter, tagged by the adapter (row_adapters_adapter.<adapter>), so two adapters of one type are two rows a flow can tell apart'
-  code: 'the row and every control on it are tagged by the adapter''s type (adapters_row_${adapter.type.lowercase()}, btn_adapter_reload_$key and the rest): two adapters of one type draw the same tags'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: '"adapters_row_\$\{adapter\.type\.lowercase\(\)\}"'
 - id: row-words-in-code
   card: 'every word on a row is a string of the bundle, in the person''s language'
   code: 'the row writes "Re-auth needed", "<n> msgs" and "<n> errors" in English in the Kotlin'
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: '"Re-auth needed"|\} msgs"|\} errors"'
-- id: row-lines-untagged
-  card: 'the row''s state chip (chip_adapters_adapter_state), the banner that says it needs signing in again (txt_adapters_reauth_needed), the open row''s "None" lines (txt_adapters_services_none, txt_adapters_tools_none) and the add menu (card_adapters_add_menu) carry their tags'
-  code: 'each is drawn and none is tagged, so a flow cannot tell which state a row is in, or that the menu is open'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: '(?s)\A(?=.*chip_adapters_adapter_state)(?=.*txt_adapters_reauth_needed)(?=.*txt_adapters_services_none)(?=.*txt_adapters_tools_none)(?=.*card_adapters_add_menu)'
 - id: connector-answers-misread
   card: 'the owner''s stop (a 423 with detail.kind) is the connectors read''s `refused`, and a test''s or a removal''s decline; a test''s or a removal''s 404 "Connector <id> not found" is its decline (the connector left the list)'
   code: 'agentReadOf reads every 404 as NotOnThisNode and every status but 2xx and 403 as Failed: a 423 draws "Couldn''t read this" on the section or under the row, and a test or a removal of a connector that left draws "This isn''t available here"'
@@ -1252,7 +1236,7 @@ entry in the same commit.
   open_while: 'status == 404 -> AgentRead\.Failed\(ReadFailure\.NotOnThisNode\("HTTP 404"\)\)|\A(?!(?s:.*)\b423\b)'
 - id: connector-removal-words
   card: 'a removal the AI assistant declined is one line under the row, saying it was not removed (txt_adapters_connector_remove_declined)'
-  code: 'a 403 on a removal draws adapters.connectors_admin_only, "Only this AI assistant''s administrators can see its connectors.", which is about seeing them and does not say the connector is still there'
+  code: 'a 403 on a removal draws adapters.connectors_admin_only, "Only this AI assistant''s administrators can see its connectors.", which is about seeing them and does not say the connector is still there; any other failure draws "Couldn''t read this" with the failure''s English detail'
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
   open_while: 'AgentRead\.AdminOnly -> Text\(localizedString\("adapters\.connectors_admin_only"\)'
@@ -1262,12 +1246,6 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'LaunchedEffect\(Unit\) \{ connectorsVm\.load\(\) \}'
-- id: connectors-tags-not-drawn
-  card: 'the connectors block says its state (state_adapters_connectors), a test in flight is a line of its own (txt_adapters_testing), and a removal that did not happen is a line in the person''s language (txt_adapters_connector_remove_declined, txt_adapters_connector_remove_unknown)'
-  code: 'no tag says the block''s state; a test in flight is a glyph under the result''s tag; a removal that did not happen is the admin-only line or a ReadFailureBlock under adapters_connector_remove_<i>, which shows the failure''s English detail'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
-  open_until: '(?s)\A(?=.*"state_adapters_connectors")(?=.*txt_adapters_testing)(?=.*txt_adapters_connector_remove_declined)(?=.*txt_adapters_connector_remove_unknown)'
 - id: types-pending-not-drawn
   card: '"Add adapter" opens the wizard at once, and its catalog block is loading while the types are asked (state_adapters_types__loading)'
   code: 'addAdapter opens the dialog only after the types answered (_showWizardDialog is set after getLoadableAdapters returns): while the read is out the menu has closed and nothing is drawn, and + and Add adapter can be pressed again, asking a second time'
@@ -1334,15 +1312,9 @@ entry in the same commit.
   issue: 'CIRISClient#707'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_while: '"oauth", "device_auth" -> \{\s*\n\s*// OAuth / device auth step\s*\n\s*OAuthStepContent\('
-- id: type-press-one-tag
-  card: 'a type with a configuration wizard and one that loads as it is are two presses with two tags (btn_adapters_pick_setup.<type>, btn_adapters_pick_load.<type>)'
-  code: 'both are one card tagged item_adapter_type_<type>, which starts a session or loads the adapter by requires_configuration; a flow cannot tell from the tag which it presses'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_until: 'btn_adapters_pick_load'
 - id: wizard-tags-not-drawn
   card: 'the wizard (card_adapters_wizard), its catalog block (state_adapters_types), its outcome lines, the step texts (txt_adapters_nothing_found, txt_adapters_waiting, txt_adapters_options, txt_adapters_collected, txt_adapters_signed_in) and the presses Retry scan, Stop and Apply after a sign-in (btn_adapters_rescan, btn_adapters_stop_sign_in, btn_adapters_finish) carry their tags'
-  code: 'the dialog, the catalog''s states, the error line, the step texts and "Retry scan" are untagged; Stop is the frame''s X (btn_wizard_dismiss); Apply after a sign-in is not built (gap sign-in-completes-without-press)'
+  code: 'the error line is untagged: the view model gives it one sentence for a decline and for no answer (gap wizard-errors-in-code); Apply after a sign-in, and the line that says the sign-in is done, are not built (gap sign-in-completes-without-press)'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
   open_until: '(?s)\A(?=.*card_adapters_wizard)(?=.*"state_adapters_types")(?=.*txt_adapters_wizard_declined)(?=.*txt_adapters_wizard_unknown)(?=.*txt_adapters_nothing_found)(?=.*txt_adapters_waiting)(?=.*txt_adapters_options)(?=.*txt_adapters_collected)(?=.*txt_adapters_signed_in)(?=.*btn_adapters_rescan)(?=.*btn_adapters_stop_sign_in)(?=.*btn_adapters_finish)'
@@ -1435,20 +1407,20 @@ tags, with the card's own tag where the code draws none.
 ```yaml
 expect:
   state: populated
-  count: {of: "adapters_row_*", min: 1}
+  count: {of: "row_adapters_adapter.*", min: 1}
   visible: [btn_adapters_refresh, btn_add_menu]
 ```
 
-Expand a row with `btn_adapter_expand_<type>` (a row is keyed by its type
-today, gap `rows-keyed-by-type`).
+Expand a row with `btn_adapters_expand.<adapter>` (a row is keyed by its
+adapter's id).
 
 ```yaml
 expect:
-  visible: [adapters_services_discord, adapters_tools_discord, adapters_metrics_discord]
+  visible: ["txt_adapters_services.<adapter>", "txt_adapters_tools.<adapter>", "stat_adapters_activity.<adapter>"]
 ```
 
-Add one: `btn_add_menu`, then `btn_add_adapter`, then a type
-(`item_adapter_type_<type>`), and the wizard opens on its first step.
+Add one: `btn_add_menu`, then `btn_add_adapter`, then a type that has a
+wizard (`item_adapter_type_<type>`), and the wizard opens on its first step.
 
 ```yaml
 expect:
@@ -1518,9 +1490,8 @@ reproducible without expiring a real token.
    owner's stop is still drawn as the error (gap `owners-stop-drawn-as-failed`).
 4. **Undrivable — closed for the list, open below it.** The list, the rows,
    the empty, loading and error states, every row control and the removal
-   sheet carry tags (§2). What is untagged, or drawn under one tag for two
-   things, is in §2.2: `row-lines-untagged`, `connectors-tags-not-drawn`,
-   `wizard-tags-not-drawn`, `type-press-one-tag`.
+   sheet carry tags (§2). What is still untagged is in §2.2
+   (`wizard-tags-not-drawn`, `detail-failure-drawn-as-none`).
 5. **Remove without the three facts — closed.** ConfirmSheet (§2).
 6. **The CC gap, and it is the important one — open.** Nothing on this screen
    names the delegation an adapter runs under or the grant an OAuth step

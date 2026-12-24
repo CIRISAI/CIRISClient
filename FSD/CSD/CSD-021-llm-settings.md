@@ -40,8 +40,8 @@ fields:
     use: read
     type: string
     example: "openai"
-    renders: "openai_byok — a provider row of the bus (`GET /v1/system/llm/providers`), untagged today (§2.2 gap `parts-untagged`)"
-    tag: "proposed:row_llm_settings_provider"
+    renders: "openai_byok — a provider row of the bus (`GET /v1/system/llm/providers`)"
+    tag: "row_llm_settings_provider.${provider.name}"
   - ceg: x_private:llm_model_id
     use: read
     type: string
@@ -70,8 +70,8 @@ fields:
     use: display-only
     type: "enum[closed,open,half_open]"
     example: "open"
-    renders: "Paused due to errors — drawn per provider under Advanced (ProviderCircuitBreakerRow: Active and protecting / Paused due to errors / Testing recovery..., with Reset when not closed), and as a count in the status overview (`N provider(s) paused`); untagged (gap `parts-untagged`)"
-    tag: "proposed:txt_llm_settings_breaker"
+    renders: "Paused due to errors — drawn per provider under Advanced (ProviderCircuitBreakerRow: Active and protecting / Paused due to errors / Testing recovery..., with Reset when not closed), and as a count in the status overview (`N provider(s) paused`)"
+    tag: "txt_llm_settings_breaker.${provider.name}"
   - ceg: x_private:ciris_services_enabled
     use: read
     type: bool
@@ -397,7 +397,7 @@ instances:
       empty:     "adapters = ok and not adapters.rows"
       populated: "adapters = ok and adapters.rows"
     was: {error: llm_adapters_error, empty: llm_adapters_empty}
-  - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: adapter_rows}
+  - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: adapter_rows, was: "row_llm_settings_adapter.${adapter.adapterId}"}
   - id: remove_adapter_sheet
     primitive: ConfirmSheet
     while: adapter_rows
@@ -424,7 +424,7 @@ instances:
       populated: "providers = ok and providers.rows"
     was: {error: llm_providers_error, empty: llm_providers_empty, populated: llm_providers_list}
   # A provider: its name, health, priority badge, status and request count.
-  - {id: provider, primitive: ItemRow, of: providers, per: provider, present: provider_rows}
+  - {id: provider, primitive: ItemRow, of: providers, per: provider, present: provider_rows, was: "row_llm_settings_provider.${provider.name}"}
   - id: remove_provider_sheet
     primitive: ConfirmSheet
     while: provider_rows
@@ -459,7 +459,7 @@ instances:
       populated: "discovery = ok and discovery.found"
   # Nothing found yet, or nothing found, on a capable device: the same closed note in place of Start Local Server.
   - {id: on_device_start, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable and (discovery = idle or (discovery = ok and not discovery.found))", was: "${LLM_ON_DEVICE_NOT_YET_TAG}.start"}
-  - {id: server, primitive: ItemRow, of: discovery, per: server, present: servers}
+  - {id: server, primitive: ItemRow, of: discovery, per: server, present: servers, was: "row_llm_settings_server.${server.id}"}
   # The model picker of a server with several models; its first model is picked as it opens.
   - {id: server_picker, primitive: CardShell, of: discovery, present: "server_pick and servers and discovery.many"}
   - {id: cloud_card, primitive: CardShell, present: open_add}
@@ -477,7 +477,7 @@ instances:
   # The strategy the bus answered, marked among the four.
   - {id: strategy_now, primitive: FieldRow, of: bus, present: "open_advanced and bus = ok"}
   # A provider's breaker: Active and protecting, Paused due to errors, or Testing recovery.
-  - {id: breaker, primitive: FieldRow, of: providers, per: provider, present: breaker_rows}
+  - {id: breaker, primitive: FieldRow, of: providers, per: provider, present: breaker_rows, was: "txt_llm_settings_breaker.${provider.name}"}
   - {id: switch_card, primitive: CardShell, present: open_advanced, was: card_ciris_services}
   # Disabled, Using CIRIS proxy, or Available but not in use (the status and the configuration's `proxy`).
   - {id: switch_state, primitive: FieldRow, of: hosted, present: "open_advanced and hosted = ok"}
@@ -498,7 +498,7 @@ acts:
   - {id: read_bus,        present: "bus = idle",        effect: [{ask: bus}]}
   - {id: read_providers,  present: "providers = idle",  effect: [{ask: providers}]}
   - {id: read_capability, present: "capability = idle", effect: [{ask: capability}]}
-  # The top bar's refresh asks all six again (:253-258; gap `refresh-test-path`).
+  # The top bar's refresh asks all six again (:253-258).
   - id: refresh
     effect: [{ask: config}, {ask: owner}, {ask: hosted}, {ask: adapters}, {ask: bus}, {ask: providers}]
     was: btn_refresh
@@ -514,11 +514,12 @@ acts:
         on_ok:      [{ask: adapters}, {ask: providers}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {said: declined}}, {ask: adapters}]
         on_fail:    [{set: {said: unknown}}, {ask: adapters}]
-  - {id: remove_adapter, per: adapter, present: adapter_rows, effect: [{set: {said: none}}, {open: remove_adapter_sheet}]}
+    was: "btn_llm_settings_reload.${adapter.adapterId}"
+  - {id: remove_adapter, per: adapter, present: adapter_rows, effect: [{set: {said: none}}, {open: remove_adapter_sheet}], was: "btn_llm_settings_remove_adapter.${adapter.adapterId}"}
 
   # ── Providers
   - {id: toggle_providers, effect: [{toggle: open_providers}]}
-  - {id: remove_provider, per: provider, present: provider_rows, effect: [{set: {said: none}}, {open: remove_provider_sheet}]}
+  - {id: remove_provider, per: provider, present: provider_rows, effect: [{set: {said: none}}, {open: remove_provider_sheet}], was: "btn_llm_settings_remove_provider.${provider.name}"}
   # The hosted card's Disable (one step, as the code has it) and its Turn back on, for an owner who may.
   - id: hosted_off_card
     present: "open_providers and proxy_on and allowed"
@@ -604,6 +605,7 @@ acts:
         on_ok:      [{ask: bus}, {ask: providers}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {adv_said: declined}}, {ask: bus}]
         on_fail:    [{set: {adv_said: unknown}}, {ask: bus}]
+    was: "btn_llm_settings_pick_strategy.$strategy"
   # Reset, on a provider whose breaker is not closed.
   - id: reset
     per: provider
@@ -614,6 +616,7 @@ acts:
         on_ok:      [{ask: providers}, {ask: bus}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {adv_said: declined}}, {ask: providers}]
         on_fail:    [{set: {adv_said: unknown}}, {ask: providers}]
+    was: "btn_llm_settings_reset.${provider.name}"
   # A provider's priority field opens its menu; an item sends that priority.
   - {id: priority_menu, per: provider, present: breaker_rows, effect: [{toggle: priority_open}], was: "priority_${provider.name}"}
   - id: set_priority
@@ -744,12 +747,6 @@ as a failure.
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'llmReadState\(adapters\.isEmpty\(\), readError\)'
-- id: refresh-test-path
-  card: 'Refresh (btn_llm_settings_refresh) asks all six reads again, from a press and from a flow alike'
-  code: 'the IconButton''s onClick calls viewModel.refresh() and llmViewModel.loadStatus(), and its testableClickable handler, which /click runs, calls viewModel.refresh() only, so a flow''s press of btn_refresh reads the configuration and nothing else'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
-  open_while: 'testableClickable\("btn_refresh"\) \{ viewModel\.refresh\(\) \}'
 - id: add-without-model
   card: 'Add (btn_llm_settings_add_cloud) is enabled only with a model chosen, and says why while it is not (mobile.settings_select_model): the AI assistant refuses a provider with no model (llm_routes.py:920-934)'
   code: 'canAdd is true with a key and no model list, so Add is enabled before Check Key & Fetch Models and sends no model, which the AI assistant refuses 400 every time; with a blank key Add is disabled and says nothing'
@@ -770,7 +767,7 @@ as a failure.
   open_while: 'onClick = \{ llmViewModel\.removeAdapter\(adapter\.adapterId\) \}'
 - id: provider-remove-one-tap
   card: 'removing any provider is confirmed (sheet_llm_settings_remove_provider_sheet): the key it was added with is not kept here, and a boot primary comes back only by running setup again'
-  code: 'requestDeleteProvider confirms only ciris_primary and local_primary (isSystemProvider) and deletes every other provider at once, a cloud boot primary (`<provider>_primary`, service_initializer.py:1274-1281) included, whose deletion comments out the .env lines that rebuild it (llm_providers.py:385-420)'
+  code: 'requestDeleteProvider confirms only ciris_primary and local_primary (isSystemProvider) and deletes every other provider at once, a cloud boot primary (`<provider>_primary`, service_initializer.py:1274-1281) included, whose deletion comments out the .env lines that rebuild it (llm_providers.py:385-420); the confirm it does draw is an AlertDialog of its own, untagged'
   issue: 'CIRISClient#690'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: 'providerName in listOf\("ciris_primary", "local_primary"\)'
@@ -829,12 +826,6 @@ as a failure.
   issue: 'CIRISClient#706'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LLMSettingsViewModel.kt
   open_while: '_errorMessage\.value = "Unknown provider: \$providerId"'
-- id: parts-untagged
-  card: 'every block, row and control the model draws carries its derived tag: the overview (card_llm_settings_overview, state_llm_settings_status), a provider (row_llm_settings_provider), its removal (btn_llm_settings_remove_provider, sheet_llm_settings_remove_provider_sheet), an adapter''s reload and removal, a breaker (txt_llm_settings_breaker) and its reset, the four strategies, the section headers, the found server''s model picker (its Add and Cancel) and the outcome lines'
-  code: 'none of these carries a tag: the section headers are bare clickables, the delete icon, Reload, Remove, Reset and the strategies have no test tag, and the system-provider dialog and the server model picker are untagged AlertDialogs, so a flow can drive the add form and the hosted switch and nothing else'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
-  open_until: '(?s)\A(?=.*row_llm_settings_provider)(?=.*btn_llm_settings_remove_provider)(?=.*state_llm_settings_status)(?=.*btn_llm_settings_reset)'
 - id: words-built-in-code
   card: 'every word the screen draws is in the person''s language, from the bundle'
   code: 'most of the screen is English written in code: the section titles Adapters and Add Provider, the overview''s labels, No providers registered, the system-provider and disable dialogs, the hosted card, the strategy names, the breaker states and the add forms'
@@ -960,8 +951,7 @@ from its side.
 
 ## 4. Flow (how)
 
-Open More › the AI assistant › LLM, then the Advanced section (its header is untagged today, gap
-`parts-untagged`).
+Open More › the AI assistant › LLM, then the Advanced section (`btn_llm_settings_toggle_advanced`).
 
 ```yaml
 expect:
@@ -1034,8 +1024,7 @@ a failing provider, so `txt_llm_settings_breaker` is asserted only in a unit tes
 bus-status decode.
 
 **Read from source, not observed on a node.** Every `where:`, every answer and every outcome of §2.1 (§2.3).
-A flow that drives §4 on a real node, with the gaps of §2.2 closed enough to tag the providers and their
-controls (`parts-untagged`), is what moves them from read to seen.
+A flow that drives §4 on a real node is what moves them from read to seen.
 
 ## 6. Card vs API vs CC — the delta
 

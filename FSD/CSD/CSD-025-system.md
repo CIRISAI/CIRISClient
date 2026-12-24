@@ -110,7 +110,7 @@ fields:
     type: "list[string]"
     example: ["discord:general"]
     renders: "Where it is listening — `GET /v1/agent/channels`. AGENT-ONLY (§3)."
-    tag: system_channels
+    tag: "row_system_channel.${channel.channelId}"
 ```
 
 ```yaml csd:states
@@ -134,8 +134,9 @@ readings, and the client does not read them yet (section 2.2).
 
 Every tag this card named before CSD/5 is drawn by `SystemScreen.kt` today,
 `node_state_loading`, `node_state_not_offered` and `node_state_unreachable`
-included. The section 2.1 view accounts for every tag the file draws
-(`check_csd5.py --tags CSD-025` prints old → derived).
+included, but `system_channels`, which every channel row shared: each row now
+has its own (`row_system_channel`). The section 2.1 view accounts for every tag
+the file draws (`check_csd5.py --tags CSD-025` prints old → derived).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -367,7 +368,7 @@ instances:
     was:
       error: system_channels_error
       not_on_this_node: system_channels_not_on_this_node
-  - {id: channel, primitive: ItemRow, of: channels, per: channel, present: channels_listed, was: system_channels}
+  - {id: channel, primitive: ItemRow, of: channels, per: channel, present: channels_listed, was: "row_system_channel.${channel.channelId}"}
 ```
 
 ```yaml csd:acts
@@ -482,12 +483,6 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: states-not-said
-  card: 'each of the four blocks says its state on its root tag, whose value is the state: state_system_node_state, state_system_health, state_system_agent and state_system_channels'
-  code: 'the node''s reading draws one tag per outcome (node_state_loading, node_state_unreachable, node_state_refused, node_state_not_offered, node_state_malformed, node_state_headline); the health and its first-load spinner, which stands in for the health and the agent half together, draw no tag; the agent half and the channels tag only a failure (system_agent_error, system_channels_error and their not_on_this_node twins), so a flow cannot ask either block whether it is loading or read'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
-  open_until: '(?s)\A(?=.*state_system_node_state)(?=.*state_system_health)(?=.*state_system_agent)(?=.*state_system_channels)'
 - id: planes-drawn-as-composed
   card: 'an edition-2 node answers the state read with six blocks (node, owner, mesh, rooms, disk, lifecycle), drawn one card per block (card_system_plane.<block>) with its facts or the reason the node could not read it; 0.5''s composed cards are drawn only for a 0.5 answer, told apart by the node''s edition'
   code: 'getNodeOperatorState decodes every 200 as 0.5''s NodeOperatorState (decodeFederationEnvelope, which ignores unknown keys, and every member has a default), so a v0.7.5 answer is drawn as a 0.5 reading with nothing in it: a band chip that says UNKNOWN, the client''s default and not the node''s word, "Read at" with no time, and trace plane and ingest cards that say the answer carried no such reading. The six blocks the node sent are drawn nowhere'
@@ -574,18 +569,6 @@ entry in the same commit.
   issue: 'CIRISClient#711'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
   open_while: 'tagPrefix = "system_agent",\s*notOnThisNode = localizedString\("mobile\.state_not_on_this_node"\)|tagPrefix = "system_channels",\s*inline = true,\s*\)'
-- id: channel-rows-share-a-tag
-  card: 'each channel is its own row, row_system_channel.<channel> (CSD/5 L1)'
-  code: 'every ChannelCard is tagged system_channels, one tag for every row, so a flow cannot tell two channels apart'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
-  open_while: 'ChannelCard\(channel = channel, modifier = Modifier\.testable\("system_channels"\)\)'
-- id: parts-untagged
-  card: 'the health''s verdict is chip_system_verdict and the AI assistant''s uptime stat_system_uptime; the resources are card_system_resources with stat_system_cpu, stat_system_memory and stat_system_disk; the last hour''s cost is stat_system_carbon, stat_system_energy, stat_system_cost, stat_system_tokens_24h and stat_system_tokens_hour; the cognitive state is chip_system_cognitive_state'
-  code: 'SystemOverviewCard, ResourceUsageCard, ResourceBar, ImpactCard and TokenMetric register no tag, and the processor card carries the cognitive state only as its own automation text, so a flow can read none of the figures'
-  issue: 'CIRISClient#702'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SystemScreen.kt
-  open_until: '(?s)\A(?=.*chip_system_verdict)(?=.*stat_system_uptime)(?=.*card_system_resources)(?=.*stat_system_cpu)(?=.*stat_system_memory)(?=.*stat_system_disk)(?=.*stat_system_carbon)(?=.*stat_system_energy)(?=.*stat_system_cost)(?=.*stat_system_tokens_24h)(?=.*stat_system_tokens_hour)(?=.*chip_system_cognitive_state)'
 - id: refresh-reason
   card: 'Refresh, disabled while a read is out, says why (mobile.state_loading)'
   code: 'the refresh glyph is disabled while loadSystemData runs, with no words'
@@ -651,7 +634,7 @@ Open More → This device → System on an install without an AI assistant, on a
 expect:
   state: populated
   visible: [node_state_headline, node_state_ingest, node_state_trace_plane, node_state_signals, system_agent_half_absent]
-  absent: [system_channels, system_environmental, btn_pause_runtime]
+  absent: [state_system_channels, system_environmental, btn_pause_runtime]
 ```
 
 Open it on a v0.7.5 node (edition 2). Today the code draws the six blocks as an
@@ -796,7 +779,7 @@ read-only (`system_processor`, the cognitive state or "—") with
   queue depth.
 - *Channels:* a read that failed (any status but 2xx; the role check's 403
   cannot be reached, §2.1) is `system_channels_error` (`getChannelsOrThrow`),
-  not an empty list; `system_channels` / `system_environmental` are real tags.
+  not an empty list; `row_system_channel` / `system_environmental` are real tags.
 - *Every route goes to the node.* The app sends each route to the node's read
   API, the AI assistant's included (`NodeRoutes.baseFor`, CIRISServer#1041), and
   a v0.7.5 node answers the state read itself, so the old question of which host

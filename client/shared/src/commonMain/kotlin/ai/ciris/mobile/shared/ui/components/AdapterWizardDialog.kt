@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.models.SelectOptionData
 import ai.ciris.mobile.shared.models.collectedSummary
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -77,7 +78,8 @@ fun AdapterWizardDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.9f),
+                .fillMaxHeight(0.9f)
+                .testable("card_adapters_wizard"),
             shape = MaterialTheme.shapes.large,
             tonalElevation = 6.dp
         ) {
@@ -113,7 +115,10 @@ fun AdapterWizardDialog(
                         if (wizardSession != null) {
                             IconButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.testableClickable("btn_wizard_dismiss") { onDismiss() }
+                                // While a sign-in is out, this X is what stops it (CSD-020 `stop_sign_in`).
+                                modifier = Modifier.testableClickable(
+                                    if (awaitingOAuthCallback) "btn_adapters_stop_sign_in" else "btn_wizard_dismiss"
+                                ) { onDismiss() }
                             ) {
                                 Icon(CIRISIcons.close, contentDescription = localizedString("mobile.common_close"))
                             }
@@ -121,10 +126,11 @@ fun AdapterWizardDialog(
                     }
                 )
 
-                // Content
+                // Content: the catalog, with its state, until a session is open
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(if (wizardSession == null) Modifier.testable("state_adapters_types", typesState(isLoading, loadableAdapters)) else Modifier)
                         .padding(16.dp)
                 ) {
                     when {
@@ -170,7 +176,7 @@ fun AdapterWizardDialog(
                         }
                         else -> {
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().testable("state_adapters_types__error"),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -184,6 +190,14 @@ fun AdapterWizardDialog(
             }
         }
     }
+}
+
+/** What the catalog's own tag says: how the types stand, by CSD-020's names. */
+private fun typesState(isLoading: Boolean, types: LoadableAdaptersData?): String = when {
+    isLoading -> "loading"
+    types == null -> "error"
+    types.adapters.none { it.missingDependencies.isEmpty() } -> "empty"
+    else -> "populated"
 }
 
 @Composable
@@ -222,7 +236,7 @@ private fun TypeSelectionContent(
 
         if (availableAdapters.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).testable("state_adapters_types__empty"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -232,7 +246,7 @@ private fun TypeSelectionContent(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testable("state_adapters_types__populated"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(availableAdapters) { adapter ->
@@ -261,7 +275,10 @@ private fun AdapterTypeCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 80.dp)  // Minimum touch target height
-            .testableClickable("item_adapter_type_${adapter.adapterType}") { onClick() },
+            // Two presses: a type with a wizard starts a session, one without is loaded as it is.
+            .testableClickable(
+                if (adapter.requiresConfiguration) "item_adapter_type_${adapter.adapterType}" else "btn_adapters_pick_load.${adapter.adapterType}"
+            ) { onClick() },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -484,7 +501,8 @@ private fun WizardStepContent(
                     // Confirm step - show collected config summary
                     if (session.collectedConfig.isNotEmpty()) {
                         LazyColumn(
-                            modifier = Modifier.weight(1f),
+                            // No text on the tag: what was collected can hold a password or a token.
+                            modifier = Modifier.weight(1f).testable("txt_adapters_collected"),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(collectedSummary(session.collectedConfig, passwordFields)) { (key, value) ->
@@ -624,13 +642,16 @@ private fun DiscoveryStepContent(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val nothingFound = localizedString("mobile.adapter_no_devices")
                                 Text(
-                                    text = localizedString("mobile.adapter_no_devices"),
+                                    text = nothingFound,
+                                    modifier = Modifier.testable("txt_adapters_nothing_found", nothingFound),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 TextButton(
                                     onClick = onRetryDiscovery,
+                                    modifier = Modifier.testableWithHandler("btn_adapters_rescan", enabled = !isLoading) { onRetryDiscovery() },
                                     enabled = !isLoading
                                 ) {
                                     Icon(
@@ -919,8 +940,10 @@ private fun OAuthStepContent(
         if (awaitingCallback) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
+            val waiting = localizedString("mobile.adapter_waiting_auth")
             Text(
-                text = localizedString("mobile.adapter_waiting_auth"),
+                text = waiting,
+                modifier = Modifier.testable("txt_adapters_waiting", waiting),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -1010,7 +1033,7 @@ private fun SelectStepContent(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testable("txt_adapters_options", selectOptions.joinToString(",") { it.label }),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(selectOptions) { option ->

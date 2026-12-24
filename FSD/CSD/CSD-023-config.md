@@ -43,19 +43,19 @@ fields:
     type: string
     example: "net.radio.frequency_hz = 915000000"
     renders: "net.radio.frequency_hz — 915000000. The dotted key, its value, and when and by whom it changed."
-    tag: "proposed:row_config_net_radio_frequency_hz"
+    tag: "row_config_setting.${item.key}"
   - ceg: x_private:config_updated_by
     use: display-only
     type: string
     example: "wa-owner-4a19c2"
     renders: "Changed by you, 3 days ago — `updated_by` / `updated_at` on the list route. CC 3.4.5 makes the emitter the whole claim, so this row is not decoration."
-    tag: "proposed:row_config_attester"
+    tag: "txt_config_changed_by.${item.key}"
   - ceg: x_private:config_is_sensitive
     use: display-only
     type: bool
     example: true
     renders: "******** with a `mobile.config_sensitive` chip in the warning tone, and a Show press (`btn_config_reveal_{key}`) that draws the value until Hide (ConfigScreen.kt:479-505, :530-533). Masked when `is_sensitive` is true, or, when the answer has no `is_sensitive` (this device's never does: ConfigEntry has no such member, src/graph_config.rs:258-271 at v0.7.5; pending (CIRISServer)), when the key's name says secret (`configMasked`, `ConfigWire.kt`), so `auth.admin_key_ids` is masked by its name. The edit field of a masked value is dots until Show (`btn_config_edit_reveal`, ConfigScreen.kt:583-601)"
-    tag: "proposed:chip_config_sensitive"
+    tag: "txt_config_sensitive.${item.key}"
   - ceg: x_private:config_cohort_scope
     use: display-only
     type: unconfirmed
@@ -271,17 +271,17 @@ instances:
   - {id: search, primitive: Field, var: query, present: "list != pending and not editing", was: input_config_search}
   - {id: category, primitive: Choice, var: category, present: "list != pending and not editing", was: [chip_config_category_all, "chip_config_category_${category.id}"]}
   # One section (the key's first dotted word, or adapter.<name>), with its count of settings.
-  - {id: section, primitive: ItemRow, of: list, per: section, present: listed_rows, was: "item_config_section_$section"}
+  - {id: section, primitive: ItemRow, of: list, per: section, present: listed_rows, was: "row_config_section.${section.name}"}
   # One setting of an open section: its dotted key, its value, and who changed it ("Updated: {date} by {user}"; the
   # node sends `updated_by` and no time, gap `changed-at-not-sent`).
-  - {id: setting, primitive: ItemRow, of: list, per: setting, present: setting_rows}
+  - {id: setting, primitive: ItemRow, of: list, per: setting, present: setting_rows, was: "row_config_setting.${item.key}"}
   # The value: in clear when the setting is not masked or Show was pressed; else ******** (configValueShown,
-  # ConfigScreen.kt:441-442, :530-533; one tag for both, its text is the drawn one). A masked setting also carries the
-  # `mobile.config_sensitive` chip (:479-491).
+  # ConfigScreen.kt:441-442, :530-533; the `was:` tag is on both, its text is the drawn one). A masked setting also
+  # carries the `mobile.config_sensitive` chip (:479-491).
   - {id: value, primitive: FieldRow, of: list, per: setting, present: "setting_rows and (not list.masked or value_shown)", was: "txt_config_value_$tagKey"}
-  - {id: value_masked, primitive: FieldRow, of: list, per: setting, present: "masked_row and not value_shown"}
-  - {id: sensitive, primitive: FieldRow, of: list, per: setting, present: masked_row}
-  - {id: changed_by, primitive: FieldRow, of: list, per: setting, present: setting_rows}
+  - {id: value_masked, primitive: FieldRow, of: list, per: setting, present: "masked_row and not value_shown", was: "txt_config_value_masked.${item.key}"}
+  - {id: sensitive, primitive: FieldRow, of: list, per: setting, present: masked_row, was: "txt_config_sensitive.${item.key}"}
+  - {id: changed_by, primitive: FieldRow, of: list, per: setting, present: setting_rows, was: "txt_config_changed_by.${item.key}"}
   # The edit dialog: the key, and the value to write. For a masked setting the field is one line of dots until the
   # dialog's Show (`masked_row and not edit_shown`, ConfigScreen.kt:583, :598-601): one field and one tag either way,
   # and its text is never held by the automation surface while the setting is masked, shown or not
@@ -325,8 +325,8 @@ instances:
     was: {populated: "item_mesh_config_key_${setting.key}"}
   # One key the plane answers, its effective value beside its consumption label (MeshConfigSection.kt:495-625);
   # unfolded, its provenance, its roots and their TTLs. The rest of the plane's body is the draft below.
-  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys", was: "item_mesh_config_key_${setting.key}"}
-  - {id: mesh_key_provenance, primitive: FieldRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open"}
+  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys", was: "row_config_mesh_key.${setting.key}"}
+  - {id: mesh_key_provenance, primitive: FieldRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open", was: "txt_config_mesh_key_provenance.${setting.key}"}
   # "Below: this device's own configuration, set by its owner." (surfaces.mesh_config.self_plane_below).
   - {id: self_plane_below, primitive: FieldRow, present: "list != pending"}
 ```
@@ -647,9 +647,9 @@ fold (CC 3.1.9.2) needs two, which the gate does not stand up.
 
 1. **Placement is right and the two-plane split is already documented in
    code** (`ConfigScreen.kt:52`–`60`). The mesh plane has genuinely good tags
-   (twenty of them, including the dry-run and the confirm). The self plane has
-   five. That asymmetry is backwards: the plane an owner edits is the one with
-   no row tags.
+   (twenty of them, including the dry-run and the confirm). The self plane had
+   five and no row tag; its sections and settings now carry their own
+   (`row_config_section`, `row_config_setting`).
 2. **The self plane's error state is drawn; its refusals and its writes'
    outcomes are not.** A failed list read is now `ReadFailureBlock`
    (`config_error`), no longer the search-miss sentence. But every non-2xx is

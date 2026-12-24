@@ -321,7 +321,10 @@ fun MeshConfigSection(
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.testable("state_config_mesh", meshPlaneState(loading, error, read)),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (loading && read == null) {
                         Box(Modifier.fillMaxWidth().padding(24.dp).testable("state_config_mesh__loading"), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
@@ -504,7 +507,7 @@ private fun SettingRow(setting: MeshConfigSetting, spec: MeshConfigRegistryEntry
     var open by remember { mutableStateOf(false) }
     val wired = setting.consumption?.state == "wired"
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("row_config_mesh_key.${setting.key}", setting.key),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         ),
@@ -567,8 +570,10 @@ private fun SettingRow(setting: MeshConfigSetting, spec: MeshConfigRegistryEntry
                         KeyValueLine("polarity", it.polarity)
                     }
                     setting.provenance?.let { p ->
+                        val provenance = localizedString("surfaces.mesh_config.provenance") + ": " + p.source
                         Text(
-                            text = localizedString("surfaces.mesh_config.provenance") + ": " + p.source,
+                            text = provenance,
+                            modifier = Modifier.testable("txt_config_mesh_key_provenance.${setting.key}", provenance),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -993,4 +998,15 @@ private fun MeshConfigWriteDialog(
             }
         },
     )
+}
+
+/**
+ * What the plane's own tag says: how its read stands, by CSD-023's names. A failed read leaves the plane it held
+ * drawn under the error, and is said as the error.
+ */
+private fun meshPlaneState(loading: Boolean, error: String?, read: MeshConfigRead?): String = when {
+    loading -> "loading"
+    error != null -> "error"
+    read != null -> "populated"
+    else -> "idle"
 }

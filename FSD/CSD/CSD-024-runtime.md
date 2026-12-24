@@ -57,19 +57,19 @@ fields:
     type: "enum[start_round,gather_context,perform_dmas,perform_aspdma,conscience_execution,recursive_aspdma,recursive_conscience,finalize_action,perform_action,action_complete,round_complete]"
     example: "perform_aspdma"
     renders: "Current Step: 3. Perform ASPDMA (mobile.runtime_current_step, mobile.step_perform_aspdma) — where the last step left the AI assistant, in the bundle's step names (mobile.step_*), drawn after a step on this visit while the AI assistant is still read as paused. The values are the members of the AI assistant's StepPoint (CIRISAgent v3.0.13, schemas/services/runtime_control.py:81). Not the trace CC 3.1.5 names: an unsigned answer, kept for the visit"
-    tag: "proposed:txt_runtime_step_point"
+    tag: txt_runtime_step_point
   - ceg: x_private:step_time_ms
     use: display-only
     type: int
     example: 412
     renders: "Time: 412ms (mobile.runtime_time) — how long the AI assistant says the last step took, beside the step point"
-    tag: "proposed:txt_runtime_step_time"
+    tag: txt_runtime_step_time
   - ceg: x_private:processor_state
     use: display-only
     type: "enum[active,paused]"
     example: "paused"
     renders: "PAUSED (mobile.runtime_paused) or RUNNING (mobile.runtime_running) — what the state read says; the wire says active for running. Drawn only from an answer; Resume and Step are drawn while it says paused, Pause while it says running"
-    tag: "proposed:chip_runtime_processor_state"
+    tag: chip_runtime_processor_state
   - ceg: x_private:cognitive_state
     use: display-only
     type: "enum[WAKEUP,WORK,PLAY,SOLITUDE,DREAM,SHUTDOWN]"
@@ -419,15 +419,16 @@ prints the same):
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_runtime_processor` (value: the state), `__idle`, `__loading`, `__populated`, `__refused`, `__lapsed` | none: no tag says which state the block is in (gap `state-untagged`) |
+| `state_runtime_processor` (value: the state) | the same name, on the whole page (`:65`) |
+| `state_runtime_processor__idle`, `__loading`, `__populated`, `__refused`, `__lapsed` | none: no body of their own (gap `state-untagged`) |
 | `state_runtime_processor__error`, `state_runtime_processor__not_on_this_node` | `runtime_error` and `runtime_not_on_this_node`, from `ReadFailureBlock(tagPrefix = "runtime")` (`RuntimeScreen.kt:122-126`). A 401 and a 423 are drawn as `runtime_error` (gaps `lapsed-drawn-as-failure`, `held-drawn-as-failure`) |
 | `txt_runtime_forbidden` | `runtime_admin_required`, `AdminWarningCard` (`:594`), whose second sentence is not true (gap `forbidden-sentence`) |
 | `txt_runtime_held` | none: a 423 is drawn as a failure (gap `held-drawn-as-failure`) |
-| `chip_runtime_processor_state` | none: the status word of `PipelineControlCard` (`:259`) is untagged, and drawn in every state (gap `processor-word-unread`) |
+| `chip_runtime_processor_state` | the same name, on the status word of `PipelineControlCard` (`:261`), drawn in every state (gap `processor-word-unread`) |
 | `txt_runtime_cognitive_state` | the same name (`:358`), drawn in every state (gap `values-drawn-unread`) |
 | `stat_runtime_queue_depth` | `txt_runtime_queue_depth` (`:366`), drawn in every state (gap `values-drawn-unread`) |
-| `txt_runtime_step_point`, `txt_runtime_step_time` | none: Current Step and Step Time of `PipelineStatusCard` (`:376`, `:383`) are untagged and drawn in every state (gaps `step-lines-drawn-always`, `step-lines-outlive`) |
-| `card_runtime_pipeline` | none: `H3EREPipelineCard` (`:481`) registers no tag |
+| `txt_runtime_step_point`, `txt_runtime_step_time` | the same names, on Current Step and Step Time of `PipelineStatusCard` (`:381`, `:389`), drawn in every state (gaps `step-lines-drawn-always`, `step-lines-outlive`) |
+| `card_runtime_pipeline` | the same name, on `H3EREPipelineCard` (`:491`) |
 | `txt_runtime_act_note` | none: not built (gap `act-outcome-undrawn`) |
 | `btn_runtime_pause`, `btn_runtime_resume`, `btn_runtime_step` | `btn_pipeline_pause`, `btn_pipeline_resume`, `btn_pipeline_step` (`:282`, `:295`, `:308`), drawn in every state (gap `controls-drawn-off`) |
 | `btn_runtime_step_ask`, `sheet_runtime_step_sheet` and its slots, `txt_runtime_next_action` | none: Step sends at once whatever the next step does (gap `step-dispatch-unconfirmed`) |
@@ -445,10 +446,10 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: state-untagged
   card: 'the block says which state it is in, in its root tag state_runtime_processor, with a body for each state: loading while a read is out, refused and lapsed with their lines (CSD/5 L2)'
-  code: 'no tag carries the block''s state. The first read of a visit draws nothing while it is out (startPolling never sets isLoading), and a refresh or a press leaves the last answer drawn with only the refresh glyph and the three controls turned off. A failed read is ReadFailureBlock (runtime_error, runtime_not_on_this_node), drawn above the processor word and the step lines it keeps'
+  code: 'the root tag says the state, and nothing on the screen does while a read is out: the first read of a visit draws nothing (startPolling never sets isLoading, so on a later visit the tag too says the last visit''s state until the answer), and a refresh or a press leaves the last answer drawn with only the refresh glyph and the three controls turned off. A failed read is ReadFailureBlock (runtime_error, runtime_not_on_this_node), drawn above the processor word and the step lines it keeps'
   issue: 'CIRISClient#702'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/RuntimeScreen.kt
-  open_until: 'state_runtime_processor'
+  open_until: 'state_runtime_processor__loading'
 - id: controls-drawn-off
   card: 'Pause is drawn only while the read says running, Resume and Step only while it says paused; before an answer, under a refusal, a lapsed session, a failed read or no AI assistant, none of the three is drawn (CSD/5 L3, L5)'
   code: 'PipelineControlCard draws all three in every state, each turned on from isAdmin, the last processor word and isLoading, and turned off with no reason drawn: all three before the first answer (isAdmin starts false), under a 403, and while a press is out. A failed read, a 401 and a 423 keep isAdmin and the processor word, so the last answer''s controls stay on under the error block'
@@ -688,10 +689,10 @@ case says.
    empty queue (§2). What it still leaves standing, and the 401 and 423 it
    draws as failures, are in §2.2.
 3. **Tags.** The model derives a tag for every value and state (§2.1). The
-   Kotlin tags the cognitive state, the queue depth, the controls and the
-   failure blocks; the state, the processor word and the step lines are
-   untagged (gaps `state-untagged`, `processor-word-unread`,
-   `step-lines-drawn-always`).
+   Kotlin tags the state, the processor word, the cognitive state, the queue
+   depth, the step lines, the pipeline card, the controls and the failure
+   blocks; loading, a refusal and a lapsed session have no body of their own
+   (gap `state-untagged`).
 4. **A read on a POST route.** `getRuntimeState` posts `action = "state"` to
    the control route; `state` is a pure read (§3) on a mutating route.
    `GET /v1/system/runtime/queue` exists and is not called. **Ask (CIRISAgent):
@@ -759,4 +760,5 @@ Card checked against CIRISAgent v3.0.13 and CIRISServer v0.7.5, in source
 
 **Stage:** building → building. Every route is confirmed in source and the model
 is gated (§2.1); the flow is unwritten, nothing was run against a node, and the
-tags in §4 are the model's, most of them not drawn yet (§2.2).
+tags in §4 are the model's, some of them drawn under an old name or not yet
+(§2.1, §2.2).

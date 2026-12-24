@@ -147,6 +147,7 @@ fun AdaptersScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .testable("state_adapters_list", adaptersListState(adapters.size, isLoading, listFailure))
                 .padding(paddingValues)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -214,7 +215,7 @@ fun AdaptersScreen(
                     ) {
                         items(adapters) { adapter ->
                             AdapterCard(
-                                modifier = Modifier.testable("adapters_row_${adapter.type.lowercase()}"),
+                                modifier = Modifier.testable("row_adapters_adapter.${adapter.id}"),
                                 adapter = adapter,
                                 isExpanded = adapter.id in expandedAdapterIds,
                                 details = adapterDetails[adapter.id],
@@ -257,6 +258,7 @@ fun AdaptersScreen(
     if (showAddMenu) {
         AlertDialog(
             onDismissRequest = { showAddMenu = false },
+            modifier = Modifier.testable("card_adapters_add_menu"),
             title = { Text(localizedString("mobile.adapter_tap_add")) },
             text = {
                 Column(
@@ -435,6 +437,7 @@ private fun AdapterStatusHeader(
 
             Text(
                 text = "$adapterCount ${localizedString("mobile.nav_adapters").lowercase()}",
+                modifier = Modifier.testable("stat_adapters_count", "$adapterCount"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -459,8 +462,8 @@ private fun AdapterCard(
         targetValue = if (isExpanded) 180f else 0f,
         label = "chevron_rotation"
     )
-    // Every control drivable, keyed like the row (`adapters_row_<type>`).
-    val key = adapter.type.lowercase()
+    // Every control drivable, keyed like the row: by the adapter, as two of one type can be loaded.
+    val key = adapter.id
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -475,7 +478,7 @@ private fun AdapterCard(
                     .fillMaxWidth()
                     .heightIn(min = 72.dp)  // Minimum touch target height
                     .clickable { onToggleExpand() }
-                    .testableClickable("btn_adapter_expand_$key") { onToggleExpand() }
+                    .testableClickable("btn_adapters_expand.$key") { onToggleExpand() }
                     .padding(20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -516,8 +519,10 @@ private fun AdapterCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val stateWord = if (adapter.needsReauth) "Re-auth needed" else DisplayNames.humanizeStatus(adapter.status)
                     Text(
-                        text = if (adapter.needsReauth) "Re-auth needed" else DisplayNames.humanizeStatus(adapter.status),
+                        text = stateWord,
+                        modifier = Modifier.testable("chip_adapters_adapter_state.$key", stateWord),
                         style = MaterialTheme.typography.bodyMedium,
                         color = when {
                             adapter.needsReauth -> SemanticColors.Default.warning
@@ -539,6 +544,7 @@ private fun AdapterCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testable("txt_adapters_reauth_needed.$key", adapter.reauthReason)
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -561,7 +567,7 @@ private fun AdapterCard(
                     }
                     Button(
                         onClick = onReauth,
-                        modifier = Modifier.testableClickable("btn_adapter_reauth_$key") { onReauth() },
+                        modifier = Modifier.testableClickable("btn_adapters_reauth.$key") { onReauth() },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
                         )
@@ -606,7 +612,7 @@ private fun AdapterCard(
                         )
                         TextButton(
                             onClick = onEditConfig,
-                            modifier = Modifier.testableClickable("btn_adapter_edit_config_$key") { onEditConfig() },
+                            modifier = Modifier.testableClickable("btn_adapters_edit_config.$key") { onEditConfig() },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Icon(
@@ -661,7 +667,7 @@ private fun AdapterCard(
                     if (services.isNotEmpty()) {
                         // Use FlowRow for natural wrapping of chips
                         FlowRow(
-                            modifier = Modifier.fillMaxWidth().testable("adapters_services_$key", services.joinToString(",")),
+                            modifier = Modifier.fillMaxWidth().testable("txt_adapters_services.$key", services.joinToString(",")),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -678,8 +684,10 @@ private fun AdapterCard(
                             }
                         }
                     } else {
+                        val none = localizedString("mobile.common_none")
                         Text(
-                            text = localizedString("mobile.common_none"),
+                            text = none,
+                            modifier = Modifier.testable("txt_adapters_services_none.$key", none),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -696,7 +704,7 @@ private fun AdapterCard(
                     val tools = details?.tools ?: emptyList()
                     if (tools.isNotEmpty()) {
                         Column(
-                            modifier = Modifier.testable("adapters_tools_$key", tools.joinToString(",") { it.name }),
+                            modifier = Modifier.testable("txt_adapters_tools.$key", tools.joinToString(",") { it.name }),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             tools.forEach { tool ->
@@ -721,8 +729,10 @@ private fun AdapterCard(
                             }
                         }
                     } else {
+                        val none = localizedString("mobile.common_none")
                         Text(
-                            text = localizedString("mobile.common_none"),
+                            text = none,
+                            modifier = Modifier.testable("txt_adapters_tools_none.$key", none),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -737,7 +747,7 @@ private fun AdapterCard(
                             fontWeight = FontWeight.Medium
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth().testable("adapters_metrics_$key"),
+                            modifier = Modifier.fillMaxWidth().testable("stat_adapters_activity.$key"),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             MetricChip(
@@ -770,7 +780,7 @@ private fun AdapterCard(
             ) {
                 OutlinedButton(
                     onClick = onReload,
-                    modifier = Modifier.weight(1f).testableClickable("btn_adapter_reload_$key") { onReload() }
+                    modifier = Modifier.weight(1f).testableClickable("btn_adapters_reload.$key") { onReload() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.refresh,
@@ -785,7 +795,7 @@ private fun AdapterCard(
                 if (adapter.hasAuthStep && !adapter.needsReauth) {
                     OutlinedButton(
                         onClick = onReauth,
-                        modifier = Modifier.weight(1f).testableClickable("btn_adapter_reauth_$key") { onReauth() }
+                        modifier = Modifier.weight(1f).testableClickable("btn_adapters_reauth.$key") { onReauth() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -799,7 +809,7 @@ private fun AdapterCard(
 
                 OutlinedButton(
                     onClick = onRemove,
-                    modifier = Modifier.weight(1f).testableClickable("btn_adapter_remove_$key") { onRemove() },
+                    modifier = Modifier.weight(1f).testableClickable("btn_adapters_remove.$key") { onRemove() },
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
@@ -862,4 +872,13 @@ fun adaptersBody(adapterCount: Int, isLoading: Boolean, failure: ReadFailure?): 
     isLoading -> AdaptersBody.LOADING
     failure != null -> AdaptersBody.FAILED
     else -> AdaptersBody.EMPTY
+}
+
+/** What the list's own tag says: how its last read stands, whatever rows are still drawn (CSD-020's names). */
+private fun adaptersListState(adapterCount: Int, isLoading: Boolean, failure: ReadFailure?): String = when {
+    isLoading -> "loading"
+    failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    failure != null -> "error"
+    adapterCount > 0 -> "populated"
+    else -> "empty"
 }

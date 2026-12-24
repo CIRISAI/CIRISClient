@@ -62,6 +62,7 @@ fun RuntimeScreen(
     adminRefused: Boolean = false,
 ) {
     Scaffold(
+        modifier = Modifier.testable("state_runtime_processor", runtimeReadState(runtimeData, isLoading, isAdmin, adminRefused)),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.screen_runtime_control")) },
@@ -257,6 +258,7 @@ private fun PipelineControlCard(
                     )
                     Text(
                         text = processorState.uppercase(),
+                        modifier = Modifier.testable(tag = "chip_runtime_processor_state", text = processorState.uppercase()),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = when {
@@ -375,14 +377,16 @@ private fun PipelineStatusCard(
                 StatusMetric(
                     label = localizedString("mobile.runtime_current_step"),
                     value = currentStepPoint?.let { getStepDisplayName(it) } ?: localizedString("mobile.common_none"),
-                    color = colors.info
+                    color = colors.info,
+                    tag = "txt_runtime_step_point",
                 )
 
                 // Step Time
                 StatusMetric(
                     label = localizedString("mobile.runtime_step_time"),
                     value = lastStepTime?.let { localizedString("mobile.runtime_time", mapOf("ms" to it.toString())) } ?: "N/A",
-                    color = colors.success
+                    color = colors.success,
+                    tag = "txt_runtime_step_time",
                 )
 
                 // Tokens
@@ -484,7 +488,7 @@ private fun H3EREPipelineCard(
     modifier: Modifier = Modifier
 ) {
     val colors = SemanticColors.Default
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth().testable("card_runtime_pipeline")) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -864,3 +868,16 @@ data class StepResult(
     val tokensUsed: Int? = null,
     val stepPoint: String? = null
 )
+
+/**
+ * What the runtime's own tag says: how its read stands, by CSD-024's names. `isLoading` is a press's too, and with
+ * nothing read yet the first read is out.
+ */
+private fun runtimeReadState(data: RuntimeData, isLoading: Boolean, isAdmin: Boolean, adminRefused: Boolean): String = when {
+    isLoading -> "loading"
+    data.readFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    data.readFailure != null -> "error"
+    adminRefused -> "refused"
+    isAdmin -> "populated"
+    else -> "loading"
+}
