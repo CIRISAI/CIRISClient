@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -187,10 +188,14 @@ class ContactOpens(
     private val find: FindChat,
     /** A 0.5 node (edition 1): see [OpenWhy.FINISH]. */
     private val asksToFinish: () -> Boolean = { false },
+    /** Whose life the calls have, where these opens are one view model's own; null: their own, above the screens. */
+    private val owner: CoroutineScope? = null,
     private val post: suspend (node: String, contactKeyId: String, requestId: String) -> ChatCommunity,
 ) : ViewModel() {
 
     data class Key(val node: String, val contactKeyId: String)
+
+    private val work: CoroutineScope get() = owner ?: viewModelScope
 
     private class Running(val requestId: String, val job: Deferred<OpenOutcome>)
 
@@ -244,7 +249,7 @@ class ContactOpens(
         }
         val id = requestId ?: newRequestId()
         val asked = session
-        val job = viewModelScope.async(start = CoroutineStart.LAZY) {
+        val job = work.async(start = CoroutineStart.LAZY) {
             try {
                 ask(key, id, why, roomId, asked)
             } finally {
@@ -342,7 +347,7 @@ class ContactOpens(
      */
     suspend fun look(node: String, contactKeyId: String): FoundChat {
         val key = Key(node, contactKeyId)
-        val job = looks[key]?.takeIf { it.isActive } ?: viewModelScope.async(start = CoroutineStart.LAZY) {
+        val job = looks[key]?.takeIf { it.isActive } ?: work.async(start = CoroutineStart.LAZY) {
             val asked = session
             val found = try { find.find(node, contactKeyId) } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
@@ -391,7 +396,7 @@ class ContactOpens(
         _states.value.filter { (key, s) ->
             // One the node keeps goes on by itself.
             s.nodeRequestId == null && (s.stage == RequestStage.NOT_SENT || s.stage == RequestStage.NOT_KNOWN) && key !in running
-        }.keys.forEach { key -> viewModelScope.launch { look(key.node, key.contactKeyId) } }
+        }.keys.forEach { key -> work.launch { look(key.node, key.contactKeyId) } }
     }
 
     /**
@@ -453,7 +458,7 @@ class ContactOpens(
 
     private fun startKept(api: ConnectRequestsApi, node: String): KeptRead {
         val news = keptNews
-        val read = KeptRead(news, viewModelScope.launch(start = CoroutineStart.LAZY) { askKept(api, node, news) })
+        val read = KeptRead(news, work.launch(start = CoroutineStart.LAZY) { askKept(api, node, news) })
         keptReads[node] = read
         read.job.start()
         return read
@@ -492,7 +497,7 @@ class ContactOpens(
     private fun act(node: String, id: String, what: String, block: suspend () -> Unit) {
         logRequest(id, "$what pressed")
         keptNews++
-        viewModelScope.launch {
+        work.launch {
             try { block() } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 logRequest(id, "$what failed: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")

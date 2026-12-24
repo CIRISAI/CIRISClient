@@ -88,11 +88,14 @@ class UserChatViewModel(
     /** `PUT /v1/communities/{id}/name`: this person's own label for the room; null clears it (server 0.6.7+). */
     private val labelRoom: suspend (node: String, communityId: String, name: String?) -> Unit =
         { node, id, name -> apiClient.putRoomName(id, name, node) },
-    /** The app's one open per contact. The app passes the one People and Chats use; the default is this model's own. */
-    private val opens: ContactOpens = ContactOpens(find = { node, key -> chat.find(node, key) }) { node, key, requestId -> chat.open(node, key, requestId) },
+    /** The app's one open per contact. The app passes the one People and Chats use; the default is this model's own, and ends with it. */
+    opens: ContactOpens? = null,
 ) : BaseFederationViewModel(apiClient) {
 
     override val tag: String = "UserChatVM"
+
+    private val opens: ContactOpens = opens
+        ?: ContactOpens(find = { node, key -> chat.find(node, key) }, owner = viewModelScope) { node, key, requestId -> chat.open(node, key, requestId) }
 
     private val _community = MutableStateFlow<ChatCommunity?>(null)
     val community: StateFlow<ChatCommunity?> = _community.asStateFlow()
@@ -172,7 +175,7 @@ class UserChatViewModel(
      * Where the request to this pair's other person stands, from the same value their row draws
      * ([ContactOpens.states]). Null for a room of more than two, and before anything was asked.
      */
-    val request: StateFlow<ChatRequestState?> = combine(opens.states, _pairKey) { all, key -> key?.let { all[it] } }
+    val request: StateFlow<ChatRequestState?> = combine(this.opens.states, _pairKey) { all, key -> key?.let { all[it] } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The entry whose open is being waited for, so one entry never waits twice and publishes twice. */
