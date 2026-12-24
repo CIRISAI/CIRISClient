@@ -34,7 +34,8 @@ object AccordReadDraw {
         AccordRead.NOT_ON_NODE -> "mobile.constitutional_holders_not_on_node"
         AccordRead.NOT_JUDGED -> "mobile.constitutional_holders_not_judged"
         AccordRead.ANSWERED ->
-            "mobile.constitutional_holders_none"
+            if (edition == NodeEdition.EDITION_2) "mobile.constitutional_holders_none_seated"
+            else "mobile.constitutional_holders_none"
     }
 
     /** The Accord screen's roster when the node listed nobody: the same two facts as [holdersLineKey]. */
@@ -58,7 +59,7 @@ object AccordReadDraw {
      * the rows or its own "none" are drawn. A device without the route (0.6.0 to 0.7.6) is not said to hold none.
      */
     fun historyNoteKey(read: AccordRead): String? =
-        if (read == AccordRead.NOT_ON_NODE) "mobile.attestation_unavailable" else sectionNoteKey(read)
+        if (read != AccordRead.ASKING) "mobile.attestation_unavailable" else null
 
     /**
      * Whether [inv] still waits for a voice, and so stands under "Pending co-signs". On edition 2 a halt, a drill and a

@@ -33,7 +33,7 @@ internal class TrustChipPoll(
 
         /** What one read says to the chip. A read the AI assistant did not answer carries no level at all. */
         fun statusFrom(read: VerifyStatusResponse?): TrustStatus =
-            if (read == null || !read.loaded) TrustStatus()
+            if (read == null || !read.loaded || read.deviceAnswer) TrustStatus()
             else TrustStatus(
                 maxLevel = read.maxLevel,
                 isLoaded = true,

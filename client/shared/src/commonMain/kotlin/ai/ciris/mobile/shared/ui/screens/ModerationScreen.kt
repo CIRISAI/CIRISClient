@@ -1510,20 +1510,21 @@ private fun ladderHeldRowsState(read: HeldRows): String = when (read) {
     HeldRows.READ -> "populated"
 }
 
-/** How the second look stands, in words; nothing where none was needed. */
+/** How the second look stands, in words; nothing where none was needed. [tag] is the card's; the sheet over it draws the same line without one. */
 @Composable
-private fun HeldRowsLine(read: HeldRows) {
+private fun HeldRowsLine(read: HeldRows, tag: String? = null) {
     val key = when (read) {
         HeldRows.NOT_ASKED -> return
         HeldRows.ASKING -> "moderation.ladder.second_look_asking"
         HeldRows.READ -> "moderation.ladder.second_look_read"
         HeldRows.UNREAD -> "moderation.ladder.second_look_unread"
     }
+    val said = localizedString(key)
     Text(
-        localizedString(key),
+        said,
         fontSize = 12.sp,
         color = if (read == HeldRows.UNREAD) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = 4.dp).then(if (tag != null) Modifier.testable(tag, said) else Modifier),
     )
 }
 
@@ -1646,7 +1647,7 @@ private fun NamedModeratorVerdictBlock(state: ai.ciris.mobile.shared.viewmodels.
             modifier = Modifier.testable("txt_named_moderator_not_on_this_node"),
         )
         failure != null -> {
-            val unread = failure.detail ?: ""
+            val unread = localizedString("mobile.moderation_named_unread")
             Text(
                 unread,
                 fontSize = 13.sp,

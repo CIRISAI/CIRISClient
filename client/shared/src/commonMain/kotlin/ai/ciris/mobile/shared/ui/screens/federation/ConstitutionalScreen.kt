@@ -220,7 +220,7 @@ fun ConstitutionalScreen(
                                 } ?: localizedString("mobile.constitutional_halt_active")
                                 val tail = when (st) {
                                     is HaltStanding.Lone -> st.lapsesAt?.let {
-                                        localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
+                                        localizedString("mobile.constitutional_halt_lone_lapses", "time", it)
                                     } ?: localizedString("mobile.constitutional_halt_lone")
                                     else -> localizedString("mobile.constitutional_halt_confirmed")
                                 }
@@ -242,7 +242,7 @@ fun ConstitutionalScreen(
                                 fontFamily = if (standingTag == KillSwitchTags.HALTED) FontFamily.Default else FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable(standingTag),
+                                    .testable(standingTag, standingKey),
                             )
                         }
                         Text(

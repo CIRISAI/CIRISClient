@@ -731,7 +731,7 @@ internal fun YubiKeyStatusBanner(probe: YubiKeyProbe, onRefresh: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (probe == YubiKeyProbe.Loading) "CHECKING YUBIKEY…" else localizedString(yubiKeyStateKey(probe)),
+                    text = localizedString(yubiKeyStateKey(probe)),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     fontFamily = FontFamily.Monospace,

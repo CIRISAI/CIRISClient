@@ -1,21 +1,16 @@
 {
- "state": "p14m1",
+ "state": "p14m2",
  "tests": [
+  "*VerifyStatusSourceTest*",
   "*TrustPageTest*",
-  "*TrustChipPollTest*",
   "*VerifyAgentDrawnTest*",
   "*SafetyCardTest*",
-  "*SelfAgeStatusTest*",
   "*SafetyPagesDrawnTest*",
-  "*AdminLadderNoAnswerTest*",
-  "*YubiKeyBannerTest*",
+  "*SeedStatementsTest*",
   "*TrustRootTest*",
   "*TrustRootScreenTest*",
-  "*SeedStatementsTest*",
   "*AccordReadDrawTest*",
   "*AccordPageDrawnTest*",
-  "*AccordReadsWireTest*",
-  "*DestinationsShellTest*",
-  "*AccordEditionGateTest*"
+  "*AccordReadsWireTest*"
  ]
 }

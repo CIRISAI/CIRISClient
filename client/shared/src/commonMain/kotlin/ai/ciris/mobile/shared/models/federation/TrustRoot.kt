@@ -444,7 +444,7 @@ fun trustRootView(
         boundedUntil = v.str("bounded_until"),
         evaluationError = evaluationError,
         evaluated = v != null,
-        canTrustAgain = entry.ownerAccepts == false,
+        canTrustAgain = false,
     )
 }
 
@@ -496,7 +496,7 @@ sealed interface TrustRootFailure {
 }
 
 /** The device's loopback guard, by each name it has had: none on 0.5, the one CIRISServer#652 asked for, and today's. */
-private val LOOPBACK_IDS = setOf(null, "trust_root.loopback_required")
+private val LOOPBACK_IDS = setOf(null, "trust_root.loopback_required", "auth.loopback_only")
 
 /**
  * Pure. The loopback guard's `403` is a fact about where this app runs, whatever it is called ([LOOPBACK_IDS];
@@ -522,7 +522,6 @@ fun trustRootRefusalKey(reasonId: String?): String? = when (reasonId) {
     // Since 0.6 (0.7.8 `trust_root_api.rs`): the import reads a list of signed statements and nothing else, and its
     // door takes a seed of a root this device already runs on, signed by that root's holders.
     "trust_root.malformed_body" -> "mobile.trust_root_refused_bad_bundle"
-    "trust_root.import_refused" -> "mobile.trust_root_refused_import"
     "trust_root.genesis_unreadable" -> "mobile.trust_root_refused_genesis_unreadable"
     // Trusting a root again (0.7.7).
     "trust_root.not_held" -> "mobile.trust_root_refused_not_held"

@@ -169,7 +169,7 @@ class TrustRootViewModel(
         _read.value = TrustRootRead.Loading
         _servedBundle.value = ServedBundleRead.Absent
         reads = listOf(
-            viewModelScope.launch { _servedBundle.value = olderServedBundle() },
+            viewModelScope.launch { _servedBundle.value = servedBundleNow() },
             viewModelScope.launch {
                 _read.value = try {
                     loaded(apiClient.getTrustRoots())

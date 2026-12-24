@@ -39,7 +39,7 @@ fun seedStatements(seed: JsonObject): SeedStatements? {
 /** What `POST /v1/trust-root/import` is sent: the statements alone, or the whole bundle a 0.5 node reads. */
 fun trustRootImportBody(seed: JsonElement, allegianceFrom: String?): JsonObject = buildJsonObject {
     val statements = (seed as? JsonObject)?.let(::seedStatements)
-    if (statements != null) statements.lists.forEach { (form, texts) -> put(form, JsonArray(texts.map(::JsonPrimitive))) }
+    if (statements != null && seed !is JsonObject) statements.lists.forEach { (form, texts) -> put(form, JsonArray(texts.map(::JsonPrimitive))) }
     else put("bundle", seed)
     allegianceFrom?.trim()?.takeIf { it.isNotEmpty() }?.let { put("allegiance_from", it) }
 }

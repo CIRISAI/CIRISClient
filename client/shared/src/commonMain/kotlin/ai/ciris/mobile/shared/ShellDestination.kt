@@ -133,7 +133,7 @@ internal enum class ShellEntry(
      * on a device of an [edition] that serves its routes (CSD-070 §3).
      */
     fun cards(hasAgent: Boolean, edition: NodeEdition = NodeEdition.UNKNOWN): List<NavSurface> =
-        surfaces.filter { hasAgent || !isAgentOnly(it) }
+        surfaces.filter { (hasAgent || !isAgentOnly(it)) && (it != NavSurface.Commons || servesCommons(edition)) }
 
     /** Is [surface] drawn here only where an AI assistant is attached? */
     fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)

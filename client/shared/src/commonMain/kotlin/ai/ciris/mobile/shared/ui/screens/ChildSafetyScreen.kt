@@ -216,6 +216,7 @@ fun ChildSafetyScreen(
                                 modifier = Modifier.testableClickable("btn_age_state_minor", enabled = !working) { stateMinor() },
                             ) { Text(localizedString("mobile.age_range_minor")) }
                         }
+                        OffReason("btn_age_state_adult", off = working, reason = localizedString("mobile.change_being_sent"))
                         when (val r = state.ageRestate) {
                             AgeRestate.Idle -> Unit
                             is AgeRestate.Working -> StateBlock(ListState.Loading, tag = "spinner_age_state", inline = true)
@@ -311,7 +312,7 @@ fun ChildSafetyScreen(
                     Spacer(Modifier.height(12.dp))
                     val canWrite = !state.watchlistMutating
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val onEnable = { if (canWrite) confirmEnable = true }
+                        val onEnable = { if (canWrite) viewModel.beforeWatchlistChange { confirmEnable = true } }
                         Button(
                             onClick = onEnable,
                             enabled = canWrite,
@@ -413,7 +414,7 @@ fun ChildSafetyScreen(
             onConfirm = { confirmBand = null; viewModel.restateAgeBand(band) },
             onDismiss = { confirmBand = null },
             tagPrefix = "age_state",
-            note = if (band == AgeBand.MINOR && state.minorStands()) localizedString("mobile.child_safety_restate_minor_stands") else null,
+            note = null,
         )
     }
 }
@@ -558,7 +559,7 @@ private fun WriteRefusalBlock(r: WatchlistWriteRefusal) {
         )
         is WatchlistWriteRefusal.Refused -> StateBlock(
             ListState.Error(
-                title = "HTTP ${r.refusal.statusCode}" + localizedString(
+                title = r.refusal.said() ?: localizedString(
                     if (r.refusal.isNoRoute()) "mobile.child_safety_watchlist_not_on_this_node" else "mobile.accord_declined_no_reason",
                 ),
             ),
@@ -595,5 +596,6 @@ internal fun SafetyState.needsOwnerLine(): Boolean = !subjectIsOwner && identity
  */
 internal fun AgeRestate.Recorded.messageKey(standing: AgeBand? = null): String = when {
     band == AgeBand.MINOR -> "mobile.child_safety_restate_recorded_minor"
+    standing == AgeBand.MINOR -> "mobile.child_safety_restate_stays_minor"
     else -> "mobile.child_safety_restate_recorded_adult"
 }

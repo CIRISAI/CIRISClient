@@ -187,7 +187,7 @@ fun ColumnScope.HolderSignInputs(
         visualTransformation =
             if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            val word = localizedString(if (showPin) "mobile.settings_hide" else "mobile.settings_show")
+            val word = if (showPin) "Hide PIN" else "Show PIN"
             IconButton(
                 onClick = { showPin = !showPin },
                 modifier = Modifier.testableClickable("btn_scrub_pin_toggle_$tagPrefix", word) {
@@ -291,7 +291,7 @@ fun HardwareScrubSheet(
                 )
             }
             // Below the fields that scroll, so it stands over the button it is about however long the form is.
-            offReason?.takeIf { it.isEmpty() }?.let { key ->
+            offReason?.let { key ->
                 val said = localizedString(key)
                 Text(
                     said,

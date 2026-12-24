@@ -10496,7 +10496,7 @@ class CIRISApiClient internal constructor(
                 val q = if (refresh) "?refresh=true" else ""
                 val system = "$baseUrl/v1/system/verify-status$q"
                 // This device speaking for itself: its answer carries no level of the AI assistant's (CSD-052).
-                suspend fun askDevice() = client.get(system).also { deviceAnswer = true }
+                suspend fun askDevice() = client.get(system)
                 if (isNodeMode() || agentVerifyStatusAbsent) askDevice()
                 else {
                     val fromAssistant = client.get("$baseUrl$AGENT_VERIFY_STATUS_PATH$q")
@@ -12771,8 +12771,8 @@ class CIRISApiClient internal constructor(
             if (!resp.status.isSuccess()) {
                 logInfo(method, "registry lookup -> HTTP ${resp.status.value}")
                 return when (resp.status.value) {
-                    404 -> ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable("HTTP 404")
-                    429 -> ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable("HTTP 429")
+                    404 -> ai.ciris.mobile.shared.models.capability.LookupResult.NotServed
+                    429 -> ai.ciris.mobile.shared.models.capability.LookupResult.TooManyRequests
                     else -> ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable("HTTP ${resp.status.value}")
                 }
             }

@@ -574,7 +574,7 @@ class AdminLadderViewModel(
                 heldRows = HeldRows.READ,
             )
             is AdminPreviewOutcome.Refused -> _state.value.copy(previewRefusal = outcome.refusal, heldRows = HeldRows.UNREAD)
-            null -> _state.value.copy(heldRows = HeldRows.NOT_ASKED)
+            null -> _state.value.copy(heldRows = HeldRows.UNREAD)
         }
     }
 

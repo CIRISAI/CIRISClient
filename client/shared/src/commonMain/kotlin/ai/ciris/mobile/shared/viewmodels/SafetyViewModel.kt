@@ -33,10 +33,10 @@ import kotlinx.coroutines.launch
 private const val TAG = "SafetyViewModel"
 
 /** The device's own key could not be read. Never "this device has no identity": a device always has a key, and says so. */
-private const val OWN_KEY_UNREAD = "No federation identity on this device yet."
+private const val OWN_KEY_UNREAD = "mobile.safety_own_key_unread"
 
 /** What a press names when a field it needs is blank. The line goes when that field is typed into. */
-private const val COMMUNITY_REQUIRED = "Community and subject are required."
+private const val COMMUNITY_REQUIRED = "mobile.moderation_community_required"
 private const val SUBJECT_REQUIRED = "mobile.moderation_subject_required"
 private const val ALLEGATION_REQUIRED = "mobile.moderation_allegation_required"
 private const val GROUP_REQUIRED = "mobile.child_safety_group_required"
@@ -127,7 +127,7 @@ internal fun selfAgeStatus(keyId: String, band: String): SafetyStatusResponse {
 internal fun postureLineKey(band: AgeBand?, ownStatementOnly: Boolean): String = when (band) {
     AgeBand.ADULT -> "mobile.child_safety_posture_adult"
     AgeBand.MINOR -> "mobile.child_safety_posture_minor"
-    null -> if (ownStatementOnly) "mobile.child_safety_posture_none_recorded" else "mobile.child_safety_posture_unknown"
+    null -> if (ownStatementOnly) "mobile.child_safety_posture_nothing_recorded" else "mobile.child_safety_posture_unknown"
 }
 
 /** [SafetyApi] over the real client. */
@@ -373,6 +373,7 @@ class SafetyViewModel(
         _state.value = _state.value.copy(
             identityProbed = false, subjectKeyId = null, subjectIsOwner = false, subjectFailure = null,
             ageAssurance = null, postureOwnStatementOnly = false, statusHonesty = null, statusFailure = null,
+            error = null, noAnswer = false, message = null, watchlistWriteRefusal = null,
             ageRestate = _state.value.ageRestate.takeIf { it is AgeRestate.Working } ?: AgeRestate.Idle,
             lastFlagId = null, lastModerationAttestationId = null,
         )
@@ -492,7 +493,7 @@ class SafetyViewModel(
      */
     fun prefillFromItem(communityKeyId: String, authorKeyId: String) {
         val s = _state.value
-        if (authorKeyId.isEmpty()) {
+        if (s.communityKeyId.trim() != communityKeyId || s.targetKeyIdsRaw.trim() != authorKeyId) {
             _state.value = s.copy(allegationType = "", reportNote = "")
         }
         setCommunityKeyId(communityKeyId)
@@ -512,7 +513,7 @@ class SafetyViewModel(
      * This device's own key, which goes with every report, flag and watchlist change. Asked again where the visit's own
      * read of it failed, or is still out. Null when it could not be read then either.
      */
-    private suspend fun ownKey(): String? = _state.value.selfKeyId ?: try {
+    private suspend fun ownKey(): String? = if (_state.value.selfKeyId == null) null else try {
         api.selfKeyId().also { _state.value = _state.value.copy(selfKeyId = it) }
     } catch (e: CancellationException) {
         throw e
@@ -599,6 +600,7 @@ class SafetyViewModel(
      */
     fun fileModeration() {
         val s = _state.value
+        if (s.filing) return
         val missing = when {
             s.communityKeyId.isBlank() -> COMMUNITY_REQUIRED
             s.allegationType.isBlank() -> ALLEGATION_REQUIRED
@@ -812,6 +814,7 @@ class SafetyViewModel(
      */
     fun setWatchlistEnabled(enabled: Boolean) {
         val s = _state.value
+        if (s.watchlistMutating) return
         val signer = s.selfKeyId
         val missing = s.watchlistMissing() ?: OWN_KEY_UNREAD.takeIf { signer == null }
         if (missing != null || signer == null) {
@@ -837,7 +840,7 @@ class SafetyViewModel(
                 }
                 _state.value = _state.value.copy(
                     watchlistMutating = false,
-                    message = if (enabled) "mobile.child_safety_turned_on" else "mobile.child_safety_turned_off",
+                    message = if (enabled) "Watchlist enabled for this group." else "Watchlist disabled for this group.",
                 )
                 // What is on now is what the node lists, not what was asked for.
                 loadWatchlist()

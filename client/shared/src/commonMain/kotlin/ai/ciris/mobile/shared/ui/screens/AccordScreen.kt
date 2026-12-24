@@ -192,7 +192,7 @@ private fun familyState(family: AccordFamilyDto?, read: AccordRead, edition: Nod
 private fun rowsState(read: AccordRead, none: Boolean): String = when (read) {
     AccordRead.ASKING -> "loading"
     AccordRead.FAILED -> "error"
-    AccordRead.REFUSED -> "error"
+    AccordRead.REFUSED -> "refused"
     AccordRead.NOT_ON_NODE -> "not_on_this_node"
     AccordRead.NOT_JUDGED -> "unknown"
     AccordRead.ANSWERED -> if (none) "empty" else "populated"
@@ -920,7 +920,7 @@ private fun invocationAttestation(inv: AccordInvocationDto, edition: NodeEdition
     // The mesh gossips these partials to every announced device (src/accord.rs).
     arrivedViaGossip = !inv.quorumMet,
     // Not offered where no route takes a second voice: the press could only fail there.
-    hiddenOps = emptySet(),
+    hiddenOps = if (AccordEditionGate.takesConcurrence(edition)) emptySet() else setOf(AttOp.Cosign),
 )
 
 /**
@@ -2358,17 +2358,18 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             Spacer(Modifier.height(8.dp))
+            val stands = when (standing) {
+                is HaltStanding.Lone -> standing.lapsesAt?.let {
+                    localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
+                } ?: localizedString("mobile.constitutional_halt_lone")
+                else -> localizedString("mobile.constitutional_halt_confirmed")
+            }
             Text(
-                when (standing) {
-                    is HaltStanding.Lone -> standing.lapsesAt?.let {
-                        localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
-                    } ?: localizedString("mobile.constitutional_halt_lone")
-                    else -> localizedString("mobile.constitutional_halt_confirmed")
-                },
+                stands,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.testable("txt_accord_halt_standing"),
+                modifier = Modifier.testable("txt_accord_halt_standing", stands),
             )
             text("invocation_id")?.let { id ->
                 Spacer(Modifier.height(8.dp))
@@ -2403,7 +2404,7 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
 @Composable
 private fun ColumnScope.InvocationBindingNote(inv: AccordInvocationDto) {
     val kind = InvocationKind.fromWire(inv.invocationKind)
-    val text = if (!inv.quorumMet && (kind == InvocationKind.LIFECYCLE_ACTIVE || kind == InvocationKind.LIFECYCLE_CONFIRMED)) {
+    val text = if (inv.quorumMet && (kind == InvocationKind.LIFECYCLE_ACTIVE || kind == InvocationKind.LIFECYCLE_CONFIRMED)) {
         voicesWaitingText(inv)
     } else {
         localizedString(invocationBindingKey(kind), "kind", inv.invocationKind)

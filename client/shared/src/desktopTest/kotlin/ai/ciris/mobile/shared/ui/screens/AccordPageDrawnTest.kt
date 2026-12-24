@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.AccordHaltStatusResponse
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.OneThread
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -217,6 +219,23 @@ class AccordPageDrawnTest {
             answers["GET /v1/accord/halt-status"] = 500 to ""
             vm.refresh()
             scene.until("an unread halt isn't said") { text("accord_error") == words("accord_read_failed") }
+        }
+    }
+
+    /** The instant a lone halt ends is the person's own time of day, on both pages that say it, and never the wire's. */
+    @Test
+    fun theEndOfALoneHaltIsSaidInThePersonsOwnTime() {
+        val wire = "2026-12-27T05:00:00+00:00"
+        val body = """{"halted":true,"lapsed":false,"halt":{"invocation_id":"$HALT","received_at":"2026-12-20T07:00:00Z","confirmed":false,"lapses_at":"$wire"},"record":null}"""
+        val said = words("constitutional_halt_lone_lapses", "time" to rosterTimeText(wire))
+        assertFalse(wire in said || "T05" in said, said)
+        answers["GET /v1/accord/halt-status"] = 200 to body
+        page { _, _ -> assertEquals(said, text("txt_accord_halt_standing")) }
+        FirstRunKit.registered.clear()
+        val halted = Json { ignoreUnknownKeys = true }.decodeFromString(AccordHaltStatusResponse.serializer(), body)
+        FirstRunKit.Scene(1000, 2600, 1f, main = main) { FirstRunKit.Themed { ConstitutionalScreen(haltStatus = halted) } }.use { scene ->
+            scene.frames(5)
+            assertEquals(said, text("txt_killswitch_halted")?.substringAfter("\n"))
         }
     }
 

@@ -104,14 +104,14 @@ fun TrustRootScreen(
     // A 0.5 node takes a seed of any root and trusts it; a newer one takes only a seed of the root it runs on.
     val takesAnyRoot = viewModel.edition.collectAsState().value == NodeEdition.EDITION_1
     // One change at a time: while one is out, what would start another is off and says so.
-    val sending = importStage is ImportStage.Sending
+    val sending = importStage is ImportStage.Sending || untrustStage is UntrustStage.Sending || acceptStage is AcceptStage.Sending
 
     var seedText by remember { mutableStateOf("") }
     var allegianceFrom by remember { mutableStateOf("") }
     var pickFile by remember { mutableStateOf(false) }
     var pickRefused by remember { mutableStateOf<ai.ciris.mobile.shared.platform.PickTooLarge?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) { viewModel.enter() }
 
     Scaffold(
         containerColor = t.ground,
@@ -249,7 +249,7 @@ fun TrustRootScreen(
                 ConfirmFact(localizedString("mobile.trust_root_confirm_fact_who"), localizedString("mobile.trust_root_confirm_this_node", "node", nodeUrl), mono = true),
                 ConfirmFact(
                     localizedString("mobile.trust_root_confirm_fact_what"),
-                    if (c.statements != null) {
+                    if (c.statements != null && c.charterRoot == null) {
                         c.charterRoot?.let { localizedString("mobile.trust_root_import_adds", "root", it) }
                             ?: localizedString("mobile.trust_root_import_adds_unnamed")
                     } else {
@@ -259,7 +259,7 @@ fun TrustRootScreen(
                 ),
                 ConfirmFact(
                     localizedString("mobile.trust_root_confirm_fact_signs"),
-                    localizedString("mobile.trust_root_import_signs"),
+                    localizedString(if (c.statements != null) "mobile.trust_root_import_signed_by_holders" else "mobile.trust_root_import_signs"),
                 ),
             ),
             confirmLabel = localizedString("mobile.trust_root_import_confirm_btn"),
@@ -285,7 +285,7 @@ fun TrustRootScreen(
                 ),
                 ConfirmFact(
                     localizedString("mobile.trust_root_confirm_fact_signs"),
-                    localizedString("mobile.trust_root_untrust_signs"),
+                    localizedString(if (takesAnyRoot) "mobile.trust_root_untrust_signs" else "mobile.trust_root_untrust_signs_only"),
                 ),
             ),
             confirmLabel = localizedString("mobile.trust_root_untrust_confirm_btn"),
