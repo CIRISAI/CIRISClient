@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.AuthState
 import ai.ciris.mobile.shared.models.AuthResponse
 import ai.ciris.mobile.shared.models.TokenData
 import ai.ciris.mobile.shared.models.UserInfo
-import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.cinterop.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,15 +95,15 @@ actual class AuthManager {
                 currentUser = user
                 _authState.value = AuthState.Authenticated(token, user)
 
-                println("[$TAG] Login successful, role: ${user.role}")
+                println("[$TAG] Login successful for user: ${user.user_id}")
                 Result.success(authResponse)
             } else {
-                println("[$TAG] Auth failed: ${response.error?.substringBefore(':')}")
+                println("[$TAG] Auth failed: ${response.error}")
                 _authState.value = AuthState.Error("Authentication failed: ${response.error}")
                 Result.failure(Exception("Authentication failed: ${response.error}"))
             }
         } catch (e: Exception) {
-            println("[$TAG] Auth error: ${errorForLog(e)}")
+            println("[$TAG] Auth error: ${e.message}")
             _authState.value = AuthState.Error("Authentication error: ${e.message}")
             Result.failure(e)
         }
@@ -186,12 +185,12 @@ actual class AuthManager {
                 println("[$TAG] Apple token exchange successful - user: $userIdFromResponse, role: $role")
                 Result.success(authResponse)
             } else {
-                println("[$TAG] Apple token exchange failed: ${response.error?.substringBefore(':')}")
+                println("[$TAG] Apple token exchange failed: ${response.error}")
                 _authState.value = AuthState.Error("Token exchange failed: ${response.error}")
                 Result.failure(Exception("Token exchange failed: ${response.error}"))
             }
         } catch (e: Exception) {
-            println("[$TAG] Apple token exchange error: ${errorForLog(e)}")
+            println("[$TAG] Apple token exchange error: ${e.message}")
             _authState.value = AuthState.Error("Token exchange error: ${e.message}")
             Result.failure(e)
         }
@@ -230,7 +229,7 @@ actual class AuthManager {
             println("[$TAG] Logout successful")
             Result.success(Unit)
         } catch (e: Exception) {
-            println("[$TAG] Logout error: ${errorForLog(e)}")
+            println("[$TAG] Logout error: ${e.message}")
             Result.failure(e)
         }
     }
@@ -261,7 +260,7 @@ actual class AuthManager {
             println("[$TAG] Saved access token (role: ${tokenData.role})")
             Result.success(Unit)
         } catch (e: Exception) {
-            println("[$TAG] Error saving access token: ${errorForLog(e)}")
+            println("[$TAG] Error saving access token: ${e.message}")
             Result.failure(e)
         }
     }
@@ -275,7 +274,7 @@ actual class AuthManager {
             println("[$TAG] Deleted access token")
             Result.success(Unit)
         } catch (e: Exception) {
-            println("[$TAG] Error deleting access token: ${errorForLog(e)}")
+            println("[$TAG] Error deleting access token: ${e.message}")
             Result.failure(e)
         }
     }

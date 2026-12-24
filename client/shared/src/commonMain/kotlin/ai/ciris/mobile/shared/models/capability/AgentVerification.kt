@@ -67,6 +67,16 @@ sealed interface LookupResult {
     /** The registry answered and holds no record for this hash. */
     data object NotFound : LookupResult
 
-    /** We could not get an answer. Never rendered as NotFound. */
-    data class Unavailable(val reason: String) : LookupResult
+    /** The device answered that it has no such route (a bare 404): it does not check builds. No word about this build. */
+    data object NotServed : LookupResult
+
+    /** The AI assistant's rate limiter said no for now (a 429): asking again in a moment can work. */
+    data object TooManyRequests : LookupResult
+
+    /**
+     * We could not get an answer, or ([answered]) one came that says nothing about this build: another build's record,
+     * or one without its hash or status. Never rendered as NotFound. [reason] is for the log, in English; the screen
+     * has its own words.
+     */
+    data class Unavailable(val reason: String, val answered: Boolean = false) : LookupResult
 }

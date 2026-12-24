@@ -8,8 +8,6 @@ import ai.ciris.mobile.shared.api.SingleStepResponse
 import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
-import ai.ciris.mobile.shared.platform.answerForLog
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.ui.screens.NextStep
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.RuntimeAct
@@ -134,7 +132,7 @@ class RuntimeViewModel(
             val pace = PollPace()
             while (isActive) {
                 val read = readOf(answerTo { apiClient.getRuntimeState() })
-                if (read is RuntimeRead.NotRead) PlatformLogger.w(TAG, "Runtime state not read: ${read.failure::class.simpleName} ${read.failure.detail?.let(::answerForLog).orEmpty()}")
+                if (read is RuntimeRead.NotRead) PlatformLogger.w(TAG, "Runtime state not read: ${read.failure}")
                 _runtimeData.update { it.copy(read = read, steps = it.steps.takeUnless { read.endsSteps }) }
                 pace.pause(POLL_INTERVAL_MS)
             }
@@ -176,7 +174,7 @@ class RuntimeViewModel(
     private fun RuntimeData.after(act: RuntimeAct, answer: Result<Any>): RuntimeData {
         val e = answer.exceptionOrNull()
         if (e != null) {
-            PlatformLogger.w(TAG, "$act not confirmed: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "$act not confirmed: ${e::class.simpleName}: ${e.message}")
             // After a no it stands where it stood. With no answer nobody knows where it stands.
             return if (saidNo(e)) copy(actNote = RuntimeActNote.Declined(act, e)) else copy(actNote = RuntimeActNote.Unconfirmed, steps = null)
         }

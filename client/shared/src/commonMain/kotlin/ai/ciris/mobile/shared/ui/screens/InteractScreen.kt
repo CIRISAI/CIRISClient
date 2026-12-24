@@ -887,7 +887,8 @@ internal fun RuntimeNotes(
     standing?.let { RuntimeNote(if (it.inEffect) "txt_interact_halt" else "txt_interact_halt_unread", haltText(it), color) }
     when {
         hold == RuntimeHold.PAUSED -> {
-            val step = pausedAtStep?.let { "mobile.step_$it" }?.let { key -> localizedString(key).takeIf { it != key } }
+            // A pause sets the agent's first step, whatever it was doing: that one says nothing of what is held.
+            val step = pausedAtStep?.takeIf { it != "start_round" }?.let { "mobile.step_$it" }?.let { key -> localizedString(key).takeIf { it != key } }
             RuntimeNote(
                 "state_interact_runtime__populated",
                 listOfNotNull(

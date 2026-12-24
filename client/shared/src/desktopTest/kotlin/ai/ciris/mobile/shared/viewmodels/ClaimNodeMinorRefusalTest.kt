@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
+import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.ClaimNodeScreen
@@ -70,6 +71,7 @@ class ClaimNodeMinorRefusalTest {
     @Test
     fun everyMinorBandOnRecordEndsBeforeTheClaimIsSent() = runBlocking {
         for (band in MINOR_BANDS) {
+            DebugLogBuffer.clear()
             val r = rig(band)
             r.vm.sendClaim(target, "CIRIS-V1-CODE", "1234-5678", "self")
             assertEquals(emptyList(), r.claims, "$band: no claim leaves this device")
@@ -83,6 +85,10 @@ class ClaimNodeMinorRefusalTest {
             r.vm.claimAdmin(target, claimPin = "1234-5678")
             assertEquals(emptyList(), r.claims)
             assertNull(r.vm.bootstrap.value.claimError)
+            // Whoever is given the log for support reads that no claim went out, and not how old the person is.
+            val log = DebugLogBuffer.entries.value.map { it.message }
+            assertTrue(log.any { it == "[claimAdmin] not started" }, "$log")
+            assertEquals(emptyList(), log.filter { "adult" in it || band in it }, band)
         }
     }
 

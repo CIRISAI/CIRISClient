@@ -323,7 +323,7 @@ fun TelemetryScreen(
                 items(exportDestinations, key = { it.id }) { destination ->
                     ExportDestinationCard(
                         destination = destination,
-                        testing = testing == destination.id,
+                        testing = testing != null, // one test at a time: while it is out no row's is sent
                         testResult = testResult?.takeIf { it.destinationId == destination.id },
                         onEdit = { onEditDestination(destination) },
                         onDelete = {
@@ -387,7 +387,7 @@ fun TelemetryScreen(
             facts = listOf(
                 ConfirmFact(
                     localizedString("mobile.consent_withdraw_fact_stops"),
-                    localizedString("mobile.telemetry_delete_stops", mapOf("endpoint" to asked.endpoint))
+                    localizedString("mobile.telemetry_delete_stops") // of this destination: another one may send to the same address
                 ),
                 ConfirmFact(
                     localizedString("mobile.telemetry_auth_type"),
@@ -737,6 +737,7 @@ private fun ServiceHealthRow(
 
 // Export Destination Composables
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExportDestinationCard(
     destination: ExportDestination,
@@ -811,25 +812,28 @@ private fun ExportDestinationCard(
                 }
             }
 
-            // Signal chips and format badge
-            Row(
+            // Signal chips and format badge. They wrap: all three signals in words are wider than a phone.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth()
                     .testableResting("chip_telemetry_destination_signals.${destination.id}", signals.joinToString()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                signals.forEach { signal ->
-                    SuggestionChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = signal,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        },
-                        modifier = Modifier.height(28.dp)
-                    )
+                // A chip is as tall as its words, which take two lines where the text is large. It is a label: a control's least height is not for it.
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                    signals.forEach { signal ->
+                        SuggestionChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = signal,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = 28.dp)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -954,12 +958,14 @@ private fun ExportDestinationDialog(
     var formatExpanded by remember { mutableStateOf(false) }
     var authTypeExpanded by remember { mutableStateOf(false) }
 
-    // What Save waits for, by the names of the fields: nothing that is not on the form is filled in for the person.
+    // What Save waits for, by the names of the fields: nothing that is not on the form is filled in for the person. The
+    // AI assistant takes a custom header without a name, keeps the last one on an edit, and can't test one that never had any.
     val interval = intervalSeconds.toIntOrNull()
     val missing = listOfNotNull(
         localizedString("mobile.telemetry_name").takeIf { name.isBlank() },
         localizedString("mobile.telemetry_endpoint").takeIf { endpoint.isBlank() },
         localizedString("mobile.telemetry_signals").takeIf { signals.isEmpty() },
+        localizedString("mobile.telemetry_header_name").takeIf { authType == AuthType.HEADER && authHeader.isBlank() },
         localizedString("mobile.telemetry_interval").takeIf { interval == null },
     )
     val saveTag = if (destination == null) "btn_telemetry_save" else "btn_telemetry_save_changes"

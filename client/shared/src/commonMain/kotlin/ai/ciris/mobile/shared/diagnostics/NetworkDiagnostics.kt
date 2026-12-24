@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.diagnostics
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -52,7 +51,7 @@ object NetworkDiagnostics {
             log("========== CIRIS Network Diagnostics ==========")
             log("Testing registry connectivity from Android...")
         } catch (e: Exception) {
-            log("ERROR initializing diagnostics: ${errorForLog(e)}")
+            log("ERROR initializing diagnostics: ${e.message}")
         }
 
         // Test 1: DoH via Cloudflare for US
@@ -77,7 +76,7 @@ object NetworkDiagnostics {
         log("========== Results Summary ==========")
         results.forEach { r ->
             val status = if (r.success) "OK" else "FAIL"
-            log("[$status] ${r.name}: ${r.durationMs}ms - ${r.error ?: r.response ?: "no response"}")
+            log("[$status] ${r.name}: ${r.durationMs}ms - ${r.error ?: r.response?.take(60) ?: "no response"}")
         }
         log("=====================================")
 
@@ -85,7 +84,7 @@ object NetworkDiagnostics {
     }
 
     private suspend fun testDoH(name: String, dohUrl: String, query: String): DiagResult {
-        log("Testing $name via $dohUrl")
+        log("Testing $name: $query via $dohUrl")
         val start = Clock.System.now().toEpochMilliseconds()
 
         return try {
@@ -102,21 +101,21 @@ object NetworkDiagnostics {
             client.close()
 
             if (response.status.isSuccess()) {
-                log("  SUCCESS ($duration ms): ${body.length} characters")
-                DiagResult(name, true, duration, "${body.length} characters")
+                log("  SUCCESS ($duration ms): ${body.take(100)}...")
+                DiagResult(name, true, duration, body)
             } else {
                 log("  FAIL ($duration ms): HTTP ${response.status}")
                 DiagResult(name, false, duration, error = "HTTP ${response.status}")
             }
         } catch (e: Exception) {
             val duration = Clock.System.now().toEpochMilliseconds() - start
-            log("  ERROR ($duration ms): ${errorForLog(e)}")
-            DiagResult(name, false, duration, error = errorForLog(e))
+            log("  ERROR ($duration ms): ${e::class.simpleName}: ${e.message}")
+            DiagResult(name, false, duration, error = "${e::class.simpleName}: ${e.message}")
         }
     }
 
     private suspend fun testDoHGoogle(name: String, dohUrl: String, query: String): DiagResult {
-        log("Testing $name via Google DoH")
+        log("Testing $name: $query via Google DoH")
         val start = Clock.System.now().toEpochMilliseconds()
 
         return try {
@@ -132,16 +131,16 @@ object NetworkDiagnostics {
             client.close()
 
             if (response.status.isSuccess()) {
-                log("  SUCCESS ($duration ms): ${body.length} characters")
-                DiagResult(name, true, duration, "${body.length} characters")
+                log("  SUCCESS ($duration ms): ${body.take(100)}...")
+                DiagResult(name, true, duration, body)
             } else {
                 log("  FAIL ($duration ms): HTTP ${response.status}")
                 DiagResult(name, false, duration, error = "HTTP ${response.status}")
             }
         } catch (e: Exception) {
             val duration = Clock.System.now().toEpochMilliseconds() - start
-            log("  ERROR ($duration ms): ${errorForLog(e)}")
-            DiagResult(name, false, duration, error = errorForLog(e))
+            log("  ERROR ($duration ms): ${e::class.simpleName}: ${e.message}")
+            DiagResult(name, false, duration, error = "${e::class.simpleName}: ${e.message}")
         }
     }
 
@@ -161,16 +160,16 @@ object NetworkDiagnostics {
             // 401 is expected for some endpoints, still counts as "reachable"
             val isReachable = response.status.value in 200..499
             if (isReachable) {
-                log("  SUCCESS ($duration ms): HTTP ${response.status}")
-                DiagResult(name, true, duration, "HTTP ${response.status}")
+                log("  SUCCESS ($duration ms): HTTP ${response.status} - ${body.take(80)}...")
+                DiagResult(name, true, duration, "HTTP ${response.status}: ${body.take(100)}")
             } else {
                 log("  FAIL ($duration ms): HTTP ${response.status}")
                 DiagResult(name, false, duration, error = "HTTP ${response.status}")
             }
         } catch (e: Exception) {
             val duration = Clock.System.now().toEpochMilliseconds() - start
-            log("  ERROR ($duration ms): ${errorForLog(e)}")
-            DiagResult(name, false, duration, error = errorForLog(e))
+            log("  ERROR ($duration ms): ${e::class.simpleName}: ${e.message}")
+            DiagResult(name, false, duration, error = "${e::class.simpleName}: ${e.message}")
         }
     }
 

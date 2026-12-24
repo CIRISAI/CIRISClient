@@ -21,7 +21,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.platform.errorForLog
 
 /**
  * One call in one room (CSD-134), against the routes agreed for CIRISServer
@@ -133,7 +132,7 @@ class CallSession(
             } catch (e: Exception) {
                 // This was silent, so a node that logged `left why="left"` right after every join
                 // (2026-11-21) left nothing in the app's log to say the socket was why.
-                PlatformLogger.w(TAG, "[join] frames socket did not open, leaving: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[join] frames socket did not open, leaving: ${e::class.simpleName}: ${redactTicket(e.message)}")
                 runCatching { transport.leave(room) }
                 _state.value = CallState.Refused(PLUMBING)
                 return@launch
@@ -703,7 +702,7 @@ class CallSession(
                 throw e
             } catch (e: Exception) {
                 runCatching { transport.leave(room) }
-                return@launch moveFailed("the frames socket did not open: ${errorForLog(e)}")
+                return@launch moveFailed("the frames socket did not open: ${e::class.simpleName}: ${redactTicket(e.message)}")
             }
             PlatformLogger.i(TAG, "[replaced] now in call_id=${answer.callId}, frames socket open")
             socket = s
@@ -1849,6 +1848,13 @@ class CallShare(
         }
     }
 }
+
+/**
+ * An exception from opening the frames socket may quote the request URL, and the
+ * URL carries the single-use ticket. Logs get the message with the ticket removed.
+ */
+internal fun redactTicket(message: String?): String? =
+    message?.replace(Regex("(ticket=)[^&\\s\"')]+"), "$1<redacted>")
 
 /** One person rung, as the node reports it on the caller's socket. */
 data class RungMember(val member: String, val person: String?, val state: RungState)

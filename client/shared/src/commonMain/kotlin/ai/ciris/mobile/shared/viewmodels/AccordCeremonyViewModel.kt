@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.YubiKeyProbe
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -144,7 +143,7 @@ class AccordCeremonyViewModel(
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
     /** The inserted YubiKey's readiness (detected / FIPS / 9C key+cert / PIN tries),
-     *  driving the "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY" banner. */
+     *  driving the banner that says whether one can be used here and what it lacks. */
     private val _yubiKeyStatus = MutableStateFlow<YubiKeyProbe>(YubiKeyProbe.Loading)
     val yubiKeyStatus: StateFlow<YubiKeyProbe> = _yubiKeyStatus.asStateFlow()
 
@@ -234,7 +233,7 @@ class AccordCeremonyViewModel(
                     )
                     true
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] register deferred (saved to outbox): ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] register deferred (saved to outbox): ${e.message}")
                     false
                 }
                 _provisioned.value = _provisioned.value + ProvisionedKey(slot, name, res.keyId, usb)
@@ -246,7 +245,7 @@ class AccordCeremonyViewModel(
                 }
                 advanceSlot()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[provisionCurrent ${slot.label}] ${e.message}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false
@@ -284,7 +283,7 @@ class AccordCeremonyViewModel(
                 _currentCosignIndex.value = 0
                 _notice.value = "All 6 keys registered. Now each primary holder re-inserts to cosign."
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[buildEnvelope] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[buildEnvelope] ${e.message}")
                 _error.value = "Couldn't build the genesis envelope: ${e.message}"
             } finally {
                 _busy.value = false
@@ -333,7 +332,7 @@ class AccordCeremonyViewModel(
                 _notice.value = "${primary.slot.label} (${primary.holderName}) cosigned."
                 advanceCosign()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignCurrent ${primary.slot.label}] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignCurrent ${primary.slot.label}] ${e.message}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false
@@ -384,7 +383,7 @@ class AccordCeremonyViewModel(
                 _phase.value = Phase.DONE
                 _notice.value = res.message
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[assemble] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[assemble] ${e.message}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false
