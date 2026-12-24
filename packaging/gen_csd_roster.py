@@ -396,16 +396,11 @@ def check(root: Path) -> int:
 
 def self_test() -> int:
     """Plant each defect in a temp copy; each must go red, and the clean copy green."""
-    # Every card of the tree is modelled or a whole-card draft now, so each copy gets one card that is neither: the
-    # plants below that need such a card go on it.
-    UNGATED = "CSD-196-planted.md"
-
     def copy() -> Path:
         d = Path(tempfile.mkdtemp())
         (d / "packaging").mkdir()
         shutil.copy(ROOT / "packaging/check_csd_v3.py", d / "packaging/check_csd_v3.py")
         shutil.copytree(ROOT / CSD_DIR, d / CSD_DIR)
-        card(d, UNGATED, "196", head="**Standard**: CSD/3 (`CSD.md`)\n\n")
         (d / JOIN_DIR).mkdir(parents=True)
         for j in (ROOT / JOIN_DIR).glob("*.join.json"):
             shutil.copy(j, d / JOIN_DIR / j.name)
@@ -415,9 +410,9 @@ def self_test() -> int:
         (d / CSD_DIR / README).write_text(build(d))
         return d
 
-    def card(d: Path, name: str, num: str, stage: str = "envisioned", head: str = "") -> None:
+    def card(d: Path, name: str, num: str, stage: str = "envisioned") -> None:
         (d / CSD_DIR / name).write_text(
-            f"# CSD-{num} — Planted\n\n{head}```yaml csd:stage\nstage: {stage}\nowner: test\n```\n")
+            f"# CSD-{num} — Planted\n\n```yaml csd:stage\nstage: {stage}\nowner: test\n```\n")
 
     def edit(d: Path, name: str, f) -> None:
         path = d / CSD_DIR / name
@@ -427,7 +422,10 @@ def self_test() -> int:
             raise RosterError(f"self-test: the plant on {name} changed nothing")
         path.write_text(after)
 
-    GATED = next(c["file"] for c in read_cards(ROOT / CSD_DIR).values() if c["gated"])
+    live = read_cards(ROOT / CSD_DIR)
+    GATED = next(c["file"] for c in live.values() if c["gated"])
+    UNGATED = next(c["file"] for c in live.values() if not c["gated"] and STANDARD_RE.search(
+        (ROOT / CSD_DIR / c["file"]).read_text()))
 
     plants = {
         "a card on a reserved number": lambda d: card(d, "CSD-120-planted.md", "120"),

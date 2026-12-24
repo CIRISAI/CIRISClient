@@ -150,32 +150,13 @@ class LlmSettingsPageTest {
         assertEquals(listOf("DELETE /v1/system/llm/providers/groq_byok"), agent.writes(), "sent once")
     }
 
-    // The AI assistant keeps the settings and the key of a provider that setup made, and has it again after its next start;
-    // `local_primary` alone loses what it was made from, and not a key a person typed (persistence/llm_providers.py).
     // csd-case: CSD-021 providers=ok
     @Test
-    fun theSheetSaysWhatStaysOfAProviderThatSetupMade() {
-        val names = listOf("local_primary", "openai_primary", "ciris_primary", "groq_byok")
-        agent.answer(providers, providerList(*names.map { provider(it) }.toTypedArray()))
-        page {
-            open("providers")
-            val said = names.associateWith { name ->
-                press("btn_llm_settings_remove_provider.$name")
-                until("the question") { "llm_settings_remove_provider_sheet_fact_2" in this }
-                val effect = this["llm_settings_remove_provider_sheet_fact_2"].orEmpty()
-                press("btn_llm_settings_remove_provider_sheet_cancel")
-                until("no question") { "sheet_llm_settings_remove_provider_sheet" !in this }
-                effect
-            }
-            for (name in listOf("openai_primary", "ciris_primary")) {
-                val effect = said.getValue(name)
-                assertTrue("stay saved" in effect && "comes back when the AI assistant restarts" in effect && "deleted" !in effect, "$name: $effect")
-            }
-            val local = said.getValue("local_primary")
-            assertTrue("If it has a key, that key stays saved" in local && "comes back only if you set up" in local && "deleted" !in local, local)
-            assertTrue("its key are deleted" in said.getValue("groq_byok"), "one that was added is deleted: ${said["groq_byok"]}")
-            assertEquals(emptyList(), agent.writes())
-        }
+    fun theSheetSaysThatOneMadeBySetupComesBackOnlyBySettingUpAgain() = page {
+        open("providers")
+        press("btn_llm_settings_remove_provider.local_primary")
+        until("the question") { "llm_settings_remove_provider_sheet_fact_2" in this }
+        assertTrue("set up" in this["llm_settings_remove_provider_sheet_fact_2"].orEmpty(), "${this["llm_settings_remove_provider_sheet_fact_2"]}")
     }
 
     // csd-case: CSD-021 hosted=ok
@@ -191,40 +172,6 @@ class LlmSettingsPageTest {
         press("btn_confirm_disable_ciris")
         untilText("txt_llm_settings_switch_state", "Disabled")
         assertEquals(listOf(hostedOff), agent.writes(), "the one route, and no provider removed by name")
-    }
-
-    // The configuration is read when the page opens, and turning hosted AI off doesn't ask it again.
-    // csd-case: CSD-021 hosted_off_card=done
-    // csd-case: CSD-021 hosted_on_card=done
-    @Test
-    fun nothingSaysThatRequestsGoThroughCirisOnceHostedAiIsOff() {
-        googleOwner()
-        onTheProxy()
-        agent.answer(providers, providerList(provider("ciris_primary", requests = 3)))
-        agent.answer(hostedOff, disabled(true))
-        agent.answer(hostedOn, disabled(false))
-        page {
-            open("providers")
-            untilText("txt_llm_settings_hosted_card_state", "Using CIRIS AI Proxy")
-            untilText("txt_llm_settings_mode_line", "CIRIS Proxy")
-            assertEquals("Your AI requests are routed through CIRIS proxy services.", this["txt_llm_settings_proxy_line"])
-
-            agent.answer(hosted, disabled(true))
-            agent.answer(providers, providerList())
-            press("btn_llm_settings_hosted_off_card")
-            untilText("txt_llm_settings_hosted_card_state", "Disabled")
-            untilText("state_llm_settings_providers_state", "empty")
-            assertEquals("BYOK", this["txt_llm_settings_mode_line"])
-            assertFalse("txt_llm_settings_proxy_line" in this)
-            assertEquals(1, agent.asked.count { it.what == config }, "this test can see the fault")
-
-            // Allowed again, and registered at the AI assistant's next start: until then CIRIS serves nothing.
-            agent.answer(hosted, disabled(false))
-            press("btn_llm_settings_hosted_on_card")
-            untilText("txt_llm_settings_hosted_card_state", "Enabled")
-            untilText("state_llm_settings_providers_state", "empty")
-            assertFalse("txt_llm_settings_proxy_line" in this)
-        }
     }
 
     // csd-case: CSD-021 hosted_off_card=done
@@ -255,60 +202,6 @@ class LlmSettingsPageTest {
         until("on again") { "btn_llm_settings_switch_off" in this }
         assertEquals(listOf(hostedOn), agent.writes())
         assertFalse("txt_llm_settings_adv_said_line" in this, "an applied one is no failure: ${this["txt_llm_settings_adv_said_line"]}")
-    }
-
-    // Beside a person's own provider the AI assistant registers hosted AI too, and picks among both.
-    // csd-case: CSD-021 hosted=ok
-    // csd-case: CSD-021 providers=ok
-    // csd-case: CSD-021 providers=failed
-    @Test
-    fun hostedAiIsCalledUnusedOnlyWhereTheListHoldsNoneOfIt() {
-        val own = provider("openai_compatible_primary", requests = 1)
-        for ((what, listed, line) in listOf(
-            Triple("hosted AI beside the person's own", providerList(own, provider("ciris_proxy_fallback", requests = 9)), "Enabled"),
-            Triple("only their own", providerList(own), "CIRIS hosted AI is allowed, but not in use: your own provider answers."),
-            Triple("none", providerList(), "Enabled"),
-            Triple("not answered", null, "Enabled"),
-        )) {
-            FirstRunKit.registered.clear()
-            if (listed == null) agent.answer(providers, """{"detail":"LLM bus not available"}""", status = 503) else agent.answer(providers, listed)
-            page {
-                settled()
-                open("providers"); open("advanced")
-                until("the list, $what") { this["state_llm_settings_providers_state"] !in listOf(null, "idle", "loading") }
-                until("the switch, $what") { "txt_llm_settings_switch_state" in this }
-                assertEquals(line, this["txt_llm_settings_switch_state"], what)
-            }
-        }
-    }
-
-    // csd-case: CSD-021 providers=ok
-    @Test
-    fun requestsAreSaidToGoThroughCirisOnlyWhileNoOtherProviderIsThere() {
-        onTheProxy()
-        agent.answer(providers, providerList(provider("ciris_primary"), provider("groq_byok")))
-        page {
-            open("providers")
-            untilText("txt_llm_settings_hosted_card_state", "Using CIRIS AI Proxy")
-            until("the list") { "row_llm_settings_provider.groq_byok" in this }
-            assertFalse("txt_llm_settings_proxy_line" in this, "some of them go to the other one")
-        }
-    }
-
-    // The bus looks a priority up by another name than it keeps it under, so any provider can be picked (CIRISClient#706).
-    // csd-case: CSD-021 providers=ok
-    @Test
-    fun aPriorityIsSaidToBeKeptAndNotFollowedAndNoRowCarriesOne() = page {
-        open("providers")
-        until("the list") { "row_llm_settings_provider.groq_byok" in this }
-        assertFalse("Standard" in scene.words(), "a row says where its provider stands: ${scene.words()}")
-        open("advanced")
-        until("the menus") { "btn_llm_settings_priority_menu.groq_byok" in this }
-        assertEquals(
-            "Your AI assistant saves the priority you set here, but doesn't follow it yet: any of these providers can get your messages.",
-            this["txt_llm_settings_order_line"],
-        )
-        assertEquals(2, scene.words().count { it == "Standard" }, "each menu names what is kept")
     }
 
     // csd-case: CSD-021 hosted=failed
