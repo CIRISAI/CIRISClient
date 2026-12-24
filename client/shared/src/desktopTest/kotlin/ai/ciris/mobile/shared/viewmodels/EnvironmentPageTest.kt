@@ -102,6 +102,27 @@ class EnvironmentPageTest {
 
     // ── The list ──
 
+    /**
+     * An answer holds 500 nodes at most, and not every node of the scope is an item: the page asked for 100 and said
+     * "This device lists no items." of a device whose items had not fitted.
+     */
+    @Test
+    fun anAnswerAsLongAsOneGetsMayNotHoldEveryItem() {
+        var sent = 500
+        on(page({ listing(*Array(sent) { node("user_identity:mail:$it", """{"user_id":"wa-$it"}""", type = "identity") }) })) { wire, vm ->
+            vm.read()
+            assertEquals("500", Json.parseToJsonElement(wire.asked.first { it.path == list }.body).jsonObject["limit"].toString())
+            assertEquals(emptyList(), vm.state.value.items)
+            assertTrue(vm.state.value.itemsCut)
+            sent = 499
+            vm.refresh()
+            assertFalse(vm.state.value.itemsCut, "nothing is known of a list that is being read")
+            vm.settled()
+            assertEquals(emptyList(), vm.state.value.items)
+            assertFalse(vm.state.value.itemsCut, "the whole scope came")
+        }
+    }
+
     // csd-case: CSD-002 items=failed
     @Test
     fun anAnswerWithoutAListIsAReadThatFailedAndNotAnEmptyList() = on(page({ 200 to """{"metadata":{}}""" })) { wire, vm ->
