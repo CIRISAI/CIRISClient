@@ -125,9 +125,11 @@ fields:
 list (`mobile.skill_*`; `SkillStudioWordsTest` draws the Studio with a bundle
 that has no Latin letter). What the scanner says is content and stays as it
 came, in English: a finding's title, description, evidence and recommendation,
-and the errors a check names. How bad a finding is and what kind of trick it is
-are the bundle's words (`mobile.skill_severity_*`, `mobile.skill_finding_*`),
-and the report's own English `summary` is not drawn.
+the errors a check names, and, under the page's own sentence, what the AI
+assistant says is wrong with a text it can't read (a 4xx; nothing else says what
+to mend). How bad a finding is and what kind of trick it is are the bundle's
+words (`mobile.skill_severity_*`, `mobile.skill_finding_*`), and the report's
+own English `summary` is not drawn, nor an exception's text or a status code.
 
 ```yaml csd:states
 populated: {tag: state_skills_held_list, renders: "one row per skill the AI assistant carries (item_imported_skill_{module}), each with its remove button, above the editor. The block's own tag says it by its value, `populated`"}
