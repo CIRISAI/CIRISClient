@@ -384,9 +384,9 @@ and its edges, are drawn from other reads (§2.2, `graph-reads-owner-again`,
 `graph-edges-from-other-reads`). The centre vertex and the AI assistant
 vertices carry the same tag family as a row's vertex (`node_graph_node_<key>`)
 and open the same panel, with no Set active or Remove; the centre vertex is
-drawn even before the read answers. Only a row's vertex is modelled. The banner
-and notice are also set by the Add a federation ID flow (CSD-086), which shares
-this view model.
+drawn even before the read answers. Only a row's vertex is modelled. The notice
+is also set by the Add a federation ID flow (CSD-086), which shares this view
+model, when all of it went through; what did not is said on its own page.
 
 **The back arrow is a draft.** The fence below is not checked by the gate,
 which reads only the `id:` it names.

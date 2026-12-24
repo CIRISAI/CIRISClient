@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.NodeRefusal
 // NODE VENDOR DRIFT #28 (restored after the 2.9.28 re-vendor dropped it):
 // the node-switch mode re-derive (CIRISServer#390) needs the gate types back.
 import ai.ciris.mobile.shared.models.ClientMode
@@ -16,6 +17,7 @@ import ai.ciris.mobile.shared.platform.writeTextFile
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -566,8 +568,14 @@ class NodeSwitcherViewModel(
         }
     }
 
-    private val _upgradeInProgress = MutableStateFlow(false)
-    val upgradeInProgress: StateFlow<Boolean> = _upgradeInProgress.asStateFlow()
+    private val _fedIdAdd = MutableStateFlow<FedIdAdd>(FedIdAdd.Idle)
+    /** Where Add Federation ID stands. Its own: [error] is Manage Nodes' (CIRISClient#701). */
+    val fedIdAdd: StateFlow<FedIdAdd> = _fedIdAdd.asStateFlow()
+
+    /** Add Federation ID opens: what the last visit came to is put away. An add that is still out stays, and is never sent again. */
+    fun enterAddFedId() {
+        if (_fedIdAdd.value != FedIdAdd.Running) _fedIdAdd.value = FedIdAdd.Idle
+    }
 
     /**
      * **Does the logged-in owner already have a federation ID?** — detected from the
@@ -601,70 +609,78 @@ class NodeSwitcherViewModel(
         label: String? = null,
         announce: Boolean = false,
     ) {
-        if (_upgradeInProgress.value) return
-        _upgradeInProgress.value = true
-        _error.value = null
+        if (_fedIdAdd.value == FedIdAdd.Running) return
+        _fedIdAdd.value = FedIdAdd.Running
         _notice.value = null
-        viewModelScope.launch {
+        viewModelScope.launch { _fedIdAdd.value = addFedId(label, announce) }
+    }
+
+    private suspend fun addFedId(label: String?, announce: Boolean): FedIdAdd {
+        try {
+            // 1) Mint the owner's fed-ID on the local node (owner-gated; uses the
+            //    current owner session). Secure-only — substrate auto-picks custody.
+            //    A validated, non-generic label is passed by the guided flow to
+            //    avoid the ciris-client-user identity collision.
+            apiClient.mintUserIdentity(
+                label = label?.trim()?.ifBlank { null },
+                backend = null,
+                localNodeUrl = CIRISApiClient.LOCAL_NODE_URL,
+            )
+            // 2) Re-root the existing node on the just-minted fed-ID (login
+            //    preserved — non-destructive owner-binding model).
+            apiClient.upgradeOwnerToFedId(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+            PlatformLogger.i(TAG, "[upgradeToFedId] node re-rooted on a fed-ID owner-binding")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${e.message}", e)
+            val refusal = refusalOrNoAnswer(e)
+            // No answer: the ID may be there all the same, so this device's list is asked.
+            if (refusal == null) reload()
+            return FedIdAdd.NotAdded(refusal)
+        }
+
+        // 3) If the user chose to announce, promote the owner-binding
+        //    self→FEDERATION + enable the identity announce. This is UPSTREAM
+        //    of traces/community; takes effect next boot. Non-fatal — a failed
+        //    announce must not undo the (successful) fed-ID upgrade, so it is an
+        //    outcome of its own rather than an error (mirrors first-run handling).
+        if (announce) {
             try {
-                // 1) Mint the owner's fed-ID on the local node (owner-gated; uses the
-                //    current owner session). Secure-only — substrate auto-picks custody.
-                //    A validated, non-generic label is passed by the guided flow to
-                //    avoid the ciris-client-user identity collision.
-                apiClient.mintUserIdentity(
-                    label = label?.trim()?.ifBlank { null },
-                    backend = null,
-                    localNodeUrl = CIRISApiClient.LOCAL_NODE_URL,
+                val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+                PlatformLogger.i(
+                    TAG,
+                    "[upgradeToFedId] announced to federation owner=${ann.owner} " +
+                        "scope=${ann.cohortScope} effect=${ann.announceTakesEffect}",
                 )
-                // 2) Re-root the existing node on the just-minted fed-ID (login
-                //    preserved — non-destructive owner-binding model).
-                apiClient.upgradeOwnerToFedId(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
-                PlatformLogger.i(TAG, "[upgradeToFedId] node re-rooted on a fed-ID owner-binding")
-
-                // 3) If the user chose to announce, promote the owner-binding
-                //    self→FEDERATION + enable the identity announce. This is UPSTREAM
-                //    of traces/community; takes effect next boot. Non-fatal — a failed
-                //    announce must not undo the (successful) fed-ID upgrade, so surface
-                //    a soft notice rather than an error (mirrors first-run handling).
-                if (announce) {
-                    try {
-                        val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
-                        PlatformLogger.i(
-                            TAG,
-                            "[upgradeToFedId] announced to federation owner=${ann.owner} " +
-                                "scope=${ann.cohortScope} effect=${ann.announceTakesEffect}",
-                        )
-                    } catch (e: Exception) {
-                        PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${e.message}")
-                        _notice.value = "Fed ID added, but announcing to the federation didn't go " +
-                            "through — you can turn on announcing later. (${e.message})"
-                    }
-                }
-
-                // There is no step 4. The reasoning-traces opt-in
-                // (`PUT /v1/my-data/accord-settings`) is the Data card's write
-                // (CSD-039): it used to be issued from here as well, against
-                // `baseUrl` — a host that does not exist on a run-without-AI
-                // install — with the failure swallowed, so a person who ticked
-                // "send traces" was told nothing (CSD-086 §3). One write path,
-                // read back where it is written; the catch-up points at it.
-
-                if (_notice.value == null) {
-                    _notice.value = if (announce) {
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_announced")
-                    } else {
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_private")
-                    }
-                }
-                reload()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${e.message}", e)
-                _error.value = "Couldn't upgrade this account to a Fed ID: ${e.message}"
-            } finally {
-                _upgradeInProgress.value = false
+                PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${e.message}")
+                reload()
+                return FedIdAdd.NotAnnounced(refusalOrNoAnswer(e))
             }
         }
+
+        // There is no step 4. The reasoning-traces opt-in
+        // (`PUT /v1/my-data/accord-settings`) is the Data card's write
+        // (CSD-039): it used to be issued from here as well, against
+        // `baseUrl` — a host that does not exist on a run-without-AI
+        // install — with the failure swallowed, so a person who ticked
+        // "send traces" was told nothing (CSD-086 §3). One write path,
+        // read back where it is written; the catch-up points at it.
+
+        _notice.value = if (announce) {
+            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_announced")
+        } else {
+            ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_private")
+        }
+        reload()
+        return FedIdAdd.Done
     }
+
+    /** The device's no, or null where no answer came: then nothing is known. */
+    private fun refusalOrNoAnswer(e: Exception): NodeRefusal? = (e as? NodeRefusal)?.takeUnless { it.isNoAnswer() }
 
     // ─── Connect-by-NodeCode: decode → connect → identity-pin → claim ─────────
     //
@@ -1157,6 +1173,19 @@ data class NodeBootstrapState(
 ) {
     val isPinned: Boolean get() = pinnedProfile != null
     val isAdminClaimed: Boolean get() = claimedRole != null
+}
+
+/** Where Add Federation ID stands (CSD-086): one chain, from one confirm. */
+sealed interface FedIdAdd {
+    data object Idle : FedIdAdd
+    /** From the confirm to the end of the chain. */
+    data object Running : FedIdAdd
+    /** All that was asked for went through. */
+    data object Done : FedIdAdd
+    /** The ID was not made, or this device not re-rooted on it: [refusal], or null where no answer came and it isn't known. */
+    data class NotAdded(val refusal: NodeRefusal?) : FedIdAdd
+    /** The ID is added, and the announce did not land: [refusal], or null where no answer came and it isn't known. */
+    data class NotAnnounced(val refusal: NodeRefusal?) : FedIdAdd
 }
 
 /** What this device's own list of owned devices said after a claim that got no answer (CSD-085): each has its own sentence. */

@@ -4816,6 +4816,9 @@ class CIRISApiClient internal constructor(
      * PREREQ: a fed-ID must already be minted on the node ([mintUserIdentity]) and
      * [token] must be the EXISTING owner's session (password/OAuth login). Returns
      * `{ owner, node_key_id, owner_binding_attestation_id }`.
+     *
+     * Sent with NO body: the node signs with the key the mint made active. Any body, `{}` too, is read as a
+     * binding staged elsewhere and refused (CIRISClient#629).
      */
     suspend fun upgradeOwnerToFedId(
         localNodeUrl: String = LOCAL_NODE_URL,
@@ -4827,13 +4830,10 @@ class CIRISApiClient internal constructor(
         return try {
             val response = client.post("$localNodeUrl/v1/self/upgrade-owner") {
                 token?.let { header("Authorization", "Bearer $it") }
-                contentType(ContentType.Application.Json)
-                setBody("{}")
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("upgrade-owner failed: ${response.status}: ${raw.take(200)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             raw
         } catch (e: Exception) {
