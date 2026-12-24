@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.QrCode
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
@@ -373,7 +374,7 @@ fun IdentityManagementScreen(
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
                                                 color = MaterialTheme.colorScheme.tertiaryContainer,
-                                                modifier = Modifier.testable("chip_identity_management_key_encryption.${occ.occurrenceKeyId}", encryption),
+                                                modifier = Modifier.testableResting("chip_identity_management_key_encryption.${occ.occurrenceKeyId}", encryption),
                                             ) {
                                                 Text(
                                                     encryption,

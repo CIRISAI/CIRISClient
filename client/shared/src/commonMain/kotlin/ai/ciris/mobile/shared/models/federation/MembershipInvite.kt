@@ -137,7 +137,7 @@ data class InboxInvite(
     @SerialName("proposed_at") val proposedAt: String? = null,
     @SerialName("expires_at") val expiresAt: String? = null,
     /**
-     * Did the node prove that the person this invitation names sent it? (0.7.7: pending, CIRISServer; CIRISClient#646.)
+     * Did the node prove that the person this invitation names sent it? (from CIRISServer 0.7.7; CIRISClient#646.)
      * Absent on every node before it, which is read as today: true. An explicit null and false are one answer, "not
      * proven": the node does not say why it is null, so nothing here does. Read [proven], never this.
      */

@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.runtime.CompositionLocalProvider
@@ -392,7 +393,7 @@ private fun TrustPill(trust: PeerTrustState, tag: String) {
     }
     Box(
         modifier = Modifier
-            .testable(tag, localizedString(key))
+            .testableResting(tag, localizedString(key))
             .clip(RoundedCornerShape(8.dp))
             .background(color.copy(alpha = 0.15f))
             .padding(horizontal = 8.dp, vertical = 3.dp),

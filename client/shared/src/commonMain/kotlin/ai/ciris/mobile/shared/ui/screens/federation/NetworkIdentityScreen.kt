@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.models.federation.peerCountReading
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.FederationIdCard
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
@@ -519,7 +520,7 @@ private fun FlowRowChips(items: List<String>) {
                             containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
                             labelColor = CIRISColors.AccentCyan,
                         ),
-                        modifier = Modifier.testable("chip_capability_$cap"),
+                        modifier = Modifier.testableResting("chip_capability_$cap"),
                     )
                 }
             }
