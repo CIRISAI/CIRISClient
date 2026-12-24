@@ -17540,7 +17540,11 @@ class CIRISApiClient internal constructor(
                     if (isNodeGatewayRefusal(code, body)) {
                         logInfo(method, "502 from the node's proxy: the agent behind it did not answer")
                         LogsDownload.AgentNotAnswering
-                    } else LogsDownload.Failed(code, detailOf(body), NodeRefusal.fromBody(code, body).reasonId)
+                    } else {
+                        // A no of the kind every page has a sentence for (the owner's stop, too many requests, an ended session) is said by it.
+                        val refusal = NodeRefusal.fromBody(code, body)
+                        LogsDownload.Failed(code, detailOf(body), refusedBecause(refusal, heldKindOf(code, body), authHeader() != null) ?: refusal.reasonId)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -17568,7 +17572,13 @@ class CIRISApiClient internal constructor(
             service?.let { put("service", it) }
             put("limit", limit.toString())
         }
-        return parseNodeLogs(familyCall("getNodeOwnLogs", HttpMethod.Get, nodeUrl, "/v1/node/telemetry/logs", query = query))
+        val raw = try {
+            familyCall("getNodeOwnLogs", HttpMethod.Get, nodeUrl, "/v1/node/telemetry/logs", query = query)
+        } catch (e: NodeRefusal) {
+            // As every other read has it ([answered]): a 401 is "sign in" without a session, and "sign in again" with one.
+            throw AnsweredError("API error: HTTP ${e.statusCode}", e, heldKindOf(e.statusCode, e.body.orEmpty()), carriedSession = authHeader() != null)
+        }
+        return parseNodeLogs(raw)
     }
 
     /** `detail` / `error` from a JSON refusal body, else null. */
