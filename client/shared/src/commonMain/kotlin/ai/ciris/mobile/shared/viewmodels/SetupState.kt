@@ -446,9 +446,6 @@ data class VerifyStatusResponse(
     /** The AI assistant's own software check, the same shape (pending, CIRISAgent). */
     @SerialName("agent_manifest")
     val agentManifest: SoftwareManifest? = null,
-    /** Said by the read, not by the answer: this device answered for itself, so nothing in it is the AI assistant's. */
-    @kotlinx.serialization.Transient
-    val deviceAnswer: Boolean = false,
     /** CIRIS Agent version */
     @SerialName("agent_version")
     val agentVersion: String? = null,

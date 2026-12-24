@@ -79,6 +79,7 @@ de	mobile.llm_priority_fallback	German uses the same word ('Fallback' is written
 de	mobile.llm_priority_normal	German uses the same word ('Normal' is written this way in German UI)
 de	mobile.logs_limit_label	German uses the same word ('Limit:' is written this way in German UI)
 de	mobile.logs_show_filters	German uses the same word ('Filter' is written this way in German UI)
+de	mobile.manage_nodes_view_graph	German uses the same word ('Graph' is written this way in German UI)
 de	mobile.moderation_title	German uses the same word ('Moderation' is written this way in German UI)
 de	mobile.nav_governance	German uses the same word ('Governance' is written this way in German UI)
 de	mobile.nav_system	German uses the same word ('System' is written this way in German UI)
@@ -111,6 +112,7 @@ de	nav.tab.chats	German uses the same word ('Chats' is written this way in Germa
 de	network.interfaces.row.status	German uses the same word ('Status' is written this way in German UI)
 de	network.mode_card.client_label	German uses the same word ('Client' is written this way in German UI)
 de	network.mode_card.server_label	German uses the same word ('Server' is written this way in German UI)
+de	network.peers.add_confirm_code	German uses the same word ('Code' is written this way in German UI)
 de	network.peers.title	German uses the same word ('Peers' is written this way in German UI)
 de	network.stats_strip.peers	German uses the same word ('Peers' is written this way in German UI)
 de	network.tiles.peers	German uses the same word ('Peers' is written this way in German UI)
@@ -217,6 +219,7 @@ fr	network.identity_card.qr_label	QR and ratchet are protocol terms; rotation is
 fr	network.mode_card.client_label	French uses the same word ('Client' is written this way in French UI)
 fr	network.mode_card.proxy_label	French uses the same word ('Proxy' is written this way in French UI)
 fr	network.peer_detail.notes_title	French uses the same word ('Notes' is written this way in French UI)
+fr	network.peers.add_confirm_code	French uses the same word ('Code' is written this way in French UI)
 fr	network.stats_strip.transports	French uses the same word ('Transports' is written this way in French UI)
 fr	network.stream.pause	French uses the same word ('Pause' is written this way in French UI)
 fr	network.tiles.diagnostics	French uses the same word ('Diagnostics' is written this way in French UI)
@@ -252,6 +255,7 @@ id	mobile.interact_legend_terminal	Indonesian uses the same word ('Terminal' is 
 id	mobile.llm_distribution_round_robin	round robin is the scheduling term used as is in this language
 id	mobile.llm_priority_normal	Indonesian uses the same word ('Normal' is written this way in Indonesian UI)
 id	mobile.logs_show_filters	Indonesian uses the same word ('Filter' is written this way in Indonesian UI)
+id	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 id	mobile.settings_mode	Indonesian uses the same word ('Mode' is written this way in Indonesian UI)
 id	mobile.settings_model	Indonesian uses the same word ('Model' is written this way in Indonesian UI)
 id	mobile.settings_platform	Indonesian uses the same word ('Platform' is written this way in Indonesian UI)
@@ -291,6 +295,7 @@ it	mobile.interact_file_count	Italian uses the same word ('{count} file' is writ
 it	mobile.llm_distribution_round_robin	round robin is the scheduling term used as is in this language
 it	mobile.llm_priority_fallback	Italian uses the same word ('Fallback' is written this way in Italian UI)
 it	mobile.login_password_label	Italian uses the same word ('Password' is written this way in Italian UI)
+it	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 it	mobile.nav_governance	Italian uses the same word ('Governance' is written this way in Italian UI)
 it	mobile.nav_runtime	Italian uses the same word ('Runtime' is written this way in Italian UI)
 it	mobile.settings_account	Italian uses the same word ('Account' is written this way in Italian UI)
@@ -317,6 +322,7 @@ my	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept i
 my	mobile.constitutional_killswitch_heading	HUMANITY_ACCORD is an identifier, and this language's shipped strings keep KILL-SWITCH as the term
 my	mobile.services_handler_label	this language's shipped strings keep Handler as the term
 pa	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
+pa	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 pt	mobile.accord_coscrub_badge	scrub is kept as the term in this language's shipped strings (scrub feito por, co-scrub)
 pt	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
 pt	mobile.accord_detail_status	Portuguese uses the same word ('status' is written this way in Portuguese UI)
@@ -346,6 +352,7 @@ sw	mobile.nav_adapters	this language's shipped strings write Adapters (Hakuna Ad
 sw	nav.surface.data	Swahili uses the same word ('Data' is written this way in Swahili UI)
 ta	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 te	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
+te	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 tr	adapters.connector_test	Turkish uses the same word ('Test' is written this way in Turkish UI)
 tr	adapters.connector_test_result	Turkish uses the same word ('Test' is written this way in Turkish UI)
 tr	mobile.settings_mode_proxy	CIRIS Proxy, the name of the service

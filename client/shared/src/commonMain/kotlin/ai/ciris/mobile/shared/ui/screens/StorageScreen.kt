@@ -148,7 +148,7 @@ fun StorageScreen(
             mode?.let { m ->
                 StorageCard(title = "On disk", testTag = "card_storage_disk") {
                     StatRow("Data directory", m.dataDir, "row_storage_data_dir", mono = true)
-                    StatRow("Available", formatBytes(m.availableDiskBytes), "row_storage_available")
+                    StatRow("Available", m.availableDiskBytes?.let { formatBytes(it) } ?: NOT_READ, "row_storage_available")
                 }
             }
             // The disk facts are the agent's. A read that failed is said in its

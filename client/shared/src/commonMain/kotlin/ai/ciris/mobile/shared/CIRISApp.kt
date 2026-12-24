@@ -590,9 +590,6 @@ private fun CIRISAppSession(
     var addFederationIdReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
     var fedIdCatchupPrompted by remember { mutableStateOf(false) }
 
-    // Where Verify a build was opened from: Manage nodes, or a row of AI assistants you own. Every back returns there.
-    var verifyAgentReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
-
     // `/screen` is reported from INSIDE the screen host (ReportComposedScreen in
     // mainScreenContent), not from here. A LaunchedEffect on `currentScreen`
     // reported the navigation intent, which said Setup while StartupScreen was
@@ -627,8 +624,6 @@ private fun CIRISAppSession(
             // Add Federation ID (catch-up) goes back to its origin: Manage Nodes
             // for the manual entry, Interact for the post-login auto-present.
             is Screen.AddFederationId -> addFederationIdReturnScreen
-
-            is Screen.VerifyAgent -> verifyAgentReturnScreen
 
             is Screen.VizSettings -> Screen.Settings
 
@@ -1410,9 +1405,6 @@ private fun CIRISAppSession(
     var nodeCapabilities by remember(effectiveNodeUrl) {
         mutableStateOf(ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE)
     }
-    // Whether that question is out right now. The rest of the app goes on with the last answer; Verify a build
-    // says that it is being asked, and draws nothing from before (CSD-087).
-    var capabilitiesAsked by remember(effectiveNodeUrl) { mutableStateOf(true) }
     // What a view model reads the node through. `nodeCapabilities` above is a NEW state each time the
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
@@ -1475,17 +1467,13 @@ private fun CIRISAppSession(
             answered = { !it.unreachable && !it.undetermined },
             onResult = { caps ->
                 nodeCapabilities = caps
-                capabilitiesAsked = false
                 val line = "[INFO][caps] $effectiveNodeUrl declares ${caps.declared?.size ?: "nothing"}" +
                     if (caps.unreachable) " (unreachable)" else "" +
                     if (caps.undetermined) " (undetermined)" else ""
                 if (line != lastLine) platformLog(TAG, line)
                 lastLine = line
             },
-        ) {
-            capabilitiesAsked = true
-            apiClient.getNodeCapabilities(effectiveNodeUrl)
-        }
+        ) { apiClient.getNodeCapabilities(effectiveNodeUrl) }
     }
 
     // Login shown or shown again while the node has not answered: ask now,
@@ -4010,10 +3998,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
                     viewModel = identityManagementViewModel,
                     onClaim = { currentScreen = Screen.ClaimNode },
-                    onVerify = {
-                        verifyAgentReturnScreen = Screen.OwnedAgents
-                        currentScreen = Screen.VerifyAgent
-                    },
+                    onVerify = { currentScreen = Screen.VerifyAgent },
                 )
             }
             Screen.MyDevices -> {
@@ -4488,12 +4473,6 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(transportState.error) {
-                    transportState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Transport] error: $error")
-                    }
-                }
-
                 TransportScreen(
                     state = transportState,
                     onRefresh = { transportViewModel.refresh() },
@@ -4762,8 +4741,11 @@ private fun CIRISAppSession(
                     nodeUrl = effectiveNodeUrl,
                     onLookup = { hash -> apiClient.lookupAgentHash(hash, effectiveNodeUrl) },
                     onRetryProbe = { capabilityProbeAttempt++ },
-                    // The screen that opened this one, as the shell's own back does.
-                    onBack = { currentScreen = verifyAgentReturnScreen },
+                    // homeTarget, not Interact: on a bare node the landing
+                    // surface is Contacts and Interact is not in the sidebar, so
+                    // returning there drops a node user onto a screen their node
+                    // cannot serve (Codex, PR #20).
+                    onBack = { currentScreen = Screen.ManageNodes },
                 )
             }
 
@@ -4793,10 +4775,7 @@ private fun CIRISAppSession(
                     viewModel = nodeSwitcherViewModel,
                     onBack = { currentScreen = Screen.Interact },
                     onClaimNode = { currentScreen = Screen.ClaimNode },
-                    onVerifyAgent = {
-                        verifyAgentReturnScreen = Screen.ManageNodes
-                        currentScreen = Screen.VerifyAgent
-                    },
+                    onVerifyAgent = { currentScreen = Screen.VerifyAgent },
                     // Catch-up: legacy owner (no fed-ID) → guided Add Federation ID.
                     // Manual entry returns to Manage Nodes (vs. the login auto-
                     // present, which returns to Interact).
@@ -4804,12 +4783,11 @@ private fun CIRISAppSession(
                         addFederationIdReturnScreen = Screen.ManageNodes
                         currentScreen = Screen.AddFederationId
                     },
-                    // Graph-view data sources: delegations (you → agent),
-                    // consent:replication (node ↔ node), plus the shared API
-                    // client that powers the live neural background.
+                    // Graph-view data sources: delegations (you → agent) and
+                    // consent:replication (node ↔ node), as far as their own
+                    // pages have read them; this page asks for neither.
                     delegationsViewModel = delegationsViewModel,
                     consentObjectsViewModel = consentObjectsViewModel,
-                    apiClient = apiClient,
                 )
             }
 
@@ -5299,7 +5277,6 @@ private fun CIRISAppSession(
                     destination = ShellDestination.MORE,
                     entry = ShellEntry.byId(ShellDestination.MORE, (currentScreen as Screen.MorePage).row),
                     hasAgent = clientMode?.isAgent ?: false,
-                    edition = nodeCapabilities.edition,
                     onOpen = { target -> currentScreen = target },
                     // CSD-150: this device's router, so only while the app is on this device's own node.
                     deviceSetting = {
@@ -6562,7 +6539,7 @@ private fun CIRISAppSession(
                     Screen.SkillStudio -> Screen.Adapters
                     Screen.VizSettings -> Screen.Settings
                     Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
-                    Screen.VerifyAgent -> verifyAgentReturnScreen
+                    Screen.VerifyAgent -> Screen.ManageNodes
                     else -> null
                 }
                 if (legacy != null) return@run legacy

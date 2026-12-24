@@ -1,16 +1,21 @@
 {
- "state": "p14m2",
+ "state": "p08",
  "tests": [
-  "*VerifyStatusSourceTest*",
-  "*TrustPageTest*",
-  "*VerifyAgentDrawnTest*",
-  "*SafetyCardTest*",
-  "*SafetyPagesDrawnTest*",
-  "*SeedStatementsTest*",
-  "*TrustRootTest*",
-  "*TrustRootScreenTest*",
-  "*AccordReadDrawTest*",
-  "*AccordPageDrawnTest*",
-  "*AccordReadsWireTest*"
+  "Transport*Test",
+  "NetworkOps*Test",
+  "NetworkIdentityPageTest",
+  "NetworkPeersPageTest",
+  "NodesPageTest",
+  "NodesListBody*",
+  "NodeGraphLinksTest",
+  "RuntimeGroupReviewTest",
+  "HonestEmptyVsErrorTest",
+  "NetworkScreensHonestyTest",
+  "NodeReprobe*",
+  "ClaimNode*",
+  "WipeForgetsNodeTest",
+  "ClaimRefusalWireTest",
+  "OwnedNodeClaimTest",
+  "*Storage*"
  ]
 }
