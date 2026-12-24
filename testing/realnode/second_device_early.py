@@ -57,9 +57,9 @@ if "sheet" in sys.argv:
     if not d.has(SHEET): freeze(False); raise SystemExit("no sheet")
 if HOLD: freeze(False); d.say("the first device answers again")
 LINE = r"txt_contacts_look\..*"
-watch([d], 90, "early", stop=lambda: d.has("chat_msg_.*") or not (d.has(LINE) or d.has("sheet_community_chats_start")), every=.5, pats=PATS[:-3] + "|txt_contacts_look.*).*"); d.say(f"the line on the row: {[e.text for e in d.has(LINE)] or 'gone'}")
+back = time.monotonic(); watch([d], 300, "early", stop=lambda: d.has("chat_msg_.*") or not (d.has(LINE) or d.has("sheet_community_chats_start")), every=.5, pats=PATS[:-3] + "|txt_contacts_look.*).*"); d.say(f"the line on the row: {[e.text for e in d.has(LINE)] or 'gone'} {time.monotonic()-back:.0f}s after the first device was back")
 if not d.has("chat_msg_.*"): time.sleep(8); d.still("early-line-gone"); d.tap(until("the contact again", contact, 30)[0].test_tag); d.say("nothing opened by itself; tapped a second time")
-old = until("the old messages", lambda: sum(f"before the device {i}" in d.text() for i in range(3)) == 3, 600 if "sheet" in sys.argv else 60, 1, soft=True); d.say(f"the old chat is open with its messages: {bool(old)} after {time.monotonic()-t0:.0f}s"); d.still("early-end")
+old = until("the old messages", lambda: sum(f"before the device {i}" in d.text() for i in range(3)) == 3, 60, 1, soft=True); d.say(f"the old chat is open with its messages: {bool(old)} after {time.monotonic()-t0:.0f}s"); d.still("early-end")
 time.sleep(5); after = {x.name: reads(x, "early-after") for x in (a, c)}
 for x in (a, c): x.say(f"chats {members(x)}; invitations {len((after[x.name]['/v1/self/invites'][1] or {}).get('invites', []))}")
 if d.has("input_chat_body"):
