@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**86 of 107 cards are modelled**, with **1890 cases, 333 covered**.
+**86 of 107 cards are modelled**, with **1890 cases, 357 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -133,7 +133,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-131](CSD-131-owner-requests.md) | Requests from your nodes (sign or decide) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-132](CSD-132-owned-agents.md) | AI assistants you own (Me › My devices) | `building` | yes | 1,009 | 14 | 0 | **8** | none yet |
 | [CSD-133](CSD-133-my-devices.md) | My devices (Me › My devices) | `building` | yes | 25 | 4 | 2 | **1** | `testing/flows/csd-133-my-devices.yaml` |
-| [CSD-134](CSD-134-calls.md) | Calls (a room's live streams, and whether this one is saved) | `sketched` | yes | 2,467,322 | 27 | 2 | **3** | none yet |
+| [CSD-134](CSD-134-calls.md) | Calls (a room's live streams, and whether this one is saved) | `sketched` | yes | 2,467,322 | 27 | 26 | **3** | none yet |
 | [CSD-135](CSD-135-feeds.md) | Feeds (what this node holds, by circle: mine, my communities', everyone's) | `sketched` | draft | — | — | — | **2** | none yet |
 | [CSD-136](CSD-136-library-article.md) | Library: an encyclopedia article (body, revisions, corrections, citations, quality) | `sketched` | draft | — | — | — | **5** | none yet |
 | [CSD-137](CSD-137-news.md) | News (headline, publisher, byline, how long it holds, and the publisher's standing) | `sketched` | draft | — | — | — | **6** | none yet |

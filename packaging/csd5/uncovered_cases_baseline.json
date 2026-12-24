@@ -1680,31 +1680,7 @@
   "CSD-133 roster=ok"
  ],
  "CSD-134": [
-  "CSD-134 access=failed",
-  "CSD-134 access=ok",
-  "CSD-134 call.phase=in_call",
-  "CSD-134 call.phase=left",
-  "CSD-134 call.phase=refused",
-  "CSD-134 call=failed",
-  "CSD-134 call=ok",
-  "CSD-134 h264=failed",
-  "CSD-134 h264=ok",
-  "CSD-134 host=failed",
-  "CSD-134 host=ok",
-  "CSD-134 leave=done",
-  "CSD-134 leave=failed",
-  "CSD-134 leave=refused",
-  "CSD-134 open_call=done",
-  "CSD-134 open_call=failed",
-  "CSD-134 open_call=refused",
-  "CSD-134 reach=failed",
-  "CSD-134 reach=ok",
-  "CSD-134 reach_recheck=failed",
-  "CSD-134 reach_recheck=ok",
-  "CSD-134 share_start=done",
-  "CSD-134 share_start=failed",
-  "CSD-134 share_start=refused",
-  "CSD-134 share_stop=failed"
+  "CSD-134 host=failed"
  ],
  "CSD-145": [
   "CSD-145 stop=done",
