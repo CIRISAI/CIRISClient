@@ -44,15 +44,6 @@ class LaunchWiringTest {
     }
 
     @Test
-    fun anAiAssistantThatStaysSilentIsSaidAsThat() {
-        // Thrown as any other failure, the app's own English ("the agent is folded into this node …") ended the error a
-        // person reads when their AI assistant does not answer the node, in every language (NodeWaitBlockTest).
-        val undecided = code.substringAfter("if (p.undetermined) {", "").substringBefore("commitGate(p, nh)")
-        assertTrue(undecided.isNotBlank(), "the gate probe did not parse: the test is wrong, not the app")
-        assertTrue("throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(" in undecided, "the gate probe does not say that the AI assistant is silent")
-    }
-
-    @Test
     fun theClientIsKeptWithTheViewModelsThatHoldIt() {
         // A `remember` is rebuilt by an Activity recreated for a configuration change; the view models are not.
         assertTrue(

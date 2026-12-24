@@ -34,13 +34,8 @@ enum class AgentMode {
     }
 
     companion object {
-        /** Parse a backend mode string, defaulting to [PROXY] on miss. */
-        fun fromWire(s: String?): AgentMode = when (s?.lowercase()) {
-            "client" -> CLIENT
-            "server" -> SERVER
-            "proxy", null -> PROXY
-            else -> PROXY
-        }
+        /** The mode a backend string names; null when it names none of the three, and no mode stands in for it. */
+        fun fromWire(s: String?): AgentMode? = entries.firstOrNull { it.wire == s?.lowercase() }
     }
 }
 
@@ -63,7 +58,8 @@ data class AgentModeStatus(
  *
  * The 400 INSUFFICIENT_DISK case is modeled as a typed failure rather than an
  * exception so the UI can render an actionable message inline with the mode
- * selector instead of bouncing to a generic snackbar.
+ * selector instead of bouncing to a generic snackbar. Every other no, and no
+ * answer at all, is thrown: a no and no answer are two things to say (CSD-022).
  */
 sealed class AgentModeChangeResult {
     data class Success(
@@ -75,6 +71,4 @@ sealed class AgentModeChangeResult {
         val availableBytes: Long,
         val requiredBytes: Long,
     ) : AgentModeChangeResult()
-
-    data class Failure(val message: String) : AgentModeChangeResult()
 }

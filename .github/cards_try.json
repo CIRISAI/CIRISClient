@@ -1,6 +1,6 @@
 {
- "state": "p13a",
+ "state": "x4pic",
  "tests": [
-  "*AgentRateBudgetTest*"
+  "*ScratchPicturesTest*"
  ]
 }

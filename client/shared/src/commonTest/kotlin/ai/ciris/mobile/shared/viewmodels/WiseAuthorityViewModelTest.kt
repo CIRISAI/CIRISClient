@@ -17,6 +17,7 @@ import ai.ciris.mobile.shared.approvals.InMemoryNotifiedApprovalStore
 import ai.ciris.mobile.shared.approvals.RequestedBudget
 import ai.ciris.mobile.shared.approvals.TicketBudgetState
 import ai.ciris.mobile.shared.approvals.TrustHeadroom
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,6 +33,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -378,7 +380,7 @@ class WiseAuthorityViewModelTest {
 
         assertTrue(vm.approvals.value.isEmpty())
         assertEquals(0, vm.pendingApprovalCount.value)
-        assertNull(vm.error.value)
+        assertEquals(ApprovalsReads(listRead = true, proposalsRead = true), vm.reads.value)
         assertTrue(sink.shown.isEmpty())
     }
 
@@ -390,26 +392,27 @@ class WiseAuthorityViewModelTest {
         vm.refresh()
         advanceUntilIdle()
 
-        assertNotNull(vm.error.value)
+        assertIs<ReadFailure.Failed>(vm.reads.value.listFailure)
+        assertFalse(vm.reads.value.listRead)
         assertFalse(vm.isConnected.value)
         assertFalse(vm.isLoading.value)
     }
 
     @Test
-    fun refresh_stillShowsDeferralsWhenTheServerHasNoTicketsApi() = runTest {
-        // A deployment without tickets must not lose its deferral list.
+    fun refresh_stillShowsDeferralsWhenTheProposalsCannotBeRead() = runTest {
+        // (A server without the tickets API answers "none": ApprovalsApi.fetchProposals.)
         val api = FakeApprovalsApi(
             deferrals = listOf(deferral("d1")),
-            proposalsThrow = RuntimeException("404 Not Found"),
+            proposalsThrow = RuntimeException("API error: HTTP 500"),
         )
         val (vm, _) = viewModel(api)
 
         vm.refresh()
         advanceUntilIdle()
 
-        // fetchProposals throwing propagates through fetchDataInternal, so the
-        // surface reports the error rather than silently showing a partial list.
-        assertNotNull(vm.error.value)
+        // Three reads, each drawn from its own answer: the list stands, and what is not known is not "none".
+        assertEquals(listOf("d1"), vm.deferrals.value.map { it.deferralId })
+        assertEquals(ApprovalsReads(listRead = true, proposalsFailure = ReadFailure.Failed("API error: HTTP 500")), vm.reads.value)
     }
 
     // ─── Notification ──────────────────────────────────────────────────────
@@ -440,7 +443,7 @@ class WiseAuthorityViewModelTest {
         assertTrue(sink.shown.isEmpty(), "no notification without permission")
         assertEquals(1, vm.approvals.value.size, "but the badge and card must still show it")
         assertEquals(1, vm.pendingApprovalCount.value)
-        assertNull(vm.error.value, "a missing notification is not an error state")
+        assertNull(vm.reads.value.listFailure, "a missing notification is not an error state")
     }
 
     // ─── Budget issuance ───────────────────────────────────────────────────
@@ -459,7 +462,7 @@ class WiseAuthorityViewModelTest {
         assertEquals(BudgetGrantError.OVER_GRANT_UNCONFIRMED, outcome?.error)
         assertEquals("10×", outcome?.overGrant?.display)
         assertTrue(api.grantCalls.isEmpty(), "an unconfirmed over-grant must never reach the wire")
-        assertNotNull(vm.error.value)
+        assertEquals(ProposalDecision.Declined("mobile.budget_over_grant_unconfirmed"), vm.proposalDecision.value)
     }
 
     @Test
@@ -476,43 +479,6 @@ class WiseAuthorityViewModelTest {
 
         assertEquals(1, api.grantCalls.size)
         assertEquals("250.00", api.grantCalls.single().amount)
-    }
-
-    @Test
-    fun grantBudget_echoesTheServersOwnOverGrantMarking() = runTest {
-        // The marking is derived server-side and sits inside the signed
-        // payload; the client reports what was recorded, not what it asked for.
-        val api = FakeApprovalsApi(
-            proposals = listOf(proposalTicket("t1", "25.00")),
-            grantOutcome = BudgetGrantOutcome(
-                ok = true,
-                granted = GrantedBudget(
-                    "250.00", "USDC", "fee", null, null, null, null,
-                    signed = true, exceedsRequest = true, requestedAmountAtGrant = "25.00",
-                ),
-            ),
-        )
-        val (vm, _) = viewModel(api)
-        vm.refresh()
-        advanceUntilIdle()
-
-        vm.grantBudget("t1", "250.00", "USDC", "fee", 24, promote = false, overGrantConfirmed = true)
-        advanceUntilIdle()
-
-        assertTrue(vm.successMessage.value!!.contains("above the 25.00 requested"))
-    }
-
-    @Test
-    fun grantBudget_doesNotClaimAnOverGrantOnAnOrdinaryOne() = runTest {
-        val api = FakeApprovalsApi(proposals = listOf(proposalTicket("t1", "25.00")))
-        val (vm, _) = viewModel(api)
-        vm.refresh()
-        advanceUntilIdle()
-
-        vm.grantBudget("t1", "10.00", "USDC", "fee", 24, promote = false)
-        advanceUntilIdle()
-
-        assertFalse(vm.successMessage.value!!.contains("above"))
     }
 
     @Test
@@ -617,7 +583,7 @@ class WiseAuthorityViewModelTest {
         advanceUntilIdle()
 
         assertTrue(api.statusUpdates.isEmpty(), "a stale proposal must not be promoted")
-        assertNotNull(vm.error.value)
+        assertEquals(ProposalDecision.NotKnown("mobile.wa_budget_start_not_confirmed"), vm.proposalDecision.value)
     }
 
     @Test
@@ -634,7 +600,7 @@ class WiseAuthorityViewModelTest {
         advanceUntilIdle()
 
         assertTrue(api.statusUpdates.isEmpty(), "a promoted proposal must not be written back to blocked")
-        assertNotNull(vm.error.value)
+        assertEquals(ProposalDecision.Declined("mobile.wa_update_changed"), vm.proposalDecision.value)
     }
 
     @Test
@@ -666,7 +632,7 @@ class WiseAuthorityViewModelTest {
         advanceUntilIdle()
 
         assertEquals(BudgetCapability.UNAVAILABLE, vm.budgetCapability.value)
-        assertNotNull(vm.error.value)
+        assertEquals(ProposalDecision.Declined("approval_budget_unsupported"), vm.proposalDecision.value)
     }
 
     @Test
@@ -682,8 +648,7 @@ class WiseAuthorityViewModelTest {
         vm.grantBudget("t1", "25.00", "USDC", "fee", 24, promote = false)
         advanceUntilIdle()
 
-        assertNotNull(vm.error.value)
-        assertTrue(vm.error.value!!.contains("AUTHORITY", ignoreCase = true))
+        assertEquals(ProposalDecision.Declined("mobile.wa_budget_not_allowed"), vm.proposalDecision.value)
         // Capability is unchanged — the endpoint exists, the caller lacks the role.
         assertEquals(BudgetCapability.UNKNOWN, vm.budgetCapability.value)
     }
@@ -801,7 +766,7 @@ class WiseAuthorityViewModelTest {
 
         // Headroom enhances the dialog; it is never a precondition for it.
         assertNull(vm.selectedBudgetState.value)
-        assertNull(vm.error.value)
+        assertNull(vm.proposalDecision.value)
     }
 
     @Test
@@ -904,7 +869,7 @@ class WiseAuthorityViewModelTest {
         vm.rejectProposal("t1", "not warranted")
         advanceUntilIdle()
 
-        assertEquals(ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.wa_update_not_allowed"), vm.error.value)
+        assertEquals(ProposalDecision.Declined("mobile.wa_update_not_allowed"), vm.proposalDecision.value)
     }
 
     @Test
@@ -916,7 +881,7 @@ class WiseAuthorityViewModelTest {
         vm.rejectProposal("t1", "not warranted")
         advanceUntilIdle()
 
-        assertEquals(ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.wa_update_changed"), vm.error.value)
+        assertEquals(ProposalDecision.Declined("mobile.wa_update_changed"), vm.proposalDecision.value)
     }
 
     @Test

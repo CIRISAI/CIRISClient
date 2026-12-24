@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -87,7 +89,6 @@ fun ClaimNodeScreen(
     // The person's own age band, read on entry BEFORE anything is typed or sent (CIRISClient#357). A minor band
     // on record draws the refusal in place of the form; until the read has answered, the form is not drawn.
     val claimAge by viewModel.claimAge.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.readClaimAge() }
     val cohortScopes by viewModel.cohortScopes.collectAsState()
 
     var codeInput by remember { mutableStateOf("") }
@@ -102,8 +103,8 @@ fun ClaimNodeScreen(
     // NodeCode and a one-time PIN into. Checking on entry means the operator
     // learns that before making a trip to the target node for its PIN file, rather than
     // after -- see docs/FSD-remote-first-run-claim.md A2.
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.checkLocalSigner() }
-    val signerMissing = bootstrap.localSignerReady == false
+    val signerReady by viewModel.localSignerReady.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.enterClaim() }
 
     // While the connect-or-claim pipeline is running we disable the button.
     val inFlight = bootstrap.inProgress || bootstrap.claimInProgress
@@ -156,7 +157,7 @@ fun ClaimNodeScreen(
                 return@Column
             }
 
-            if (signerMissing) {
+            if (signerReady == false) {
                 Spacer(Modifier.height(16.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth().testable("card_claim_no_signer"),
@@ -241,9 +242,9 @@ fun ClaimNodeScreen(
             Spacer(Modifier.height(20.dp))
 
             // ── Claim button: connectByNodeCode → (PINNED) → claimAdmin ───────
-            // One predicate for the button and /click.
-            val canSubmit = !inFlight && !signerMissing &&
-                codeInput.isNotBlank() && pinInput.isNotBlank() && !claimed
+            // One predicate for the button and /click. Off until this device's own node has said that it can sign.
+            val filledIn = codeInput.isNotBlank() && pinInput.isNotBlank()
+            val canSubmit = !inFlight && signerReady == true && filledIn && !claimed
             Button(
                 onClick = {
                     viewModel.clearBootstrap()
@@ -277,22 +278,42 @@ fun ClaimNodeScreen(
                 )
             }
 
+            // Why Claim is off, where nothing else on the page says it: the card above speaks for a node that isn't
+            // running, the button for a claim that is out.
+            ai.ciris.mobile.shared.ui.primitives.OffReason("btn_claim_node_submit", off = signerReady == null)
+            if (signerReady == true && !filledIn && !inFlight && !claimed) {
+                val needs = localizedString("mobile.claim_node_needs_code_and_pin")
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = needs,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("btn_claim_node_submit__reason", needs),
+                )
+            }
+
             // Once the node is identity-pinned, chain the admin claim. Driven
             // off VM state so it survives recomposition and never double-fires
             // (claimAdmin/connectByNodeCode both guard on their in-progress
             // flags). We trigger only on the PINNED→not-yet-claimed edge.
+            // The view model is asked as it is NOW: on opening, the page has
+            // just been put back to its start, and a node that another page or
+            // the last visit left pinned was not pressed here.
             androidx.compose.runtime.LaunchedEffect(
                 bootstrap.phase,
                 pinned?.id,
             ) {
-                if (pinned != null &&
-                    bootstrap.phase == BootstrapPhase.PINNED &&
-                    !claimed &&
-                    !bootstrap.claimInProgress &&
-                    bootstrap.claimError == null
+                val now = viewModel.bootstrap.value
+                val target = now.pinnedProfile
+                if (target != null &&
+                    now.phase == BootstrapPhase.PINNED &&
+                    !now.isAdminClaimed &&
+                    !now.claimInProgress &&
+                    now.claimNoAnswer == null &&
+                    now.claimError == null
                 ) {
                     viewModel.claimAdmin(
-                        profile = pinned,
+                        profile = target,
                         claimPin = pinInput.trim(),
                         cohortScope = cohortScope,
                     )
@@ -390,6 +411,16 @@ fun ClaimNodeScreen(
                         Text(localizedString("mobile.claim_node_to_consent"))
                     }
                 }
+            } else if (bootstrap.claimNoAnswer != null) {
+                // No answer is not a no: what this device's own list says about it now (CIRISClient#680).
+                val found = bootstrap.claimNoAnswer!!
+                Spacer(Modifier.height(16.dp))
+                ResultCard(
+                    title = localizedString("mobile.child_safety_no_answer_title"),
+                    body = localizedString(found.messageKey),
+                    success = found == ai.ciris.mobile.shared.viewmodels.ClaimAfterNoAnswer.YOURS,
+                    bodyTag = "txt_claim_node_claim_error",
+                )
             } else if (bootstrap.claimError != null) {
                 Spacer(Modifier.height(16.dp))
                 ResultCard(
@@ -472,13 +503,15 @@ private fun CohortScopeSelector(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
+                    .saysChosen(isSel)
                     .testableClickable("radio_cohort_$value", enabled = enabled) {
                         onSelect(value)
                     },
             ) {
                 RadioButton(
                     selected = isSel,
-                    onClick = { if (enabled) onSelect(value) },
+                    onClick = null, // The row is the button.
+                    modifier = Modifier.minimumInteractiveComponentSize(),
                     enabled = enabled,
                 )
                 Spacer(Modifier.width(4.dp))

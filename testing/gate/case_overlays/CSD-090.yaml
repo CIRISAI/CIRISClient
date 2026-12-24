@@ -1,0 +1,49 @@
+# Duty conferral. The page is there only on a node of the edition before the present one that has an accord family: `reach.yaml` has the proxy
+# say so, from the app's start on. No release this app runs beside serves the two writes, so what they come to is the proxy's word, in the
+# words of ciris-server 0.5.255 as the card quotes them (`src/accord_duty.rs`), with made-up keys. The security key, the vocabulary and the
+# ladder are the real node's: a computer of a run has no security key.
+by_itself: [edition_probed_other]
+tags:
+  holder: {picked: {from: dd_scrub_holder_duty, press: ["mi_scrub_holder_duty_$h"]}}
+merge:
+  inputs:
+    local:
+      subject: {filled_by: device}                        # the owner's own key, which the page fills in
+      ticked: {example: enforces}                         # as the page opens: `moderate` is ticked, and the person may not pass it on
+      depth: {example: leaf}
+      pin: {untyped: "optional, and the app lets no test type it: nothing an accord holder signs may be started by one (AttestationSheets.kt)"}
+    reads:
+      family:
+        own: {found: true}
+        answers:
+          found: {status: 200, body: {family_key_id: csd-case-family, family_name: Case family, consensus_protocol: "quorum:2/3", entrenched: true, founded_at: "2026-01-01T00:00:00Z", members: [{key_id: csd-case-holder-1, role: founder}]},
+                  carries: {found: true}}
+          none: {status: 404, body: {error: no HUMANITY_ACCORD family yet}, carries: {found: false}}
+      # the node's own menu is said by nothing: the line that owns up to this app's copy is gone. Its other half, `failed`, draws that line.
+      # The ladder's `ok` stays unasked: its line isn't built (gap ladder-source-unsaid), so that it is missing would prove nothing.
+      vocab: {quiet: true}
+      yubikey:
+        own: {token: absent}
+        answers: &token
+          absent: {status: 200, body: {detected: false, ready: false, hint: no PIV token}, carries: {token: absent}}
+          detected: {status: 200, body: {detected: true, ready: false, piv_version: 5.7.1, fips_approved: true, pin_tries_remaining: 3/3, puk_tries_remaining: 3/3, slot_9c_key: false, slot_9c_cert: false}, carries: {token: detected}}
+          ready: {status: 200, body: {detected: true, ready: true, piv_version: 5.7.1, fips_approved: true, pin_tries_remaining: 3/3, puk_tries_remaining: 3/3, slot_9c_key: true, slot_9c_key_type: ED25519, slot_9c_cert: true, pkcs11_ed25519_ok: true},
+                  carries: {token: ready}}
+      holders:
+        own: {any: true}
+        answers:
+          some: {status: 200, body: {threshold: 2, family_established: true, seat_count: 1, holders: [{key_id: csd-case-holder-1}], registered_total: 1, registered: []}, carries: {any: true}}
+          nobody: {status: 200, body: {threshold: 2, family_established: false, seat_count: 0, holders: [], registered_total: 0, registered: []}, carries: {any: false}}
+    writes:
+      propose:
+        never: a holder signs with it, and no node of a run serves it
+        done: {status: 200, body: {partial: {csd_case: partial}, scrub_count: 1, quorum_needed: 2, adopted: false}}
+        refused: {status: 409, keyed_on: reason_id, reasons: [accord.duty.holder_identity_mismatch]}
+      cosign:
+        never: a holder signs with it, and no node of a run serves it
+        once: propose
+        sent_by: opener                                   # gap cosign-no-confirm: the button itself sends it
+        done:
+          short: {status: 200, body: {partial: {csd_case: partial}, scrub_count: 2, quorum_needed: 3, adopted: false}}
+          adopted: {status: 200, body: {partial: {csd_case: partial}, scrub_count: 2, quorum_needed: 2, adopted: true, conferred: csd-case-grant}}
+        refused: {status: 409, keyed_on: reason_id, reasons: [accord.duty.already_signed]}

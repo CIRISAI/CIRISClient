@@ -26,6 +26,7 @@ import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.OffReason
+import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,7 +110,8 @@ private data class SelfActReview(
 @Composable
 private fun SelfDirectedCard(apiClient: CIRISApiClient) {
     var outcome by remember { mutableStateOf<SelfStandingOutcome?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    // Loading only while the read is out: the card before its first ask is idle.
+    var loading by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf<SelfActPrompt?>(null) }
     var review by remember { mutableStateOf<SelfActReview?>(null) }
     var lastAct by remember { mutableStateOf<SelfActOutcome?>(null) }
@@ -737,9 +739,11 @@ private fun OwnerDelegationPicker(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
+                        .saysChosen(i == picked)
                         .testableClickable("opt_${tagPrefix}_owner_delegation_$i") { onPick(i) },
                 ) {
-                    RadioButton(selected = i == picked, onClick = { onPick(i) })
+                    // The row is the button.
+                    RadioButton(selected = i == picked, onClick = null, modifier = Modifier.minimumInteractiveComponentSize())
                     Column {
                         Text(d.delegationId, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                         d.assertedAt?.let {

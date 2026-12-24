@@ -67,6 +67,7 @@ object RosterTags {
     fun own(id: String) = "text_self_roster_own_$id"
     fun answered(id: String) = "text_self_roster_answered_$id"
     fun alreadyAnswered(id: String) = "txt_self_roster_already_answered_$id"
+    fun signing(id: String) = "txt_identity_management_roster_signing.$id"
     fun assent(id: String) = "btn_self_roster_assent_$id"
     fun objectTo(id: String) = "btn_self_roster_object_$id"
     fun settled(id: String) = "text_self_roster_settled_$id"
@@ -160,6 +161,8 @@ fun SelfRosterCard(viewModel: SelfRosterViewModel, labels: Map<String, String>, 
             Text(why, style = type.body, color = t.dim, modifier = Modifier.testable(RosterTags.TOO_OLD, why))
             return@Column
         }
+        // Nothing has been read yet. A later read keeps what stands here.
+        if (!state.loaded) StateBlock(ListState.Loading, tag = "state_identity_management_roster_list__loading", inline = true)
         state.refusal?.let { r ->
             RosterRefusalBlock(r.reasonId, r.detail, localizedString("mobile.roster_refused"), RosterTags.REFUSAL)
         }
@@ -359,6 +362,11 @@ private fun ProposalRow(s: RosterStanding, state: SelfRosterUiState, labels: Map
                     onClick = { viewModel.askObject(s) },
                 )
             }
+            // One answer at a time: while one is being signed, every change's two buttons are off.
+            if (state.working != null) {
+                val why = localizedString("mobile.roster_signing")
+                Text(why, style = type.label, color = t.dim, modifier = Modifier.testable(RosterTags.signing(id), why))
+            }
         }
     }
 }
@@ -368,7 +376,9 @@ private fun SettledLine(h: RosterSettled, labels: Map<String, String>, state: Se
     val t = CirisTheme.tokens
     val change = changeText(h.proposal, labels, state)
     val line = when (h.how) {
-        RosterSettledHow.LANDED -> localizedString("mobile.roster_settled_landed", "change", change)
+        RosterSettledHow.LANDED ->
+            if (h.released) localizedString("mobile.roster_settled_released", mapOf("change" to change, "device" to deviceName(h.proposal.target, labels, state)))
+            else localizedString("mobile.roster_settled_landed", "change", change)
         RosterSettledHow.CLOSED -> localizedString("mobile.roster_settled_closed", "change", change)
         RosterSettledHow.CANCELLED -> localizedString("mobile.roster_settled_cancelled", mapOf("change" to change, "reason" to cancelledReasonText(h.reason)))
         RosterSettledHow.REFUSED -> localizedString("mobile.roster_settled_refused", mapOf("change" to change, "reason" to refusedReasonText(h.reason)))
@@ -376,6 +386,6 @@ private fun SettledLine(h: RosterSettled, labels: Map<String, String>, state: Se
     Text(
         line, style = CirisTheme.type.label,
         color = if (h.how == RosterSettledHow.LANDED) t.ok else t.dim,
-        modifier = Modifier.padding(top = 2.dp).testable(RosterTags.settled(h.proposal.id), h.how.name.lowercase()),
+        modifier = Modifier.padding(top = 2.dp).testable(RosterTags.settled(h.proposal.id), if (h.released) "released" else h.how.name.lowercase()),
     )
 }

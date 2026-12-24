@@ -6,6 +6,13 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
+import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
+import ai.ciris.mobile.shared.viewmodels.Reading
+import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkInterfacesViewModel
 import ai.ciris.mobile.shared.viewmodels.federation.TransportRow
 import ai.ciris.mobile.shared.viewmodels.federation.TransportStatus
@@ -65,25 +72,12 @@ import kotlin.math.roundToInt
 fun NetworkInterfacesScreen(
     apiClient: CIRISApiClient,
     onIssueClick: (String) -> Unit = {},
+    vm: NetworkInterfacesViewModel = remember { NetworkInterfacesViewModel(apiClient) },
 ) {
-    val vm = remember { NetworkInterfacesViewModel(apiClient) }
-    val metrics by vm.metrics.collectAsState()
-    val rows by vm.transportRows.collectAsState()
-    val loading by vm.loading.collectAsState()
-    val error by vm.error.collectAsState()
-    val readFailure by vm.readFailure.collectAsState()
-    // The read's state, whatever is still drawn; the 10 s read is one too (CSD-048 `list`).
-    val listState = when {
-        loading -> "loading"
-        readFailure != null -> "error"
-        metrics == null -> "idle"
-        rows.isEmpty() -> "empty"
-        else -> "populated"
-    }
+    val transports by vm.transports.collectAsState()
 
-    // 10s polling — disposed when the screen leaves composition.
+    // Asked as the screen opens and every 10 s after; stopped when the screen leaves composition.
     DisposableEffect(vm) {
-        vm.refreshNow()
         vm.startAutoRefresh(10_000L)
         onDispose { vm.stopAutoRefresh() }
     }
@@ -112,91 +106,61 @@ fun NetworkInterfacesScreen(
                 .padding(padding)
                 .testable("screen_federation_interfaces"),
         ) {
-            Box(modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list", listState)) {
+            TransportList(transports, statusOf = vm::statusOf)
+        }
+    }
+}
+
+/** What the read came to (CSD-048 `list`): one state at a time, and a row only of an answer that names transports. */
+@Composable
+internal fun TransportList(read: Reading<List<TransportRow>?>, statusOf: (TransportRow) -> TransportStatus) {
+    val state = read.stateWord { rows ->
+        when {
+            rows == null -> "not_on_this_node"
+            rows.isEmpty() -> "empty"
+            else -> "populated"
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list", state)) {
+        when (read) {
+            Reading.Idle -> Box(Modifier.fillMaxSize().testable("state_federation_interfaces_list__idle"))
+            Reading.Pending -> Box(
+                modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list__loading"),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+            is Reading.NotAnswered -> ReadFailureBlock(
+                failure = read.failure,
+                tagPrefix = "federation_interfaces",
+                refusedTag = "state_federation_interfaces_list__refused",
+                modifier = Modifier.padding(32.dp),
+            )
+            is Reading.Answered -> {
+                val rows = read.value
                 when {
-                    rows.isEmpty() && loading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list__loading"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                    // No snapshot was read: which failure, not "no transports"
-                    // with a red line beneath it (CSD-048).
-                    rows.isEmpty() && readFailure != null -> {
-                        ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                            failure = readFailure!!,
-                            tagPrefix = "federation_interfaces",
-                            refusedTag = "state_federation_interfaces_list__refused",
-                            modifier = Modifier.padding(32.dp),
-                        )
-                    }
-                    rows.isEmpty() -> {
-                        EmptyTransports(error = null)
-                    }
-                    else -> {
-                        LazyColumn(
-                            // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                            state = rememberTestableLazyListState(name = "network_interfaces_list"),
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            error?.let { msg ->
-                                item { TransientError(msg) }
-                            }
-                            items(rows, key = { it.id }) { row ->
-                                TransportCard(row = row, status = vm.statusOf(row))
-                            }
+                    rows == null -> StateBlock(
+                        ListState.Empty(localizedString("network.interfaces.not_counted"), glyph = GlyphName.INFO),
+                        tag = "state_federation_interfaces_list__not_on_this_node",
+                    )
+                    rows.isEmpty() -> StateBlock(
+                        ListState.Empty(localizedString("network.interfaces.none_reported")),
+                        tag = "empty_interfaces",
+                    )
+                    else -> LazyColumn(
+                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                        state = rememberTestableLazyListState(name = "network_interfaces_list"),
+                        modifier = Modifier.fillMaxSize().testable("state_federation_interfaces_list__populated"),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(rows, key = { it.id }) { row ->
+                            TransportCard(row = row, status = statusOf(row))
                         }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyTransports(error: String?) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = localizedString("network.interfaces.empty"),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("empty_interfaces"),
-        )
-        if (error != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = error,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransientError(message: String) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-        ),
-    ) {
-        Text(
-            text = message,
-            modifier = Modifier.padding(12.dp),
-            color = MaterialTheme.colorScheme.onErrorContainer,
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }
 
@@ -242,12 +206,12 @@ private fun TransportCard(row: TransportRow, status: TransportStatus) {
             )
             MetricRow(
                 key = localizedString("network.interfaces.row.bytes_in"),
-                value = "${formatBytes(row.bytesIn)}↑",
+                value = row.bytesIn?.let { "${formatBytes(it)}↑" } ?: NOT_READ,
                 tag = "stat_federation_interfaces_bytes_in.${row.id}",
             )
             MetricRow(
                 key = localizedString("network.interfaces.row.bytes_out"),
-                value = "${formatBytes(row.bytesOut)}↓",
+                value = row.bytesOut?.let { "${formatBytes(it)}↓" } ?: NOT_READ,
                 tag = "stat_federation_interfaces_bytes_out.${row.id}",
             )
             MetricRow(
@@ -318,7 +282,7 @@ private fun formatReach(row: TransportRow): String {
     val ratio = row.reachRatio
     val count = row.peerCount
     return if (ratio == null || count == null) {
-        localizedString("network.interfaces.not_measured")
+        NOT_READ
     } else {
         val pct = (ratio * 100).roundToInt()
         "$pct% ($count ${localizedString("network.interfaces.peers")})"

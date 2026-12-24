@@ -331,6 +331,14 @@ jobs:
           python3 client/tools/check_disabled_press.py --self-test
           python3 client/tools/check_disabled_press.py
 
+      - name: A value the code fills into a sentence has a place in it
+        # HEURISTIC (a reading of the Kotlin against the English bundle), with no baseline. 3.1.2 gave seventeen
+        # sentences a value they had no place for: "Updated" without a date, "Nodes" without a number, in every
+        # language and without a word. The reverse shows a person "{count}". --self-test plants each first.
+        run: |
+          python3 client/tools/check_string_values.py --self-test
+          python3 client/tools/check_string_values.py
+
       - name: Every screen scrolls, on every branch, in a container the harness can drive
         # HEURISTIC (a reading of the Kotlin, not a layout). 0.6.15, Android: over an empty contact
         # list People drew the forced add card and the contact requests into a plain Column, and a
