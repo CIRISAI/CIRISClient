@@ -3105,7 +3105,7 @@ PREFIX_CALLEES: dict[str, list[str]] = {
                            "btn_destructive_confirm_{p}", "btn_destructive_cancel_{p}"],  # AttestationSheets.kt
     "HolderSignInputs": _HOLDER,                                                       # AttestationSheets.kt
     "HardwareScrubSheet": ["scrub_sheet_{p}", "input_scrub_module_{p}", "btn_scrub_submit_{p}",
-                           "btn_scrub_cancel_{p}"] + _HOLDER,                          # AttestationSheets.kt
+                           "btn_scrub_submit_{p}__reason", "btn_scrub_cancel_{p}"] + _HOLDER,  # AttestationSheets.kt
     "TargetPicker": ["dd_target_{p}", "mi_target_{p}_$n", "accord_target_resolved_{p}"],  # AccordScreen.kt
     "CeremonyBlock": ["ceremony_{p}", "{p}_signed_of", "{p}_signer_$signer", "btn_{p}_sign",
                       "btn_{p}_refuse"],                                               # primitives/CeremonyBlock.kt

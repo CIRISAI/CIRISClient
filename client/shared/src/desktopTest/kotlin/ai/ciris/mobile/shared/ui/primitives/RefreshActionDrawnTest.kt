@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.ui.primitives
 import ai.ciris.mobile.shared.platform.TestAutomation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.use
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest

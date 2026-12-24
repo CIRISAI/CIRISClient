@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.ROSTER_W_SELF_DEFAULT_SECS
 import ai.ciris.mobile.shared.models.federation.RosterProposal
 import ai.ciris.mobile.shared.models.federation.RosterStanding
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -259,7 +258,7 @@ class SelfRosterViewModel(
                 )
             }
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "list failed: ${errorForLog(e)}");
+            PlatformLogger.w(TAG, "list failed: ${e.message}");
             { s -> s.copy(loaded = true, loading = false, refusal = null, readFailed = true) }
         }
         _state.value = if (epoch == started) apply(_state.value) else _state.value.copy(loading = false)

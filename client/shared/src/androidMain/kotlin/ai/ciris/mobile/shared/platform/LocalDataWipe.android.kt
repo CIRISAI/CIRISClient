@@ -68,7 +68,7 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
                 }
             }
         }.onFailure {
-            Log.e(TAG, "prefs clear failed: ${errorForLog(it)}")
+            Log.e(TAG, "prefs clear failed: ${it.message}")
             ok = false
         }
     }

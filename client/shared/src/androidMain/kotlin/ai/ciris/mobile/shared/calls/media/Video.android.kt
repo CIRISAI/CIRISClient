@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.calls.media
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import android.util.Log
 
 /**
@@ -14,7 +13,7 @@ actual fun createVideoEncoder(width: Int, height: Int, fps: Int, bitrate: Int): 
     if (av1 != null) AndroidVideoEncoder(av1, "video/av01", fps, bitrate)
     else AomVideoEncoder.open(width, height, fps, bitrate)
         ?: avcEncoder()?.let { AndroidVideoEncoder(it, "video/avc", fps, bitrate) }
-}.onFailure { Log.e("CallVideo", "no video encoder: ${errorForLog(it)}") }.getOrNull()
+}.onFailure { Log.e("CallVideo", "no video encoder", it) }.getOrNull()
 
 /**
  * H.264: hardware, else the platform's software decoder. AV1, which every client

@@ -1,11 +1,8 @@
 {
- "state": "x1",
+ "state": "cT",
  "tests": [
-  "*AccordReadsWireTest*",
+  "*ConfigScreenDrawnTest*",
   "*ConfigWireTest*",
-  "*Accord*",
-  "*TypedSecretsStayPutTest*",
-  "*LogSecretsScanTest*",
-  "*ErrorForLogTest*"
+  "*AskedAndToldTest*"
  ]
 }

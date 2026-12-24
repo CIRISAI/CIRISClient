@@ -80,7 +80,6 @@ import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.ChatTranscript
 import ai.ciris.mobile.shared.models.chat.SendChatMessageResult
 import ai.ciris.mobile.shared.models.chat.ChatMessageHistory
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.viewmodels.AgentTemplateInfo
 import ai.ciris.mobile.shared.viewmodels.CheckDetail
@@ -706,7 +705,7 @@ class CIRISApiClient internal constructor(
 
     private fun logException(method: String, e: Exception, context: String = "") {
         val contextStr = if (context.isNotEmpty()) " | Context: $context" else ""
-        PlatformLogger.e(TAG, "[$method] Exception: ${errorForLog(e)}$contextStr")
+        PlatformLogger.e(TAG, "[$method] Exception: ${e::class.simpleName}: ${e.message}$contextStr", e)
     }
 
     private val jsonConfig = Json {
@@ -1062,8 +1061,8 @@ class CIRISApiClient internal constructor(
                     ?: AttachmentPolicyRead.Failed("no policy in the body")
             }
         } catch (e: Exception) {
-            logWarn(method, "policy read failed: ${errorForLog(e)}")
-            AttachmentPolicyRead.Failed(errorForLog(e))
+            logWarn(method, "policy read failed: ${e::class.simpleName}: ${e.message}")
+            AttachmentPolicyRead.Failed(e.message ?: e::class.simpleName.orEmpty())
         } finally {
             client.close()
         }
@@ -1319,7 +1318,7 @@ class CIRISApiClient internal constructor(
             throw e
         } catch (e: Exception) {
             // Expected — server dies before responding
-            logInfo(method, "Server shutdown (expected error): ${errorForLog(e)}")
+            logInfo(method, "Server shutdown (expected error): ${e.message}")
             null
         } finally {
             client.close()
@@ -1388,7 +1387,7 @@ class CIRISApiClient internal constructor(
                 false
             }
         } catch (e: Exception) {
-            logInfo(method, "link request failed: ${errorForLog(e)}")
+            logInfo(method, "link request failed: ${e.message}")
             false
         } finally {
             client.close()
@@ -1457,7 +1456,7 @@ class CIRISApiClient internal constructor(
             when {
                 response.status.isSuccess() -> {
                     val root = Json.parseToJsonElement(body).jsonObject
-                    val status = parseAgentModeStatus(body)
+                    val status = parseAgentModeStatus(body, asked = mode)
                     val requiresRestart = root["requires_restart"]?.jsonPrimitive?.booleanOrNull ?: true
                     AgentModeChangeResult.Success(status, requiresRestart)
                 }
@@ -1480,22 +1479,21 @@ class CIRISApiClient internal constructor(
      * Decode an [AgentModeStatus] from a `{"data": {...}}`-wrapped response.
      * Used by both GET (envelope = SuccessResponse) and PUT (envelope adds
      * `requires_restart`). Tolerates an unwrapped `{...}` body for resilience.
-     * An answer that names none of the three modes is no reading: no mode stands in for it.
+     *
+     * An answer that names no mode this app knows is no reading of the mode, so the GET fails (CSD-036). A PUT that was
+     * accepted set the mode it [asked] for, whatever its answer repeats of it.
      */
-    private fun parseAgentModeStatus(rawBody: String): AgentModeStatus {
+    private fun parseAgentModeStatus(rawBody: String, asked: AgentMode? = null): AgentModeStatus {
         val root = Json.parseToJsonElement(rawBody).jsonObject
         val data = root["data"]?.jsonObject ?: root
-        val modeStr = data["mode"]?.jsonPrimitive?.contentOrNull
-        val available = data["available_disk_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-        val minimum = data["server_minimum_disk_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-        val eligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull ?: false
-        val dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: ""
+        val named = AgentMode.fromWire(data["mode"]?.jsonPrimitive?.contentOrNull) ?: asked
+            ?: throw IllegalStateException("the agent-mode answer names no mode this app knows")
         return AgentModeStatus(
-            mode = AgentMode.fromWire(modeStr) ?: throw IllegalStateException("The answer names no mode"),
-            availableDiskBytes = available,
-            serverMinimumDiskBytes = minimum,
-            serverEligible = eligible,
-            dataDir = dataDir,
+            mode = named,
+            availableDiskBytes = data["available_disk_bytes"]?.jsonPrimitive?.longOrNull,
+            serverMinimumDiskBytes = data["server_minimum_disk_bytes"]?.jsonPrimitive?.longOrNull,
+            serverEligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull,
+            dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: "",
         )
     }
 
@@ -1608,7 +1606,7 @@ class CIRISApiClient internal constructor(
             // resolves to could not carry one, and a fallback that says more
             // than its translation would make the sentence change with the
             // reader's language. The status goes to the log instead.
-            logWarn("parseAdminRefusal", "unparsable refusal body (${status.value}): ${errorForLog(e)}")
+            logWarn("parseAdminRefusal", "unparsable refusal body (${status.value}): ${e.message}")
             AdminRefusal(
                 refusal = "unparsable_response",
                 message = AdminMessage(
@@ -2719,7 +2717,7 @@ class CIRISApiClient internal constructor(
                 val o = jsonConfig.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
                 return ai.ciris.mobile.shared.calls.ReachMember.parseList(o)
             } catch (e: Exception) {
-                logInfo("callReach", "no reach: ${errorForLog(e)}")
+                logInfo("callReach", "no reach: ${e.message?.take(120)}")
                 return null
             } finally {
                 client.close()
@@ -2738,7 +2736,7 @@ class CIRISApiClient internal constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logInfo("callJoined", "not read: ${errorForLog(e)}")
+                logInfo("callJoined", "not read: ${e.message?.take(120)}")
                 return null
             } finally {
                 client.close()
@@ -2885,7 +2883,7 @@ class CIRISApiClient internal constructor(
                 http.webSocketSession(url) { auth?.let { header("Authorization", it) } }
             } catch (e: Exception) {
                 // The URL carries the ticket, so only the path is logged.
-                logInfo("openCallSocket", "failed for $path: ${errorForLog(e)}")
+                logInfo("openCallSocket", "failed for $path: ${e::class.simpleName}: ${ai.ciris.mobile.shared.calls.redactTicket(e.message)}")
                 http.close()
                 throw e
             }
@@ -4076,7 +4074,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) return null
             jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.SigninState.serializer(), response.bodyAsText())
         } catch (e: Exception) {
-            logDebug("getSigninState", "signin-state unavailable: ${errorForLog(e)}")
+            logDebug("getSigninState", "signin-state unavailable: ${e.message?.take(80)}")
             null
         } finally {
             client.close()
@@ -4348,7 +4346,7 @@ class CIRISApiClient internal constructor(
                 val reason = obj?.get("reason_id")?.jsonPrimitive?.contentOrNull
                 val detail = obj?.get("error")?.jsonPrimitive?.contentOrNull
                     ?: obj?.get("detail")?.jsonPrimitive?.contentOrNull
-                throw answered(response, detail ?: "Could not link $provider (${response.status})").also {
+                throw RuntimeException(detail ?: "Could not link $provider (${response.status})", null).also {
                     logError(method, "status=${response.status} reason_id=${reason ?: "<none>"} answer=${answerForLog(raw)}")
                 }
             }
@@ -4520,8 +4518,8 @@ class CIRISApiClient internal constructor(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "ownership probe got no answer from $nodeUrl: ${errorForLog(e)}")
-            NodeOwnershipProbe.Unknown(errorForLog(e))
+            logWarn(method, "ownership probe got no answer from $nodeUrl: ${e.message}")
+            NodeOwnershipProbe.Unknown(e.message ?: e::class.simpleName ?: "exception")
         } finally {
             client.close()
         }
@@ -4571,7 +4569,7 @@ class CIRISApiClient internal constructor(
             ownerOauthProvider != null && ownerOauthExternalId != null -> "oauth:$ownerOauthProvider"
             else -> "NONE (owner will have no session path)"
         }
-        logInfo(method, "POST $localNodeUrl/v1/setup/claim-remote node_code=${nodeCode.length} characters cohort=$cohortScope owner_session=$sessionPath")
+        logInfo(method, "POST $localNodeUrl/v1/setup/claim-remote node_code=${nodeCode.take(20)}… cohort=$cohortScope owner_session=$sessionPath")
         val client = federationHttpClient()
         return try {
             // Both halves or neither — a half pair is a ROOT cert the OAuth
@@ -5169,7 +5167,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): String {
         val method = "approveDeviceCode"
-        logInfo(method, "POST $nodeUrl/v1/auth/device/approve user_code=${userCode.length} characters")
+        logInfo(method, "POST $nodeUrl/v1/auth/device/approve user_code=$userCode")
         val client = federationHttpClient()
         return try {
             val response = client.post("$nodeUrl/v1/auth/device/approve") {
@@ -5231,7 +5229,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): String {
         val method = "denyDeviceCode"
-        logInfo(method, "POST $nodeUrl/v1/auth/device/deny user_code=${userCode.length} characters")
+        logInfo(method, "POST $nodeUrl/v1/auth/device/deny user_code=$userCode")
         val client = federationHttpClient()
         return try {
             val response = client.post("$nodeUrl/v1/auth/device/deny") {
@@ -5474,7 +5472,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "add occurrence failed: ${response.status}: ${raw.take(200)}")
+                throw RuntimeException("add occurrence failed: ${response.status}: ${raw.take(200)}")
             }
             decodeFederationEnvelope(
                 raw,
@@ -5572,7 +5570,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.PortableOccurrenceResponse {
         val method = "createPortableOccurrence"
-        logInfo(method, "POST $nodeUrl/v1/self/occurrence/portable target=given label=${label != null}")
+        logInfo(method, "POST $nodeUrl/v1/self/occurrence/portable target=$targetDir label=${label != null}")
         val client = federationHttpClient()
         return try {
             val bodyText = jsonConfig.encodeToString(
@@ -5589,14 +5587,14 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "create portable occurrence failed: ${response.status}: ${raw.take(200)}")
+                throw RuntimeException("create portable occurrence failed: ${response.status}: ${raw.take(200)}")
             }
             decodeFederationEnvelope(
                 raw,
                 ai.ciris.mobile.shared.models.federation.PortableOccurrenceResponse.serializer(),
             )
         } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl")
+            logException(method, e, "nodeUrl=$nodeUrl, targetDir=$targetDir")
             throw e
         } finally {
             client.close()
@@ -5622,7 +5620,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AssociateResponse {
         val method = "associateFedId"
-        logInfo(method, "POST $nodeUrl/v1/self/associate source=${if (sourceDir == null) "none" else "given"} yubikey=$yubikey")
+        logInfo(method, "POST $nodeUrl/v1/self/associate source=${sourceDir ?: "(none)"} yubikey=$yubikey")
         val client = federationHttpClient()
         return try {
             val bodyText = jsonConfig.encodeToString(
@@ -5648,7 +5646,7 @@ class CIRISApiClient internal constructor(
                 ai.ciris.mobile.shared.models.federation.AssociateResponse.serializer(),
             )
         } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl")
+            logException(method, e, "nodeUrl=$nodeUrl, sourceDir=$sourceDir")
             throw e
         } finally {
             client.close()
@@ -5674,7 +5672,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.KeysetInspection? {
         val method = "inspectKeysetFolder"
-        logInfo(method, "POST $nodeUrl/v1/self/identity/inspect dir=given")
+        logInfo(method, "POST $nodeUrl/v1/self/identity/inspect dir=$dir")
         val client = federationHttpClient()
         return try {
             val bodyText = jsonConfig.encodeToString(
@@ -5697,7 +5695,7 @@ class CIRISApiClient internal constructor(
                 )
             }
         } catch (e: Exception) {
-            logWarn(method, "inspect unavailable: ${errorForLog(e)}")
+            logWarn(method, "inspect unavailable: ${e.message}")
             null
         } finally {
             client.close()
@@ -5705,20 +5703,19 @@ class CIRISApiClient internal constructor(
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    //  THE MESH-CONFIG + COMMONS SURFACES (CIRISServer #346/#365 + #367)
-    //  src/mesh_config_surface.rs · src/commons_surface.rs
+    //  THE COMMONS SURFACE (CIRISServer #367)
+    //  src/commons_surface.rs
     //
-    //  Both surfaces answer with a BODY on non-2XX statuses, and the body is
+    //  The surface answers with a BODY on non-2XX statuses, and the body is
     //  the answer rather than an error page:
     //
-    //    GET /v1/mesh-config      503 + {standing:"unreadable", settings:null}
     //    GET /v1/commons/standing 404 + {standing:"action_unknown", fold:null}
     //                             503 + {standing:"unreadable",    fold:null}
     //    POST (any write door)    409 + {refused:true, refusal:"<token>"}
     //
     //  So these calls decode the body FIRST and only throw when it will not
     //  parse. Treating a 404 here as a transport failure would erase the very
-    //  distinction the two surfaces were built to preserve — "we could not
+    //  distinction the surface was built to preserve — "we could not
     //  ask" is a different fact from "nobody objected", and both are 200-shaped
     //  answers arriving on non-200 statuses.
     // ═══════════════════════════════════════════════════════════════════════
@@ -5745,154 +5742,7 @@ class CIRISApiClient internal constructor(
             jsonConfig.decodeFromString(serializer, raw)
         } catch (e: Exception) {
             logException(method, e, "status=$status, answer=${answerForLog(raw)}")
-            // The refusal stands behind it for the log ([errorForLog]): the page reads this as a failure.
-            throw RuntimeException("$method failed: $status: ${raw.take(200)}", NodeRefusal.fromBody(status.value, raw))
-        }
-    }
-
-    /**
-     * The effective mesh-config values, their provenance, their counting-down
-     * TTLs, the closed key registry and — the point of #365 — each key's
-     * `consumption` label. `GET {nodeUrl}/v1/mesh-config`.
-     *
-     * [now] pins the instant every TTL counts down from (RFC 3339), so a replay
-     * of an incident reads the same numbers twice.
-     */
-    suspend fun getMeshConfig(
-        now: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
-        token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigRead {
-        val method = "getMeshConfig"
-        val client = federationHttpClient()
-        return try {
-            val response = client.get("$nodeUrl/v1/mesh-config") {
-                token?.let { header("Authorization", "Bearer $it") }
-                now?.let { parameter("now", it) }
-            }
-            decodeSurfaceBody(
-                method,
-                response.bodyAsText(),
-                response.status,
-                ai.ciris.mobile.shared.models.surfaces.MeshConfigRead.serializer(),
-            ).also {
-                // Neither a plane nor the surface's own no: an ended session, or an AI assistant that is stopped. It
-                // reads as a plane with nothing in it, and is a read that failed (CSD-023).
-                if (!response.status.isSuccess() && it.standing.isBlank() && !it.refused) {
-                    throw answered(response, "API error: HTTP ${response.status.value}")
-                }
-            }
-        } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl")
-            throw e
-        } finally {
-            client.close()
-        }
-    }
-
-    /** Every mesh-config row this node holds, newest first — `GET {nodeUrl}/v1/mesh-config/history`. */
-    suspend fun getMeshConfigHistory(
-        limit: Int? = null,
-        now: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
-        token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigHistory {
-        val method = "getMeshConfigHistory"
-        val client = federationHttpClient()
-        return try {
-            val response = client.get("$nodeUrl/v1/mesh-config/history") {
-                token?.let { header("Authorization", "Bearer $it") }
-                limit?.let { parameter("limit", it) }
-                now?.let { parameter("now", it) }
-            }
-            decodeSurfaceBody(
-                method,
-                response.bodyAsText(),
-                response.status,
-                ai.ciris.mobile.shared.models.surfaces.MeshConfigHistory.serializer(),
-            )
-        } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl")
-            throw e
-        } finally {
-            client.close()
-        }
-    }
-
-    /**
-     * The durable path — `POST {nodeUrl}/v1/mesh-config/durable`. Owner-gated
-     * on the never-delegatable `wipe` verb.
-     *
-     * With `dry_run` the node signs and submits NOTHING and hands back the
-     * canonical envelope + `payload_sha256` a co-signer must sign. Which acts
-     * earn a durable setting is the substrate's ruling, re-read per call.
-     */
-    suspend fun postMeshConfigDurable(
-        request: ai.ciris.mobile.shared.models.surfaces.MeshConfigDurableRequest,
-        nodeUrl: String = LOCAL_NODE_URL,
-        token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult {
-        val method = "postMeshConfigDurable"
-        logInfo(method, "POST $nodeUrl/v1/mesh-config/durable key=${request.key} dry_run=${request.dryRun}")
-        val client = federationHttpClient()
-        return try {
-            val body = jsonConfig.encodeToString(
-                ai.ciris.mobile.shared.models.surfaces.MeshConfigDurableRequest.serializer(),
-                request,
-            )
-            val response = client.post("$nodeUrl/v1/mesh-config/durable") {
-                token?.let { header("Authorization", "Bearer $it") }
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }
-            decodeSurfaceBody(
-                method,
-                response.bodyAsText(),
-                response.status,
-                ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult.serializer(),
-            )
-        } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl, key=${request.key}")
-            throw e
-        } finally {
-            client.close()
-        }
-    }
-
-    /**
-     * The emergency relief path — `POST {nodeUrl}/v1/mesh-config/relief`.
-     * `ttl_hours` is mandatory: relief that does not expire is not relief. The
-     * BOUND is the substrate's (`ttl_too_long`); this client never clamps.
-     */
-    suspend fun postMeshConfigRelief(
-        request: ai.ciris.mobile.shared.models.surfaces.MeshConfigReliefRequest,
-        nodeUrl: String = LOCAL_NODE_URL,
-        token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult {
-        val method = "postMeshConfigRelief"
-        logInfo(method, "POST $nodeUrl/v1/mesh-config/relief key=${request.key} ttl_hours=${request.ttlHours}")
-        val client = federationHttpClient()
-        return try {
-            val body = jsonConfig.encodeToString(
-                ai.ciris.mobile.shared.models.surfaces.MeshConfigReliefRequest.serializer(),
-                request,
-            )
-            val response = client.post("$nodeUrl/v1/mesh-config/relief") {
-                token?.let { header("Authorization", "Bearer $it") }
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }
-            decodeSurfaceBody(
-                method,
-                response.bodyAsText(),
-                response.status,
-                ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult.serializer(),
-            )
-        } catch (e: Exception) {
-            logException(method, e, "nodeUrl=$nodeUrl, key=${request.key}")
-            throw e
-        } finally {
-            client.close()
+            throw RuntimeException("$method failed: $status: ${raw.take(200)}")
         }
     }
 
@@ -6172,7 +6022,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse {
         val method = "concurInvocation"
-        logInfo(method, "POST $nodeUrl/v1/accord/invocation/concur kind=$invocationKind id=$invocationId holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/invocation/concur kind=$invocationKind id=$invocationId holder=$holderKeyId usb=$mldsaUsbPath")
         // Touch-gated (slot 9c is touch-ALWAYS) — long timeout + the caller prompts.
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -6210,13 +6060,14 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * The surfaced NON-BINDING accord events (completed drills + announcements) —
-     * `GET {nodeUrl}/v1/accord/events` (CIRISServer#41). Public read.
+     * The accord's history — `GET {nodeUrl}/v1/accord/events`: completed drills + announcements
+     * (CIRISServer#41), and since 0.7.7 every row (`accord:history`). Public read. Null when the
+     * device has no such route (0.6.0 to 0.7.6: a bare 404).
      */
     suspend fun listAccordEvents(
         nodeUrl: String = LOCAL_NODE_URL,
         token: String? = accessToken,
-    ): ai.ciris.mobile.shared.models.federation.AccordEventsResponse {
+    ): ai.ciris.mobile.shared.models.federation.AccordEventsResponse? {
         val method = "listAccordEvents"
         val client = federationHttpClient()
         return try {
@@ -6224,8 +6075,9 @@ class CIRISApiClient internal constructor(
                 token?.let { header("Authorization", "Bearer $it") }
             }
             val raw = response.bodyAsText()
+            if (response.status == HttpStatusCode.NotFound && raw.isBlank()) return null
             if (!response.status.isSuccess()) {
-                throw answered(response, "list accord events failed: ${response.status}: ${raw.take(160)}")
+                throw nodeRefusal(method, response.status, raw)
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordEventsResponse.serializer(),
@@ -6358,7 +6210,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "get halt-status failed: ${response.status}: ${raw.take(160)}")
+                throw RuntimeException("get halt-status failed: ${response.status}: ${raw.take(160)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordHaltStatusResponse.serializer(),
@@ -6392,7 +6244,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse? {
         val method = "initiateDrill"
-        logInfo(method, "POST $nodeUrl/v1/accord/drill id=$invocationId holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/drill id=$invocationId holder=$holderKeyId usb=$mldsaUsbPath")
         // Touch-gated (slot 9c is touch-ALWAYS) — long timeout + the caller prompts.
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -6454,7 +6306,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AccordConcurResponse? {
         val method = "initiateHalt"
-        logInfo(method, "POST $nodeUrl/v1/accord/halt id=$invocationId holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/halt id=$invocationId holder=$holderKeyId usb=$mldsaUsbPath")
         // Touch-gated (slot 9c is touch-ALWAYS) — long timeout + the caller prompts.
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -6604,7 +6456,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AccordAnnounceResponse {
         val method = "initiateAnnounce"
-        logInfo(method, "POST $nodeUrl/v1/accord/announce len=${message.length} holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/announce len=${message.length} holder=$holderKeyId usb=$mldsaUsbPath")
         // Touch-gated (slot 9c is touch-ALWAYS) — long timeout + the caller prompts.
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -6670,7 +6522,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AccordProvisionResponse {
         val method = "provisionAccordHolder"
-        logInfo(method, "POST $nodeUrl/v1/accord/provision-holder key_id=$keyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/provision-holder key_id=$keyId usb=$mldsaUsbPath")
         // Touch-gated: slot 9c (touch policy ALWAYS) needs a physical touch per
         // Ed25519 sign — provisioning does THREE (USB ML-DSA wrap-challenge, holder
         // record, custody attestation). Long timeout + the caller surfaces the
@@ -6695,7 +6547,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "provision holder failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("provision holder failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AccordProvisionResponse.serializer(),
@@ -6742,7 +6594,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AdmitNodeResponse {
         val method = "admitNode"
-        logInfo(method, "POST $nodeUrl/v1/accord/admit-node holder=$holderKeyId target=$targetKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/admit-node holder=$holderKeyId target=$targetKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the scrub + anchor signatures; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -6770,13 +6622,13 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "admit node failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("admit node failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AdmitNodeResponse.serializer(),
                 raw,
             )
-            logInfo(method, "admitted target=$targetKeyId → seed saved")
+            logInfo(method, "admitted target=$targetKeyId → saved seed to ${parsed.savedTo}")
             parsed
         } catch (e: Exception) {
             val hint = if (e is io.ktor.client.plugins.HttpRequestTimeoutException) {
@@ -6808,7 +6660,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "list canonical servers failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("list canonical servers failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CanonicalServersResponse.serializer(),
@@ -6847,7 +6699,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.AddCanonicalServerResponse {
         val method = "addCanonicalServer"
-        logInfo(method, "POST $nodeUrl/v1/accord/canonical/add holder=$holderKeyId target=$targetKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/canonical/add holder=$holderKeyId target=$targetKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the scrub signature; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -6877,7 +6729,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "add canonical server failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("add canonical server failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.AddCanonicalServerResponse.serializer(),
@@ -6885,7 +6737,7 @@ class CIRISApiClient internal constructor(
             )
             logInfo(
                 method,
-                "added canonical=${parsed.canonicalKeyId} → admission records saved=${parsed.admissionRecordsPath != null}",
+                "added canonical=${parsed.canonicalKeyId} → admission records at ${parsed.admissionRecordsPath}",
             )
             parsed
         } catch (e: Exception) {
@@ -6928,7 +6780,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "withdraw canonical failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("withdraw canonical failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CanonicalWithdrawResponse.serializer(),
@@ -6959,7 +6811,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "list canonical withdrawals failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("list canonical withdrawals failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CanonicalWithdrawalsResponse.serializer(),
@@ -6998,7 +6850,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.ProposeCanonicalResponse {
         val method = "proposeCanonicalServer"
-        logInfo(method, "POST $nodeUrl/v1/accord/canonical/propose holder=$holderKeyId target=$targetKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/canonical/propose holder=$holderKeyId target=$targetKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the scrub signature; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7028,7 +6880,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "propose canonical failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("propose canonical failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.ProposeCanonicalResponse.serializer(),
@@ -7069,7 +6921,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.CosignCanonicalResponse {
         val method = "cosignCanonicalServer"
-        logInfo(method, "POST $nodeUrl/v1/accord/canonical/cosign holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/canonical/cosign holder=$holderKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the scrub signature; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7092,7 +6944,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "cosign canonical failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("cosign canonical failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CosignCanonicalResponse.serializer(),
@@ -7133,7 +6985,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.CiKeyProposeResponse {
         val method = "proposeCiKeys"
-        logInfo(method, "POST $nodeUrl/v1/accord/ci-key/propose holder=$holderKeyId targets=${targets.size} usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/ci-key/propose holder=$holderKeyId targets=${targets.size} usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the scrub signatures; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7165,7 +7017,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "propose ci-keys failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("propose ci-keys failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CiKeyProposeResponse.serializer(),
@@ -7205,7 +7057,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.CiKeyCosignResponse {
         val method = "cosignCiKeys"
-        logInfo(method, "POST $nodeUrl/v1/accord/ci-key/cosign holder=$holderKeyId partials=${partials.size} usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/ci-key/cosign holder=$holderKeyId partials=${partials.size} usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the scrub signatures; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7228,7 +7080,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "cosign ci-keys failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("cosign ci-keys failed: ${response.status}: ${raw.take(220)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CiKeyCosignResponse.serializer(),
@@ -7268,7 +7120,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "list pending co-scrubs failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("list pending co-scrubs failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.PendingCoscrubsResponse.serializer(),
@@ -7315,7 +7167,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "supersede canonical failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("supersede canonical failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.CanonicalSupersedeResponse.serializer(),
@@ -7403,7 +7255,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.GenesisSeedResponse {
         val method = "proposeGenesis"
-        logInfo(method, "POST $nodeUrl/v1/accord/genesis/propose holder=$holderKeyId serve=$serveKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/genesis/propose holder=$holderKeyId serve=$serveKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the seed signature; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7426,7 +7278,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "propose genesis seed failed: ${response.status}: ${genesisSeedError(raw)}")
+                throw RuntimeException("propose genesis seed failed: ${response.status}: ${genesisSeedError(raw)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.GenesisSeedResponse.serializer(),
@@ -7467,7 +7319,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.GenesisSeedResponse {
         val method = "cosignGenesis"
-        logInfo(method, "POST $nodeUrl/v1/accord/genesis/cosign holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/genesis/cosign holder=$holderKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch (slot 9c is touch-ALWAYS) for the seed signature; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7490,7 +7342,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "cosign genesis seed failed: ${response.status}: ${genesisSeedError(raw)}")
+                throw RuntimeException("cosign genesis seed failed: ${response.status}: ${genesisSeedError(raw)}")
             }
             val parsed = jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.GenesisSeedResponse.serializer(),
@@ -7769,7 +7621,7 @@ class CIRISApiClient internal constructor(
      * **YubiKey readiness** — `GET {nodeUrl}/v1/accord/yubikey-status` (loopback).
      * Reports whether an inserted YubiKey is ready for accord provisioning (detected,
      * FIPS-approved, slot 9C key + certificate) + the PIN/PUK tries remaining, so the
-     * ceremony UI can show "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY".
+     * ceremony UI can say whether one can be used here and what it lacks.
      * Never throws on a missing token — returns `detected=false` with a hint.
      */
 
@@ -7838,7 +7690,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "propose duty conferral failed: ${response.status}: ${raw.take(200)}")
+                throw RuntimeException("propose duty conferral failed: ${response.status}: ${raw.take(200)}")
             }
             decodeFederationEnvelope(
                 raw,
@@ -7876,7 +7728,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.DutyConferralResponse {
         val method = "cosignDutyConferral"
-        logInfo(method, "POST $nodeUrl/v1/accord/duty/cosign holder=$holderKeyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/duty/cosign holder=$holderKeyId usb=$mldsaUsbPath")
         logInfo(method, "needs a YubiKey touch for the scrub signature; waiting up to ${ceremonyTimeoutMillis / 1000}s")
         val client = federationHttpClient(ceremonyTimeoutMillis)
         return try {
@@ -7906,7 +7758,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "cosign duty conferral failed: ${response.status}: ${raw.take(200)}")
+                throw RuntimeException("cosign duty conferral failed: ${response.status}: ${raw.take(200)}")
             }
             decodeFederationEnvelope(
                 raw,
@@ -7933,7 +7785,7 @@ class CIRISApiClient internal constructor(
             if (response.status == HttpStatusCode.NotFound) throw RouteNotOnThisHost("/v1/accord/yubikey-status")
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw RuntimeException("HTTP ${response.status.value}: ${raw.take(200)}", NodeRefusal.fromBody(response.status.value, raw))
+                throw RuntimeException("HTTP ${response.status.value}: ${raw.take(200)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.YubiKeyStatus.serializer(),
@@ -8167,7 +8019,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "register holder failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("register holder failed: ${response.status}: ${raw.take(220)}")
             }
         } catch (e: Exception) {
             logException(method, e, "nodeUrl=$nodeUrl")
@@ -8204,7 +8056,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "genesis envelope failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("genesis envelope failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.GenesisEnvelopeResponse.serializer(),
@@ -8237,7 +8089,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.federation.CosignFamilyResponse {
         val method = "cosignAccordFamily"
-        logInfo(method, "POST $nodeUrl/v1/accord/family/cosign key_id=$keyId usb=given")
+        logInfo(method, "POST $nodeUrl/v1/accord/family/cosign key_id=$keyId usb=$mldsaUsbPath")
         // Touch-gated like provisioning: re-opens the YubiKey + signs the envelope
         // (slot 9c touch-ALWAYS). Long timeout + touch-each-blink prompt.
         logInfo(method, "this needs YubiKey touch(es) (slot 9c is touch-ALWAYS); waiting up to ${ceremonyTimeoutMillis / 1000}s")
@@ -8261,7 +8113,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "cosign family failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("cosign family failed: ${response.status}: ${raw.take(220)}")
             }
             logInfo(method, "cosigned key_id=$keyId")
             jsonConfig.decodeFromString(
@@ -8311,7 +8163,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "genesis assemble failed: ${response.status}: ${raw.take(220)}")
+                throw RuntimeException("genesis assemble failed: ${response.status}: ${raw.take(220)}")
             }
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.GenesisAssembleResponse.serializer(),
@@ -8327,9 +8179,9 @@ class CIRISApiClient internal constructor(
 
     // ─── THIS NODE'S TRUST ROOT (card: Accord › trust root) — CIRISServer#400 ──
     //
-    // `src/trust_root_api.rs`. All three are LOOPBACK-ONLY (`:422-424`,
-    // CIRISServer#652): a caller off the node's machine gets a bare 403 with no
-    // `reason_id`. Every non-2xx raises a typed [NodeRefusal] so the screen can tell
+    // `src/trust_root_api.rs`. All but the two public reads are LOOPBACK-ONLY (`:422-424`,
+    // CIRISServer#652): a caller off the node's machine gets a 403, bare on 0.5 and
+    // `auth.loopback_only` since. Every non-2xx raises a typed [NodeRefusal] so the screen can tell
     // "not on this machine" from "this node predates the route" from a typed
     // refusal (`trustRootFailure`); none of them returns an empty listing.
     // Node-owned: always the NODE url, never `$baseUrl` (CIRISAgent#1213).
@@ -8360,8 +8212,8 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * `GET {nodeUrl}/v1/trust-root/bundle` — the genesis bundle this node runs
-     * on (ciris-server 0.5.220, CIRISServer#726). PUBLIC: no loopback gate, no
+     * `GET {nodeUrl}/v1/trust-root/bundle` — the genesis bundle a node before 0.7 runs
+     * on (ciris-server 0.5.220, CIRISServer#726); see [getTrustRootLineage]. PUBLIC: no loopback gate, no
      * session. A node without the route answers a bare 404 ([NodeRefusal]).
      */
     suspend fun getTrustRootBundle(
@@ -8386,9 +8238,35 @@ class CIRISApiClient internal constructor(
     }
 
     /**
-     * `POST {nodeUrl}/v1/trust-root/import` — install AND accept a portable seed.
-     * [bundle] rides verbatim; [allegianceFrom] is the source node's read-API base
-     * URL, optional (`trust_root_api.rs:207-212`).
+     * `GET {nodeUrl}/v1/trust-root/lineage-head` — the genesis this device runs on, by its object id, and the head of its
+     * lineage (0.7.0). PUBLIC, as the bundle was. The older route serves the registry's frozen body since then, the same
+     * on every node, so [getTrustRootBundle] is for a server that has no such route (a bare 404).
+     */
+    suspend fun getTrustRootLineage(
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.models.federation.TrustRootLineageDto {
+        val method = "getTrustRootLineage"
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/trust-root/lineage-head")
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            jsonConfig.decodeFromString(
+                ai.ciris.mobile.shared.models.federation.TrustRootLineageDto.serializer(),
+                raw,
+            )
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `POST {nodeUrl}/v1/trust-root/import` — adopt a portable seed: its signed statements as they came, or the whole
+     * bundle where the seed is of the 0.5 form (`trustRootImportBody`). [allegianceFrom] is the source node's read-API
+     * base URL, optional, and read by a 0.5 node only (`trust_root_api.rs:207-212`).
      */
     suspend fun importTrustRoot(
         bundle: kotlinx.serialization.json.JsonElement,
@@ -8400,10 +8278,7 @@ class CIRISApiClient internal constructor(
         logInfo(method, "POST $nodeUrl/v1/trust-root/import allegiance_from=${allegianceFrom ?: "(none)"}")
         val client = federationHttpClient()
         return try {
-            val bodyJson = buildJsonObject {
-                put("bundle", bundle)
-                allegianceFrom?.trim()?.takeIf { it.isNotEmpty() }?.let { put("allegiance_from", JsonPrimitive(it)) }
-            }
+            val bodyJson = ai.ciris.mobile.shared.models.federation.trustRootImportBody(bundle, allegianceFrom)
             val response = client.post("$nodeUrl/v1/trust-root/import") {
                 token?.let { header("Authorization", "Bearer $it") }
                 contentType(ContentType.Application.Json)
@@ -8440,6 +8315,36 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.TrustRootUntrustResult.serializer(),
+                raw,
+            )
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `POST {nodeUrl}/v1/trust-root/{root_key_id}/accept` — the owner trusts a root again that this device holds
+     * (0.7.7, `src/trust_root_api.rs:225-277`): the way back from [untrustRoot]. The device signs with the owner's key.
+     */
+    suspend fun acceptTrustRoot(
+        rootKeyId: String,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.federation.TrustRootAcceptResult {
+        val method = "acceptTrustRoot"
+        logInfo(method, "POST $nodeUrl/v1/trust-root/$rootKeyId/accept")
+        val client = federationHttpClient()
+        return try {
+            val response = client.post("$nodeUrl/v1/trust-root/${rootKeyId.encodeURLPathPart()}/accept") {
+                token?.let { header("Authorization", "Bearer $it") }
+            }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            jsonConfig.decodeFromString(
+                ai.ciris.mobile.shared.models.federation.TrustRootAcceptResult.serializer(),
                 raw,
             )
         } catch (e: Exception) {
@@ -8632,7 +8537,7 @@ class CIRISApiClient internal constructor(
             val obj = Json.parseToJsonElement(raw).jsonObject
             val tokenValue = obj["access_token"]?.jsonPrimitive?.content
             if (tokenValue.isNullOrBlank()) {
-                throw RuntimeException("node login: no access_token in response: ${answerForLog(raw)}")
+                throw RuntimeException("node login: no access_token in response: ${raw.take(200)}")
             }
             logInfo(
                 method,
@@ -8703,7 +8608,7 @@ class CIRISApiClient internal constructor(
                 }
                 // Envelope-tolerant first-key extraction: [{"key_id": ...}] or {"data":[...]}
                 Regex("\"key_id\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
-                    ?: throw RuntimeException("no canonical server in: ${answerForLog(raw)}")
+                    ?: throw RuntimeException("no canonical server in: ${raw.take(200)}")
             }
             val prefixesJson = attestationPrefixes.joinToString(",") { "\"$it\"" }
             logInfo(method, "POST $localNodeUrl/v1/federation/consent peer=$peer scope=$attestationPrefixes")
@@ -9080,7 +8985,7 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw answered(response, "set age-assurance failed: ${response.status}: ${raw.take(200)}")
+                throw RuntimeException("set age-assurance failed: ${response.status}: ${raw.take(200)}")
             }
             decodeFederationEnvelope(raw, SetAgeResponse.serializer())
         } catch (e: Exception) {
@@ -9287,7 +9192,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): WatchlistListResponse {
         val method = "getWatchlist"
-        logDebug(method, "GET $nodeUrl/v1/safety/watchlist/{group}")
+        logDebug(method, "GET $nodeUrl/v1/safety/watchlist/$groupKeyId")
         val client = federationHttpClient()
         return try {
             val response = client.get("$nodeUrl/v1/safety/watchlist/$groupKeyId") {
@@ -9298,7 +9203,7 @@ class CIRISApiClient internal constructor(
             }
             decodeFederationEnvelope(response.bodyAsText(), WatchlistListResponse.serializer())
         } catch (e: Exception) {
-            logException(method, e, "groupKeyId=${groupKeyId.length} characters")
+            logException(method, e, "groupKeyId=$groupKeyId")
             throw e
         } finally {
             client.close()
@@ -9327,7 +9232,7 @@ class CIRISApiClient internal constructor(
         token: String? = accessToken,
     ): WatchlistResponse {
         val method = "setWatchlist"
-        logInfo(method, "POST $nodeUrl/v1/safety/watchlist group=${groupKeyId.length} characters id=$watchlistId enabled=$enabled class=$watchlistClass")
+        logInfo(method, "POST $nodeUrl/v1/safety/watchlist group=${groupKeyId.take(16)}… id=$watchlistId enabled=$enabled class=$watchlistClass")
         val client = federationHttpClient()
         return try {
             val request = WatchlistRequest(
@@ -9602,7 +9507,7 @@ class CIRISApiClient internal constructor(
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        logDebug("getOwnerHint", "no owner hint (${errorForLog(e)})")
+        logDebug("getOwnerHint", "no owner hint (${e::class.simpleName}: ${e.message?.take(60)})")
         null
     }
 
@@ -9623,7 +9528,7 @@ class CIRISApiClient internal constructor(
             if (!response.success) {
                 // Typed: which refusal it was is in the reason id, and a sign-in the node could not check is none (CIRISClient#699).
                 val said = answered(response, "Google auth failed: HTTP ${response.status}")
-                logError(method, "The server refused: ${errorForLog(said)}")
+                logError(method, "Server returned ${response.status}: ${said.refusal.reasonId ?: "no reason id"} ${said.refusal.detail.orEmpty()}")
                 throw said
             }
 
@@ -9850,7 +9755,7 @@ class CIRISApiClient internal constructor(
             val body = response.body()
             val data = body.`data` ?: throw RuntimeException("API returned null data")
 
-            logInfo(method, "Transition result: success=${data.success}, currentState=${data.currentState}, previousState=${data.previousState}")
+            logInfo(method, "Transition result: success=${data.success}, currentState=${data.currentState}, previousState=${data.previousState}, message=${data.message}")
 
             StateTransitionResult(
                 success = data.success,
@@ -10333,7 +10238,7 @@ class CIRISApiClient internal constructor(
 
             val body = response.body<DiscoverLlmApiResponse>()
             val data = body.data ?: throw RuntimeException("API returned null data")
-            if (!data.error.isNullOrBlank()) throw RuntimeException("The search failed: ${answerForLog(data.error)}")
+            if (!data.error.isNullOrBlank()) throw RuntimeException("The search failed: ${data.error}")
 
             val servers = data.servers?.map { server ->
                 DiscoveredLlmServer(
@@ -10462,7 +10367,7 @@ class CIRISApiClient internal constructor(
                 downloadSize = data.downloadSize
             )
 
-            logInfo(method, "Start server result: success=${result.success}")
+            logInfo(method, "Start server result: success=${result.success}, message=${result.message}")
             result
         } catch (e: Exception) {
             logException(method, e)
@@ -10543,6 +10448,7 @@ class CIRISApiClient internal constructor(
         return try {
             // Use auth/attestation endpoint for cached attestation (fast, no network calls)
             // Falls back to setup/verify-status only during first-run setup with Play Integrity
+            var deviceAnswer = false
             val response = if (playIntegrityToken != null && playIntegrityNonce != null) {
                 // Full attestation with Play Integrity - use setup endpoint (first-run only)
                 client.get("$baseUrl/v1/setup/verify-status?mode=full&play_integrity_token=$playIntegrityToken&play_integrity_nonce=$playIntegrityNonce")
@@ -10559,17 +10465,19 @@ class CIRISApiClient internal constructor(
                 // new path is not asked again until the mode or the address changes. `refresh` rides on both.
                 val q = if (refresh) "?refresh=true" else ""
                 val system = "$baseUrl/v1/system/verify-status$q"
-                if (isNodeMode() || agentVerifyStatusAbsent) client.get(system)
+                // This device speaking for itself: its answer carries no level of the AI assistant's (CSD-052).
+                suspend fun askDevice() = client.get(system).also { deviceAnswer = true }
+                if (isNodeMode() || agentVerifyStatusAbsent) askDevice()
                 else {
                     val fromAssistant = client.get("$baseUrl$AGENT_VERIFY_STATUS_PATH$q")
                     when {
                         fromAssistant.status == HttpStatusCode.NotFound -> {
                             agentVerifyStatusAbsent = true
                             logInfo(method, "$AGENT_VERIFY_STATUS_PATH: 404 (an assistant before 3.1); reading the node's $SYSTEM_VERIFY_STATUS_PATH")
-                            client.get(system)
+                            askDevice()
                         }
                         // Not probed yet: whether an assistant is here is not known, so a refusal is not taken as its answer.
-                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> client.get(system)
+                        clientMode == null && fromAssistant.status != HttpStatusCode.OK -> askDevice()
                         else -> fromAssistant
                     }
                 }
@@ -10608,6 +10516,7 @@ class CIRISApiClient internal constructor(
                 verifyVersion = (data["verify_version"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.content,
                 manifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["manifest"]),
                 agentManifest = ai.ciris.mobile.shared.viewmodels.SoftwareManifest.parse(data["agent_manifest"]),
+                deviceAnswer = deviceAnswer,
                 agentVersion = (data["agent_version"] as? JsonPrimitive)?.content,
                 hardwareType = (data["hardware_type"] as? JsonPrimitive)?.content,
                 keyStatus = (data["key_status"] as? JsonPrimitive)?.content ?: "none",
@@ -10792,7 +10701,7 @@ class CIRISApiClient internal constructor(
         val method = "pollNodeAuthStatus"
         logInfo(method, "========== POLL START ==========")
         logInfo(method, "deviceCode: ${deviceCode.length} chars")
-        logInfo(method, "portalUrl: ${portalUrl.substringBefore('?')}")
+        logInfo(method, "portalUrl: $portalUrl")
         val fullUrl = "$LOCAL_NODE_URL/v1/setup/connect-node/status"
         logInfo(method, "Full URL: $fullUrl")
 
@@ -10822,12 +10731,12 @@ class CIRISApiClient internal constructor(
             // The answer itself is never logged: a completed poll carries what the device is given.
             logInfo(method, "Response body: ${bodyText.length} chars")
             val result = DeviceAuthWire.parsePoll(root ?: throw DeviceAuthRefused("Invalid response format"))
-            logInfo(method, "Parsed response: status=${result.status}, template=${result.template}, error=${result.error != null}")
+            logInfo(method, "Parsed response: status=${result.status}, template=${result.template}, error=${result.error}")
             logInfo(method, "========== POLL END (returning result) ==========")
             result
         } catch (e: Exception) {
             logException(method, e)
-            logInfo(method, "========== POLL END (exception: ${errorForLog(e)}) ==========")
+            logInfo(method, "========== POLL END (exception: ${e.message}) ==========")
             throw e
         } finally {
             client.close()
@@ -10866,7 +10775,7 @@ class CIRISApiClient internal constructor(
             success
         } catch (e: Exception) {
             // Non-fatal - log but don't throw since this is cleanup
-            logWarn(method, "Failed to reset device auth on server: ${errorForLog(e)}")
+            logWarn(method, "Failed to reset device auth on server: ${e.message}")
             false
         } finally {
             client.close()
@@ -11077,7 +10986,7 @@ class CIRISApiClient internal constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWarn(method, "Failed to get CIRIS services status: ${errorForLog(e)}, assuming enabled")
+                logWarn(method, "Failed to get CIRIS services status: ${e.message}, assuming enabled")
                 null
             }
 
@@ -11093,7 +11002,7 @@ class CIRISApiClient internal constructor(
             val isCirisProxy = cirisServicesEnabled != false && urlIsCirisProxy
 
             logDebug(method, "LLM Config: provider=${data.llmProvider}, model=${data.llmModel}, " +
-                    "address=${if (llmBaseUrl.isEmpty()) "none" else "given"}, isCirisProxy=$isCirisProxy, cirisServicesEnabled=$cirisServicesEnabled, " +
+                    "baseUrl=$llmBaseUrl, isCirisProxy=$isCirisProxy, cirisServicesEnabled=$cirisServicesEnabled, " +
                     "apiKeySet=${data.llmApiKeySet}")
 
             client.close()
@@ -11906,7 +11815,7 @@ class CIRISApiClient internal constructor(
                     logInfo(method, "Parsed ${itemsList.size} discovered items")
                     itemsList
                 } catch (e: Exception) {
-                    logError(method, "Failed to parse discovered_items: ${errorForLog(e)}")
+                    logError(method, "Failed to parse discovered_items: ${e.message}")
                     emptyList()
                 }
             } ?: emptyList()
@@ -11947,7 +11856,7 @@ class CIRISApiClient internal constructor(
                     logInfo(method, "Parsed ${optionsList.size} select options")
                     optionsList
                 } catch (e: Exception) {
-                    logError(method, "Failed to parse options: ${errorForLog(e)}")
+                    logError(method, "Failed to parse options: ${e.message}")
                     emptyList()
                 }
             } ?: emptyList()
@@ -12800,10 +12709,12 @@ class CIRISApiClient internal constructor(
      * released today serves this, and calling it anyway would turn a missing
      * capability into a connection error the operator has to interpret.
      *
-     * The three outcomes are kept apart deliberately. `found: false` is the
+     * The outcomes are kept apart deliberately. `found: false` is the
      * registry ANSWERING that it holds no record — actionable. A transport
      * failure is not an answer, and rendering it as "not registered" tells
-     * someone an unverified build was checked and cleared.
+     * someone an unverified build was checked and cleared. A 404 is the device
+     * saying that it does not do this, and a 429 is the AI assistant's rate
+     * limiter: both answers, neither about the build (CIRISClient#699).
      */
     suspend fun lookupAgentHash(
         agentHash: String,
@@ -12822,15 +12733,17 @@ class CIRISApiClient internal constructor(
             }
             if (!resp.status.isSuccess()) {
                 logInfo(method, "registry lookup -> HTTP ${resp.status.value}")
-                return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                    "the node answered HTTP ${resp.status.value}"
-                )
+                return when (resp.status.value) {
+                    404 -> ai.ciris.mobile.shared.models.capability.LookupResult.NotServed
+                    429 -> ai.ciris.mobile.shared.models.capability.LookupResult.TooManyRequests
+                    else -> ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable("HTTP ${resp.status.value}")
+                }
             }
             resp.bodyAsText()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            logInfo(method, "registry lookup unreachable: ${errorForLog(e)}")
+            logInfo(method, "registry lookup unreachable: ${e.message?.take(80)}")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
                 e.message?.take(120) ?: "the registry could not be reached"
             )
@@ -12871,19 +12784,22 @@ class CIRISApiClient internal constructor(
         ) {
             logInfo(method, "registry answered for a different hash than asked")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node answered about a different build than the one asked about"
+                "the node answered about a different build than the one asked about",
+                answered = true,
             )
         }
         if (returnedHash.isBlank()) {
             logInfo(method, "registry returned a record without a hash — not rendering it as an answer")
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node returned a record without the hash it verified"
+                "the node returned a record without the hash it verified",
+                answered = true,
             )
         }
         if (raw.isBlank()) {
             // A 200 we cannot read is not a verdict. Same rule as the status enum.
             return ai.ciris.mobile.shared.models.capability.LookupResult.Unavailable(
-                "the node returned a record this client could not read"
+                "the node returned a record this client could not read",
+                answered = true,
             )
         }
         return ai.ciris.mobile.shared.models.capability.LookupResult.Found(
@@ -12942,7 +12858,7 @@ class CIRISApiClient internal constructor(
         // COULD NOT ASK — not "the node is old". Mapping this to UNDECLARED made
         // the UI tell an operator with a dropped connection that their current
         // node predates capability declarations (Codex, PR #20).
-        logInfo("getNodeCapabilities", "conformance unreadable at $nodeUrl: ${errorForLog(e)}")
+        logInfo("getNodeCapabilities", "conformance unreadable at $nodeUrl: ${e.message?.take(80)}")
         ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE
     }
 
@@ -13770,7 +13686,7 @@ class CIRISApiClient internal constructor(
                 message = data["message"]?.jsonPrimitive?.content ?: ""
             )
         } catch (e: Exception) {
-            logException(method, e, "providerId=$providerId, address=given")
+            logException(method, e, "providerId=$providerId, baseUrl=$providerBaseUrl")
             throw e
         }
     }
@@ -13992,7 +13908,7 @@ class CIRISApiClient internal constructor(
                         // Debug: Log raw entry context for audit troubleshooting
                         val ctx = entry.context
                         logDebug(method, "Entry ${entry.id}: action=${entry.action}, " +
-                            "outcome=${ctx.outcome != null}, result=${ctx.result != null}, error=${ctx.error != null}")
+                            "ctx.outcome=${ctx.outcome}, ctx.result=${ctx.result}, ctx.error=${ctx.error}")
 
                         // Use outcome from API response (preferred), fall back to inference
                         val finalOutcome = ctx.outcome ?: ctx.result?.let { result ->
@@ -14004,7 +13920,7 @@ class CIRISApiClient internal constructor(
                             }
                         } ?: if (ctx.error != null) "failure" else null
 
-                        logDebug(method, "Entry ${entry.id}: finalOutcome=${finalOutcome != null}")
+                        logDebug(method, "Entry ${entry.id}: finalOutcome=$finalOutcome")
 
                         AuditEntryApiData(
                             id = entry.id,
@@ -14303,7 +14219,7 @@ class CIRISApiClient internal constructor(
                     scope?.let { append("&scope=$it") }
                     nodeType?.let { append("&type=$it") }
                 }
-                logInfo(method, "Fetching timeline: ${timelineUrl.substringBefore('?')}")
+                logInfo(method, "Fetching timeline: $timelineUrl")
 
                 val client = agentHttpClient {
                     httpClientConfig(this)
@@ -14464,8 +14380,9 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> {
+    override suspend fun queryEnvironmentItems(): EnvironmentItems {
         val method = "queryEnvironmentItems"
+        val limit = 500 // the most a device answers with; the AI assistant would send more
         logInfo(method, "Querying environment items")
 
         return try {
@@ -14480,7 +14397,7 @@ class CIRISApiClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(buildJsonObject {
                     put("scope", "environment")  // GraphScope enum values are lowercase
-                    put("limit", 100)
+                    put("limit", limit)
                 })
             }
 
@@ -14520,13 +14437,13 @@ class CIRISApiClient internal constructor(
                         createdAt = nodeObj["updated_at"]?.jsonPrimitive?.contentOrNull
                     )
                 } catch (e: Exception) {
-                    logWarn(method, "Failed to parse item: ${errorForLog(e)}")
+                    logWarn(method, "Failed to parse item: ${e.message}")
                     null
                 }
             }.filter { it.id.isNotBlank() && it.category != null } // the scope also holds nodes that are no items
 
             logInfo(method, "Fetched ${items.size} environment items")
-            items
+            EnvironmentItems(items, cut = dataArray.size >= limit)
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -15021,7 +14938,7 @@ class CIRISApiClient internal constructor(
         expiresInHours: Int
     ): ai.ciris.mobile.shared.approvals.BudgetGrantOutcome {
         val method = "grantTicketBudget"
-        logInfo(method, "Granting budget on ticket=$ticketId expiry=${expiresInHours}h")
+        logInfo(method, "Granting budget on ticket=$ticketId amount=$amount $currency expiry=${expiresInHours}h")
 
         val client = agentHttpClient {
             install(ContentNegotiation) {
@@ -15061,7 +14978,7 @@ class CIRISApiClient internal constructor(
                 }
                 val error = ai.ciris.mobile.shared.approvals.BudgetApprovalSeam
                     .classifyHttpError(statusCode, bodyText)
-                logError(method, "Grant refused: status=$statusCode error=${error.name}")
+                logError(method, "Grant refused: status=$statusCode error=$error")
                 return ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(
                     ok = false,
                     error = error,
@@ -15083,7 +15000,7 @@ class CIRISApiClient internal constructor(
                     error = ai.ciris.mobile.shared.approvals.BudgetGrantError.NO_ANSWER
                 )
 
-            logInfo(method, "Budget granted: signed=${granted.signed}")
+            logInfo(method, "Budget granted: ${granted.grantedAmount} ${granted.grantedCurrency}, signed=${granted.signed}")
             ai.ciris.mobile.shared.approvals.BudgetGrantOutcome(ok = true, granted = granted)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -15148,7 +15065,7 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             // Non-fatal by construction: headroom is an enhancement to the
             // dialog, never a precondition for rendering it.
-            logWarn(method, "Failed to fetch budget state for $ticketId: ${errorForLog(e)}")
+            logWarn(method, "Failed to fetch budget state for $ticketId: ${e.message}")
             null
         } finally {
             client.close()
@@ -15345,7 +15262,7 @@ class CIRISApiClient internal constructor(
                 val nonce = parsed.data?.get("nonce")
 
                 if (nonce != null) {
-                    logInfo(method, "Got nonce: ${nonce.length} characters")
+                    logInfo(method, "Got nonce: ${nonce.take(20)}...")
                     PlayIntegrityNonceResult(nonce = nonce)
                 } else {
                     logError(method, "No nonce in response")
@@ -15929,7 +15846,7 @@ class CIRISApiClient internal constructor(
 
             val apiResponse: TestResultApiResponse = response.body()
             val data = apiResponse.data ?: throw RuntimeException("API returned null data")
-            logInfo(method, "Test result: success=${data.success}, status=${data.statusCode}")
+            logInfo(method, "Test result: success=${data.success}, message=${data.message}")
 
             data
         } catch (e: Exception) {
@@ -15966,9 +15883,8 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
                 logError(method, "API returned non-success status: ${response.status}")
-                throw RuntimeException("API error: HTTP ${response.status} - $errorBody", NodeRefusal.fromBody(response.status.value, errorBody))
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             val apiResponse: MyDataApiResponse = response.body()
@@ -16098,7 +16014,7 @@ class CIRISApiClient internal constructor(
                 if (response.status.value == 404) {
                     logWarn(method, "Accord adapter not found by API - may not be registered with RuntimeAdapterManager")
                 }
-                throw RuntimeException("API error: HTTP ${response.status} - $errorBody", NodeRefusal.fromBody(response.status.value, errorBody))
+                throw answered(response, "API error: HTTP ${response.status}")
             }
 
             // Log raw response for debugging
@@ -16178,7 +16094,7 @@ class CIRISApiClient internal constructor(
             val data = apiResponse.data ?: throw RuntimeException("API returned null data")
             val factors = data.factors
 
-            logInfo(method, "Capacity: ${data.category} " +
+            logInfo(method, "Capacity: ${data.agentName} ${data.category} " +
                     "fleet=${data.compositeScore} local=${data.localScore} cached=${data.cached}")
 
             // ONE PATH, TWO PAYLOADS. The agent answers this URL with
@@ -16648,7 +16564,7 @@ class CIRISApiClient internal constructor(
     ): LocationSearchResponse {
         val method = "searchLocations"
         // What a person types here is where they are: no log carries it.
-        logInfo(method, "Searching locations: ${query.length} characters, in one country=${countryCode != null}, limit=$limit")
+        logInfo(method, "Searching locations: ${query.length} characters, countryCode=$countryCode, limit=$limit")
 
         val client = agentHttpClient {
             install(ContentNegotiation) { json(jsonConfig) }
@@ -18223,6 +18139,8 @@ class CIRISApiClient internal constructor(
                 authHeader()?.let { header("Authorization", it) }
             }
             agentReadOf(response.status.value, response.bodyAsText(), serializer)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e)
             AgentRead.Failed(ai.ciris.mobile.shared.ui.screens.ReadFailure.of(e))

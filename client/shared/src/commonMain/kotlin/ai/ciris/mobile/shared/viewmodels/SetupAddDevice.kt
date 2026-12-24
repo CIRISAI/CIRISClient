@@ -4,16 +4,19 @@ import ai.ciris.mobile.shared.api.AddDeviceSetupApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "SetupAddDevice"
 
@@ -52,6 +55,9 @@ class AddDeviceFlow(
     /** The one-time pickup of this device's owner session: in memory only, never saved, logged or put in state. */
     private var pickup: String? = null
 
+    /** How many answers this node gave about the request: [awaitSettled] tells a wait from silence by it. */
+    private val answers = MutableStateFlow(0)
+
     fun stop() {
         pollJob?.cancel()
         retryJob?.cancel()
@@ -64,8 +70,9 @@ class AddDeviceFlow(
 
     /**
      * Ask this node where an add-device request stands, once, when the wizard opens (the restart-resume):
-     * a live or answered request resumes the add-device path; `idle` leaves step 1 as it is; no answer
-     * concludes nothing.
+     * a live or seated request resumes the add-device path; one that is over is only kept, for whoever chooses that
+     * path; `idle` leaves step 1 as it is; no answer concludes nothing. The wizard opens again whenever its window is
+     * made anew, so an old end must not turn a person who chose a new CIRIS ID back to joining.
      */
     fun probe() {
         val api = api() ?: return
@@ -75,8 +82,8 @@ class AddDeviceFlow(
                 write { it.copy(availability = AddDeviceAvailability.AVAILABLE) }
                 val phase = serverPhase(p, previous = AddDevicePhase.IDLE)
                 if (phase != AddDevicePhase.IDLE) {
-                    PlatformLogger.i(TAG, "[addDevice] resuming a request from before this wizard: state=${p.state}")
-                    onResume()
+                    PlatformLogger.i(TAG, "[addDevice] a request from before this wizard: state=${p.state}")
+                    if (phase.inFlight) onResume()
                     applyProgress(p, phase)
                     if (phase == AddDevicePhase.REQUESTED) startPolling()
                 }
@@ -85,7 +92,7 @@ class AddDeviceFlow(
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[addDevice] status probe answered ${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] status probe failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[addDevice] status probe failed: ${e.message}")
             }
         }
     }
@@ -109,7 +116,7 @@ class AddDeviceFlow(
             it.copy(
                 phase = AddDevicePhase.SENDING, matchCode = null, ownerKeyId = null, detail = null,
                 refusalReasonId = null, refusalStatus = null, cancelOutcome = null, cancelError = null, cancelErrorId = null,
-                cancelUnsure = false,
+                cancelUnsure = false, cancelStillLive = false,
             )
         }
         retryJob = scope.launch {
@@ -129,6 +136,7 @@ class AddDeviceFlow(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: NodeRefusal) {
+                    answers.update { it + 1 }
                     val unreachable = e.reasonId == SetupViewModel.ADD_DEVICE_UNREACHABLE || e.reasonId == SetupViewModel.ADD_DEVICE_OWNER_ROUTE_PENDING
                     if (e.reasonId == SetupViewModel.ADD_DEVICE_JOIN_IN_FLIGHT) {
                         PlatformLogger.i(TAG, "[addDevice] a join is already live: reading where it stands")
@@ -223,7 +231,7 @@ class AddDeviceFlow(
                 }
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[addDevice] cancel refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
-                write { it.copy(cancelling = false, cancelErrorId = e.reasonId, cancelError = e.detail ?: e.reasonId ?: "cancel answered ${e.statusCode}") }
+                write { it.copy(cancelling = false, cancelErrorId = e.reasonId, cancelError = e.detail.orEmpty()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -238,6 +246,7 @@ class AddDeviceFlow(
     /**
      * After a cancel with no answer only the node knows whether the request is gone, so it is asked until it answers:
      * until then Cancel is off, the way back is locked and Apply waits for this request, so to give up would leave no way on.
+     * A refusal with its reason is an answer too.
      */
     private suspend fun rereadAfterCancelNoAnswer(api: AddDeviceSetupApi, wasPhase: AddDevicePhase) {
         while (true) {
@@ -246,9 +255,22 @@ class AddDeviceFlow(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed (asking again): ${errorForLog(e)}")
-                delay(pollMs)
-                continue
+                val refusal = (e as? NodeRefusal)?.takeIf { it.reasonId != null }
+                if (refusal == null) {
+                    PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed (asking again): ${e.message}")
+                    delay(pollMs)
+                    continue
+                }
+                PlatformLogger.w(TAG, "[addDevice] re-read after a cancel refused reason_id=${refusal.reasonId} status=${refusal.statusCode}")
+                if (refusal.reasonId == SetupViewModel.ADD_DEVICE_NO_TRANSPORT) {
+                    // A request lives in the memory of a node that runs the mesh. This one runs without: it holds none.
+                    write { it.cleared(AddDeviceCancelOutcome.WITHDRAWN) }
+                } else {
+                    // It doesn't say. Its reason stands, and Cancel can be pressed again.
+                    write { it.copy(cancelUnsure = false, cancelErrorId = refusal.reasonId, cancelError = refusal.detail.orEmpty()) }
+                    startPolling()
+                }
+                return
             }
             when (val phase = serverPhase(p, previous = wasPhase)) {
                 AddDevicePhase.IDLE, AddDevicePhase.INTERRUPTED -> {
@@ -275,9 +297,19 @@ class AddDeviceFlow(
         }
     }
 
-    /** Suspend until the request is seated or over. Returns the phase it ended in. */
-    suspend fun awaitSettled(): AddDevicePhase =
-        changes.first { it.phase !in LIVE }.phase
+    /**
+     * Suspend until the request is seated or over. Returns the phase it ended in, or null when the node said nothing
+     * about it for [silentMs]. While it answers that the request waits there is no limit: the request has its own.
+     */
+    suspend fun awaitSettled(silentMs: Long): AddDevicePhase? {
+        while (true) {
+            val heard = answers.value
+            val phase = withTimeoutOrNull(silentMs) {
+                combine(changes, answers) { s, n -> s.phase to n }.first { (phase, n) -> phase !in LIVE || n != heard }.first
+            } ?: return null
+            if (phase !in LIVE) return phase
+        }
+    }
 
     sealed interface Collect {
         data class Collected(val grant: ClaimedSessionGrant) : Collect
@@ -329,7 +361,7 @@ class AddDeviceFlow(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${e.message}")
                     continue
                 }
                 val phase = serverPhase(p, previous = read().phase)
@@ -341,20 +373,24 @@ class AddDeviceFlow(
         }
     }
 
-    private fun applyProgress(p: AddDeviceProgress, phase: AddDevicePhase) = write {
-        it.copy(
-            phase = phase,
-            serverState = p.state,
-            matchCode = p.digits ?: it.matchCode,
-            matchWords = p.words ?: it.matchWords,
-            ownerKeyId = p.person ?: it.ownerKeyId,
-            detail = p.detail ?: p.error,
-            refusalReasonId = p.reasonId,
-            refusalStatus = null,
-            nodeOwner = p.nodeOwner ?: it.nodeOwner,
-            nodeOwnerReasonId = p.nodeOwnerReasonId ?: it.nodeOwnerReasonId,
-            session = p.session ?: it.session,
-        )
+    private fun applyProgress(p: AddDeviceProgress, phase: AddDevicePhase) {
+        write {
+            it.copy(
+                phase = phase,
+                serverState = p.state,
+                matchCode = p.digits ?: it.matchCode,
+                matchWords = p.words ?: it.matchWords,
+                ownerKeyId = p.person ?: it.ownerKeyId,
+                // `error` is the node's sentence, and `detail` beside it a diagnostic nobody should have to read.
+                detail = p.error ?: p.detail,
+                refusalReasonId = p.reasonId,
+                refusalStatus = null,
+                nodeOwner = p.nodeOwner ?: it.nodeOwner,
+                nodeOwnerReasonId = p.nodeOwnerReasonId ?: it.nodeOwnerReasonId,
+                session = p.session ?: it.session,
+            )
+        }
+        answers.update { it + 1 }
     }
 
     companion object {

@@ -27,13 +27,12 @@ import ai.ciris.mobile.shared.models.federation.InviteWithdrawn
 import ai.ciris.mobile.shared.platform.PickedFileStream
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.FilesCohort
 import ai.ciris.mobile.shared.viewmodels.FilesViewModel
 import ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CompletableDeferred

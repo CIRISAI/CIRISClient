@@ -7,7 +7,7 @@
  "card": "CSD-147",
  "surface": "setup",
  "registry_draft": 7,
- "distinct_states": 1667354,
+ "distinct_states": 1661510,
  "context": [
   "mode"
  ],
@@ -380,7 +380,7 @@
   "has_age": "path = new and age = adult and not unclaimed_finish",
   "has_visibility": "age in [unanswered, adult] and visibility = visible and not unclaimed_finish",
   "has_privacy": "not refused and not unclaimed_finish",
-  "has_scoring": "not refused and traces = yes and scored = yes and not unclaimed_finish",
+  "has_scoring": "mode = agent and not refused and traces = yes and scored = yes and not unclaimed_finish",
   "has_traces": "not refused and traces = yes and not unclaimed_finish",
   "has_anchor": "mode = agent and not refused and not unclaimed_finish and anchor_result != none",
   "owned": "owner_probe = ok and owner_probe.kind = owned",

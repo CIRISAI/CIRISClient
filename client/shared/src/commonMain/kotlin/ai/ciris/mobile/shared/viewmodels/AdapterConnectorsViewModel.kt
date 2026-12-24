@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.models.ConnectorsList
 import ai.ciris.mobile.shared.models.connectorTestOutcome
 import ai.ciris.mobile.shared.models.connectorsListOf
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.platform.answerForLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -120,6 +119,11 @@ class AdapterConnectorsViewModel(private val backend: ConnectorsBackend) : ViewM
         }
     }
 
+    /** The person is asked before a removal: what the last one of this connector came to is no longer said. */
+    fun clearRemoval(connectorId: String) {
+        _removeRefused.value = _removeRefused.value - connectorId
+    }
+
     fun remove(connectorId: String) {
         if (!removing.add(connectorId)) return
         val sentOn = visit
@@ -134,7 +138,7 @@ class AdapterConnectorsViewModel(private val backend: ConnectorsBackend) : ViewM
                 }
                 AgentRead.AdminOnly -> _removeRefused.value = _removeRefused.value + (connectorId to AgentRead.AdminOnly)
                 is AgentRead.Failed -> {
-                    PlatformLogger.w("AdapterConnectorsVM", "[remove] $connectorId: ${r.failure::class.simpleName} ${r.failure.detail?.let(::answerForLog).orEmpty()}")
+                    PlatformLogger.w("AdapterConnectorsVM", "[remove] $connectorId: ${r.failure.detail}")
                     _removeRefused.value = _removeRefused.value + (connectorId to r)
                 }
             }

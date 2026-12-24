@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.auth
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,7 +43,7 @@ actual class FirstRunDetector {
             Log.i(TAG, "First-run check: .env exists=$envExists, setup required=$setupRequired")
             setupRequired
         } catch (e: Exception) {
-            Log.e(TAG, "Error checking first-run status: ${errorForLog(e)}")
+            Log.e(TAG, "Error checking first-run status: ${e.message}", e)
             // If we can't check, assume setup is needed to be safe
             true
         }
@@ -98,7 +97,7 @@ actual class FirstRunDetector {
                 true // Assume setup needed if API unavailable
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Exception checking setup status from API: ${errorForLog(e)}")
+            Log.e(TAG, "Exception checking setup status from API: ${e.message}")
             // Fall back to filesystem check
             true // Assume setup needed if API fails
         }
@@ -125,7 +124,7 @@ actual class FirstRunDetector {
 
             exists
         } catch (e: Exception) {
-            Log.e(TAG, "Error checking .env file: ${errorForLog(e)}")
+            Log.e(TAG, "Error checking .env file: ${e.message}", e)
             false
         }
     }

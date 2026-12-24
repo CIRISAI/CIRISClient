@@ -28,9 +28,12 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
+import ai.ciris.mobile.shared.ui.theme.InstrumentTokens
+import ai.ciris.mobile.shared.ui.theme.LocalCirisTokens
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 
 /**
@@ -59,8 +62,16 @@ fun HealthReputationScreen(
     reading: CapacityReading,
     /** The probed mode names no AI assistant here. False while the mode is not known: that is not "none". */
     noAssistant: Boolean = false,
+    /** Asks for the score again, after a read that gave none: the page has no refresh, and the next timed read can be 15 minutes away. */
+    onRetry: () -> Unit,
     onIssueClick: (String) -> Unit = {},
 ) {
+    // The page paints its own dark ground in both appearances, so what it takes from the theme is the dark ground's too.
+    CompositionLocalProvider(LocalCirisTokens provides InstrumentTokens) { HealthReputationPage(reading, noAssistant, onRetry) }
+}
+
+@Composable
+private fun HealthReputationPage(reading: CapacityReading, noAssistant: Boolean, onRetry: () -> Unit) {
     val scroll = rememberTestableScrollState()
     val uriHandler = LocalUriHandler.current
 
@@ -129,7 +140,7 @@ fun HealthReputationScreen(
             // Whose numbers these are, or why there are none
             if (!noAssistant) {
                 Spacer(Modifier.height(8.dp))
-                ReadingSection(reading)
+                ReadingSection(reading, onRetry)
             }
 
             // Spec link
@@ -383,7 +394,7 @@ private fun CapacityMaturityNote() {
  * It says nothing about detectors, because no answer of this route does.
  */
 @Composable
-private fun ReadingSection(reading: CapacityReading) {
+private fun ReadingSection(reading: CapacityReading, onRetry: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -411,11 +422,12 @@ private fun ReadingSection(reading: CapacityReading) {
                 tagPrefix = "federation_capacity",
                 refusedTag = "state_health_reputation_reading__refused",
                 inline = true,
+                action = { CirisTextButton(localizedString("mobile.common_try_again"), tag = "btn_health_reputation_retry", onClick = onRetry) },
             )
             is CapacityReading.OwnScoreOnly ->
                 ReadingLine(localizedString("surfaces.health_reputation.unknown"), "state_health_reputation_reading__unknown")
             is CapacityReading.Scored ->
-                ReadingLine(localizedString("surfaces.health_reputation.populated"), "federation_capacity_live")
+                ReadingLine(localizedString("surfaces.health_reputation.populated", "template", reading.template ?: NOT_READ), "federation_capacity_live")
         }
     }
 }

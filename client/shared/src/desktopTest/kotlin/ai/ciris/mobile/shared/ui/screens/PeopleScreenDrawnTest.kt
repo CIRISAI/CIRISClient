@@ -28,15 +28,14 @@ import ai.ciris.mobile.shared.platform.QrCameraAccess
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactOpens
 import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

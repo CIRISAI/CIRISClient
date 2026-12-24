@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
@@ -237,7 +236,7 @@ class ServicesViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logError(method, "Failed to fetch services: ${errorForLog(e)}")
+            logError(method, "Failed to fetch services: ${e::class.simpleName}: ${e.message}")
             // No reading: say why, and drop the list rather than let "No
             // Services Found" (or the last success) stand for a failed read.
             _servicesData.value = ServicesData(readFailure = ReadFailure.of(e))

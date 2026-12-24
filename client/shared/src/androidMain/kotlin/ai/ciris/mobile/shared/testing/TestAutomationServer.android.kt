@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.testing
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import android.util.Log
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
@@ -49,7 +48,7 @@ class AndroidTestAutomationServer(private val port: Int = 9091) {
 
             install(StatusPages) {
                 exception<Throwable> { call, cause ->
-                    Log.e(TAG, "Error: ${errorForLog(cause)}")
+                    Log.e(TAG, "Error: ${cause.message}", cause)
                     call.respondText(
                         text = """{"error": "${cause.message?.replace("\"", "'")}"}""",
                         contentType = ContentType.Application.Json,

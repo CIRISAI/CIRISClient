@@ -30,7 +30,7 @@ actual object ScheduledTaskNotifications {
             UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge
         ) { granted, error ->
             if (error != null) {
-                PlatformLogger.e("ScheduledTaskNotifications", "Notification permission error: ${error.domain} ${error.code}")
+                PlatformLogger.e("ScheduledTaskNotifications", "Notification permission error: ${error.localizedDescription}")
             }
             cont.resume(granted)
         }
@@ -106,7 +106,7 @@ actual object ScheduledTaskNotifications {
 
             notificationCenter.addNotificationRequest(request) { error ->
                 result = if (error != null) {
-                    PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule: ${error.domain} ${error.code}")
+                    PlatformLogger.e("ScheduledTaskNotifications", "Failed to schedule: ${error.localizedDescription}")
                     ScheduleResult(success = false, error = error.localizedDescription)
                 } else {
                     taskIdToNotificationId[notification.taskId] = identifier
@@ -119,7 +119,7 @@ actual object ScheduledTaskNotifications {
             result ?: ScheduleResult(success = true, notificationId = identifier.hashCode())
 
         } catch (e: Exception) {
-            PlatformLogger.e("ScheduledTaskNotifications", "Exception scheduling notification: ${errorForLog(e)}")
+            PlatformLogger.e("ScheduledTaskNotifications", "Exception scheduling notification: ${e.message}")
             ScheduleResult(success = false, error = e.message)
         }
     }
@@ -241,7 +241,7 @@ actual object ScheduledTaskNotifications {
 
         notificationCenter.addNotificationRequest(request) { error ->
             if (error != null) {
-                PlatformLogger.e("ScheduledTaskNotifications", "Failed to show notification: ${error.domain} ${error.code}")
+                PlatformLogger.e("ScheduledTaskNotifications", "Failed to show notification: ${error.localizedDescription}")
             }
         }
     }

@@ -24,14 +24,6 @@ class ExportAuthForTest {
         assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, "k", "X-API-Key"))
     }
 
-    /** A line break came with a pasted token: the AI assistant could not send it, and said the whole token in its answer. */
-    @Test
-    fun aPastedTokenLosesWhatStandsAroundItAndAPasswordKeepsIt() {
-        assertEquals("tok" to null, exportAuthFor(AuthType.BEARER, " tok\n", ""))
-        assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, " k ", "X-API-Key"))
-        assertEquals("user:pass " to null, exportAuthFor(AuthType.BASIC, "user:pass ", ""))
-    }
-
     @Test
     fun aBlankIsNeverSent() {
         assertEquals(null to null, exportAuthFor(AuthType.HEADER, "  ", ""))

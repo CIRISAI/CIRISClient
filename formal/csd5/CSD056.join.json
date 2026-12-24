@@ -7,13 +7,14 @@
  "card": "CSD-056",
  "surface": "billing",
  "registry_draft": 7,
- "distinct_states": 10711,
+ "distinct_states": 12361,
  "context": [],
  "locals": {
   "purchase_result": {
    "type": "enum",
    "values": [
     "none",
+    "credited",
     "declined",
     "unknown"
    ],
@@ -339,7 +340,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "purchase_result in [declined, unknown]",
+   "present": "purchase_result in [credited, declined, unknown]",
    "tags": {
     "root": "txt_billing_purchase_outcome"
    }
