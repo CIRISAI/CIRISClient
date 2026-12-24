@@ -3221,6 +3221,7 @@
     "wa_approved": "A ti fọwọ́sí i. Olùrànlọ́wọ́ AI náà ń tẹ̀síwájú pẹ̀lú ìtọ́sọ́nà rẹ.",
     "wa_rejected": "A ti kọ ọ́ sílẹ̀ gẹ́gẹ́ bí èyí tí a kọ̀. Olùrànlọ́wọ́ AI náà kò ní tẹ̀síwájú pẹ̀lú èyí.",
     "wa_decision_not_known": "Kò sí ìdáhùn tí ó padà, nítorí náà a kò mọ̀ bóyá a kọ ìpinnu rẹ sílẹ̀. A ka àkọsílẹ̀ náà padà.",
+    "wa_proposals": "Àwọn àbá láti ọ̀dọ̀ olùrànlọ́wọ́ AI",
     "wa_budget_start_not_confirmed": "A ti fọwọ́sí iye owó náà, ṣùgbọ́n a kò fìdí ìbẹ̀rẹ̀ iṣẹ́ náà múlẹ̀. Bí àbá náà bá ṣì wà nínú àkọsílẹ̀, ṣí i kí o sì bẹ̀rẹ̀ iṣẹ́ náà láti ibẹ̀.",
     "wa_budget_not_allowed": "ALÁṢẸ ỌLỌ́GBỌ́N nìkan ló lè fọwọ́sí iye owó. Àkàǹtì yìí kò lè ṣe bẹ́ẹ̀.",
     "wa_active": "Àwọn Aláṣẹ Ọlọ́gbọ́n tó ń ṣiṣẹ́",
@@ -7014,7 +7015,8 @@
     "no_signed_request_row": "Ìdádúró yìí kò ní ìbéèrè tí a fọwọ́sí pẹ̀lú ìbúwọ́lù, nítorí náà kò sí ohunkóhun tí ìdáhùn rẹ tí a fọwọ́sí pẹ̀lú ìbúwọ́lù yóò dáhùn."
   },
   "deferral": {
-    "unknown_request": "Ẹ̀rọ yìí kò mọ ìbéèrè ìsún-síwájú yìí."
+    "unknown_request": "Ẹ̀rọ yìí kò mọ ìbéèrè ìsún-síwájú yìí.",
+    "no_identity": "A kò kọ ìpinnu rẹ sílẹ̀. A gbọ́dọ̀ fi ID federation rẹ fọwọ́sí i, ṣùgbọ́n ID náà kò sí lórí ẹ̀rọ yìí."
   },
   "binding": {
     "challenge_malformed": "A kò lè ka àyẹ̀wò ìwọlé yàrá náà.",

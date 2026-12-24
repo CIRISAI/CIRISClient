@@ -4430,6 +4430,7 @@
     "wa_approved": "Aprovado. O assistente de IA continua com a sua orientação.",
     "wa_rejected": "Registrado como rejeitado. O assistente de IA não continua com isto.",
     "wa_decision_not_known": "Nenhuma resposta voltou, portanto não se sabe se sua decisão foi registrada. A lista foi lida novamente.",
+    "wa_proposals": "Propostas do assistente de IA",
     "wa_budget_start_not_confirmed": "O orçamento foi aprovado, mas o início do trabalho não foi confirmado. Se a proposta ainda estiver na lista, abra-a e inicie o trabalho a partir dali.",
     "wa_budget_not_allowed": "Somente uma Autoridade Sábia pode aprovar um orçamento. Esta conta não pode.",
     "wa_active": "Autoridades Sábias ativas",
@@ -7014,7 +7015,8 @@
     "no_signed_request_row": "Este adiamento não tem nenhuma solicitação assinada, portanto não há nada para sua resposta assinada responder."
   },
   "deferral": {
-    "unknown_request": "Este dispositivo não conhece a solicitação deste adiamento."
+    "unknown_request": "Este dispositivo não conhece a solicitação deste adiamento.",
+    "no_identity": "Sua decisão não foi registrada. Ela precisa ser assinada com o seu ID de federação, e esse ID não está neste dispositivo."
   },
   "binding": {
     "challenge_malformed": "A verificação de entrada da sala não pôde ser lida.",

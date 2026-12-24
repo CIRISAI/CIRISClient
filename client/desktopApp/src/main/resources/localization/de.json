@@ -3208,6 +3208,7 @@
     "wa_approved": "Genehmigt. Der KI-Assistent macht mit Ihrer Anleitung weiter.",
     "wa_rejected": "Als abgelehnt vermerkt. Der KI-Assistent macht damit nicht weiter.",
     "wa_decision_not_known": "Es kam keine Antwort zurück, daher ist nicht bekannt, ob Ihre Entscheidung vermerkt wurde. Die Liste wurde erneut gelesen.",
+    "wa_proposals": "Vorschläge des KI-Assistenten",
     "wa_budget_start_not_confirmed": "Das Budget ist genehmigt, aber der Beginn der Arbeit wurde nicht bestätigt. Steht der Vorschlag noch in der Liste, öffnen Sie ihn und starten Sie die Arbeit dort.",
     "wa_budget_not_allowed": "Nur eine Wise Authority kann ein Budget genehmigen. Dieses Konto kann das nicht.",
     "wa_active": "Aktive Wise Authorities",
@@ -4267,8 +4268,8 @@
     "wa_guidance": "Weisheitsberatung",
     "wa_guidance_placeholder": "Geben Sie Beratung für diese Entscheidung...",
     "wa_modify": "Ändern & Fortsetzen",
-    "wa_no_pending": "Keine ausstehenden Überweisungen",
-    "wa_pending": "Ausstehende Überweisungen",
+    "wa_no_pending": "Keine zurückgestellten Fragen",
+    "wa_pending": "Zurückgestellte Fragen",
     "wa_reject": "Ablehnen",
     "wa_resolve": "Überweisung auflösen",
     "wa_service_status": "WA-Dienststatus",
@@ -7014,7 +7015,8 @@
     "no_signed_request_row": "Diese Rückstellung hat keine signierte Anfrage, daher gibt es nichts, worauf Ihre signierte Antwort antworten könnte."
   },
   "deferral": {
-    "unknown_request": "Dieses Gerät kennt die Anfrage dieses Aufschubs nicht."
+    "unknown_request": "Dieses Gerät kennt die Anfrage dieses Aufschubs nicht.",
+    "no_identity": "Ihre Entscheidung wurde nicht vermerkt. Sie muss mit Ihrer Föderations-ID signiert werden, und diese ID ist nicht auf diesem Gerät."
   },
   "binding": {
     "challenge_malformed": "Die Anmeldeprüfung des Raums konnte nicht gelesen werden.",
