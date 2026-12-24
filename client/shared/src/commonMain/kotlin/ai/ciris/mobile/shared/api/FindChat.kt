@@ -40,7 +40,7 @@ enum class ChatWithPerson {
 /** Only after these may the person be asked whether to start one. */
 val ChatWithPerson.mayStart: Boolean get() = this == ChatWithPerson.NONE || this == ChatWithPerson.INVITATION_ENDED
 
-/** `catching_up` (0.7.8): this device is getting the person's rows from another of their devices. */
+/** `catching_up` (from CIRISServer 0.7.8): this device is getting the person's rows from another of their devices. */
 @Serializable
 data class CatchingUp(
     val from: String? = null,

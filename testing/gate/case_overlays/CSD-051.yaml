@@ -1,0 +1,29 @@
+# The Federation ID card is a shared one (ui/components/FederationIdCard.kt:70). The app draws it for every answer of the assistant, a no
+# and silence too (the card's gap federation-id-drawn-initializing); no case can say so, because the page has no such card before either.
+tags:
+  federation_id: [federation_id_card]
+merge:
+  inputs:
+    reads:
+      identity:
+        answers:
+          named:   {real: device, carries: {kind: named}}
+          keyless:                              # federation_surface.rs:126-160 with no mesh and a key that can't be read (mesh_runtime.rs:192: no keys either)
+            status: 200
+            body: {data: {signer_key_id: null, crate_version: "47.7.1", server_version: "0.7.8", capabilities: [metrics], keys_in_use: null,
+                          peer_count_total: 0, peer_count_canonical: 0, peer_counts_standing: mesh_not_running}}
+            carries: {kind: unnamed}
+      aggregate:
+        only_with: agent                        # asked only with an assistant (CIRISApiClient.kt:3780)
+        answers:                                # the card says no sentence for a no: no card is drawn
+          held:         {real: assistant, carries: {kind: held}}
+          initializing: {status: 503, body: {error: FEDERATION_IDENTITY_UNAVAILABLE, detail: "persist local_identity_aggregate unavailable: RuntimeError"}, carries: {kind: initializing}}   # peers.py:219
+          stopped:                              # held_allowlist.py:77
+            status: 423
+            body: {detail: {kind: stopped_by_owner, message: This agent was stopped by its owner and stays stopped until the owner resumes it, since: "2026-12-01T09:00:00Z"}}
+            carries: {kind: refused}
+          no_session: {status: 401, body: {detail: Invalid session token}, carries: {kind: declined}}      # dependencies/auth.py:338
+          limited:                              # rate_limiter.py:311
+            status: 429
+            body: {detail: Too many requests. Please wait 12 seconds before trying again., error: rate_limit_exceeded, retry_after: 12, message: "You're sending requests too quickly. The system will be ready again shortly."}
+            carries: {kind: limited}

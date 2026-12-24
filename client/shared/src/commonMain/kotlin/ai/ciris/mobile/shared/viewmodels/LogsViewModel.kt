@@ -220,7 +220,10 @@ class LogsViewModel(
                 ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering ->
                     saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
                 is ai.ciris.mobile.shared.api.LogsDownload.Failed -> {
-                    val why = got.detail ?: "HTTP ${got.status}"
+                    // The reason id's own sentence, in the reader's language; else the answer's words.
+                    val why = got.reasonId?.let { id ->
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(id).takeIf { it != id }?.trimEnd('.')
+                    } ?: got.detail ?: "HTTP ${got.status}"
                     saveLocal(why, LocalCause.AGENT_REFUSED, shown = why) ?: LogsDownloadState.Failed(why)
                 }
             }

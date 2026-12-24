@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -31,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -89,7 +86,6 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 @Composable
 fun ChildSafetyScreen(
     viewModel: SafetyViewModel,
-    onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     // Which confirm is open, if any: an enable, a disable, or a band restate.
@@ -102,13 +98,6 @@ fun ChildSafetyScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.child_safety_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testableClickable("btn_child_safety_back") { onBack() }) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -145,7 +134,7 @@ fun ChildSafetyScreen(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp).testable("state_child_safety_subject", postureSubjectState(state))) {
                     SectionHeader(CIRISIcons.person, localizedString("mobile.child_safety_posture_section"))
                     PostureSubject(state.subjectKeyId, state.subjectIsOwner, state.identityProbed)
                     Spacer(Modifier.height(8.dp))
@@ -166,32 +155,38 @@ fun ChildSafetyScreen(
                             ReadFailureBlock(
                                 failure = state.subjectFailure!!,
                                 tagPrefix = "posture_subject",
+                                refusedTag = null,
                                 inline = true,
                             )
                         }
-                        state.statusLoading -> CircularProgressIndicator(
-                            Modifier.width(20.dp).height(20.dp).testable("spinner_posture"),
-                            strokeWidth = 2.dp,
-                        )
-                        state.statusFailure != null -> ReadFailureBlock(
-                            failure = state.statusFailure!!,
-                            tagPrefix = "posture",
-                            notOnThisNode = localizedString("mobile.child_safety_posture_not_on_this_node"),
-                            inline = true,
-                        )
-                        state.subjectKeyId != null -> {
-                            val band = state.ageAssurance?.band
-                            val posture = localizedString(
-                                ai.ciris.mobile.shared.viewmodels.postureLineKey(band, state.postureOwnStatementOnly),
-                            )
-                            Text(posture, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.testable("txt_posture_band", band?.name?.lowercase() ?: "unknown"))
-                            state.statusHonesty?.let {
-                                if (it.selfLevelUnfalsifiable) {
-                                    Text(localizedString("mobile.child_safety_posture_self_unfalsifiable"),
-                                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = 6.dp).testable("txt_posture_self_unfalsifiable"))
+                        else -> Column(Modifier.fillMaxWidth().testable("state_child_safety_status", postureStatusState(state))) {
+                            when {
+                                state.statusLoading -> CircularProgressIndicator(
+                                    Modifier.width(20.dp).height(20.dp).testable("spinner_posture"),
+                                    strokeWidth = 2.dp,
+                                )
+                                state.statusFailure != null -> ReadFailureBlock(
+                                    failure = state.statusFailure!!,
+                                    tagPrefix = "posture",
+                                    refusedTag = null,
+                                    notOnThisNode = localizedString("mobile.child_safety_posture_not_on_this_node"),
+                                    inline = true,
+                                )
+                                state.subjectKeyId != null -> {
+                                    val band = state.ageAssurance?.band
+                                    val posture = localizedString(
+                                        ai.ciris.mobile.shared.viewmodels.postureLineKey(band, state.postureOwnStatementOnly),
+                                    )
+                                    Text(posture, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.testable("txt_posture_band", band?.name?.lowercase() ?: "unknown"))
+                                    state.statusHonesty?.let {
+                                        if (it.selfLevelUnfalsifiable) {
+                                            Text(localizedString("mobile.child_safety_posture_self_unfalsifiable"),
+                                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(top = 6.dp).testable("txt_posture_self_unfalsifiable"))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -209,13 +204,13 @@ fun ChildSafetyScreen(
                             OutlinedButton(
                                 onClick = stateAdult,
                                 enabled = !working,
-                                modifier = Modifier.testableClickable("btn_age_state_adult") { stateAdult() },
+                                modifier = Modifier.testableClickable("btn_age_state_adult", enabled = !working) { stateAdult() },
                             ) { Text(localizedString("mobile.age_range_adult")) }
                             val stateMinor = { if (!working) confirmBand = AgeBand.MINOR }
                             OutlinedButton(
                                 onClick = stateMinor,
                                 enabled = !working,
-                                modifier = Modifier.testableClickable("btn_age_state_minor") { stateMinor() },
+                                modifier = Modifier.testableClickable("btn_age_state_minor", enabled = !working) { stateMinor() },
                             ) { Text(localizedString("mobile.age_range_minor")) }
                         }
                         when (val r = state.ageRestate) {
@@ -318,7 +313,7 @@ fun ChildSafetyScreen(
                         Button(
                             onClick = onEnable,
                             enabled = canWrite,
-                            modifier = Modifier.testableClickable("btn_watchlist_enable") { onEnable() },
+                            modifier = Modifier.testableClickable("btn_watchlist_enable", enabled = canWrite) { onEnable() },
                         ) {
                             if (state.watchlistMutating) {
                                 CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -330,7 +325,7 @@ fun ChildSafetyScreen(
                         OutlinedButton(
                             onClick = onDisable,
                             enabled = canWrite,
-                            modifier = Modifier.testableClickable("btn_watchlist_disable") { onDisable() },
+                            modifier = Modifier.testableClickable("btn_watchlist_disable", enabled = canWrite) { onDisable() },
                         ) { Text(localizedString("mobile.child_safety_disable")) }
                         OutlinedButton(
                             onClick = { viewModel.loadWatchlist() },
@@ -343,7 +338,9 @@ fun ChildSafetyScreen(
 
                     // The read: four states, none of them blank.
                     Spacer(Modifier.height(12.dp))
-                    WatchlistReadBlock(state.watchlistRead)
+                    Column(Modifier.fillMaxWidth().testable("state_child_safety_watchlist_read", watchlistReadState(state.watchlistRead))) {
+                        WatchlistReadBlock(state.watchlistRead)
+                    }
                 }
             }
 
@@ -410,6 +407,30 @@ fun ChildSafetyScreen(
     }
 }
 
+/** The state of whose posture this is, as CSD-066 names it (`subject`). The screen asks for it by itself. */
+private fun postureSubjectState(state: SafetyState): String = when {
+    !state.identityProbed -> "loading"
+    state.subjectFailure != null -> "error"
+    else -> "populated"
+}
+
+/** The state of the posture itself, as CSD-066 names it (`status`); drawn once the subject has answered. */
+private fun postureStatusState(state: SafetyState): String = when {
+    state.statusLoading -> "loading"
+    state.statusFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    state.statusFailure != null -> "error"
+    state.ageAssurance?.band == null -> "empty"
+    else -> "populated"
+}
+
+/** The state of the watchlist read, as CSD-066 names it (`watchlist_read`). */
+private fun watchlistReadState(read: WatchlistRead): String = when (read) {
+    WatchlistRead.NotAsked -> "idle"
+    WatchlistRead.Loading -> "loading"
+    is WatchlistRead.Failed -> if (read.failure is ReadFailure.NotOnThisNode) "not_on_this_node" else "error"
+    is WatchlistRead.Loaded -> if (read.enables.isEmpty()) "empty" else "populated"
+}
+
 /** Whose posture this is: the owner's fed-ID, or — on an unclaimed node — the node's own key, said so. */
 @Composable
 private fun PostureSubject(subjectKeyId: String?, subjectIsOwner: Boolean, probed: Boolean) {
@@ -460,10 +481,12 @@ private fun WatchlistReadBlock(read: WatchlistRead) {
             ReadFailureBlock(
                 failure = read.failure,
                 tagPrefix = "watchlist",
+                refusedTag = null,
                 notOnThisNode = localizedString("mobile.child_safety_watchlist_not_on_this_node"),
                 inline = true,
             )
-            Text(
+            // Only a read that got no answer says so: a device without the route has said what it has.
+            if (read.failure !is ReadFailure.NotOnThisNode) Text(
                 localizedString("mobile.child_safety_watchlist_read_failed_note"),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp).testable("txt_watchlist_error_note"),

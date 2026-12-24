@@ -379,7 +379,7 @@ class DutyConferralViewModel(
 
     private fun Exception.toCatalogueSource(): CatalogueSource = when (val f = ReadFailure.of(this)) {
         is ReadFailure.NotOnThisNode -> CatalogueSource.NotOnThisNode(f.detail)
-        is ReadFailure.Failed -> CatalogueSource.Unreadable(f.detail)
+        is ReadFailure.Refused, is ReadFailure.Failed -> CatalogueSource.Unreadable(f.detail)
     }
 
     /** Is [duty] one this card's conferring authority may grant (CC 4.2.1)? */

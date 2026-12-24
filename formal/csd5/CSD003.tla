@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2802 distinct states with this model; TLC
+   The Python explorer reaches 1401 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -27,9 +27,8 @@ Match_halt(s) == TRUE
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) == s
 
-Init == st \in {
-        [x_window |-> window0,
-         r_edition |-> "idle",
+Init == st =
+        [r_edition |-> "idle",
          c_edition_kind |-> "-",
          r_family |-> "idle",
          c_family_kind |-> "-",
@@ -39,8 +38,7 @@ Init == st \in {
          c_holders_m |-> "-",
          r_halt |-> "idle",
          c_halt_standing |-> "-",
-         sheet |-> "none"] :
-        window0 \in {"compact", "wide"}}
+         sheet |-> "none"]
 
 Answers_edition == {a \in [kind : {"one", "two", "other"}] : TRUE}
 
@@ -70,12 +68,6 @@ Answer_halt ==
     /\ \/ st' = Norm([st EXCEPT !.r_halt = "failed"])
        \/ \E a \in Answers_halt : st' = Norm([st EXCEPT !.r_halt = "ok", !.c_halt_standing = a.standing])
 
-Press_back ==
-    /\ st.sheet = "none"
-    /\ (st.x_window = "wide")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -99,7 +91,6 @@ Next ==
     \/ Answer_family
     \/ Answer_holders
     \/ Answer_halt
-    \/ Press_back
     \/ Press_refresh
     \/ Press_open_ceremony
     \/ Press_open_provision

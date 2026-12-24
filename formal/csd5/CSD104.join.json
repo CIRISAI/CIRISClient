@@ -7,10 +7,8 @@
  "card": "CSD-104",
  "surface": "peer_detail",
  "registry_draft": 7,
- "distinct_states": 10370,
- "context": [
-  "window"
- ],
+ "distinct_states": 5185,
+ "context": [],
  "locals": {
   "appearance_open": {
    "type": "bool",
@@ -70,7 +68,11 @@
    },
    "where": [
     "peer.kind = found or peer.trust = trusted"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/peers/{}"
+   }
   },
   "sas": {
    "of": [],
@@ -89,7 +91,11 @@
    },
    "where": [
     "sas.kind = ready or not sas.verified"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/peers/{}/sas"
+   }
   }
  },
  "previews": {},
@@ -200,7 +206,11 @@
      "per": "option"
     }
    ],
-   "observed_by": "peer.trust"
+   "observed_by": "peer.trust",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/federation/peers/{}/trust"
+   }
   },
   "save_appearance": {
    "family": "config:{scope}",
@@ -230,7 +240,11 @@
      "per": null
     }
    ],
-   "observed_by": "peer"
+   "observed_by": "peer",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/federation/peers/{}/appearance"
+   }
   }
  },
  "drawn": [

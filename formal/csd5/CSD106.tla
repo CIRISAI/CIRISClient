@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 24102 distinct states with this model; TLC
+   The Python explorer reaches 24382 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -113,15 +113,9 @@ Press_load_seats ==
 
 Press_accept ==
     /\ st.sheet = "none"
-    /\ ((((st.r_inbox = "ok") /\ (st.c_inbox_kind = "listed")) /\ ((((st.x_circle = "family") /\ (st.c_inbox_place = "household")) \/ ((st.x_circle = "community") /\ (st.c_inbox_place \in {"community", "both"}))) \/ ((st.x_circle = "affiliations") /\ (st.c_inbox_place \in {"affiliations", "both"})))) /\ (~(st.c_inbox_affil = "true")))
+    /\ (((st.r_inbox = "ok") /\ (st.c_inbox_kind = "listed")) /\ ((((st.x_circle = "family") /\ (st.c_inbox_place = "household")) \/ ((st.x_circle = "community") /\ (st.c_inbox_place \in {"community", "both"}))) \/ ((st.x_circle = "affiliations") /\ (st.c_inbox_place \in {"affiliations", "both"}))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_answer_accept(Set_notice_none(Set_refusal_none(st)))}}
-
-Press_accept_affiliation ==
-    /\ st.sheet = "none"
-    /\ ((((st.r_inbox = "ok") /\ (st.c_inbox_kind = "listed")) /\ ((((st.x_circle = "family") /\ (st.c_inbox_place = "household")) \/ ((st.x_circle = "community") /\ (st.c_inbox_place \in {"community", "both"}))) \/ ((st.x_circle = "affiliations") /\ (st.c_inbox_place \in {"affiliations", "both"})))) /\ (st.c_inbox_affil = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_notice_none(Set_refusal_none(st))}}
 
 Press_decline ==
     /\ st.sheet = "none"
@@ -143,7 +137,7 @@ Press_seat ==
 
 Press_seat_reload ==
     /\ st.sheet = "none"
-    /\ (((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle \in {"family", "community", "affiliations"}) /\ (st.r_roster = "ok")) /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_state # "none"))) /\ (st.r_seats = "failed"))
+    /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((st.r_seats = "failed") \/ ((st.r_seats = "ok") /\ (st.c_seats_kind = "refused"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_seats(st)}}
 
@@ -165,7 +159,6 @@ Next ==
     \/ Press_load_roster
     \/ Press_load_seats
     \/ Press_accept
-    \/ Press_accept_affiliation
     \/ Press_decline
     \/ Press_withdraw
     \/ Press_seat

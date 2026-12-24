@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import kotlinx.coroutines.launch
@@ -121,7 +123,7 @@ fun LogsScreen(
                     TextButton(
                         onClick = { if (logsDownloadEnabled(downloadState)) onDownload() },
                         enabled = logsDownloadEnabled(downloadState),
-                        modifier = Modifier.testableClickable(LogsTags.DOWNLOAD) { if (logsDownloadEnabled(downloadState)) onDownload() },
+                        modifier = Modifier.testableWithHandler(LogsTags.DOWNLOAD, enabled = logsDownloadEnabled(downloadState)) { onDownload() },
                     ) { Text(localizedString("mobile.logs_download")) }
                     // Filter toggle
                     TextButton(
@@ -359,6 +361,7 @@ private fun LogsFiltersSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Search field
+            rememberTextInputDriver("input_logs_search", searchQuery) { onSearchChange(it) }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,

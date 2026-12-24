@@ -184,6 +184,10 @@ class UserChatViewModelTest {
         assertNull(vm.left.value, "refused: still in the room")
         assertEquals("community.pair_room_fixed", vm.refusalReasonId.value)
         assertEquals("a pair room is fixed", vm.refusalDetail.value)
+        assertTrue(vm.leaveRefused.value, "the line answers Leave, not the room")
+        chat.transcriptRefusal = NodeRefusal(reasonId = "chat.not_a_member", detail = "not on the roster", statusCode = 403)
+        vm.readAgain()
+        assertFalse(vm.leaveRefused.value, "a refused read is about the room")
     }
 
     // csd-case: CSD-091 leave=failed

@@ -283,6 +283,37 @@ fun Modifier.testable(tag: String, text: String? = null): Modifier = composed {
 }
 
 /**
+ * Track an element that only SHOWS something, though its name starts like a control's: a status chip, a verdict badge.
+ *
+ * `chip_…` names what a person presses, so `/undrivable` and `check_ui_drivable.py` ask each of them for a press. A
+ * chip that only shows has none to give, and its tag was left off the screen, or kept in a constant the check does
+ * not read, to get past the question. This registers the element as [testable] does and marks it as shown only
+ * ([RestingElements]): the route leaves it out, and the check asks nothing of this name. Never for something a person
+ * can press: that one needs [testableWithHandler] or [testableClickable].
+ */
+fun Modifier.testableResting(tag: String, text: String? = null): Modifier = composed {
+    if (!TestAutomation.isEnabled()) return@composed this.testTag(tag)
+    DisposableEffect(tag) {
+        RestingElements.mark(tag, resting = true)
+        onDispose {
+            RestingElements.mark(tag, resting = false)
+            TestAutomation.unregisterElement(tag)
+        }
+    }
+    this.testTag(tag).revealOnRequest(tag).trackPosition(tag, text)
+}
+
+/** The elements composed right now that only show something ([testableResting]), for `/undrivable` on every platform. */
+object RestingElements {
+    private val tags = MutableStateFlow<Set<String>>(emptySet())
+
+    fun mark(tag: String, resting: Boolean) =
+        tags.update { if (resting) it + tag else it - tag }
+
+    fun isResting(tag: String): Boolean = tag in tags.value
+}
+
+/**
  * Register [tag]'s programmatic click handler only while the control is
  * [enabled]; a disabled control has none.
  *

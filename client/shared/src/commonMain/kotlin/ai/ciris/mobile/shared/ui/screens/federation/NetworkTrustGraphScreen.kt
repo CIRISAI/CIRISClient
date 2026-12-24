@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkTrustGraphViewModel
 import ai.ciris.mobile.shared.viewmodels.federation.PeerWithReachability
@@ -14,12 +15,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -46,15 +49,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -120,6 +126,7 @@ fun NetworkTrustGraphScreen(
                                 text = summary,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testable("stat_federation_trust_graph_count", summary),
                             )
                         }
                     }
@@ -150,19 +157,28 @@ fun NetworkTrustGraphScreen(
             // peers. Loading/empty/error states overlay the same canvas so
             // the test-automation tree stays stable across state transitions
             // — matches the rendering-eagerness pattern T-T2 used on the hub.
-            Column(modifier = Modifier.fillMaxSize()) {
+            // The peer read's state (CSD-046 `peers`). First frame and an empty answer read the same here: `empty`.
+            val peersState = when {
+                loading -> "loading"
+                readFailure != null -> "error"
+                peers.isEmpty() -> "empty"
+                else -> "populated"
+            }
+            Column(modifier = Modifier.fillMaxSize().testable("state_federation_trust_graph_peers", peersState)) {
                 error?.takeUnless { peers.isEmpty() && readFailure != null }?.let { msg -> InlineError(msg) }
-                TrustGraphCanvas(
-                    peers = peers,
-                    selectedPeerId = selectedPeerId,
-                    onPeerTap = { keyId ->
-                        vm.selectPeer(keyId)
-                        onPeerClick(keyId)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                )
+                val onPeerTap: (String) -> Unit = { keyId ->
+                    vm.selectPeer(keyId)
+                    onPeerClick(keyId)
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    TrustGraphCanvas(
+                        peers = peers,
+                        selectedPeerId = selectedPeerId,
+                        onPeerTap = onPeerTap,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    TrustGraphVertexTags(peers, onPeerTap)
+                }
                 TrustGraphLegend()
             }
             // Overlay loading or empty-state hints when there are no peers.
@@ -172,7 +188,7 @@ fun NetworkTrustGraphScreen(
             when {
                 peers.isEmpty() && loading -> {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().testable("state_federation_trust_graph_peers__loading"),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator()
@@ -184,6 +200,7 @@ fun NetworkTrustGraphScreen(
                     ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                         failure = readFailure!!,
                         tagPrefix = "federation_trust_graph",
+                        refusedTag = "state_federation_trust_graph_peers__refused",
                         modifier = Modifier.padding(32.dp),
                     )
                 }
@@ -241,8 +258,11 @@ private fun InlineError(message: String) {
     }
 }
 
+/** A peer's vertex: where [TrustGraphCanvas] draws it, and where [TrustGraphVertexTags] names it. */
+private class PeerVertex(val peer: PeerWithReachability, val center: Offset, val radius: Float)
+
 /**
- * Radial canvas: self at center, canonical ring inside, organic ring outside.
+ * Where the vertices stand on a canvas of [w] by [h]: self at center, canonical ring inside, organic ring outside.
  *
  * Layout math:
  *  - innerRadius = 0.28 * min(w, h) / 2   → canonical ring
@@ -256,6 +276,85 @@ private fun InlineError(message: String) {
  *      BLOCKED   centered at 180° (left)
  *    so a quick glance reveals which direction trouble is in.
  */
+private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float): List<PeerVertex> {
+    val vertices = mutableListOf<PeerVertex>()
+    val cx = w / 2f
+    val cy = h / 2f
+    val half = min(w, h) / 2f
+    val innerRadius = half * 0.28f
+    val outerRadius = half * 0.46f
+    val nodeRadius = (half * 0.06f).coerceAtMost(28f)
+
+    val canonical = peers.filter { it.peer.canonical }
+    val organic = peers.filter { !it.peer.canonical }
+
+    // ── Canonical ring layout ────────────────────────────────────
+    if (canonical.isNotEmpty()) {
+        val step = (2.0 * PI) / canonical.size
+        canonical.forEachIndexed { idx, p ->
+            // Offset by -PI/2 so the first canonical peer sits at the top.
+            val angle = -PI / 2.0 + step * idx
+            val px = cx + (innerRadius * cos(angle)).toFloat()
+            val py = cy + (innerRadius * sin(angle)).toFloat()
+            vertices += PeerVertex(p, Offset(px, py), nodeRadius)
+        }
+    }
+
+    // ── Organic ring layout (bucket by trust, distribute in sector) ──
+    if (organic.isNotEmpty()) {
+        val bucketCenters: Map<PeerTrustState, Double> = mapOf(
+            PeerTrustState.TRUSTED to -PI / 2.0,     // top
+            PeerTrustState.UNKNOWN to 0.0,           // right
+            PeerTrustState.UNTRUSTED to PI / 2.0,    // bottom
+            PeerTrustState.BLOCKED to PI,            // left
+        )
+        // Sector half-width: 70° so adjacent buckets stay distinct but
+        // visually flow into each other when populated.
+        val sectorHalf = (70.0 * PI / 180.0)
+        val grouped = organic.groupBy { it.peer.trust }
+        for ((trust, group) in grouped) {
+            val center = bucketCenters[trust] ?: 0.0
+            val n = group.size
+            group.forEachIndexed { i, p ->
+                // Distribute n nodes within the sector arc.  For n==1
+                // we land exactly on the bucket center; otherwise we
+                // spread across [-sectorHalf, +sectorHalf].
+                val t = if (n == 1) 0.0 else (i.toDouble() / (n - 1)) - 0.5
+                val angle = center + t * (2 * sectorHalf)
+                val px = cx + (outerRadius * cos(angle)).toFloat()
+                val py = cy + (outerRadius * sin(angle)).toFloat()
+                vertices += PeerVertex(p, Offset(px, py), nodeRadius)
+            }
+        }
+    }
+    return vertices
+}
+
+/**
+ * The name of every vertex, on the spot where the canvas draws it (CSD-046 `open_peer`). Draws nothing and takes no
+ * touch: a tap there still lands on the canvas below, which finds the vertex itself.
+ */
+@Composable
+private fun TrustGraphVertexTags(peers: List<PeerWithReachability>, onPeerTap: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val vertices = remember(peers, constraints) {
+            peerVertices(peers, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        }
+        val density = LocalDensity.current
+        vertices.forEach { v ->
+            Box(
+                Modifier
+                    .offset { IntOffset((v.center.x - v.radius).roundToInt(), (v.center.y - v.radius).roundToInt()) }
+                    .size(with(density) { (v.radius * 2).toDp() })
+                    .testableWithHandler("btn_federation_trust_graph_open_peer.${v.peer.peer.keyId}") {
+                        onPeerTap(v.peer.peer.keyId)
+                    },
+            )
+        }
+    }
+}
+
+/** The graph itself, drawn from [peerVertices]. */
 @Composable
 private fun TrustGraphCanvas(
     peers: List<PeerWithReachability>,
@@ -318,68 +417,18 @@ private fun TrustGraphCanvas(
         val cx = w / 2f
         val cy = h / 2f
         val half = min(w, h) / 2f
-        val innerRadius = half * 0.28f
-        val outerRadius = half * 0.46f
-        val nodeRadius = (half * 0.06f).coerceAtMost(28f)
         val selfRadius = (half * 0.075f).coerceAtMost(34f)
 
-        val canonical = peers.filter { it.peer.canonical }
-        val organic = peers.filter { !it.peer.canonical }
-
-        // ── Canonical ring layout ────────────────────────────────────
-        if (canonical.isNotEmpty()) {
-            val step = (2.0 * PI) / canonical.size
-            canonical.forEachIndexed { idx, p ->
-                // Offset by -PI/2 so the first canonical peer sits at the top.
-                val angle = -PI / 2.0 + step * idx
-                val px = cx + (innerRadius * cos(angle)).toFloat()
-                val py = cy + (innerRadius * sin(angle)).toFloat()
-                positions += NodePosition(
-                    keyId = p.peer.keyId,
-                    center = Offset(px, py),
-                    radius = nodeRadius,
-                    color = colorFor(p.peer.trust),
-                    canonical = true,
-                    reach = p.avgRatio?.toFloat() ?: DEFAULT_REACH,
-                    label = labelFor(p),
-                )
-            }
-        }
-
-        // ── Organic ring layout (bucket by trust, distribute in sector) ──
-        if (organic.isNotEmpty()) {
-            val bucketCenters: Map<PeerTrustState, Double> = mapOf(
-                PeerTrustState.TRUSTED to -PI / 2.0,     // top
-                PeerTrustState.UNKNOWN to 0.0,           // right
-                PeerTrustState.UNTRUSTED to PI / 2.0,    // bottom
-                PeerTrustState.BLOCKED to PI,            // left
+        for (v in peerVertices(peers, w, h)) {
+            positions += NodePosition(
+                keyId = v.peer.peer.keyId,
+                center = v.center,
+                radius = v.radius,
+                color = colorFor(v.peer.peer.trust),
+                canonical = v.peer.peer.canonical,
+                reach = v.peer.avgRatio?.toFloat() ?: DEFAULT_REACH,
+                label = labelFor(v.peer),
             )
-            // Sector half-width: 70° so adjacent buckets stay distinct but
-            // visually flow into each other when populated.
-            val sectorHalf = (70.0 * PI / 180.0)
-            val grouped = organic.groupBy { it.peer.trust }
-            for ((trust, group) in grouped) {
-                val center = bucketCenters[trust] ?: 0.0
-                val n = group.size
-                group.forEachIndexed { i, p ->
-                    // Distribute n nodes within the sector arc.  For n==1
-                    // we land exactly on the bucket center; otherwise we
-                    // spread across [-sectorHalf, +sectorHalf].
-                    val t = if (n == 1) 0.0 else (i.toDouble() / (n - 1)) - 0.5
-                    val angle = center + t * (2 * sectorHalf)
-                    val px = cx + (outerRadius * cos(angle)).toFloat()
-                    val py = cy + (outerRadius * sin(angle)).toFloat()
-                    positions += NodePosition(
-                        keyId = p.peer.keyId,
-                        center = Offset(px, py),
-                        radius = nodeRadius,
-                        color = colorFor(trust),
-                        canonical = false,
-                        reach = p.avgRatio?.toFloat() ?: DEFAULT_REACH,
-                        label = labelFor(p),
-                    )
-                }
-            }
         }
 
         // ── Draw edges from self to every node ──────────────────────
@@ -477,7 +526,8 @@ private fun TrustGraphLegend() {
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(16.dp)
+            .testable("card_federation_trust_graph_legend"),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surface,

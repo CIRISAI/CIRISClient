@@ -30,6 +30,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -56,7 +57,9 @@ private class FakeSafety(
     val statusAskedFor = mutableListOf<String>()
     val bandsRecorded = mutableListOf<AgeBand>()
 
+    var owned: suspend () -> Unit = {}
     override suspend fun ownedNodes(): OwnedNodesDto {
+        owned()
         if (ownedNodesFails) throw RuntimeException("owned-nodes: 503")
         return OwnedNodesDto(owner = owner, nodes = listOf(OwnedNodeDto(NODE_KEY, isSelf = true)))
     }
@@ -214,7 +217,7 @@ class SafetyCardTest {
 
     @Test
     fun aFourOhOneIsTheSigningGapNotAWrongPassword() {
-        val fake = FakeSafety(write = { throw NodeRefusal(null, "missing x-ciris-key-id", 401) })
+        val fake = FakeSafety(write = { throw NodeRefusal(null, "missing x-ciris-signing-key-id", 401) })
         val vm = vm(fake)
         vm.probeIdentityAndStatus()
         vm.setWatchlistGroupKeyId(GROUP)
@@ -508,6 +511,51 @@ class SafetyCardTest {
         vmB.flagSubject()
         assertEquals("moderation.not_a_holder", vmB.state.value.error)
         assertEquals(0, b.namedAsked)
+    }
+
+    /** CSD-066: opened again, the page asks again, and draws nobody's posture meanwhile. */
+    @Test
+    fun aPageOpenedAgainKeepsNothingOfTheLastVisit() {
+        val fake = FakeSafety(status = { SafetyStatusResponse(it, AgeAssurance(AgeBand.ADULT, AssuranceLevel.SELF_DECLARED), null) })
+        val vm = vm(fake)
+        vm.probeIdentityAndStatus()
+        assertEquals(OWNER, vm.state.value.subjectKeyId)
+        assertTrue(vm.state.value.ageAssurance != null)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fake.owned = { gate.await() }
+        vm.probeIdentityAndStatus()
+        assertEquals(listOf(false, null, null, null), vm.state.value.let { listOf(it.identityProbed, it.subjectKeyId, it.ageAssurance, it.subjectFailure) })
+        gate.complete(Unit)
+        assertEquals(OWNER, vm.state.value.subjectKeyId)
+        assertTrue(vm.state.value.ageAssurance != null)
+    }
+
+    /** A 0.6 device has neither route and answers 404 with no reason: nothing was recorded there, and that is known. */
+    @Test
+    fun aDeviceWithoutTheRouteTakesNoReportAndNoFlagAndSaysSo() {
+        val absent = { NodeRefusal(null, null, 404) }
+        val a = FakeSafety(file = { throw absent() })
+        val vmA = filled(a)
+        vmA.fileModeration()
+        assertEquals("moderation.ladder.not_on_this_node", vmA.state.value.error)
+        assertFalse(vmA.state.value.noAnswer)
+        assertEquals(0, a.namedAsked)
+        val b = FakeSafety(flag = { throw absent() })
+        val vmB = filled(b)
+        vmB.flagSubject()
+        assertEquals("moderation.ladder.not_on_this_node", vmB.state.value.error)
+        assertFalse(vmB.state.value.noAnswer)
+        assertEquals(0, b.namedAsked)
+    }
+
+    @Test
+    fun aRefusalWithoutAnIdIsToldInTheDevicesWords() {
+        val fake = FakeSafety(file = { throw NodeRefusal(null, "This account may not file reports.", 403) })
+        val vm = filled(fake)
+        vm.fileModeration()
+        assertEquals("This account may not file reports.", vm.state.value.error)
+        assertFalse(vm.state.value.noAnswer)
+        assertEquals(0, fake.namedAsked)
     }
 
     @Test

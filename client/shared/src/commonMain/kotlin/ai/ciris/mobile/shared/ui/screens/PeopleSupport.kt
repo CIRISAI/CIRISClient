@@ -99,6 +99,8 @@ object PeopleTags {
     fun requestCancel(keyId: String) = "btn_contacts_request_cancel.$keyId"
     fun pick(keyId: String) = "btn_contacts_pick_$keyId"
     fun ineligible(keyId: String) = "contacts_chat_ineligible_$keyId"
+    /** Under the name of a contact whose keys this node does not hold (CSD-005 `projection_missing`). */
+    fun projectionMissing(keyId: String) = "txt_contacts_projection_missing.$keyId"
     /** The hamburger; `ItemRow` derives it from the receipt id, which is the key id. */
     fun receipt(keyId: String) = "btn_receipt_$keyId"
     fun receiptActChat(keyId: String) = "btn_receipt_act_chat_$keyId"
@@ -130,12 +132,14 @@ object PeopleTags {
 
     // ── People under the destinations shell (CSD-005 §2, §2.1; CIRISClient#383). The names the card derives. ──
     /** The contacts' own state block under the destinations shell, by the names the card derives (CSD-005 `list`). */
+    const val LIST_STATE = "state_contacts_list"
     const val LIST_LOADING = "state_contacts_list__loading"
     const val LIST_ERROR = "state_contacts_list__error"
     const val LIST_REFUSED = "state_contacts_list__refused"
     const val LIST_EMPTY = "state_contacts_list__empty"
     const val LIST_POPULATED = "state_contacts_list__populated"
     /** The Groups section's own state block, one tag per state (CSD-005 `groups`). */
+    const val GROUPS_STATE = "state_contacts_groups"
     const val GROUPS_LOADING = "state_contacts_groups__loading"
     const val GROUPS_ERROR = "state_contacts_groups__error"
     const val GROUPS_REFUSED = "state_contacts_groups__refused"
@@ -151,7 +155,8 @@ object PeopleTags {
     fun groupScope(id: String) = "scope_contacts_group_scope.$id"
     /** Under the section where the notes read got no answer. */
     const val NOTES_UNREAD = "txt_contacts_notes_unread"
-    /** The paste sentence drawn in place of the scan control where `camera = none`. */
+    /** The paste sentence drawn in place of the scan control where `camera = none`: the part, and its one sentence. */
+    const val SCAN_NONE = "scan_contacts_code_paste"
     const val SCAN_PASTE = "scan_contacts_code_paste__paste"
     /** "New group" at the Groups section's header: it opens CSD-102's founding card, drawn here (CSD-005 `group_new`). */
     const val GROUP_NEW = "btn_contacts_group_new"
@@ -370,7 +375,8 @@ fun contactReceipt(
         forAgent = if (g == null) null else wire(g.forKeyId),
         holders = null,
         acts = buildList {
-            add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
+            // A device's row has no one to chat with ([contactPress]), so its receipt offers no chat either.
+            if (!contact.deviceOnly) add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))
             if (renameLabel != null && onRename != null) {
                 add(ReceiptAct(renameLabel, PeopleTags.receiptActRename(contact.keyId), onAct = onRename))
             }

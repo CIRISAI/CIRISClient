@@ -1,4 +1,12 @@
 {
- "state": "logfix",
- "tests": []
+ "state": "take",
+ "tests": [
+  "*DrivableControlsTest*",
+  "*ConfirmSheetDrawnTest*",
+  "*VideoSizesThroughTheCallTest*",
+  "*DesktopCaptureFailureTest*",
+  "*LogSecretsScanTest*",
+  "*AnswerForLogTest*",
+  "*TypedSecretsStayPutTest*"
+ ]
 }

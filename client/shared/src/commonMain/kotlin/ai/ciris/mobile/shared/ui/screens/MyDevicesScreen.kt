@@ -203,6 +203,7 @@ fun MyDevicesScreen(
                 ) { Text(localizedString("mobile.my_devices_claim")) }
             }
 
+            Column(Modifier.fillMaxWidth().testable("state_my_devices_list", ownedNodesState(read, body))) {
             OwnedNodesReadBlock(
                 body = body,
                 read = read,
@@ -227,19 +228,26 @@ fun MyDevicesScreen(
                     rows.forEach { node ->
                         Card(modifier = Modifier.fillMaxWidth().testable("identity_node_row_${node.keyId}")) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(node.label ?: localizedString("mobile.device_unnamed_title"), fontWeight = FontWeight.SemiBold) // a name, never the key (#406)
+                                Text(
+                                    node.label ?: localizedString("mobile.device_unnamed_title"), fontWeight = FontWeight.SemiBold, // a name, never the key (#406)
+                                    modifier = node.label?.let { Modifier.testable("txt_my_devices_label.${node.keyId}", it) } ?: Modifier,
+                                )
                                 Text(truncMid(node.keyId), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                 if (node.isSelf) {
+                                    val here = localizedString("mobile.identity_node_this")
                                     Text(
-                                        localizedString("mobile.identity_node_this"),
+                                        here,
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.testable("txt_my_devices_this_device.${node.keyId}", here),
                                     )
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.askRelease(node.keyId) },
                                     enabled = release !is ReleaseState.Working,
-                                    modifier = Modifier.testableClickable("btn_identity_release_${node.keyId}") {
+                                    modifier = Modifier.testableClickable(
+                                        "btn_identity_release_${node.keyId}", enabled = release !is ReleaseState.Working,
+                                    ) {
                                         viewModel.askRelease(node.keyId)
                                     },
                                 ) { Text(localizedString("mobile.identity_release_button")) }
@@ -247,6 +255,7 @@ fun MyDevicesScreen(
                         }
                     }
                 }
+            }
             }
             ReleaseOutcome(
                 state = release,
@@ -301,6 +310,15 @@ internal fun OwnedNodesReadBlock(
         )
         DevicesListBody.EMPTY, DevicesListBody.LIST -> Unit
     }
+}
+
+/** What the owned-nodes read came to, in one word: the text of the list's root (CSD-133 / CSD-132). */
+internal fun ownedNodesState(read: OwnedNodesRead?, body: DevicesListBody): String = when (body) {
+    DevicesListBody.LOADING -> if (read == null) "idle" else "loading"
+    DevicesListBody.FAILED -> "error"
+    DevicesListBody.REFUSED -> "refused"
+    DevicesListBody.EMPTY -> "empty"
+    DevicesListBody.LIST -> "populated"
 }
 
 /** The owned-nodes read's state tags, as constants so the card gate reads them (CSD-133). */

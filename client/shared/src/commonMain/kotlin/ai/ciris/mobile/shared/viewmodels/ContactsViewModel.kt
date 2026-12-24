@@ -1763,8 +1763,7 @@ sealed interface NotesRoomsRead {
 
 /**
  * Which rooms are groups on People (CSD-005 §2, "Which rooms are groups"): every room the node does not call a pair,
- * a room of two included, in the order of their names. The rule CSD-103's roster reads
- * ([CommunitiesViewModel.rosterRoomsFor]), across tiers: People spans circles.
+ * a room of two included, in the order of their names, across tiers: People spans circles. Each opens its own page (CSD-103).
  */
 fun peopleGroups(
     rooms: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>,

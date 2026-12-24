@@ -103,7 +103,14 @@ fun NetworkScreen(
         ScreenTitle()
 
         // ── Identity card ────────────────────────────────────────────────────
-        IdentityCard(address = federationAddress)
+        // The identity read's state (CSD-051 `identity`). The view model keeps no flag for this read, so one that
+        // has not ended yet is `loading`.
+        val identityState = when {
+            identityFailure != null -> "error"
+            federationAddress != null -> "populated"
+            else -> "loading"
+        }
+        IdentityCard(address = federationAddress, state = identityState)
 
         // ── Federation ID (persist identity aggregate) — top-level, not
         //    buried in the Identity sub-screen ─────────────────────────────────
@@ -111,7 +118,7 @@ fun NetworkScreen(
 
         // Why the key reads "—": the node was asked and did not answer, or has
         // no such route. Never a blank that reads as "no identity".
-        identityFailure?.let { ReadFailureBlock(it, tagPrefix = "network_identity", inline = true) }
+        identityFailure?.let { ReadFailureBlock(it.servedEverywhere(), tagPrefix = "network_identity", refusedTag = null, inline = true) }
 
         // ── Network mode: set in Settings (CSD-051 §3) ───────────────────────
         if (hasAgent) onOpenModeSettings?.let { ModeSettingsLink(onOpen = it) }
@@ -168,7 +175,7 @@ private fun ScreenTitle() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun IdentityCard(address: String?) {
+private fun IdentityCard(address: String?, state: String) {
     val clipboardManager = LocalClipboardManager.current
     // Always compose AddressRow so its `testable("text_network_identity_key")`
     // + `testableClickable("btn_network_identity_copy")` modifiers fire
@@ -185,7 +192,7 @@ private fun IdentityCard(address: String?) {
             containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.testable("state_layer_global_commons_identity", state).padding(16.dp)) {
             Text(
                 text = localizedString("network.identity_card.title"),
                 style = MaterialTheme.typography.titleMedium,
@@ -218,7 +225,7 @@ private fun AddressRow(
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
-                modifier = Modifier.testable("text_network_identity_key"),
+                modifier = Modifier.testable("text_network_identity_key", rendered),
             )
         }
         IconButton(

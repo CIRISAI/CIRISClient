@@ -9,7 +9,9 @@ import ai.ciris.mobile.shared.models.federation.peerCountReading
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.FederationIdCard
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import androidx.compose.runtime.CompositionLocalProvider
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.icons.*
@@ -80,6 +82,29 @@ fun NetworkIdentityScreen(
 
     LaunchedEffect(Unit) { viewModel.load() }
 
+    // One flag covers the four reads, so each block says `loading` until the last of them has ended (CSD-032 §2.2).
+    val asked = identity != null || readFailure != null
+    val identityState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        identity == null -> "idle"
+        else -> "populated"
+    }
+    val codeState = when {
+        loading -> "loading"
+        // The banner's text with no failed identity read is the code read's.
+        (error != null && readFailure == null) || (asked && nodeCode == null) -> "error"
+        nodeCode == null -> "idle"
+        else -> "populated"
+    }
+    val federationIdState = when {
+        loading -> "loading"
+        federationIdNotServed -> "not_on_this_node"
+        federationId?.aggregate != null -> "populated"
+        asked -> "unknown"
+        else -> "idle"
+    }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -106,21 +131,15 @@ fun NetworkIdentityScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        modifier = Modifier.testableClickable("btn_federation_identity_refresh") { viewModel.refresh() },
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh"),
-                        )
-                    }
+                    RefreshAction("btn_federation_identity_refresh", reading = loading, onRefresh = { viewModel.refresh() })
                 },
             )
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+        Box(
+            modifier = Modifier.padding(paddingValues).fillMaxSize()
+                .testable("state_network_identity_identity", identityState),
+        ) {
             // Bounded content (4 cards) — switched from LazyColumn to
             // Column.verticalScroll for the same reason as T-T4 on the hub:
             // narrow mobile viewports pushed NodeCodeCard below the
@@ -146,30 +165,35 @@ fun NetworkIdentityScreen(
                     ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                         failure = readFailure!!,
                         tagPrefix = "federation_identity",
+                        refusedTag = null,
                     )
                 } else {
                     IdentityHeaderCard(identity = identity, ownerKeyId = ownerKeyId)
                     StatsRow(identity = identity)
                     CapabilitiesCard(identity = identity)
                 }
-                NodeCodeCard(nodeCode = nodeCode)
-                if (federationIdNotServed) {
-                    // The aggregate is the AGENT's route; a bare node serves
-                    // none, so the card would sit in "initializing" forever.
-                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                        failure = ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode(),
-                        tagPrefix = "federation_id_card",
-                        inline = true,
-                    )
-                } else {
-                    FederationIdCard(federationId = federationId)
+                NodeCodeCard(nodeCode = nodeCode, state = codeState)
+                Column(Modifier.fillMaxWidth().testable("state_network_identity_federation_id", federationIdState)) {
+                    if (federationIdNotServed) {
+                        // The aggregate is the AGENT's route; a bare node serves
+                        // none, so the card would sit in "initializing" forever.
+                        ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                            failure = ai.ciris.mobile.shared.ui.screens.ReadFailure.NotOnThisNode(),
+                            tagPrefix = "federation_id_card",
+                            refusedTag = "state_network_identity_federation_id__refused",
+                            inline = true,
+                        )
+                    } else {
+                        FederationIdCard(federationId = federationId)
+                    }
                 }
             }
             if (loading && identity == null) {
                 CircularProgressIndicator(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 16.dp),
+                        .padding(top = 16.dp)
+                        .testable("state_network_identity_identity__loading"),
                 )
             }
         }
@@ -246,8 +270,8 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                 IconButton(
                     onClick = { if (hasKey) keyExpanded = !keyExpanded },
                     enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_node_key_expand") {
-                        if (hasKey) keyExpanded = !keyExpanded
+                    modifier = Modifier.testableClickable("btn_node_key_expand", enabled = hasKey) {
+                        keyExpanded = !keyExpanded
                     },
                 ) {
                     Text(
@@ -274,7 +298,7 @@ private fun IdentityHeaderCard(identity: FederationIdentity?, ownerKeyId: String
                         }
                     },
                     enabled = hasKey,
-                    modifier = Modifier.testableClickable("btn_copy_signer_key") {
+                    modifier = Modifier.testableClickable("btn_copy_signer_key", enabled = hasKey) {
                         if (hasKey) {
                             clipboard.setText(AnnotatedString(keyId!!))
                             copied = true
@@ -488,7 +512,7 @@ private fun FlowRowChips(items: List<String>) {
                             containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
                             labelColor = CIRISColors.AccentCyan,
                         ),
-                        modifier = Modifier.testable("chip_capability_$cap"),
+                        modifier = Modifier.testableResting("chip_capability_$cap"),
                     )
                 }
             }
@@ -501,7 +525,7 @@ private fun FlowRowChips(items: List<String>) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
+private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?, state: String) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -514,7 +538,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
             containerColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.testable("state_network_identity_code_read", state).padding(16.dp)) {
             Text(
                 text = localizedString("network.identity_card.device_code_title"),
                 style = MaterialTheme.typography.titleSmall,
@@ -568,7 +592,7 @@ private fun NodeCodeCard(nodeCode: NodeCodeShareResponse?) {
                         }
                     },
                     enabled = code != null,
-                    modifier = Modifier.testableClickable("btn_copy_my_node_code") {
+                    modifier = Modifier.testableClickable("btn_copy_my_node_code", enabled = code != null) {
                         if (code != null) {
                             clipboard.setText(AnnotatedString(code))
                             copied = true
@@ -624,11 +648,17 @@ private fun QrPlaceholder(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ErrorBanner(message: String, onDismiss: () -> Unit) {
+internal fun ErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+    /** The two tags, for a screen whose card names the banner itself. */
+    tag: String = "banner_federation_error",
+    dismissTag: String = "btn_dismiss_error",
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testable("banner_federation_error"),
+            .testable(tag, message),
         colors = CardDefaults.cardColors(
             containerColor = CIRISColors.ErrorRed.copy(alpha = 0.15f),
         ),
@@ -654,7 +684,7 @@ internal fun ErrorBanner(message: String, onDismiss: () -> Unit) {
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.testableClickable("btn_dismiss_error") { onDismiss() },
+                modifier = Modifier.testableClickable(dismissTag) { onDismiss() },
             ) {
                 Icon(
                     imageVector = CIRISIcons.close,

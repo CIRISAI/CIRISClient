@@ -35,9 +35,9 @@ import ai.ciris.mobile.shared.models.federation.KillSwitch
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -66,7 +66,6 @@ fun ConstitutionalScreen(
     /** How the roster read went; an unread roster is never drawn as "none". */
     rosterRead: AccordRead = AccordRead.ASKING,
     onRefresh: () -> Unit = {},
-    onNavigateBack: () -> Unit = {},
     onOpenAccordCeremony: () -> Unit = {},
     onOpenProvisionHolder: () -> Unit = {},
     onIssueClick: (String) -> Unit = {},
@@ -83,21 +82,6 @@ fun ConstitutionalScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("commons.federation.constitutional.title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableWithHandler("btn_constitutional_back") { onNavigateBack() },
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back"),
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
                     IconButton(
                         onClick = onRefresh,
@@ -163,7 +147,10 @@ fun ConstitutionalScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.testable("state_constitutional_family", constitutionalFamilyState(family != null, familyRead, nodeEdition)),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
                                     text = localizedString("commons.federation.constitutional.title"),
                                     fontSize = 18.sp,
@@ -174,7 +161,7 @@ fun ConstitutionalScreen(
                                 Surface(
                                     color = if (family != null) CIRISColors.SignetTeal.copy(alpha = 0.18f) else CirisTheme.tokens.sunken,
                                     shape = RoundedCornerShape(4.dp),
-                                    modifier = Modifier.testable("chip_constitutional_family"),
+                                    modifier = Modifier.testableResting("chip_constitutional_family"),
                                 ) {
                                     Text(
                                         text = localizedString(AccordReadDraw.familyChipKey(family != null, familyRead, nodeEdition)),
@@ -243,7 +230,8 @@ fun ConstitutionalScreen(
                             color = if (standingTag == KillSwitchTags.HALTED) CIRISColors.StatusWarn.copy(alpha = 0.18f)
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                .testable("state_constitutional_standing", haltStandingState(reading.standing, answered = haltStatus != null)),
                         ) {
                             Text(
                                 text = standingKey,
@@ -270,7 +258,7 @@ fun ConstitutionalScreen(
                                 when (reading.armed) {
                                     HaltArmed.ARMED -> "txt_killswitch_armed"
                                     HaltArmed.NOT_ARMED -> "txt_killswitch_not_armed"
-                                    HaltArmed.UNKNOWN -> "txt_killswitch_armed_unknown"
+                                    HaltArmed.UNKNOWN -> KillSwitchTags.ARMED_UNKNOWN
                                 },
                             ),
                         )
@@ -355,7 +343,8 @@ fun ConstitutionalScreen(
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                .testable("state_constitutional_roster", holdersLineState(holders.isNotEmpty(), rosterRead)),
                         ) {
                             // The threshold is the node's (`GET /v1/accord-holders`
                             // `threshold`), printed only beside a real roster.
@@ -378,7 +367,13 @@ fun ConstitutionalScreen(
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable("txt_constitutional_threshold"),
+                                    .testable("txt_constitutional_threshold")
+                                    .then(
+                                        if (holders.isNotEmpty() && holderThreshold == null) Modifier.testable(
+                                            "txt_constitutional_threshold_unknown",
+                                            localizedString("mobile.constitutional_holders_count_m_unknown", "n", holders.size.toString()),
+                                        ) else Modifier,
+                                    ),
                             )
                         }
                         Text(
@@ -393,6 +388,35 @@ fun ConstitutionalScreen(
     }
 }
 
+/** The state the family's block is in, as CSD-003 §2.4 names it: the cells of [AccordReadDraw.familyChipKey]. */
+private fun constitutionalFamilyState(present: Boolean, read: AccordRead, edition: NodeEdition): String = when {
+    present -> "populated"
+    read == AccordRead.ASKING -> "loading"
+    read == AccordRead.FAILED -> "error"
+    read == AccordRead.REFUSED || read == AccordRead.NOT_JUDGED -> "refused"
+    read == AccordRead.ANSWERED && edition == NodeEdition.EDITION_1 -> "empty"
+    else -> "not_on_this_node"
+}
+
+/** The state the halt's block is in: `unknown` is a node that cannot read its own latch, `error` no answer. */
+private fun haltStandingState(standing: HaltStanding, answered: Boolean): String = when (standing) {
+    HaltStanding.Reading -> "loading"
+    HaltStanding.Unknown -> if (answered) "unknown" else "error"
+    HaltStanding.NotHalted -> "empty"
+    HaltStanding.Lapsed -> "lapsed"
+    is HaltStanding.Lone, HaltStanding.Confirmed -> "populated"
+}
+
+/** The state the holders' block is in. A node that has not judged its holders yet answered no, with its reason. */
+private fun holdersLineState(listed: Boolean, read: AccordRead): String = when {
+    listed -> "populated"
+    read == AccordRead.ASKING -> "loading"
+    read == AccordRead.FAILED -> "error"
+    read == AccordRead.REFUSED || read == AccordRead.NOT_JUDGED -> "refused"
+    read == AccordRead.NOT_ON_NODE -> "not_on_this_node"
+    else -> "empty"
+}
+
 /**
  * The kill switch's standing line takes one of these tags, chosen at run time
  * (CSD-003 §2.1a). They are named here, not inline, so the tag checkers that
@@ -404,4 +428,6 @@ internal object KillSwitchTags {
     const val NOT_HALTED = "txt_killswitch_not_halted"
     const val LAPSED = "txt_killswitch_lapsed"
     const val HALTED = "txt_killswitch_halted"
+    /** The armed line while no node reports armed. */
+    const val ARMED_UNKNOWN = "txt_killswitch_armed_unknown"
 }

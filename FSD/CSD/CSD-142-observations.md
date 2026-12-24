@@ -285,12 +285,14 @@ of any version serves an observation, its responses or its counts to observe.
 - id: observations-not-listed
   card: 'a page that lists the observations at a circle, each with its title, category, sender, AI marking, expiry and stance counts (the draft''s read `list`); and posting one (the drafted write `post`)'
   code: 'no screen draws this card and no client call reads or writes an observation: CIRISApp.kt declares no screen for it, the route map has no observation route, and no server serves one (CIRISServer v0.7.5 does not link NodeCore, Cargo.toml:123; routes.tsv has none of its 242 routes for it). NodeCore defines the payloads (src/payloads/notification.rs:43, notification_response.rs:29) and no function builds, ingests or lists either; its Python surface has only the generic build_contribution_envelope (src/python.rs:117-129). So the read `list` is `via: none` and carries `kind = not_served`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_observations_list'
   blocked_on: 'CIRISNodeCore: a compose that lists notifications at a scope; CIRISConstitution: a registered family for the row (section 2); then CIRISServer: routes at Server 1.0 (Cargo.toml, the ciris-node-core line); then a screen here'
 - id: observation-responses-not-composed
   card: 'one observation with its text, subject, evidence, stance counts and responses (the draft''s read `responses`); and responding to it with support, rebut or ask to clarify, with a reason (the drafted write `respond`)'
   code: 'no client call reads or writes a response, no route serves one, and no NodeCore function composes one: nothing in NodeCore main 6d6a4ac src/ names notification outside src/payloads/ and a doc comment (src/ingest.rs:579). So the read `responses` is `via: none` and carries `kind = not_served`, and the write `respond` has no `via:`'
+  issue: 'CIRISClient#737'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'state_observations_responses'
   blocked_on: 'CIRISNodeCore: a compose that returns a notification with its responses and stance counts, and a response write; CIRISConstitution: a registered family for the row; then CIRISServer: routes for them'

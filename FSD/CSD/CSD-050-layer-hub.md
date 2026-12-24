@@ -29,14 +29,16 @@ reaches any of them:
 
 * **Just me and Local community.** `destinationOf` files `Screen.LayerAgent`
   and `Screen.LayerLocalCommunity` under "No destination"
-  (`ShellDestination.kt`), as CSD-149 §2.8 decided ("no row"), and no row,
-  entry or back of the shell names either. Nothing sets `currentScreen` to
-  `LayerAgent`. The one assignment of `LayerLocalCommunity` is Environment's
-  own back arrow (`onNavigateBack = { currentScreen =
-  Screen.LayerLocalCommunity }`), passed as `ScreenTopBar`'s `navigationIcon`,
-  which `ScreenTopBar` drops inside the shell, where the shell owns back; and
-  Environment is only ever shown inside the shell (its back, the shell's and
-  the system's, is `destinationsBack`: More's rows).
+  (`ShellDestination.kt`), and no row, entry or back of the shell names
+  either. That is decided, not a fault (CSD-149 §2.8): the self hub reads
+  nothing, and the Local community hub gets a row once a node serves one.
+  Until then this card says what the two hold and claims no way in to them.
+  Nothing sets `currentScreen` to `LayerAgent`. The one assignment of
+  `LayerLocalCommunity` is Environment's own back arrow (`onNavigateBack = {
+  currentScreen = Screen.LayerLocalCommunity }`), passed as `ScreenTopBar`'s
+  `navigationIcon`, which `ScreenTopBar` drops inside the shell, where the
+  shell owns back; and Environment is only ever shown inside the shell (its
+  back, the shell's and the system's, is `destinationsBack`: More's rows).
 * **Family, Communities and affiliations.** `destinationOf` files all three
   under People (CSD-149 §2.7: the group's page), but no row of People opens
   them. Nothing sets `currentScreen` to `LayerGlobalCommunities` or
@@ -49,12 +51,13 @@ reaches any of them:
   not a way in either: `ScreenResume` holds only what was shown in this
   process, and none of the five can be shown.
 
-So everything below describes a composable that compiles and that no person
-can open. Gaps `self-and-local-hubs-no-row` and `group-hubs-no-row` (§6) say so
-in the form the gate checks. Whether this card stays at CSD/3, becomes a
-whole-card draft, or is retired is the client lead's to decide; it is not
-brought to CSD/5, because a CSD/5 view of a screen nobody reaches would model
-nothing a person sees.
+So everything below describes a composable that compiles and that no person can
+open. The gap `group-hubs-no-row` (§6) says it of the Family hub and the
+Communities and affiliations hub in the form the gate checks; for the other two
+it is what was decided. Whether this card stays at CSD/3, becomes a whole-card
+draft, or is retired is the client lead's to decide; it is not brought to
+CSD/5, because a CSD/5 view of a screen nobody reaches would model nothing a
+person sees.
 
 **What `LayerHubScreen` draws for each scope, were it reached** (`LayerHubScreen.kt`,
 `CIRISApp.kt`'s five `Screen.Layer*` arms):
@@ -239,8 +242,9 @@ expect:
 
 ## 6. Status
 
-* **Not reached**: no press of the shell opens any of the four hubs (§1); the
-  two gaps below hold that against the tree.
+* **Not reached**: no press of the shell opens any of the four hubs (§1). For
+  Just me and Local community that is decided (CSD-149 §2.8); for the other
+  two the gap below holds it against the tree.
 * **Read from source, not run**: the description-only sections are not
   composed under the community section or the household (`return@Column` after
   each in `LayerHubScreen.kt`). No flow has observed it since the grid was
@@ -255,15 +259,11 @@ expect:
 
 ### 6.1 Code gaps
 
-Where the card and the Kotlin disagree. The card still describes four hubs a
-person stands in; the code composes them and reaches none.
+Where the card and the Kotlin disagree. The card describes the Family hub
+and the Communities and affiliations hub as places a person stands in; the
+code composes them and no press reaches them.
 
 ```yaml csd:code_gaps
-- id: self-and-local-hubs-no-row
-  card: 'standing in Just me or Local community, a person reads this hub: Just me''s three sections, Local community''s not-available-yet explainer (section 1)'
-  code: 'destinationOf files Screen.LayerAgent and Screen.LayerLocalCommunity under No destination (CSD-149 section 2.8: no row); nothing sets currentScreen to LayerAgent, and the one assignment of LayerLocalCommunity is Environment''s navigationIcon, which ScreenTopBar drops inside the shell, so LayerHubScreen at these two scopes is composed by no press of a person'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
-  open_while: 'Screen\.LayerAgent, Screen\.LayerLocalCommunity, Screen\.AddFederationId,\s*-> null'
 - id: group-hubs-no-row
   card: 'standing in Family or Communities and affiliations, a person reads this hub with the circle''s own group in it (section 1)'
   code: 'destinationOf files Screen.LayerFamily, LayerGlobalCommunities and LayerAffiliations under People, but no row of People opens them: nothing sets currentScreen to the two community hubs, LayerFamily is set only from HouseholdMembers, which only the Family hub opens, and ShellPlacementTest lists all three in noRow'

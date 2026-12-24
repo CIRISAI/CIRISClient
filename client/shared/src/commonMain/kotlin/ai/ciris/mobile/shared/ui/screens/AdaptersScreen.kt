@@ -5,6 +5,8 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.AdapterDetailsData
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.utils.DisplayNames
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -31,7 +33,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh as RefreshIcon
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -72,7 +73,6 @@ fun AdaptersScreen(
     onImportSkill: () -> Unit = {},
     onSkillStudio: () -> Unit = {},
     onRefresh: () -> Unit,
-    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     // Connectors (CSD-020 §7): the database credentials handed to the SQL
     // adapter through /v1/connectors, drawn under the adapter list.
@@ -90,38 +90,8 @@ fun AdaptersScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_adapters")) },
-                navigationIcon = {
-                    // Suppressed on compact viewports — the global 3-state
-                    // overlay button in CIRISApp handles back navigation
-                    // there to avoid the prior "back arrow + signet stacked"
-                    // bug. Wider viewports (tablet/desktop) keep this arrow.
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testableClickable("btn_adapters_back") { onNavigateBack() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back")
-                            )
-                        }
-                    } else {
-                        // Reserve the global signet/back overlay's footprint so the
-                        // TopAppBar title doesn't slide underneath it on compact.
-                        Spacer(Modifier.width(56.dp))
-                    }
-                },
                 actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_adapters_refresh") { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
+                    RefreshAction("btn_adapters_refresh", reading = isLoading, onRefresh = onRefresh)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -147,6 +117,7 @@ fun AdaptersScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .testable("state_adapters_list", adaptersListState(adapters.size, isLoading, listFailure))
                 .padding(paddingValues)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -160,7 +131,7 @@ fun AdaptersScreen(
             // Adapter list — four bodies, and a failed read is never the empty one.
             when (adaptersBody(adapters.size, isLoading, listFailure)) {
                 AdaptersBody.FAILED -> {
-                    ReadFailureBlock(listFailure!!, tagPrefix = "adapters", modifier = Modifier.fillMaxWidth())
+                    ReadFailureBlock(listFailure!!, tagPrefix = "adapters", refusedTag = "state_adapters_list__refused", modifier = Modifier.fillMaxWidth())
                     connectorsSection?.invoke()
                 }
                 AdaptersBody.EMPTY -> {
@@ -205,7 +176,7 @@ fun AdaptersScreen(
                 AdaptersBody.LIST -> {
                     // A poll that failed after a good read: the list stays, and
                     // the failure is said above it rather than hidden.
-                    listFailure?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", inline = true) }
+                    listFailure?.let { ReadFailureBlock(it, tagPrefix = "adapters_refresh", refusedTag = "state_adapters_list__refused", inline = true) }
                     LazyColumn(
                         // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
                         state = rememberTestableLazyListState(name = "adapters_list"),
@@ -214,7 +185,7 @@ fun AdaptersScreen(
                     ) {
                         items(adapters) { adapter ->
                             AdapterCard(
-                                modifier = Modifier.testable("adapters_row_${adapter.type.lowercase()}"),
+                                modifier = Modifier.testable("row_adapters_adapter.${adapter.id}"),
                                 adapter = adapter,
                                 isExpanded = adapter.id in expandedAdapterIds,
                                 details = adapterDetails[adapter.id],
@@ -257,6 +228,7 @@ fun AdaptersScreen(
     if (showAddMenu) {
         AlertDialog(
             onDismissRequest = { showAddMenu = false },
+            modifier = Modifier.testable("card_adapters_add_menu"),
             title = { Text(localizedString("mobile.adapter_tap_add")) },
             text = {
                 Column(
@@ -435,6 +407,7 @@ private fun AdapterStatusHeader(
 
             Text(
                 text = "$adapterCount ${localizedString("mobile.nav_adapters").lowercase()}",
+                modifier = Modifier.testable("stat_adapters_count", "$adapterCount"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -459,8 +432,8 @@ private fun AdapterCard(
         targetValue = if (isExpanded) 180f else 0f,
         label = "chevron_rotation"
     )
-    // Every control drivable, keyed like the row (`adapters_row_<type>`).
-    val key = adapter.type.lowercase()
+    // Every control drivable, keyed like the row: by the adapter, as two of one type can be loaded.
+    val key = adapter.id
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -475,7 +448,7 @@ private fun AdapterCard(
                     .fillMaxWidth()
                     .heightIn(min = 72.dp)  // Minimum touch target height
                     .clickable { onToggleExpand() }
-                    .testableClickable("btn_adapter_expand_$key") { onToggleExpand() }
+                    .testableClickable("btn_adapters_expand.$key") { onToggleExpand() }
                     .padding(20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -516,8 +489,10 @@ private fun AdapterCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val stateWord = if (adapter.needsReauth) "Re-auth needed" else DisplayNames.humanizeStatus(adapter.status)
                     Text(
-                        text = if (adapter.needsReauth) "Re-auth needed" else DisplayNames.humanizeStatus(adapter.status),
+                        text = stateWord,
+                        modifier = Modifier.testableResting("chip_adapters_adapter_state.$key", stateWord),
                         style = MaterialTheme.typography.bodyMedium,
                         color = when {
                             adapter.needsReauth -> SemanticColors.Default.warning
@@ -539,6 +514,7 @@ private fun AdapterCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testable("txt_adapters_reauth_needed.$key", adapter.reauthReason)
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -561,7 +537,7 @@ private fun AdapterCard(
                     }
                     Button(
                         onClick = onReauth,
-                        modifier = Modifier.testableClickable("btn_adapter_reauth_$key") { onReauth() },
+                        modifier = Modifier.testableClickable("btn_adapters_reauth.$key") { onReauth() },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
                         )
@@ -606,7 +582,7 @@ private fun AdapterCard(
                         )
                         TextButton(
                             onClick = onEditConfig,
-                            modifier = Modifier.testableClickable("btn_adapter_edit_config_$key") { onEditConfig() },
+                            modifier = Modifier.testableClickable("btn_adapters_edit_config.$key") { onEditConfig() },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Icon(
@@ -661,7 +637,7 @@ private fun AdapterCard(
                     if (services.isNotEmpty()) {
                         // Use FlowRow for natural wrapping of chips
                         FlowRow(
-                            modifier = Modifier.fillMaxWidth().testable("adapters_services_$key", services.joinToString(",")),
+                            modifier = Modifier.fillMaxWidth().testable("txt_adapters_services.$key", services.joinToString(",")),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -678,8 +654,10 @@ private fun AdapterCard(
                             }
                         }
                     } else {
+                        val none = localizedString("mobile.common_none")
                         Text(
-                            text = localizedString("mobile.common_none"),
+                            text = none,
+                            modifier = Modifier.testable("txt_adapters_services_none.$key", none),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -696,7 +674,7 @@ private fun AdapterCard(
                     val tools = details?.tools ?: emptyList()
                     if (tools.isNotEmpty()) {
                         Column(
-                            modifier = Modifier.testable("adapters_tools_$key", tools.joinToString(",") { it.name }),
+                            modifier = Modifier.testable("txt_adapters_tools.$key", tools.joinToString(",") { it.name }),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             tools.forEach { tool ->
@@ -721,8 +699,10 @@ private fun AdapterCard(
                             }
                         }
                     } else {
+                        val none = localizedString("mobile.common_none")
                         Text(
-                            text = localizedString("mobile.common_none"),
+                            text = none,
+                            modifier = Modifier.testable("txt_adapters_tools_none.$key", none),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -737,7 +717,7 @@ private fun AdapterCard(
                             fontWeight = FontWeight.Medium
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth().testable("adapters_metrics_$key"),
+                            modifier = Modifier.fillMaxWidth().testable("stat_adapters_activity.$key"),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             MetricChip(
@@ -770,7 +750,7 @@ private fun AdapterCard(
             ) {
                 OutlinedButton(
                     onClick = onReload,
-                    modifier = Modifier.weight(1f).testableClickable("btn_adapter_reload_$key") { onReload() }
+                    modifier = Modifier.weight(1f).testableClickable("btn_adapters_reload.$key") { onReload() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.refresh,
@@ -785,7 +765,7 @@ private fun AdapterCard(
                 if (adapter.hasAuthStep && !adapter.needsReauth) {
                     OutlinedButton(
                         onClick = onReauth,
-                        modifier = Modifier.weight(1f).testableClickable("btn_adapter_reauth_$key") { onReauth() }
+                        modifier = Modifier.weight(1f).testableClickable("btn_adapters_reauth.$key") { onReauth() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -799,7 +779,7 @@ private fun AdapterCard(
 
                 OutlinedButton(
                     onClick = onRemove,
-                    modifier = Modifier.weight(1f).testableClickable("btn_adapter_remove_$key") { onRemove() },
+                    modifier = Modifier.weight(1f).testableClickable("btn_adapters_remove.$key") { onRemove() },
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
@@ -862,4 +842,12 @@ fun adaptersBody(adapterCount: Int, isLoading: Boolean, failure: ReadFailure?): 
     isLoading -> AdaptersBody.LOADING
     failure != null -> AdaptersBody.FAILED
     else -> AdaptersBody.EMPTY
+}
+
+/** What the list's own tag says: how its last read stands, whatever rows are still drawn (CSD-020's names). */
+private fun adaptersListState(adapterCount: Int, isLoading: Boolean, failure: ReadFailure?): String = when {
+    isLoading -> "loading"
+    failure != null -> failure.stateWord()
+    adapterCount > 0 -> "populated"
+    else -> "empty"
 }

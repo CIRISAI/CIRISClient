@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.dp
  * `GET /v1/system/adapters/imported-skills`, each row removable behind a
  * ConfirmSheet (`DELETE …/imported-skills/{module}`).
  *
- * Tags: `card_skills_held` (the section), `skills_held_loading`,
+ * Tags: `card_skills_held` (the section), `state_skills_held_list` (its value
+ * is the list's state, [heldListState]), `skills_held_loading`,
  * `skills_held_empty`, `skills_held_error` / `skills_held_not_on_this_node`
  * (never alike), `item_imported_skill_{module}`, `btn_delete_skill_{module}`,
  * `btn_skill_paste`.
@@ -44,7 +45,9 @@ fun SkillsHeldSection(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().testable("card_skills_held"),
+        modifier = modifier.fillMaxWidth()
+            .testable("card_skills_held")
+            .testable("state_skills_held_list", heldListState(state)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -53,10 +56,11 @@ fun SkillsHeldSection(
             fontWeight = FontWeight.Bold,
         )
         when (state) {
+            ImportedSkillsState.Idle -> Unit
             ImportedSkillsState.Loading ->
                 StateBlock(ListState.Loading, tag = "skills_held_loading", inline = true)
             is ImportedSkillsState.Failed ->
-                ReadFailureBlock(state.failure, tagPrefix = "skills_held", inline = true)
+                ReadFailureBlock(state.failure, tagPrefix = "skills_held", refusedTag = "state_skills_held_list__refused", inline = true)
             is ImportedSkillsState.Loaded ->
                 if (state.skills.isEmpty()) {
                     StateBlock(
@@ -81,6 +85,14 @@ fun SkillsHeldSection(
             Text(localizedString("mobile.skill_paste_door"))
         }
     }
+}
+
+/** Which state the held list is in (CSD-015). */
+private fun heldListState(state: ImportedSkillsState): String = when (state) {
+    ImportedSkillsState.Idle -> "idle"
+    ImportedSkillsState.Loading -> "loading"
+    is ImportedSkillsState.Failed -> state.failure.stateWord()
+    is ImportedSkillsState.Loaded -> if (state.skills.isEmpty()) "empty" else "populated"
 }
 
 /**

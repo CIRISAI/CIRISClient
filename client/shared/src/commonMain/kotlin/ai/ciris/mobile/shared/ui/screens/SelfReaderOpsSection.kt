@@ -21,9 +21,11 @@ import ai.ciris.mobile.shared.models.selfreader.delegationForAct
 import ai.ciris.mobile.shared.models.selfreader.ownerAuthority
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,7 +124,10 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
 
     LaunchedEffect(Unit) { reloadStandings() }
 
-    SelfROpsCard(testTag = "card_self_directed") {
+    SelfROpsCard(
+        testTag = "card_self_directed",
+        inner = Modifier.testable("state_node_self_standings", standingsState(loading, outcome)),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -140,13 +145,16 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(
-                onClick = { scope.launch { reloadStandings() } },
-                enabled = !loading,
-                modifier = Modifier.testableClickable("btn_self_refresh") {
-                    scope.launch { reloadStandings() }
-                },
-            ) { Text(uiText("network_ops.self.refresh", "Re-read standings")) }
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = { scope.launch { reloadStandings() } },
+                    enabled = !loading,
+                    modifier = Modifier.testableClickable("btn_self_refresh", enabled = !loading) {
+                        scope.launch { reloadStandings() }
+                    },
+                ) { Text(uiText("network_ops.self.refresh", "Re-read standings")) }
+                OffReason("btn_self_refresh", off = loading)
+            }
         }
 
         Text(
@@ -197,7 +205,7 @@ private fun SelfDirectedCard(apiClient: CIRISApiClient) {
                     glyph = ai.ciris.mobile.shared.ui.glyphs.GlyphName.INFO,
                 ),
                 // The card's derived tag (CSD-045 `standings`, state `not_on_this_node`).
-                tag = "state_node_self_standings",
+                tag = "state_node_self_standings__not_on_this_node",
                 inline = true,
             )
 
@@ -456,7 +464,9 @@ private fun SelfAxisCard(
                     // unreadable axis leaves both acts available, because we do
                     // not know that nothing was declared.
                     enabled = standing != SelfStanding.NEVER_DECLARED,
-                    modifier = Modifier.testableClickable("btn_self_lift_$tag") { onLift() },
+                    modifier = Modifier.testableClickable(
+                        "btn_self_lift_$tag", enabled = standing != SelfStanding.NEVER_DECLARED,
+                    ) { onLift() },
                 ) { Text(axisLiftLabel(axis.axis)) }
             }
             if (standing == SelfStanding.NEVER_DECLARED) {
@@ -681,7 +691,7 @@ private fun SelfActDialog(
             TextButton(
                 onClick = review,
                 enabled = ready,
-                modifier = Modifier.testableClickable("btn_self_review") { review() },
+                modifier = Modifier.testableClickable("btn_self_review", enabled = ready) { review() },
             ) { Text(uiText("network_ops.self.dialog.review", "Review")) }
         },
         dismissButton = {
@@ -809,7 +819,10 @@ private fun ReaderPolicyCard(apiClient: CIRISApiClient) {
         loading = false
     }
 
-    SelfROpsCard(testTag = "card_reader_policy") {
+    SelfROpsCard(
+        testTag = "card_reader_policy",
+        inner = Modifier.testable("state_network_ops_fold", readerFoldState(loading, outcome)),
+    ) {
         Text(
             uiText("network_ops.reader.title", "What this reader honours (tier R)"),
             style = MaterialTheme.typography.titleSmall,
@@ -841,10 +854,11 @@ private fun ReaderPolicyCard(apiClient: CIRISApiClient) {
             onValueChange = { subject = it },
             mono = true,
         )
+        val canRead = !loading && subject.isNotBlank()
         Button(
             onClick = { scope.launch { reloadFold(subject.trim()) } },
-            enabled = !loading && subject.isNotBlank(),
-            modifier = Modifier.testableClickable("btn_reader_fold") {
+            enabled = canRead,
+            modifier = Modifier.testableClickable("btn_reader_fold", enabled = canRead) {
                 scope.launch { reloadFold(subject.trim()) }
             },
         ) {
@@ -970,7 +984,7 @@ private fun ReaderFoldBody(
             } else {
                 MaterialTheme.colorScheme.onErrorContainer
             },
-            modifier = Modifier.testable("chip_reader_standing"),
+            modifier = Modifier.testableResting("chip_reader_standing"),
         ) {
             Text(
                 standingLabel,
@@ -1213,6 +1227,7 @@ private fun ReaderDecisionDialog(
     var picked by remember(prompt) { mutableStateOf(0) }
     var reason by remember(prompt) { mutableStateOf("") }
     val delegationId = authority.delegationForAct(picked, typedDelegation)
+    val ready = !working && delegationId != null && reason.isNotBlank()
     val confirm = { if (delegationId != null && reason.isNotBlank()) onConfirm(delegationId, reason.trim()) }
 
     AlertDialog(
@@ -1270,8 +1285,8 @@ private fun ReaderDecisionDialog(
         confirmButton = {
             TextButton(
                 onClick = confirm,
-                enabled = !working && delegationId != null && reason.isNotBlank(),
-                modifier = Modifier.testableClickable("btn_reader_confirm") { confirm() },
+                enabled = ready,
+                modifier = Modifier.testableClickable("btn_reader_confirm", enabled = ready) { confirm() },
             ) {
                 Text(
                     if (working) {
@@ -1341,14 +1356,34 @@ private fun SelfRBanner(
     }
 }
 
+/** The own-standing read's state, as CSD-045 names it. A re-read is `loading`, also while the last answer is still drawn. */
+private fun standingsState(loading: Boolean, outcome: SelfStandingOutcome?): String = if (loading) "loading" else when (outcome) {
+    null -> "idle"
+    is SelfStandingOutcome.Read -> "populated"
+    is SelfStandingOutcome.Refused -> "refused"
+    is SelfStandingOutcome.NotMounted -> "not_on_this_node"
+    is SelfStandingOutcome.Unreachable -> "error"
+}
+
+/** The reader's fold, as CSD-036 names its states. `unknown` is the node saying that it cannot read its own policy. */
+private fun readerFoldState(loading: Boolean, outcome: ReaderFoldOutcome?): String = if (loading) "loading" else when (outcome) {
+    null -> "idle"
+    is ReaderFoldOutcome.Read ->
+        if (outcome.response.standingValue == ReaderStanding.NO_JUDGEMENTS_HELD) "empty" else "populated"
+    is ReaderFoldOutcome.Unreadable -> "unknown"
+    is ReaderFoldOutcome.Refused -> "refused"
+    is ReaderFoldOutcome.Unreachable -> "error"
+}
+
+/** [inner] is the column's: it carries the state block of the read the card draws. */
 @Composable
-private fun SelfROpsCard(testTag: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SelfROpsCard(testTag: String, inner: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().testable(testTag),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = inner.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )

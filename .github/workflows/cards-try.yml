@@ -20,6 +20,8 @@ jobs:
     strategy: { fail-fast: false, matrix: { part: ['tests'] } }
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/apt      # the sound libraries and the window server the tests of calls and windows look for, as in build.yml
+        with: { packages: zip unzip pulseaudio pulseaudio-utils libasound2-plugins xvfb xauth }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: android-actions/setup-android@v3
@@ -35,6 +37,8 @@ jobs:
     strategy: { fail-fast: false, matrix: { part: ['1/4', '2/4', '3/4', '4/4', 'android'] } }
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/apt      # the sound libraries and the window server the tests of calls and windows look for, as in build.yml
+        with: { packages: zip unzip pulseaudio pulseaudio-utils libasound2-plugins xvfb xauth }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: android-actions/setup-android@v3

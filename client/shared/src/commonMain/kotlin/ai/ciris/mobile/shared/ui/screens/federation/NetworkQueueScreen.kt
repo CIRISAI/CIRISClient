@@ -68,6 +68,13 @@ fun NetworkQueueScreen(
     val loading by vm.loading.collectAsState()
     val error by vm.error.collectAsState()
     val readFailure by vm.readFailure.collectAsState()
+    // The read's state, whatever is still drawn; the 5 s read is one too (CSD-049 `snapshot`).
+    val snapshotState = when {
+        loading -> "loading"
+        readFailure != null -> "error"
+        metrics == null -> "idle"
+        else -> "populated"
+    }
 
     DisposableEffect(vm) {
         vm.refreshNow()
@@ -76,6 +83,7 @@ fun NetworkQueueScreen(
     }
 
     Scaffold(
+        modifier = Modifier.testable("state_federation_queue_snapshot", snapshotState),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("network.tiles.queue")) },
@@ -97,7 +105,8 @@ fun NetworkQueueScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
+                    .testable("state_federation_queue_snapshot__loading"),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator()
@@ -113,6 +122,7 @@ fun NetworkQueueScreen(
                 ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
                     failure = readFailure!!,
                     tagPrefix = "federation_queue",
+                    refusedTag = "state_federation_queue_snapshot__refused",
                     modifier = Modifier.padding(16.dp),
                 )
             }
@@ -145,24 +155,27 @@ fun NetworkQueueScreen(
 
             // ── Section 1: top stats ────────────────────────────────────────
             SectionLabel(localizedString("network.queue.stats.title"))
+            val depth = vm.queueDepth?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+            val sent = vm.envelopesSent?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+            val received = vm.envelopesReceived?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 BigStatCard(
                     label = localizedString("network.queue.stats.depth"),
-                    value = vm.queueDepth?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
-                    modifier = Modifier.weight(1f).testable("text_queue_depth"),
+                    value = depth,
+                    modifier = Modifier.weight(1f).testable("text_queue_depth", depth),
                 )
                 BigStatCard(
                     label = localizedString("network.queue.stats.sent"),
-                    value = vm.envelopesSent?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
-                    modifier = Modifier.weight(1f).testable("text_envelopes_sent"),
+                    value = sent,
+                    modifier = Modifier.weight(1f).testable("text_envelopes_sent", sent),
                 )
                 BigStatCard(
                     label = localizedString("network.queue.stats.received"),
-                    value = vm.envelopesReceived?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
-                    modifier = Modifier.weight(1f).testable("text_envelopes_received"),
+                    value = received,
+                    modifier = Modifier.weight(1f).testable("text_envelopes_received", received),
                 )
             }
 
@@ -182,12 +195,14 @@ fun NetworkQueueScreen(
                 FailureCard(
                     label = localizedString("network.queue.failures.send"),
                     count = vm.sendFailures,
-                    modifier = Modifier.weight(1f).testable("text_send_failures"),
+                    modifier = Modifier.weight(1f)
+                        .testable("text_send_failures", vm.sendFailures?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
                 )
                 FailureCard(
                     label = localizedString("network.queue.failures.verify"),
                     count = vm.verifyFailures,
-                    modifier = Modifier.weight(1f).testable("text_verify_failures"),
+                    modifier = Modifier.weight(1f)
+                        .testable("text_verify_failures", vm.verifyFailures?.toString() ?: ai.ciris.mobile.shared.ui.screens.NOT_READ),
                 )
             }
 
@@ -201,6 +216,8 @@ fun NetworkQueueScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    val bytesIn = vm.bytesIn?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
+                    val bytesOut = vm.bytesOut?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -210,10 +227,11 @@ fun NetworkQueueScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = vm.bytesIn?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
+                                text = bytesIn,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.testable("stat_federation_queue_bytes_in", bytesIn),
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -224,10 +242,11 @@ fun NetworkQueueScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = vm.bytesOut?.let { formatBytes(it) } ?: ai.ciris.mobile.shared.ui.screens.NOT_READ,
+                                text = bytesOut,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.testable("stat_federation_queue_bytes_out", bytesOut),
                             )
                         }
                     }

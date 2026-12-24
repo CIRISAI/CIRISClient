@@ -21,6 +21,7 @@ import ai.ciris.mobile.shared.viewmodels.MakeReachableState
 import ai.ciris.mobile.shared.viewmodels.contactCodeRowTicked
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -83,7 +84,7 @@ fun ContactCodeCard(
             ownBlock()
             Spacer(Modifier.height(10.dp))
         }
-        when (state) {
+        Column(Modifier.testable("state_contacts_share_code", codeState(state))) { when (state) {
             ContactCodeState.Closed -> Unit
             ContactCodeState.Loading -> StateBlock(ListState.Loading, tag = PeopleTags.CODE_LOADING, inline = true)
             is ContactCodeState.Failed -> StateBlock(
@@ -100,10 +101,19 @@ fun ContactCodeCard(
             )
             ContactCodeState.Unreachable -> Unreachable(makeReachable, onMakeReachable)
             is ContactCodeState.Ready -> Populated(state.code, nodesChoice, ticked, refusal, onChoose, onToggleNode)
-        }
+        } }
         Spacer(Modifier.height(8.dp))
         CirisTextButton(localizedString("common_close"), tag = PeopleTags.CODE_CLOSE, onClick = onClose)
     }
+}
+
+/** The code read, as `state_contacts_share_code` says it. The node's refusal has an id; without one no answer came. */
+private fun codeState(state: ContactCodeState): String = when (state) {
+    ContactCodeState.Closed -> "idle"
+    ContactCodeState.Loading -> "loading"
+    is ContactCodeState.Failed -> if (state.reasonId != null) "refused" else "error"
+    ContactCodeState.Unreachable -> "empty"
+    is ContactCodeState.Ready -> "populated"
 }
 
 @Composable
@@ -201,7 +211,8 @@ private fun Populated(
         )
     }
     Spacer(Modifier.height(4.dp))
-    Text(localizedString("mobile.contact_code_disclosure"), style = type.body, color = t.dim)
+    val disclosure = localizedString("mobile.contact_code_disclosure")
+    Text(disclosure, style = type.body, color = t.dim, modifier = Modifier.testable("txt_contacts_share_disclosure", disclosure))
 
     // ── Which devices go in: the person's choice ────────────────────────────
     Spacer(Modifier.height(10.dp))

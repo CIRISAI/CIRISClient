@@ -297,6 +297,26 @@ class SelfRosterViewModelTest {
         assertEquals(1, vm.state.value.history.size)
     }
 
+    /** No answer is not a no: the card says it couldn't read the changes, and names no reason nobody gave. */
+    @Test
+    fun aListWithoutAnAnswerIsAFailedReadAndNotARefusal() = runBlocking {
+        var fail = true
+        val api = object : SelfRosterApi {
+            override suspend fun proposals(): RosterProposalsResponse =
+                if (fail) throw IllegalStateException("connect timed out") else RosterProposalsResponse(identityKeyId = "owner", roster = listOf("owner"), proposals = listOf(standing("p1")))
+            override suspend fun assent(proposalId: String): RosterAnswerResponse = error("unreachable")
+            override suspend fun objectTo(proposalId: String): RosterAnswerResponse = error("unreachable")
+        }
+        val vm = SelfRosterViewModel(api).also { made += it }
+        vm.refreshNow()
+        assertTrue(vm.state.value.readFailed)
+        assertNull(vm.state.value.refusal)
+        fail = false
+        vm.refreshNow()
+        assertFalse(vm.state.value.readFailed, "the next answer ends it")
+        assertEquals(1, vm.state.value.proposals.size)
+    }
+
     private suspend fun answerWith(fail: Throwable): SelfRosterViewModel {
         val listing = RosterProposalsResponse(identityKeyId = "owner", roster = listOf("owner", "key-a"), proposals = listOf(standing("p1")))
         val api = object : SelfRosterApi {

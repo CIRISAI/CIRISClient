@@ -6,8 +6,7 @@ import kotlin.test.assertEquals
 
 /**
  * Adding a member (CSD-103 §3, CSD-106 R3). `community.not_a_contact` and
- * `community.already_member` are 0.7.7: pending (CIRISServer): no release up to
- * v0.7.5 sends either. Until a node does, the add's refusal draws the generic
+ * `community.already_member` are sent from CIRISServer 0.7.7 on. By an older node the add's refusal draws the generic
  * line with the node's detail beneath it; once it does, the id's own sentence.
  */
 class CommunityRefusalTitleTest {

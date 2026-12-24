@@ -1,0 +1,25 @@
+# CSD-027, Memory: the members the prototype proposes; nothing the card says is changed.
+# The node answers the reads itself, with or without an AI assistant (src/memory_api.rs). A node with no assistant keeps an empty
+# graph; the assistant's fills as it starts. The search is a POST on the wire: no case of `results` can be derived.
+given:
+  memory: memory
+  /v1/memory/{node_id}: memory
+merge:
+  inputs:
+    reads:
+      timeline:
+        answers:
+          populated:  {real: memory, carries: {answer: listed, rows: true, generated: false}}
+          empty:      {absent: memory, carries: {answer: listed, rows: false, generated: false}}
+          # federation_peers.rs:203, through auth/operator_gate.rs: a sentence and no id, so none is looked for
+          declined:   {status: 403, body: {error: "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"},
+                       carries: {answer: declined, rows: false, generated: false}}
+          not_kept:   {status: 501, keyed_on: reason_id, reasons: [memory.no_graph_backend], carries: {answer: not_kept, rows: false, generated: false}}      # memory_api.rs:285
+          unreadable: {status: 503, keyed_on: reason_id, reasons: [memory.graph_unreadable], carries: {answer: unreadable, rows: false, generated: false}}    # memory_api.rs:289
+      detail:
+        answers:
+          found:      {real: memory, carries: {answer: found, generated: false}}
+          missing:    {status: 404, keyed_on: reason_id, reasons: [memory.node_not_found], carries: {answer: missing, generated: false}}                      # memory_api.rs:498
+          declined:   {status: 403, body: {error: "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"},
+                       carries: {answer: declined, generated: false}}
+          unreadable: {status: 503, keyed_on: reason_id, reasons: [memory.graph_unreadable], carries: {answer: unreadable, generated: false}}

@@ -20,21 +20,25 @@ sealed interface LogsDownload {
     /**
      * 502 from the NODE, not the agent (CIRISClient#374). On a folded install (agent 3.0 behind a 0.6
      * node) `/v1/telemetry` is a brain prefix the node reverse-proxies; when the agent does not answer,
-     * the node's proxy answers 502 with a plain-text body `upstream <url>: <error>` (CIRISServer
-     * `src/proxy.rs` `gateway_err`). The node is up; the agent behind it is not answering.
+     * the node's proxy answers 502 ([isNodeGatewayRefusal]). The node is up; the agent behind it is not
+     * answering.
      */
     data object AgentNotAnswering : LogsDownload
-    /** Anything else: the status and the agent's own words, when it said any. */
-    data class Failed(val status: Int, val detail: String?) : LogsDownload
+    /** Anything else: the status, the answer's own words when it said any, and its reason id when it named one. */
+    data class Failed(val status: Int, val detail: String?, val reasonId: String? = null) : LogsDownload
 }
 
 /**
- * Is this the node's reverse proxy saying the agent behind it did not answer? Its 502 body is plain
- * text beginning `upstream `. The agent's own 502 (its proxy towards the node) is JSON with a
- * `detail`, and is not this.
+ * Is this the node's reverse proxy saying the agent behind it did not answer? Since 0.7.7 its 502 names itself,
+ * `proxy.agent_not_answering` (CIRISServer#1055); an earlier node sends plain text beginning `upstream `.
+ * The agent's own 502 (its proxy towards the node) is JSON with a `detail`, and is not this; nor is
+ * `proxy.agent_answer_not_passed`, where the agent did answer and the node could not pass it on.
  */
 fun isNodeGatewayRefusal(status: Int, body: String): Boolean =
-    status == 502 && body.trimStart().startsWith("upstream ")
+    status == 502 && (
+        body.trimStart().startsWith("upstream ") ||
+            NodeRefusal.fromBody(status, body).reasonId == "proxy.agent_not_answering"
+        )
 
 /** What a log read is asked of: the brain's `/v1/telemetry/logs`, or the node's own `/v1/node/telemetry/logs`. */
 enum class LogsRoute { BRAIN, NODE_OWN }

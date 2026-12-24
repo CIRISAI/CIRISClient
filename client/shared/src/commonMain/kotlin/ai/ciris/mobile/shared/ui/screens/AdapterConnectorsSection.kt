@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 /** The tags this section draws — the contract CSD-020 §7 names. */
 object ConnectorTags {
     const val SECTION = "adapters_connectors"
+    /** The section's state, as the tag's text ([connectorsState]). */
+    const val STATE = "state_adapters_connectors"
     const val LOADING = "adapters_connectors_loading"
     const val EMPTY = "adapters_connectors_empty"
     const val ADMIN_ONLY = "adapters_connectors_admin_only"
@@ -45,9 +47,20 @@ object ConnectorTags {
     fun grant(i: Int) = "adapters_connector_grant_$i"
     fun delegation(i: Int) = "adapters_connector_delegation_$i"
     fun testResult(i: Int) = "adapters_connector_test_result_$i"
+    fun testing(id: String) = "txt_adapters_testing.$id"
+    fun removeDeclined(id: String) = "txt_adapters_connector_remove_declined.$id"
+    fun removeUnknown(id: String) = "txt_adapters_connector_remove_unknown.$id"
     fun test(i: Int) = "btn_connector_test_$i"
     fun remove(i: Int) = "btn_connector_remove_$i"
     const val REMOVE_SHEET = "connector_remove"
+}
+
+/** What the section's own tag says: how its list stands, by CSD-020's names. */
+private fun connectorsState(list: ConnectorsList): String = when (list) {
+    ConnectorsList.Loading -> "loading"
+    ConnectorsList.AdminOnly -> "refused"
+    is ConnectorsList.Failed -> list.failure.stateWord()
+    is ConnectorsList.Ready -> if (list.connectors.isEmpty()) "empty" else "populated"
 }
 
 /**
@@ -69,7 +82,10 @@ fun AdapterConnectorsSection(
     val type = CirisTheme.type
     var confirmRemove by remember { mutableStateOf<ConnectorDto?>(null) }
 
-    Column(modifier = modifier.fillMaxWidth().testable(ConnectorTags.SECTION), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth().testable(ConnectorTags.SECTION).testable(ConnectorTags.STATE, connectorsState(list)),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text(localizedString("adapters.connectors_title"), style = type.title, color = t.ink)
         Text(localizedString("adapters.connectors_intro"), style = type.body, color = t.dim)
         when (list) {
@@ -81,6 +97,7 @@ fun AdapterConnectorsSection(
             is ConnectorsList.Failed -> ReadFailureBlock(
                 failure = list.failure,
                 tagPrefix = ConnectorTags.FAILURE_PREFIX,
+                refusedTag = "state_adapters_connectors__refused",
                 notOnThisNode = localizedString("adapters.connectors_not_on_this_node"),
                 inline = true,
             )
@@ -158,13 +175,17 @@ private fun ConnectorCard(
             tag = ConnectorTags.delegation(i),
         )
         when {
-            testing -> StateBlock(ListState.Loading, tag = ConnectorTags.testResult(i), inline = true)
+            testing -> StateBlock(ListState.Loading, tag = ConnectorTags.testing(c.connectorId), inline = true)
             test != null -> ConnectorTestLine(i, test)
         }
         refused?.let { r ->
             when (r) {
-                AgentRead.AdminOnly -> Text(localizedString("adapters.connectors_admin_only"), style = type.body, color = t.danger)
-                is AgentRead.Failed -> ReadFailureBlock(r.failure, tagPrefix = "adapters_connector_remove_$i", inline = true)
+                AgentRead.AdminOnly -> Text(localizedString("adapters.connectors_admin_only"), style = type.body, color = t.danger,
+                    modifier = Modifier.testable(ConnectorTags.removeDeclined(c.connectorId)))
+                is AgentRead.Failed -> ReadFailureBlock(
+                    r.failure, tagPrefix = "adapters_connector_remove_$i", refusedTag = null,
+                    modifier = Modifier.testable(ConnectorTags.removeUnknown(c.connectorId)), inline = true,
+                )
                 is AgentRead.Ok -> Unit
             }
         }
@@ -182,7 +203,7 @@ private fun ConnectorTestLine(i: Int, read: AgentRead<ConnectorTestOutcome>) {
         AgentRead.AdminOnly -> StateBlock(
             ListState.Empty(localizedString("adapters.connectors_admin_only"), glyph = GlyphName.LOCK), tag = tag, inline = true,
         )
-        is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, inline = true)
+        is AgentRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = tag, refusedTag = null, inline = true)
         is AgentRead.Ok -> {
             val (text, tone) = when (val o = read.value) {
                 is ConnectorTestOutcome.Passed -> localizedString(

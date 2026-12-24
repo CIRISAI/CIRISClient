@@ -298,7 +298,7 @@ data class ContactListResponse(
 )
 
 /**
- * How this person became a contact (`contacts:source`, 0.7.8). Absent for one added before that:
+ * How this person became a contact (`contacts:source`, from CIRISServer 0.7.8). Absent for one added before that:
  * then nothing is said. [how] is read as text, so a word added later loses one line and never the list.
  */
 @Serializable

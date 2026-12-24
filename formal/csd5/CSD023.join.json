@@ -72,7 +72,8 @@
       "unreadable",
       "not_served"
      ],
-     "keyed_on": "reason_id"
+     "keyed_on": "reason_id",
+     "served_by": "node"
     },
     "rows": {
      "type": "bool",

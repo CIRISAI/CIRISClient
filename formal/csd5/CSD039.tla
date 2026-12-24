@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 200089 distinct states with this model; TLC
+   The Python explorer reaches 713435 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,28 +15,31 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
+Ask_after_act(s) == [s EXCEPT !.r_after_act = "pending", !.c_after_act_happened = "-"]
 Ask_check(s) == [s EXCEPT !.r_check = "pending", !.c_check_kind = "-", !.c_check_unreadable = "-", !.c_check_not_current = "-", !.q_check_pasted = IF s.l_pasted = "blank" THEN "blank" ELSE "same"]
-Ask_page(s) == [s EXCEPT !.r_page = "pending", !.c_page_accord = "-", !.c_page_capture = "-"]
+Ask_page(s) == [s EXCEPT !.r_page = "pending", !.c_page_accord = "-", !.c_page_capture = "-", !.c_page_edition = "-"]
 Ask_rkey(s) == [s EXCEPT !.r_rkey = "pending", !.c_rkey_kind = "-"]
 Open_delete_sheet(s) == [s EXCEPT !.sheet = "delete_sheet"]
 Open_erase_sheet(s) == [s EXCEPT !.sheet = "erase_sheet"]
 Open_reset_sheet(s) == [s EXCEPT !.sheet = "reset_sheet"]
 Open_wipe_sheet(s) == [s EXCEPT !.sheet = "wipe_sheet"]
 Set_act_error_capture(s) == [s EXCEPT !.l_act_error = "capture"]
-Set_act_error_error(s) == [s EXCEPT !.l_act_error = "error"]
 Set_act_error_no_answer(s) == [s EXCEPT !.l_act_error = "no_answer"]
 Set_act_error_none(s) == [s EXCEPT !.l_act_error = "none"]
-Set_delete_result_none(s) == [s EXCEPT !.l_delete_result = "none"]
+Set_act_error_refused(s) == [s EXCEPT !.l_act_error = "refused"]
+Set_delete_result_no_answer(s) == [s EXCEPT !.l_delete_result = "no_answer"]
 Set_delete_result_refused(s) == [s EXCEPT !.l_delete_result = "refused"]
 Set_delete_result_requested(s) == [s EXCEPT !.l_delete_result = "requested"]
 Set_erase_result_none(s) == [s EXCEPT !.l_erase_result = "none"]
 Set_erase_result_refused(s) == [s EXCEPT !.l_erase_result = "refused"]
 Start_erase(s) == [s EXCEPT !.w_erase = "pending"]
+Drop_after_act(s) == [s EXCEPT !.r_after_act = "idle", !.c_after_act_happened = "-"]
 Drop_check(s) == [s EXCEPT !.r_check = "idle", !.c_check_kind = "-", !.c_check_unreadable = "-", !.c_check_not_current = "-", !.q_check_pasted = "-"]
 Drop_erase_id(s) == [s EXCEPT !.l_erase_id = "blank"]
 Drop_erase_reason(s) == [s EXCEPT !.l_erase_reason = "blank"]
 Drop_pasted(s) == [s EXCEPT !.l_pasted = "blank", !.q_check_pasted = IF @ \in {"same", "diff"} THEN "diff" ELSE @]
 Match_page(s) == TRUE
+Match_after_act(s) == TRUE
 Match_rkey(s) == TRUE
 Match_check(s) == ((s.q_check_pasted = "blank" /\ s.l_pasted = "blank") \/ s.q_check_pasted = "same")
 
@@ -61,6 +64,9 @@ Init == st \in {
          r_page |-> "idle",
          c_page_accord |-> "-",
          c_page_capture |-> "-",
+         c_page_edition |-> "-",
+         r_after_act |-> "idle",
+         c_after_act_happened |-> "-",
          r_rkey |-> "idle",
          c_rkey_kind |-> "-",
          r_check |-> "idle",
@@ -72,12 +78,19 @@ Init == st \in {
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_page == {a \in [accord : {"settings", "not_loaded", "failed"}, capture : {"known", "unknown"}] : ((a.accord = "settings") \/ (a.capture = "unknown"))}
+Answers_page == {a \in [accord : {"settings", "not_loaded", "failed"}, capture : {"known", "unknown"}, edition : {"one", "two", "unread"}] : ((a.accord = "settings") \/ ((a.capture = "unknown") /\ (a.edition = "unread"))) /\ ((a.edition # "one") \/ (a.capture = "known"))}
 
 Answer_page ==
     /\ st.r_page = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_page = "failed"])
-       \/ \E a \in Answers_page : st' = Norm([st EXCEPT !.r_page = "ok", !.c_page_accord = a.accord, !.c_page_capture = a.capture])
+       \/ \E a \in Answers_page : st' = Norm([st EXCEPT !.r_page = "ok", !.c_page_accord = a.accord, !.c_page_capture = a.capture, !.c_page_edition = a.edition])
+
+Answers_after_act == {a \in [happened : {"false", "true"}] : TRUE}
+
+Answer_after_act ==
+    /\ st.r_after_act = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_after_act = "failed"])
+       \/ \E a \in Answers_after_act : st' = Norm([st EXCEPT !.r_after_act = "ok", !.c_after_act_happened = a.happened])
 
 Answers_rkey == {a \in [kind : {"loaded", "refused", "not_here"}] : TRUE}
 
@@ -99,7 +112,7 @@ Outcome_erase ==
 
 Confirm_delete_sheet ==
     /\ st.sheet = "delete_sheet"
-    /\ st' \in {Norm(t) : t \in ({Drop_check(Ask_page(Set_act_error_no_answer(Set_delete_result_none(Close(st)))))} \cup {Drop_check(Ask_page(Set_act_error_none(Set_delete_result_requested(Close(st)))))} \cup {Set_act_error_error(Set_delete_result_refused(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Drop_after_act(Drop_check(Ask_page(Set_act_error_none(Set_delete_result_no_answer(Close(st))))))} \cup {Drop_after_act(Drop_check(Ask_page(Set_act_error_none(Set_delete_result_requested(Close(st))))))} \cup {Drop_after_act(Set_act_error_none(Set_delete_result_refused(Close(st))))})}
 
 Cancel_delete_sheet ==
     /\ st.sheet = "delete_sheet"
@@ -115,7 +128,7 @@ Cancel_erase_sheet ==
 
 Confirm_reset_sheet ==
     /\ st.sheet = "reset_sheet"
-    /\ st' \in {Norm(t) : t \in ({Drop_check(Ask_page(Set_act_error_no_answer(Close(st))))} \cup {Close(st)} \cup {Set_act_error_error(Close(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_after_act(Set_act_error_no_answer(Close(st)))} \cup {Close(st)} \cup {Drop_after_act(Set_act_error_refused(Close(st)))})}
 
 Cancel_reset_sheet ==
     /\ st.sheet = "reset_sheet"
@@ -123,7 +136,7 @@ Cancel_reset_sheet ==
 
 Confirm_wipe_sheet ==
     /\ st.sheet = "wipe_sheet"
-    /\ st' \in {Norm(t) : t \in ({Drop_check(Ask_page(Set_act_error_no_answer(Close(st))))} \cup {Close(st)} \cup {Set_act_error_error(Close(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_after_act(Set_act_error_no_answer(Close(st)))} \cup {Close(st)} \cup {Drop_after_act(Set_act_error_refused(Close(st)))})}
 
 Cancel_wipe_sheet ==
     /\ st.sheet = "wipe_sheet"
@@ -157,19 +170,19 @@ Press_refresh ==
     /\ st.sheet = "none"
     /\ (st.x_mode = "agent")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_act_error_none(Drop_check(Ask_rkey(Ask_page(st))))}}
+    /\ st' \in {Norm(t) : t \in {Set_act_error_none(Drop_after_act(Drop_check(Ask_rkey(Ask_page(st)))))}}
 
 Press_refresh_node ==
     /\ st.sheet = "none"
     /\ (st.x_mode = "node")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_act_error_none(Ask_page(st))}}
+    /\ st' \in {Norm(t) : t \in {Set_act_error_none(Drop_after_act(Ask_page(st)))}}
 
 Press_toggle_capture ==
     /\ st.sheet = "none"
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) /\ (st.c_page_capture # "unknown"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Drop_check(Ask_page(Set_act_error_capture(st)))} \cup {Drop_check(Ask_page(Set_act_error_capture(st)))} \cup {Drop_check(Ask_page(Set_act_error_capture(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Drop_after_act(Drop_check(Ask_page(Set_act_error_capture(st))))} \cup {Drop_after_act(Drop_check(Ask_page(Set_act_error_capture(st))))} \cup {Drop_after_act(Drop_check(Ask_page(Set_act_error_capture(st))))})}
 
 Press_capture_reread ==
     /\ st.sheet = "none"
@@ -179,9 +192,9 @@ Press_capture_reread ==
 
 Press_reread_act ==
     /\ st.sheet = "none"
-    /\ (st.l_act_error = "no_answer")
+    /\ ((st.l_act_error = "no_answer") /\ (st.r_after_act = "failed"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_check(Ask_page(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_after_act(st)}}
 
 Press_delete_open ==
     /\ st.sheet = "none"
@@ -204,17 +217,18 @@ Press_check_receipt ==
 Press_reset_open ==
     /\ st.sheet = "none"
     /\ ((st.r_page = "ok") \/ (st.r_page = "failed"))
-    /\ (st.l_act_error # "no_answer")
+    /\ ((st.l_act_error # "no_answer") \/ ((st.r_after_act = "ok") /\ (~(st.c_after_act_happened = "true"))))
     /\ st' \in {Norm(t) : t \in {Open_reset_sheet(st)}}
 
 Press_wipe_open ==
     /\ st.sheet = "none"
     /\ ((st.r_page = "ok") \/ (st.r_page = "failed"))
-    /\ (st.l_act_error # "no_answer")
+    /\ ((st.l_act_error # "no_answer") \/ ((st.r_after_act = "ok") /\ (~(st.c_after_act_happened = "true"))))
     /\ st' \in {Norm(t) : t \in {Open_wipe_sheet(st)}}
 
 Next ==
     \/ Answer_page
+    \/ Answer_after_act
     \/ Answer_rkey
     \/ Answer_check
     \/ Outcome_erase
@@ -243,6 +257,7 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_page # "idle" => Match_page(st))
+    /\ (st.r_after_act # "idle" => Match_after_act(st))
     /\ (st.r_rkey # "idle" => Match_rkey(st))
     /\ (st.r_check # "idle" => Match_check(st))
 Inv_L12_erase_from_erase_sheet_shown_is_sent ==
@@ -308,8 +323,8 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
-    /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
-    /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
+    /\ (((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) /\ (st.c_page_edition # "two")) => st.r_page = "ok")
+    /\ (((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) /\ (st.c_page_edition # "two")) => st.r_page = "ok")
     /\ ((((st.x_mode = "agent") /\ (st.r_page = "ok")) /\ (st.c_page_accord = "settings")) => st.r_page = "ok")
     /\ ((((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (st.w_erase = "pending")) => st.w_erase = "pending")
     /\ ((((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (((st.x_mode = "agent") /\ (st.r_rkey = "ok")) /\ (st.c_rkey_kind = "loaded"))) => st.r_rkey = "ok")
