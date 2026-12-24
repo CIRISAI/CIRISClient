@@ -754,7 +754,7 @@ private fun EnforcementLadderCard(
                 )
             }
             Column(Modifier.fillMaxWidth().testable("state_moderation_held_rows_line", ladderHeldRowsState(state.heldRows))) {
-                HeldRowsLine(state.heldRows)
+                HeldRowsLine(state.heldRows, tag = "state_moderation_held_rows_line__${ladderHeldRowsState(state.heldRows)}")
             }
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
@@ -1511,20 +1511,21 @@ private fun ladderHeldRowsState(read: HeldRows): String = when (read) {
     HeldRows.READ -> "populated"
 }
 
-/** How the second look stands, in words; nothing where none was needed. */
+/** How the second look stands, in words; nothing where none was needed. [tag] is the card's; the sheet over it draws the same line without one. */
 @Composable
-private fun HeldRowsLine(read: HeldRows) {
+private fun HeldRowsLine(read: HeldRows, tag: String? = null) {
     val key = when (read) {
         HeldRows.NOT_ASKED -> return
         HeldRows.ASKING -> "moderation.ladder.second_look_asking"
         HeldRows.READ -> "moderation.ladder.second_look_read"
         HeldRows.UNREAD -> "moderation.ladder.second_look_unread"
     }
+    val said = localizedString(key)
     Text(
-        localizedString(key),
+        said,
         fontSize = 12.sp,
         color = if (read == HeldRows.UNREAD) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = 4.dp).then(if (tag != null) Modifier.testable(tag, said) else Modifier),
     )
 }
 

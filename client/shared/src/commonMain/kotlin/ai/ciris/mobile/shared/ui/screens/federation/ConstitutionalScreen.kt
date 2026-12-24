@@ -242,7 +242,7 @@ fun ConstitutionalScreen(
                                 fontFamily = if (standingTag == KillSwitchTags.HALTED) FontFamily.Default else FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable(standingTag),
+                                    .testable(standingTag, standingKey),
                             )
                         }
                         Text(
