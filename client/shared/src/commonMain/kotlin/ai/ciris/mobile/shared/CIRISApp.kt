@@ -3074,8 +3074,7 @@ private fun CIRISAppSession(
                 val deferrals by wiseAuthorityViewModel.deferrals.collectAsState()
                 val isWALoading by wiseAuthorityViewModel.isLoading.collectAsState()
                 val isResolving by wiseAuthorityViewModel.isResolving.collectAsState()
-                val waError by wiseAuthorityViewModel.error.collectAsState()
-                val waSuccess by wiseAuthorityViewModel.successMessage.collectAsState()
+                val approvalsReads by wiseAuthorityViewModel.reads.collectAsState()
                 val approvals by wiseAuthorityViewModel.approvals.collectAsState()
                 val budgetCapability by wiseAuthorityViewModel.budgetCapability.collectAsState()
                 val selectedBudgetState by wiseAuthorityViewModel.selectedBudgetState.collectAsState()
@@ -3094,27 +3093,17 @@ private fun CIRISAppSession(
                         "status=${waStatus?.serviceHealthy}, deferrals=${deferrals.size}, " +
                         "isLoading=$isWALoading, isResolving=$isResolving")
 
-                // Log status/error messages
-                LaunchedEffect(waError) {
-                    if (waError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.WiseAuthority] Error: $waError")
-                    }
-                }
-                LaunchedEffect(waSuccess) {
-                    if (waSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Success: $waSuccess")
-                        wiseAuthorityViewModel.clearSuccess()
-                    }
-                }
-
                 val waAlertsBlocked by wiseAuthorityViewModel.notificationsBlocked.collectAsState()
                 val deferralMeta by wiseAuthorityViewModel.deferralMeta.collectAsState()
                 val identityOutcome by wiseAuthorityViewModel.identityOutcome.collectAsState()
+                val proposalDecision by wiseAuthorityViewModel.proposalDecision.collectAsState()
                 WiseAuthorityScreen(
                     waStatus = waStatus,
                     deferrals = deferrals,
+                    reads = approvalsReads,
                     deferralMeta = deferralMeta,
                     identityOutcome = identityOutcome,
+                    proposalDecision = proposalDecision,
                     onResolveIdentity = { deferralId, resolution, guidance, subject ->
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving identity deferral: $deferralId -> $resolution")
                         wiseAuthorityViewModel.resolveIdentityDeferral(deferralId, resolution, guidance, subject)
@@ -3130,10 +3119,6 @@ private fun CIRISAppSession(
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] User triggered refresh")
                         wiseAuthorityViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Navigating back to Interact")
-                        currentScreen = Screen.Interact
                     },
                     approvals = approvals,
                     budgetCapability = budgetCapability,
@@ -4385,15 +4370,9 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(auditState.error) {
-                    auditState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Audit] Audit error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.Audit] Rendering audit screen: " +
                         "entries=${auditState.entries.size}, total=${auditState.totalEntries}, " +
-                        "isLoading=${auditState.isLoading}, error=${auditState.error}")
+                        "isLoading=${auditState.isLoading}, listed=${auditState.listed}")
 
                 AuditScreen(
                     auditState = auditState,
@@ -4408,8 +4387,7 @@ private fun CIRISAppSession(
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
                         auditViewModel.updateFilter(filter)
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Audit, clientMode?.isAgent ?: false) ?: homeTarget() }
+                    }
                 )
             }
 
@@ -4932,13 +4910,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Users] Loading users on screen entry")
-                    usersViewModel.refresh()
-                }
-
-                LaunchedEffect(usersState.error) {
-                    usersState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Users] Users error: $error")
-                    }
+                    usersViewModel.enter()
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.Users] Rendering users screen: " +
@@ -4951,6 +4923,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Users] User triggered refresh")
                         usersViewModel.refresh()
                     },
+                    onQueryChange = { usersViewModel.editSearch(it) },
                     onSearch = { query ->
                         PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
                         usersViewModel.updateSearch(query)
@@ -4974,8 +4947,7 @@ private fun CIRISAppSession(
                     onPreviousPage = {
                         PlatformLogger.i("CIRISApp", "[Screen.Users] Previous page")
                         usersViewModel.previousPage()
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 

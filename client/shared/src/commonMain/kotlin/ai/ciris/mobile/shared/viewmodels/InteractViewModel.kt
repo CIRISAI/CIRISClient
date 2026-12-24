@@ -1642,16 +1642,19 @@ class InteractViewModel(
             }
             if (llmOnly) return
 
-            // Fetch pending deferrals count for WA banner
+            // Fetch pending deferrals count for WA banner: the ones its page lists. The agent's own count
+            // (GET /v1/wa/status) holds a shipped template's base link too, which nobody is asked about (#410).
             try {
-                val waStatus = apiClient.getWAStatus()
+                val pending = if (apiClient.isNodeMode()) 0
+                else ai.ciris.mobile.shared.approvals.ClaimAnchor.shown(apiClient.getDeferralList().deferrals)
+                    .count { it.status.equals("pending", ignoreCase = true) }
                 val prevCount = _pendingDeferrals.value
-                _pendingDeferrals.value = waStatus.pendingDeferrals
-                if (waStatus.pendingDeferrals != prevCount && waStatus.pendingDeferrals > 0) {
-                    logInfo(method, "Pending deferrals: ${waStatus.pendingDeferrals}")
+                _pendingDeferrals.value = pending
+                if (pending != prevCount && pending > 0) {
+                    logInfo(method, "Pending deferrals: $pending")
                 }
             } catch (e: Exception) {
-                logDebug(method, "Failed to fetch WA status: ${e.message}")
+                logDebug(method, "Failed to fetch the deferrals: ${e.message}")
             }
 
             // Fetch system warnings (e.g., no LLM provider)
