@@ -74,14 +74,13 @@ interface PythonRuntimeProtocol {
     /**
      * Get number of services online
      * Parses telemetry from /v1/telemetry/unified
-     * @return Result with (servicesOnline, servicesTotal); 0 of 0 on a platform that counts none. A runtime reports a
-     *   count or none: never one it makes up, which the startup screen would draw as a fact.
+     * @return Result with (servicesOnline, servicesTotal)
      */
     suspend fun getServicesStatus(): Result<Pair<Int, Int>>
 
     /**
      * Get prep step status (pydantic setup + code integrity)
-     * @return Result with (prepStepsCompleted, totalPrepSteps); 0 of 0 on a platform that reports no steps
+     * @return Result with (prepStepsCompleted, totalPrepSteps)
      */
     suspend fun getPrepStatus(): Result<Pair<Int, Int>>
 

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.setup
 
+import ai.ciris.mobile.shared.approvals.ClaimAnchor
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.OwnClaimRefusal
 import ai.ciris.mobile.shared.models.OwnedNodeClaim
@@ -46,8 +47,7 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
     is ItemOutcome.Working -> ApplyStatus.Working
     is ItemOutcome.Done -> ApplyStatus.Done
     is ItemOutcome.Skipped -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_skipped_no_agent"))
-    is ItemOutcome.NotServed -> ApplyStatus.Skipped(localizedString("mobile.setup_apply_not_served"))
-    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: claimReason(item, o.reasonId) ?: heldReason(item, o) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
+    is ItemOutcome.Refused -> ApplyStatus.Failed(agentReason(item, s) ?: linkReason(item, o.reasonId) ?: claimReason(item, o.reasonId) ?: heldReason(item, o) ?: sessionReason(item, o.reasonId) ?: anchorReason(item, o.reasonId) ?: known(o.reasonId) ?: localizedString("mobile.setup_apply_refused"))
     is ItemOutcome.Failed -> ApplyStatus.Failed(
         agentReason(item, s) ?: claimReason(item, o.reasonId) ?: known(o.reasonId)
             // A reason is an answer: with no sentence for it, the line does not say that none came back.
@@ -93,6 +93,16 @@ private fun heldReason(item: ApplyItem, o: ItemOutcome.Refused): String? =
 private fun claimReason(item: ApplyItem, id: String?): String? =
     if (item == ApplyItem.CLAIM) OwnClaimRefusal.key(id)?.let { localizedString(it) } else null
 
+/** A sign-in the device turned away for its name or password: the sign-in page's own sentence for it. */
+@Composable
+private fun sessionReason(item: ApplyItem, id: String?): String? =
+    if (item == ApplyItem.OWNER_SESSION && id == "auth.login.invalid_credentials") localizedString("mobile.login_error_invalid_credentials") else null
+
+/** Why the AI assistant turned the base link's approval down, in the claim page's words for the same four reasons. */
+@Composable
+private fun anchorReason(item: ApplyItem, id: String?): String? =
+    if (item == ApplyItem.ANCHOR) ClaimAnchor.reasonKey(id)?.let { localizedString(it) } else null
+
 /**
  * The key for an id the APP made, for an outcome it determined itself. The bundle has no server text to fall back on
  * for these, so each one is here or in the bundle under its id: ApplyOwnReasonsTest fails on one that is in neither.
@@ -100,15 +110,17 @@ private fun claimReason(item: ApplyItem, id: String?): String? =
 internal fun ownReasonKey(id: String?): String? = when (id) {
     SetupViewModel.NO_OWNER_SESSION -> "mobile.setup_step_reason_no_session"
     SetupViewModel.STEP_TIMED_OUT -> "mobile.setup_step_reason_timed_out"
-    SetupViewModel.CLAIM_SETTLE_TIMEOUT -> "mobile.setup_claim_timed_out"
     SetupViewModel.CLAIM_NOT_KNOWN -> "mobile.setup_claim_not_known_still"
     ClaimPinFile.PIN_FILE_ABSENT -> "mobile.setup_claim_pin_file_absent"
     // The device answered the claim and named no owner's role.
     SetupApplyRunner.CLAIM_NOT_CONFIRMED -> "mobile.setup_apply_refused"
+    SetupApplyRunner.CLAIM_WAITS -> "mobile.setup_claim_waits"
     SetupApplyRunner.JOIN_NO_CONTACT -> "mobile.setup_missing_contact"
     ANCHOR_STILL_PENDING -> "mobile.setup_step_anchor_still_pending"
-    // The edition read, or the grant itself, got no answer.
-    ANALYSIS_EDITION_UNKNOWN, ANALYSIS_NOT_GRANTED -> "mobile.setup_apply_no_answer"
+    // The edition read got no answer, so nothing was sent.
+    ANALYSIS_EDITION_UNKNOWN -> "mobile.setup_apply_no_answer"
+    // The write got no answer, and the device, read back, doesn't have it.
+    SetupApplyRunner.DID_NOT_HAPPEN, ANALYSIS_NOT_GRANTED -> "mobile.setup_apply_did_not_happen"
     else -> OwnedNodeClaim.messageKey(id)
 }
 

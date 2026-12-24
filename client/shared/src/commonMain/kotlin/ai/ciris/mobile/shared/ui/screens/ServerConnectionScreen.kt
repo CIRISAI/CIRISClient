@@ -104,6 +104,7 @@ fun ServerConnectionScreen(
                         Spacer(Modifier.width(56.dp))
                     }
                 },
+                actions = { HelpLink(color = MaterialTheme.colorScheme.onPrimary) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,

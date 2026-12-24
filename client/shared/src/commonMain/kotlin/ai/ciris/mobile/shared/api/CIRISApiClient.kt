@@ -4119,22 +4119,21 @@ class CIRISApiClient internal constructor(
      * button out rather than offering a door that opens onto redirect_uri_mismatch.
      *
      * Served natively by the node on :4243 and proxied through the agent's front
-     * door on :8080, so it answers in both node and agent mode.
-     *
-     * An empty list is an answer. No answer, a refusal and a body this client
-     * cannot read are thrown: a node that said nothing has not said "not offered".
+     * door on :8080, so it answers in both node and agent mode. Returns an empty
+     * list on any error — fail closed (button disabled) rather than dangle a
+     * broken affordance.
      */
     suspend fun getOAuthProviders(nodeUrl: String = baseUrl): List<String> {
         val client = federationHttpClient()
         return try {
             val response = client.get("$nodeUrl/v1/auth/oauth/providers")
-            if (!response.status.isSuccess()) throw answered(response, "API error: HTTP ${response.status}")
+            if (!response.status.isSuccess()) return emptyList()
             val root = jsonConfig.parseToJsonElement(response.bodyAsText()).jsonObject
             // Tolerate {providers:[...]} and {data:{providers:[...]}}, where each
             // entry is either a bare "google" string or an object with a name/
             // provider/id field.
             val arr = (root["providers"] ?: (root["data"] as? JsonObject)?.get("providers"))
-                as? kotlinx.serialization.json.JsonArray ?: throw IllegalStateException("no list of providers in the answer")
+                as? kotlinx.serialization.json.JsonArray ?: return emptyList()
             arr.mapNotNull { el ->
                 when (el) {
                     is JsonPrimitive -> el.content
@@ -4143,6 +4142,8 @@ class CIRISApiClient internal constructor(
                     else -> null
                 }
             }.map { it.lowercase() }
+        } catch (_: Exception) {
+            emptyList()
         } finally {
             client.close()
         }
@@ -6208,7 +6209,9 @@ class CIRISApiClient internal constructor(
             }
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw ai.ciris.mobile.shared.models.OwnerResumeRefused("compose", response.status.value, raw.take(160))
+                throw ai.ciris.mobile.shared.models.OwnerResumeRefused(
+                    "compose", response.status.value, raw.take(160), NodeRefusal.fromBody(response.status.value, raw).reasonId,
+                )
             }
             raw
         } catch (e: ai.ciris.mobile.shared.models.OwnerResumeRefused) {
@@ -6227,7 +6230,10 @@ class CIRISApiClient internal constructor(
                 setBody(composed)
             }
             if (!response.status.isSuccess()) {
-                throw ai.ciris.mobile.shared.models.OwnerResumeRefused("resume", response.status.value, response.bodyAsText().take(160))
+                val raw = response.bodyAsText()
+                throw ai.ciris.mobile.shared.models.OwnerResumeRefused(
+                    "resume", response.status.value, raw.take(160), NodeRefusal.fromBody(response.status.value, raw).reasonId,
+                )
             }
             logInfo(method, "resume accepted")
         } catch (e: ai.ciris.mobile.shared.models.OwnerResumeRefused) {
@@ -7850,16 +7856,23 @@ class CIRISApiClient internal constructor(
      * Who the current session is on [nodeUrl]: `GET /v1/auth/me`, the `wa_id` (else `user_id`) of
      * the answer, with or without a `data` wrapper. Null when it cannot be read.
      */
-    suspend fun getSessionUserId(nodeUrl: String = baseUrl, token: String? = accessToken): String? {
-        val method = "getSessionUserId"
+    suspend fun getSessionUserId(nodeUrl: String = baseUrl, token: String? = accessToken): String? =
+        sessionSelf("getSessionUserId", nodeUrl, token)?.let { it.said("wa_id") ?: it.said("user_id") }
+
+    /** What the current session may do on [nodeUrl], from the same read: `OBSERVER` … `SYSTEM_ADMIN`. Null when it cannot be read. */
+    suspend fun getSessionRole(nodeUrl: String = baseUrl, token: String? = accessToken): String? =
+        sessionSelf("getSessionRole", nodeUrl, token)?.said("role")
+
+    private fun JsonObject.said(name: String): String? =
+        (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
+    private suspend fun sessionSelf(method: String, nodeUrl: String, token: String?): JsonObject? {
         val client = federationHttpClient()
         return try {
             val response = client.get("$nodeUrl/v1/auth/me") { token?.let { header("Authorization", "Bearer $it") } }
             if (!response.status.isSuccess()) return null
             val root = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
-            val data = (root["data"] as? JsonObject) ?: root
-            fun k(n: String) = (data[n] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
-            k("wa_id") ?: k("user_id")
+            (root["data"] as? JsonObject) ?: root
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -8519,10 +8532,8 @@ class CIRISApiClient internal constructor(
                 )
             }
             val raw = response.bodyAsText()
-            if (!response.status.isSuccess()) {
-                logException(method, RuntimeException("status=${response.status} body=${raw.take(300)}"), "localNodeUrl=$localNodeUrl")
-                throw RuntimeException("node login failed: ${response.status}: ${raw.take(200)}")
-            }
+            // Kept whole: a wrong password is the node's no, by its reason id, and not a missing answer (CIRISClient#724).
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw, response.headers["Retry-After"])
             val obj = Json.parseToJsonElement(raw).jsonObject
             val tokenValue = obj["access_token"]?.jsonPrimitive?.content
             if (tokenValue.isNullOrBlank()) {
@@ -9414,21 +9425,9 @@ class CIRISApiClient internal constructor(
     }
 
     // Authentication
-    /**
-     * The body of an answer to a sign-in. One this client cannot read is said without repeating it: the decoder's own
-     * message holds a piece of what came, which is a session, and the message of a failure goes to the log.
-     */
-    private inline fun <T> readSession(read: () -> T): T = try {
-        read()
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        throw IllegalStateException("the answer to the sign-in could not be read: ${e::class.simpleName}")
-    }
-
     override suspend fun login(username: String, password: String): AuthResponse {
         val method = "login"
-        logInfo(method, "Signing in with a name and a password")
+        logInfo(method, "Attempting login for user: $username")
 
         return try {
             val request = SdkLoginRequest(username = username, password = password)
@@ -9446,7 +9445,7 @@ class CIRISApiClient internal constructor(
                 throw nodeRefusal(method, response.response.status, raw)
             }
 
-            val body = readSession { response.body() }
+            val body = response.body()
             logInfo(method, "Login successful: userId=${body.userId}, role=${body.role}")
 
             AuthResponse(
@@ -9461,46 +9460,54 @@ class CIRISApiClient internal constructor(
                 )
             )
         } catch (e: Exception) {
-            logException(method, e)
+            logException(method, e, "username=$username")
             throw e
         }
     }
 
-    /**
-     * Who owns the node at [nodeUrl], as it says to somebody who is not signed in: `GET /v1/auth/owner-hint`. A node that
-     * names nobody answers 200 with a null hint. Anything else (no answer, a refusal, a body this client cannot read) is
-     * thrown: a node that said nothing has not said "nobody" (CSD-081 `hint`).
-     */
-    suspend fun readOwnerHint(nodeUrl: String? = null): ai.ciris.mobile.shared.auth.OwnerSaid {
-        val method = "readOwnerHint"
+    override suspend fun getOwnerHint(nodeUrl: String?): OwnerHint? {
+        val method = "getOwnerHint"
         val hintUrl = nodeUrl ?: baseUrl
-        val client = agentHttpClient {
-            install(ContentNegotiation) {
-                json(Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                })
+        // Personal-install-only endpoint shipped in 2.9.2. On a server
+        // install the backend returns 404 and we render an empty hint —
+        // never throw, never block the Login UI on a slow / offline
+        // backend, never log at ERROR for the expected 404 case.
+        return try {
+            val client = agentHttpClient {
+                install(ContentNegotiation) {
+                    json(Json {
+                        ignoreUnknownKeys = true
+                        isLenient = true
+                    })
+                }
             }
+            try {
+                val response: HttpResponse = client.get("$hintUrl/v1/auth/owner-hint")
+                if (response.status.value == 404) {
+                    logDebug(method, "owner-hint endpoint returned 404 (multi-tenant server or pre-2.9.2 backend)")
+                    return null
+                }
+                if (response.status.value !in 200..299) {
+                    logWarn(method, "owner-hint returned ${response.status} — rendering empty hint")
+                    return null
+                }
+                val body: OwnerHintResponse = response.body()
+                val hint = body.owner_hint
+                if (hint == null) {
+                    logInfo(method, "owner-hint endpoint returned null hint (setup not complete yet)")
+                } else {
+                    logInfo(method, "owner-hint: provider=${hint.oauth_provider} authType=${hint.auth_type}")
+                }
+                hint
+            } finally {
+                client.close()
+            }
+        } catch (e: Exception) {
+            // Network/parse failure — log at DEBUG and degrade silently.
+            // The Login screen renders fine without a hint.
+            logDebug(method, "owner-hint fetch failed (${e::class.simpleName}: ${e.message?.take(60)}); rendering empty hint")
+            null
         }
-        try {
-            val response: HttpResponse = client.get("$hintUrl/v1/auth/owner-hint")
-            if (response.status.value !in 200..299) throw answered(response, "API error: HTTP ${response.status}")
-            val hint = response.body<OwnerHintResponse>().owner_hint
-            logInfo(method, if (hint == null) "the node names no owner" else "owner-hint: provider=${hint.oauth_provider} authType=${hint.auth_type}")
-            return ai.ciris.mobile.shared.auth.OwnerSaid(hint)
-        } finally {
-            client.close()
-        }
-    }
-
-    /** The owner's hint for a page that only needs it where there is one: null for nobody and for no answer alike. */
-    override suspend fun getOwnerHint(nodeUrl: String?): OwnerHint? = try {
-        readOwnerHint(nodeUrl).hint
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logDebug("getOwnerHint", "no owner hint (${e::class.simpleName}: ${e.message?.take(60)})")
-        null
     }
 
     override suspend fun googleAuth(idToken: String, userId: String?): AuthResponse {
@@ -9518,10 +9525,11 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Response: status=${response.status}")
 
             if (!response.success) {
-                // Typed: which refusal it was is in the reason id, and a sign-in the node could not check is none (CIRISClient#699).
-                val said = answered(response, "Google auth failed: HTTP ${response.status}")
-                logError(method, "Server returned ${response.status}: ${said.refusal.reasonId ?: "no reason id"} ${said.refusal.detail.orEmpty()}")
-                throw said
+                val errorBody = try {
+                    response.response.bodyAsText()
+                } catch (_: Exception) { "Unknown error" }
+                logError(method, "Server returned ${response.status}: $errorBody")
+                throw Exception("Token exchange failed (${response.status}): $errorBody")
             }
 
             // DECODE FAILURES MUST SAY WHAT CAME BACK (CIRISAgent#1056).
@@ -9543,20 +9551,18 @@ class CIRISApiClient internal constructor(
                 val contentType = try {
                     response.response.headers["Content-Type"] ?: "(none)"
                 } catch (_: Exception) { "(unreadable)" }
-                // Whole: a held answer carries the provider's ID token and is long.
                 val raw = try {
-                    response.response.bodyAsText()
+                    response.response.bodyAsText().take(400)
                 } catch (_: Exception) { "(body unreadable)" }
                 ai.ciris.mobile.shared.auth.heldInsteadOfSession(raw)?.let { throw it }
-                // By its members and its length: its values are a session, a token and what somebody is called.
-                val members = runCatching { jsonConfig.parseToJsonElement(raw).jsonObject.keys.joinToString() }.getOrDefault("no JSON object")
                 logError(
                     method,
                     "Token exchange returned ${response.status} but the body could not be decoded as " +
-                        "NativeTokenResponse. content-type=$contentType members=[$members] length=${raw.length}",
+                        "NativeTokenResponse. content-type=$contentType body=$raw",
                 )
                 throw Exception(
-                    "Token exchange returned ${response.status} with a body this client cannot read (content-type=$contentType)",
+                    "Token exchange returned ${response.status} with a body this client cannot read " +
+                        "(content-type=$contentType). First bytes: $raw",
                 )
             }
             logInfo(method, "Google auth successful: userId=${body.userId}, role=${body.role}")
@@ -9617,9 +9623,8 @@ class CIRISApiClient internal constructor(
 
             val rawApple = response.body<String>()
             ai.ciris.mobile.shared.auth.heldInsteadOfSession(rawApple)?.let { throw it }
-            val body: NativeTokenResponseBody = readSession {
-                Json { ignoreUnknownKeys = true; isLenient = true }.decodeFromString(NativeTokenResponseBody.serializer(), rawApple)
-            }
+            val body: NativeTokenResponseBody = Json { ignoreUnknownKeys = true; isLenient = true }
+                .decodeFromString(NativeTokenResponseBody.serializer(), rawApple)
             logInfo(method, "Apple auth successful: userId=${body.userId}, role=${body.role}")
 
             client.close()
@@ -9769,7 +9774,6 @@ class CIRISApiClient internal constructor(
         return try {
             val response = setupApi.getSetupStatusV1SetupStatusGet()
             logDebug(method, "Response: status=${response.status}")
-            if (!response.success) throw answered(response, "API error: HTTP ${response.status}")
 
             val body = response.body()
             val data = body.`data` ?: throw RuntimeException("API returned null data")

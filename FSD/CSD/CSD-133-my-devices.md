@@ -320,6 +320,7 @@ each write below has two doors (`packaging/csd_routes_baseline.json` records the
 | the window and the requests | `GET /v1/self/add-device` | CSD-094 |
 | Add a device (open the window, show the code) | `POST /v1/self/add-device` | CSD-094 |
 | Stop accepting | `DELETE /v1/self/add-device` | CSD-094 |
+| the age on record, asked before an Approve sends | `GET /v1/self/age` | CSD-094 |
 | Approve, behind CSD-094's sheet | `POST /v1/self/add-device/{link}/confirm` | CSD-094 |
 | Deny | `POST /v1/self/add-device/{link}/deny` | CSD-094 |
 | the held changes | `GET /v1/self/roster/proposals` | CSD-095 |

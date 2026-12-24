@@ -54,7 +54,8 @@ key.
 
 1. Login `btn_federation_create` on a configured node (`CIRISApp.kt:6004-6029`;
    on a fresh node the same button opens the wizard). Login holds no owner
-   session, so every write below is refused from there.
+   session, so every write below is refused from there (CSD-081
+   `create-id-returns-past-login`).
 2. The post-login catch-up effect — **automatic, no control**
    (`CIRISApp.kt:1458-1473`).
 3. ManageNodes `btn_add_federation_id` (`ManageNodesScreen.kt:535` →
@@ -63,9 +64,9 @@ key.
 No nav hop — `AddFederationId` is flow-only (`screen_atlas.flow_only()`, held by
 `testing/test_nav_map.py`). Unlike
 every other card here it returns to wherever it was called from
-(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Login for entry 1,
-`homeTarget()` (Chats, `CIRISApp.kt:487`) for entry 2, Manage Nodes for entry 3.
-That is the shape a catch-up should have: it interrupts, it does not relocate.
+(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Manage Nodes for entry 3,
+`homeTarget()` (Chats, `CIRISApp.kt:487`) for entries 1 and 2. That is the shape
+a catch-up should have: it interrupts, it does not relocate.
 
 **Entry 2 has no control, and it is the one most easily lost.** Exactly when it
 fires, read from `CIRISApp.kt:1458-1473` (read from source): the effect runs
@@ -518,8 +519,8 @@ expect:
 `btn_add_fedid_back` is in the Kotlin and is not drawn: the screen is always
 inside the shell, which drops it and draws no back of its own for this screen
 (gap `no-back-in-shell`). Opened from Login there is no owner session, so the
-confirm below can only be refused; a flow drives the press from Login and the
-upgrade from the catch-up.
+confirm below can only be refused (CSD-081 `create-id-returns-past-login`); a
+flow drives the press from Login and the upgrade from the catch-up.
 
 Type a generic label (`ciris-client-user`): the line under the name says it is
 too generic and Add is greyed (a greyed press is a no-op, §5). This is not the

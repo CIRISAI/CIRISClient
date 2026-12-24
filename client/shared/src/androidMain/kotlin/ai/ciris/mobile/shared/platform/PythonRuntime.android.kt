@@ -2,9 +2,7 @@ package ai.ciris.mobile.shared.platform
 
 import ai.ciris.mobile.shared.backend.FirstAnswer
 import ai.ciris.mobile.shared.backend.FirstStart
-import ai.ciris.mobile.shared.backend.StartFailure
 import ai.ciris.mobile.shared.backend.awaitFirstAnswer
-import ai.ciris.mobile.shared.backend.silent
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -284,8 +282,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 serverStarted = true
                 Result.success(serverUrl)
             }
-            is FirstAnswer.Ended -> Result.failure(StartFailure.Ended(answer.why))
-            FirstAnswer.Silent -> Result.failure(silent(serverUrl))
+            is FirstAnswer.Ended -> Result.failure(Exception(answer.why))
+            FirstAnswer.Silent -> Result.failure(Exception("Server not responding at $serverUrl after ${FirstStart.LIMIT_SECONDS}s"))
         }
     }
 
