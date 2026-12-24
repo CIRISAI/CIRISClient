@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AgentHeldException
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.MessageType
 import androidx.lifecycle.ViewModel
@@ -234,12 +236,31 @@ class InteractSendOutcomeTest {
 
     @Test
     fun classification() {
-        assertEquals(SendFailure.UNKNOWN, classifySendFailure(RuntimeException("API error: HTTP 500")))
-        assertEquals(SendFailure.UNKNOWN, classifySendFailure(RuntimeException("API error: HTTP 408")))
+        fun answered(status: Int, body: String = "") = AnsweredError.of("API error: HTTP $status", status, body, carriedSession = true)
+        assertEquals(SendFailure.UNKNOWN, classifySendFailure(answered(500)))
+        assertEquals(SendFailure.UNKNOWN, classifySendFailure(answered(408)))
         assertEquals(SendFailure.UNKNOWN, classifySendFailure(java.net.SocketTimeoutException("Read timed out")))
-        assertEquals(SendFailure.REFUSED, classifySendFailure(RuntimeException("API error: HTTP 422")))
+        // A number in a text is no answer.
+        assertEquals(SendFailure.UNKNOWN, classifySendFailure(RuntimeException("API error: HTTP 422")))
+        assertEquals(SendFailure.REFUSED, classifySendFailure(answered(422)))
         assertEquals(SendFailure.REFUSED, classifySendFailure(java.net.ConnectException("Connection refused")))
-        assertEquals(SendFailure.REFUSED, classifySendFailure(ai.ciris.mobile.shared.api.AgentHeldException("stopped_by_owner")))
+        assertEquals(SendFailure.REFUSED, classifySendFailure(AgentHeldException("stopped_by_owner")))
+        assertEquals(SendFailure.REFUSED, classifySendFailure(AgentHeldException(null)))
+        assertEquals(SendFailure.TAKEN, classifySendFailure(AgentHeldException(null, heldTaskId = "task-1")))
+    }
+
+    /** The sentence comes from the status and the reason, never from the words of an English text (CSD-010 §3). */
+    @Test
+    fun whyASendWasRefusedIsReadFromTheAnswer() {
+        fun because(status: Int, body: String = "") =
+            sendRefusedKey(AnsweredError.of("API error: HTTP $status", status, body, carriedSession = true))
+        assertEquals("mobile.credits_no_credits", because(402, """{"detail":{"error":"insufficient_credit","message":"m"}}"""))
+        assertEquals("mobile.credits_no_credits", because(402))
+        // The billing service failed: that is not "no credits left".
+        assertEquals("mobile.credits_error_generic", because(402, """{"detail":{"error":"billing_error","message":"m"}}"""))
+        assertEquals("auth.session_expired", because(401))
+        assertEquals("mobile.interact_send_not_allowed", because(403, """{"detail":{"error":"insufficient_permissions","message":"payment"}}"""))
+        assertEquals("mobile.credits_error_generic", because(422, """{"detail":"the insufficient credit payment network 500"}"""))
     }
 
     @Test

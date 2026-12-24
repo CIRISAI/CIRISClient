@@ -943,11 +943,11 @@ class CIRISApiClient internal constructor(
                     throw AgentRateLimitedException(seconds)
                 }
                 if (response.status == 423) {
-                    val kind = runCatching {
-                        Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["detail"]
-                            ?.jsonObject?.get("kind")?.jsonPrimitive?.contentOrNull
+                    val detail = runCatching {
+                        Json.parseToJsonElement(response.response.bodyAsText()).jsonObject["detail"]?.jsonObject
                     }.getOrNull()
-                    throw ai.ciris.mobile.shared.api.AgentHeldException(kind)
+                    fun said(key: String) = (detail?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    throw ai.ciris.mobile.shared.api.AgentHeldException(said("kind"), said("held_task_id"))
                 }
                 logError(method, "API returned non-success status: ${response.status}")
                 throw answered(response, "API error: HTTP ${response.status}")
@@ -1217,11 +1217,8 @@ class CIRISApiClient internal constructor(
             val response = agentApi.getHistoryV1AgentHistoryGet(limit, null, authHeaderValue)
             logDebug(method, "Response: status=${response.status}")
 
-            // Check for auth errors before parsing body (OpenAPI client may not declare 401)
-            val statusCode = response.response.status.value
-            if (statusCode == 401 || statusCode == 403) {
-                throw RuntimeException("API error: HTTP $statusCode ${response.response.status.description}")
-            }
+            // Every answer that is not a success, before the body is parsed: what the agent said travels with it.
+            if (!response.success) throw answered(response, "API error: HTTP ${response.status}")
 
             val body = response.body()
             val data = body.`data` ?: throw RuntimeException("API returned null data")
@@ -1243,9 +1240,7 @@ class CIRISApiClient internal constructor(
             logDebug(method, "Fetched ${messages.size} messages")
             messages
         } catch (e: Exception) {
-            val errorMsg = e.message ?: ""
-            val is401 = errorMsg.contains("401") || errorMsg.contains("Unauthorized", ignoreCase = true)
-            logException(method, e, "limit=$limit, is401=$is401, tokenPresent=${accessToken != null}, tokenPreview=${maskToken(accessToken)}")
+            logException(method, e, "limit=$limit, is401=${(e as? AnsweredError)?.status == 401}, tokenPresent=${accessToken != null}, tokenPreview=${maskToken(accessToken)}")
             throw e
         }
     }
@@ -6178,6 +6173,28 @@ class CIRISApiClient internal constructor(
             val raw = response.bodyAsText()
             if (!response.status.isSuccess()) throw answered(response, "get agent conditions failed: ${response.status}")
             jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.AgentConditions.serializer(), raw)
+        } catch (e: Exception) {
+            logException(method, e, "baseUrl=$baseUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The accord's halt as the agent reports it — `accord_halt` on `GET {agent}/v1/agent/status`, with the session
+     * (CSD-010 §3). Null where the agent reports none. Throws on a refusal or no answer: a halt that was not read is
+     * never "no halt".
+     */
+    suspend fun getAccordHalt(): ai.ciris.mobile.shared.models.AccordHaltSeen? {
+        val method = "getAccordHalt"
+        val client = agentHttpClient()
+        return try {
+            val response = client.get("$baseUrl/v1/agent/status") { authHeader()?.let { header("Authorization", it) } }
+            if (!response.status.isSuccess()) throw answered(response, "API error: HTTP ${response.status.value}")
+            ai.ciris.mobile.shared.models.AccordHaltSeen.of(Json.parseToJsonElement(response.bodyAsText()).jsonObject)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logException(method, e, "baseUrl=$baseUrl")
             throw e
@@ -14762,7 +14779,8 @@ class CIRISApiClient internal constructor(
 
             RuntimeControlResponse(
                 processorState = data.processorState,
-                message = data.message
+                message = data.message,
+                currentStep = data.currentStep,
             )
         } catch (e: Exception) {
             logException(method, e)
