@@ -1,0 +1,16 @@
+# CSD-028, the memories as a picture: the members the prototype proposes; nothing the card says is changed.
+# The same read as the list's (CSD-027), over a week, with its links.
+merge:
+  inputs:
+    reads:
+      graph:
+        # the app's Refresh carries no tag (gap `graph-refresh-off-no-reason`); the screen asks each time it opens
+        asked: [open]
+        answers:
+          populated:  {real: memory, carries: {answer: listed, rows: true, over: false, generated: false}}
+          empty:      {absent: memory, carries: {answer: listed, rows: false, over: false, generated: false}}
+          # federation_peers.rs:203, through auth/operator_gate.rs: a sentence and no id, so none is looked for
+          declined:   {status: 403, body: {error: "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"},
+                       carries: {answer: declined, rows: false, over: false, generated: false}}
+          not_kept:   {status: 501, keyed_on: reason_id, reasons: [memory.no_graph_backend], carries: {answer: not_kept, rows: false, over: false, generated: false}}    # memory_api.rs:285
+          unreadable: {status: 503, keyed_on: reason_id, reasons: [memory.graph_unreadable], carries: {answer: unreadable, rows: false, over: false, generated: false}}  # memory_api.rs:289

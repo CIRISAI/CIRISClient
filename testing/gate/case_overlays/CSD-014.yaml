@@ -1,0 +1,21 @@
+# CSD-014, the AI assistant's tools: the members the prototype proposes; nothing the card says is changed.
+given:
+  tool: tool
+merge:
+  inputs:
+    reads:
+      tools:
+        only_with: agent
+        answers:
+          # none of a fresh assistant's tools states a cost; some say when to use them (the core tools), and most take parameters
+          populated: {real: tool, carries: {answer: listed, rows: true, priced: false, guided: true, parameterised: true}}
+          # routes/system/tools.py:131-133: what an assistant with no service registry answers
+          empty:     {status: 200, carries: {answer: listed, rows: false, priced: false, guided: false, parameterised: false},
+                      body: {data: [], metadata: {timestamp: "2026-12-24T07:36:40+00:00", request_id: null, duration_ms: null, providers: [], provider_count: 0, total_tools: 0}}}
+          # middleware/held_allowlist.py:81 while the owner's stop stands
+          stopped:   {status: 423, carries: {answer: refused, rows: false, priced: false, guided: false, parameterised: false},
+                      body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:00:00Z"}}}
+          limited:   {status: 429, carries: {answer: throttled, rows: false, priced: false, guided: false, parameterised: false},      # middleware/rate_limiter.py:309
+                      body: {detail: "Too many requests. Please wait 5 seconds before trying again.", error: rate_limit_exceeded, retry_after: 5,
+                             message: "You're sending requests too quickly. The system will be ready again shortly."}}
+          no_route:  {status: 404, carries: {answer: not_here, rows: false, priced: false, guided: false, parameterised: false}}      # a node with no assistant behind it: a 404 with no body

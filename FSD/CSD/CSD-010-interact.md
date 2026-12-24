@@ -285,11 +285,13 @@ local:
   billing_stale:   {type: bool}
 reads:
   history:
+    via: {verb: GET, path: /v1/agent/history}
     of: []
     carries:
       # GET /v1/agent/history names at least one message.
       any: {type: bool}
   runtime:
+    via: {verb: POST, path: "/v1/system/runtime/{action}"}
     of: []
     carries:
       # POST /v1/system/runtime/state says `processor_state: paused`. Anything else reads as running (RuntimeHold.of).
@@ -300,10 +302,10 @@ reads:
       - "not runtime.forbidden or not runtime.paused"
 writes:
   # The agent's own channel, not a CEG row: no row, one step.
-  send:   {sends: [input, attached], row: null, confirm: false}
+  send:   {via: {verb: POST, path: /v1/agent/interact}, sends: [input, attached], row: null, confirm: false}
   # POST /v1/system/runtime/pause and /resume (§2.3). Neither writes a row. One step each (Eric, 2026-12-02).
-  pause:  {sends: [], row: null, confirm: false}
-  resume: {sends: [], row: null, confirm: false}
+  pause:  {via: {verb: POST, path: "/v1/system/runtime/{action}"}, sends: [], row: null, confirm: false}
+  resume: {via: {verb: POST, path: "/v1/system/runtime/{action}"}, sends: [], row: null, confirm: false}
 defs:
   runtime_paused: "runtime = ok and runtime.paused"
   runtime_closed: "runtime = ok and runtime.forbidden"
