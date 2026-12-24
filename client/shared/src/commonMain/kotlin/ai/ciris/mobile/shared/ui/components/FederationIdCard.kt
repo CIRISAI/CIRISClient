@@ -16,6 +16,8 @@ import ai.ciris.mobile.shared.viewmodels.PageRead
 import ai.ciris.mobile.shared.viewmodels.failure
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -257,7 +259,7 @@ fun FederationIdCard(federationId: FederationIdentityResponse?) {
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("federation_id_key_id", keyId),
+                    modifier = Modifier.testable("txt_federation_id_key_id", keyId),
                 )
             }
 
@@ -287,29 +289,26 @@ fun FederationIdCard(federationId: FederationIdentityResponse?) {
  * [FlowRowChips] visually but takes (stable tag, localized label)
  * pairs so test tags stay locale-independent.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FederationCapabilityChips(items: List<Pair<String, String>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (tag, label) ->
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 11.sp,
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
-                            labelColor = CIRISColors.AccentCyan,
-                        ),
-                        modifier = Modifier.testableResting("chip_federation_id_$tag"),
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (tag, label) ->
+            AssistChip(
+                onClick = {},
+                label = {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.sp,
                     )
-                }
-            }
+                },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = CIRISColors.SignetTeal.copy(alpha = 0.15f),
+                    labelColor = CIRISColors.AccentCyan,
+                ),
+                modifier = Modifier.testableResting("chip_federation_id_$tag"),
+            )
         }
     }
 }

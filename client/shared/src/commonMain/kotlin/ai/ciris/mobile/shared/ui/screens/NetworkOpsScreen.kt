@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -111,11 +110,15 @@ fun NetworkOpsScreen(
                         inline = true,
                     )
                 }
-                is PageRead.Failed -> ReadFailureBlock(read.failure, tagPrefix = "netops_identity", refusedTag = null, inline = true)
+                is PageRead.Failed -> ReadFailureBlock(read.failure.openAgain(), tagPrefix = "netops_identity", refusedTag = null, inline = true)
             }
         }
 
-        FederationIdBlock(aggregate, tag = "state_network_ops_federation_id", refusedTag = "state_network_ops_federation_id__refused")
+        FederationIdBlock(
+            aggregate.openAgain(),
+            tag = "state_network_ops_federation_id",
+            refusedTag = "state_network_ops_federation_id__refused",
+        )
 
         OpsCard(
             title = localizedString("network.mode_card.title"),
@@ -137,7 +140,7 @@ fun NetworkOpsScreen(
                 }
                 // Not read is not a reading: no row, and the reason instead.
                 failure != null -> ReadFailureBlock(
-                    failure,
+                    failure.openAgain(),
                     tagPrefix = "netops",
                     refusedTag = null,
                     inline = true,
@@ -171,6 +174,13 @@ fun NetworkOpsScreen(
     }
     }
 }
+
+/** This page has no Refresh, it asks when it opens: what a person can do about a read that failed is to open it again. */
+private fun ReadFailure.openAgain(): ReadFailure =
+    if (this is ReadFailure.Failed && because == null) copy(because = "network_ops.read_failed") else this
+
+private fun <T> PageRead<T>.openAgain(): PageRead<T> =
+    if (this is PageRead.Failed) PageRead.Failed(failure.openAgain()) else this
 
 /** The mode row's value: the mode as read, or [NOT_READ], never a default. Pure. */
 internal fun netopsModeValue(modeRead: ai.ciris.mobile.shared.models.AgentMode?): String =
@@ -231,18 +241,24 @@ private fun OpsPathRow(label: String, value: String, testTag: String) {
     }
 }
 
+/** On one line where both fit, else the value under its label: squeezed in beside a long one it broke into single letters. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OpsRow(label: String, value: String, testTag: String, mono: Boolean = false) {
-    Row(
+    FlowRow(
         // The VALUE is published to the automation tree, not just the row's
         // existence: "a mode row rendered" is true whether it shows a real
         // reading or a ViewModel default, and telling those apart is the whole
         // point of walking this surface.
         modifier = Modifier.fillMaxWidth().testable(testTag, value),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            modifier = Modifier.padding(end = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,

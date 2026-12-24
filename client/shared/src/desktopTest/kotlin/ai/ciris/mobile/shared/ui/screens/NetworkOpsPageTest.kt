@@ -52,11 +52,11 @@ class NetworkOpsPageTest {
         Dispatchers.resetMain()
     }
 
-    private fun client() = CIRISApiClient(wire.url, "tok")
+    private fun client() = wire.client()
 
-    private fun page(words: LocalizationManager = FirstRunKit.english): DevicePageOnScreen {
+    private fun page(words: LocalizationManager = FirstRunKit.english, width: Int = 900, textScale: Float = 1f): DevicePageOnScreen {
         val api = client()
-        return DevicePageOnScreen(words) {
+        return DevicePageOnScreen(words, width, textScale = textScale) {
             val vm = viewModel { NetworkViewModel(api) }
             made += vm
             NetworkOpsScreen(viewModel = vm, onOpenFederationHub = {}, apiClient = api)
@@ -146,8 +146,8 @@ class NetworkOpsPageTest {
         assertFalse("card_netops_disk" in page)
         assertEquals("error", page["state_network_ops_federation_id"])
         assertFalse("federation_id_card" in page, "a failed read is no identity that is still initializing")
-        val said = setOf(FirstRunKit.english.getString("mobile.state_read_failed") + "\n" + FirstRunKit.english.getString("mobile.state_read_failed_body"))
-        assertEquals(said, setOf(page["netops_identity_error"], page["netops_error"], page["federation_id_card_error"]))
+        val said = setOf("Couldn't read this. Leave this page and open it again to try once more.")
+        assertEquals(said, setOf(page["netops_identity_error"], page["netops_error"], page["federation_id_card_error"]), "this page has no Refresh to try")
     }
 
     @Test
@@ -243,8 +243,20 @@ class NetworkOpsPageTest {
         assertEquals(english, page().use { it.labels() }, "the same page is drawn the same twice, so a difference is a word")
         for ((what, look) in english) assertNotEquals(look, german[what], "$what is drawn in English for a German reader")
         for ((words, line) in listOf(FirstRunKit.english to "key id: k-1", DevicePageOnScreen.german to "Schlüssel-ID: k-1")) {
-            assertEquals(line, page(words).use { it.settled(); it["federation_id_key_id"] })
+            assertEquals(line, page(words).use { it.settled(); it["txt_federation_id_key_id"] })
         }
+    }
+
+    @Test
+    fun on_a_small_phone_in_large_text_a_value_is_still_read() {
+        wire.answers[IDENTITY] = 200 to identity("\"ciris-node-4a19c2f07b6d4e21a5\"")
+        fun <T> onAPhone(look: (DevicePageOnScreen) -> T) = page(DevicePageOnScreen.german, width = 360, textScale = 1.6f).use { it.settled(); look(it) }
+        val yes = onAPhone { page ->
+            assertTrue(page.box("row_netops_signer_key").h <= 100, "its name and two lines of the key: ${page.box("row_netops_signer_key")}")
+            page.picture("row_netops_server_eligible")
+        }
+        wire.answers[MODE] = 200 to mode(""""mode":"server","server_eligible":false""")
+        assertNotEquals(yes, onAPhone { it.picture("row_netops_server_eligible") }, "Yes or No is drawn, not only the question")
     }
 
     private companion object {
