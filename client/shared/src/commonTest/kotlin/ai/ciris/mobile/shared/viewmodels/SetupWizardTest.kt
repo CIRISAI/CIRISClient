@@ -153,6 +153,7 @@ class SetupWizardTest {
     @Test
     fun theOneEarlyActIsAnExplicitCallAndNothingElse() = runBlocking {
         val r = rig()
+        r.join.statusAnswer = r.join.startAnswer // the other device's owner hasn't answered yet
         r.vm.chooseIdentityPath(IdentityPath.EXISTING)
         r.vm.setAddDeviceContact("CIRIS-V3-OTHER")
         assertEquals(emptyList(), r.join.calls, "typing the other device's ID sends nothing")
