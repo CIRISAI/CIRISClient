@@ -280,6 +280,20 @@ class HelpDrawnTest {
         }
     }
 
+    /** It said "All rights reserved" of software whose LICENSE file gives them to everyone. */
+    @Test
+    fun theLicenceIsTheOneOfTheLicenseFile() {
+        val file = listOf("LICENSE", "../LICENSE", "../../LICENSE").map { File(it) }.first { it.exists() }
+        assertEquals(listOf("GNU AFFERO GENERAL PUBLIC LICENSE", "Version 3, 19 November 2007"), file.readLines().take(2).map { it.trim() })
+        page { HelpScreen(onNavigateBack = {}, deviceVersion = null) }.use { s ->
+            assertEquals("© 2024 CIRIS AI. CIRIS is free software under the GNU AGPL, version 3.", s.words("card_help_about").last())
+        }
+        val words = LocalizationManager(CoroutineScope(Dispatchers.Default), SecureStorage(), LocalizationResourceLoader())
+        runBlocking { words.initialize(); words.preloadLanguages(SUPPORTED_LANGUAGES.map { it.code }) }
+        val without = SUPPORTED_LANGUAGES.map { it.code }.filterNot { words.setTemporaryLanguage(it); "GNU AGPL" in words.getString("mobile.help_copyright") }
+        assertEquals(emptyList(), without, "the languages that don't name it")
+    }
+
     @Test
     fun theArrowOfASectionSpeaksThePersonsLanguage() {
         val german = WordScene.wordsIn("de")
