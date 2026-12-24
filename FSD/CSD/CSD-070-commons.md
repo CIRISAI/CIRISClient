@@ -293,6 +293,7 @@ local:
   write_error:        {type: bool, lives_while: "standing = ok"}
 reads:
   standing:
+    via: {verb: GET, path: "/v1/commons/standing"}
     of: [cohort, cohort_key, action]
     carries:
       refused:    {type: bool}

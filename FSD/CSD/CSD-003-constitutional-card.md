@@ -301,12 +301,14 @@ reads:
   # `absent` is the 404 or a blank body; `refused` is any other non-2xx.
   family:
     of: []
+    via: {verb: GET, path: /v1/accord/family}
     carries:
       kind: {type: enum, values: [live, absent, refused]}
   # GET /v1/accord-holders. 0.5.217 src/accord.rs:2601: `{holders, threshold}` (threshold 0 is unknown).
   # 0.6: not mounted, a bare 404 (not_mounted). `any` is a non-empty roster; `m` is a threshold above 0.
   holders:
     of: []
+    via: {verb: GET, path: /v1/accord/holders}
     carries:
       kind: {type: enum, values: [listed, refused, not_mounted]}
       any:  {type: bool}
@@ -319,6 +321,7 @@ reads:
   # with `halt.confirmed` not true; `confirmed` is halted true with `halt.confirmed` true, or (an older node's disk latch) a confirmation object.
   halt:
     of: []
+    via: {verb: GET, path: /v1/accord/halt-status}
     carries:
       standing: {type: enum, values: [clear, lone, confirmed, lapsed, unreadable]}
 writes: {}
@@ -339,7 +342,7 @@ instances:
   - id: family
     primitive: StateBlock
     of: family
-    was: {populated: chip_constitutional_family, empty: chip_constitutional_family}
+    was: {populated: chip_constitutional_family, empty: chip_constitutional_family, loading: chip_constitutional_family, error: chip_constitutional_family, refused: chip_constitutional_family, not_on_this_node: chip_constitutional_family}
     states:
       idle:             "family = idle"
       loading:          "family = pending"
@@ -354,6 +357,7 @@ instances:
   - id: standing
     primitive: StateBlock
     of: halt
+    was: {loading: txt_killswitch_loading, unknown: txt_killswitch_unknown, error: txt_killswitch_unknown, empty: txt_killswitch_not_halted, lapsed: txt_killswitch_lapsed, populated: txt_killswitch_halted}
     states:
       idle:      "halt = idle"
       loading:   "halt = pending"
@@ -370,6 +374,7 @@ instances:
   - id: roster
     primitive: StateBlock
     of: holders
+    was: {loading: txt_constitutional_threshold, error: txt_constitutional_threshold, refused: txt_constitutional_threshold, not_on_this_node: txt_constitutional_threshold, empty: txt_constitutional_threshold, populated: txt_constitutional_threshold}
     states:
       idle:             "holders = idle"
       loading:          "holders = pending"
@@ -388,8 +393,8 @@ acts:
   - {id: back, present: "window = wide", effect: [{leave: true}]}
   - {id: refresh, effect: [{ask: edition}, {ask: family}, {ask: holders}, {ask: halt}]}
   # Edition 1 only (`AccordEditionGate.offersInAppCeremony`). Each leaves for the card that hosts it.
-  - {id: open_ceremony, present: ceremonies_offered, effect: [{leave: true}]}
-  - {id: open_provision, present: ceremonies_offered, effect: [{leave: true}]}
+  - {id: open_ceremony, present: ceremonies_offered, effect: [{leave: true}], was: btn_open_accord_ceremony}
+  - {id: open_provision, present: ceremonies_offered, effect: [{leave: true}], was: btn_open_provision_holder}
 ```
 
 **Which tag the screen draws today for each instance.** The scan reads only a tag

@@ -41,3 +41,12 @@ source:          {made: "an adapter that reports what is around, switched on. Wi
 service:         {made: "one of the assistant's own services, running from its start (35 of them)", only_with: agent}
 tool:            {made: "one of the tools the assistant has from its start (12 of them)", only_with: agent}
 place:           {made: "where the person says they are, kept by the assistant: POST /v1/setup/location {\"city\": \"Paris\", \"region\": \"Île-de-France\", \"country\": \"France\", \"country_code\": \"FR\", \"latitude\": 48.85341, \"longitude\": 2.3488, \"timezone\": \"Europe/Paris\"}", only_with: agent, todo: true}
+setting:      {todo: true, made: "a setting of its own that nothing reads, first in the list and hidden behind dots because of its name: PUT /v1/config/aaa.case_secret {\"value\": \"one\", \"reason\": \"a test home's own setting\"}, as the owner. `aaa` is what its section and its rows have in their tags. Every node also holds net.announce_ownership and transport.port_mapping, which no case may change"}
+long_record:  {todo: true, only_with: agent, made: "more than one page (100 entries) in the assistant's own record: 51 times, as the owner, POST /v1/system/runtime/pause {\"reason\": \"a longer record\"} and then POST /v1/system/runtime/resume {\"reason\": \"a longer record\"}; each of the two writes one entry"}
+own_code:     {todo: true, made: "this device's own node code with the address the app uses in this run in it: the code of GET /v1/federation/node-code with only its address changed (the app's NodeCodeCodec.kt describes the form). No request makes it: the run has to build it and type it, another text each time"}
+router_question: {todo: true, made: "not for a run to make: the router question of a first setup, still open. Its \"Allow\" and \"Not now\" stand at the end of a first setup and nowhere else, and no case may press \"Allow\""}
+edition_one:
+  todo: true
+  # Not tried: whether this app still sets up and signs in on it. The app calls a server "edition one" when GET /v1/federation/conformance
+  # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
+  made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"

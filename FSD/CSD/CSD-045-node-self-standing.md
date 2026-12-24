@@ -206,6 +206,7 @@ reads:
   #                (FSD/SERVER_0_6_REV1_PARKED.md: admin_ops "not day one"; src/ has no admin_ops).
   # failed: nothing readable arrived (SelfStandingOutcome.Unreachable).
   standings:
+    via: {verb: GET, path: "/v1/admin/self"}
     of: []
     carries:
       kind:      {type: enum, values: [read, refused, not_mounted]}
@@ -254,18 +255,18 @@ instances:
       refused:          "standings = ok and standings.kind = refused"
       not_on_this_node: "standings = ok and standings.kind = not_mounted"
       populated:        answered
-    was: {loading: progress_self_standing}
-  - {id: node_key, primitive: FieldRow, of: standings, present: answered}
-  - {id: unreadable_axes, primitive: FieldRow, of: standings, present: "answered and standings.partial"}
+    was: {loading: progress_self_standing, error: banner_self_unreachable, refused: banner_self_refused, not_on_this_node: state_node_self_standings, populated: row_self_node_key}
+  - {id: node_key, primitive: FieldRow, of: standings, present: answered, was: row_self_node_key}
+  - {id: unreadable_axes, primitive: FieldRow, of: standings, present: "answered and standings.partial", was: banner_self_unreadable_axes}
   - {id: distinct_zeroes, primitive: FieldRow, of: standings, present: "answered and standings.notes", was: text_self_distinct_zeroes}
   - {id: partition, primitive: FieldRow, of: standings, present: "answered and standings.notes", was: text_self_partition}
   - {id: axis, primitive: CardShell, of: standings, per: axis, present: answered, was: "card_self_axis_$tag"}
-  - {id: standing, primitive: Chip, of: standings, per: axis, present: answered}
+  - {id: standing, primitive: Chip, of: standings, per: axis, present: answered, was: "chip_self_standing_$tag"}
   - {id: meaning, primitive: FieldRow, of: standings, per: axis, present: answered, was: "text_self_meaning_$tag"}
-  - {id: since, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
-  - {id: recorded_reason, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
-  - {id: under_delegation, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
-  - {id: event, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
+  - {id: since, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_since_$tag"}
+  - {id: recorded_reason, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_reason_$tag"}
+  - {id: under_delegation, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_delegation_$tag"}
+  - {id: event, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_event_$tag"}
   - {id: counts, primitive: FieldRow, of: standings, per: axis, present: answered, was: "text_self_counts_$tag"}
   - {id: act_result, primitive: FieldRow, present: "act_result != none"}
   - {id: delegation_named, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = one"}

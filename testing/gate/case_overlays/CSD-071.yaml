@@ -1,0 +1,46 @@
+# The record is the AI assistant's. A device without one asks nothing and says so itself (CIRISApiClient.kt:13968).
+# The counts over the list (`showing`, `total`) and a row's time, action, actor and outcome have no tag in the app, so
+# every case that lists a page lacks at least `stat_audit_showing`.
+merge:
+  inputs:
+    reads:
+      entries:
+        only_with: agent
+        answers:
+          listed:                               # a new device's record holds one entry, "agent_configured"
+            real: assistant
+            carries: {answer: listed, rows: true, more: false, chained: true, integrity: intact, warned: false}
+          none:                                 # audit.py:955 with a filter nothing matches
+            status: 200
+            body: {data: {entries: [], total: 0, offset: 0, limit: 100, integrity_checked: true}, metadata: {timestamp: "2026-12-01T09:00:00+00:00", request_id: null, duration_ms: 0}}
+            carries: {answer: listed, rows: false, more: false, chained: false, integrity: unsaid, warned: false}
+          stopped:                              # held_allowlist.py:77; the id is one step down, under `detail`
+            status: 423
+            keyed_on: &kind detail.kind
+            reasons: &owner [stopped_by_owner]
+            words: &says Your AI assistant on this device is stopped      # notice.stop.text, which the card names for it
+            body: &stopped {detail: {kind: stopped_by_owner, message: This agent was stopped by its owner and stays stopped until the owner resumes it, since: "2026-12-01T09:00:00Z"}}
+            carries: {answer: refused, rows: false, more: false, chained: false, integrity: unsaid, warned: false}
+          no_session:                           # dependencies/auth.py:338
+            status: 401
+            keyed_on: none
+            words: &over Your session is no longer valid                   # auth.session_expired, which the card names for it
+            body: &no_session {detail: Invalid session token}
+            carries: {answer: declined, rows: false, more: false, chained: false, integrity: unsaid, warned: false}
+          limited:                              # rate_limiter.py:311
+            status: 429
+            body: &limited {detail: Too many requests. Please wait 12 seconds before trying again., error: rate_limit_exceeded, retry_after: 12, message: "You're sending requests too quickly. The system will be ready again shortly."}
+            carries: {answer: limited, rows: false, more: false, chained: false, integrity: unsaid, warned: false}
+          no_route:                             # a node without an assistant, asked before the app knows that: no body
+            status: 404
+            carries: {answer: not_here, rows: false, more: false, chained: false, integrity: unsaid, warned: false}
+      next:
+        only_with: agent
+        asked: [load_more]                      # "Load More" is there only while a first page of 100 entries is not all of them
+        needs: long_record                      # a new device's record holds one entry
+        answers:
+          listed:     {real: long_record, carries: {answer: listed, more: false}}
+          stopped:    {status: 423, keyed_on: *kind, reasons: *owner, words: *says, body: *stopped, carries: {answer: refused, more: false}}
+          no_session: {status: 401, keyed_on: none, words: *over, body: *no_session, carries: {answer: declined, more: false}}
+          limited:    {status: 429, body: *limited, carries: {answer: limited, more: false}}
+          no_route:   {status: 404, carries: {answer: not_here, more: false}}

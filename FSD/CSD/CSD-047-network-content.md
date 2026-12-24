@@ -192,9 +192,9 @@ instances:
       refused:   "peers = ok and peers.answer = denied"
       empty:     "peers = ok and peers.answer = listed and not peers.rows"
       populated: has_peers
-    was: {error: [federation_content_peers_error, federation_content_peers_not_on_this_node], empty: empty_content_peers}
+    was: {error: [federation_content_peers_error, federation_content_peers_not_on_this_node], empty: empty_content_peers, populated: "peer_pick_row_${peer.keyId}"}
     was_why: "a failed read is one state; ReadFailureBlock draws a 404 in a second block, federation_content_peers_not_on_this_node, and every supported node serves this route, so a 404 here is the same failed read"
-  - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers"}
+  - {id: peer, primitive: ItemRow, of: peers, per: peer, present: "step = pick and has_peers", was: "peer_pick_row_${peer.keyId}"}
   # The fetch step: the picked peer, the digest, the timeout, and what the fetch answered.
   - {id: picked, primitive: FieldRow, present: "step = fetch"}
   - {id: content_id, primitive: Field, var: content_id, present: "step = fetch", on_change: [{drop: [content]}], was: input_content_id}

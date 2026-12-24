@@ -291,7 +291,7 @@ acts:
   - {id: refresh, present: "not adding", enabled: "peers != pending", reason: mobile.state_loading,
      effect: [{ask: peers}], was: btn_federation_peers_refresh}
   # A row's tap opens the peer (Screen.NetworkPeerDetail, CSD-104).
-  - {id: open_peer, per: peer, present: "has_rows and not adding", effect: [{leave: true}]}
+  - {id: open_peer, per: peer, present: "has_rows and not adding", effect: [{leave: true}], was: "peer_row_${peer.keyId}"}
   # The floating "Add peer" button.
   - {id: add, present: "not adding", effect: [{set: {adding: true}}], was: btn_add_peer}
   - id: add_submit

@@ -240,6 +240,7 @@ instances:
       loading: storage_loading
       error: storage_error
       empty: storage_empty
+      populated: card_storage_graph
   # The graph-store card and its counters (StorageScreen.kt:114-125).
   - {id: graph, primitive: CardShell, of: stats, present: held}
   - {id: total_nodes, primitive: Metric, of: stats, present: held, shown: held, was: row_storage_total_nodes}
@@ -268,6 +269,7 @@ instances:
     was:
       error: storage_disk_error
       not_on_this_node: storage_disk_not_on_this_node
+      populated: card_storage_disk
   - {id: disk, primitive: CardShell, of: mode, present: measured}
   - {id: data_dir, primitive: FieldRow, of: mode, present: measured, was: row_storage_data_dir}
   - {id: available, primitive: Metric, of: mode, present: measured, shown: measured, was: row_storage_available}

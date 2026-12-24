@@ -597,7 +597,7 @@ instances:
       not_on_this_node: "roots = ok and roots.answer = not_here"
       empty:            "listed and not roots.rows"
       populated:        has_rows
-    was: {loading: trust_root_loading, refused: [trust_root_error, trust_root_loopback_only], not_on_this_node: trust_root_not_on_this_node, empty: trust_root_empty}
+    was: {loading: trust_root_loading, error: trust_root_error, refused: [trust_root_error, trust_root_loopback_only], not_on_this_node: trust_root_not_on_this_node, empty: trust_root_empty, populated: "row_trust_root_accepted_$s"}
     was_why: "TrustRootFailureBlock draws a refusal of the listing under one of two tags chosen by its reason id: the place sentence for the loopback refusal, the generic block for any other; both are the node's no with its id, so the model has one refused state whose words follow the id"
   # The posture card: what the device says of its own genesis. On v0.7.5 no posture is sent (gap listing-wire-shape).
   - {id: posture, primitive: CardShell, of: roots, present: readable, was: card_trust_posture}

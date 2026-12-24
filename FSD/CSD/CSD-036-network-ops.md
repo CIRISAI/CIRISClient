@@ -216,6 +216,7 @@ reads:
   #   not_mounted: an id-less 404 (a node older than 0.5.115). A 0.5.x or 0.6 node serves the route.
   # failed: every other non-2xx and every transport failure (ReadFailure.Failed).
   identity:
+    via: {verb: GET, path: /v1/federation/identity}
     of: []
     carries:
       kind: {type: enum, values: [named, unnamed, not_mounted]}
@@ -223,6 +224,7 @@ reads:
   #   read:        a 2xx. The agent's AgentModeStatus has all five members required.
   #   not_mounted: an id-less 404: $baseUrl is a node, which has no such route (a node without an agent).
   agent_mode:
+    via: {verb: GET, path: /v1/system/agent-mode}
     of: []
     carries:
       kind: {type: enum, values: [read, not_mounted]}
@@ -235,11 +237,13 @@ reads:
   # GET {agent}/v1/system/peers/federation-identity (CIRISAgent peers.py:195). A 503 (persist not initialised)
   # is null; every failure is swallowed, so there is nothing to carry.
   aggregate:
+    via: {verb: GET, path: /v1/system/peers/federation-identity}
     of: []
   # GET {node}/v1/admin/self, read once for `owner_delegations` (CIRISServer#676). A refused or unreachable
   # read is OwnerAuthority.NotSupplied, so the model keeps the authority an answer carries and treats every
   # other outcome as one that supplies none (`typed`).
   delegations:
+    via: {verb: GET, path: /v1/admin/self}
     of: []
     carries:
       authority: {type: enum, values: [one, several, none_held, unreadable, not_supplied]}
@@ -250,6 +254,7 @@ reads:
   #   not_mounted: an id-less 404: every 0.6 node (§2.2).
   # failed: nothing readable arrived (ReaderFoldOutcome.Unreachable).
   fold:
+    via: {verb: POST, path: /v1/admin/reader/fold}
     of: [subject]
     carries:
       kind:     {type: enum, values: [read, unreadable, refused, not_mounted]}
@@ -308,13 +313,13 @@ instances:
       error:            "agent_mode = failed"
       not_on_this_node: "agent_mode = ok and agent_mode.kind = not_mounted"
       populated:        mode_read
-    was: {loading: progress_netops_mode, error: netops_error, not_on_this_node: netops_not_on_this_node}
+    was: {loading: progress_netops_mode, error: netops_error, not_on_this_node: netops_not_on_this_node, populated: row_netops_mode}
   - {id: mode_value, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_mode}
   - {id: server_eligible, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_server_eligible}
   - {id: disk_available, primitive: Metric, of: agent_mode, shown: mode_read, sent: agent_mode.disk, was: row_netops_disk_available}
   - {id: disk_minimum, primitive: Metric, of: agent_mode, shown: mode_read, sent: agent_mode.disk, was: row_netops_disk_minimum}
   - {id: data_dir, primitive: FieldRow, of: agent_mode, present: mode_read, was: row_netops_data_dir}
-  - {id: reader, primitive: CardShell}
+  - {id: reader, primitive: CardShell, was: card_reader_policy}
   - {id: subject, primitive: Field, var: subject, present: "deciding = none", on_change: [{drop: [fold]}], was: input_reader_subject}
   - id: fold
     primitive: StateBlock
@@ -328,13 +333,14 @@ instances:
       unknown:          "fold = ok and fold.kind = unreadable"
       empty:            "folded and fold.standing = none_held"
       populated:        "folded and fold.standing != none_held"
+    was: {error: banner_reader_unreachable, refused: banner_reader_refused, unknown: banner_reader_unreadable, empty: chip_reader_standing, populated: chip_reader_standing}
   - {id: fold_read_reason, primitive: FieldRow, present: "subject = blank"}
   - {id: standing, primitive: Chip, of: fold, present: folded, was: chip_reader_standing}
-  - {id: held, primitive: FieldRow, of: fold, present: folded}
-  - {id: subscription, primitive: FieldRow, of: fold, present: folded}
+  - {id: held, primitive: FieldRow, of: fold, present: folded, was: row_reader_held}
+  - {id: subscription, primitive: FieldRow, of: fold, present: folded, was: row_reader_subscription}
   - {id: judgement, primitive: ItemRow, of: fold, per: judgement, present: "folded and fold.any"}
   - {id: judgement_decision, primitive: Chip, of: fold, per: judgement, present: "folded and fold.any"}
-  - {id: comparison, primitive: CardShell, of: fold, present: folded}
+  - {id: comparison, primitive: CardShell, of: fold, present: folded, was: card_reader_fold_comparison}
   - {id: decision_result, primitive: FieldRow, present: "decision_result != none"}
   - {id: delegation_named, primitive: FieldRow, of: delegations, present: "deciding != none and delegations = ok and delegations.authority = one"}
   - {id: delegation_pick, primitive: Choice, var: picked, present: "deciding != none and delegations = ok and delegations.authority = several"}

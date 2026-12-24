@@ -265,13 +265,13 @@ instances:
       not_on_this_node: "list = ok and list.kind = not_served"
       empty:            "listed and not list.rows"
       populated:        listed_rows
-    was: {loading: config_loading, error: config_error, not_on_this_node: config_not_on_this_node, empty: config_empty}
+    was: {loading: config_loading, error: config_error, not_on_this_node: config_not_on_this_node, empty: config_empty, populated: "item_config_section_$section"}
   # The list under the top bar (search, chips, the mesh plane, the self plane), drawn whenever the list is not out.
   - {id: body, primitive: CardShell, present: "list != pending", was: config_sections}
   - {id: search, primitive: Field, var: query, present: "list != pending and not editing", was: input_config_search}
   - {id: category, primitive: Choice, var: category, present: "list != pending and not editing", was: [chip_config_category_all, "chip_config_category_${category.id}"]}
   # One section (the key's first dotted word, or adapter.<name>), with its count of settings.
-  - {id: section, primitive: ItemRow, of: list, per: section, present: listed_rows}
+  - {id: section, primitive: ItemRow, of: list, per: section, present: listed_rows, was: "item_config_section_$section"}
   # One setting of an open section: its dotted key, its value, and who changed it ("Updated: {date} by {user}"; the
   # node sends `updated_by` and no time, gap `changed-at-not-sent`).
   - {id: setting, primitive: ItemRow, of: list, per: setting, present: setting_rows}
@@ -322,9 +322,10 @@ instances:
       # A 0.6 node: the plane is not served here (gaps `mesh-asked-ungated`, `mesh-not-served-unsaid`).
       not_on_this_node: "mesh = ok and mesh.kind = not_served"
       populated:        mesh_answered
+    was: {populated: "item_mesh_config_key_${setting.key}"}
   # One key the plane answers, its effective value beside its consumption label (MeshConfigSection.kt:495-625);
   # unfolded, its provenance, its roots and their TTLs. The rest of the plane's body is the draft below.
-  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys"}
+  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys", was: "item_mesh_config_key_${setting.key}"}
   - {id: mesh_key_provenance, primitive: FieldRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open"}
   # "Below: this device's own configuration, set by its owner." (surfaces.mesh_config.self_plane_below).
   - {id: self_plane_below, primitive: FieldRow, present: "list != pending"}

@@ -276,6 +276,7 @@ local:
 reads:
   peer:
     of: []
+    via: {verb: GET, path: "/v1/federation/peers/{key_id}"}
     carries:
       kind:  {type: enum, values: [found, not_found, refused]}
       trust: {type: enum, values: [trusted, untrusted, blocked, unknown]}
@@ -283,6 +284,7 @@ reads:
       - "peer.kind = found or peer.trust = trusted"
   sas:
     of: []
+    via: {verb: GET, path: "/v1/federation/peers/{key_id}/sas"}
     carries:
       kind:     {type: enum, values: [ready, not_in_directory, not_mounted]}
       verified: {type: bool}
@@ -292,8 +294,8 @@ writes:
   record_match:    {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: sas.verified}
   record_mismatch: {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: sas.verified}
   record_withdraw: {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: sas.verified}
-  set_trust:       {sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer.trust}
-  save_appearance: {sends: [icon, fg, bg], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer}
+  set_trust:       {via: {verb: PUT, path: "/v1/federation/peers/{key_id}/trust"}, sends: [], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer.trust}
+  save_appearance: {via: {verb: PUT, path: "/v1/federation/peers/{key_id}/appearance"}, sends: [icon, fg, bg], row: {family: "config:{scope}", verb: attest, scope: self}, confirm: false, observed_by: peer}
 defs:
   body:  "peer = ok and peer.kind = found"
   ready: "peer = ok and peer.kind = found and sas = ok and sas.kind = ready"
@@ -314,7 +316,7 @@ instances:
       refused:   "peer = ok and peer.kind = refused"
       empty:     "peer = ok and peer.kind = not_found"
       populated: body
-    was: {error: peer_detail_error, empty: peer_detail_not_found}
+    was: {error: peer_detail_error, empty: peer_detail_not_found, populated: screen_federation_peer_detail}
   - {id: screen, primitive: CardShell, present: body, was: screen_federation_peer_detail}
   - {id: header, primitive: CardShell, present: body, was: card_peer_header}
   - {id: key_id, primitive: FieldRow, of: peer, present: body, was: text_peer_detail_key_id}
@@ -329,7 +331,7 @@ instances:
       not_on_this_node: "sas = ok and sas.kind = not_mounted"
       empty:            "sas = ok and sas.kind = not_in_directory"
       populated:        "sas = ok and sas.kind = ready"
-    was: {loading: sas_loading, error: sas_error, not_on_this_node: sas_not_on_this_node, empty: sas_not_in_directory}
+    was: {loading: sas_loading, error: sas_error, not_on_this_node: sas_not_on_this_node, empty: sas_not_in_directory, populated: text_sas_words}
   - {id: words, primitive: FieldRow, of: sas, present: ready, was: text_sas_words}
   - {id: digits, primitive: FieldRow, of: sas, present: ready, was: text_sas_digits}
   - {id: checked, primitive: FieldRow, of: sas, present: ready, was: text_sas_state}
