@@ -49,7 +49,7 @@ opens (CSD-036), and the back target of the federation screens its tiles open.
 (The deleted grid placed it where its four siblings were, in Everyone › Rules,
 until CIRISClient#547.) The router renders `NetworkScreen` for
 `Screen.LayerGlobalCommons`, not `LayerHubScreen` as for the four sibling
-circles (`CIRISApp.kt:5060-5085`). **The nav map and the router can disagree
+circles (`CIRISApp.kt:5212-5233`). **The nav map and the router can disagree
 because they are derived from different files**, which is the drift
 `nav_map.py` closes for hops and does not close for what a screen actually
 composes.
@@ -77,7 +77,6 @@ fields:
 ```
 
 `text_network_identity_key`, `card_network_identity`, `btn_network_identity_copy`,
-`network_identity_error` / `network_identity_not_on_this_node`,
 `card_network_mode_link` and `btn_network_mode_open_settings` (AI assistant
 attached only), the nine `tile_federation_*` and `screen_network_hub` are real
 tags on `NetworkScreen.kt`, and `federation_id_card` (AI assistant attached
@@ -95,18 +94,20 @@ about modes. `banner_restart_pending`, `dialog_mode_confirm` and the
 insufficient-disk banner are Settings' own.
 
 **The Federation ID card is drawn only with an agent.** It reads the agent's
-persist aggregate (`GET /v1/system/peers/federation-identity`); on a bare node
-that read fails, and the card would say "Identity initializing…" forever — a
-failure drawn as a state that will resolve. The node's own signer key is the
-Identity card above it, which the node serves. With an AI assistant the code
-still draws "Identity initializing…" for a refusal or a failure of that read
-(§2.2, gap `federation-id-drawn-initializing`).
+persist aggregate (`GET /v1/system/peers/federation-identity`), which no bare
+node serves, so on one it is neither asked nor drawn. The node's own signer key
+is the Identity card above it, which the node serves. With an AI assistant the
+card is drawn beside that read's answer and not without one: the keys, or
+"Identity initializing…" for the assistant's own 503. A refusal or a failure
+draws no card, so that line never stands for a state that will not resolve.
 
 ```yaml csd:states
 populated: {tag: screen_network_hub, renders: "the transport hub with its tiles"}
 empty:     {tag: "proposed:layer_global_commons_empty", renders: "unreachable — the transport hub is never empty, it is configuration"}
-loading:   {tag: "proposed:network_hub_loading", renders: "the hub frame with a progress affordance"}
-error:     {tag: network_identity_error, renders: "the signer-key read failed — said below the Identity card (below the Federation ID card too, with an AI assistant) by ReadFailureBlock, never as the '—' alone. A 404, which no v0.7.5 node sends at this route, is a read that failed like the others"}
+loading:   {tag: state_layer_global_commons_identity__loading, renders: "a progress affordance in the Identity card, under the key row, which shows '—' until the device has named its key. The rest of the hub is there from the first frame"}
+error:     {tag: state_layer_global_commons_identity__error, renders: "the signer-key read failed — said in the Identity card, under the key row, never as the '—' alone: 'Couldn't read this' (mobile.state_read_failed) and, since the hub has no refresh, 'There is nothing to show until this works. Leave this page and open it again to try once more.' (network.identity_card.read_failed_body). A 404, which no v0.7.5 node sends at this route, is a read that failed like the others"}
+unknown:   {tag: state_layer_global_commons_identity__unknown, renders: "'This device can't read its own key right now. Open this page again in a moment.' (network.identity_card.key_unreadable), under the key row: a 200 whose signer_key_id is null"}
+idle:      {tag: state_layer_global_commons_identity__idle, renders: "before the hub's first ask. The key is asked as the hub opens, so nothing rests here"}
 ```
 
 The `empty` row is the tell. A Rules card can be empty — "No rules set for this
@@ -128,24 +129,21 @@ what is inside it is not followed.
 
 Two reads, no write. Each time the hub is composed it asks
 `GET /v1/federation/identity` of the node this device runs (`LOCAL_NODE_URL`,
-never the AI assistant; `NetworkViewModel.loadFederationIdentity`), and when
-that ends, however it ended, `GET /v1/system/peers/federation-identity` (the
-Federation ID card's aggregate). What each can answer is CIRISServer v0.7.5's
-and CIRISAgent v3.0.13's, **read from source** and cited in the comments; none
-of it was observed on a node for this card.
+never the AI assistant; `NetworkHubViewModel.readKey`), and with an AI assistant,
+when that ends, however it ended, `GET /v1/system/peers/federation-identity`
+(`readFederationId`, the Federation ID card's aggregate). The view model is made
+as the hub opens, so a visit draws nothing an earlier one was answered. What each
+can answer is CIRISServer v0.7.5's and CIRISAgent v3.0.13's, **read from source**
+and cited in the comments; none of it was observed on a node for this card.
 
 **The screen reads `mode`.** With an AI assistant attached
 (`hasAgent = clientMode?.isAgent == true`, `CIRISApp.kt`, `Screen.LayerGlobalCommons`)
 it draws the Federation ID card and a line with a link to Settings, where the
 assistant's network mode is set; with none it draws neither. A mode not yet
-probed is `null`, so `hasAgent` is false: the context's `node`. On a device
-probed as having no AI assistant the view model still calls
-`getFederationIdentityAggregate`, which throws `RouteNotOnThisHost` before any
-request (`nodeSkip`, `CIRISApiClient.kt`) and is swallowed; nothing goes to the
-node, so the model asks the aggregate only with an AI assistant. Before the
-probe has answered, `nodeSkip` lets the call through (an unprobed mode is
-treated as an AI assistant's), so the ask is sent and its answer kept unseen
-(gap `aggregate-asked-before-probe`).
+probed is `null`, so `hasAgent` is false: the context's `node`. The aggregate is
+asked only while `hasAgent` is true, so not on a device with no AI assistant and
+not before the probe has answered; when the probe then says there is one, a hub
+that is open asks it.
 
 ```yaml csd:inputs
 # `mode` is the app's probed mode: with an AI assistant the hub draws the Federation ID card and the link to
@@ -153,17 +151,17 @@ treated as an AI assistant's), so the ask is sent and its answer kept unseen
 context: [mode]
 reads:
   # GET /v1/federation/identity on the node (CIRISServer v0.7.5, src/federation_surface.rs:112 mounts it with no
-  # session gate, merged at src/compose.rs:1533; getFederationIdentity at LOCAL_NODE_URL). The handler always answers
-  # 200 {data: {signer_key_id, crate_version, server_version, capabilities, keys_in_use}} (:117-158); nothing in it
-  # refuses.
+  # session gate, merged at src/compose.rs:1533; getFederationSignerKeyId at LOCAL_NODE_URL, which reads signer_key_id
+  # and nothing else of the answer). The handler always answers 200 {data: {signer_key_id, crate_version,
+  # server_version, capabilities, keys_in_use}} (:117-158); nothing in it refuses.
   #   named:    signer_key_id is a string and the peer counts ride along. The counts are sent to the node's operator
   #             only (:150-157), a loopback caller or an owner session (src/auth/operator_gate.rs:23-32); this device
   #             asks its own node on loopback, so it is the operator.
   #   withheld: signer_key_id is a string and no count member is sent: the caller is not the operator
   #             (LOCAL_NODE_URL names another host and the session is not its owner's). The hub draws no count, so
-  #             this answer draws the same as `named`; the client's decode refuses it (gap key-answers-drawn-as-failed).
-  #   unnamed:  signer_key_id is null: the node's key cannot be read and no mesh runs (:130-139). The client's decode
-  #             refuses it too (same gap).
+  #             this answer draws the same as `named`.
+  #   unnamed:  signer_key_id is null: the node's key cannot be read and no mesh runs (:130-139). An answer, and no
+  #             failure: the block says it in words.
   # `failed`: no answer, a body that does not decode, and any non-2xx; the client throws on each and ReadFailure.of
   # sorts it. The route is served on every v0.7.5 node, so a 404 is a read that failed.
   identity:
@@ -176,20 +174,19 @@ reads:
   # assistant (CIRISServer v0.7.5, src/compose.rs:1612-1626). Asked only with an AI assistant (see above).
   #   held:         200 {data: {aggregate, node_code_key_id, node_code_pubkey_ed25519_base64}} (:233-239).
   #   initializing: 503 {error: FEDERATION_IDENTITY_UNAVAILABLE, detail} when persist's aggregate cannot be had
-  #                 (:211-227). The client reads it as null (getFederationIdentityAggregate), and so reads every 503.
+  #                 (:211-227). The client reads it as null by its `error` (getFederationIdentityAggregate), and no
+  #                 other 503.
   #   refused:      the owner's stop, 423 {detail: {kind: stopped_by_owner, message, since}}, to a caller with a
   #                 valid session (middleware/held_allowlist.py:52-81). `kind` is the id.
   #   declined:     401 {detail: "Missing authorization header" | "Invalid authorization format" | "Invalid session
   #                 token"} (dependencies/auth.py:173, :180, :338): a sentence and no id.
   #   limited:      the rate limiter's 429 {detail, error: rate_limit_exceeded, retry_after}
   #                 (middleware/rate_limiter.py:300-316).
-  #   The client throws on all three and loadFederationIdentity swallows it (gap federation-id-drawn-initializing);
-  #   the card draws no Federation ID card for any of them.
+  #   The client throws on all three, and the hub draws no Federation ID card for any of them.
   # `failed`: no answer; the node's 502 when its AI assistant does not answer (src/proxy.rs:283); a 404 (the assistant
   # does not serve the path, or a node with no assistant has no fallback, src/compose.rs:1619-1627); the assistant's
   # own 503 when it could not judge the session, {detail: "Identity verification unavailable" | ...}, not a refusal
-  # (dependencies/auth.py:363, :381, :440), which the client reads as the aggregate's 503 (gap
-  # federation-id-drawn-initializing); a body that does not decode.
+  # (dependencies/auth.py:363, :381, :440), which has no `error`; a body that does not decode.
   aggregate:
     via: {verb: GET, path: /v1/system/peers/federation-identity}
     of: []
@@ -206,11 +203,11 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/FederationIdCard.kt
 instances:
-  # The hub (NetworkScreen.kt:94-125): the title "Network", then the cards below, then the stats strip and the tiles.
+  # The hub (NetworkScreen.kt:98-127): the title "Network", then the cards below, then the stats strip and the tiles.
   - {id: page, primitive: CardShell, was: screen_network_hub}
-  # "Federation identity" (IdentityCard, :170-199).
+  # "Federation identity" (IdentityCard, :176-222).
   - {id: identity_card, primitive: CardShell, was: card_network_identity}
-  # The signer key, monospaced, in <…> (AddressRow, :201-238). Its value is the key the node named or the not-read
+  # The signer key, monospaced, in <…> (AddressRow, :225-262). Its value is the key the node named or the not-read
   # glyph, never a default, so the row is not bound to the read (as CSD-036's signer_key); the block below is.
   - {id: key, primitive: FieldRow, was: text_network_identity_key}
   # What the identity read came to. `unknown` is the node saying it has no key it can read.
@@ -223,22 +220,20 @@ instances:
       error:     "identity = failed"
       unknown:   "identity = ok and identity.kind = unnamed"
       populated: keyed
-    was:
-      error: network_identity_error
   # The Federation ID card (FederationIdCard.kt), with an AI assistant only, and only beside its answer: the keys for
   # `held`, "Identity initializing…" for the 503.
   - {id: federation_id, primitive: CardShell, of: aggregate, present: "mode = agent and aggregate_said", was: federation_id_card}
-  # "Your AI assistant's network mode is set in Settings" and its link (ModeSettingsLink, :259-289).
+  # "Your AI assistant's network mode is set in Settings" and its link (ModeSettingsLink, :284-313).
   - {id: mode_link, primitive: CardShell, present: "mode = agent", was: card_network_mode_link}
 ```
 
 ```yaml csd:acts
 acts:
-  # Not a press: the hub asks when it is composed (NetworkScreen.kt:74-79, LaunchedEffect(Unit)).
+  # Not a press: the hub asks when it is composed (NetworkScreen.kt:82, LaunchedEffect(vm)).
   - {id: entry, present: "identity = idle", effect: [{ask: identity}]}
-  # Not a press: loadFederationIdentity asks the aggregate once the identity read has ended, either way.
+  # Not a press: with an AI assistant the hub asks the aggregate once the identity read has ended, either way (:83).
   - {id: read_aggregate, present: "mode = agent and identity in [ok, failed] and aggregate = idle", effect: [{ask: aggregate}]}
-  # Copy the key (:224-236). Beside a key only (gap copy-without-key).
+  # Copy the key (:245-260). Beside a key only.
   - {id: copy, present: keyed, effect: [], was: btn_network_identity_copy}
   # "Open Settings": the assistant's network mode is set there (CSD-022 §2.0.1), not here.
   - {id: open_mode_settings, present: "mode = agent", effect: [{leave: true}], was: btn_network_mode_open_settings}
@@ -262,7 +257,7 @@ writes.
 **What the model leaves out** (`CSD5.md` §6, and these):
 
 * *The stats strip.* Four cells labelled Peers, Transports, Queue and Errors
-  (`StatsStrip`, `:295-318`) always draw the dash: no read stands behind them
+  (`StatsStrip`, `:320-342`) always draw the dash: no read stands behind them
   (gap `stats-strip-unread`). Their tags are passed as values in a list, which
   the tag scan does not read, so they are neither instances nor `was:` rows.
 * *The page title.* The hub is titled "Network" (`network.title`) under a row
@@ -270,24 +265,21 @@ writes.
   a gap between the card and the code.
 * *What is inside the Federation ID card* (its key rows, copy button and
   capability chips, in `FederationIdCard.kt`), as in CSD-036.
-* *The same view model as CSD-036.* `NetworkViewModel` is the app's, shared
-  with `NetworkOpsScreen`, so a key read there is what this hub draws until its
-  own read lands (gap `answer-outlives-visit`).
 
 The old tags, and what CSD/5 derives for them (`check_csd5.py --tags CSD-051`
 prints the same):
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `card_layer_global_commons_page` | `screen_network_hub` (`:98`) |
-| `card_layer_global_commons_identity_card` | `card_network_identity` (`:183`) |
-| `txt_layer_global_commons_key` | `text_network_identity_key` (`:221`) |
-| `state_layer_global_commons_identity` (value: the state; a read not asked yet says `loading`), `__error` | the same; `network_identity_error` and `network_identity_not_on_this_node` (`ReadFailureBlock`, `:114`) |
+| `card_layer_global_commons_page` | `screen_network_hub` (`:102`) |
+| `card_layer_global_commons_identity_card` | `card_network_identity` (`:187`) |
+| `txt_layer_global_commons_key` | `text_network_identity_key` (`:242`) |
+| `state_layer_global_commons_identity` (value: the state), `__idle`, `__loading`, `__error`, `__unknown` | the same (`:192-215`); its `__populated` body is the key row |
 | `card_layer_global_commons_federation_id` | `federation_id_card` (`FederationIdCard.kt`) |
-| `card_layer_global_commons_mode_link` | `card_network_mode_link` (`:264`) |
-| `btn_layer_global_commons_copy` | `btn_network_identity_copy` (`:226`) |
-| `btn_layer_global_commons_open_mode_settings` | `btn_network_mode_open_settings` (`:285`) |
-| `btn_layer_global_commons_open_tile.<tile>` | `tile_federation_<tile>` (`:423`), the tile's enum name in lower case |
+| `card_layer_global_commons_mode_link` | `card_network_mode_link` (`:288`) |
+| `btn_layer_global_commons_copy` | `btn_network_identity_copy` (`:249`) |
+| `btn_layer_global_commons_open_mode_settings` | `btn_network_mode_open_settings` (`:309`) |
+| `btn_layer_global_commons_open_tile.<tile>` | `tile_federation_<tile>` (`:447`), the tile's enum name in lower case |
 | `btn_layer_global_commons_entry`, `btn_layer_global_commons_read_aggregate` | none: not presses |
 
 Nothing is renamed with this card. The tile cards' flows enter through
@@ -302,42 +294,6 @@ say, with a pattern that holds while it is so. Closing a gap deletes its entry
 in the same commit.
 
 ```yaml csd:code_gaps
-- id: loading-not-drawn
-  card: 'while the identity read is out the block is loading (CSD/5 L3)'
-  code: 'nothing is drawn for a read in flight: the key row shows the not-read dash, the same as before the read and as beside a failure, and no spinner or line says a read is out'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
-  open_while: 'val rendered: String = address\?\.takeIf \{ it\.isNotBlank\(\) \} \?: "—"'
-- id: key-answers-drawn-as-failed
-  card: 'an answer whose signer_key_id is null (the node cannot read its key and no mesh runs, CIRISServer src/federation_surface.rs:130-139) is the block''s unknown state, and an answer with no peer counts (a caller that is not the node''s operator, :150-157) draws the key like any other, since the hub draws no count'
-  code: 'FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the hub draws "Couldn''t read this" under the dash (the same defect CSD-031 records for Transport)'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/FederationIdentity.kt
-  open_while: '(?s)val signerKeyId: String,.*val peerCountTotal: Int,'
-- id: copy-without-key
-  card: 'Copy is drawn only beside a key the node named'
-  code: 'the copy button is drawn in every state and copies what the row shows, so before an answer, while one is out and after a failure it puts the not-read dash on the clipboard'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
-  open_while: 'AddressRow\(address = rendered, clipboard = clipboardManager\)'
-- id: federation-id-drawn-initializing
-  card: 'with an AI assistant the Federation ID card is drawn only beside the aggregate read''s answer: the keys, or "Identity initializing…" for the assistant''s 503; a refusal (the owner''s stop, a 401, a 429) or a failure draws no card'
-  code: 'the card is drawn whenever an AI assistant is attached, and a null aggregate is "Identity initializing…": before the ask, while it is out, on a 503 (any 503, so also the assistant''s "could not judge this session", CIRISAgent dependencies/auth.py:363, :381, :440, which is a failure and not the identity initializing), and on every refusal and failure, which loadFederationIdentity swallows (runCatching) and which also leave the previous aggregate standing'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
-  open_while: '^\s*if \(hasAgent\) FederationIdCard\(federationId = federationId\)$'
-- id: answer-outlives-visit
-  card: 'each time the hub opens it has asked nothing yet: no key and no aggregate is drawn as this visit''s until this visit''s reads answer'
-  code: 'the view model is the app''s (CIRISApp.kt, `viewModel { NetworkViewModel(apiClient) }`) and shared with NetworkOpsScreen (CSD-036), so the hub opening again, or after Network ops read the key, draws the last key, the last failure block and the last aggregate as the answer until this visit''s reads land'
-  issue: 'CIRISClient#701'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'val networkViewModel: NetworkViewModel = viewModel \{\s*NetworkViewModel\(apiClient\)'
-- id: aggregate-asked-before-probe
-  card: 'the aggregate is asked only with an AI assistant; a mode not yet probed is drawn as none (hasAgent is false), so nothing is asked of the AI assistant until the probe says there is one'
-  code: 'loadFederationIdentity asks the aggregate on every visit whatever the mode, and nodeSkip lets it through while the mode is unprobed (clientMode null is treated as an AI assistant''s, CIRISApiClient.kt); on a bare node the ask 404s and is swallowed, and an answer is kept unseen and drawn if the probe then says an AI assistant is attached. Closed either by the view model asking only with an AI assistant or by nodeSkip refusing an unprobed mode; this pattern follows the first'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NetworkViewModel.kt
-  open_while: '^\s*runCatching \{ apiClient\.getFederationIdentityAggregate\(\) \}$'
 - id: stats-strip-unread
   card: 'the hub draws no figure that no read stands behind (CSD/5 L4): a cell is a number this device read, or it is not drawn. Open, the client lead to decide: read the strip (the peer counts are in the identity answer, the rest in GET /v1/federation/metrics, which the Interfaces and Queue tiles already read) or take it out'
   code: 'StatsStrip draws four cells, Peers, Transports, Queue and Errors, each a fixed not-read dash with no read behind it, on every visit'
@@ -347,9 +303,8 @@ in the same commit.
   decides: 'CIRISClient (the client lead)'
 ```
 
-**Strings these need that the English bundle does not hold.** A sentence for
-the `unknown` state: this device has not got a key it can read yet. Strings that
-exist and fit: `mobile.state_read_failed` and `mobile.state_read_failed_body`
+**The sentences.** `network.identity_card.key_unreadable` for the `unknown`
+state, `mobile.state_read_failed` and `network.identity_card.read_failed_body`
 for `error`, `network.federation_id.initializing` for the aggregate's 503,
 `network.mode_card.set_in_settings` and `network.mode_card.open_settings` for
 the link.
@@ -358,14 +313,14 @@ the link.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| this node's signer key | `GET /v1/federation/identity` (CIRISServer v0.7.5 `src/federation_surface.rs:112`, handler `:117`; 0.5.217 `:696`) | CIRISServer | live — `getFederationIdentity` (node URL) from `NetworkViewModel.loadFederationIdentity`; the same read CSD-031 and CSD-036 make, and the same view model as CSD-036. Modelled in §2.1 |
-| the persist identity aggregate (the Federation ID card) | `GET /v1/system/peers/federation-identity` (CIRISAgent v3.0.13 `routes/system/peers.py:194`) | CIRISAgent | live on the agent only (modelled in §2.1) — `getFederationIdentityAggregate` raises `RouteNotOnThisHost` on a bare node, so the card is drawn only with an agent attached (§2) |
+| this node's signer key | `GET /v1/federation/identity` (CIRISServer v0.7.5 `src/federation_surface.rs:112`, handler `:117`; 0.5.217 `:696`) | CIRISServer | live — `getFederationSignerKeyId` (node URL) from `NetworkHubViewModel.readKey`; CSD-031 and CSD-036 read the same route. Modelled in §2.1 |
+| the persist identity aggregate (the Federation ID card) | `GET /v1/system/peers/federation-identity` (CIRISAgent v3.0.13 `routes/system/peers.py:194`) | CIRISAgent | live on the agent only (modelled in §2.1) — `getFederationIdentityAggregate` from `NetworkHubViewModel.readFederationId`, asked and drawn only with an agent attached (§2) |
 | the agent mode, read | `GET /v1/system/agent-mode` (CIRISAgent `routes/system/agent_mode.py:78`) | CIRISAgent | **not called by this card** — the Network card reads it (`NetworkViewModel.loadAgentMode`, CSD-036) and Settings reads it for its selector (CSD-022) |
 | the agent mode, switched | `PUT /v1/system/agent-mode` (`agent_mode.py`) | CIRISAgent | **not on this card**: Settings (CSD-022 §2.0.1) is the one door; the hub links to Settings with an agent attached |
 | the Identity, Peers, Trust graph, Content, Interfaces and Queue tiles | `GET /v1/federation/identity`, `/node-code`, `/peers`, `/content/{id}`, `/metrics`; `POST /v1/system/peers/add-from-code` | CIRISServer / CIRISAgent | live — **other CSDs' cards**: CSD-032, CSD-033, CSD-046 (the Map tile folded into it), CSD-047, CSD-048, CSD-049. `NetworkPeerDetail` behind a peer row is CSD-104. Paths, Announces and Diagnostics have no CSD yet |
-| the edge's counters (Interfaces, Queue tiles) | `GET /v1/federation/metrics` | CIRISServer v0.7.5 `src/federation_surface.rs:106`, operator-gated (`:107-110`; 0.5.217 `:697`) | **live** — `CIRISApiClient.getFederationMetrics` (`CIRISApiClient.kt:3450`, node URL), read by `NetworkInterfacesViewModel.kt:84` and `NetworkQueueViewModel.kt:58`. The route-coverage report placed this on Telemetry (CSD-030); nothing on Telemetry reads it |
+| the edge's counters (Interfaces, Queue tiles) | `GET /v1/federation/metrics` | CIRISServer v0.7.5 `src/federation_surface.rs:106`, operator-gated (`:107-110`; 0.5.217 `:697`) | **live** — `CIRISApiClient.getFederationMetrics` (`CIRISApiClient.kt:3572`, node URL), read by `NetworkInterfacesViewModel.kt:94` and `NetworkQueueViewModel.kt:62`. The route-coverage report placed this on Telemetry (CSD-030); nothing on Telemetry reads it |
 | the live event bus (Paths, Announces, Diagnostics tiles) | `GET /v1/federation/events/{channel}` (SSE) | CIRISServer 0.5.217 `src/federation_surface.rs:703` | live on 0.5.x — `FederationEventStream.kt:93`, opened by `NetworkPathsViewModel`, `NetworkAnnouncesViewModel`, `NetworkDiagnosticsViewModel` and `FederationStreamViewModel`. **0.6: not mounted** (CIRISServer v0.7.5 `src/compose.rs:1573-1578`; not in its `routes.tsv`), and CIRISAgent 3.0.13 serves no `/v1/federation`, so the stream 404s on edition 2 with or without an AI assistant; the client opens it ungated. 0.6: pending (CIRISServer). These three tiles have no card to record it |
-| fetch content from a peer (Content tile) | `POST /v1/federation/content/{content_id}` | CIRISServer `src/federation_surface.rs:699`, owner-gated | live on 0.5.x — `CIRISApiClient.fetchFederationContent` (`CIRISApiClient.kt:3524`) from `NetworkContentViewModel.kt:143`. The "fetch" half of CIRISServer#651; the directory half is the filed gap. Also noted against the Files card (`PENDING-CSD-007.md`). **0.6: not mounted** (CIRISServer 0.7.5: `src/compose.rs:1573-1578`, "not mounted in 0.6"; `federation_surface.rs` drops `fetch_content` from the advertised capabilities), and CIRISAgent 3.0.13 serves no `/v1/federation`, so a with-AI node 404s too. 0.6: pending (CIRISServer). The Content tile still offers the fetch on edition 2 |
+| fetch content from a peer (Content tile) | `POST /v1/federation/content/{content_id}` | CIRISServer `src/federation_surface.rs:699`, owner-gated | live on 0.5.x — `CIRISApiClient.fetchFederationContent` (`CIRISApiClient.kt:3646`) from `NetworkContentViewModel.kt:134`. The "fetch" half of CIRISServer#651; the directory half is the filed gap. Also noted against the Files card (`PENDING-CSD-007.md`). **0.6: not mounted** (CIRISServer 0.7.5: `src/compose.rs:1573-1578`, "not mounted in 0.6"; `federation_surface.rs` drops `fetch_content` from the advertised capabilities), and CIRISAgent 3.0.13 serves no `/v1/federation`, so a with-AI node 404s too. 0.6: pending (CIRISServer). The Content tile still offers the fetch on edition 2 |
 | **how big the widest circle is** — counts, never contents, with an `as_of` | `GET /v1/mesh/status` | CIRISServer v0.7.5 `src/federation_admin.rs:1026` (handler `:945`, CIRISServer#498; 0.5.217 `:919`) — **public**, served from cache | **live and never called.** It is the one read that is about the federation as a whole rather than about this node, and it deliberately enumerates nobody ("a public surface that enumerates peers is a reconnaissance surface", `:939-940`). When this card becomes `LayerHubScreen(GLOBAL_COMMONS)` (§5), this is the read its header can make without a scope filter that does not exist yet |
 | the rules binding this circle | none | CIRISConstitution + CIRISServer | **missing**, and unspecifiable: there is no `trust_policy` family (CSD-050 §2) and no scope-scoped rules route |
 
@@ -387,7 +342,7 @@ and the cases the gate generates from §2.1 are the hub's as it is today.
 * The hub's error block is the signer-key read's own failure block; the
   Federation ID card is not drawn on a bare node (§2).
 * **CSD/5** (§2.1): the hub `NetworkScreen.kt` as it is, two reads, no write,
-  with the gaps in §2.2. Read from source; nothing in §2.1 was observed on a node.
+  with the gap in §2.2. Read from source; nothing in §2.1 was observed on a node.
 * **Open**: the recommendation in §5. Half of it has happened: CSD-149 §2.7
   placed the hub under More › this device. The other half has not: the row is
   still the circle's surface, `layer-global-commons`, labelled "Global
@@ -408,7 +363,14 @@ and the cases the gate generates from §2.1 are the hub's as it is today.
 (§2.1). What its tiles open is not: each tile's screen is its own card's
 (CSD-032, CSD-033, CSD-046, CSD-047, CSD-048, CSD-049), and the radio settings
 are Transport's (CSD-031). Read from source, not observed on a node: every
-`where:` comment in §2.1 and the answers the gaps in §2.2 name.
+comment in §2.1 on what a read answers.
+
+**Unit tests.** `NetworkHubPageTest` (desktop) opens the hub on a device that
+answers over a socket: the key, with and without the peer counts, and its copy;
+a device that names no key; a read that failed; the assistant's identity, its
+503, and each answer that draws no card; no ask before an AI assistant is known
+to be there; a second visit that starts with no answer; an icon on the copy
+control and on every tile; and room for the copy control beside a long key.
 
 **The recommendation, so it is on the record.** `layer-global-commons` should
 route to `LayerHubScreen(scope = GLOBAL_COMMONS)` like its four siblings, and

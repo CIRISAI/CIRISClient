@@ -5211,7 +5211,7 @@ private fun CIRISAppSession(
             // back-nav here.
             Screen.LayerGlobalCommons -> {
                 ai.ciris.mobile.shared.ui.screens.NetworkScreen(
-                    viewModel = networkViewModel,
+                    apiClient = apiClient,
                     // The agent's network mode is set in Settings, its one door
                     // (CSD-051 §3); a bare node has no mode, so no link.
                     hasAgent = clientMode?.isAgent == true,
