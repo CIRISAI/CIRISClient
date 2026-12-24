@@ -27,14 +27,16 @@ import kotlin.test.assertTrue
  */
 class ApprovalsDrawnTest {
 
-    @BeforeTest fun arm() = FirstRunKit.arm()
+    private val zone = java.util.TimeZone.getDefault()
 
-    @AfterTest fun disarm() = FirstRunKit.disarm()
+    @BeforeTest fun arm() { FirstRunKit.arm(); java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo")) }
+
+    @AfterTest fun disarm() { java.util.TimeZone.setDefault(zone); FirstRunKit.disarm() }
 
     private val sent = mutableListOf<String>()
 
     private val asked = DeferralData(
-        deferralId = "d1", createdAt = "2026-12-24T08:00:00Z", deferredBy = "agent", taskId = "task-1", thoughtId = "th-1",
+        deferralId = "d1", createdAt = "2026-09-24T19:03:00Z", deferredBy = "datum-v1", taskId = "task-1", thoughtId = "th-1",
         reason = "It asks", channelId = null, userId = null, priority = "high", assignedWaId = null, requiresRole = null,
         status = "pending", resolution = null, resolvedAt = null, question = "May I send this?", context = null, timeoutAt = null,
     )
@@ -103,6 +105,7 @@ class ApprovalsDrawnTest {
 
         val listed = draw()
         assertTrue("row_wise_authority_deferral.d1" in listed && "row_wise_authority_approval.t1" in listed)
+        assertEquals("From: datum-v1, 2026-09-25 04:03", listed["row_wise_authority_deferral.d1"], "who asks, and when by this device's clock")
         val halfRead = draw(ApprovalsReads(listRead = true))
         assertTrue("row_wise_authority_deferral.d1" in halfRead)
         assertFalse("card_pending_approvals" in halfRead, "how many wait is known when both lists have answered")

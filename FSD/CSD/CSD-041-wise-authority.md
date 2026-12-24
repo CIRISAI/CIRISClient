@@ -62,7 +62,13 @@ fields:
     use: display-only
     type: string
     example: "datum-v1"
-    renders: "wa_from — 'from datum-v1'"
+    renders: "mobile.wa_from — 'From: datum-v1', as the AI assistant names itself"
+    tag: "row_wise_authority_deferral.*"
+  - ceg: x_private:deferral_created_at
+    use: display-only
+    type: timestamp
+    example: "2026-09-24T19:03:00Z"
+    renders: "2026-09-24 19:03 by this device's own clock, and the time alone on the day itself"
     tag: "row_wise_authority_deferral.*"
   - ceg: x_private:pending_deferrals
     use: display-only

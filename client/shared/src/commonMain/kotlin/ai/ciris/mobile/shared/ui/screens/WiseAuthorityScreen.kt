@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.approvals.DeferralListMeta
 import ai.ciris.mobile.shared.approvals.ResolveSubject
 import ai.ciris.mobile.shared.approvals.baseLinkDeferral
 import ai.ciris.mobile.shared.approvals.identityChangeOf
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.ApprovalsReads
@@ -491,7 +492,7 @@ private fun WAStatusCard(
             if (waStatus.averageResolutionTimeMinutes > 0) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = localizedString("wa_avg_resolution").replace("{time}", ((waStatus.averageResolutionTimeMinutes * 10).toInt() / 10.0).toString()),
+                    text = localizedString("mobile.wa_avg_resolution", mapOf("time" to ((waStatus.averageResolutionTimeMinutes * 10).toInt() / 10.0).toString())),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                 )
@@ -575,11 +576,14 @@ private fun DeferralCard(
         else -> SemanticColors.Default.success
     }
 
+    val from = localizedString("mobile.wa_from", mapOf("user" to deferral.deferredBy))
+    val at = messageTime(deferral.createdAt)
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .testableClickable("btn_wise_authority_open_deferral.${deferral.deferralId}") { onClick() }
-            .testable("row_wise_authority_deferral.${deferral.deferralId}"),
+            .testable("row_wise_authority_deferral.${deferral.deferralId}", "$from, $at"),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -635,12 +639,12 @@ private fun DeferralCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = localizedString("wa_from").replace("{user}", deferral.deferredBy),
+                    text = from,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = formatTimestamp(deferral.createdAt),
+                    text = at,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -650,7 +654,7 @@ private fun DeferralCard(
             if (deferral.status != "pending") {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = localizedString("wa_status").replace("{status}", deferral.status),
+                    text = localizedString("mobile.wa_status", mapOf("status" to deferral.status)),
                     style = MaterialTheme.typography.bodySmall,
                     color = when (deferral.status) {
                         "resolved" -> SemanticColors.Default.success
@@ -962,18 +966,5 @@ private fun ToolApprovalCard(detail: ToolApprovalDetail) {
                 modifier = Modifier.testable("txt_tool_approval_scope_note"),
             )
         }
-    }
-}
-
-private fun formatTimestamp(timestamp: String): String {
-    // Simple formatting - in production you'd use kotlinx-datetime
-    return try {
-        if (timestamp.length > 16) {
-            timestamp.substring(0, 16).replace("T", " ")
-        } else {
-            timestamp
-        }
-    } catch (e: Exception) {
-        timestamp
     }
 }
