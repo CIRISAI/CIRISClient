@@ -1060,7 +1060,7 @@ NOT_DRAWN: Tuple[NotDrawn, ...] = (
              ("trust_root.no_root",),
              found=(r'"{id}"\s*->\s*"mobile\.',)),
     NotDrawn("only `POST /v1/setup/root` answers with it: one device asks it of another, the app never does",
-             ("auth.claim.cohort_invalid", "auth.claim.cohort_missing", "auth.claim.node_code_invalid", "auth.claim.node_code_missing",
+             ("auth.claim.cohort_missing", "auth.claim.node_code_invalid", "auth.claim.node_code_missing",
               "auth.claim.not_armed", "auth.claim.owner_binding_missing", "auth.claim.owner_binding_rejected", "auth.claim.pin_missing",
               "auth.claim.store_unavailable"),
              not_found=(r'"[^"\n]*/v1/setup/root',)),
