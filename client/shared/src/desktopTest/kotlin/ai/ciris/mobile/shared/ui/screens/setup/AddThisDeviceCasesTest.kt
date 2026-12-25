@@ -140,7 +140,7 @@ class AddThisDeviceCasesTest {
             c.section(case, STATUS, OWNER, *more.toTypedArray(), open = false)
             assertEquals("requested", c.text(STATUS), case)
             c.sentence(case, STATUS, sentence)
-            c.sentence(case, OWNER, "mobile.add_device_joining", mapOf("owner" to "ada-v1"))
+            c.sentence(case, OWNER, "mobile.add_device_joining_other")
             if (MATCH_CODE in more) {
                 assertEquals("482913", c.text(MATCH_CODE), "$case: the digits as the node sent them")
                 assertEquals(listOf("482 913"), c.words(MATCH_CODE), "$case: in two groups, to read out")
@@ -215,7 +215,7 @@ class AddThisDeviceCasesTest {
             c.until("$node: the seat") { c.text(STATUS) == "applied" }
             c.section(node, *listOfNotNull(STATUS, OWNER, NODE_OWNER.takeIf { reason != null }).toTypedArray(), open = false)
             c.sentence(node, STATUS, "mobile.add_device_applied")
-            c.sentence(node, OWNER, "mobile.add_device_joining", mapOf("owner" to "ada-v1"))
+            c.sentence(node, OWNER, "mobile.add_device_joining_other")
             if (reason != null) {
                 assertEquals(reason, c.text(NODE_OWNER), "$node: the node's reason")
                 c.sentence(node, NODE_OWNER, "mobile.add_device_node_owner_$node")

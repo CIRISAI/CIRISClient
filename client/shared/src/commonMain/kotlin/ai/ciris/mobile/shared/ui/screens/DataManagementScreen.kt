@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
@@ -632,9 +631,6 @@ private fun DeleteTracesCard(
     }
 }
 
-/** `status` of an answer to a lens-deletion request that asked nobody: this version can't (CIRISAgent 3.1.3). */
-internal const val LENS_NOT_SENT = "not_sent"
-
 /** The agent's answer to a lens-deletion request, as rows: requested (never done), accepted by the lens, local consent revoked. */
 @Composable
 private fun LensDeletionOutcome(
@@ -646,15 +642,6 @@ private fun LensDeletionOutcome(
         StateBlock(
             ListState.Error(title = localizedString("mobile.data_lens_deletion_no_answer"), body = null, detail = null),
             tag = "txt_data_delete_no_answer",
-            inline = true,
-        )
-        return
-    }
-    if (r.status == LENS_NOT_SENT) {
-        // Assistant 3.1.3: it asks nobody, because it can't. That is no failure, and nothing was begun either.
-        StateBlock(
-            ListState.Empty(localizedString("mobile.data_lens_not_sent"), glyph = GlyphName.INFO),
-            tag = "txt_data_lens_not_sent",
             inline = true,
         )
         return

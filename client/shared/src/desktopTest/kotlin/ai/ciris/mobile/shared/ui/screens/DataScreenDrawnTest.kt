@@ -224,18 +224,6 @@ class DataScreenDrawnTest {
         }
     }
 
-    /** Assistant 3.1.3 asks nobody to delete, because it can't: that is said, and nothing of a failure. */
-    @Test
-    fun aDeletionThatAskedNobodySaysThatAndNotThatItFailed() {
-        delete = { LensDeletionResult(false, "a1", "not_sent", "Nothing was sent.", false, false, refusal = no(200, null, "Nothing was sent.")) }
-        draw { scene ->
-            press(scene, "btn_delete_traces")
-            press(scene, "btn_delete_traces_confirm")
-            assertTrue(text("txt_data_lens_not_sent").startsWith("Nothing was sent. This version can't ask other machines"), text("txt_data_lens_not_sent"))
-            assertFalse(drawn("data_lens_deletion_refused") || drawn("data_lens_deletion_requested") || drawn("data_error"))
-        }
-    }
-
     @Test
     fun aStartOverThisAppCouldNotFinishSaysWhatToDo() {
         reset = { ResetAccountResult(true, "done", true) }

@@ -405,7 +405,9 @@ fun ChatScreen(
 
     Scaffold(
         topBar = {
+            val oneLine = ai.ciris.mobile.shared.ui.shell.LocalShellOneLine.current != null
             ScreenTopBar(
+                oneLine = true,
                 title = {
                     Column {
                         Text(
@@ -463,9 +465,12 @@ fun ChatScreen(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
                         ) {
-                            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.ANSWER, size = grown(18.dp), tint = CirisTheme.tokens.brand)
-                            Spacer(Modifier.width(6.dp))
-                            Text(localizedString("mobile.chat_call"), lineHeight = 18.sp, color = CirisTheme.tokens.brand)
+                            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.ANSWER, size = grown(18.dp), tint = CirisTheme.tokens.brand, contentDescription = if (oneLine) localizedString("mobile.chat_call") else null)
+                            // On a phone the line belongs to the name: the sign alone, and "Call" for whoever has it read out.
+                            if (!oneLine) {
+                                Spacer(Modifier.width(6.dp))
+                                Text(localizedString("mobile.chat_call"), lineHeight = 18.sp, color = CirisTheme.tokens.brand)
+                            }
                         }
                     }
                     ChatMoreMenu(
@@ -644,6 +649,9 @@ fun ChatScreen(
                         val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
                         val copyKeys = remember { TranscriptCopyKeys() }
                         val places = remember(rows, blocked, peopleHere.toMap()) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
+                        val hiddenRuns = remember(rows, places, blocked, peopleHere.toMap()) {
+                            hiddenRunsOf(rows.mapIndexed { i, r -> if (rowBehindBlock(r, behindBlock)) writerOf(r).let { (key, person) -> person ?: peopleHere[key] ?: key } else null }, { places[it].newDay != null })
+                        }
                         val today = remember(rows) { kotlinx.datetime.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
                         val copyAll: () -> Unit = {
                             val tr: (String, Map<String, String>) -> String = { k, p -> localization?.getString(k, p) ?: k }
@@ -693,14 +701,15 @@ fun ChatScreen(
                                 itemsIndexed(rows, key = { _, row -> row.key }) { n, row ->
                                     val place = places[n]
                                     place.newDay?.let { DayLine(dayWords(it, today), "txt_chat_day.$it") }
-                                    if (rowBehindBlock(row, behindBlock)) {
-                                        ai.ciris.mobile.shared.ui.components.BlockedLine(
+                                    // What one blocked person wrote in a row stands behind one line, drawn at its first row.
+                                    hiddenRuns[n]?.let { run ->
+                                        val keys = run.map { rows[it].key }.toSet()
+                                        val open = openedAnyway.containsAll(keys)
+                                        if (n == run.first) ai.ciris.mobile.shared.ui.components.BlockedLine(
                                             file = row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded,
                                             tag = ChatBlockedTags.line(row.key), showTag = ChatBlockedTags.show(row.key),
-                                            open = row.key in openedAnyway,
-                                        ) {
-                                            openedAnyway = if (row.key in openedAnyway) openedAnyway - row.key else openedAnyway + row.key
-                                        }
+                                            open = open, count = keys.size,
+                                        ) { openedAnyway = if (open) openedAnyway - keys else openedAnyway + keys }
                                         if (row.key !in openedAnyway) return@itemsIndexed
                                     }
                                     if (row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded) {
@@ -1697,6 +1706,29 @@ private fun rowBehindBlock(row: ai.ciris.mobile.shared.viewmodels.RoomRow, by: (
     is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded -> by(row.entry.authorKeyId, null, row.mine)
     is ai.ciris.mobile.shared.viewmodels.RoomRow.Message ->
         !row.message.isSystemEntry && !row.message.isCallRow && !row.message.isWordless && by(row.message.speakerKeyId, row.message.authorPerson, row.message.mine)
+}
+
+/** Whose a row is: the key it is written with, and the person where the message names one. */
+private fun writerOf(row: ai.ciris.mobile.shared.viewmodels.RoomRow): Pair<String, String?> = when (row) {
+    is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded -> row.entry.authorKeyId to null
+    is ai.ciris.mobile.shared.viewmodels.RoomRow.Message -> row.message.speakerKeyId to row.message.authorPerson?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * The rows in a row that one blocked person wrote, by the index of each: [hidden] names the writer of a hidden row and is
+ * null for any other. A new day begins a new run, so that the day's line keeps its place.
+ */
+internal fun hiddenRunsOf(hidden: List<String?>, startsDay: (Int) -> Boolean): Map<Int, IntRange> {
+    val runs = mutableMapOf<Int, IntRange>()
+    var from = 0
+    while (from < hidden.size) {
+        val who = hidden[from]
+        var to = from
+        if (who != null) while (to + 1 < hidden.size && hidden[to + 1] == who && !startsDay(to + 1)) to++
+        if (who != null) for (i in from..to) runs[i] = from..to
+        from = to + 1
+    }
+    return runs
 }
 
 private fun hiddenRow(row: ai.ciris.mobile.shared.viewmodels.RoomRow, by: (String, String?, Boolean) -> Boolean, opened: Set<String>): Boolean =

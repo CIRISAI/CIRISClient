@@ -4110,6 +4110,7 @@ private fun CIRISAppSession(
                     entry = ShellEntry.byId(ShellDestination.ME, (currentScreen as Screen.MePage).entry),
                     hasAgent = clientMode?.isAgent ?: false,
                     onOpen = { target -> currentScreen = target },
+                    blockedPeople = { ai.ciris.mobile.shared.ui.components.BlockedPeopleCard() },
                 )
             }
             // Any other screen is another destination's (destinationOf).

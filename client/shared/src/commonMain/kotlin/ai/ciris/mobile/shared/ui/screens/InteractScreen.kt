@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.ceg.momentTime
-import ai.ciris.mobile.shared.models.says
 import ai.ciris.mobile.shared.models.AccordHaltSeen
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
@@ -1631,7 +1630,7 @@ private fun SystemWarningBanner(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = warning.says { localizedString(it) },
+            text = warning.message,
             fontSize = 12.sp,
             color = textColor,
             fontWeight = FontWeight.Medium,

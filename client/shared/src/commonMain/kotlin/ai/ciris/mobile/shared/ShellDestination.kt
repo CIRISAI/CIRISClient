@@ -102,7 +102,7 @@ internal enum class ShellEntry(
     ME_DEVICES(ShellDestination.ME, "nav_me_devices", "nav.surface.my_devices", listOf(NavSurface.MyDevices, NavSurface.OwnedAgents), opensOn = NavSurface.MyDevices),
     // "sign-in and lock" (nav_me_sign_in): §2.7 places no card under it, so it is not drawn (the client lead, 2026-12-19).
     ME_SAFETY(ShellDestination.ME, "nav_me_safety", "nav.tab.safety", listOf(NavSurface.ChildSafety)),
-    ME_PRIVACY(ShellDestination.ME, "nav_me_privacy", "nav.surface.consent", listOf(NavSurface.ManageConsent, NavSurface.Consent)),
+    ME_PRIVACY(ShellDestination.ME, "nav_me_privacy", "mobile.chat_reason_privacy", listOf(NavSurface.ManageConsent, NavSurface.Consent)),
     ME_DATA(ShellDestination.ME, "nav_me_data", "nav.surface.data", listOf(NavSurface.Data)),
     ME_DELEGATIONS(ShellDestination.ME, "nav_me_delegations", "nav.surface.delegations", listOf(NavSurface.Delegations)),
     ME_BILLING(ShellDestination.ME, "nav_me_billing", "nav.surface.billing", listOf(NavSurface.Billing)),
