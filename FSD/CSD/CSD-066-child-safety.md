@@ -141,6 +141,15 @@ posture read is `posture_error` / `posture_not_on_this_node`, never
 "unknown". The status and age-assurance reads are served by the node to any
 caller; the card asks about its resolved subject only and offers no key field.
 
+**A press that can't be sent opens nothing.** Enable and Disable open their
+confirm only once a group key and a watchlist id are typed. A press without one
+names the field it lacks in the line under the form (`txt_child_safety_error`,
+`mobile.child_safety_group_required`, `mobile.child_safety_watchlist_id_required`),
+and the line goes when that field is typed into. This device's own key, which
+signs the change, is asked again at the press where the page's own read of it
+failed; if it still can't be read, that is what the line says
+(`mobile.safety_own_key_unread`), never that there is no identity here.
+
 **A write confirms with three facts.** Enable opens a `ConfirmSheet`
 (`sheet_watchlist_enable`): the group, what changes, and who signs (the
 moderate-holder, which this app cannot yet be — see §3). Disable opens one too
@@ -148,14 +157,16 @@ today, in the destructive tone, and says the node records it as a withdrawal —
 never silent; whether it should open one is open (§2.4, the draft). A write the node refuses is typed:
 `watchlist_write_unsigned` for the 401 (the node wants the holder's request
 signature; not a wrong password), `watchlist_write_not_holder` for a 403,
-`watchlist_write_refused` for any other refusal with its `reason_id`.
+`watchlist_write_refused` for any other refusal: the sentence for its reason, else the device's own
+words, else that it gave none; a device without the route says that watchlists aren't available
+there. No status and no error text of the system's is drawn under a change, or under an age statement.
 
 ### 2.1 The one state that is drawn honestly
 
 The posture block does separate its zero: `ChildSafetyScreen.kt:129` shows a
 progress indicator while `statusLoading`, and `AgeBand` null renders
 `mobile.child_safety_posture_unknown` (on a 0.6 node,
-`mobile.child_safety_posture_none_recorded`, §2.5) rather than defaulting to adult. That is
+`mobile.child_safety_posture_nothing_recorded`, §2.5) rather than defaulting to adult. That is
 the ConstitutionalScreen killswitch rule (CSD-003 §2) applied here, and it is why
 the age half of this card needs tags rather than a rewrite.
 
@@ -245,7 +256,7 @@ local:
   wout:     {type: enum, values: [none, ok, refused, unanswered]}
   # How the last band statement ended.
   aout:     {type: enum, values: [none, ok, refused, unanswered]}
-  # the short line under the form: a press the code answers itself
+  # the short line under the form: a press the code answers itself, by a key of the bundle
   error_line: {type: bool}
   # the success line after a watchlist write
   msg_line: {type: bool}
@@ -295,8 +306,8 @@ reads:
     where:
       - "watchlist.kind = answered or not watchlist.any"
 # Both writes are instantaneous in the model: the screen draws a spinner and disables
-# the buttons while one is in flight, which the model does not follow (gap
-# busy-disables-without-reason says what the code does).
+# the buttons while one is in flight, with the reason beside them, which the model does
+# not follow (csd:acts, `state_adult` and `enable`).
 writes:
   # POST /v1/safety/watchlist, enabled=true. 0.5: the row is `watchlist:{id}` (a scores
   # attestation, promoted to federation tier, src/safety/watchlist.rs `enable_watchlist`).
@@ -413,16 +424,18 @@ acts:
   # model asks both at once, which draws the same: the posture and the unfalsifiable
   # note are drawn only once the subject has answered.
   - {id: compose, present: "subject = idle", effect: [{ask: subject}, {ask: status}]}
-  - {id: state_adult, present: owner_known, effect: [{set: {band_ask: adult}}, {open: restate_sheet}], was: btn_age_state_adult}
+  # While a band is being recorded both buttons are off, and the one line under the pair says that a change is being
+  # sent. The model's writes take no time, so it never sees them off.
+  - {id: state_adult, present: owner_known, slots: [reason], reason: mobile.change_being_sent, effect: [{set: {band_ask: adult}}, {open: restate_sheet}], was: {root: btn_age_state_adult, reason: btn_age_state_adult__reason}}
   - {id: state_minor, present: owner_known, effect: [{set: {band_ask: minor}}, {open: restate_sheet}], was: btn_age_state_minor}
   # With a group key the read is asked; with none the code asks nothing and draws
   # the error line.
   - {id: watchlist_refresh, present: "group != blank", effect: [{set: {error_line: false}}, {ask: watchlist}], was: btn_watchlist_refresh}
   - {id: watchlist_refresh_blank, present: "group = blank", effect: [{set: {error_line: true}}], was: btn_watchlist_refresh}
-  # The code issues only with a group, an id and the node's own key; otherwise it draws
-  # the error line. It opens the sheet first and refuses after the confirm (gap
-  # enable-from-blank-form); the model states the correct press.
-  - {id: enable, present: "group != blank and wid != blank and subject = ok and subject.signer", effect: [{open: enable_sheet}], was: btn_watchlist_enable}
+  # The sheet opens only with a group, an id and the node's own key; otherwise the press draws the error line, which
+  # names the field, or says that the key could not be read. While a change is out Enable and Disable are off and the
+  # one line under the pair says so (not in the model, whose writes take no time).
+  - {id: enable, present: "group != blank and wid != blank and subject = ok and subject.signer", slots: [reason], reason: mobile.change_being_sent, effect: [{open: enable_sheet}], was: {root: btn_watchlist_enable, reason: btn_watchlist_enable__reason}}
   - {id: enable_refused, present: "group = blank or wid = blank or not (subject = ok and subject.signer)", effect: [{set: {error_line: true}}], was: btn_watchlist_enable}
 ```
 
@@ -436,14 +449,15 @@ alone it would be one press. The cell also says that a withdraw undoes it, which
 longer holds for a minor band: since 0.6.10 the lowest of a person's own statements is
 what is read, whatever they state or withdraw later. Which of the two decides is open
 (gap `age-asks-first-for-a-row-kept-at-self`). Both sheets state what they send under
-`shows:`.
+`shows:`, and the sheet for "under 18" says that it stands once stated (`age_state_note`).
 
 **The read of a group is about that group.** Typing a different group key drops
 the list and the empty line (the Field's `on_change`), so what is drawn is
 never an answer about another key (L11).
 
 **A write the node did not answer is not a refusal** (L3, `failed_as_refused`).
-An age statement the node refused (a 4xx answer) reads "not recorded". One it
+An age statement the node refused (a 4xx answer) reads "not recorded", with the
+reason where the node gave one. One it
 answered with a server error (5xx), or did not answer at all, reads "it is not
 known whether it was recorded" (`txt_age_state_unanswered`), and the posture is
 read again, so what is drawn afterwards is what the node holds. A watchlist
@@ -459,9 +473,9 @@ instantaneous and cannot show this; the unit tests in `SafetyCardTest` pin it.
 
 **What the model leaves out.** Its two writes are instantaneous, so the pending
 state is not modelled: the progress line while a band statement is in flight
-(`spinner_age_state`) is drawn by the code and claimed by no instance, and the
-buttons' disabled state while a write is in flight is the gap
-`busy-disables-without-reason`.
+(`spinner_age_state`) is drawn by the code and claimed by no instance, and so are
+the buttons off while a write is out, with "A change is being sent." under them
+(`SafetyPagesDrawnTest`).
 
 **Whose posture is not yet known.** Until the node has answered, the posture
 block draws a progress line (`state_posture_subject_loading`), never a statement about
@@ -469,7 +483,11 @@ identity. The node always answers with a key, so a failed read of the node's own
 key with no owner to fall back on is a failed read of whose posture this is
 (`txt_posture_subject_unresolved`, "the node did not answer"), and is drawn as
 that. After a stated band, a minor sees that protective defaults are active and
-an adult sees only that the age range is set.
+an adult sees only that the age range is set. "18 or older" stated over a minor
+band is recorded and changes nothing, so both the sheet and the line after it
+say that the record stays under 18 (`mobile.child_safety_restate_stays_minor`),
+not that it is set. Neither is said for a 0.5 node, which keeps no such rule
+(`SafetyState.minorStands`).
 
 **The disable write is a draft.** Turning a watchlist off puts down a
 `watchlist:{id}` withdraw. CC's cell for a withdraw is `confirm: false`, so the
@@ -561,10 +579,8 @@ what it serves and 404s the rest.
   0.6.10. Before it the node answered no band for them, and the screen does not
   turn that into "adult". It does not say "treated protectively (as a minor)"
   either (CIRISClient#379): no band from this read is worded
-  `mobile.child_safety_posture_none_recorded` on every 0.6 node, because the node
-  gates nothing on it (next point). Its first sentence (no age range on record
-  here) holds on all of them; its second (stating 18 or older records nothing, so
-  it reads the same as not answering) holds before 0.6.10 only. No band from the 0.5
+  `mobile.child_safety_posture_nothing_recorded` on every 0.6 node, because the node
+  gates nothing on it (next point): that no age range is on record, and no more. No band from the 0.5
   aggregate read keeps `mobile.child_safety_posture_unknown`, the protective
   default that node applies (`postureLineKey`; `SelfAgeStatusTest`,
   `SafetyCardTest.anOwnerWhoStatedAdultOnAnEdition2NodeIsNotToldTheyAreTreatedAsAMinor`).
@@ -597,36 +613,6 @@ what it serves and 404s the rest.
   parked module.
 
 ```yaml csd:code_gaps
-- id: enable-from-blank-form
-  card: 'Enable and Disable open the confirm only when the group key and the watchlist id are filled; a press with either blank names the missing field and opens nothing'
-  code: 'both buttons open the confirm whatever the form holds, and setWatchlistEnabled refuses a blank group or id after the confirm with an English error line'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_until: 'mobile\.child_safety_group_required'
-- id: lines-not-localized
-  card: 'every line under the form (the error line and the message line) is a key in the bundle, in every locale'
-  code: 'SafetyViewModel writes English literals for "Enter a group key_id first.", "Group and watchlist id are required." and "Watchlist enabled for this group." (and "disabled")'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
-  open_while: '"(Enter a group key_id first|Group and watchlist id are required|Watchlist (en|dis)abled for this group)\.'
-- id: busy-disables-without-reason
-  card: 'while a write is in flight, Enable, Disable and the two age buttons stay drawn, disabled, with a line saying a change is being sent (key mobile.child_safety_busy)'
-  code: 'they are enabled = !working or canWrite, and a spinner stands in for the reason (L5)'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_while: 'val canWrite = !state\.watchlistMutating'
-- id: adult-statement-said-to-record-nothing
-  card: 'since server 0.6.10 stating "18 or older" is recorded and reads `adult`, so a person with no age range on record is told that nothing is on record, and no more'
-  code: 'the line goes on: "Stating 18 or older records nothing here, so it reads the same as not answering." (mobile.child_safety_posture_none_recorded), which was true before 0.6.10'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
-  open_while: 'if \(ownStatementOnly\) "mobile\.child_safety_posture_none_recorded"'
-- id: minor-statement-not-said-to-stand
-  card: 'the sheet for "under 18" says that it stands: since server 0.6.10 the lowest of the person''s own statements is what the device reads, whatever they state or withdraw later (section 2.5)'
-  code: 'the sheet says that the record becomes under 18 and nothing about a way back. A later "18 or older" is answered with 200 and drawn as "Your age range is set.", while the posture goes on reading under 18'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_until: 'child_safety_restate_minor_stands'
 - id: age-asks-first-for-a-row-kept-at-self
   card: 'a statement of age is one press on a node that keeps its row at self, as every current one does: CC''s cell confirms it only when it widens (CSD/5 L6; CSD-147 record_age). The model keeps the 0.5 placement and its sheet until the question is answered'
   code: 'both buttons open the three-fact sheet (sheet_age_state) on every node, and only its confirm sends POST /v1/self/age'

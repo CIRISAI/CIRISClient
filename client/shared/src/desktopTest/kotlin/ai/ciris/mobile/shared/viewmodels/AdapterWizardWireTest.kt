@@ -272,6 +272,59 @@ class AdapterWizardWireTest {
         assertEquals(WizardAt.CONFIRM to sent, at to assistant.sent("step").size, "it had moved since: the values are not sent to the next step")
     }
 
+    /** A step was taken and nobody said so. What was changed after it was dropped without a word, and after a last step the old value was applied. */
+    @Test
+    fun another_answer_to_a_step_that_was_taken_is_told_so_and_applies_nothing() = runBlocking {
+        val typed = mapOf("host" to "db", "password" to "hunter2")
+        for ((step, first, other) in listOf<Triple<Step, () -> Unit, () -> Unit>>(
+            Triple(asked, { vm.submitWizardStep(typed) }, { vm.submitWizardStep(typed + ("password" to "hunter3")) }),
+            Triple(Step("select"), { vm.submitSelection("a") }, { vm.submitSelection("a,b") }),
+            Triple(Step("discovery"), { vm.submitManualUrl("http://10.0.0.8") }, { vm.submitManualUrl("http://10.0.0.9") }),
+            Triple(Step("discovery"), { vm.submitManualUrl("http://10.0.0.8") }, vm::executeDiscoveryStep),
+        )) for ((next, stands) in listOf(listOf(Step("confirm")) to WizardAt.CONFIRM, emptyList<Step>() to WizardAt.READY)) {
+            start(step, *next.toTypedArray())
+            val here = at
+            assistant.lost += listOf("step", "status")
+            press(first)
+            assertEquals(here to NotDone.Unknown, at to now?.note, "$step")
+            assistant.lost.clear()
+            val sent = assistant.sent("step").size
+            press(other)
+            assertEquals(Triple(stands, NotDone.Declined(NotDone.TAKEN_BEFORE), sent), Triple(at, now?.note, assistant.sent("step").size), "$step, then $next")
+        }
+        delay(200)
+        assertEquals(0, assistant.sent("complete").size, "nothing is applied before the person has read that")
+        readsTheList { press { vm.applyConfiguration() } }
+        assertEquals(1 to null, assistant.sent("complete").size to now)
+    }
+
+    /** The next choice can't be offered with what was given first. Every correction was dropped, and the same words came back each time. */
+    @Test
+    fun another_answer_is_told_so_too_while_the_wizard_cannot_go_on() = runBlocking {
+        fun typed(password: String) = mapOf("host" to "db", "password" to password)
+        start(asked, Step("select"), Step("confirm"))
+        val does = device.says
+        var says: Pair<Int, String>? = notTaken("No tables for u:hunter2")
+        device.says = { sent -> if (assistant.at == 1 && sent.path.endsWith("/step")) says else does(sent) }
+        press { vm.submitWizardStep(typed("hunter2")) }
+        assertEquals(WizardAt.INPUT to NotDone.Declined(words = "No tables for u:****"), at to now?.note)
+        for ((answer, came) in listOf(
+            notTaken("No tables for u:hunter2") to NotDone.Declined(NotDone.TAKEN_BEFORE, "No tables for u:****"),
+            STOPPED to NotDone.Declined("notice.stop.text"),
+            null to NotDone.Declined(NotDone.TAKEN_BEFORE),
+        )) {
+            says = answer
+            press { vm.submitWizardStep(typed("hunter3")) }
+            assertEquals(WizardAt.INPUT to came, at to now?.note, "$answer")
+        }
+        device.says = does
+        press { vm.submitWizardStep(typed("hunter3")) }
+        assertEquals(WizardAt.SELECT to NotDone.Declined(NotDone.TAKEN_BEFORE), at to now?.note)
+        assertEquals(listOf("hunter2"), assistant.stepsSent().mapNotNull { (it["password"] as? JsonPrimitive)?.content }, "only the first one was ever sent")
+        press { vm.submitSelection("a") }
+        assertEquals(WizardAt.CONFIRM to null, at to now?.note, "the line goes with the next press")
+    }
+
     // csd-case: CSD-020 start=done:select
     // csd-case: CSD-020 step=done:select
     /** Options that did not come drew a spinner for ever. */

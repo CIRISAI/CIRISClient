@@ -261,9 +261,9 @@ writes:
     observed_by: destinations
   # PUT /v1/telemetry/export/destinations/{destination_id} (telemetry_export.py:301-356; ADMIN), from the edit form.
   # Partial: only the members sent change (:327, exclude_unset), so a blank credential, which the client leaves out,
-  # keeps the stored one. For a type of none the client sends auth_value as null (updateBody, models/TelemetryExport.kt),
-  # which is applied: none leaves no credential. Declined: 404 "Destination '<id>' not found" (:322-323), 422, 403, 401,
-  # the owner's stop.
+  # keeps the stored one; a blank header name would keep the stored one too, so Save waits for a name. For a type of none
+  # the client sends auth_value as null (updateBody, models/TelemetryExport.kt), which is applied: none leaves no
+  # credential. Declined: 404 "Destination '<id>' not found" (:322-323), 422, 403, 401, the owner's stop.
   update:
     via: {verb: PUT, path: "/v1/telemetry/export/destinations/{destination_id}"}
     sends: [name, endpoint, format, signals, auth_type, secret, header, interval, enabled]
@@ -312,7 +312,7 @@ defs:
   read_ok:   "overview = ok and overview.answer = read"
   listed:    "destinations = ok and destinations.answer = listed"
   has_rows:  "destinations = ok and destinations.answer = listed and destinations.rows"
-  form_full: "name != blank and endpoint != blank and interval != blank and signals != none"
+  form_full: "name != blank and endpoint != blank and interval != blank and signals != none and (auth_type != header or header != blank)"
 ```
 
 ```yaml csd:view
@@ -429,7 +429,9 @@ instances:
         on_refused: [{set: {result: declined}}]
         on_fail:    [{set: {result: unknown}}, {ask: destinations}]
     was: {fact_1: telemetry_confirm_enable_fact_1, fact_2: telemetry_confirm_enable_fact_2, fact_3: telemetry_confirm_enable_fact_3, note: telemetry_confirm_enable_note, confirm: btn_telemetry_confirm_enable_confirm, cancel: btn_telemetry_confirm_enable_cancel}
-  # Before a destination is deleted: the export stops, its credential is gone with it, and what was sent stays sent.
+  # Before a destination is deleted: nothing more is sent to this destination (and nothing is said of its address, which
+  # another destination may have too: only a second name is refused, telemetry_export.py:263-268), its credential is gone
+  # with it, and what was sent stays sent.
   - id: confirm_delete
     primitive: ConfirmSheet
     while: has_rows
@@ -469,8 +471,10 @@ acts:
   - {id: edit, per: destination, present: "has_rows and form = closed", effect: [{set: {form: edit, result: none}}], was: "btn_telemetry_edit.${destination.id}"}
   # The form's Cancel, or a tap outside it.
   - {id: cancel, present: "form != closed", effect: [{set: {form: closed, result: none}}]}
-  # The form's Save: the sheet first. Off until the name, the endpoint and the interval are filled and a signal is
-  # ticked, and its reason names what is missing after the word ("Required: Name, Endpoint"). Off too while a write is out.
+  # The form's Save: the sheet first. Off until the name, the endpoint and the interval are filled, a signal is ticked
+  # and a custom header has its name (the AI assistant takes one without: it exports under X-API-Key, and its test then
+  # fails, :430 and telemetry_export_scheduler.py:209), and its reason names what is missing after the word
+  # ("Required: Name, Endpoint"). Off too while a write is out.
   - {id: save, present: "form = add", slots: [reason], enabled: form_full, reason: mobile.common_required,
      effect: [{set: {result: none}}, {open: confirm_create}]}
   - {id: save_changes, present: "form = edit", slots: [reason], enabled: form_full, reason: mobile.common_required,
@@ -529,11 +533,11 @@ a type kept with its field left blank keeps it, and the sheet says that. As
 soon as traces are ticked the form says what they hold and where they go
 (`mobile.telemetry_traces_warning`), and the sheet says it again before
 anything is saved (CIRISClient#686). Save is off until the name, endpoint and
-interval are filled and a signal is ticked, and says "Required" with the names
-of what is missing. Save opens the sheet, which states what will be sent and to
-whom, the credential's kind (never its value), and that what has been sent
-can't be called back, or that the destination is saved switched off. Confirm
-sends it.
+interval are filled, a signal is ticked and a custom header has its name, and
+says "Required" with the names of what is missing. Save opens the sheet, which
+states what will be sent and to whom, the credential's kind (never its value),
+and that what has been sent can't be called back, or that the destination is
+saved switched off. Confirm sends it.
 Made: the form closes and the list is read again. Declined (a name already used,
 an interval outside 10–3600 s, an endpoint that is not http(s), a role below
 ADMIN, the owner's stop): a line in the form, which stays open. Not known: the
@@ -550,11 +554,13 @@ misses no state that draws or sends anything else. The format's three names
 *A destination's row.* The switch turned on opens a sheet (the flow starts
 again), which says what traces hold when the destination takes them; turned off
 it is one step (the flow stops at the AI assistant's next check). Delete opens
-a sheet; Test should open one, because a test reaches the endpoint now, with
-the stored credential when there is one (gap `test-sent-without-confirm`). A
-test's 200 is drawn on its row until it is tapped away; whether the endpoint
-answered is what the 200 says, which the model does not follow (CSD5.md §6,
-item 2). A refusal and no answer are each their own line.
+a sheet, which speaks of this destination and not of its address: another one
+may send to the same address, and goes on. Test should open one, because a test
+reaches the endpoint now, with the stored credential when there is one (gap
+`test-sent-without-confirm`). A test's 200 is drawn on its row until it is
+tapped away; whether the endpoint answered is what the 200 says, which the
+model does not follow (CSD5.md §6, item 2). A refusal and no answer are each
+their own line.
 
 *What a pass does not tell you.* That a destination that is off stops sending:
 the client sends `enabled: false` and the AI assistant decides (§5). That the
@@ -722,6 +728,13 @@ confirm.**
    here". Recorded as an option, not a proposal: splitting one screen across
    two instruments is a cost, and the `consent:scope:*` receipt in (4) would
    surface the export in Everything I shared without moving the control.
+7. **A custom header without a name.** The form asks for the name, so this
+   screen sends none without. The routes take one: the export then sends the
+   credential as `X-API-Key` (`telemetry_export_scheduler.py:209`), the test
+   raises on the missing name (`telemetry_export.py:430`; seen in-process at
+   3.1.1), and an edit that leaves the name out keeps the last one. **Ask
+   (CIRISAgent): refuse a custom header without a name, or let the test use the
+   name the export uses.**
 
 ## 7. Review — runtime group
 

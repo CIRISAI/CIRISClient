@@ -452,7 +452,7 @@ acts:
    `text_reachability_<medium>` are never drawn from a node today), and the appearance
    fields' starting values (a text is blank or filled).
 7. **The shared error banner.** `ErrorBanner` is drawn from
-   `NetworkIdentityScreen.kt` (`banner_federation_error`, `btn_dismiss_error`),
+   `ui/screens/federation/ErrorBanner.kt` (`banner_federation_error`, `btn_dismiss_error`),
    not from a file this card names. This screen hands it the derived tags, so
    `banner` and `banner_dismiss` have those only.
 

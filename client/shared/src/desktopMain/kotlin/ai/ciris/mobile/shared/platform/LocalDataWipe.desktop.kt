@@ -183,7 +183,7 @@ private fun removeGenerated(home: File, checkout: Boolean, attempts: Int, pauseM
         if (Files.isSymbolicLink(f.toPath())) {
             runCatching { Files.delete(f.toPath()) }
             if (f.exists()) {
-                println("[LocalDataWipe] could not remove symlink ${folderForLog(f.absolutePath)}")
+                println("[LocalDataWipe] could not remove symlink ${f.absolutePath}")
                 ok = false
             } else {
                 println("[LocalDataWipe] removed symlink $name (its target was left alone)")
@@ -205,14 +205,14 @@ private fun removeGenerated(home: File, checkout: Boolean, attempts: Int, pauseM
         }
         if (f.exists()) {
             val stuck = f.walkBottomUp().firstOrNull { it.isFile } ?: f
-            println("[LocalDataWipe] could not remove ${folderForLog(f.absolutePath)} after $tries tries (still present: ${folderForLog(stuck.absolutePath)})")
+            println("[LocalDataWipe] could not remove ${f.absolutePath} after $tries tries (still present: ${stuck.absolutePath})")
             ok = false
         } else {
             removed++
         }
     }
 
-    println("[LocalDataWipe] ${folderForLog(home.absolutePath)}: removed $removed generated entries, ok=$ok")
+    println("[LocalDataWipe] ${home.absolutePath}: removed $removed generated entries, ok=$ok")
     return ok
 }
 
@@ -283,7 +283,7 @@ private fun clearSecurePreferences(): Boolean = runCatching {
     println("[LocalDataWipe] cleared $keys secure preference(s)")
     true
 }.getOrElse { e ->
-    println("[LocalDataWipe] could not clear secure preferences: ${errorForLog(e)}")
+    println("[LocalDataWipe] could not clear secure preferences: ${e.message}")
     false
 }
 

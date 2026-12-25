@@ -29,7 +29,5 @@ expect object PlatformLogger {
     fun i(tag: String, message: String)
     fun w(tag: String, message: String)
     fun e(tag: String, message: String)
-
-    /** With the frames of [throwable] and never its words, which can repeat what was typed: [errorForLog] says what may be said. */
     fun e(tag: String, message: String, throwable: Throwable)
 }

@@ -107,13 +107,11 @@ object SetupTags {
     const val AGENT_ADVANCED = "btn_setup_agent_advanced"
     const val ADAPTERS = "chip_setup_agent_adapters"
 
-    /** Traces and scoring, on the agent step or (no agent) under Private's Advanced. */
+    /** Traces, on the agent step or (no agent) under Private's Advanced; scoring only where there is an agent to score. */
     const val AGENT_TRACES = "opt_setup_agent_traces"
     const val PRIVATE_TRACES = "opt_setup_private_traces"
     const val AGENT_SCORED = "opt_setup_agent_scored"
-    const val PRIVATE_SCORED = "opt_setup_private_scored"
     fun traces(onAgent: Boolean) = if (onAgent) AGENT_TRACES else PRIVATE_TRACES
-    fun scored(onAgent: Boolean) = if (onAgent) AGENT_SCORED else PRIVATE_SCORED
 
     // Review and apply
     const val REVIEW = "row_setup_review_answer"

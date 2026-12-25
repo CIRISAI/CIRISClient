@@ -25,7 +25,6 @@ import ai.ciris.mobile.shared.approvals.TicketBudgetState
 import ai.ciris.mobile.shared.approvals.TicketUpdateOutcome
 import ai.ciris.mobile.shared.approvals.toPendingApproval
 import ai.ciris.mobile.shared.approvals.toPendingApprovalOrNull
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.SecureStorage
@@ -462,7 +461,7 @@ class WiseAuthorityViewModel(
 
     /** Quiet: the watch runs everywhere, all day, and a device without an AI assistant has none of these routes. */
     private fun logUnread(what: String, e: Exception) {
-        val said = "The $what could not be read: ${errorForLog(e)}"
+        val said = "The $what could not be read: ${e::class.simpleName}: ${e.message}"
         if (ReadFailure.of(e) is ReadFailure.NotOnThisNode) logDebug("logUnread", said) else logWarn("logUnread", said)
     }
 
@@ -482,7 +481,7 @@ class WiseAuthorityViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn("notifyNewApprovals", "Notification failed (non-fatal): ${errorForLog(e)}")
+            logWarn("notifyNewApprovals", "Notification failed (non-fatal): ${e.message}")
         }
     }
 
@@ -541,7 +540,7 @@ class WiseAuthorityViewModel(
                 currentCoroutineContext().ensureActive() // else the call was stopped, not we
                 IdentityResolveOutcome.Unknown
             } catch (e: Exception) {
-                logWarn(method, "Failed: ${errorForLog(e)}")
+                logWarn(method, "Failed: ${e::class.simpleName}: ${e.message}")
                 IdentityResolveOutcome.of(e)
             }
             if (mine != session) return@launch
@@ -628,11 +627,12 @@ class WiseAuthorityViewModel(
                 if (state?.headroom != null) {
                     logDebug(
                         method,
-                        "Headroom for $approvalId is known (source=${state.headroom.source})"
+                        "Headroom for $approvalId: ${state.headroom.amount} ${state.headroom.currency} " +
+                            "(max_tx=${state.headroom.maxTransaction}, daily=${state.headroom.dailyRemaining})"
                     )
                 }
             } catch (e: Exception) {
-                logDebug(method, "Budget state unavailable for $approvalId: ${errorForLog(e)}")
+                logDebug(method, "Budget state unavailable for $approvalId: ${e.message}")
                 // Blank only the dialog this failure actually belongs to. A 404
                 // for an approval the operator has moved on from must not take
                 // the open dialog's headroom with it — losing the ceiling is
@@ -717,8 +717,8 @@ class WiseAuthorityViewModel(
         val overGrant = validation.overGrant
         logInfo(
             method,
-            "Granting a budget on $approvalId (expiry=${expiresInHours}h, promote=$promote" +
-                (overGrant?.let { ", EXCEEDS REQUEST by ${it.display.ifBlank { "<5%" }}" } ?: "") +
+            "Granting $amount $currency on $approvalId (expiry=${expiresInHours}h, promote=$promote" +
+                (overGrant?.let { ", EXCEEDS REQUEST ${it.requestedAmount} by ${it.display.ifBlank { "<5%" }}" } ?: "") +
                 ")"
         )
 
@@ -730,7 +730,7 @@ class WiseAuthorityViewModel(
                 currentCoroutineContext().ensureActive() // else the call was stopped, not we
                 BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER)
             } catch (e: Exception) {
-                logError(method, "Grant failed: ${errorForLog(e)}")
+                logError(method, "Grant failed: ${e::class.simpleName}: ${e.message}")
                 BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER)
             }
             if (mine != session) return@launch
@@ -756,7 +756,7 @@ class WiseAuthorityViewModel(
                 currentCoroutineContext().ensureActive()
                 false
             } catch (e: Exception) {
-                logWarn(method, "Promotion call failed after grant: ${errorForLog(e)}")
+                logWarn(method, "Promotion call failed after grant: ${e.message}")
                 false
             }
             if (mine != session) return@launch
@@ -895,7 +895,7 @@ class WiseAuthorityViewModel(
                 currentCoroutineContext().ensureActive() // else the call was stopped, not we
                 if (sent) ProposalDecision.NotKnown() else ProposalDecision.Declined("mobile.wa_update_failed")
             } catch (e: Exception) {
-                logWarn(method, "Failed: ${errorForLog(e)}")
+                logWarn(method, "Failed: ${e::class.simpleName}: ${e.message}")
                 ProposalDecision.of(e, sent)
             }
             if (mine != session) return@launch

@@ -309,7 +309,7 @@ actual class PythonRuntime internal constructor(
         // ONE THAT DIED IS STARTED ONCE MORE, inside the same start and under the same waiting line; a second death is
         // the error. A home held by another (exit 75) is no death: that one is looked for, above.
         if (answer is ai.ciris.mobile.shared.backend.FirstAnswer.Ended && !backendByLauncher) {
-            println("[PythonRuntime.desktop] ${wordsForLog(answer.why)} — starting it once more")
+            println("[PythonRuntime.desktop] ${answer.why} — starting it once more")
             _ownership = if (launchServerProcess(stop)) BackendOwnership.LAUNCHED else BackendOwnership.ATTACHED
             answer = firstAnswer()
         }
@@ -371,17 +371,17 @@ actual class PythonRuntime internal constructor(
                 if (pinFile.canRead()) {
                     val pin = pinFile.readText().trim()
                     if (pin.isNotEmpty()) {
-                        println("[PythonRuntime.desktop] Read CLAIM PIN from ${folderForLog(pinFile.path)} ($provenance).")
+                        println("[PythonRuntime.desktop] Read CLAIM PIN from ${pinFile.path} ($provenance).")
                         return pin
                     }
                 }
             }.onFailure {
-                println("[PythonRuntime.desktop] claim_pin read failed at ${folderForLog(pinFile.path)} ($provenance): ${errorForLog(it)}")
+                println("[PythonRuntime.desktop] claim_pin read failed at ${pinFile.path} ($provenance): ${it.message}")
             }
         }
         println(
-            "[PythonRuntime.desktop] claim PIN file not readable yet (declared: ${declared?.let(::folderForLog) ?: "<no path declared>"}; " +
-                "guessed: ${folderForLog(java.io.File(nodeHomeDir(), "claim_pin").path)})"
+            "[PythonRuntime.desktop] claim PIN file not readable yet (declared: ${declared ?: "<no path declared>"}; " +
+                "guessed: ${java.io.File(nodeHomeDir(), "claim_pin").path})"
         )
         return null
     }
@@ -552,8 +552,8 @@ actual class PythonRuntime internal constructor(
         }
 
         val home = nodeHomeDir().absolutePath
-        println("[PythonRuntime.desktop] Found ciris-server at: ${folderForLog(cirisServer)}")
-        println("[PythonRuntime.desktop] Node home: ${folderForLog(home)} (node listens on :${getNodeListenPort()}, API on :${getPort()})")
+        println("[PythonRuntime.desktop] Found ciris-server at: $cirisServer")
+        println("[PythonRuntime.desktop] Node home: $home (node listens on :${getNodeListenPort()}, API on :${getPort()})")
 
         // NOBODY ELSE IN THIS HOME, OR NO START. Nothing answered on the API, but another process may have the home
         // open: the AI assistant with its node inside, changing the store and silent; a backend that was just stopped
@@ -565,7 +565,7 @@ actual class PythonRuntime internal constructor(
             answers = { checkExistingServer() != ExistingServerState.NOT_RUNNING },
             ended = {
                 val holder = homeHeldBy()
-                if (holder != null && holder != saidHolder) println("[PythonRuntime.desktop] ${holder.second} has ${folderForLog(home)} open and does not answer yet — waiting, starting no other")
+                if (holder != null && holder != saidHolder) println("[PythonRuntime.desktop] ${holder.second} has $home open and does not answer yet — waiting, starting no other")
                 if (holder != null) saidHolder = holder
                 if (holder == null) "nobody else is here" else null
             },
@@ -687,7 +687,7 @@ actual class PythonRuntime internal constructor(
                     _outputLineCallback?.invoke(l)
                 }
             } catch (e: Exception) {
-                println("[PythonRuntime.desktop] Stdout reader stopped: ${errorForLog(e)}")
+                println("[PythonRuntime.desktop] Stdout reader stopped: ${e.message}")
             }
         }
     }

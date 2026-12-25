@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.services
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,7 +30,7 @@ actual suspend fun platformHttpGet(url: String): Int = withContext(Dispatchers.I
         connection.disconnect()
         responseCode
     } catch (e: Exception) {
-        Log.w(TAG, "HTTP GET failed: ${errorForLog(e)}")
+        Log.w(TAG, "HTTP GET failed: ${e.message}")
         0  // Return 0 for connection errors
     }
 }
@@ -64,7 +63,7 @@ actual suspend fun platformHttpPost(url: String, body: String): Pair<Int, Server
                 "{}"
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to read response body: ${errorForLog(e)}")
+            Log.w(TAG, "Failed to read response body: ${e.message}")
             "{}"
         }
         connection.disconnect()
@@ -72,7 +71,7 @@ actual suspend fun platformHttpPost(url: String, body: String): Pair<Int, Server
         val shutdownResponse = parseShutdownResponse(responseBody)
         Pair(responseCode, shutdownResponse)
     } catch (e: Exception) {
-        Log.w(TAG, "HTTP POST failed: ${errorForLog(e)}")
+        Log.w(TAG, "HTTP POST failed: ${e.message}")
         Pair(0, ServerManager.ShutdownResponse("error", e.message, null, null, null, null, null))
     }
 }
@@ -100,7 +99,7 @@ actual suspend fun platformHttpPostWithAuth(url: String, body: String, token: St
         connection.disconnect()
         responseCode
     } catch (e: Exception) {
-        Log.w(TAG, "HTTP POST with auth failed: ${errorForLog(e)}")
+        Log.w(TAG, "HTTP POST with auth failed: ${e.message}")
         0
     }
 }
@@ -135,7 +134,7 @@ private fun parseShutdownResponse(json: String): ServerManager.ShutdownResponse 
                 obj.getDouble("resume_timeout_seconds") else null
         )
     } catch (e: Exception) {
-        Log.w(TAG, "Failed to parse JSON response: ${errorForLog(e)}")
+        Log.w(TAG, "Failed to parse JSON response: ${e.message}")
         ServerManager.ShutdownResponse("unknown", null, null, null, null, null, null)
     }
 }

@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.api.DeferralData
 import ai.ciris.mobile.shared.api.ResolveDeferralData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.WAStatusData
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 
 /**
@@ -190,7 +189,7 @@ class CIRISApprovalsApi(private val client: CIRISApiClient) : ApprovalsApi {
     } catch (e: Exception) {
         if (isTicketsApiAbsent(e)) {
             // A deployment without the tickets API must still show deferrals.
-            PlatformLogger.d(TAG, "[fetchProposals] no tickets API on this server (${errorForLog(e)}) — treating as none")
+            PlatformLogger.d(TAG, "[fetchProposals] no tickets API on this server (${e.message}) — treating as none")
             emptyList()
         } else {
             // Everything else is rethrown, because swallowing it publishes a
@@ -201,7 +200,7 @@ class CIRISApprovalsApi(private val client: CIRISApiClient) : ApprovalsApi {
             // succeed, so nothing else would tell the operator anything is
             // wrong. Failing loudly leaves the badge what it knew, and the page
             // says that the proposals could not be read (CSD-041).
-            PlatformLogger.e(TAG, "[fetchProposals] failed: ${errorForLog(e)}")
+            PlatformLogger.e(TAG, "[fetchProposals] failed: ${e::class.simpleName}: ${e.message}")
             throw e
         }
     }

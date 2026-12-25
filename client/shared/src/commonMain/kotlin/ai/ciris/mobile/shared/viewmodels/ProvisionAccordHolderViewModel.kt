@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.YubiKeyProbe
 import ai.ciris.mobile.shared.models.federation.YubiKeyStatus
 import ai.ciris.mobile.shared.models.federation.firstStringField
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -107,7 +106,7 @@ class ProvisionAccordHolderViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[refreshYubiKeyStatus] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[refreshYubiKeyStatus] ${e.message}")
                 YubiKeyProbe.Failed(ReadFailure.of(e))
             }
         }
@@ -170,7 +169,7 @@ class ProvisionAccordHolderViewModel(
                 _custodyTier.value = firstStringField(res.custodyAttestation, "custody_tier")
                 _provisionedKeyId.value = res.keyId
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[provision] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[provision] ${e.message}")
                 _error.value = plainLanguageError(e.message.orEmpty())
             } finally {
                 _busy.value = false

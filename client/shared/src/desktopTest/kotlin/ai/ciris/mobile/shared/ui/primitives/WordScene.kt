@@ -46,17 +46,22 @@ internal class WordScene(width: Int = 390, height: Int = 844, content: @Composab
             override fun onLayoutChange(semanticsOwner: SemanticsOwner, semanticsNodeId: Int) = Unit
         }
     }
-    private val scene = CanvasLayersComposeScene(
-        density = Density(1f),
-        size = IntSize(width, height),
-        composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
-    ).also { it.setContent(content) }
+    private val scene = PageThread.run {
+        CanvasLayersComposeScene(
+            density = Density(1f),
+            size = IntSize(width, height),
+            coroutineContext = PageThread,
+            composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
+        ).also { it.setContent(content) }
+    }
     private var at = 0L
 
     /** Draw on, about 16 ms of the page's own clock a frame. */
     fun frames(n: Int = 20) = repeat(n) {
-        surface.canvas.clear(0)
-        scene.render(surface.canvas.asComposeCanvas(), at)
+        PageThread.run {
+            surface.canvas.clear(0)
+            scene.render(surface.canvas.asComposeCanvas(), at)
+        }
         at += 16_000_000L
     }
 
@@ -73,7 +78,7 @@ internal class WordScene(width: Int = 390, height: Int = 844, content: @Composab
 
     /** One key, pressed and let go. */
     fun key(key: Key, shift: Boolean = false) {
-        for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) scene.sendKeyEvent(KeyEvent(key, type, isShiftPressed = shift))
+        for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) PageThread.run { scene.sendKeyEvent(KeyEvent(key, type, isShiftPressed = shift)) }
         frames(1)
     }
 
@@ -93,7 +98,7 @@ internal class WordScene(width: Int = 390, height: Int = 844, content: @Composab
     }
 
     override fun close() {
-        scene.close()
+        PageThread.run { scene.close() }
         surface.close()
     }
 

@@ -87,4 +87,3 @@ network.identity_card.copy_node_code	node	this device's own code, called 'node c
 network.mode_card.client_description	node	[sign-in] Client mode: 'a remote node'
 network.mode_card.server_description	node	Server mode makes this device 'a full federation node'
 network.peers.empty_subtitle	node	'your node code': this device's code
-transport.agent_mode_hint	node,agent	'This node' is this device (Transport, CSD-031); 'agent mode' names its mode

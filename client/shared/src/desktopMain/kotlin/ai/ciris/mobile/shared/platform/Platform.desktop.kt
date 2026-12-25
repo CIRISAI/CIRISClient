@@ -19,6 +19,8 @@ actual fun getDeviceDebugInfo(): String {
         appendLine("Java Version: ${System.getProperty("java.version")}")
         appendLine("OS: ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
         appendLine("Arch: ${System.getProperty("os.arch")}")
+        appendLine("User: ${System.getProperty("user.name")}")
+        appendLine("Home: ${System.getProperty("user.home")}")
     }
 }
 

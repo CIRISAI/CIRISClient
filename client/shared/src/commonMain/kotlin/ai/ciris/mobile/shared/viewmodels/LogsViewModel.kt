@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.api.linesByWriter
 import ai.ciris.mobile.shared.api.logsAsks
 import ai.ciris.mobile.shared.api.mergeLogLines
 import ai.ciris.mobile.shared.platform.AppVisibility
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.LogEntryData
@@ -234,7 +233,7 @@ class LogsViewModel(
                     saveLocal(why, LocalCause.AGENT_REFUSED, shown = why) ?: LogsDownloadState.Failed(why)
                 }
             }
-            logInfo("downloadLogs", "${_download.value::class.simpleName}")
+            logInfo("downloadLogs", "${_download.value}")
         }
     }
 
@@ -355,7 +354,7 @@ class LogsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError("load", "${ask.origin} lines not read: ${errorForLog(e)}")
+                logError("load", "${ask.origin} lines not read: ${e::class.simpleName}: ${e.message}")
                 failed[ask.origin] = e
             }
             // Nothing on screen yet: what came is shown while the next answer is awaited.

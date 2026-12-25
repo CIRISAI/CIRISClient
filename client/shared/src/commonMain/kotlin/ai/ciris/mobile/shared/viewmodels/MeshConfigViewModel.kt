@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.surfaces.MeshConfigHistory
 import ai.ciris.mobile.shared.models.surfaces.MeshConfigRead
 import ai.ciris.mobile.shared.models.surfaces.MeshConfigReliefRequest
 import ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -93,7 +92,7 @@ class MeshConfigViewModel(
                 _notServed.value = true
             } catch (e: Exception) {
                 ensureActive()
-                PlatformLogger.e(TAG, "[refresh] ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "[refresh] ${e.message}", e)
                 _readFailure.value = ReadFailure.of(e).withoutDetail()
             }
             _loading.value = false
@@ -106,7 +105,7 @@ class MeshConfigViewModel(
             try {
                 _history.value = apiClient.getMeshConfigHistory(limit = limit)
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[loadHistory] ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "[loadHistory] ${e.message}", e)
                 _error.value = unansweredKey(e, "mobile.state_read_failed")
             }
         }
@@ -149,7 +148,7 @@ class MeshConfigViewModel(
                 )
                 if (!dryRun) refresh()
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[submitDurable] ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "[submitDurable] ${e.message}", e)
                 _error.value = unansweredKey(e, "mobile.data_act_no_answer")
             } finally {
                 _busy.value = false
@@ -185,7 +184,7 @@ class MeshConfigViewModel(
                 )
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[submitRelief] ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "[submitRelief] ${e.message}", e)
                 _error.value = unansweredKey(e, "mobile.data_act_no_answer")
             } finally {
                 _busy.value = false
