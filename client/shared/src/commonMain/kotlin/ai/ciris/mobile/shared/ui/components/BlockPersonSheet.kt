@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.components
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.CardShell
@@ -83,7 +84,7 @@ private const val UNREAD_AGAIN_MS = 10_000L
 /** Whether it can't be told of one of [people], now, that they are blocked or not: the device gave no answer. */
 @Composable
 fun blockNotKnown(people: Set<String>): Boolean =
-    blockingOffered()?.unread?.collectAsState()?.value?.any { it == BlockPersonViewModel.EVERYBODY || it in people } == true
+    blockingOffered()?.unread.readOr(emptySet()).any { it == BlockPersonViewModel.EVERYBODY || it in people }
 
 /** This device refuses [person]. Read only: the page has asked with [blockedPeople]. */
 @Composable

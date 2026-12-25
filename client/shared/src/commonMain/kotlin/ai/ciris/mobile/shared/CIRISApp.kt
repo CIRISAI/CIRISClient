@@ -1,4 +1,5 @@
 package ai.ciris.mobile.shared
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.errorForLog
@@ -2873,7 +2874,7 @@ private fun CIRISAppSession(
                 onDispose { appSession.endings -= leave }
             }
             val activeCall by activeCalls.active.collectAsState()
-            val activeCallState = activeCall?.call?.state?.collectAsState()?.value
+            val activeCallState = activeCall?.call?.state.readOr(null)
             val onActiveCallScreen = activeCall != null &&
                 (currentScreen as? Screen.Call)?.room?.communityId == activeCall?.room
             LaunchedEffect(activeCall, activeCallState, onActiveCallScreen) { activeCalls.endedAway(onActiveCallScreen) }
@@ -3532,7 +3533,7 @@ private fun CIRISAppSession(
                     accept = route.accept,
                     chats = chatsViewModel,
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
-                    onLeft = { currentScreen = route.from ?: Screen.Contacts },
+                    onLeft = { left -> chatsViewModel.tellLeft(left); currentScreen = route.from ?: Screen.Contacts },
                     flagged = flaggedItemsViewModel,
                     pictures = { room -> ai.ciris.mobile.shared.viewmodels.chatPicturesOf(room, apiClient, contactsNodeUrl.value) },
                     // "Where is this file" on a row that is a file (CSD-107).

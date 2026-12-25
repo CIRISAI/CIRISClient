@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.launch
@@ -212,7 +213,7 @@ fun ChatScreen(
      * because a person can always leave a room (the owner's ruling, CIRISServer#1071). Called once the
      * node answered the leave, to go back to the list. Null hides Leave (the chat beside a call).
      */
-    onLeft: (() -> Unit)? = null,
+    onLeft: ((ai.ciris.mobile.shared.models.chat.LeftChat) -> Unit)? = null,
     /** What is flagged in this chat (CSD-153), a moderator's list. Null draws no way to it. */
     flagged: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel? = null,
     /** The safe copies of a room's pictures ([ChatPictures]). Null leaves every picture its file's row. */
@@ -253,7 +254,6 @@ fun ChatScreen(
     val myRoomKey = (rosterRead as? RoomRosterRead.Known)?.room?.myKeyId
     val leaving by viewModel.leaving.collectAsState()
     val left by viewModel.left.collectAsState()
-    LaunchedEffect(left) { if (left != null) onLeft?.invoke() }
     val isRoom = contactKeyId == null || contactEnded
     // Who is who, from the room's own row (CSD-110 section 2.3): a pair's other person is the contact, a room's
     // members are named where this device knows the person, and a key with no name is "Member {key}".
@@ -291,7 +291,9 @@ fun ChatScreen(
     }
     // Somebody is blocked, and a member here isn't known yet: it could be them, and nothing they write would be hidden.
     // The same where the device never answered for somebody here: not read is not "not blocked".
-    val somebodyUnknown = isRoom && (ai.ciris.mobile.shared.ui.components.blockNotKnown(personsHere) || blocking?.blocked?.collectAsState()?.value?.isNotEmpty() == true &&
+    val anyBlocked = blocking?.blocked.readOr(emptySet()).isNotEmpty()
+    val notKnown = ai.ciris.mobile.shared.ui.components.blockNotKnown(personsHere)
+    val somebodyUnknown = isRoom && (notKnown || anyBlocked &&
         (rosterRead as? RoomRosterRead.Known)?.room?.members?.any { !it.isMe && it.keyId !in peopleHere } == true)
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
@@ -332,6 +334,8 @@ fun ChatScreen(
 
     // The transcript is OLDEST FIRST, so the newest row is the last one — that
     // is what a reader entering a conversation wants under their thumb.
+    val leftName = (pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") }
+    LaunchedEffect(left) { if (left != null) onLeft?.invoke(ai.ciris.mobile.shared.models.chat.leftChat(leftName, isRoom, rosterRead, memberCount ?: roomMembers)) }
     val listState = rememberTestableLazyListState(name = "chat_list")
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).
@@ -358,7 +362,7 @@ fun ChatScreen(
     val replying by viewModel.replying.collectAsState()
     val toQuoted = androidx.compose.runtime.rememberCoroutineScope()
     val pics = remember(community?.communityId, pictures == null) { community?.communityId?.let { pictures?.invoke(it) } }
-    val stands = pics?.stands?.collectAsState()?.value.orEmpty()
+    val stands = pics?.stands.readOr(emptyMap())
     var wholePicture by remember { mutableStateOf<CegChatMessage?>(null) }
     val reviseNote by viewModel.reviseNote.collectAsState()
     // 0.6 (edition 2) takes no withdraw reason, and a flag only where it holds something ([UserChatViewModel.flagsHold]).

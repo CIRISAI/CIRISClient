@@ -1,6 +1,7 @@
 {
  "state": "agent-a3d10fb9d028a6d18",
  "tests": [
+  "*ReadOrTest",
   "*OneLineChatBarTest",
   "*BlockAndFlagDrawnTest",
   "*ChatRosterTest",
@@ -16,13 +17,16 @@
   "*GroupPageDrawnTest",
   "*NoticeStopTest",
   "*StopOfferedTest",
-  "*CallPageDrawnTest",
+  "*CallPage*",
   "*InvitationsInboxDrawnTest",
   "*MobileAutomationSurfaceTest",
   "*OnePressTest",
   "*ChatPreviewTest",
   "*HelpDrawnTest",
   "*PeopleGroups*",
-  "*SetupPages*"
+  "*SetupPages*",
+  "*Files*",
+  "*Startup*",
+  "*SecureStep*"
  ]
 }

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
@@ -145,8 +146,11 @@ fun ChatsScreen(
     val foundRefusal by founding.refusal.collectAsState()
     val foundApplied by founding.applied.collectAsState()
     val foundContacts by founding.contacts.collectAsState()
-    val foundSupport = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
+    val foundSupport = invitations?.support.readOr(InviteSupport.UNKNOWN)
     var foundOpen by remember { mutableStateOf(false) }
+    val left by viewModel.left.collectAsState()
+    // Said once: whoever goes on to another page has seen it.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.leftSeen() } }
 
     LaunchedEffect(Unit) {
         viewModel.enter(); founding.refresh()
@@ -185,6 +189,13 @@ fun ChatsScreen(
             .verticalScroll(rememberTestableScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        left?.let { l ->
+            val said = localizedString(l.back.key, "name", l.name)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(said, style = type.body, color = t.ink, modifier = Modifier.weight(1f).testable("txt_community_chats_left", said))
+                CirisTextButton(localizedString("mobile.chat_revise_note_dismiss"), tag = "btn_community_chats_left_dismiss", onClick = viewModel::leftSeen)
+            }
+        }
         // ── What the person can start, and the read again ──
         FlowRow(
             modifier = Modifier.fillMaxWidth(),

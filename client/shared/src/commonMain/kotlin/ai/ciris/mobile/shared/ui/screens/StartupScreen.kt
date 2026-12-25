@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.localization.drawn
@@ -123,8 +124,7 @@ fun StartupScreen(
 
     // Language rotation for startup screen when no explicit language selection
     val localization = LocalLocalization.current
-    val hasExplicitLanguage by localization?.hasExplicitLanguageSelection?.collectAsState()
-        ?: remember { mutableStateOf(true) }
+    val hasExplicitLanguage = localization?.hasExplicitLanguageSelection.readOr(true)
     var rotationLanguageIndex by remember { mutableStateOf(0) }
 
     // Get current language info (reactive - updates when language changes)
