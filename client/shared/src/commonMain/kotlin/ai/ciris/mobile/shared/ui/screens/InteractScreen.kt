@@ -1086,6 +1086,10 @@ private fun NodeSwitcherBadge(
                 }
                 DropdownMenuItem(
                     text = { Text(localizedString("mobile.node_switcher_add"), fontSize = 13.sp, color = theme.textAccent) },
+                    modifier = Modifier.testableWithHandler("btn_node_connect_entry") {
+                        expanded = false
+                        onAddNode()
+                    },
                     onClick = {
                         expanded = false
                         onAddNode()
