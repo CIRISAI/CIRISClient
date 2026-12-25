@@ -36,5 +36,11 @@ connect.device_on_hold	ffed12aabd3b0baf651a844a2a1ec412c3cc7b224ab06c1be61ca29da
 contacts.delegate_may_not_answer	f2b49ce89706e5472089a74585a0b4330cee78d305e09b67b2b232e96ff35c67	the server's sentence is written for a developer; this is for the person
 contacts.malformed_body	502899d6f793f183170d1727a41fad286980812368add26b0d7d05a3ff6f7b65	the server's sentence is written for a developer; this is for the person
 membership.no_mesh	0a834c772e651ee4e00d58000117f10357a93440e0c2cfa0f8865f998fd1db0b	the server's sentence is written for a developer; this is for the person
+moderation.report_not_served	9d329aa61b71d5b49234c405bf5ac880dbfc3c8a4d6241583916f3fd46db121d	the server's sentence is written for a developer; this is for the person
 self.announce_not_your_node	df3de9e820ca19d2854c34740f56ff88d4c20b585a26fe9b3908dbdc621d8aba	the server's sentence is written for a developer; this is for the person
 self.announce_refused	69b7cb5a6e0cb4248ea191175242c3550f69b6e6eabed2f1f17ab73282254ac7	the server's sentence is written for a developer; this is for the person
+self_identity.backend_unknown	bd107bba607f852df51428f3eaf7df44b929cd763e6092238fdf4840983781cb	the server says what happened; the bundle adds what the person can do about it
+self_identity.malformed	0ae4c2ff6f8bf9888f95273b156382c1b276bd09b89556291fd89a13fd5f44eb	the server says that the request couldn't be read; the bundle adds that no CIRIS ID was made
+self_identity.mint_failed	519a4c5b5d2381be8fdc53a2a965f55c97ffa009c10dc51e542e15a7bf636882	the server says what happened; the bundle adds what the person can do about it
+self_identity.no_place	695df91bcb848a59bade26687d3482c08505b49e99078abdaf6446a10bd8ac3a	the server says what happened; the bundle adds what the person can do about it
+self_identity.not_finished	8bd8f09b8a465714f06ba16259d1bd36c44aecc75238a044aa37e6c42838cb48	the server says what happened; the bundle adds what the person can do about it

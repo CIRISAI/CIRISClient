@@ -14,9 +14,9 @@ Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 | Owner | Keys |
 |---|---|
 | client | 6121 |
-| server | 520 |
+| server | 526 |
 | agent | 28 |
-| unclaimed | 877 |
+| unclaimed | 871 |
 
 ## Held in the app
 
@@ -95,8 +95,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `final_genesis` | 22 |
 | `call` | 21 |
 | `errors` | 20 |
-| `moderation` | 19 |
 | `accord` | 18 |
+| `moderation` | 18 |
 | `family` | 17 |
 | `emergency` | 15 |
 | `membership` | 14 |
@@ -110,7 +110,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `scheduler` | 7 |
 | `self` | 7 |
 | `consent` | 5 |
-| `self_identity` | 5 |
 | `startup` | 4 |
 | `trust_root` | 4 |
 | `operator_ui` | 3 |

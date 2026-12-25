@@ -154,13 +154,6 @@
       ],
       "note": "Not mounted on 0.6: v0.7.5 has no /v1/safety router (only the workload prefix). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-066."
     },
-    "GET /v1/self/blocked": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.listBlockedPeople"
-      ],
-      "note": "In server 0.7.9, after the pinned 0.7.8: everybody this device refuses. Without it (404) the app asks about each person by themselves (CSD-152). Goes at the re-pin."
-    },
     "POST /v1/accord/announce": {
       "category": "ungated",
       "methods": [

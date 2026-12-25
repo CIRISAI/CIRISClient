@@ -6404,7 +6404,7 @@ moderation.proposal.refused_minor	client	client	literal	-	-	-	-
 moderation.proposal.submit	client	client	literal	-	-	-	-
 moderation.proposal.submitting	client	client	literal	-	-	-	-
 moderation.proposal.title	client	client	literal	-	-	-	-
-moderation.report_not_served	unclaimed	-	-	-	-	-	-
+moderation.report_not_served	server	server	-	-	-	-	-
 moderation.reveal_failed	unclaimed	-	-	-	-	-	-
 moderation.takedown_failed	unclaimed	-	-	-	-	-	-
 moderation.takedown_needs_reason	unclaimed	-	-	-	-	-	-
@@ -7141,11 +7141,11 @@ self.roster_proposal_unknown	server	client,server	literal	-	-	-	-
 self.sessions_unavailable	server	server	-	-	-	-	-
 self.store_unavailable	server	client,server	literal	-	-	-	-
 self_identity.alias_held	server	client,server	literal	-	-	-	-
-self_identity.backend_unknown	unclaimed	-	-	-	-	-	-
-self_identity.malformed	unclaimed	-	-	-	-	-	-
-self_identity.mint_failed	unclaimed	-	-	-	-	-	-
-self_identity.no_place	unclaimed	-	-	-	-	-	-
-self_identity.not_finished	unclaimed	-	-	-	-	-	-
+self_identity.backend_unknown	server	server	-	-	-	-	-
+self_identity.malformed	server	server	-	-	-	-	-
+self_identity.mint_failed	server	server	-	-	-	-	-
+self_identity.no_place	server	server	-	-	-	-	-
+self_identity.not_finished	server	server	-	-	-	-	-
 self_identity.owner_held	server	server	-	-	-	-	-
 self_identity.owner_unreadable	server	server	-	-	-	-	-
 self_manifest.approval_not_held	server	server	-	-	-	-	-
