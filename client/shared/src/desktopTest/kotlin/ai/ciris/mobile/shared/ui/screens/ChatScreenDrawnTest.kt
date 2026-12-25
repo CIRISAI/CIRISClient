@@ -107,6 +107,8 @@ class ChatScreenDrawnTest {
         opens: ContactOpens? = null,
         row: (() -> CommunityRoom)? = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2) },
         roomFiles: ((String) -> FilesViewModel)? = null,
+        /** With `CIRIS_CHAT_PREVIEW=<dir>`, what the page shows at its end is written there under this name. */
+        picture: String? = null,
         steps: (vm: UserChatViewModel, look: () -> Unit) -> Unit,
     ) {
         val vm = UserChatViewModel(
@@ -118,6 +120,7 @@ class ChatScreenDrawnTest {
         }.use { s ->
             s.frames(8)
             steps(vm) { s.frames(8) }
+            System.getenv("CIRIS_CHAT_PREVIEW")?.let { dir -> picture?.let { FirstRunKit.writePng(s.frames(8), java.io.File(dir, "$it.png")) } }
         }
     }
 
@@ -345,6 +348,8 @@ class ChatScreenDrawnTest {
             assertTrue("sheet_chat_details" in seen && "txt_provenance_message_m1" in seen)
             press("btn_chat_details_close"); look()
         }
+        chat(node, picture = "real-menu") { _, look -> press("card_menu_m1"); look(); look() }
+        chat(node, picture = "real-details") { _, look -> press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() } }
     }
 
     /** What didn't leave stands in the conversation, where it was written, with the way to send it again. */

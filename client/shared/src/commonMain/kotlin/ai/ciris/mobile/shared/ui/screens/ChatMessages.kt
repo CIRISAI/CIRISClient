@@ -373,7 +373,7 @@ private fun Carried(f: FileLook, id: String, onOpen: () -> Unit) {
             Glyph(f.glyph, size = 20.dp, tint = t.dim)
         }
         Column(Modifier.padding(horizontal = 10.dp).weight(1f, fill = false)) {
-            if (f.name.isNotEmpty()) Text(f.name, fontSize = 14.sp, lineHeight = 19.sp, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (f.name.isNotEmpty()) Text(f.name, fontSize = 14.sp, lineHeight = 19.sp, color = t.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // A number and its unit stay in their order in a line that runs the other way.
             if (f.size.isNotEmpty()) Text("\u2066${f.size}\u2069", fontSize = 12.sp, lineHeight = 16.sp, color = t.mute)
         }
