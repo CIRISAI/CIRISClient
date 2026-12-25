@@ -13,7 +13,7 @@ fun claimedName(invite: InboxInvite): String? = invite.claimsToBe?.trim()?.takeI
 
 /**
  * Whom an invitation says it is from while that isn't known yet: "Someone who says they are {who}" (CIRISClient#646), and
- * null where this device knows no name for the claim, or knows that it is not from them ([InboxInvite.notFromThem]):
+ * null where this device knows no name for the claim, or found no proof that it is from them ([InboxInvite.notFromThem]):
  * then the name stands only in [unprovenWarning], which says so. Never the contact's name alone, never their key,
  * picture or row, and never "Someone you haven't named yet": that is what a real contact with no name is called.
  */
@@ -28,7 +28,7 @@ fun unprovenInviter(invite: InboxInvite): String? =
 @Composable
 fun unprovenTitle(invite: InboxInvite): String = unprovenInviter(invite) ?: localizedString("mobile.contact_requests_title_someone")
 
-/** "It isn't from them" and "this device can't tell yet" are two answers, and each has its own words. */
+/** "No proof that it is from them" and "this device can't tell yet" are two answers, and each has its own words. */
 @Composable
 fun unprovenWarning(invite: InboxInvite): String = when {
     !invite.notFromThem -> localizedString("mobile.invite_unproven_cannot_tell")

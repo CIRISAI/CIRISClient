@@ -24,6 +24,16 @@ data class BlockAnswer(
     @SerialName("held_invitations") val heldInvitations: List<HeldInvitation> = emptyList(),
 )
 
+/** `GET /v1/self/blocked`: everybody this device refuses, and no one else (server 0.7.9). An answer without the list is no answer. */
+@Serializable
+data class BlockedPeople(val blocked: List<BlockedPerson>)
+
+@Serializable
+data class BlockedPerson(
+    @SerialName("key_id") val keyId: String,
+    @SerialName("display_name") val displayName: String? = null,
+)
+
 @Serializable
 data class RoomNotLeft(
     /** Null where the list of rooms itself could not be read. */

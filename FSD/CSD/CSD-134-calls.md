@@ -290,7 +290,8 @@ rather than opening a second one. `GET /v1/chat/{room}/call` lists no streams on
 streams are learned only from `stream_added` on the frames socket, which the node also
 sends to a member who joins while a share is live, so a late joiner learns of the share
 without a list. Tiles and pictures are named the way the chat names a sender: the
-contact's name, else the short key of the person's fed-ID (the scheme stripped); "Someone
+contact's name, else "Member {key}" with the short key of the person's fed-ID (the scheme stripped), so that a key is
+never a name by itself and two members this device doesn't know yet are told apart; "Someone
 in this room" only when the call names no key at all.
 
 **Ringing (CIRISServer 0.5.255; Eric, 2026-11-27).** Someone who joins a call in a room

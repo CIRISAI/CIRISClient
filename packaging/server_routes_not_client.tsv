@@ -104,3 +104,4 @@ POST	/v1/ceremony/pipeline/grant-status	operator	the pipeline ceremony, on the n
 POST	/v1/ceremony/pipeline/voice-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: a further holder's voice (ceremony_pipeline.rs)
 POST	/v1/ceremony/pipeline/acceptance-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the owner's acceptance of a held grant (ceremony_pipeline.rs)
 POST	/v1/ceremony/pipeline/statements	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: keeps the signed rows of a ceremony (ceremony_pipeline.rs)
+GET	/v1/chat/{}/items/{}/moderation	not-client	one item of what GET /v1/chat/{}/flags says of the whole room; the app reads the list (CSD-153) and each message carries its own flag

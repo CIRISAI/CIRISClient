@@ -178,8 +178,11 @@ data class InboxInvite(
     val inviter: String? get() =
         sentInviterPerson?.takeIf { proven && it.isNotBlank() && it != PERSON_NOT_SENT } ?: proposerKeyId
 
-    /** The device checked, and it is NOT from the person it names (`inviter_proven: false`). Null is "not known yet", which is another answer. */
-    val notFromThem: Boolean get() = inviterProven == false
+    /**
+     * The device found no proof that it is from the person it names (`inviter_proven: false`: its rows say otherwise, or
+     * nothing vouches for the claim, and the server doesn't say which). Null is "not known yet", which is another answer; and where it names nobody there is nobody to deny: then it can't be told who sent it.
+     */
+    val notFromThem: Boolean get() = inviterProven == false && !claimsToBe.isNullOrBlank()
 
     /** Not known yet: rows that decide it have not come, so a later read can say more. */
     val stillChecked: Boolean get() = inviterProven == null

@@ -14,6 +14,7 @@ import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.GroupInvitesRead
 import ai.ciris.mobile.shared.viewmodels.InboxRead
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
+import ai.ciris.mobile.shared.viewmodels.Recorded079
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.foundation.layout.Column
 import androidx.lifecycle.ViewModel
@@ -55,10 +56,10 @@ class InviterProofDrawnTest {
         override suspend fun decline(proposalId: String) = InviteAnswer("declined", proposalId)
     }
 
-    private fun invite(proven: Boolean?, person: String? = "ann".takeIf { proven == true }) = InboxInvite(
-        proposalId = "g", groupKind = "community", groupId = "g", groupName = "Garden", privateRoom = true, claimedProposerKeyId = "room-key",
-        inviterProven = proven, claimsToBe = "ann", sentInviterPerson = person,
-    )
+    /** The invitation as server 0.7.9 sent it ([Recorded079]), proven or not. */
+    private fun invite(proven: Boolean?, person: String? = "ann".takeIf { proven == true }) =
+        Recorded079.firstOf("self-invites", "invites", InboxInvite.serializer()).also { assertTrue(it.inviterProven == true && it.inviter == it.claimsToBe) }
+            .copy(proposalId = "g", inviterProven = proven, claimsToBe = "ann", sentInviterPerson = person)
 
     private fun page(api: Inbox, use: (FirstRunKit.Scene, InvitationsViewModel) -> Unit) {
         val vm = InvitationsViewModel(api).also { made += it }
@@ -92,11 +93,22 @@ class InviterProofDrawnTest {
         assertTrue("won't show it" in drawn["txt_layer_family_decline_means"]?.text.orEmpty())
     }
 
-    /** "It isn't from them" is not "this device can't tell yet": the claimed name never titles the row. */
+    /** "No proof that it is from them" is not "this device can't tell yet": the claimed name never titles the row. */
     @Test
-    fun anInvitationThatIsNotFromThemSaysSo() = page(Inbox(invite(false))) { _, _ ->
+    fun anInvitationWithoutProofSaysSoAndAccusesNobody() = page(Inbox(invite(false))) { _, _ ->
         assertFalse("Ann invited you" in everything() || "who says they are Ann" in everything(), everything())
-        assertEquals("This invitation says it's from Ann, but it isn't.", drawn["txt_layer_family_not_from_them.g"]?.text)
+        assertEquals("This invitation says it's from Ann, but this device found no proof of that.", drawn["txt_layer_family_not_from_them.g"]?.text)
+    }
+
+    /** An invitation that names nobody has nobody to deny: it can't be told who sent it, and no sentence accuses anybody. */
+    @Test
+    fun anInvitationThatNamesNobodyAccusesNobody() {
+        val row = invite(false).copy(claimsToBe = null)
+        assertFalse(row.notFromThem)
+        page(Inbox(row)) { _, _ ->
+            assertFalse("txt_layer_family_not_from_them.g" in drawn)
+            assertEquals("You're invited to a group", row())
+        }
     }
 
     @Test
@@ -113,7 +125,9 @@ class InviterProofDrawnTest {
 
     @Test
     fun whatBecameOfASentInvitationIsSaid() {
-        val sent = listOf(InviteState.PENDING, InviteState.DECLINED, InviteState.EXPIRED, InviteState.JOINED).map { GroupInvite(proposalId = it, inviteeKeyId = "k-$it", state = it) }
+        val said = Recorded079.firstOf("sent-declined", "invites", GroupInvite.serializer())
+        assertEquals(InviteState.DECLINED to InviteState.JOINED, said.state to Recorded079.firstOf("sent-joined", "invites", GroupInvite.serializer()).state)
+        val sent = listOf(InviteState.PENDING, InviteState.DECLINED, InviteState.EXPIRED, InviteState.JOINED).map { said.copy(proposalId = it, inviteeKeyId = "k-$it", state = it) }
         fun pending(edition: NodeEdition): Map<String, String?> {
             drawn.clear()
             return FirstRunKit.Scene(420, 900, 1f) {

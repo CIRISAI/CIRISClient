@@ -9,23 +9,19 @@ import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
 import ai.ciris.mobile.shared.models.chat.ChatTranscript
 import ai.ciris.mobile.shared.models.chat.FlaggedItem
-import ai.ciris.mobile.shared.models.chat.ItemFlag
 import ai.ciris.mobile.shared.models.chat.SendChatMessageResult
-import ai.ciris.mobile.shared.models.federation.BlockAnswer
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
-import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
-import ai.ciris.mobile.shared.models.federation.LocalPeerState
-import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
-import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.components.BlockPersonHost
 import ai.ciris.mobile.shared.ui.components.LocalBlockPerson
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.PageThread
-import ai.ciris.mobile.shared.viewmodels.BlockPersonApi
 import ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel
 import ai.ciris.mobile.shared.viewmodels.FlaggedItemsApi
 import ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel
+import ai.ciris.mobile.shared.viewmodels.ClientBlockPerson
+import ai.ciris.mobile.shared.viewmodels.Recorded079
+import ai.ciris.mobile.shared.viewmodels.RecordedServer079
 import ai.ciris.mobile.shared.viewmodels.UserChatViewModel
 import ai.ciris.mobile.shared.viewmodels.foundBy
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
@@ -34,7 +30,6 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.Instant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -43,10 +38,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A group where one person is blocked and another's message is flagged, on the real chat page (CSD-091, CSD-152, CSD-153). */
+/** A group where one person is blocked and another's message is flagged, on the real chat page (CSD-091, CSD-152, CSD-153). Rooms, messages and blocks are [Recorded079]. */
 class BlockAndFlagDrawnTest {
     private val made = mutableListOf<ViewModel>()
     private var words = LocalizationHelper.getManager()
+    private val servers = mutableListOf<RecordedServer079>()
     private val drawn get() = FirstRunKit.registered
 
     @BeforeTest fun setUp() {
@@ -59,62 +55,48 @@ class BlockAndFlagDrawnTest {
     @AfterTest fun tearDown() {
         FirstRunKit.disarm()
         stopViewModels(made)
+        servers.asReversed().forEach { it.close() }
         LocalizationHelper.setManager(words)
         Dispatchers.resetMain()
     }
 
-    private fun message(id: String, key: String, body: String, mine: Boolean = false, replyTo: String? = null) = CegChatMessage(
-        attestationId = id, communityId = "room-1", author = key, attestingKeyId = key, body = body, mine = mine, kind = "message",
-        assertedAt = "2026-12-24T10:00:0${id.last()}Z", replyTo = replyTo,
-    )
+    /** A recorded message of Ann's, in somebody's words. */
+    private fun message(id: String, key: String, body: String, mine: Boolean = false, replyTo: String? = null) =
+        Recorded079.firstOf("messages-while-blocked", "messages", CegChatMessage.serializer()).copy(
+            attestationId = id, author = key, attestingKeyId = key, authorPerson = null, body = body, mine = mine,
+            assertedAt = "2026-12-24T10:00:0${id.last()}Z", replyTo = replyTo,
+        )
 
     private class Chat(val messages: List<CegChatMessage>) : ChatApi {
         val calls = mutableListOf<String>()
         var hides: () -> Unit = {}
         override suspend fun find(nodeUrl: String, contactKeyId: String) = foundBy { open(nodeUrl, contactKeyId) }
-        override suspend fun open(nodeUrl: String, contactKeyId: String) = ChatCommunity(communityId = "room-1", memberKeyIds = listOf("me", contactKeyId))
+        override suspend fun open(nodeUrl: String, contactKeyId: String) = ChatCommunity(communityId = Recorded079.GARDEN, memberKeyIds = listOf("me", contactKeyId))
         override suspend fun transcript(nodeUrl: String, communityId: String) =
             ChatTranscript(communityId = communityId, messages = messages, total = messages.size, ready = true)
         override suspend fun send(nodeUrl: String, communityId: String, body: String) = SendChatMessageResult(attestationId = "x", communityId = communityId)
         override suspend fun hide(nodeUrl: String, communityId: String, itemId: String) { calls += "hide $itemId"; hides() }
     }
 
-    private class Blocks(var refused: Set<String>) : BlockPersonApi {
-        val calls = mutableListOf<String>()
-        private fun peer(key: String) = LocalPeerState(
-            keyId = key, pubkeyEd25519Base64 = "AA==", canonical = false, trust = PeerTrustState.TRUSTED,
-            firstSeen = Instant.fromEpochMilliseconds(0), refused = key in refused,
-        )
-        override suspend fun peers() = listOf(peer("urn:ann"), peer("urn:bob"))
-        override suspend fun rooms() = listOf(room)
-        override suspend fun block(person: String): PeerTrustAnswer {
-            calls += "block $person"; refused = refused + person
-            return PeerTrustAnswer(peer(person), block = BlockAnswer(true, leftRooms = listOf("pair"), stillTogether = listOf("room-1")))
-        }
-        override suspend fun unblock(person: String): PeerTrustAnswer {
-            calls += "unblock $person"; refused = refused - person
-            return PeerTrustAnswer(peer(person), block = BlockAnswer(false))
-        }
-    }
-
-    private fun page(chat: Chat, blocks: Blocks?, flagged: FlaggedItemsViewModel? = null, held: Boolean = false, use: (FirstRunKit.Scene) -> Unit) {
+    private var chatVm: UserChatViewModel? = null
+    private fun page(chat: Chat, blocks: RecordedServer079?, flagged: FlaggedItemsViewModel? = null, held: Boolean = false, row: () -> CommunityRoom = { room }, use: (FirstRunKit.Scene) -> Unit) {
         val none = "http://127.0.0.1:1"
         val api = CIRISApiClient(none)
         val vm = UserChatViewModel(
             api, { none }, chat, edition = { NodeEdition.EDITION_2 }, driveAt = { ClientDrive(CIRISApiClient(it, "tok"), { NodeEdition.EDITION_2 }) { none } },
-            roomRow = { _, _ -> room }, contactNames = { mapOf("urn:ann" to "Ann", "urn:bob" to "Bob") }, moderationServed = { held },
-        ).also { made += it }
-        val block = blocks?.let { b -> BlockPersonViewModel(b, { true }).also { made += it } }
+            roomRow = { _, _ -> row() }, contactNames = { mapOf(ANN to "Ann", Recorded079.BOB to "Bob") }, moderationServed = { held },
+        ).also { made += it; chatVm = it }
+        val block = blocks?.let { b -> BlockPersonViewModel(ClientBlockPerson(b.client) { b.url }, { true }).also { made += it } }
         flagged?.let { made += it }
         FirstRunKit.Scene(420, 1400, 1f) {
             FirstRunKit.Themed {
                 CompositionLocalProvider(LocalBlockPerson provides block) {
                     block?.let { BlockPersonHost(it) }
-                    ChatScreen(viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Garden", memberCount = 3, flagged = flagged)
+                    ChatScreen(viewModel = vm, contactKeyId = null, communityId = Recorded079.GARDEN, contactLabel = "Garden", memberCount = 3, flagged = flagged)
                 }
             }
         }.use { s ->
-            s.until("the chat is drawn") { "chat_msg_m3" in drawn && (blocks == null || block!!.blocked.value == blocks.refused) }
+            s.until("the chat is drawn") { "chat_msg_m3" in drawn && (blocks == null || (ANN in block!!.blocked.value) == blocks.annIsRefused && (blocks.readsFail || block.unread.value.isEmpty())) }
             s.frames(6)
             use(s)
         }
@@ -130,10 +112,10 @@ class BlockAndFlagDrawnTest {
 
     private fun FirstRunKit.Scene.press(tag: String) { until("$tag takes no press") { TestAutomation.triggerClick(tag) }; frames(6) }
 
-    private val talk = listOf(message("m1", "room-ann", "from Ann"), message("m2", "room-bob", "answering", replyTo = "m1"), message("m3", "room-me", "mine", mine = true))
+    private val talk = listOf(message("m1", Recorded079.ANNS_KEY, "from Ann"), message("m2", Recorded079.BOBS_KEY, "answering", replyTo = "m1"), message("m3", Recorded079.MY_KEY, "mine", mine = true))
 
     @Test
-    fun whatABlockedPersonWroteInAGroupStandsBehindALineAndEachMessageOpens() = page(Chat(talk), Blocks(setOf("urn:ann"))) { s ->
+    fun whatABlockedPersonWroteInAGroupStandsBehindALineAndEachMessageOpens() = page(Chat(talk), RecordedServer079(annIsRefused = true).also { servers += it }) { s ->
         val key = drawn.keys.first { it.startsWith("txt_chat_blocked.") }.removePrefix("txt_chat_blocked.")
         assertEquals("A message from someone you blocked, hidden on this device.", drawn["txt_chat_blocked.$key"]?.text)
         assertFalse("chat_msg_m1" in drawn)
@@ -155,7 +137,7 @@ class BlockAndFlagDrawnTest {
     /** From a message's menu to the panel, and from the panel's one button to what came of it. */
     @Test
     fun aPersonIsBlockedFromTheirMessageInTwoPresses() {
-        val blocks = Blocks(emptySet())
+        val blocks = RecordedServer079().also { servers += it }
         page(Chat(talk), blocks) { s ->
             assertFalse("btn_chat_block" in drawn || "btn_chat_more" in drawn, "no Block in the chat's own bar")
             s.press("card_menu_m1"); s.press("mi_chat_block_m1")
@@ -164,10 +146,10 @@ class BlockAndFlagDrawnTest {
             assertTrue(drawn["txt_block_person_not_stopped"]?.text.orEmpty().startsWith("What it doesn't stop:"))
             assertEquals("You are both in: Garden", drawn["txt_block_person_together"]?.text)
             assertEquals("They can see that you left the chat.", drawn["txt_block_person_seen"]?.text)
-            assertTrue(blocks.calls.isEmpty(), "the panel explains; nothing is sent by opening it")
+            assertTrue(blocks.calls.none { it.startsWith("PUT") }, "the panel explains; nothing is sent by opening it")
             s.press("btn_block_person_block")
             s.until("what came of it") { drawn["state_block_person_panel"]?.text == "populated" }
-            assertEquals(listOf("block urn:ann"), blocks.calls)
+            assertEquals(1, blocks.calls.count { it == "PUT /v1/federation/peers/$ANN/trust" })
             assertEquals("You left the chat with them.", drawn["txt_block_person_left"]?.text)
             assertEquals("You are still both in: Garden. This device hides their messages there.", drawn["txt_block_person_together"]?.text)
             assertFalse("btn_block_person_block" in drawn)
@@ -176,16 +158,46 @@ class BlockAndFlagDrawnTest {
         }
     }
 
+    /** A member the device can't tell yet is "not known yet", never "not blocked": once it knows, what they wrote is hidden. */
+    @Test
+    fun aMemberKnownLaterIsHiddenThenAndNotForgottenAgain() {
+        val unknown = room.copy(members = room.members.map { if (it.keyId == Recorded079.ANNS_KEY) it.copy(person = null, servedName = null) else it })
+        var says: () -> CommunityRoom = { unknown }
+        val hidden = { drawn.keys.any { it.startsWith("txt_chat_blocked.") } && "chat_msg_m1" !in drawn }
+        page(Chat(talk), RecordedServer079(annIsRefused = true, hasList = true).also { servers += it }, row = { says() }) { s ->
+            s.until("it says so") { "txt_chat_members_unknown" in drawn }
+            assertEquals(
+                "This device doesn't know yet who everyone here is. Messages from someone you blocked may show until it does.",
+                drawn["txt_chat_members_unknown"]?.text,
+            )
+            assertEquals("from Ann", drawn["chat_msg_m1"]?.text)
+            says = { room }
+            repeat(ai.ciris.mobile.shared.viewmodels.ROOM_ROW_EVERY + 1) { val p = chatVm!!.poll(); s.until("read again") { p?.isActive != true } }
+            s.until("their message is hidden, on the open page") { hidden() && "txt_chat_members_unknown" !in drawn }
+            for (later in listOf<() -> CommunityRoom>({ unknown }, { throw ai.ciris.mobile.shared.api.NodeRefusal(null, null, 502) })) {
+                says = later
+                repeat(ai.ciris.mobile.shared.viewmodels.ROOM_ROW_EVERY + 1) { val p = chatVm!!.poll(); s.until("read again") { p?.isActive != true } }
+                chatVm!!.refresh()
+                s.until("read by hand") { !chatVm!!.loading.value && chatVm!!.roster.value !is ai.ciris.mobile.shared.models.chat.RoomRosterRead.Loading && "chat_msg_m3" in drawn }
+                s.frames(6)
+                assertTrue(hidden(), "a later answer without it takes nothing away: ${drawn.keys}")
+            }
+        }
+        says = { unknown }
+        page(Chat(talk), RecordedServer079(hasList = true).also { servers += it }, row = { says() }) { s -> s.frames(20); assertFalse("txt_chat_members_unknown" in drawn, "nobody is blocked: no line") }
+        page(Chat(talk), RecordedServer079(hasList = true).also { servers += it; it.readsFail = true }) { s -> s.until("it can't tell, and says so") { "txt_chat_members_unknown" in drawn } }
+    }
+
     // ── A moderator's flag ──
 
     @Test
     fun aModeratorSeesWhatIsFlaggedAndTakesBackOnlyTheirOwnFlag() {
         val calls = mutableListOf<String>()
         val flagged = FlaggedItemsViewModel(object : FlaggedItemsApi {
-            override suspend fun flags(communityId: String) = listOf(
-                FlaggedItem("room-1", "m1", listOf(ItemFlag("f1", "infohazard", "room-me", byModerator = true, cleared = false, assertedAtMs = 2))),
-                FlaggedItem("room-1", "m2", listOf(ItemFlag("f2", "infohazard", "room-ann", byModerator = false, cleared = false, assertedAtMs = 1))),
-            )
+            override suspend fun flags(communityId: String) = Recorded079.firstOf("flags", "items", FlaggedItem.serializer()).let { mine ->
+                assertEquals(Recorded079.MY_KEY, mine.flags.single().flaggedBy)
+                listOf(mine.copy(itemAttestationId = "m1"), mine.copy(itemAttestationId = "m2", flags = mine.flags.map { it.copy(flaggedBy = Recorded079.ANNS_KEY, byModerator = false, assertedAtMs = 1) }))
+            }
             override suspend fun clear(communityId: String, itemId: String) { calls += "clear $itemId" }
         })
         page(Chat(talk), blocks = null, flagged = flagged, held = true) { s ->
@@ -194,7 +206,7 @@ class BlockAndFlagDrawnTest {
             assertTrue("You flagged this as potentially harmful." in drawn["txt_flagged_items_flag.m1_0"]?.text.orEmpty())
             val told = drawn["txt_flagged_items_flag.m2_0"]?.text.orEmpty()
             assertTrue("Ann flagged this as potentially harmful." in told && "holds nothing back" in told, told)
-            assertFalse(drawn.values.any { "room-ann" in it.text.orEmpty() }, "a key is never drawn for a name")
+            assertFalse(drawn.values.any { Recorded079.ANNS_KEY in it.text.orEmpty() }, "a key is never drawn for a name")
             assertTrue("btn_flagged_items_clear.m1" in drawn)
             assertFalse("btn_flagged_items_clear.m2" in drawn)
             s.press("btn_flagged_items_clear.m1")
@@ -217,8 +229,8 @@ class BlockAndFlagDrawnTest {
     // csd-case: CSD-091 hide=failed
     @Test
     fun aChoiceToSeeItCanBeTakenBack() {
-        val shown = message("m1", "room-bob", "opened").copy(
-            moderation = ai.ciris.mobile.shared.models.chat.RoomModeration(flag = "infohazard", itemAttestationId = "m1", revealed = true, classes = listOf("infohazard"), mayReveal = false),
+        val shown = message("m1", Recorded079.BOBS_KEY, "opened").copy(
+            moderation = Recorded079.firstOf("messages-revealed", "messages", CegChatMessage.serializer()).moderation!!.copy(itemAttestationId = "m1"),
         )
         val chat = Chat(listOf(shown) + talk.drop(1))
         page(chat, blocks = null, held = true) { s ->
@@ -237,14 +249,7 @@ class BlockAndFlagDrawnTest {
     }
 
     private companion object {
-        val room = CommunityRoom(
-            communityId = "room-1", name = "Garden", memberCount = 3, myKeyId = "room-me", dutyHolders = mapOf("moderate" to listOf("room-me")),
-            isPrivate = true,
-            members = listOf(
-                CommunityRoomMember("room-me", person = "urn:me", isMe = true),
-                CommunityRoomMember("room-ann", person = "urn:ann", servedName = "Ann"),
-                CommunityRoomMember("room-bob", person = "urn:bob", servedName = "Bob"),
-            ),
-        )
+        val ANN = Recorded079.ANN
+        val room = Recorded079.of("group", CommunityRoom.serializer())
     }
 }

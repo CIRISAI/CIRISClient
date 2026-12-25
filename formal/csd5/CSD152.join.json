@@ -37,7 +37,7 @@
    "where": [],
    "via": {
     "verb": "GET",
-    "path": "/v1/federation/peers"
+    "path": "/v1/federation/peers/{}"
    }
   }
  },

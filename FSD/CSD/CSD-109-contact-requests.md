@@ -486,8 +486,8 @@ tag: `idle` and `loading` (`contact_requests_loading`), and `error` and
 **Block…** stands after Ignore where the device refuses blocked people (`peer:block`, CIRISClient#512). It opens CSD-152's
 panel about the person who asks; a blocked person's request is no longer shown and no new one is taken. An invitation
 whose sender is not proven offers none: it only claims to be from the person it names. Where the device says that such an
-invitation is NOT from them (`inviter_proven: false`, not `null`), the row says so ("This invitation says it's from {who},
-but it isn't.") and the claimed name titles nothing (CSD-106 section 1).
+invitation has no proof of being from them (`inviter_proven: false`, not `null`), the row says so ("This invitation says it's from {who},
+but this device found no proof of that.") and the claimed name titles nothing (CSD-106 section 1).
 
 **Every place the code does not do what this section says.** Each entry is
 checked against the tree by `packaging/check_csd_code_gaps.py`, and is deleted
