@@ -808,7 +808,6 @@ private fun RemoveMeans(viewModel: ContactsViewModel) {
             else -> localizedString("mobile.contacts_remove_fact_local_value")
         },
         tag = PeopleTags.REMOVE_MEANS,
-        divider = false,
     )
 }
 

@@ -47,8 +47,7 @@ class PicturesOfPeopleAndFilesTest {
         override suspend fun readWithdrawEffect(roomId: String): WithdrawEffect? = null
         override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) {}
         override suspend fun readFileMeta(attestationId: String) = FileDetails(attestationId, size = 482_113, format = "application/pdf", sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e", status = "live", assertedAt = "2026-12-24T10:00:00Z", unopenedReason = null)
-        override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer = CustodyAnswer.V62(
-            kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true }.decodeFromString("{\"attestation_id\":\"$attestationId\",\"copies_here\":2,\"devices\":[{\"key_id\":\"d1\",\"state\":\"here\"},{\"key_id\":\"d2\",\"state\":\"here\"}]}"))
+        override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer = CustodyAnswer.V62(FileCustodyV62(attestationId, copiesHere = 2, devicesSent = true))
         override suspend fun writeFileStreamed(cohort: String, roomId: String?, mediaType: String, file: PickedFileStream, onProgress: (Long, Long) -> Unit): FileWritten = awaitCancellation()
         override suspend fun writeFile(write: FileWrite) = throw UnsupportedOperationException()
         override suspend fun readNotes(): NoteListing = throw UnsupportedOperationException()

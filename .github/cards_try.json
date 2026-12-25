@@ -1,4 +1,16 @@
 {
  "state": "pf",
- "tests": []
+ "tests": [
+  "File*",
+  "People*",
+  "PicturesOf*",
+  "Receipt*",
+  "SheetClose*",
+  "Household*",
+  "Held*",
+  "RoomFiles*",
+  "ConfirmSheet*",
+  "Notes*",
+  "DriveV62*"
+ ]
 }

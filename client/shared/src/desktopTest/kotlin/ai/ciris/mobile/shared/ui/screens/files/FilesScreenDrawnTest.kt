@@ -325,6 +325,8 @@ class FilesScreenDrawnTest {
             assertEquals(en.getString("mobile.person_unnamed_title"), said(drive.rooms!![a]!![2], three[0]), "never a piece of a key")
             press("btn_receipt_map")
             assertEquals("Shared with Hill walkers", drawn[FilesTags.DETAILS_STATUS])
+            assertFalse("btn_file_act_withdraw_map" in drawn, "only whoever added a file can withdraw it")
+            press("btn_receipt_list"); assertTrue("btn_file_act_withdraw_list" in drawn)
             press("btn_receipt_x"); assertEquals("Shared", drawn[FilesTags.DETAILS_STATUS], "with whom isn't known by name")
         }
     }

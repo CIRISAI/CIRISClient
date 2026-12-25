@@ -553,6 +553,7 @@ fun FilesScreen(
                                             onRule = { o -> closeReceipt(); ruling = entry to o },
                                             onReveal = { closeReceipt(); revealing = entry },
                                             onHide = { closeReceipt(); viewModel.hideFile(entry) },
+                                            mine = groups.firstOrNull { it.communityId == entry.roomId }?.let { g -> addedByMe(entry, g, moderation?.myKey) },
                                         ),
                                         addedBy = who,
                                     ),
@@ -1150,6 +1151,8 @@ internal fun fileActs(
     onAppeal: (String) -> Unit = {},
     onRule: (String) -> Unit = {},
     onHide: () -> Unit = {},
+    /** Whether the person added it; null where this page can't tell. Only whoever added a file can withdraw it. */
+    mine: Boolean? = null,
 ): List<ReceiptAct> = buildList {
     val id = entry.attestationId
     if (canReveal(entry.unopenedReason, entry.moderation)) {
@@ -1160,7 +1163,7 @@ internal fun fileActs(
     }
     // No Rename, Move or Replace: the node answers 501 `files.revision_awaits_persist` to all
     // three, so the receipt says so in one line instead ([FilesTags.revisionUnavailable]).
-    add(ReceiptAct(withdrawWord(entry), "btn_file_act_withdraw_$id", onAct = onWithdraw))
+    if (mine != false) add(ReceiptAct(withdrawWord(entry), "btn_file_act_withdraw_$id", onAct = onWithdraw))
     if (moderation != null) {
         val notModerator = if (moderation.isModerator) null else localizedString("mobile.files_act_only_moderator")
         add(ReceiptAct(localizedString("mobile.files_act_moderate_author"), "btn_file_act_moderate_$id", unavailable = notModerator, onAct = onModerate))
@@ -1307,12 +1310,21 @@ internal fun groupLabel(room: CommunityRoom, among: List<CommunityRoom>): GroupL
 internal fun groupPeopleWords(room: CommunityRoom): String? =
     ai.ciris.mobile.shared.ui.screens.groupPeopleLine(room.peopleCount)?.let { (key, n) -> if (n == null) localizedString(key) else localizedString(key, "count", n) }
 
+/** Whether the person added [entry]: their own room, or their key in the group; null where that key isn't known here. */
+internal fun addedByMe(entry: DriveEntry, group: CommunityRoom?, myKey: String?): Boolean? {
+    val key = entry.authorKeyId
+    if (entry.isOwn) return true
+    if (key.isBlank()) return null
+    val mine = listOfNotNull(group?.myKeyId, myKey) + group?.members.orEmpty().filter { it.isMe }.map { it.keyId }
+    return if (mine.isEmpty()) null else key in mine
+}
+
 /** Who added a file: "You", a name this device knows, or that it knows none. Never a key: that is in the details. */
 @Composable
 internal fun fileAuthor(entry: DriveEntry, group: CommunityRoom?, myKey: String?): String {
     val key = entry.authorKeyId
     val member = group?.members?.firstOrNull { it.keyId == key }
-    if (entry.isOwn || member?.isMe == true || (key.isNotBlank() && (key == group?.myKeyId || key == myKey))) return localizedString("mobile.chat_you")
+    if (addedByMe(entry, group, myKey) == true) return localizedString("mobile.chat_you")
     return PersonNames.known(key) ?: member?.person?.let { PersonNames.known(it) }
         ?: member?.servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } ?: unnamedPersonTitle()
 }

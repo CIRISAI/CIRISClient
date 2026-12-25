@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -235,8 +234,7 @@ private fun Support(all: List<Pair<String, String?>>) {
     val absent = all.filter { it.second.isNullOrBlank() }.map { it.first }
     val notProvided = if (absent.isEmpty()) null else localizedString("mobile.receipt_not_provided", "names", absent.joinToString(", "))
     val text = (sent.map { "${it.first}: ${it.second}" } + listOfNotNull(notProvided)).joinToString("\n")
-    HorizontalDivider(Modifier.padding(top = 10.dp), color = t.hairline)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Text(localizedString("mobile.chat_for_support"), style = type.body, color = t.dim, modifier = Modifier.weight(1f).testable(ReceiptTags.SUPPORT, text))
         CirisTextButton(localizedString("mobile.common_copy"), tag = ReceiptTags.COPY, onClick = { copyToClipboard(text) })
     }

@@ -340,7 +340,8 @@ make one visible sooner is open question 13.
 **The receipt's acts.** Every file row's receipt offers Open and *Where is this
 file* (CSD-107), its details (§2.1), then the author's act: **Withdraw**
 (`dialog_file_withdraw`), or **Remove** on a file of the person's own (below). The node allows it to the author only and refuses anyone
-else by id; the outcome is a named line (`dialog_file_act_result`), never a silent
+else by id, so it is not offered on a file that the page can tell is somebody else's
+(`addedByMe`: in a group whose answer names the reader's own key); the outcome is a named line (`dialog_file_act_result`), never a silent
 success. Rename, move and replace are not offered: the node refuses all three for now
 (§3.2), and the receipt says so in one line (`txt_files_revision_unavailable.<id>`).
 The client has no call to any of the three. In a room (the files panel
