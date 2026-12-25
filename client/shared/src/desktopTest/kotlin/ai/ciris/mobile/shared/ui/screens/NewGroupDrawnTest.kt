@@ -150,7 +150,7 @@ class NewGroupDrawnTest {
     }
 
     // csd-case: CSD-102 found_node=failed
-    /** No answer is neither a yes nor a no. The page says so and that the list wants reading again; Refresh does, and there it is. */
+    /** No answer is neither a yes nor a no. The page says so and reads its list again: a group that was founded all the same is there. */
     @Test
     fun aFoundingWithNoAnswerIsNotKnownUntilTheListIsReadAgain() = onEach { place, node ->
         node[GroupNode.FOUND] = Says(cut = true, then = { node.hasTheChoir() })
@@ -158,7 +158,8 @@ class NewGroupDrawnTest {
         confirm("community_found")
         says(CommunityTags.WRITE_UNKNOWN, "mobile.community_write_unknown")
         assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.REFUSAL), "$place: ${tags()}")
-        press(if (place == Place.CHATS) ChatsOnNode.REFRESH else PeopleTags.REFRESH)
+        // Chats reads its list again every ten seconds, whatever happened; nobody has to wait for that here.
+        if (place == Place.CHATS) press(ChatsOnNode.REFRESH)
         until("$place: the group is in the list") { "Choir" in words(place.row("e5f6")) }
         assertEquals(1, node.sent(GroupNode.FOUND).size, "$place: asked once")
     }
