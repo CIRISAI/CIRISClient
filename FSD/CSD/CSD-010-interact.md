@@ -435,6 +435,8 @@ acts:
   - {id: debug_toggle, effect: []}
   # The cognitive-state word in the status bar opens Cognitive Sessions (CSD-011).
   - {id: open_sessions, effect: [{leave: true}]}
+  # The last entry of the device pill's menu: another device or server (CSD-084).
+  - {id: connect_elsewhere, effect: [{leave: true}], was: btn_node_connect_entry}
   # The token layer reports the billing credential lapsed. Not a press.
   - {id: billing_lapses, effect: [{set: {billing_stale: true}}]}
   # A fresh provider sign-in; one that fails is followed by another lapse, so the states are the same.
