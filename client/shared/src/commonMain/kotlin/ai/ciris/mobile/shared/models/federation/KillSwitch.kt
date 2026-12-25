@@ -17,7 +17,14 @@ import kotlinx.serialization.json.contentOrNull
  * a claim about the halt's reach the node never made. A node that is not
  * halted may be fully armed.
  */
-enum class HaltArmed { ARMED, NOT_ARMED, UNKNOWN }
+enum class HaltArmed {
+    ARMED,
+    NOT_ARMED,
+    /** The device could not read it (`armed: null`), or did not answer. Never "not armed". */
+    UNREAD,
+    /** The device sends no such member (a server before 0.7.9). */
+    UNKNOWN,
+}
 
 sealed interface HaltStanding {
     /** Nothing read yet, or the read failed. */
@@ -33,7 +40,8 @@ sealed interface HaltStanding {
     data object Lapsed : HaltStanding
 }
 
-data class KillSwitchReading(val armed: HaltArmed, val standing: HaltStanding)
+/** [holders]: how many holders can stop this device, where it counted them. */
+data class KillSwitchReading(val armed: HaltArmed, val standing: HaltStanding, val holders: Int? = null)
 
 object KillSwitch {
     /**
@@ -49,12 +57,16 @@ object KillSwitch {
     /**
      * Read the two facts from `GET /v1/accord/halt-status`.
      *
-     * Armed: 0.5.x's halt-status does not report it, and v62's halt-status shape
-     * (armed vs standing) is 0.6: pending (CIRISServer), so it is UNKNOWN on
-     * every edition today. It is never derived from "not halted".
+     * Armed: the device's own word (`armed`, server 0.7.9), read by whether the
+     * member is there, never by a version. It is never derived from "not halted".
      */
     fun read(status: AccordHaltStatusResponse?, loading: Boolean): KillSwitchReading {
-        val armed = HaltArmed.UNKNOWN // 0.6: pending (CIRISServer): no node reports armed yet.
+        val armed = when {
+            status == null || !status.saysArmed -> HaltArmed.UNKNOWN
+            status.armed == null -> HaltArmed.UNREAD
+            status.armed -> HaltArmed.ARMED
+            else -> HaltArmed.NOT_ARMED
+        }
         val standing = when {
             status == null -> if (loading) HaltStanding.Reading else HaltStanding.Unknown
             status.halted == null -> HaltStanding.Unknown
@@ -66,6 +78,6 @@ object KillSwitch {
             status.lapsed -> HaltStanding.Lapsed
             else -> HaltStanding.NotHalted
         }
-        return KillSwitchReading(armed, standing)
+        return KillSwitchReading(armed, standing, status?.holders?.takeIf { armed == HaltArmed.ARMED && it > 0 })
     }
 }

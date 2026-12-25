@@ -8,18 +8,6 @@ stage: building
 owner: CIRISClient
 ```
 
-**Code gaps.** Where this card and the client code disagree today, each proven against the tree by `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
-
-```yaml csd:code_gaps
-- id: armed-source
-  card: 'armed is read from the node: a genesis in force, N holders seated, and an acceptance edge for this node'
-  code: 'armed and standing are two fields (KillSwitch.kt), but armed is always unknown: no node reports it yet'
-  issue: 'CIRISClient#736'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/KillSwitch.kt
-  open_while: 'val armed = HaltArmed\.UNKNOWN'
-  blocked_on: 'O1, O13 (the 0.6 halt-status shape: armed vs standing)'
-```
-
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
 
 ```yaml csd:model
@@ -117,7 +105,7 @@ on first render and after any failed `getAccordHaltStatus()`, and a null drawn
 as "not halted" would report a confirmed-safe state at the one moment the
 client has no idea. "Halted" is drawn as lone (with its lapse time when the node
 gives one) or confirmed. Whether a halt would reach this node at all, armed, is
-a separate line (`txt_killswitch_armed_unknown` today, §2.1a).
+a separate line (§2.1a).
 
 **`accord:*` is reserved** — `accord_holder-only` at CC 3.4.1, owned by
 `registry`/CIRISRegistry — so `display-only` is enforced: this client cannot
@@ -167,12 +155,17 @@ family rows) gives standing here. What that changes on this card:
   reads "armed, not fired". **Built:** the two are two fields
   (`models/federation/KillSwitch.kt`): the standing line is
   `txt_killswitch_not_halted` / `txt_killswitch_halted` / `txt_killswitch_lapsed`
-  / `txt_killswitch_unknown`, and armed is its own line. **Still open:** armed
-  is always drawn unknown (`txt_killswitch_armed_unknown`), because no node
-  reports it: 0.5.x halt-status does not, and 0.6's halt-status (served, §3.1)
-  has no armed member either, so where armed would be read on 0.6 is
-  0.6: pending (CIRISServer, O1, O13; Q3 below). It is never derived from "not
-  halted" (the `armed-source` code gap above).
+  / `txt_killswitch_unknown`, and armed is its own line. It is read from halt-status's own `armed` and `holders`
+  (server 0.7.9, CIRISClient#736). `true` is `txt_killswitch_armed`, with how many
+  holders can stop this device under it; `false` is `txt_killswitch_not_armed`; `null`
+  is "couldn't be read" (`txt_constitutional_armed_unread`), never "not armed". A server
+  before 0.7.9 sends neither member, and the line says that the device does not report
+  it (`txt_killswitch_armed_unknown`): it goes by the member, never by a version, and is
+  never derived from "not halted". The device counts its holders when it starts, again
+  5 s after a count that failed or found none, and once a minute after a good one, so
+  the page asks again, quietly, after 6 s and then once a minute while the answer is
+  `null` or `false`; until the first of these is back `null` reads as still being read
+  (`txt_constitutional_armed_reading`).
 * **Both thresholds.** "{n} holders seated by the bundle in force. Any one can
   fire. Confirming or resuming a halt takes a strict majority (m read from the
   roster)" — fire = 1, lifecycle = a strict majority of the standing roster
@@ -323,6 +316,8 @@ reads:
     via: {verb: GET, path: /v1/accord/halt-status}
     carries:
       standing: {type: enum, values: [clear, lone, confirmed, lapsed, unreadable]}
+      # `armed` (0.7.9): true, false, or null for "could not be read"; `unsaid` is an older server, which sends no such member.
+      armed:    {type: enum, values: [armed, not_armed, unread, unsaid], facet: data}
 writes: {}
 defs:
   ceremonies_offered: "edition = ok and edition.kind = one"
@@ -365,8 +360,15 @@ instances:
       empty:     "halt = ok and halt.standing = clear"
       lapsed:    "halt = ok and halt.standing = lapsed"
       populated: in_force
-  # Armed is its own line and is not read from any node (`armed-source`): always the "not known" sentence.
-  - {id: armed_unknown, primitive: FieldRow, was: txt_killswitch_armed_unknown}
+  # Armed is its own line, one of four (§2.1a), and is never read off the standing. While the halt is not answered, and on a
+  # server that doesn't say, it is the "not known" sentence.
+  - {id: armed_yes, primitive: FieldRow, of: halt, present: "halt = ok and halt.armed = armed", was: txt_killswitch_armed}
+  - {id: armed_holders, primitive: FieldRow, of: halt, present: "halt = ok and halt.armed = armed"}
+  - {id: armed_no, primitive: FieldRow, of: halt, present: "halt = ok and halt.armed = not_armed", was: txt_killswitch_not_armed}
+  # Both sentences of an answer that isn't there yet: still being read, and, once it was asked again, not readable.
+  - {id: armed_reading, primitive: FieldRow, of: halt, present: "halt = ok and halt.armed = unread"}
+  - {id: armed_unread, primitive: FieldRow, of: halt, present: "halt = ok and halt.armed = unread"}
+  - {id: armed_unknown, primitive: FieldRow, present: "halt != ok or halt.armed = unsaid", was: txt_killswitch_armed_unknown}
   # The note drawn instead of the two buttons, on a node that is not edition 1.
   - {id: edition_note, primitive: FieldRow, present: "not ceremonies_offered", was: note_constitutional_edition}
   - {id: holders, primitive: CardShell, was: card_accord_holders}
@@ -407,7 +409,7 @@ these names.
 | `chip_constitutional_family` | `state_constitutional_family`, value `loading` / `error` / `refused` / `populated` (LIVE) / `empty` (NOT CONFIGURED) / `not_on_this_node`. |
 | `card_accord_killswitch` | `card_constitutional_killswitch` |
 | `txt_killswitch_loading` / `txt_killswitch_unknown` / `txt_killswitch_not_halted` / `txt_killswitch_lapsed` / `txt_killswitch_halted` | `state_constitutional_standing`, value `loading` / `error` or `unknown` / `empty` / `lapsed` / `populated` |
-| `txt_killswitch_armed_unknown` (also `txt_killswitch_armed`, `txt_killswitch_not_armed`, never drawn today) | `txt_constitutional_armed_unknown` |
+| `txt_killswitch_armed_unknown`, `txt_killswitch_armed`, `txt_killswitch_not_armed` | `txt_constitutional_armed_unknown`, `txt_constitutional_armed_yes`, `txt_constitutional_armed_no` |
 | `note_constitutional_edition` | `txt_constitutional_edition_note` |
 | `btn_open_accord_ceremony`, `btn_open_provision_holder` | `btn_constitutional_open_ceremony`, `btn_constitutional_open_provision` |
 | `btn_constitutional_refresh` | the same |
@@ -480,9 +482,10 @@ source, except that one answer.
 | `halted` | `true`, `false`, or `null`. `null` is "the node cannot read its own latch" (fail closed), with `error` naming why; the screen draws it as `unknown` and never as not halted |
 | `lapsed` | `true` when no held halt is read and the disk latch's fuse ran out (`halted` is then false, or null if the held read failed). A held-row halt whose fuse ran is reported `halted: false, lapsed: false` |
 | `halt` | the halt, or `null`. **Held row** (persist's halt door; wins when both hold): `{source: "held_row", family_key_id, invocation_id, received_at, confirmed (a bool), fuse_remaining_ms, latch}`. **Disk latch in effect:** `{source: "disk_latch", invocation_id, received_at, fuse_secs, lapses_at, confirmed, valid_signers}`, where `confirmed` is a bool and `confirmation` is `{invocation_id, signers, received_at}` or null (the server owner's word; the wheel is pending). Before that change, and on 0.5.254, `confirmed` is that object or null. `lapses_at` is null on a confirmed halt. **Disk latch lapsed:** `{source: "disk_latch", invocation_id, received_at, fuse_secs, lapsed_at, valid_signers}` |
+| `armed`, `holders` | server 0.7.9: whether a trust root with holders is in force here, so that a holder's halt would be obeyed, and how many holders there are. Both `null` while they could not be read. Counted by the device's own reader (§2.1a), so an answer can be a minute old |
 | `latch_path`, `record`, `releases`, `release_token_path`, `error` | the latch file's path (or null); the disk latch's record whenever a disk latch is on disk, in effect or lapsed, whatever the held row says; null otherwise; the release journal and its token path (0.6 additions); the reasons a source could not be read, joined with `; `, or null |
 
-The screen reads `halted`, `lapsed`, `halt.confirmed`, `halt.lapses_at` and
+The screen reads `halted`, `armed`, `holders`, `lapsed`, `halt.confirmed`, `halt.lapses_at` and
 `record.invocation_id`. On a held-row halt there is no `lapses_at` (the fuse is
 `fuse_remaining_ms`) and `record` is null or is another invocation's disk latch, so the screen takes the
 invocation id from `halt.invocation_id`, which both sources carry, and draws a lone
@@ -507,7 +510,7 @@ English sentence in the bundle yet.
 | part | on a 0.6 node |
 |---|---|
 | the standing | from halt-status, as on 0.5.x |
-| armed | "Whether a holder's halt would reach this device is not known: this device does not report it." halt-status carries no armed member: 0.6: pending (CIRISServer, O1, O13) |
+| armed | from halt-status's `armed` and `holders` (server 0.7.9): the sentence for true with "Holders who can stop it: {count}", the one for false, or, for null, "This device couldn't read whether a holder's halt would reach it. That doesn't mean it isn't armed." Without the members: "Whether a holder's halt would reach this device is not known: this device does not report it." |
 | the family chip | `not_on_this_node`: "NOT REPORTED" |
 | the holders line | `populated`: "{n} accord holder(s). This device did not report how many of them must agree." The node sends no m, so none is drawn. While it cannot judge its holders (503), `refused`: "This device has not judged its accord holders yet. This is not a report that there are none." |
 | the two buttons | absent; `note_constitutional_edition` says the v62 genesis is the offline ceremony tool (`mobile.accord_edition2_offline_ceremony`) |
@@ -519,7 +522,6 @@ English sentence in the bundle yet.
 |---|---|---|
 | Q1 | Does `GET /v1/accord/family` return? It is not mounted up to 0.7.8, and the survey does not say. The other half of this question is **closed**: the holders are `GET /v1/accord/holders`, served since 0.6.0 (§3) | Eric / CIRISServer |
 | Q2 | A lone halt held in the held row reports `fuse_remaining_ms`, counted on the node's own clock, and no `lapses_at`. Does the card draw a time computed on the device from `received_at`, a remaining duration, or none (as built), or does the node add `lapses_at` to the held row | Eric / CIRISServer |
-| Q3 | Where does armed come from on 0.6? halt-status has no member for it, and `GET /v1/trust-root` (loopback only) says only that a genesis is in force (`entrenched`), not that its holders are seated or that this node holds an acceptance edge. Either a member on halt-status or a stated reading of `entrenched` is needed (O1, O13) | CIRISServer / CIRISConstitution |
 | Q5 | The model and its state table disagree on what confirming a halt takes. `transitions.json`, family `accord:lifecycle:{kind}`: `"count": "leaf=confirmed => accord_halt@accord ; leaf=active => accord_majority@accord"`, so confirming is counted as `accord_halt` (the fire count, one holder). `STATE_TABLE.tsv`, `root.halt` `confirmed`: `cosigned accord:lifecycle:confirmed within the fuse`, signer `strict majority`. This card follows the state table, as CC 4.2.1.3 reads, and does not pick | CIRISConstitution |
 | Q4 | NOT CONFIGURED on 0.6 reads a posture, not a family (§2.1a): is it `GET /v1/trust-root` (loopback only, so a remote client cannot) or a member of a public read | CIRISServer / Eric |
 

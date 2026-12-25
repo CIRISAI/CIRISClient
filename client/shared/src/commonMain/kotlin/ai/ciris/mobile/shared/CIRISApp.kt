@@ -5029,6 +5029,7 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
+                    onReadArmedAgain = { accordViewModel.recheckHalt() },
                     onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
                     onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
                     onIssueClick = { url -> uriHandler.openUri(url) },

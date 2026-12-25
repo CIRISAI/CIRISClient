@@ -17,6 +17,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +38,7 @@ import ai.ciris.mobile.shared.models.federation.AccordEditionGate
 import ai.ciris.mobile.shared.models.federation.HaltArmed
 import ai.ciris.mobile.shared.models.federation.HaltStanding
 import ai.ciris.mobile.shared.models.federation.KillSwitch
+import ai.ciris.mobile.shared.models.federation.KillSwitchReading
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
@@ -67,6 +73,8 @@ fun ConstitutionalScreen(
     /** How the roster read went; an unread roster is never drawn as "none". */
     rosterRead: AccordRead = AccordRead.ASKING,
     onRefresh: () -> Unit = {},
+    /** Ask for the halt-status once more, quietly ([ArmedLines]). */
+    onReadArmedAgain: () -> kotlinx.coroutines.Job? = { null },
     onOpenAccordCeremony: () -> Unit = {},
     onOpenProvisionHolder: () -> Unit = {},
     onIssueClick: (String) -> Unit = {},
@@ -245,24 +253,7 @@ fun ConstitutionalScreen(
                                     .testable(standingTag, standingKey),
                             )
                         }
-                        Text(
-                            text = localizedString(
-                                when (reading.armed) {
-                                    HaltArmed.ARMED -> "mobile.constitutional_armed_yes"
-                                    HaltArmed.NOT_ARMED -> "mobile.constitutional_armed_no"
-                                    HaltArmed.UNKNOWN -> "mobile.constitutional_armed_unknown"
-                                },
-                            ),
-                            color = CIRISColors.TextSecondary,
-                            fontSize = 12.sp,
-                            modifier = Modifier.testable(
-                                when (reading.armed) {
-                                    HaltArmed.ARMED -> "txt_killswitch_armed"
-                                    HaltArmed.NOT_ARMED -> "txt_killswitch_not_armed"
-                                    HaltArmed.UNKNOWN -> KillSwitchTags.ARMED_UNKNOWN
-                                },
-                            ),
-                        )
+                        ArmedLines(reading, onReadAgain = onReadArmedAgain)
                         Text(
                             // The live threshold when the node has told us one,
                             // the design's shape when it has not. A fixed
@@ -430,6 +421,72 @@ internal object KillSwitchTags {
     const val NOT_HALTED = "txt_killswitch_not_halted"
     const val LAPSED = "txt_killswitch_lapsed"
     const val HALTED = "txt_killswitch_halted"
-    /** The armed line while no node reports armed. */
+    const val ARMED = "txt_killswitch_armed"
+    const val NOT_ARMED = "txt_killswitch_not_armed"
+    /** `armed: null`: being asked again, and then said. */
+    const val ARMED_READING = "txt_constitutional_armed_reading"
+    const val ARMED_UNREAD = "txt_constitutional_armed_unread"
+    const val ARMED_HOLDERS = "txt_constitutional_armed_holders"
+    /** The armed line of a device that does not say. */
     const val ARMED_UNKNOWN = "txt_killswitch_armed_unknown"
 }
+
+/**
+ * Whether a holder's halt would be obeyed here, in one line, and how many holders can give one (CSD-003 §2.1a).
+ *
+ * A device that has just started may not have found its holders yet: it says `null`, or none. It counts again after five
+ * seconds, so the page asks again after six and then once a minute while it is open. Until the first of these is back,
+ * `null` is a read that is still out; after it, the line says that it could not be read.
+ */
+@Composable
+internal fun ArmedLines(reading: KillSwitchReading, soonMs: Long = ARMED_SOON_MS, againMs: Long = ARMED_AGAIN_MS, onReadAgain: () -> kotlinx.coroutines.Job?) {
+    var askedAgain by remember { mutableStateOf(false) }
+    val unsettled = reading.armed == HaltArmed.UNREAD || reading.armed == HaltArmed.NOT_ARMED
+    LaunchedEffect(unsettled) {
+        askedAgain = false
+        if (!unsettled) return@LaunchedEffect
+        delay(soonMs)
+        onReadAgain()?.join()
+        askedAgain = true
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (true) {
+            pace.pause(againMs)
+            onReadAgain()?.join()
+        }
+    }
+    val said = localizedString(
+        when (reading.armed) {
+            HaltArmed.ARMED -> "mobile.constitutional_armed_yes"
+            HaltArmed.NOT_ARMED -> "mobile.constitutional_armed_no"
+            HaltArmed.UNREAD -> if (askedAgain) "mobile.constitutional_armed_unread" else "mobile.state_loading"
+            HaltArmed.UNKNOWN -> "mobile.constitutional_armed_unknown"
+        },
+    )
+    Text(
+        text = said,
+        color = CIRISColors.TextSecondary,
+        fontSize = 12.sp,
+        modifier = Modifier.testable(
+            when (reading.armed) {
+                HaltArmed.ARMED -> KillSwitchTags.ARMED
+                HaltArmed.NOT_ARMED -> KillSwitchTags.NOT_ARMED
+                HaltArmed.UNREAD -> if (askedAgain) KillSwitchTags.ARMED_UNREAD else KillSwitchTags.ARMED_READING
+                HaltArmed.UNKNOWN -> KillSwitchTags.ARMED_UNKNOWN
+            },
+            said,
+        ),
+    )
+    reading.holders?.let { n ->
+        val who = localizedString("mobile.constitutional_armed_holders", "count", n.toString())
+        Text(
+            text = who,
+            color = CIRISColors.TextSecondary,
+            fontSize = 12.sp,
+            modifier = Modifier.testable(KillSwitchTags.ARMED_HOLDERS, who),
+        )
+    }
+}
+
+/** When a device that found no holders yet is asked again: once soon, then at this pace. */
+internal const val ARMED_SOON_MS = 6_000L
+internal const val ARMED_AGAIN_MS = 60_000L
