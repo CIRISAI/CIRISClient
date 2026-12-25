@@ -676,6 +676,10 @@ instances:
   # What proves a message, from its menu, and a picture's safe copy, whole. The model holds neither as open.
   - {id: details, primitive: CardShell, was: sheet_chat_details}
   - {id: picture, primitive: CardShell, was: sheet_chat_picture}
+  # The menu of one message, and under an entry that can't be pressed now, why.
+  - {id: message_menu, primitive: CardShell, of: room, per: message, present: "populated and room.extras", was: "card_menu_${m.id}"}
+  - {id: message_menu_why, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "${a.tag}_why"}
+  - {id: details_signed_by, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_provenance_message_${message.attestationId}"}
   - {id: details_time, primitive: FieldRow}
   - {id: details_encrypted, primitive: FieldRow}
   - {id: details_type, primitive: FieldRow}

@@ -600,6 +600,8 @@ private fun CIRISAppSession(
 
     // Navigation state
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Startup) }
+    // This device was added to its person's others in this run of the app: calls don't ring here for about a minute.
+    var deviceAddedAt by remember { mutableStateOf<kotlin.time.TimeMark?>(null) }
     // A screen recreated while the process lived (CIRISClient#459). `currentScreen`
     // is this composition's; the process keeps the route (ScreenResume). What it
     // held when this composition began is where the person was. The first landing
@@ -3562,6 +3564,7 @@ private fun CIRISAppSession(
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
+                    addedAt = deviceAddedAt.takeIf { nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING) },
                     removalKeepsChat = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT),
                     onOpenPairChat = { room, contact ->
                         // The list this row came from names the contact: they are one again.
@@ -5807,6 +5810,9 @@ private fun CIRISAppSession(
                         // CIRISClient#408: this device joined an existing CIRIS ID and holds no owner
                         // session for it. Login says why in one sentence (the outcome's own), never
                         // "sign in with the same credentials": none were typed here.
+                        if (ai.ciris.mobile.shared.viewmodels.joinedJustNow(setupViewModel.state.value.apply, session)) {
+                            deviceAddedAt = kotlin.time.TimeSource.Monotonic.markNow()
+                        }
                         setupNoticeKey = ai.ciris.mobile.shared.viewmodels.joinedWithoutSessionNotice(
                             setupViewModel.state.value.apply, session,
                         )

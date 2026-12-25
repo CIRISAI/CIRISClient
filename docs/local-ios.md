@@ -70,7 +70,7 @@ Pinned assets are fetched the way the action fetches them: BeeWare's `3.10-b14` 
 simulator wheels, the pydantic-core sdist from PyPI, and `shared-simdebug-<key>.framework.zip` from the
 `xcframework-prebuilt` release when one exists for this tree's key. If the action renames a step or uses an
 expression the module does not know, the build stops and names it (`testing/test_local_ios.py`). Gradle and
-xcodebuild run under the machine's build lock, `/tmp/ciris-gradle.lock`. When another build holds the lock, the
+xcodebuild run under the machine's build lock, the file `/tmp/ciris-gradle.lock`, held as `/usr/bin/lockf` holds it. When another build holds the lock, the
 module waits for it and never breaks it.
 
 Nothing is written into this tree. The action lays the substrate into `client/iosApp` over files git tracks. This

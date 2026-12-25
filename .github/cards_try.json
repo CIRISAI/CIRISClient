@@ -1,10 +1,4 @@
 {
- "state": "agent-aff2ef222cb9e8037",
- "tests": [
-  "*Glyph*",
-  "*GroupPage*",
-  "*ChatScreenDrawnTest",
-  "*ChatPreviewTest",
-  "*BlockAndFlagDrawnTest"
- ]
+ "state": "CIRISClient",
+ "tests": []
 }

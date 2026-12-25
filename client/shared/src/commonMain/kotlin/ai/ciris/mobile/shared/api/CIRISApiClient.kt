@@ -299,6 +299,9 @@ class CIRISApiClient internal constructor(
     var baseUrl: String = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(baseUrl)
         private set
 
+    /** The address the app was started with: its host's word, and always a way back ([updateBaseUrl]). */
+    private val startedWith: String = this.baseUrl
+
     private val _address = kotlinx.coroutines.flow.MutableStateFlow(this.baseUrl)
 
     /** [baseUrl] for whoever has to hear of a move, by whatever it was moved ([askedElsewhere]). */
@@ -350,6 +353,12 @@ class CIRISApiClient internal constructor(
     fun updateBaseUrl(newUrl: String) {
         val method = "updateBaseUrl"
         val base = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(newUrl)
+        // The last guard: whoever takes on an address asks before the first request, and says it (CSD-084). The address the
+        // app was started with is its host's word and stays a way back.
+        if (!ai.ciris.mobile.shared.platform.mayConnect(base) && base != startedWith) {
+            logError(method, "not moved: the address is unencrypted, and not at home")
+            return
+        }
         logInfo(method, "Updating baseUrl from $baseUrl to $base (given $newUrl)")
         if (base != baseUrl) {
             agentVerifyStatusAbsent = false

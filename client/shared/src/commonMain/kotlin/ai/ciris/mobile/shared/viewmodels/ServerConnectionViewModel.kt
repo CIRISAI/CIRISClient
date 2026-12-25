@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.capability.BackendOwnership
 import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.NodeRoutes
+import ai.ciris.mobile.shared.platform.mayConnect
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
@@ -111,6 +112,9 @@ sealed interface ServerTrouble {
     /** The CIRIS at [address] is too old for this app: the address set and what this device keeps are the old ones. */
     data class TooOld(val address: String) : ServerTrouble
 
+    /** [address] is `http://` and not at home ([mayConnect]): nothing was sent there. */
+    data class Unencrypted(val address: String) : ServerTrouble
+
     /** This device's record was not saved; the address set is the old one. */
     data object NotSaved : ServerTrouble
 
@@ -127,7 +131,7 @@ sealed interface ServerTrouble {
     fun isOver(said: NodeSaid): Boolean = when (this) {
         LeftRunning, StillRunning -> said == NodeSaid.Silent
         is NoAnswer, NotStarted -> said is NodeSaid.Answered
-        NotAnAddress, NotSaved, is TooOld -> false
+        NotAnAddress, NotSaved, is TooOld, is Unencrypted -> false
     }
 }
 
@@ -223,6 +227,7 @@ class ServerConnectionViewModel(
         private const val POLL_INTERVAL_MS = 5000L
         private const val KEY_RECENT_CONNECTIONS = "recent_server_connections"
         private const val KEY_CURRENT_SERVER_URL = "current_server_url"
+        private const val KEY_REFUSED_TOLD = "refused_server_url_told"
         private const val MAX_RECENT_CONNECTIONS = 5
 
         /** This device's own node, where the runtime names none. */
@@ -260,6 +265,20 @@ class ServerConnectionViewModel(
             if (runtime?.runsNode == false) startedAt else runtime?.serverUrl?.takeIf(::isThisDevice) ?: THIS_DEVICE,
         )
 
+    /** The address kept on this device that the app doesn't connect to ([mayConnect]), until it moves to another. It stays kept. */
+    private var keptRefused: String? = null
+
+    private val _tellRefused = MutableStateFlow<String?>(null)
+
+    /** [keptRefused], while nobody has been told of it: said once, in place of the app, with the way to this screen. */
+    val tellRefused: StateFlow<String?> = _tellRefused.asStateFlow()
+
+    fun toldRefused() {
+        val address = _tellRefused.value ?: return
+        _tellRefused.value = null
+        viewModelScope.launch { secureStorage.save(KEY_REFUSED_TOLD, address) }
+    }
+
     /** The address saved on this device becomes the app's, once, when the app starts. */
     private val restored: Job = viewModelScope.launch { restoreSavedAddress() }
 
@@ -292,6 +311,7 @@ class ServerConnectionViewModel(
                 runsNode = runsNode,
                 closesBy = closesBy,
                 stopped = BackendHold.stoppedByPerson && isThisDevice(apiClient.baseUrl),
+                trouble = keptRefused?.let { ServerTrouble.Unencrypted(it) },
             )
         }
         ask()
@@ -388,7 +408,7 @@ class ServerConnectionViewModel(
             val address = addressOf(typed)
             if (address == null) {
                 set { copy(trouble = ServerTrouble.NotAnAddress) }
-            } else if (!tooOld(address)) {
+            } else if (!unencrypted(address) && !tooOld(address)) {
                 // What a person typed meanwhile stays.
                 moveTo(address) { set { if (this.typed == typed) copy(typed = "") else this } }
             }
@@ -396,10 +416,18 @@ class ServerConnectionViewModel(
     }
 
     /** Connect to a remembered address. */
-    fun connectTo(address: String) = press(ServerPress.CONNECTING) { if (!tooOld(address)) moveTo(address) }
+    fun connectTo(address: String) = press(ServerPress.CONNECTING) { if (!unencrypted(address) && !tooOld(address)) moveTo(address) }
 
     /** Leave the other device's node: back to this device's own. The way back is never refused. */
     fun disconnect() = press(ServerPress.CONNECTING) { moveTo(home) }
+
+    /** Before the first request to [address]: `http://` goes to this device and to addresses at home only. */
+    private fun unencrypted(address: String): Boolean {
+        if (mayConnect(address)) return false
+        logInfo("unencrypted", "${wordsForLog(address)} is not at home and not https: not connected")
+        set { copy(trouble = ServerTrouble.Unencrypted(address)) }
+        return true
+    }
 
     /**
      * Asks the node at [address] before anything is kept or moved. The app does not open on one that is too old for it
@@ -429,6 +457,7 @@ class ServerConnectionViewModel(
             return
         }
         logInfo("moveTo", "the app asks ${wordsForLog(address)} from now on")
+        keptRefused = null
         // The session stays with the node that issued it: a typed address is not handed it (CSD-084).
         apiClient.keepSessionWithCurrentNode()
         apiClient.updateBaseUrl(address)
@@ -545,6 +574,14 @@ class ServerConnectionViewModel(
             null
         }
         if (!saved.isNullOrBlank() && !sameAddress(NodeRoutes.baseFor(saved), apiClient.baseUrl)) {
+            val address = NodeRoutes.baseFor(saved)
+            if (!mayConnect(address)) {
+                logInfo("restoreSavedAddress", "${wordsForLog(address)} is not at home and not https: kept, and not connected")
+                keptRefused = address
+                set { copy(trouble = ServerTrouble.Unencrypted(address)) }
+                if (secureStorage.get(KEY_REFUSED_TOLD).getOrNull() != address) _tellRefused.value = address
+                return
+            }
             logInfo("restoreSavedAddress", "Restoring saved server URL: ${wordsForLog(saved)}")
             apiClient.updateBaseUrl(saved)
         }
