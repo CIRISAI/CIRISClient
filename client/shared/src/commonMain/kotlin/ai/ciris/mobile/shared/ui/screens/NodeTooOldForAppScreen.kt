@@ -103,7 +103,7 @@ fun turnedAway(
         if (old != null) {
             PlatformLogger.w(
                 "CIRISApp",
-                "[node-too-old] ${old.device.address} ${NodeRoutes.refusal(old.device.caps)}: " +
+                "[node-too-old] ${if (old.device.address == inUse.address) "the device in use" else "another device"} ${NodeRoutes.refusal(old.device.caps)}: " +
                     "node on this device v${deviceVersion ?: "unknown"}, app v$CLIENT_VERSION",
             )
         }
