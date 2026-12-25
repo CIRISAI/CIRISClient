@@ -1457,23 +1457,18 @@ private fun CIRISAppSession(
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
     val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
-    // THE REQUIREMENT, BY FEATURE (CIRISServer#1041; server 0.7.4). Every route goes to the node, so on
-    // an install with an AI assistant the node must forward the assistant's routes. One whose node
-    // does not is refused below, before anything is drawn, rather than half-working.
+    // THE REQUIREMENT, BY THE NODE'S OWN ANSWER (NodeRoutes.gate): it names its `edition`, which a node of the
+    // 0.5 line does not. And every route goes to the node (CIRISServer#1041; server 0.7.4), so on an install with
+    // an AI assistant it must forward the assistant's routes. One that does not is refused below, before anything
+    // is drawn, rather than half-working.
     val agentRoutesGate = ai.ciris.mobile.shared.platform.NodeRoutes.gate(
-        assistantInstalled = (assistantNamed && !switched) || clientMode?.isAgent == true || brainPresent == true,
+        assistantInstalled = ai.ciris.mobile.shared.api.hasAssistant(
+            mode = if (switched) switchedMode else clientMode,
+            foundHere = assistantNamed || brainPresent == true,
+            another = switched && nodeSwitcherViewModel.activeProfile?.isLocal != true,
+        ),
         caps = nodeCapabilities,
     )
-    LaunchedEffect(agentRoutesGate) {
-        if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-            platformLog(
-                TAG,
-                "[WARN][node-too-old] ${nodeRoutes.value} does not name " +
-                    "${ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES} on an install " +
-                    "with an AI assistant: node v${nodeVersion ?: "unknown"}, app v${ai.ciris.mobile.shared.models.CLIENT_VERSION}",
-            )
-        }
-    }
     val setupHasAgent = brainPresent == true
     val setupViewModel: SetupViewModel =
         viewModel(key = "setup-$setupHasAgent") {
@@ -1523,7 +1518,7 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.api.NodeReprobe.untilAnswered<ai.ciris.mobile.shared.models.capability.NodeCapabilities>(
             answered = { !it.unreachable && !it.undetermined },
             onResult = { caps ->
-                nodeCapabilities = caps
+                nodeCapabilities = ai.ciris.mobile.shared.api.knownAfter(caps, nodeCapabilities)
                 capabilitiesAsked = false
                 val line = "[INFO][caps] $effectiveNodeUrl declares ${caps.declared?.size ?: "nothing"}" +
                     if (caps.unreachable) " (unreachable)" else "" +
@@ -2029,8 +2024,13 @@ private fun CIRISAppSession(
         // assistant's routes the assistant's own SETUP in this same folded health answers; the node's
         // /v1/setup/status there is about the node. Elsewhere the setup status is asked as before.
         // A failed read answers false, i.e. no downgrade. Read on every attempt, inline or retried.
-        val forwards = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
-            .hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
+        val declared = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
+        // The gate's answer too: the start goes on from here to Setup or Login, and the read above, which waits between
+        // its attempts, could say half a minute later that this device is too old for them.
+        if (!declared.unreachable && ai.ciris.mobile.shared.viewmodels.sameAddress(CIRISApiClient.LOCAL_NODE_URL, effectiveNodeUrl)) {
+            nodeCapabilities = declared
+        }
+        val forwards = declared.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
         brainUnconfigured = ai.ciris.mobile.shared.models.brainUnconfiguredFrom(
             forwardsAgentRoutes = forwards,
             cognitiveState = nh.cognitiveState,
@@ -2760,10 +2760,27 @@ private fun CIRISAppSession(
             }
             // Test mode's pretend call, in place of the app until it is left (CSD-134 §2.8).
             if (ai.ciris.mobile.shared.ui.screens.pretendCallDrawn()) return@CirisTheme
-            if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
-                return@CirisTheme
-            }
+            // The gate, for the device in use and for the one Server Connection moved the app to, at this start or an earlier one.
+            if (ai.ciris.mobile.shared.ui.screens.turnedAway(
+                    client = apiClient,
+                    inUse = ai.ciris.mobile.shared.api.DeviceAt(effectiveNodeUrl, nodeCapabilities),
+                    gate = agentRoutesGate,
+                    again = nodeReprobeEpoch,
+                    nodes = nodeSwitcherViewModel,
+                    connection = serverConnectionViewModel,
+                    deviceVersion = nodeVersion,
+                    onLeft = { inUse ->
+                        if (inUse) hasSwitchedNode = true
+                        // The device still set may have been updated meanwhile.
+                        nodeReprobeEpoch++
+                        // The session in hand is the left device's (keepSessionWithCurrentNode): sign in on this one.
+                        if (currentAccessToken != null && apiClient.sessionToSend() == null && isSignedInSurface(currentScreen)) {
+                            currentAccessToken = null
+                            currentScreen = Screen.Login
+                        }
+                    },
+                )
+            ) return@CirisTheme
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
             // shell and fill the window. After login the destinations shell

@@ -5539,6 +5539,8 @@
     "status_agent_ready_timeout": "AI အကူအညီပေးသူသည် စတင်နေဆဲ ဖြစ်ပါသည်၊ မည်သို့ပင်ဖြစ်စေ ဆက်လက်လုပ်ဆောင်နေပါသည်",
     "version_mismatch_banner": "ဤ device သည် CIRIS v{server} ကို run ထားပါသည်; app ကို v{client} အတွက် တည်ဆောက်ထားခြင်း ဖြစ်သည်။ Update ပြုလုပ်ရန် အကြံပြုပါသည်။",
     "node_too_old_for_app": "ဤ app သည် ဤ device ပေါ်တွင် ပိုမိုအသစ်သော CIRIS လိုအပ်ပါသည်။ ဤနေရာတွင် CIRIS ကို အဆင့်မြှင့်တင်ပြီး app ကို ထပ်မံဖွင့်ပါ။",
+    "device_too_old_for_app": "{name} ပေါ်ရှိ CIRIS သည် ဤ app အတွက် အလွန်ဟောင်းနေပါသည်။ ထိုနေရာတွင် CIRIS ကို အဆင့်မြှင့်တင်ပြီးနောက် ထပ်ကြိုးစားပါ။",
+    "device_too_old_connect": "အခြားစက်သို့ ချိတ်ဆက်ရန်",
     "startup_runtime_ready": "CIRIS အသင့်ဖြစ်ပါပြီ",
     "consent_partnership_submitted": "သင့်မိတ်ဖက်ဆက်ဆံရေး တောင်းဆိုချက်ကို သုံးသပ်ရန် ပေးပို့ထားပါသည်။",
     "consent_partnership_declined": "သင့်မိတ်ဖက်ဆက်ဆံရေး တောင်းဆိုချက်ကို ငြင်းပယ်ခဲ့ပါသည်။",

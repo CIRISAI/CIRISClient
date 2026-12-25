@@ -5537,6 +5537,8 @@
     "status_agent_ready_timeout": "AI సహాయకుడు ఇంకా ప్రారంభమవుతోంది; అయినా కొనసాగుతున్నాం",
     "version_mismatch_banner": "ఈ పరికరం CIRIS v{server} నడుపుతోంది; ఈ యాప్ v{client} కోసం నిర్మించబడింది. అప్‌డేట్ చేయడం సిఫార్సు చేయబడింది.",
     "node_too_old_for_app": "ఈ యాప్‌కు ఈ పరికరంలో కొత్త CIRIS అవసరం. ఇక్కడ CIRISని అప్‌డేట్ చేసి, ఆపై యాప్‌ను మళ్లీ తెరవండి.",
+    "device_too_old_for_app": "{name}లోని CIRIS ఈ యాప్‌కు చాలా పాతది. అక్కడ CIRISని అప్‌డేట్ చేసి, ఆపై మళ్లీ ప్రయత్నించండి.",
+    "device_too_old_connect": "మరో పరికరానికి కనెక్ట్ అవ్వండి",
     "startup_runtime_ready": "CIRIS సిద్ధంగా ఉంది",
     "consent_partnership_submitted": "మీ భాగస్వామ్య అభ్యర్థన సమీక్ష కోసం పంపబడింది.",
     "consent_partnership_declined": "మీ భాగస్వామ్య అభ్యర్థన తిరస్కరించబడింది.",

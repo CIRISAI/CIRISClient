@@ -5512,6 +5512,8 @@
     "status_agent_ready_timeout": "AI सहाय्यक अजूनही सुरू होत आहे; तरीही पुढे चालू ठेवत आहोत",
     "version_mismatch_banner": "हे डिव्हाइस CIRIS v{server} चालवत आहे; ॲप v{client} साठी तयार केले आहे. अद्ययावत करणे शिफारसीय आहे.",
     "node_too_old_for_app": "या अॅपला या डिव्हाइसवर नवीन CIRIS आवश्यक आहे. येथे CIRIS अपडेट करा, मग अॅप पुन्हा उघडा.",
+    "device_too_old_for_app": "{name} वरील CIRIS या अॅपसाठी खूप जुने आहे. तिथे CIRIS अपडेट करा, मग पुन्हा प्रयत्न करा.",
+    "device_too_old_connect": "दुसऱ्या डिव्हाइसशी जोडा",
     "startup_runtime_ready": "CIRIS तयार आहे",
     "consent_partnership_submitted": "तुमची भागीदारी विनंती पुनरावलोकनासाठी पाठवली आहे.",
     "consent_partnership_declined": "तुमची भागीदारी विनंती नाकारली गेली.",

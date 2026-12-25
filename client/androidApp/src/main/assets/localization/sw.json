@@ -5540,6 +5540,8 @@
     "status_agent_ready_timeout": "Msaidizi wa AI bado anaanza; inaendelea hata hivyo",
     "version_mismatch_banner": "Kifaa hiki kinaendesha CIRIS v{server}; programu ilijengwa kwa ajili ya v{client}. Usasishaji unapendekezwa.",
     "node_too_old_for_app": "Programu hii inahitaji CIRIS mpya zaidi kwenye kifaa hiki. Sasisha CIRIS hapa, kisha ufungue programu tena.",
+    "device_too_old_for_app": "CIRIS kwenye {name} ni ya zamani mno kwa programu hii. Sasisha CIRIS huko, kisha ujaribu tena.",
+    "device_too_old_connect": "Unganisha kwenye kifaa kingine",
     "startup_runtime_ready": "CIRIS iko tayari",
     "consent_partnership_submitted": "Ombi lako la ushirikiano limetumwa kwa ajili ya mapitio.",
     "consent_partnership_declined": "Ombi lako la ushirikiano limekataliwa.",

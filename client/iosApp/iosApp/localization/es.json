@@ -5517,6 +5517,8 @@
     "status_agent_ready_timeout": "El asistente de IA sigue iniciándose; se continúa de todos modos",
     "version_mismatch_banner": "Este dispositivo ejecuta CIRIS v{server}; la app se compiló para v{client}. Se recomienda actualizar.",
     "node_too_old_for_app": "Esta app necesita una versión más reciente de CIRIS en este dispositivo. Actualiza CIRIS aquí y luego abre la app de nuevo.",
+    "device_too_old_for_app": "CIRIS en {name} es demasiado antiguo para esta app. Actualiza CIRIS allí y vuelve a intentarlo.",
+    "device_too_old_connect": "Conectarse a otro dispositivo",
     "startup_runtime_ready": "CIRIS está listo",
     "consent_partnership_submitted": "Tu solicitud de relación de asociado se envió para revisión.",
     "consent_partnership_declined": "Tu solicitud de relación de asociado fue rechazada.",
