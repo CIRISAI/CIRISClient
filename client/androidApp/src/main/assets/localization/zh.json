@@ -5527,6 +5527,7 @@
     "own_id_rename_no_answer": "没有收到回复，您的名称可能没有更改。请重试。",
     "own_id_nameless": "您尚未设置名称，因此其他人看到的您是：{member}",
     "own_id_add_name": "添加您的名称",
+    "chats_calls_soon": "大约一分钟后，来电会开始在此响铃。",
     "own_id_rename_needs_name": "请先输入新名称。",
     "person_unnamed": "您尚未命名的人",
     "person_unnamed_title": "您尚未命名的人",

@@ -5512,6 +5512,7 @@
     "own_id_rename_no_answer": "No llegó ninguna respuesta, así que puede que tu nombre no haya cambiado. Inténtalo de nuevo.",
     "own_id_nameless": "No has puesto un nombre, así que los demás te ven como: {member}",
     "own_id_add_name": "Añade tu nombre",
+    "chats_calls_soon": "Las llamadas empezarán a sonar aquí en un minuto aproximadamente.",
     "own_id_rename_needs_name": "Escribe primero un nombre nuevo.",
     "person_unnamed": "alguien a quien aún no has puesto nombre",
     "person_unnamed_title": "Alguien a quien aún no has puesto nombre",

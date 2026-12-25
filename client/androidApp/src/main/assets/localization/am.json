@@ -5527,6 +5527,7 @@
     "own_id_rename_no_answer": "ምንም መልስ ስላልመጣ ስምህ ላይቀየር ይችላል። እንደገና ሞክር።",
     "own_id_nameless": "ስም አላስገቡም፣ ስለዚህ ሌሎቹ እርስዎን የሚያዩዎት እንደዚህ ነው፦ {member}",
     "own_id_add_name": "ስምዎን ያክሉ",
+    "chats_calls_soon": "ጥሪዎች በአንድ ደቂቃ ያህል ጊዜ ውስጥ እዚህ መደወል ይጀምራሉ።",
     "own_id_rename_needs_name": "መጀመሪያ አዲስ ስም ይጻፉ።",
     "person_unnamed": "እስካሁን ያልሰየምከው ሰው",
     "person_unnamed_title": "እስካሁን ያልሰየምከው ሰው",

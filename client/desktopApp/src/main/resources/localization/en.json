@@ -5662,6 +5662,7 @@
     "own_id_rename_no_answer": "No answer came back, so your name may not have changed. Try again.",
     "own_id_nameless": "You haven't set a name, so the others see you as: {member}",
     "own_id_add_name": "Add your name",
+    "chats_calls_soon": "Calls start ringing here in about a minute.",
     "own_id_rename_needs_name": "Type a new name first.",
     "person_unnamed": "someone you haven't named yet",
     "person_unnamed_title": "Someone you haven't named yet",

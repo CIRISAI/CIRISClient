@@ -5510,6 +5510,7 @@
     "own_id_rename_no_answer": "応答がなかったため、名前は変更されていない可能性があります。もう一度お試しください。",
     "own_id_nameless": "名前が設定されていないため、ほかの人にはこう表示されます: {member}",
     "own_id_add_name": "名前を追加",
+    "chats_calls_soon": "約1分後から、ここで通話の着信音が鳴るようになります。",
     "own_id_rename_needs_name": "先に新しい名前を入力してください。",
     "person_unnamed": "まだ名前を付けていない相手",
     "person_unnamed_title": "まだ名前を付けていない相手",
