@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,6 +110,8 @@ fun turnedAway(
         }
     }
     if (old == null && !connecting) return false
+    // Read here, so that a name that comes later than this page takes the address's place.
+    val known by nodes.profiles.collectAsState()
     val close = {
         connecting = false
         val movedTo = elsewhere?.address?.takeIf { old?.canBeLeft == true && old.device == inUse }
@@ -121,7 +124,7 @@ fun turnedAway(
             ServerConnectionScreen(viewModel = connection, onBack = close)
         } else {
             NodeTooOldForAppScreen(
-                elsewhere = old?.takeIf { it.canBeLeft }?.let { nodes.nameAt(it.device.address) },
+                elsewhere = old?.takeIf { it.canBeLeft }?.let { left -> remember(known, left.device.address) { nodes.nameAt(left.device.address) } },
                 onConnection = { connecting = true },
             )
         }

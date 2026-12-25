@@ -1,4 +1,9 @@
 {
  "state": "CIRISClient",
- "tests": []
+ "tests": [
+  "*TurnedAway*",
+  "*NodeTooOld*",
+  "*LogSecretsScan*",
+  "*NodeSwitcher*"
+ ]
 }
