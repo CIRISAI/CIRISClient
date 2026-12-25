@@ -4291,6 +4291,7 @@
     "group_founded": "የተመሠረተው {date}",
     "files_details_status_own": "በእርስዎ መሣሪያዎች ላይ ብቻ",
     "files_details_status_shared_with": "ከ{group} ጋር ተጋርቷል",
+    "files_shared_with": "የተጋራው ከ",
     "files_remove_explain": "{name} ይወገድ? በሁሉም መሣሪያዎችዎ ላይ ካለው ዝርዝር ይጠፋል፣ መመለስም አይቻልም።",
     "files_remove_contents_kept": "መሣሪያዎችዎ ይዘቱን ያቆያሉ፣ ነገር ግን መተግበሪያው ለማንም አያሳየውም፣ ለእርስዎም ጭምር።",
     "files_act_removed": "ከፋይሎችዎ ተወግዷል።",

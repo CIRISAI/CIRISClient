@@ -3984,6 +3984,7 @@
     "group_founded": "{date} ਨੂੰ ਬਣਾਇਆ",
     "files_details_status_own": "ਸਿਰਫ਼ ਤੁਹਾਡੇ ਡਿਵਾਈਸਾਂ 'ਤੇ",
     "files_details_status_shared_with": "{group} ਨਾਲ ਸਾਂਝਾ ਕੀਤਾ",
+    "files_shared_with": "ਜਿਨ੍ਹਾਂ ਨਾਲ ਸਾਂਝਾ ਕੀਤਾ",
     "files_remove_explain": "{name} ਹਟਾਉਣੀ ਹੈ? ਇਹ ਤੁਹਾਡੇ ਸਾਰੇ ਡਿਵਾਈਸਾਂ ਦੀ ਸੂਚੀ ਵਿੱਚੋਂ ਚਲੀ ਜਾਂਦੀ ਹੈ ਅਤੇ ਵਾਪਸ ਨਹੀਂ ਲਿਆਂਦੀ ਜਾ ਸਕਦੀ।",
     "files_remove_contents_kept": "ਤੁਹਾਡੇ ਡਿਵਾਈਸ ਇਸਦੀ ਸਮੱਗਰੀ ਰੱਖਦੇ ਹਨ, ਪਰ ਐਪ ਇਸਨੂੰ ਕਿਸੇ ਨੂੰ ਨਹੀਂ ਦਿਖਾਉਂਦੀ, ਤੁਹਾਨੂੰ ਵੀ ਨਹੀਂ।",
     "files_act_removed": "ਤੁਹਾਡੀਆਂ ਫਾਈਲਾਂ ਵਿੱਚੋਂ ਹਟਾਈ ਗਈ।",

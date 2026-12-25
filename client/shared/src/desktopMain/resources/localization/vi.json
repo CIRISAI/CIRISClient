@@ -3727,6 +3727,7 @@
     "group_founded": "thành lập {date}",
     "files_details_status_own": "Chỉ trên thiết bị của bạn",
     "files_details_status_shared_with": "Đã chia sẻ với {group}",
+    "files_shared_with": "Đã chia sẻ với",
     "files_remove_explain": "Gỡ {name}? Tệp biến mất khỏi danh sách trên mọi thiết bị của bạn và không thể đưa trở lại.",
     "files_remove_contents_kept": "Thiết bị của bạn vẫn giữ nội dung, nhưng ứng dụng không hiện nội dung đó cho ai, kể cả bạn.",
     "files_act_removed": "Đã gỡ khỏi các tệp của bạn.",

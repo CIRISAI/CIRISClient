@@ -4399,6 +4399,7 @@
     "group_founded": "{date} को बनाया गया",
     "files_details_status_own": "केवल आपके डिवाइस पर",
     "files_details_status_shared_with": "{group} के साथ साझा किया गया",
+    "files_shared_with": "इनके साथ साझा",
     "files_remove_explain": "{name} हटाएं? यह आपके सभी डिवाइस की सूची से चली जाती है और वापस नहीं लाई जा सकती।",
     "files_remove_contents_kept": "आपके डिवाइस इसकी सामग्री रखते हैं, लेकिन ऐप उसे किसी को नहीं दिखाता, आपको भी नहीं।",
     "files_act_removed": "आपकी फ़ाइलों से हटा दी गई।",

@@ -619,19 +619,22 @@ fun FilesScreen(
     receiptFor?.takeIf { details != FileDetailsState.Closed }?.let { r ->
         val entry = (state as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == r.id } }
         val read = (details as? FileDetailsState.Shown)?.details
+        val own = entry?.cohort == FilesCohort.SELF.wire
+        val sharedWith = if (family) household?.name?.takeIf { it.isNotBlank() }
+        else groups.firstOrNull { it.communityId == entry?.roomId }?.let { groupName(it) }?.takeIf { it.isNotBlank() }
         ReceiptSheet(
             receipt = r,
             title = entry?.let { driveEntryTitle(it) } ?: localizedString("mobile.files_untitled"),
             onDismiss = closeReceipt,
+            circleLabel = localizedString("mobile.files_shared_with"),
+            circleShown = !own && sharedWith == null, // else the status says it: "Only on your devices", "Shared with {group}"
             support = listOf("attestation_id" to r.id) + if (read == null) emptyList() else listOf("sha256" to read.sha256, "size" to read.size?.toString(), "format" to read.format),
             extra = {
                 if (details != FileDetailsState.Closed) {
                     Column(Modifier.fillMaxWidth().testable(FilesTags.DETAILS_STATE, fileDetailsState(details))) {
                         FileDetailsBlock(
                             details, onRetry = { viewModel.retryDetails() },
-                            own = entry?.cohort == FilesCohort.SELF.wire,
-                            sharedWith = if (family) household?.name?.takeIf { it.isNotBlank() }
-                            else groups.firstOrNull { it.communityId == entry?.roomId }?.let { groupName(it) }?.takeIf { it.isNotBlank() },
+                            own = own, sharedWith = sharedWith,
                         )
                     }
                 }

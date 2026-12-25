@@ -4398,6 +4398,7 @@
     "group_founded": "creato il {date}",
     "files_details_status_own": "Solo sui tuoi dispositivi",
     "files_details_status_shared_with": "Condiviso con {group}",
+    "files_shared_with": "Condiviso con",
     "files_remove_explain": "Rimuovere {name}? Sparisce dall'elenco su tutti i tuoi dispositivi e non si può rimettere.",
     "files_remove_contents_kept": "I tuoi dispositivi ne conservano il contenuto, ma l'app non lo mostra a nessuno, nemmeno a te.",
     "files_act_removed": "Rimosso dai tuoi file.",

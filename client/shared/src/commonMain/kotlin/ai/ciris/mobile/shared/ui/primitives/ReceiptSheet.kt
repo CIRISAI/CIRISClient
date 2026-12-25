@@ -59,6 +59,10 @@ fun ReceiptSheet(
     title: String,
     onDismiss: () -> Unit,
     tag: String = "sheet_receipt",
+    /** What the circle is called on this sheet, where "Who can see it" would promise who reads. */
+    circleLabel: String? = null,
+    /** False where the screen says in its own words with whom it is shared: the circle then stands only under "For support". */
+    circleShown: Boolean = true,
     /** What an act above it does, or why one is off: read before the press, so it stands right under the acts. */
     aboutActs: (@Composable () -> Unit)? = null,
     /** More about the same record that a screen reads when the sheet opens (a file's details, CSD-007). */
@@ -114,7 +118,7 @@ fun ReceiptSheet(
 
                 Who(Envelope.subjectKeyIds, receipt.subject, "receipt_subject", not = title)
                 Who(Envelope.attestingKeyId, receipt.attester, "receipt_attester", not = title)
-                Circle(receipt.scope, receipt.scopeNote)
+                if (circleShown) Circle(receipt.scope, receipt.scopeNote, circleLabel)
                 What(receipt)
                 receipt.forAgent?.let { Who(ForAgentMember, it, "receipt_for_agent", not = title) }
                 extra?.invoke()
@@ -199,13 +203,13 @@ private fun What(receipt: Receipt) {
 }
 
 @Composable
-private fun Circle(fact: Fact, note: String?) {
+private fun Circle(fact: Fact, note: String?, says: String?) {
     val wire = when (fact) { is Fact.Wire -> fact.value; is Fact.ByRule -> fact.value; Fact.NotSent, Fact.Missing, is Fact.InOurWords -> null } ?: return
     val sent = circleSent(wire)
     val name = sent?.let { localizedString(it.second) } ?: wire
     val circle = sent?.first
     FieldRow(
-        label = localizedString(Envelope.cohortScope.labelKey), tag = "receipt_scope", value = name, gloss = note,
+        label = says ?: localizedString(Envelope.cohortScope.labelKey), tag = "receipt_scope", value = name, gloss = note,
         input = if (circle == null) null else ({ ScopePill(circle, name = name) }),
     )
 }
