@@ -807,7 +807,7 @@
     "read": "contacts"
    },
    "per": null,
-   "present": "has_rows and receipt_open",
+   "present": "has_rows and receipt_open and contacts.trust_sent",
    "tags": {
     "root": "txt_contacts_key_state"
    }

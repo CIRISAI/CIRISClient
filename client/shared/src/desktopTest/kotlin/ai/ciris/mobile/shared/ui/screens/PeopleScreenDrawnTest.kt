@@ -34,6 +34,7 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import ai.ciris.mobile.shared.ui.primitives.ReceiptTags
 import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
@@ -377,8 +378,7 @@ class PeopleScreenDrawnTest {
     /** One sheet said "kept on this device only. Nothing was signed." above "taken off your contacts on all your devices". */
     @Test
     fun aReceiptDoesNotSayNothingWasSignedWhereARemovalReachesEveryDevice() {
-        val notSent = "This was not provided."
-        for ((ends, said) in listOf(true to notSent, false to "$notSent A contact kept on this device only. Nothing was signed.")) {
+        for ((ends, said) in listOf(true to null, false to "A contact kept on this device only. Nothing was signed.")) {
             val (vm, _) = model(Node(), ends = ends)
             people(vm) {
                 press(PeopleTags.receipt(ANN))
@@ -399,7 +399,9 @@ class PeopleScreenDrawnTest {
         val (vm, _) = model(node)
         people(vm) {
             press("btn_receipt_$ANN")
-            assertEquals("This was not provided.", drawn[PeopleTags.KEY_STATE])
+            assertEquals("Ann", drawn[ReceiptTags.TITLE])
+            assertFalse(PeopleTags.KEY_STATE in drawn)
+            assertEquals("Not provided: attesting_key_id, cohort_scope, dimension, consent:scope, trust", drawn[ReceiptTags.NOT_PROVIDED])
             press("btn_receipt_close"); press("btn_receipt_$BEN")
             assertEquals("Key accepted", drawn[PeopleTags.KEY_STATE])
         }

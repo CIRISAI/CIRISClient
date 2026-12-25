@@ -221,6 +221,7 @@ fun NotesScreen(
                                         viewModel.deleteNote(note)
                                     },
                                 ),
+                                by = localizedString("mobile.chat_you"),
                             )
                             CardShell(tag = NotesTags.row(note.attestationId)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -233,7 +234,7 @@ fun NotesScreen(
                                         onClick = { receiptNote = note; receiptFor = receipt },
                                         modifier = Modifier.size(32.dp).testableWithHandler("btn_receipt_${receipt.id}") { receiptNote = note; receiptFor = receipt },
                                     ) {
-                                        Glyph(GlyphName.RECEIPT, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.receipt_open"))
+                                        Glyph(GlyphName.INFO, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.call_path_details"))
                                     }
                                 }
                                 // A note this device cannot open is still a note that exists; say where it is.
@@ -350,9 +351,11 @@ fun NotesScreen(
         val of = receiptNote?.takeIf { it.attestationId == r.id }
         ReceiptSheet(
             receipt = r,
+            title = of?.let { noteName(it, localizedString("nav.surface.notes")) } ?: localizedString("nav.surface.notes"),
             onDismiss = { receiptFor = null },
-            // Why Edit and Delete are off, said in the receipt without a press.
-            extra = if (of == null || (of.canEdit && of.canDelete)) null else ({
+            support = listOf("attestation_id" to r.id),
+            // Why Edit and Delete are off, said without a press.
+            aboutActs = if (of == null || (of.canEdit && of.canDelete)) null else ({
                 Text(opsReason, style = CirisTheme.type.label, color = t.mute,
                     modifier = Modifier.testable(NotesTags.opsReason(of.attestationId), opsReason))
             }),
@@ -413,15 +416,14 @@ private fun SaveLine(
  * not, said as not sent. The scope is never the client's: it drew `self` once,
  * while v0.7.5 sends `community` for the self room (CIRISClient#605, item 3).
  */
-internal fun noteReceipt(note: Note, acts: List<ReceiptAct>): Receipt = Receipt(
+internal fun noteReceipt(note: Note, acts: List<ReceiptAct>, by: String? = null): Receipt = Receipt(
     id = note.attestationId,
     subject = Fact.NotSent,
-    attester = Fact.Wire(note.authorKeyId),
+    attester = note.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it, says = by) } ?: Fact.Missing,
     scope = note.cohortScope?.let { Fact.Wire(it) } ?: Fact.NotSent,
     dimension = Dim.chat,
     dimensionValue = note.dimension?.let { Fact.Wire(it) } ?: Fact.NotSent,
     rule = Fact.NotSent,
-    holders = null,
     acts = acts,
 )
 

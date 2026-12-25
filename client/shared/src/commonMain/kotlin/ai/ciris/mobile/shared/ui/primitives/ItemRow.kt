@@ -152,7 +152,7 @@ fun ItemRow(
                 onClick = openReceipt,
                 modifier = Modifier.size(36.dp).testableWithHandler("btn_receipt_${receipt!!.id}") { openReceipt() },
             ) {
-                Glyph(GlyphName.RECEIPT, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.receipt_open"))
+                Glyph(GlyphName.INFO, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.call_path_details"))
             }
         }) else null,
     )

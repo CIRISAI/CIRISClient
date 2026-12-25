@@ -681,18 +681,13 @@ private fun ContactsScreenBody(
         val offersRemove = r.acts.any { it.tag == PeopleTags.receiptActRemove(r.id) }
         val of = contacts.firstOrNull { it.keyId == r.id }
         ReceiptSheet(
-            receipt = r, onDismiss = { receiptFor = null },
-            extra = {
-                // How this device stands to their key, in words: the row shows who it is, and here is where to check it.
-                if (of != null) {
-                    FieldRow(
-                        label = localizedString("mobile.contacts_key_state"), tag = PeopleTags.KEY_STATE,
-                        value = of.trust?.let { trustLabel(it) } ?: localizedString("ceg.envelope.not_sent"),
-                        tone = of.trust?.reading()?.second ?: Tone.DIM,
-                    )
-                }
-                if (offersRemove) RemoveMeans(viewModel)
+            receipt = r, title = of?.displayName() ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle(), onDismiss = { receiptFor = null },
+            aboutActs = if (offersRemove) ({ RemoveMeans(viewModel) }) else null,
+            // How this device stands to their key, in words: the row shows who it is, and here is where to check it.
+            extra = of?.trust?.let { trust ->
+                { FieldRow(localizedString("mobile.contacts_key_state"), tag = PeopleTags.KEY_STATE, value = trustLabel(trust), tone = trust.reading().second) }
             },
+            support = listOf("trust" to of?.trust?.wire),
         )
     }
     // This visit's contact requests: read while the screen is open, with their own sheets (CSD-109).
@@ -813,7 +808,6 @@ private fun RemoveMeans(viewModel: ContactsViewModel) {
             else -> localizedString("mobile.contacts_remove_fact_local_value")
         },
         tag = PeopleTags.REMOVE_MEANS,
-        divider = false,
     )
 }
 

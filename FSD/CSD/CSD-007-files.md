@@ -110,13 +110,13 @@ fields:
     use: display-only
     type: string
     example: "file:v1"
-    renders: "What it is: on a 0.6 node, 'file:v1' with 'Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent.' under it: the routes that list files serve only file:v1 rows, and the row carries no dimension member (§3.3). On a 0.5 listing nothing fixes it, and the row says 'This was not provided.'"
+    renders: "What it is: File, and on a 0.6 node 'file:v1' under For support with 'Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent.': the routes that list files serve only file:v1 rows, and the row carries no dimension member (§3.3). On a 0.5 listing nothing fixes it, and it is named as not provided"
     tag: receipt_dimension
   - ceg: x_private:attesting_key_id
     use: display-only
     type: string
     example: "b3-scratch-node-o5u6o24243"
-    renders: "Who sent it — b3-scrat…4243"
+    renders: "Who sent it: You, a name this device knows, or Someone you haven't named yet; the key is under For support"
     tag: receipt_attester
   - ceg: x_private:cohort_scope
     use: display-only
@@ -340,7 +340,8 @@ make one visible sooner is open question 13.
 **The receipt's acts.** Every file row's receipt offers Open and *Where is this
 file* (CSD-107), its details (§2.1), then the author's act: **Withdraw**
 (`dialog_file_withdraw`), or **Remove** on a file of the person's own (below). The node allows it to the author only and refuses anyone
-else by id; the outcome is a named line (`dialog_file_act_result`), never a silent
+else by id, so it is not offered on a file that the page can tell is somebody else's
+(`addedByMe`: in a group whose answer names the reader's own key); the outcome is a named line (`dialog_file_act_result`), never a silent
 success. Rename, move and replace are not offered: the node refuses all three for now
 (§3.2), and the receipt says so in one line (`txt_files_revision_unavailable.<id>`).
 The client has no call to any of the three. In a room (the files panel
@@ -433,8 +434,7 @@ circle and draws it only in Family.
 
 **Where the bytes are is read too, as its own read.** The same opening asks
 `GET /v1/files/{id}/custody` (the route CSD-107's card reads) for the receipt's
-"Where the bytes are" row. It used to say "This was not provided." for an answer
-nobody had asked for. The row has one state at a time: loading; "Couldn't find out
+"Where it is kept" row. The row has one state at a time: loading; "Couldn't find out
 where this file is." with a retry for a read that failed; the same sentence with the
 node's reason for a refusal by id; and, for an answer, the count the node sent and
 nothing it did not (§3.3). It is a second read and not a member of the first, so a
@@ -1021,17 +1021,17 @@ what `file_json` writes, on all three reads that serve one (`GET /v1/drive`,
 `community_id`, `author`, `name`, `format`, `size`, `sha256`, `digest`, `status`,
 `unopened_reason`, `asserted_at`, and `bytes_in_row` where the row is held. The
 receipt's template is CSD-006's: a fact is sent, fixed by the rule, or said to be not
-provided, and never blank.
+provided, and never blank: in words above, as it came under "For support" (CSD-006 §2).
 
 | receipt row | where it comes from | 0.7.1 | the receipt draws |
 |---|---|---|---|
-| Who it is about (`receipt_subject`) | `subject_key_ids` on the file row | not sent. `message_json` sends it for a message; `file_json` has no such member | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-subject-not-served`) |
-| Who sent it (`receipt_attester`) | `author` on the file row | sent. In a private room it is the author's room key, not the person: `author_person` and `author_name` are on messages only | the key, short. A row with no `author` says "This was not provided.", never an empty value |
+| Who it is about (`receipt_subject`) | `subject_key_ids` on the file row | not sent. `message_json` sends it for a message; `file_json` has no such member | nothing; named as not provided. Waits on CIRISServer#1026 (gap `receipt-subject-not-served`) |
+| Who sent it (`receipt_attester`) | `author` on the file row | sent. In a private room it is the author's room key, not the person: `author_person` and `author_name` are on messages only | "You", the name this device knows, or "Someone you haven't named yet"; the key under "For support". A row with no `author` says that it is missing and has to be there |
 | Who can see it (`receipt_scope`) | `cohort_scope` on the file row | not sent | the cohort of the read the row was listed from (`self` from `GET /v1/drive`, the room's from `GET /v1/chat/{room}/files`), drawn as if sent (gap `receipt-scope-from-route`, CIRISServer#1026) |
-| What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: "This was not provided." |
-| The rule it follows (`receipt_rule`) | the consent scope the row was placed under | not sent on any row, a message's included | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
-| Where the bytes are (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "No device has said it holds this file yet." only for a `devices` list the node sent empty; otherwise "Devices that said they hold it: N" (N is `copies_here` as sent); and with no count, "This was not provided.". A `devices` left out, or sent as something that is not a list of report rows, says nothing about reports and is never read as an empty list. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
-| Size, Fingerprint (the details) | `size`, `sha256` on the row | null for a file in a private room: CIRISServer#1014 | "This was not provided." for each |
+| What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | "File"; under "For support" `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: named as not provided |
+| The rule it follows | the consent scope the row was placed under | not sent on any row, a message's included | nothing; named as not provided. Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
+| Where it is kept (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "No device has said it holds this file yet." only for a `devices` list the node sent empty; otherwise "Devices that said they hold it: N" (N is `copies_here` as sent); and with no count, "This was not provided.". A `devices` left out, or sent as something that is not a list of report rows, says nothing about reports and is never read as an empty list. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
+| Size, Fingerprint (the details) | `size`, `sha256` on the row | null for a file in a private room: CIRISServer#1014 | the size among the details, the fingerprint (`sha256`) under "For support"; one that was not sent is named there |
 
 ## 4. Flow (how)
 
@@ -1057,8 +1057,8 @@ Open its receipt with `btn_receipt_<id>`:
 
 ```yaml
 expect:
-  visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
-  text: {receipt_dimension: "file:v1", receipt_subject: "was not provided", receipt_rule: "was not provided"}
+  visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_scope, receipt_dimension, txt_receipt_support, btn_receipt_close]
+  text: {txt_receipt_support: "file:v1", txt_receipt_not_provided: "subject_key_ids, consent:scope"}
 ```
 
 On a 0.6 node. The receipt then reads the file's details: `state_files_details__loading`, then
@@ -1183,13 +1183,13 @@ commit that closes it.
   decides: 'Eric and CIRISConstitution (open question 13); CIRISServer (the rendition route)'
 - id: receipt-subject-not-served
   card: 'the receipt says who a file is about, from the row''s subject_key_ids (CSD-006; section 3.3)'
-  code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt draws "This was not provided." and guesses nobody. 0.6: pending (CIRISServer)'
+  code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt names it as not provided and guesses nobody. 0.6: pending (CIRISServer)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
   open_while: 'subject = Fact\.NotSent,'
   blocked_on: 'CIRISServer#1026'
 - id: receipt-rule-not-served
   card: 'the receipt says the rule a file follows, from the consent scope its row was placed under (CSD-006; section 3.3)'
-  code: 'no node sends a consent scope on a file row, so fileReceipt draws "This was not provided.". 0.6: pending (CIRISServer)'
+  code: 'no node sends a consent scope on a file row, so fileReceipt names it as not provided. 0.6: pending (CIRISServer)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
   open_while: 'rule = Fact\.NotSent,'
   blocked_on: 'CIRISServer#1026'
