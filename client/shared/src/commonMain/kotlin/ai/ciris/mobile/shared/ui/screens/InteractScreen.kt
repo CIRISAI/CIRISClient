@@ -1420,7 +1420,8 @@ private fun LlmHealthIndicator(
         val displayName = when {
             health.provider == "unknown" -> "..."
             isMockLlm -> "[!]MOCK"
-            health.isCirisProxy -> "CIRIS"
+            health.isCirisProxy || health.provider == "ciris" -> "CIRIS"
+            health.provider == "none" -> localizedString("mobile.settings_not_set")
             health.provider == "openai" -> "OpenAI"
             health.provider == "anthropic" -> "Anthr"
             health.provider == "google" || health.provider == "google_ai" -> "Google"

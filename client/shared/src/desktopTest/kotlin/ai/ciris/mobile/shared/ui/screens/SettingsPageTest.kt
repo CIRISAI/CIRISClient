@@ -156,6 +156,18 @@ class SettingsPageTest {
         }
     }
 
+    /** Assistant 3.1.3 after a removal: there is no provider, or only CIRIS's hosted AI is left. Neither word is a name. */
+    @Test
+    fun aRemovedProviderIsSaidInWords() {
+        for ((provider, line) in listOf("none" to "Not set", "ciris" to "Using CIRIS AI Proxy")) {
+            agent.answer(config, """{"data":{"llm_provider":"$provider","llm_model":null,"llm_base_url":null,"llm_api_key_set":false}}""")
+            visit {
+                untilText("state_agent_settings_ai_config", "populated")
+                assertEquals(line, this["txt_agent_settings_ai_route"], provider)
+            }
+        }
+    }
+
     // csd-case: CSD-022 config=failed
     @Test
     fun aConfigurationThatWasNotAnsweredNamesNoMode() {

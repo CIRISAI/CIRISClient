@@ -257,6 +257,7 @@ instances:
       error:     "config = failed"
       populated: config_read
     was: {loading: settings_loading}
+  # After a removal assistant 3.1.3 answers `none` (no provider: "Not set") or `ciris` (only CIRIS's hosted AI is left: as the hosted AI).
   - {id: ai_route, primitive: FieldRow, of: config, present: config_read}
   # The assistant's mode (AgentModeSection): the read's state; the mode it is set to, as a line; a button for each
   # other mode (csd:acts); and the last switch's outcome.

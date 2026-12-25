@@ -539,6 +539,11 @@ private fun RerunQuestion() = Column(verticalArrangement = Arrangement.spacedBy(
 private fun aiRouteLine(isCirisProxy: Boolean, config: ai.ciris.mobile.shared.api.LlmConfigData): String =
     if (isCirisProxy)
         localizedString("mobile.settings_using_proxy")
+    // What assistant 3.1.3 says once the provider was removed: there is none, or only CIRIS's hosted AI is left.
+    else if (config.provider == "none")
+        localizedString("mobile.settings_not_set")
+    else if (config.provider == "ciris")
+        localizedString("mobile.setup_agent_hosted")
     else
         listOf(config.provider.replaceFirstChar { it.uppercase() }, config.model).filter { it.isNotBlank() }.joinToString(" / ")
 

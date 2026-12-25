@@ -11180,7 +11180,8 @@ class CIRISApiClient internal constructor(
             //    any URL with "proxy" in it: a person's own proxy was taken for CIRIS's, and the chat held what they
             //    wrote for credits they don't need (CSD-010 section 3).
             val llmBaseUrl = data.llmBaseUrl ?: ""
-            val urlIsCirisProxy = data.llmProvider == "ciris_proxy" ||
+            // `ciris` (assistant 3.1.3): the person's own provider was removed, and only the hosted AI is left.
+            val urlIsCirisProxy = data.llmProvider == "ciris_proxy" || data.llmProvider == "ciris" ||
                     llmBaseUrl.contains("ciris.ai", ignoreCase = true) ||
                     llmBaseUrl.contains("ciris-services", ignoreCase = true)
             val isCirisProxy = cirisServicesEnabled != false && urlIsCirisProxy
