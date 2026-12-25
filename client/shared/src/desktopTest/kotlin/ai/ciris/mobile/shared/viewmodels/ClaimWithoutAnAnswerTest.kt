@@ -216,6 +216,8 @@ class ClaimWithoutAnAnswerTest {
             // No frame is drawn until the device stands pinned again.
             repeat(1200) { if (vm.bootstrap.value.phase != BootstrapPhase.PINNED) Thread.sleep(50) }
             assertEquals(BootstrapPhase.PINNED, vm.bootstrap.value.phase, vm.bootstrap.value.error)
+            // The page still says what came of the first claim: the second one is waited for by its request.
+            until("the press is not lost") { count("POST /v1/setup/claim-remote") > 0 }
             untilSaid(vm)
             assertEquals(1, count("POST /v1/setup/claim-remote"), "the press is not lost, and claims once: $asked")
             assertEquals("mobile.claim_node_err_pin_rejected", tags["txt_claim_node_claim_error"])
