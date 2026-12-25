@@ -20,7 +20,6 @@ import ai.ciris.mobile.shared.models.chat.PairPhase
 import ai.ciris.mobile.shared.models.chat.RoomRosterRead
 import ai.ciris.mobile.shared.models.chat.WithdrawEffect
 import ai.ciris.mobile.shared.models.chat.pairPhase
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -289,7 +288,7 @@ class UserChatViewModel(
                 markUnsent(id, e.reasonId, e.detail)
                 if (e.reasonId == null) loadMessages(node, u.roomId, epoch, quiet = true)
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "[send again] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[send again] ${e.message}", e)
                 markUnsent(id, null, null)
                 loadMessages(node, u.roomId, epoch, quiet = true)
             }
@@ -1130,7 +1129,7 @@ class UserChatViewModel(
                 throw e
             } catch (e: Exception) {
                 // No answer (a timeout, a dropped connection): the message may have landed.
-                PlatformLogger.e(tag, "[send] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[send] ${e.message}", e)
                 backToBox()
                 sendNotKnown(node, id, ticket())
             } finally {
@@ -1226,7 +1225,7 @@ class UserChatViewModel(
                 PlatformLogger.w(tag, "[history] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                 AttHistory.Failed(e.reasonId ?: e.detail ?: CHAT_NO_ANSWER)
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[history] no answer: ${errorForLog(e)}")
+                PlatformLogger.w(tag, "[history] no answer: ${e.message}")
                 AttHistory.Failed(CHAT_NO_ANSWER)
             }
         }
@@ -1311,7 +1310,7 @@ class UserChatViewModel(
                     loadMessages(node, id, epoch, quiet = true)
                 } else if (epoch == entryEpoch) recordRefusal("revise:$op", e)
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "[revise:$op] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[revise:$op] ${e.message}", e)
                 if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_revise_unknown"
                 loadMessages(node, id, epoch, quiet = true)
             } finally {
@@ -1506,7 +1505,7 @@ class UserChatViewModel(
             if (epoch == entryEpoch && request == transcriptRequest) {
                 readNotAnswered()
                 noAnswer()
-                PlatformLogger.e(tag, "[listChatMessages] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[listChatMessages] ${e.message}", e)
             }
         } finally {
             reading -= 1
@@ -1554,7 +1553,7 @@ class UserChatViewModel(
                 if (page == ROOM_FILE_PAGES) PlatformLogger.w(tag, "[roomFiles] still had pages after $ROOM_FILE_PAGES; showing what was read")
             }
         } catch (e: Exception) {
-            PlatformLogger.i(tag, "[roomFiles] not read for ${communityId.take(24)}…: ${errorForLog(e)}")
+            PlatformLogger.i(tag, "[roomFiles] not read for ${communityId.take(24)}…: ${e.message}")
             return
         }
         if (epoch == entryEpoch && request == filesRequest) _roomFiles.value = entries
@@ -1579,7 +1578,7 @@ class UserChatViewModel(
             if (epoch == entryEpoch) recordRefusal(operation, e)
             if (e.isNoAnswer()) actNotKnown(node, communityId, epoch)
         } catch (e: Exception) {
-            PlatformLogger.e(tag, "[$operation] ${errorForLog(e)}")
+            PlatformLogger.e(tag, "[$operation] ${e.message}", e)
             if (epoch == entryEpoch) noAnswer()
             actNotKnown(node, communityId, epoch)
         } finally {

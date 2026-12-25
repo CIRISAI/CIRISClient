@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.localization
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +51,7 @@ actual class LocalizationResourceLoader {
                 PlatformLogger.w(TAG, "Localization file not found in bundle for: $languageCode")
                 null
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "Failed to load localization for $languageCode: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "Failed to load localization for $languageCode: ${e.message}")
                 null
             }
         }

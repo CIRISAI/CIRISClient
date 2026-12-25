@@ -156,6 +156,11 @@ fun AddFederationIdScreen(
         ) {
             // ── The ID is added and the announce did not land ────────────────
             (add as? FedIdAdd.NotAnnounced)?.let { NotAnnounced(it.refusal) }
+            // No answer came to the ID, the list names one now, and the announce
+            // that was to follow was never sent.
+            if (alreadyHasFedId && (add as? FedIdAdd.NotAdded)?.announceNotSent == true) {
+                Said("txt_fedid_notice", localizedString("mobile.add_fedid_announce_not_sent") + " " + announceLater(), refused = false)
+            }
 
             // ── The EMPTY state: nothing to add ──────────────────────────────
             // Login hides the door when a fed-ID exists; the ManageNodes entry
@@ -257,7 +262,7 @@ fun AddFederationIdScreen(
             // ── The ID was not added, or it isn't known; the button is re-armed ──
             (add as? FedIdAdd.NotAdded)?.let { a ->
                 if (a.refusal != null) Said("txt_fedid_error", refusedText(a.refusal), refused = true)
-                else Said("txt_fedid_unknown", localizedString("mobile.add_fedid_no_answer"), refused = false)
+                else Said("txt_fedid_unknown", notKnownText(listRead = ownerHasFedId != null, a.announceNotSent), refused = false)
             }
 
             // ── Step 3: confirm ──────────────────────────────────────────────
@@ -329,13 +334,25 @@ private fun Said(tag: String, text: String, refused: Boolean) {
     }
 }
 
+/** No answer came to the ID. The list was read again since: it names none, or it couldn't be read. Then what was left undone. */
+@Composable
+private fun notKnownText(listRead: Boolean, announceNotSent: Boolean): String = listOfNotNull(
+    "mobile.add_fedid_no_answer",
+    if (listRead) "mobile.add_fedid_no_answer_none" else "mobile.add_fedid_no_answer_unread",
+    "mobile.add_fedid_announce_not_sent".takeIf { announceNotSent },
+).map { localizedString(it) }.joinToString(" ")
+
+/** Where to see whether this device is announced, and to try again. */
+@Composable
+private fun announceLater(): String = localizedString(
+    "mobile.add_fedid_announce_later",
+    mapOf("people" to localizedString("nav.tab.people"), "share" to localizedString("mobile.contact_code_open")),
+)
+
 /** The ID is there; whether this device is announced is refused or not known. Then where to see it, and to try again. */
 @Composable
 private fun NotAnnounced(refusal: NodeRefusal?) {
-    val later = localizedString(
-        "mobile.add_fedid_announce_later",
-        mapOf("people" to localizedString("nav.tab.people"), "share" to localizedString("mobile.contact_code_open")),
-    )
+    val later = announceLater()
     if (refusal != null) {
         Said("txt_fedid_notice", listOf(localizedString("mobile.add_fedid_added"), reachRefusal(refusal.reasonId), later).joinToString(" "), refused = false)
     } else {

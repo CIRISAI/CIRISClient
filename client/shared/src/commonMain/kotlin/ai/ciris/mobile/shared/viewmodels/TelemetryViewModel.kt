@@ -10,10 +10,8 @@ import ai.ciris.mobile.shared.models.ExportDestination
 import ai.ciris.mobile.shared.models.ExportDestinationCreate
 import ai.ciris.mobile.shared.models.ExportDestinationUpdate
 import ai.ciris.mobile.shared.models.TestResult
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
-import ai.ciris.mobile.shared.platform.framesForLog
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.ServiceHealthItem
 import ai.ciris.mobile.shared.ui.screens.TelemetryData
@@ -212,7 +210,7 @@ class TelemetryViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logError(method, "Poll cycle #$pollCount failed: ${errorForLog(e)}")
+                    logError(method, "Poll cycle #$pollCount failed: ${e::class.simpleName}: ${e.message}")
                     _isConnected.value = false
                 }
                 if (pollCount == 1) {
@@ -254,8 +252,8 @@ class TelemetryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Manual refresh failed: ${errorForLog(e)}")
-                logError(method, "Stack trace: ${framesForLog(e).take(500)}")
+                logError(method, "Manual refresh failed: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Stack trace: ${e.stackTraceToString().take(500)}")
                 _isConnected.value = false
             }
             _isLoading.value = false
@@ -317,7 +315,7 @@ class TelemetryViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logError(method, "Failed to fetch telemetry: ${errorForLog(e)}")
+            logError(method, "Failed to fetch telemetry: ${e::class.simpleName}: ${e.message}")
             // No reading: drop the metrics rather than leave defaults (or the
             // last success) standing as if they were current (CSD-030).
             val failure = ReadFailure.of(e)
@@ -369,7 +367,7 @@ class TelemetryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to load destinations: ${errorForLog(e)}")
+                logError(method, "Failed to load destinations: ${e.message}")
                 val failure = ReadFailure.of(e)
                 _exportDestinations.value = emptyList()
                 _telemetryData.update { it.copy(destinationsRead = false, destinationsFailure = failure) }
@@ -436,7 +434,7 @@ class TelemetryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Did not land: ${errorForLog(e)}")
+                logError(method, "Did not land: ${e::class.simpleName}: ${e.message}")
                 destinationWriteOutcome(e)
             }
             _writing.value = false
@@ -505,7 +503,7 @@ class TelemetryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Test did not land: ${errorForLog(e)}")
+                logError(method, "Test did not land: ${e::class.simpleName}: ${e.message}")
                 when (val no = destinationWriteOutcome(e)) {
                     is DestinationWrite.Declined -> DestinationTest.Declined(destinationId, no.because)
                     DestinationWrite.Unknown -> DestinationTest.Unknown(destinationId)

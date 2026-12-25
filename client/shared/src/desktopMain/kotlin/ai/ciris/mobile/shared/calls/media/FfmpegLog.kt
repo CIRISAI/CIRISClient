@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.calls.media
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import org.bytedeco.ffmpeg.avutil.LogCallback
 import org.bytedeco.ffmpeg.global.avutil.av_log_get_level
@@ -70,14 +69,6 @@ internal class FfmpegLogLimiter(
     }
 }
 
-/**
- * FFmpeg's line without the name of what it did not find: a shared window is named by its title, which holds the name of
- * the document in it, and a camera by the name somebody gave it.
- */
-internal fun ffmpegLineForLog(line: String): String = line.replace(NAMED, "$1...$2")
-
-private val NAMED = Regex("""(window '|with name \[).*('|])""")
-
 /** Puts FFmpeg's log through [FfmpegLogLimiter] into the app's log, in place of FFmpeg's raw stderr. */
 internal object FfmpegLog {
     private val limiter = FfmpegLogLimiter()
@@ -88,7 +79,7 @@ internal object FfmpegLog {
                 if (level > av_log_get_level()) return
                 val line = msg.string.trimEnd()
                 if (line.isEmpty()) return
-                limiter.admit(ffmpegLineForLog(line)).forEach { PlatformLogger.w("FFmpeg", it) }
+                limiter.admit(line).forEach { PlatformLogger.w("FFmpeg", it) }
             } catch (_: Throwable) {
                 // Never let a log line throw back into native code.
             }
@@ -101,7 +92,7 @@ internal object FfmpegLog {
         setLogCallback(Callback)
         true
     } catch (t: Throwable) {
-        PlatformLogger.w("FFmpeg", "log hook not installed: ${errorForLog(t)}")
+        PlatformLogger.w("FFmpeg", "log hook not installed: $t")
         false
     }
 }

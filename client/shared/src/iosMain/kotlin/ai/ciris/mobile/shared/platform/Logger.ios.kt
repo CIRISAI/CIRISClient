@@ -23,47 +23,51 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual object PlatformLogger {
     actual fun d(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.DEBUG.priority) {
-            val line = lineForLog(message)
-            println("D/$tag: $line")
-            systemLog(CIRIS_OSLOG_DEBUG, "D/$tag: $line")
-            DebugLogBuffer.add("DEBUG", tag, line)
-            KMPFileLogger.log("DEBUG", tag, line)
+            println("D/$tag: $message")
+            systemLog(CIRIS_OSLOG_DEBUG, "D/$tag: $message")
+            DebugLogBuffer.add("DEBUG", tag, message)
+            KMPFileLogger.log("DEBUG", tag, message)
         }
     }
 
     actual fun i(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.INFO.priority) {
-            val line = lineForLog(message)
-            println("I/$tag: $line")
+            println("I/$tag: $message")
             // DEFAULT, not INFO: the unified log keeps INFO in memory only unless asked,
             // and an info line should still be there in a sysdiagnose an hour later.
-            systemLog(CIRIS_OSLOG_DEFAULT, "I/$tag: $line")
-            DebugLogBuffer.add("INFO", tag, line)
-            KMPFileLogger.log("INFO", tag, line)
+            systemLog(CIRIS_OSLOG_DEFAULT, "I/$tag: $message")
+            DebugLogBuffer.add("INFO", tag, message)
+            KMPFileLogger.log("INFO", tag, message)
         }
     }
 
     actual fun w(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.WARN.priority) {
-            val line = lineForLog(message)
-            println("W/$tag: $line")
-            systemLog(CIRIS_OSLOG_DEFAULT, "W/$tag: $line")
-            DebugLogBuffer.add("WARN", tag, line)
-            KMPFileLogger.log("WARN", tag, line)
+            println("W/$tag: $message")
+            systemLog(CIRIS_OSLOG_DEFAULT, "W/$tag: $message")
+            DebugLogBuffer.add("WARN", tag, message)
+            KMPFileLogger.log("WARN", tag, message)
         }
     }
 
     actual fun e(tag: String, message: String) {
         if (LogConfig.minLevel.priority <= LogLevel.ERROR.priority) {
-            val line = lineForLog(message)
-            println("E/$tag: $line")
-            systemLog(CIRIS_OSLOG_ERROR, "E/$tag: $line")
-            DebugLogBuffer.add("ERROR", tag, line)
-            KMPFileLogger.log("ERROR", tag, line)
+            println("E/$tag: $message")
+            systemLog(CIRIS_OSLOG_ERROR, "E/$tag: $message")
+            DebugLogBuffer.add("ERROR", tag, message)
+            KMPFileLogger.log("ERROR", tag, message)
         }
     }
 
-    actual fun e(tag: String, message: String, throwable: Throwable) = e(tag, "$message\n${framesForLog(throwable).take(500)}")
+    actual fun e(tag: String, message: String, throwable: Throwable) {
+        if (LogConfig.minLevel.priority <= LogLevel.ERROR.priority) {
+            val stackTrace = throwable.stackTraceToString().take(500)
+            println("E/$tag: $message\n$stackTrace")
+            systemLog(CIRIS_OSLOG_ERROR, "E/$tag: $message\n$stackTrace")
+            DebugLogBuffer.add("ERROR", tag, "$message\n$stackTrace")
+            KMPFileLogger.log("ERROR", tag, "$message\n$stackTrace")
+        }
+    }
 
     /** The unified log is one more place a line goes; it never costs the caller its log call. */
     private fun systemLog(level: Int, line: String) {

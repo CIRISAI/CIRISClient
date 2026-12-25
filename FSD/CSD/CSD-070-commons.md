@@ -63,7 +63,7 @@ screen: Commons
 `nav_map` derives `destination_more -> nav_more_decisions ->
 nav_epistemic_commons` — More › decisions (CSD-149 §2.7, `ShellEntry.MORE_DECISIONS`),
 beside Health & Reputation and the environment snapshot: *how the circle is doing and
-what it is weighing.* Not under Rules and not under any settings surface,
+what it is weighing.* The row is there only on a device that serves the routes (§3). Not under Rules and not under any settings surface,
 because `/v1/admin` and `/v1/mesh-config` are authority acting **on** a node and
 this is the commons acting on itself; one member is enough to raise a brake, and
 no owner privilege is exercised anywhere on the screen.
@@ -468,18 +468,10 @@ commons) answers each of them with an empty 404, and the AI assistant's front
 door with its own `{"detail":"Not Found"}`. Neither names an arm, so neither is
 an answer of the surface: `txt_commons_error` says "This isn't available on this
 device yet." (`mobile.chat_moderation_not_on_this_node`), never the status line. The
-page is not offered there at all.
-
-**Where the code is behind the card.**
-
-```yaml csd:code_gaps
-- id: offered-where-the-device-has-none
-  card: 'the page is offered only where the device serves the commons routes (section 3)'
-  code: 'the page is in the app''s navigation whatever the device serves, so on a server from 0.6 on it opens on a form that can only answer that it isn''t available'
-  issue: 'CIRISClient#722'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/EpistemicNav.kt
-  open_until: 'commonsServed|servesCommons'
-```
+page is not offered there at all: its row under More, decisions is drawn only on a
+device of edition 1, the 0.5 line (`servesCommons`, `EpistemicNav.kt`), which is the
+one that has the routes. A device that has not said which edition it is
+(`GET /v1/federation/conformance`) gets no row either.
 
 ## 4. Flow (how)
 

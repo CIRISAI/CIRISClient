@@ -161,9 +161,11 @@ class DataPageVisitTest {
         a.lens = { throw no(404) }
         vm.refresh()
         assertIs<ReadFailure.Failed>(vm.pageFailure.value, "every device answers this read: a 404 is no fact about it")
+        assertIs<ReadFailure.Failed>(vm.accordFailure.value, "nor about the adapter, whose route was not asked: no Enable")
         a.lens = { throw no(401) }
         vm.refresh()
         assertEquals("auth.session_expired", assertIs<ReadFailure.Refused>(vm.pageFailure.value).textKey)
+        assertEquals("auth.session_expired", assertIs<ReadFailure.Refused>(vm.accordFailure.value, "the sharing card's reason is the page's").textKey)
         a.lens = { identifier() }
         vm.refresh()
         assertNull(vm.pageFailure.value)

@@ -83,7 +83,7 @@ actual object AppRestarter {
             exitProcess(0)
 
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to restart app: ${errorForLog(e)}")
+            Log.e(TAG, "Failed to restart app: ${e.message}", e)
 
             // Fallback: just try to start the activity directly
             try {
@@ -97,7 +97,7 @@ actual object AppRestarter {
                 android.os.Process.killProcess(android.os.Process.myPid())
                 exitProcess(0)
             } catch (e2: Exception) {
-                Log.e(TAG, "Fallback restart also failed: ${errorForLog(e2)}")
+                Log.e(TAG, "Fallback restart also failed: ${e2.message}", e2)
             }
         }
     }

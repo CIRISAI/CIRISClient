@@ -322,12 +322,12 @@ class GroupPageDrawnTest {
     // csd-case: CSD-103 remove=refused
     // csd-case: CSD-103 result=refused
     @Test
-    fun aRefusedRemovalIsSaidInTheNodesWordsAndTheRowStays() = onPage { node ->
+    fun aRefusedRemovalSaysWhyAndTheRowStays() = onPage { node ->
         node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         press(remove("room-bo"))
         confirm("community_remove")
         until("the refusal is said") { drawn(CommunityTags.REFUSAL) }
-        assertEquals(listOf(english("community.not_a_member"), "room-bo"), said(CommunityTags.REFUSAL))
+        assertEquals(listOf(english("community.not_a_member")), said(CommunityTags.REFUSAL), "the sentence alone: what the node sends with it is the person's key")
         assertTrue(drawn(member("room-bo")))
         assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.WRITE_UNKNOWN))
         settled(node)
@@ -593,6 +593,16 @@ class GroupPageDrawnTest {
         confirm(InviteTags.CONFIRM_SEAT)
         says(CommunityTags.REFUSAL, "community.already_voiced")
         until("what waits is read again") { node.asked(GroupNode.HELD) == 2 && drawn(APPROVE) }
+    }
+
+    /** A removal's `community.not_a_member` is about the person it names; a voice's is about the reader, whom the group took out meanwhile. */
+    @Test
+    fun aVoiceOfSomebodyNoLongerInTheGroupSaysThatOfThem() = onPage(waiting()) { node ->
+        node[VOICE] = GroupNode.no(404, "community.not_a_member", "you hold no seated key in room $ID on this node")
+        press(APPROVE)
+        confirm(InviteTags.CONFIRM_SEAT)
+        until("the refusal is said") { drawn(CommunityTags.REFUSAL) }
+        assertEquals(listOf(english("drive.not_a_member")), said(CommunityTags.REFUSAL))
     }
 
     // csd-case: CSD-106 approve_seat=failed

@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.api.ClientContactsApi
 import ai.ciris.mobile.shared.api.ConsentWithdrawApi
 import ai.ciris.mobile.shared.api.ContactsApi
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.util.ContactCodeFormat
 import ai.ciris.mobile.shared.api.isRouteMissing
 import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
@@ -605,7 +604,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!mine()) return@launch
                 _listRead.value = ContactsRead.Failed(null)
-                PlatformLogger.e(tag, "[listContacts] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[listContacts] ${e.message}", e)
             } finally {
                 // The new node's own read (nodeChanged → refresh) owns these
                 // flags once the node has moved; this read's completion says
@@ -719,7 +718,7 @@ class ContactsViewModel(
             }
             emptyMap()
         } catch (e: Exception) {
-            PlatformLogger.w(tag, "[pairRoomInvites] ${errorForLog(e)}")
+            PlatformLogger.w(tag, "[pairRoomInvites] ${e.message}")
             emptyMap()
         }
         if (!current(epoch, url) || request != invitesRequest) return
@@ -765,7 +764,7 @@ class ContactsViewModel(
                 if (v == visit) _declineRefusal.value = NodeRefusal(null, null, 0)
                 publishOutcome(PeopleOutcome.DeclineFailed, v)
                 refreshPairInvites(epoch, url)
-                PlatformLogger.e(tag, "[declinePairInvite] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[declinePairInvite] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _declining.value = null
             }
@@ -799,7 +798,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!current(epoch, url)) return@launch
                 _error.value = READ_FAILED
-                PlatformLogger.e(tag, "[listFederationPeers] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[listFederationPeers] ${e.message}", e)
             } finally {
                 if (current(epoch, url)) _loading.value = false
             }
@@ -1247,7 +1246,7 @@ class ContactsViewModel(
                     return@launch
                 } catch (e: Exception) {
                     if (!current(epoch, url)) return@launch
-                    PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} ask failed: ${errorForLog(e)}; will ask again")
+                    PlatformLogger.w(tag, "[pending] request=${requestIds[code] ?: "none"} ask failed: ${e.message}; will ask again")
                     updatePending(code) { it.copy(attempts = it.attempts + 1) }
                     if (rereadOnce) { rereadOnce = false; refreshContacts() }
                 }
@@ -1365,7 +1364,7 @@ class ContactsViewModel(
                 if (v == visit) _removal.value = ContactRemoval.NotKnown(trimmed)
                 publishOutcome(PeopleOutcome.RemoveFailed(trimmed, name), v)
                 refreshContacts()
-                PlatformLogger.e(tag, "[removeContact] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[removeContact] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _removing.value = null
             }
@@ -1455,7 +1454,7 @@ class ContactsViewModel(
             } catch (e: Exception) {
                 if (!isCurrent(epoch, request)) return@launch
                 _contactCode.value = ContactCodeState.Failed
-                PlatformLogger.e(tag, "[contactCode] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[contactCode] ${e.message}", e)
             }
         }
     }
@@ -1496,7 +1495,7 @@ class ContactsViewModel(
         } catch (e: Exception) {
             if (!isCurrent(epoch, request)) return
             _contactCode.value = codeNotRead(e)
-            PlatformLogger.w(tag, "[contactCode] the list was not read again: ${errorForLog(e)}")
+            PlatformLogger.w(tag, "[contactCode] the list was not read again: ${e.message}")
         }
     }
 
@@ -1626,7 +1625,7 @@ class ContactsViewModel(
         }
         PlatformLogger.d(
             tag,
-            "applySearch q=${q.length} characters → ${_peers.value.size}/${_allPeers.value.size} peers, " +
+            "applySearch q=${q.take(20)} → ${_peers.value.size}/${_allPeers.value.size} peers, " +
                 "${_contacts.value.size}/${_allContacts.value.size} contacts",
         )
     }

@@ -2,12 +2,14 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.declinedBecause
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.AccordEditionGate
 import ai.ciris.mobile.shared.models.federation.AccordEventDto
 import ai.ciris.mobile.shared.models.federation.AccordFamilyDto
 import ai.ciris.mobile.shared.models.federation.AccordHolderDto
 import ai.ciris.mobile.shared.models.federation.AccordHaltStatusResponse
+import ai.ciris.mobile.shared.models.federation.AccordHistoryEventDto
 import ai.ciris.mobile.shared.models.federation.AccordInvocationDto
 import ai.ciris.mobile.shared.models.federation.CiKeyTargetInput
 import ai.ciris.mobile.shared.models.federation.GenesisSeedState
@@ -15,7 +17,6 @@ import ai.ciris.mobile.shared.models.federation.PendingCoscrubDto
 import ai.ciris.mobile.shared.models.federation.RemintSourceDto
 import ai.ciris.mobile.shared.models.federation.genesisSeedDisplay
 import ai.ciris.mobile.shared.localization.LocalizationHelper
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -112,6 +113,14 @@ class AccordViewModel(
     private val _announcements = MutableStateFlow<List<AccordEventDto>>(emptyList())
     val announcements: StateFlow<List<AccordEventDto>> = _announcements.asStateFlow()
 
+    private val _history = MutableStateFlow<List<AccordHistoryEventDto>>(emptyList())
+    /** The accord's rows as this device lists them, newest first. Empty until [historyRead] is answered. */
+    val history: StateFlow<List<AccordHistoryEventDto>> = _history.asStateFlow()
+
+    private val _historyRead = MutableStateFlow(AccordRead.ASKING)
+    /** How the read of [history] went. The earlier mesh has no such rows: its lists are [drills] and [announcements]. */
+    val historyRead: StateFlow<AccordRead> = _historyRead.asStateFlow()
+
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
@@ -147,8 +156,8 @@ class AccordViewModel(
                 ) { loadOnce() }
                 if (done != null) _error.value = null
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[firstLoad] ${errorForLog(e)}")
-                _error.value = "Couldn't load the accord: ${e.message}"
+                PlatformLogger.w(TAG, "[firstLoad] ${e.message}")
+                _error.value = readFailedText()
             } finally {
                 _loading.value = false
             }
@@ -169,8 +178,8 @@ class AccordViewModel(
                 loadOnce()
                 _error.value = null
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
-                _error.value = "Couldn't load the accord: ${e.message}"
+                PlatformLogger.w(TAG, "[refresh] ${e.message}")
+                _error.value = readFailedText()
             } finally {
                 _loading.value = false
             }
@@ -178,42 +187,72 @@ class AccordViewModel(
     }
 
     /**
+     * The page's one error line after a load. Each part that failed says so in its own place, so this says no more than
+     * that; only while the halt itself is unread does it say that this is no report about a halt.
+     */
+    private fun readFailedText(): String = LocalizationHelper.getString(
+        if (_haltRead.value == AccordRead.ANSWERED) "mobile.accord_read_partly_failed" else "mobile.accord_read_failed",
+    )
+
+    /**
      * One read of the card's surfaces. The halt is asked first and alone: no other
-     * read may stop it, and a failed read never keeps the last answer drawn. Each
-     * of family, roster and invocations is its own read with its own [AccordRead];
-     * the first failure is rethrown at the end so the error banner still draws.
+     * read may stop it, and a failed read never keeps the last answer drawn, nor does one
+     * that waits for its turn: the last load's answers go all at once. Each
+     * of family, roster, invocations and history is its own read with its own [AccordRead];
+     * the first failure is rethrown at the end so the error banner still draws. A read the
+     * device refused, or one it has not judged yet, is no failure: its section says it.
      */
     private suspend fun loadOnce() {
-        var failure: Exception? = readHalt()
         _familyRead.value = AccordRead.ASKING
         _family.value = null
+        letGoOfRoster()
+        letGoOfPending()
+        letGoOfHistory()
+        var failure: Exception? = readHalt()
         try {
             _family.value = apiClient.getAccordFamily()
             _familyRead.value = AccordRead.ANSWERED
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] family: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] family: ${e.message}")
             _familyRead.value = if (e is NodeRefusal) AccordRead.REFUSED else AccordRead.FAILED
-            failure = failure ?: e
+            if (_familyRead.value == AccordRead.FAILED) failure = failure ?: e
         }
         // Always read: an earlier failure must not skip the roster and pending reads.
         val rosterFailure = readRosterAndPending()
         failure = failure ?: rosterFailure
         run {
             run {
-                readEvents()
+                val historyFailure = readEvents()
+                failure = failure ?: historyFailure
                 // The owner's nodes — the admit-node target picker selects from these.
                 _ownedNodes.value = try {
                     apiClient.getOwnedNodes().nodes.map { it.keyId }.filter { it.isNotBlank() }
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] owned-nodes: ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[refresh] owned-nodes: ${e.message}")
                     emptyList()
                 }
                 loadEarlierMeshLists()
             }
         }
         failure?.let { throw it }
+    }
+
+    private fun letGoOfRoster() {
+        _rosterRead.value = AccordRead.ASKING
+        _holders.value = emptyList()
+        _holderThreshold.value = null
+    }
+
+    private fun letGoOfPending() {
+        _pendingRead.value = AccordRead.ASKING
+        _invocations.value = emptyList()
+    }
+
+    private fun letGoOfHistory() {
+        _historyRead.value = AccordRead.ASKING
+        _history.value = emptyList()
     }
 
     /** The halt-status read, alone. Clears "outcome unknown" only when the node answers. */
@@ -228,24 +267,45 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] halt-status: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] halt-status: ${e.message}")
             _haltRead.value = AccordRead.FAILED
             e
         }
     }
 
-    /** The drills and announcements. A failure keeps the lists as they were (an ordinary gap). */
-    private suspend fun readEvents() {
-        try {
+    /**
+     * The accord's history. The earlier mesh sends drills and announcements alone, and a failure there keeps the lists
+     * as they were (an ordinary gap); [history] never keeps an earlier answer. The failure is returned on every other
+     * device, whose page draws [history].
+     */
+    private suspend fun readEvents(): Exception? {
+        letGoOfHistory()
+        return try {
             val events = apiClient.listAccordEvents()
-            _drills.value = events.drills
-            _announcements.value = events.announcements
+            if (events != null) {
+                _drills.value = events.drills
+                _announcements.value = events.announcements
+            }
+            val rows = events?.events
+            // Edition 2 answers with every row, or it has no such route: an answer without them was not one about the history.
+            if (events != null && rows == null && edition() == NodeEdition.EDITION_2) {
+                throw IllegalStateException("the accord's history came without its rows")
+            }
+            _history.value = rows.orEmpty().asReversed()
+            _historyRead.value = if (rows == null) AccordRead.NOT_ON_NODE else AccordRead.ANSWERED
+            null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] events: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] events: ${e.message}")
+            _historyRead.value = refusedOrFailed(e)
+            e.takeIf { _historyRead.value == AccordRead.FAILED && edition() != NodeEdition.EDITION_1 }
         }
     }
+
+    /** A list the device refused with a reason, or one that failed: an error answer that names no reason is a failure. */
+    private fun refusedOrFailed(e: Exception): AccordRead =
+        if (e is NodeRefusal && e.reasonId != null) AccordRead.REFUSED else AccordRead.FAILED
 
     /**
      * Read the roster again, for a holder picker that opens on a roster the node did not
@@ -258,12 +318,13 @@ class AccordViewModel(
         viewModelScope.launch { readRosterAndPending() }
     }
 
-    /** The holder roster and the pending invocations, each with its own [AccordRead]; the first failure is returned. */
+    /**
+     * The holder roster and the pending invocations, each with its own [AccordRead]; the first that failed is returned.
+     * A refusal is not one.
+     */
     private suspend fun readRosterAndPending(): Exception? {
         var failure: Exception? = null
-        _rosterRead.value = AccordRead.ASKING
-        _holders.value = emptyList()
-        _holderThreshold.value = null
+        letGoOfRoster()
         try {
             val roster = if (edition() == NodeEdition.EDITION_2) {
                 // 0.6: the roster is `GET /v1/accord/holders`, each holder its `identity_ref`.
@@ -285,16 +346,13 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] holders: ${errorForLog(e)}")
-            _rosterRead.value = when {
-                e is NodeRefusal && e.reasonId == "accord.holders_not_judged" -> AccordRead.NOT_JUDGED
-                e is NodeRefusal -> AccordRead.REFUSED
-                else -> AccordRead.FAILED
-            }
-            failure = failure ?: e
+            PlatformLogger.w(TAG, "[refresh] holders: ${e.message}")
+            _rosterRead.value =
+                if (e is NodeRefusal && e.reasonId == "accord.holders_not_judged") AccordRead.NOT_JUDGED
+                else refusedOrFailed(e)
+            if (_rosterRead.value == AccordRead.FAILED) failure = failure ?: e
         }
-        _pendingRead.value = AccordRead.ASKING
-        _invocations.value = emptyList()
+        letGoOfPending()
         try {
             val pending = apiClient.getAccordInvocations()
             if (pending == null) {
@@ -306,9 +364,9 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] invocations: ${errorForLog(e)}")
-            _pendingRead.value = if (e is NodeRefusal) AccordRead.REFUSED else AccordRead.FAILED
-            failure = failure ?: e
+            PlatformLogger.w(TAG, "[refresh] invocations: ${e.message}")
+            _pendingRead.value = refusedOrFailed(e)
+            if (_pendingRead.value == AccordRead.FAILED) failure = failure ?: e
         }
         return failure
     }
@@ -331,7 +389,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] canonical-servers: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] canonical-servers: ${e.message}")
             emptyList()
         }
         _canonicalWithdrawals.value = try {
@@ -339,7 +397,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] canonical-withdrawals: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] canonical-withdrawals: ${e.message}")
             emptyList()
         }
         _pendingCoscrubs.value = try {
@@ -347,7 +405,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] pending-coscrubs: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] pending-coscrubs: ${e.message}")
             emptyList()
         }
     }
@@ -403,8 +461,7 @@ class AccordViewModel(
         userPin: String?,
     ): Boolean {
         if (holderKeyId.isBlank() || mldsaUsbPath.isBlank() || userPin.isNullOrBlank()) {
-            _error.value =
-                "Choose your accord holder key, USB folder, and PIN in “Sign as holder” first."
+            _error.value = LocalizationHelper.getString("mobile.accord_sign_as_holder_needed")
             return false
         }
         return true
@@ -425,10 +482,10 @@ class AccordViewModel(
         PlatformLogger.w(
             TAG,
             if (e is NodeRefusal) "[$verb] refused status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}"
-            else "[$verb] ${errorForLog(e)}",
+            else "[$verb] ${e.message}",
         )
         if (!isNoAnswer(e)) {
-            _error.value = holderActionError(e, verb)
+            _error.value = holderActionError(e)
             return
         }
         val said = LocalizationHelper.getString(noAnswerKey)
@@ -454,22 +511,19 @@ class AccordViewModel(
         else -> true
     }
 
-    /** Shared holder-action refusal mapping: the node's id first, then the status. */
-    private fun holderActionError(e: Exception, verb: String): String {
+    /** Why a holder's act was declined: the sentence for the device's reason, else its own words, never a status. */
+    private fun holderActionError(e: Exception): String {
         if (e is NodeRefusal) {
             e.reasonId?.let { id ->
                 val text = LocalizationHelper.getString(id)
                 if (text != id) return text
             }
             e.detail?.let { return it }
-            return when (e.statusCode) {
-                401 -> "Sign in as the owner first, then $verb."
-                403 -> "This node isn't a current accord holder."
-                501 -> "This build lacks pkcs11 — signing needs the YubiKey."
-                else -> "Couldn't $verb (${e.statusCode})."
-            }
         }
-        return "This build lacks pkcs11 — signing needs the YubiKey."
+        return declinedBecause(e) ?: LocalizationHelper.getString(
+            if (e is NodeRefusal && e.statusCode != 501) "mobile.accord_declined_no_reason"
+            else "mobile.provision_holder_err_pkcs11",
+        )
     }
 
     /**
@@ -705,7 +759,7 @@ class AccordViewModel(
                     _resolvedTarget.value = ResolvedTarget(keyId, peer.pubkeyEd25519Base64, ml)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[resolveTargetNode] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[resolveTargetNode] ${e.message}")
                 _error.value = "Couldn't load $keyId's keys: ${e.message}"
             }
         }
@@ -752,7 +806,7 @@ class AccordViewModel(
                     "Admitted $targetKeyId — admission records saved to ${res.savedTo}."
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[admitNode] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[admitNode] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -847,7 +901,7 @@ class AccordViewModel(
             try {
                 _canonicalServers.value = apiClient.listCanonicalServers().servers
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadCanonicalServers] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadCanonicalServers] ${e.message}")
             }
         }
     }
@@ -903,7 +957,7 @@ class AccordViewModel(
                 refresh()
                 loadCanonicalServers()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[withdrawCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[withdrawCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -935,7 +989,7 @@ class AccordViewModel(
                     _canonicalResolvedTarget.value = ResolvedTarget(keyId, peer.pubkeyEd25519Base64, ml)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[resolveCanonicalTarget] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[resolveCanonicalTarget] ${e.message}")
                 _error.value = "Couldn't load $keyId's keys: ${e.message}"
             }
         }
@@ -993,7 +1047,7 @@ class AccordViewModel(
                 refresh()
                 loadCanonicalServers()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addCanonicalServer] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[addCanonicalServer] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1014,7 +1068,7 @@ class AccordViewModel(
             try {
                 _pendingCoscrubs.value = apiClient.listPendingCoscrubs()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadPendingCoscrubs] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadPendingCoscrubs] ${e.message}")
             }
         }
     }
@@ -1063,7 +1117,7 @@ class AccordViewModel(
                 loadCanonicalServers()
                 loadPendingCoscrubs()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[proposeCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[proposeCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1120,7 +1174,7 @@ class AccordViewModel(
                 loadPendingCoscrubs()
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1170,7 +1224,7 @@ class AccordViewModel(
                 loadCanonicalServers()
                 loadPendingCoscrubs()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[proposeCiKeys] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[proposeCiKeys] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1218,7 +1272,7 @@ class AccordViewModel(
                 loadPendingCoscrubs()
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignCiKeys] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignCiKeys] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1263,7 +1317,7 @@ class AccordViewModel(
                 refresh()
                 loadCanonicalServers()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[supersedeCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[supersedeCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1296,7 +1350,7 @@ class AccordViewModel(
             try {
                 _remintSource.value = apiClient.getGenesisRemintSource()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadRemintSource] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadRemintSource] ${e.message}")
                 _error.value = "Couldn't load the re-mint source: ${e.message}"
             }
         }
@@ -1393,7 +1447,7 @@ class AccordViewModel(
                     "Proposed the seed — ${res.authorizationsHave} of ${res.authorizationsNeeded} " +
                         "authorization(s). Hand the device to the next holder to cosign."
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[proposeGenesis] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[proposeGenesis] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1443,7 +1497,7 @@ class AccordViewModel(
                         "authorization(s). Another holder must still authorize."
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignGenesis] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignGenesis] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1478,7 +1532,7 @@ class AccordViewModel(
                         .sortedByDescending { it.version },
                 )
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadFamilyHistory] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadFamilyHistory] ${e.message}")
                 FamilyHistoryState.Failed(ai.ciris.mobile.shared.models.federation.trustRootFailure(e))
             }
         }

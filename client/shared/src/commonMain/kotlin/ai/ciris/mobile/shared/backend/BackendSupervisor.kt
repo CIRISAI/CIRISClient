@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.backend
 
-import ai.ciris.mobile.shared.platform.wordsForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -288,7 +287,7 @@ class BackendSupervisor(
 
         result.onFailure { e ->
             lastError = e.message ?: e::class.simpleName ?: "revive failed"
-            log("revive attempt $attempt failed: ${wordsForLog(lastError)}")
+            log("revive attempt $attempt failed: $lastError")
             if (e is HomeInUseException) attempts = policy.maxAttempts
             if (attempts >= policy.maxAttempts) {
                 _state.value = BackendState.GaveUp(attempts, lastError)

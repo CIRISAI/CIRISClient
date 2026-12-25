@@ -907,7 +907,7 @@ def setup_android_environment():
         logger.info(f"Loading configuration from {env_file}")
         load_dotenv(env_file, override=True)
         logger.info(f"Loaded .env - OPENAI_API_KEY set: {bool(os.environ.get('OPENAI_API_KEY'))}")
-        logger.info(f"Loaded .env - OPENAI_API_BASE set: {bool(os.environ.get('OPENAI_API_BASE'))}")
+        logger.info(f"Loaded .env - OPENAI_API_BASE: {os.environ.get('OPENAI_API_BASE', 'NOT SET')}")
     else:
         logger.info(f"No .env file at {env_file} - is_first_run() will detect this")
 
@@ -966,7 +966,7 @@ async def start_mobile_runtime():
 
     logger.info("Starting CIRIS on-device runtime...")
     logger.info("API endpoint: http://0.0.0.0:8080 (binding all interfaces)")
-    logger.info(f"LLM endpoint configured: {bool(os.environ.get('OPENAI_API_BASE'))}")
+    logger.info(f"LLM endpoint: {os.environ.get('OPENAI_API_BASE', 'NOT CONFIGURED')}")
 
     # On Android, we skip file-based config loading and use defaults directly
     # since the app doesn't have access to config/essential.yaml

@@ -125,7 +125,7 @@ class ScheduledTaskBroadcastReceiver : BroadcastReceiver() {
                 setPackage(context.packageName)
             }
             context.sendBroadcast(intent)
-            PlatformLogger.e(TAG, "Sent task failed broadcast: $taskId, ${errorMessage.length} characters")
+            PlatformLogger.e(TAG, "Sent task failed broadcast: $taskId - $errorMessage")
         }
     }
 
@@ -139,7 +139,7 @@ class ScheduledTaskBroadcastReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             ACTION_EXECUTE_TASK -> {
-                PlatformLogger.i(TAG, "Execute task requested: $taskId")
+                PlatformLogger.i(TAG, "Execute task requested: $taskName ($taskId)")
 
                 // Show notification that task is starting
                 ScheduledTaskNotifications.showImmediateNotification(
@@ -153,12 +153,12 @@ class ScheduledTaskBroadcastReceiver : BroadcastReceiver() {
             }
 
             ACTION_TASK_STARTED -> {
-                PlatformLogger.i(TAG, "Task started: $taskId")
+                PlatformLogger.i(TAG, "Task started: $taskName ($taskId)")
                 listener?.onTaskStarted(taskId, taskName)
             }
 
             ACTION_TASK_COMPLETED -> {
-                PlatformLogger.i(TAG, "Task completed: $taskId")
+                PlatformLogger.i(TAG, "Task completed: $taskName ($taskId)")
 
                 // Show completion notification
                 ScheduledTaskNotifications.showImmediateNotification(
@@ -172,7 +172,7 @@ class ScheduledTaskBroadcastReceiver : BroadcastReceiver() {
             }
 
             ACTION_TASK_FAILED -> {
-                PlatformLogger.e(TAG, "Task failed: $taskId, ${message?.length ?: 0} characters")
+                PlatformLogger.e(TAG, "Task failed: $taskId - $message")
 
                 // Show failure notification
                 ScheduledTaskNotifications.showImmediateNotification(
