@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7367 keys in 29 languages.**
+**7314 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6053 |
+| client | 6001 |
 | server | 518 |
 | agent | 28 |
-| unclaimed | 768 |
+| unclaimed | 767 |
 
 ## Held in the app
 
@@ -26,15 +26,15 @@ bound: the node serves that screen once it answers.
 | Set | Keys |
 |---|---|
 | connect | 30 |
-| startup | 19 |
+| startup | 18 |
 
 ## Duplicates
 
-403 English strings sit under 1101 keys.
+399 English strings sit under 1091 keys.
 
-- **Same in every language:** 91 groups, 194 keys.
+- **Same in every language:** 90 groups, 191 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 288 groups, 855 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 285 groups, 848 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 24 groups, 52 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 139 keys, 46 of them duplicates.
@@ -83,10 +83,10 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `admin` | 55 |
 | `setup` | 54 |
 | `adapters` | 43 |
-| `network` | 41 |
+| `network` | 42 |
 | `drive` | 37 |
 | `mesh_config` | 33 |
-| `commons` | 30 |
+| `commons` | 28 |
 | `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |
@@ -113,6 +113,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `decisions` | 2 |
 | `auth` | 1 |
 | `call_room_has_no_key` | 1 |
+| `config` | 1 |
 | `erasure_not_in_62` | 1 |
 | `families` | 1 |
 | `files_chunked_not_served` | 1 |
@@ -141,5 +142,4 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `setup_validation_trace_consent_required` | 1 |
 | `setup_validation_username_required` | 1 |
 | `setup_validation_username_reserved` | 1 |
-| `transport` | 1 |
 | `write_author_has_no_wrap_target` | 1 |

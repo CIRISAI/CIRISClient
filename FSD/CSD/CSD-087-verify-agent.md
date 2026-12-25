@@ -146,7 +146,7 @@ fence below, not in the model: no host sends them yet.
 ```yaml csd:inputs
 context: []
 local:
-  # The build hash typed into the field (VerifyAgentScreen.kt:271, :345-353). Kept per node URL, so it survives the
+  # The build hash typed into the field (VerifyAgentScreen.kt:229, :271-279). Kept per node URL, so it survives the
   # form going away and coming back; the model keeps one node (CSD5 section 6).
   hash: {type: text}
 reads:
@@ -198,8 +198,8 @@ reads:
     carries:
       answer: {type: enum, values: [not_served, limited], keyed_on: error}
 defs:
-  # The node declared registry:lookup: the notice returns nothing and the form is drawn (VerifyAgentScreen.kt:70-71,
-  # :264, :341).
+  # The node declared registry:lookup: the notice returns nothing and the form is drawn (VerifyAgentScreen.kt:67-68,
+  # :222, :270).
   form: "caps = ok and caps.declared = present"
 ```
 
@@ -208,7 +208,7 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
 flow: verify
 instances:
-  # "Verify a build" (mobile.verify_title), always drawn (VerifyAgentScreen.kt:320-325).
+  # "Verify a build" (mobile.verify_title), always drawn (VerifyAgentScreen.kt:259-264).
   - {id: title, primitive: FieldRow}
   # What the declaration says, in exactly one state. `unknown` is the node's own "I could not read my record"
   # (undetermined); `not_on_this_node` is a node that said it does not do this (absent) and one too old to say
@@ -226,12 +226,12 @@ instances:
       unknown:          "caps = ok and caps.declared = undetermined"
       not_on_this_node: "caps = ok and caps.declared in [absent, undeclared]"
       populated:        form
-  # The notice: a title and a sentence for each of the four could-not-serve answers (VerifyAgentScreen.kt:64-133),
+  # The notice: a title and a sentence for each of the four could-not-serve answers (VerifyAgentScreen.kt:61-128),
   # drawn in place of the form. Under `failed` it says this device did not answer (mobile.verify_unreachable_*). It is
   # the frame the `declared` block's states are drawn in, so it names no read of its own (L3 is the block's). It is not
   # drawn while the declaration is out: what the device said before is no answer to this question.
   - {id: capability, primitive: CardShell, present: "caps = failed or (caps = ok and caps.declared != present)"}
-  # The form, only where the node declared the capability (VerifyAgentScreen.kt:341-365). An edit drops the answer and
+  # The form, only where the node declared the capability (VerifyAgentScreen.kt:270-290). An edit drops the answer and
   # lets a check that is out go (`edit`).
   - {id: hash, primitive: Field, var: hash, present: form, on_change: [{drop: [lookup]}]}
   # What the lookup came to, in exactly one state, under the form. `refused` is the AI assistant's rate limiter,
@@ -246,7 +246,7 @@ instances:
       error:            "lookup = failed"
       refused:          "lookup = ok and lookup.answer = limited"
       not_on_this_node: "lookup = ok and lookup.answer = not_served"
-  # The result card (VerifyAgentResult, VerifyAgentScreen.kt:136-213, drawn at :364 once a check came back). For a
+  # The result card (VerifyAgentResult, VerifyAgentScreen.kt:131-195, drawn at :289 once a check came back). For a
   # 404 the card says this device does not verify builds (mobile.verify_absent_title, the notice's words for the
   # same fact); for a 429 it says to wait and check again (mobile.state_too_many_requests); for no answer it
   # says the check could not be made (mobile.verify_unavailable_*). Like the notice, it is the frame the `lookup`
@@ -264,9 +264,9 @@ acts:
   # or `null` (api/NodeReprobe.kt:30-53; `answered`, CIRISApp.kt:1414).
   - {id: reprobe, present: "caps = failed or (caps = ok and caps.declared = undetermined)", effect: [{ask: caps}]}
   # Check again, in the notice, for every answer that is not the capability: an owner can upgrade the node or have
-  # the role conferred at the same address (VerifyAgentScreen.kt:115-131; capabilityProbeAttempt++, CIRISApp.kt:4599).
+  # the role conferred at the same address (VerifyAgentScreen.kt:110-125; capabilityProbeAttempt++, CIRISApp.kt:4599).
   - {id: retry_probe, present: "caps = failed or (caps = ok and caps.declared != present)", effect: [{ask: caps}]}
-  # Check. Disabled while the field is blank or a check is out (VerifyAgentScreen.kt:354-363, the same guard on the
+  # Check. Disabled while the field is blank or a check is out (VerifyAgentScreen.kt:280-288, the same guard on the
   # Button and on testableClickable), and it says which: `reason` for the blank field, mobile.trust_checking while a
   # check is out.
   - id: submit
@@ -275,7 +275,7 @@ acts:
     reason: mobile.verify_hash_needed
     slots: [reason]
     effect: [{ask: lookup}]
-  # Back (mobile.claim_node_back) leaves to the screen that opened this one (VerifyAgentScreen.kt:367-372; CIRISApp.kt).
+  # Back (mobile.claim_node_back) leaves to the screen that opened this one (VerifyAgentScreen.kt:292-297; CIRISApp.kt).
   - {id: back, effect: [{leave: true}]}
 ```
 
@@ -466,7 +466,7 @@ the 404 and the 429 among them, and what is drawn while the device is asked. The
 four verdicts of a record and the discouraged colouring have no test yet.
 
 **`input_verify_hash` is drivable now.** It registers a driver
-(`rememberTextInputDriver`, `VerifyAgentScreen.kt:345`), and
+(`rememberTextInputDriver`, `VerifyAgentScreen.kt:271`), and
 `client/tools/check_ui_drivable.py --list` no longer names it.
 
 **What is observed and what is read from source.** Everything in §2.1's

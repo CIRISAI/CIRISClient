@@ -1,4 +1,7 @@
 {
- "state": "cH",
- "tests": []
+ "state": "rv_x8",
+ "tests": [
+  "*LogsOneStreamTest*",
+  "*RvLogsSessionTest*"
+ ]
 }

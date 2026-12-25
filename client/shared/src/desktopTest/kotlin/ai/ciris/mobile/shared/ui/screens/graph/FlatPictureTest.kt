@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.ui.screens.graph
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.GraphMemoryViewModel
 import ai.ciris.mobile.shared.viewmodels.PageWire
 import ai.ciris.mobile.shared.viewmodels.PageWire.Companion.awaitThat
@@ -10,6 +9,7 @@ import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

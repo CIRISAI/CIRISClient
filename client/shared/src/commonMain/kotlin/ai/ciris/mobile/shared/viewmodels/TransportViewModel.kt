@@ -1,19 +1,14 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AnsweredError
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -61,70 +56,72 @@ class TransportViewModel(
     val state: StateFlow<TransportScreenState> = _state.asStateFlow()
 
     private var dataLoadStarted = false
-    private var identityJob: Job? = null
-    private var radioJob: Job? = null
 
-    /** How often the saved radio values were asked for: an Apply that was overtaken by such a read reads them again. */
-    private var radioAsks = 0
-
-    /**
-     * The page opens. A visit has asked nothing yet, so nothing of the last one is drawn as its answer
-     * (CIRISClient#701): what that one still had out is stopped and the page starts afresh, then both reads are asked.
-     * An Apply that is still out goes on, and holds the button until it ends. Idempotent within a visit.
-     */
+    /** Begin loading current-transport facts. Idempotent; call on screen show. */
     fun startPolling() {
         if (dataLoadStarted) return
         dataLoadStarted = true
-        identityJob?.cancel()
-        radioJob?.cancel()
-        _state.update { TransportScreenState(isSaving = it.isSaving) }
         loadTransports()
         loadRadioConfig()
     }
 
-    /** The page is left: the next time it opens is a visit of its own. */
+    /** Allow a fresh load next time the screen becomes visible. */
     fun stopPolling() {
         dataLoadStarted = false
-        identityJob?.cancel()
-        radioJob?.cancel()
     }
 
-    /** Both reads again, and the line about the last Apply goes. Never off (CSD-031, act `refresh`). */
     fun refresh() {
-        _state.update { it.copy(apply = RadioApply.None) }
         loadTransports()
         loadRadioConfig()
     }
 
-    /** Asks for this device's own identity: its address, its peers, what it can carry. The last answer goes at once. */
+    /** Fetch the node's current transports (federation identity aggregate). */
     fun loadTransports() {
-        identityJob?.cancel()
-        _state.update { it.copy(identity = PageRead.Loading) }
-        identityJob = viewModelScope.launch {
-            // Every device serves this route itself, so a 404 is a read that failed.
-            val read = pageReadOf(TAG, "loadTransports") { apiClient.getFederationIdentity() }.servedEverywhere()
-            read.answer?.let { PlatformLogger.i(TAG, "transports loaded: signer=${it.signerKeyId?.take(12)}…, peers=${it.peerCountTotal}") }
-            _state.update { it.copy(identity = read) }
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, error = null) }
+            try {
+                val identity = apiClient.getFederationIdentity()
+                PlatformLogger.i(
+                    TAG,
+                    "transports loaded: signer=${identity.signerKeyId.take(12)}…, peers=${identity.peerCountTotal}",
+                )
+                _state.update { it.copy(identity = identity, isLoading = false, error = null, loadFailure = null) }
+            } catch (e: Exception) {
+                PlatformLogger.e(TAG, "loadTransports failed: ${e.message}", e)
+                _state.update {
+                    it.withLoadFailure(e)
+                }
+            }
         }
     }
 
     /**
-     * Reads the saved radio values. The form is this read's answer (CSD-031 section 2.1): it is drawn, and Apply with
-     * it, only once this device said what is saved, so Apply never writes a value nobody read.
+     * Read the saved radio keys back from the node and fill the form with them.
+     * The form used to start from hard-coded defaults and never read back, so
+     * it could not show what was saved — Apply then overwrote it with those
+     * defaults (CSD-031). A failed read leaves the form as it is and is logged;
+     * the transports card already says whether the node answers.
      */
     fun loadRadioConfig() {
-        radioAsks++
-        radioJob?.cancel()
-        _state.update { it.copy(saved = PageRead.Loading) }
-        radioJob = viewModelScope.launch {
-            val read = pageReadOf(TAG, "loadRadioConfig") { apiClient.listConfigs(prefix = "net.radio.", host = nodeUrl()).configs }
-                .servedEverywhere()
-            _state.update { st ->
-                when (read) {
-                    is PageRead.Ok -> st.withSavedRadio(read.answer)
-                    is PageRead.Failed -> st.copy(saved = read)
-                    PageRead.Idle, PageRead.Loading -> st
+        viewModelScope.launch {
+            try {
+                val saved = apiClient.listConfigs(prefix = "net.radio.", host = nodeUrl()).configs
+                    .associateBy { it.key }
+                fun text(k: String) = saved[k]?.displayValue?.takeIf { it != "(empty)" }
+                _state.update { st ->
+                    st.copy(
+                        radioEnabled = text(KEY_ENABLED)?.equals("true", ignoreCase = true) ?: st.radioEnabled,
+                        serialPort = text(KEY_SERIAL_PORT) ?: st.serialPort,
+                        frequencyHz = text(KEY_FREQUENCY_HZ) ?: st.frequencyHz,
+                        bandwidthHz = text(KEY_BANDWIDTH_HZ) ?: st.bandwidthHz,
+                        spreadingFactor = text(KEY_SPREADING_FACTOR) ?: st.spreadingFactor,
+                        codingRate = text(KEY_CODING_RATE) ?: st.codingRate,
+                        txPowerDbm = text(KEY_TX_POWER_DBM) ?: st.txPowerDbm,
+                        radioConfigRead = saved.isNotEmpty(),
+                    )
                 }
+            } catch (e: Exception) {
+                PlatformLogger.w(TAG, "radio config read failed: ${e.message}")
             }
         }
     }
@@ -139,23 +136,20 @@ class TransportViewModel(
     fun updateCodingRate(value: String) = _state.update { it.copy(codingRate = value.filter { c -> c.isDigit() }) }
     fun updateTxPowerDbm(value: String) = _state.update { it.copy(txPowerDbm = value.filter { c -> c.isDigit() }) }
 
+    fun clearError() = _state.update { it.copy(error = null) }
+    fun clearSuccess() = _state.update { it.copy(successMessage = null) }
+
     /**
      * Persist the radio form as `net.radio.*` config via the owner-gated
      * /v1/config write path, at the node, each key with the JSON type the node
      * reads. Activation happens on a desktop node
      * with the serial radio backend; on other nodes the values simply persist.
-     *
-     * Sent once: the press takes the button with it, so a second one in the same moment finds it taken
-     * (CIRISClient#629). The first no ends it, and what stood before it is written; so after a no, and after no
-     * answer, the saved values are read again and the form shows what this device holds. So too after a save that left
-     * an empty number out: the field shows the one this device kept.
      */
     fun applyRadioConfig() {
-        val s = _state.getAndUpdate { if (it.mayApply && !it.isSaving) it.copy(isSaving = true, apply = RadioApply.None) else it }
-        if (!s.mayApply || s.isSaving) return
-        val asksBefore = radioAsks
+        val s = _state.value
         viewModelScope.launch {
-            val ended = try {
+            _state.update { it.copy(isSaving = true, error = null, successMessage = null) }
+            try {
                 val reason = "Radio (LoRa/RNode) configured via Transport screen"
                 // TYPED, at the NODE: the node reads `snap.bool()` / `snap.i64()`
                 // and does not coerce "true" or "868000000" (CSD-031).
@@ -163,15 +157,15 @@ class TransportViewModel(
                     apiClient.updateConfig(key, value, reason, host = nodeUrl())
                 }
                 PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${s.serialPort})")
-                RadioApply.Saved
-            } catch (e: CancellationException) {
-                throw e
+                _state.update {
+                    it.copy(isSaving = false, successMessage = "Radio configuration saved")
+                }
             } catch (e: Exception) {
                 PlatformLogger.e(TAG, "applyRadioConfig failed: ${e.message}", e)
-                radioApplyEnded(e)
+                _state.update {
+                    it.copy(isSaving = false, error = "Failed to save radio configuration: ${e.message}")
+                }
             }
-            _state.update { it.copy(isSaving = false, apply = ended) }
-            if (ended != RadioApply.Saved || s.hasEmptyNumber || radioAsks != asksBefore) loadRadioConfig()
         }
     }
 
@@ -181,40 +175,25 @@ class TransportViewModel(
     }
 }
 
-/** What the last Apply came to, until the next press or a refresh (CSD-031 section 2.1, `apply_note`). */
-sealed interface RadioApply {
-    data object None : RadioApply
-
-    /** This device took every value. */
-    data object Saved : RadioApply
-
-    /** It said no to one of them, and [textKey] is the sentence that says why. The values sent before that one are saved. */
-    data class Refused(val textKey: String) : RadioApply
-
-    /** No answer, or one that says the device itself failed: it isn't known what was saved. */
-    data object Unknown : RadioApply
-}
-
-/** What an Apply that did not go through came to. Pure. */
-internal fun radioApplyEnded(e: Throwable): RadioApply {
-    val answer = (e as? AnsweredError)?.refusal ?: e as? NodeRefusal
-    if (answer == null || answer.statusCode !in 400..499) return RadioApply.Unknown
-    // The owner's bound on a delegated session has no reason id: `{error: delegation_denied}` (CIRISServer src/auth/gate.rs).
-    if (answer.detail == "delegation_denied") return RadioApply.Refused("config.delegation_denied")
-    val because = refusedBecause(answer, (e as? AnsweredError)?.heldKind, (e as? AnsweredError)?.carriedSession ?: true)
-    return RadioApply.Refused(because ?: "config.write_failed")
-}
-
+/**
+ * UI state for the Transport screen: the read-only current-transport facts plus
+ * the editable radio form fields. Numeric radio fields are held as strings so the
+ * text inputs round-trip cleanly (validated/coerced on write).
+ */
+/**
+ * A failed transports read: the load's own state, drawn in the transports card
+ * as "this node doesn't report…" or "couldn't read" — not the one speculative
+ * "node degraded?" sentence, and not in `error`, which stays for the form's
+ * writes (CSD-031).
+ */
 /**
  * The seven `net.radio.*` values as the node reads them: a boolean, a string
  * and five integers. A numeric field left blank is not written (an empty string
  * where the node wants an i64 was a silent fallback to its default).
- *
- * The switch goes LAST: the node takes the values one by one, so a no part-way must not leave the radio switched on with
- * values the owner did not choose (CSD-031 section 6, item 3).
  */
 internal fun radioConfigValues(s: TransportScreenState): List<Pair<String, kotlinx.serialization.json.JsonElement>> {
     val out = mutableListOf<Pair<String, kotlinx.serialization.json.JsonElement>>()
+    out += TransportViewModel.KEY_ENABLED to kotlinx.serialization.json.JsonPrimitive(s.radioEnabled)
     out += TransportViewModel.KEY_SERIAL_PORT to kotlinx.serialization.json.JsonPrimitive(s.serialPort.trim())
     listOf(
         TransportViewModel.KEY_FREQUENCY_HZ to s.frequencyHz,
@@ -223,54 +202,29 @@ internal fun radioConfigValues(s: TransportScreenState): List<Pair<String, kotli
         TransportViewModel.KEY_CODING_RATE to s.codingRate,
         TransportViewModel.KEY_TX_POWER_DBM to s.txPowerDbm,
     ).forEach { (k, v) -> v.trim().toLongOrNull()?.let { out += k to kotlinx.serialization.json.JsonPrimitive(it) } }
-    out += TransportViewModel.KEY_ENABLED to kotlinx.serialization.json.JsonPrimitive(s.radioEnabled)
     return out
 }
 
-/**
- * The form as this device has it saved. A value nobody saved is drawn as that: an empty field, and the switch off, which
- * is what the device runs. It has its own values for the others and serves them nowhere, so none is made up here
- * (CIRISServer `src/config_reconcile.rs`).
- */
-internal fun TransportScreenState.withSavedRadio(configs: List<ConfigItemData>): TransportScreenState {
-    val saved = configs.associateBy { it.key }
-    fun text(k: String) = saved[k]?.takeIf { it.rawValue != kotlinx.serialization.json.JsonNull }?.displayValue.orEmpty()
-    return copy(
-        saved = PageRead.Ok(Unit),
-        radioEnabled = text(TransportViewModel.KEY_ENABLED).equals("true", ignoreCase = true),
-        serialPort = text(TransportViewModel.KEY_SERIAL_PORT),
-        frequencyHz = text(TransportViewModel.KEY_FREQUENCY_HZ),
-        bandwidthHz = text(TransportViewModel.KEY_BANDWIDTH_HZ),
-        spreadingFactor = text(TransportViewModel.KEY_SPREADING_FACTOR),
-        codingRate = text(TransportViewModel.KEY_CODING_RATE),
-        txPowerDbm = text(TransportViewModel.KEY_TX_POWER_DBM),
-    )
-}
+internal fun TransportScreenState.withLoadFailure(e: Throwable): TransportScreenState =
+    copy(isLoading = false, loadFailure = ReadFailure.of(e))
 
-/**
- * UI state for the Transport screen: the read-only current-transport facts plus
- * the editable radio form fields. Numeric radio fields are held as strings so the
- * text inputs round-trip cleanly (validated/coerced on write).
- */
 data class TransportScreenState(
-    /** This device's own identity: its address, its peers, what it can carry. */
-    val identity: PageRead<FederationIdentity> = PageRead.Idle,
-    /** The read of the saved radio values. The fields below are its answer, edited by the person; none is drawn before it. */
-    val saved: PageRead<Unit> = PageRead.Idle,
+    // Read-only current transports
+    val identity: FederationIdentity? = null,
+    val isLoading: Boolean = false,
+    /** Why the transports read produced no facts; null after a success. */
+    val loadFailure: ReadFailure? = null,
+    val error: String? = null,
+    val successMessage: String? = null,
     // Radio (LoRa / RNode) form
     val radioEnabled: Boolean = false,
     val serialPort: String = "",
-    val frequencyHz: String = "",
-    val bandwidthHz: String = "",
-    val spreadingFactor: String = "",
-    val codingRate: String = "",
-    val txPowerDbm: String = "",
+    val frequencyHz: String = "868000000",
+    val bandwidthHz: String = "125000",
+    val spreadingFactor: String = "7",
+    val codingRate: String = "5",
+    val txPowerDbm: String = "17",
     val isSaving: Boolean = false,
-    val apply: RadioApply = RadioApply.None,
-) {
-    /** Whether there is a form to apply: this device said what is saved. */
-    val mayApply: Boolean get() = saved is PageRead.Ok
-
-    /** A number field stands empty: it is not written, and the device keeps the value it has. */
-    val hasEmptyNumber: Boolean get() = listOf(frequencyHz, bandwidthHz, spreadingFactor, codingRate, txPowerDbm).any { it.isBlank() }
-}
+    /** True once the form holds values read back from the node, not defaults. */
+    val radioConfigRead: Boolean = false,
+)

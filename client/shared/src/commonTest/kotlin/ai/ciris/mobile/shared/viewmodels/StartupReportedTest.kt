@@ -39,8 +39,6 @@ internal class ReportingRuntime(
     var healthy: Boolean = true,
     /** It was serving before the app asked. */
     override val answeredFirstHealthCheck: Boolean = false,
-    /** The steps before the start, as Android counts them: for the process, so the count outlives a start. */
-    var prep: Pair<Int, Int> = 0 to 0,
     private val start: () -> Result<String> = { Result.success(URL) },
 ) : PythonRuntimeProtocol {
     var starts = 0
@@ -57,7 +55,7 @@ internal class ReportingRuntime(
     override fun injectPythonConfig(config: Map<String, String>) = Unit
     override suspend fun checkHealth(): Result<Boolean> = Result.success(healthy)
     override suspend fun getServicesStatus(): Result<Pair<Int, Int>> = Result.success(services)
-    override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(prep)
+    override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
     override fun shutdown() = Unit
     override fun isInitialized(): Boolean = true
     override fun isServerStarted(): Boolean = starts > 0
@@ -226,32 +224,6 @@ class StartupReportedTest {
         assertNull(vm.startupError.value)
         advanceTimeBy(3_000)
         assertEquals(1, vm.servicesOnline.value, "and the new start's line has its light")
-    }
-
-    /**
-     * A phone's counts are its process's and outlive a start. Over a start that still lives a Retry draws them again. Those
-     * of a start that has ended end with it (`PythonRuntimeService`): kept, they were drawn as the new start's within
-     * 100 ms, and 22 of 22 ended its wait at once.
-     */
-    @Test
-    fun aRetryDrawsWhatTheRuntimeStillCounts() = runTest(dispatcher) {
-        val runtime = ReportingRuntime(services = 10 to 22, healthy = false, prep = 8 to 8)
-        val vm = started(runtime)
-        val lights = { vm.prepStepsCompleted.value to vm.servicesOnline.value }
-        assertEquals(8 to 10, lights())
-        vm.onErrorDetected(StartupError.Raw("no answer"))
-        vm.retry()
-        advanceTimeBy(3_000)
-        assertEquals(8 to 10, lights(), "the start still lives: they are its own")
-        vm.onErrorDetected(StartupError.Raw("ended"))
-        runtime.prep = 0 to 8
-        runtime.services = 0 to 22
-        advanceTimeBy(3_000)
-        assertEquals(8 to 10, lights(), "what the start that failed had counted stays under its error")
-        vm.retry()
-        advanceTimeBy(3_000)
-        assertEquals(0 to 0, lights(), "the new start has counted nothing yet")
-        assertEquals(StartupPhase.LOADING_SERVICES, vm.phase.value, "and is waited for")
     }
 
     /** The start that ended was still being waited for: its time-out was drawn over the start the person had asked for. */

@@ -45,7 +45,7 @@ steps:
       visible: [federation_id_card_not_on_this_node]
     expect:
       visible: [federation_id_card_not_on_this_node]
-      absent: [federation_identity_error]
+      absent: [banner_federation_error]
 
   - step_id: refresh_stays_on_the_card
     title: Refresh re-reads without leaving the screen

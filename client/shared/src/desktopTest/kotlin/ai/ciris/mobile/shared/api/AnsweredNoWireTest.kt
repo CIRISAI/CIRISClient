@@ -50,8 +50,6 @@ class AnsweredNoWireTest {
     fun stop() {
         CIRISApiClient.setLocalNodeUrl(savedNodeUrl)
         server.stop(0)
-        // One 429 and the app holds back what it asks of any server on this computer, in later tests too.
-        runBlocking { AgentRateGovernor.resetForTests() }
     }
 
     /** Reads that ask in three different ways: the generated API, the config plane, and a request of the client's own. */
@@ -65,6 +63,8 @@ class AnsweredNoWireTest {
         "one peer" to { it.getFederationPeer("p-404") },
         "network figures" to { it.getFederationMetrics() },
         "scheduled tasks" to { it.getScheduledTasks() },
+        "the assistant's log lines" to { it.getSystemLogs() },
+        "the device's own log lines" to { it.getNodeOwnLogs() },
     )
 
     private fun outcomes(status: Int, body: String, token: String? = "tok"): Map<String, ReadFailure> {
