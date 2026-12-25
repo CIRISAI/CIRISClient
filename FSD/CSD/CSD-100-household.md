@@ -116,13 +116,13 @@ fields:
     use: display-only
     type: string
     example: "family:v1:9f2c4e…"
-    renders: "the receipt on the household row: Who it is about — the family id (Wire)"
+    renders: "the family id, under For support in the household row's Details, whose heading is the household's name (Wire)"
     tag: receipt_subject
   - ceg: x_private:attesting_key_id
     use: display-only
     type: string
     example: "wa-ada-88b1"
-    renders: "Who sent it — the key that signed the current record (Wire). The node sends null for a row with no signed read, and the sheet then says 'This was not provided.' rather than guessing the founder"
+    renders: "Who sent it — the key that signed the current record (Wire). The node sends null for a row with no signed read, and the sheet then names it under For support as not provided rather than guessing the founder"
     tag: receipt_attester
   - ceg: x_private:cohort_scope
     use: display-only
@@ -1105,8 +1105,8 @@ expect:
   text: {household_protocol: "founder decides", household_my_role: "Founder"}
 ```
 
-Open the receipt on the household row (the `btn_receipt_*` hamburger) — five
-facts, the rule row `NotSent`. Dissolve → `sheet_confirm_household` with three
+Open Details on the household row (`btn_receipt_*`): its name, its circle, and the
+values as they came under "For support", the rule among those not provided. Dissolve → `sheet_confirm_household` with three
 facts → confirm → the household is gone from the switcher.
 
 ## 5. QA plan

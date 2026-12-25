@@ -31,6 +31,7 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import ai.ciris.mobile.shared.ui.primitives.ReceiptTags
 import ai.ciris.mobile.shared.viewmodels.FilesCohort
 import ai.ciris.mobile.shared.viewmodels.FilesViewModel
 import ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel
@@ -282,6 +283,9 @@ class FilesScreenDrawnTest {
             page(drive) { _, press, _ ->
                 press("btn_receipt_f1")
                 assertEquals("Only on your devices", drawn[FilesTags.DETAILS_STATUS])
+                assertEquals("plan.txt", drawn[ReceiptTags.TITLE])
+                assertEquals("You", drawn["receipt_attester"])
+                assertTrue("sha256: 2cf2" in drawn[ReceiptTags.SUPPORT].orEmpty(), "$drawn")
                 press("btn_file_act_withdraw_f1")
                 assertEquals(says, drawn[FilesTags.WITHDRAW_CONTENTS])
                 assertTrue(press(FilesTags.WITHDRAW_CONFIRM))

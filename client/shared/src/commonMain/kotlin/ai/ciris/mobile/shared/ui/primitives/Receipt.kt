@@ -5,9 +5,9 @@ import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.compose.runtime.Immutable
 
 /**
- * THE RECEIPT — the five facts that travel with every CEG item.
+ * WHAT PROVES A RECORD, in the five facts that travel with it (CSD-006).
  *
- * | plain label            | envelope member     |
+ * | a person's words       | envelope member     |
  * |------------------------|---------------------|
  * | Who it is about        | `subject_key_ids`   |
  * | Who sent it            | `attesting_key_id`  |
@@ -15,31 +15,29 @@ import androidx.compose.runtime.Immutable
  * | What it is             | `dimension`         |
  * | The rule it follows    | `consent:scope`     |
  *
- * plus where the bytes are (holders), notes others left, and the acts.
- *
- * A fact is one of three things, and the sheet says which: the node SENT it
- * ([Fact.Wire]); the constitution FIXES it for this kind of record so it is
- * true without being sent ([Fact.ByRule], with the section); or the node did
- * not send it ([Fact.NotSent], and [Fact.InOurWords] where the app has a line of
- * its own to put under that). Never a guess, never blank, never reduced —
- * all five rows render every time.
+ * A fact was SENT ([Fact.Wire]); or the constitution FIXES it for this kind of record, so it is true without being sent
+ * ([Fact.ByRule], with the section); or it was not sent ([Fact.NotSent], and [Fact.InOurWords] where the app has a line of
+ * its own); or it was not sent and HAS to be there ([Fact.Missing]). Never a guess. The sheet says in words what it can;
+ * every value as it came, and the name of every one that did not come, stand under "For support".
  */
 sealed interface Fact {
     /**
      * Sent by the node. [gloss] says what the value IS when the plain label
      * alone would mislead (a contact grant's attester is the person who
-     * consented, not the node that relays it).
+     * consented, not the node that relays it). [says] is the value in a person's words, where whoever builds the receipt
+     * knows them better than the names this device holds for a key (the member of a private room).
      */
-    data class Wire(val value: String, val gloss: String? = null) : Fact
+    data class Wire(val value: String, val gloss: String? = null, val says: String? = null) : Fact
     data class ByRule(val value: String, val ccRef: String) : Fact
+    /** Not sent, and nothing follows from that: no line of its own, named once under "For support". */
     data object NotSent : Fact
 
-    /** Not sent either. [words] are this app's own about the record: they stand under "not provided", never as a value the node sent. */
+    /** Not sent although a record of this kind can't be without it (nobody signed a signed record): said on its own line, in red. */
+    data object Missing : Fact
+
+    /** Not sent either. [words] are this app's own about the record, and are never drawn as a value that was sent. */
     data class InOurWords(val words: String) : Fact
 }
-
-@Immutable
-data class ReceiptNote(val by: String, val text: String)
 
 @Immutable
 data class ReceiptAct(
@@ -72,9 +70,6 @@ data class Receipt(
      * is not drawn. When non-null it renders like any other fact.
      */
     val forAgent: Fact? = null,
-    val holders: Int? = null,
-    /** What others wrote about it. Null when the node sent no such member, which is not the same as nobody having written. */
-    val notes: List<ReceiptNote>? = null,
     val acts: List<ReceiptAct> = emptyList(),
     /** One sentence the sheet adds under the scope row when the honest answer surprises. */
     val scopeNote: String? = null,

@@ -47,7 +47,8 @@ class PicturesOfPeopleAndFilesTest {
         override suspend fun readWithdrawEffect(roomId: String): WithdrawEffect? = null
         override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) {}
         override suspend fun readFileMeta(attestationId: String) = FileDetails(attestationId, size = 482_113, format = "application/pdf", sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e", status = "live", assertedAt = "2026-12-24T10:00:00Z", unopenedReason = null)
-        override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer = throw NodeRefusal(null, null, 404)
+        override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer = CustodyAnswer.V62(
+            kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true }.decodeFromString("{\"attestation_id\":\"$attestationId\",\"copies_here\":2,\"devices\":[{\"key_id\":\"d1\",\"state\":\"here\"},{\"key_id\":\"d2\",\"state\":\"here\"}]}"))
         override suspend fun writeFileStreamed(cohort: String, roomId: String?, mediaType: String, file: PickedFileStream, onProgress: (Long, Long) -> Unit): FileWritten = awaitCancellation()
         override suspend fun writeFile(write: FileWrite) = throw UnsupportedOperationException()
         override suspend fun readNotes(): NoteListing = throw UnsupportedOperationException()
@@ -71,13 +72,15 @@ class PicturesOfPeopleAndFilesTest {
         val shared = D(mapOf(a to listOf(f("m", a, "sam", "Route.pdf", "application/pdf", today), f("l", a, "me", "Packing list.txt", "text/plain", "2026-12-20T18:40:00Z")), b to listOf(f("n", b, "ann", "Chapter 3.pdf", "application/pdf", "2026-12-19T09:05:00Z"), f("o", b, "nobody", "Cover.png", "image/png", "2026-12-18T09:05:00Z")), c to emptyList()))
         fun groupVm() = FilesViewModel(shared, FilesCohort.COMMUNITY) { groups }.also { made += it }
         draw("files-groups", 1900, page = { remembered(groupVm()) })
+        draw("files-group-details", 2400, page = { remembered(groupVm()) }) { it("btn_receipt_m") }
         draw("files-choose", 1900, page = { remembered(groupVm()) }) {
             TestAutomationState.armDriveFile(PickedFileStream("Weather.pdf", "application/pdf", 1000, ByteArray(0)) { ByteReadChannel(ByteArray(0)) }); it("btn_files_add")
         }
         val node = object : ContactsApi, ConsentWithdrawApi, ConnectRequestsApi {
             override suspend fun listContacts(nodeUrl: String) = ContactListResponse(contacts = listOf(
                 Contact(keyId = "urn:ietf:params:oauth:ckt:sha-256:AnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnn0", servedName = "Ann Hill", kind = "user", chatStarted = true),
-                Contact(keyId = "urn:ietf:params:oauth:ckt:sha-256:SamSamSamSamSamSamSamSamSamSamSamSamSamSam0", servedName = "Sam Rivera", kind = "user", chatStarted = false)), total = 2)
+                Contact(keyId = "urn:ietf:params:oauth:ckt:sha-256:SamSamSamSamSamSamSamSamSamSamSamSamSamSam0", servedName = "Sam Rivera", kind = "user", chatStarted = false, trust = PeerTrustState.TRUSTED, grant = ContactGrant(attestingKeyId = "me-key", dimension = "consent:replication:v1", subjectKeyIds = listOf("urn:ietf:params:oauth:ckt:sha-256:SamSamSamSamSamSamSamSamSamSamSamSamSamSam0"), cohortScope = "self", forKeyId = "scout-key", consentPrefixes = listOf("chat:", "file:"))),
+                Contact(keyId = "urn:ietf:params:oauth:ckt:sha-256:BotBotBotBotBotBotBotBotBotBotBotBotBotBot0", servedName = "Scout", kind = "agent", chatStarted = true)), total = 3)
             override suspend fun listRooms(nodeUrl: String) = groups.take(1)
             override suspend fun listPeers() = FederationPeerListResponse()
             override suspend fun addContact(nodeUrl: String, keyId: String) = throw NodeRefusal(null, null, 0)
@@ -92,9 +95,10 @@ class PicturesOfPeopleAndFilesTest {
         val opens = ContactOpens(nodeKeeps = { true }, kept = node, find = { _, _ -> FoundChat(ChatWithPerson.NONE) }) { _, _, _ -> throw IllegalStateException() }.also { made += it }
         fun people() = ContactsViewModel(CIRISApiClient(baseUrl = "http://node.invalid:4243"), { "http://node.invalid:4243" }, node, node, edition = { NodeEdition.EDITION_2 }, opens = opens, removalEndsContact = { true }, pendingWait = { awaitCancellation() }).also { made += it }
         val founding: CommunitiesViewModel? = null
-        for ((n, press) in listOf("people" to null, "people-details" to "btn_receipt_urn:ietf:params:oauth:ckt:sha-256:AnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnn0")) {
+        ai.ciris.mobile.shared.ceg.PersonNames.learnOwn("me-key", "Eva"); ai.ciris.mobile.shared.ceg.PersonNames.learnRoomMembers(mapOf("scout-key" to "Scout"))
+        for ((n, press) in listOf("people" to null, "people-details" to "btn_receipt_urn:ietf:params:oauth:ckt:sha-256:AnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnnAnn0", "consent-details" to "btn_receipt_urn:ietf:params:oauth:ckt:sha-256:SamSamSamSamSamSamSamSamSamSamSamSamSamSam0", "assistant-details" to "btn_receipt_urn:ietf:params:oauth:ckt:sha-256:BotBotBotBotBotBotBotBotBotBotBotBotBotBot0")) {
             val vm = people()
-            draw(n, if (press == null) 1600 else 2600, page = { ContactsScreen(vm, onBack = {}, onOpenChat = { _, _, _ -> }, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}, founding = founding)) }) { p -> press?.let(p) }
+            draw(n, if (press == null) 1600 else 2000, page = { ContactsScreen(vm, onBack = {}, onOpenChat = { _, _, _ -> }, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}, founding = founding)) }) { p -> press?.let(p) }
         }
     }
     @Composable private fun remembered(vm: FilesViewModel) { val one = androidx.compose.runtime.remember { vm }; FilesScreen(one) }

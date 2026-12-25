@@ -229,15 +229,14 @@ internal fun refusalText(refusal: NodeRefusal): String =
  * - where the bytes are: not this function's. The screen reads it when the receipt opens
  *   ([ai.ciris.mobile.shared.viewmodels.FileHoldersState]) and draws it in the sheet's holders slot.
  */
-internal fun fileReceipt(entry: DriveEntry, acts: List<ReceiptAct>): Receipt = Receipt(
+internal fun fileReceipt(entry: DriveEntry, acts: List<ReceiptAct>, addedBy: String? = null): Receipt = Receipt(
     id = entry.attestationId,
     subject = Fact.NotSent,
-    attester = entry.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it) } ?: Fact.NotSent,
+    attester = entry.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it, says = addedBy) } ?: Fact.Missing,
     scope = Fact.Wire(entry.cohort),
     dimension = Dim.fileVersion,
     dimensionValue = entry.rowDimension?.let { Fact.ByRule(it, ai.ciris.mobile.shared.models.drive.V62FileRow.ROW_DIMENSION_CC) } ?: Fact.NotSent,
     rule = Fact.NotSent,
-    holders = null,
     acts = acts,
 )
 
@@ -513,11 +512,12 @@ fun FilesScreen(
                                 val openLabel = localizedString("mobile.files_open")
                                 val whereLabel = localizedString("mobile.files_custody_where")
                                 val held = heldFileText(entry)
+                                val who = fileAuthor(entry, groups.firstOrNull { it.communityId == entry.roomId }, moderation?.myKey)
                                 ItemRow(
                                     glyph = fileGlyph(entry.mediaType),
                                     title = driveEntryTitle(entry),
                                     tag = FilesTags.row(entry.attestationId),
-                                    meta = "${messageTime(entry.assertedAt)} · ${fileAuthor(entry, groups.firstOrNull { it.communityId == entry.roomId }, moderation?.myKey)}",
+                                    meta = "${messageTime(entry.assertedAt)} · $who",
                                     metaMono = false,
                                     // A held file is not one that failed to open: it says why it is held, and nothing of where its bytes are.
                                     secondary = if (held == null || entry.unopenedReason == null) byteStateText(entry.byteState) else null,
@@ -554,6 +554,7 @@ fun FilesScreen(
                                             onReveal = { closeReceipt(); revealing = entry },
                                             onHide = { closeReceipt(); viewModel.hideFile(entry) },
                                         ),
+                                        addedBy = who,
                                     ),
                                     onClick = if (!fileOpens(entry)) null else ({
                                         when {
@@ -615,26 +616,27 @@ fun FilesScreen(
 
     if (!fileViewInline && open !is OpenState.Closed) FileSheet(open, policy, onClose = { viewModel.closeFile() }, onCheckAgain = { viewModel.openFile(it) })
     receiptFor?.takeIf { details != FileDetailsState.Closed }?.let { r ->
+        val entry = (state as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == r.id } }
+        val read = (details as? FileDetailsState.Shown)?.details
         ReceiptSheet(
             receipt = r,
+            title = entry?.let { driveEntryTitle(it) } ?: localizedString("mobile.files_untitled"),
             onDismiss = closeReceipt,
-            holders = {
-                if (holders != FileHoldersState.Closed) {
-                    Column(Modifier.fillMaxWidth().testable(FilesTags.HOLDERS_STATE, fileHoldersState(holders))) {
-                        FileHoldersRow(holders, onRetry = { viewModel.retryHolders() })
-                    }
-                }
-            },
+            support = listOf("attestation_id" to r.id) + if (read == null) emptyList() else listOf("sha256" to read.sha256, "size" to read.size?.toString(), "format" to read.format),
             extra = {
                 if (details != FileDetailsState.Closed) {
                     Column(Modifier.fillMaxWidth().testable(FilesTags.DETAILS_STATE, fileDetailsState(details))) {
-                        val entry = (state as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == r.id } }
                         FileDetailsBlock(
                             details, onRetry = { viewModel.retryDetails() },
                             own = entry?.cohort == FilesCohort.SELF.wire,
                             sharedWith = if (family) household?.name?.takeIf { it.isNotBlank() }
                             else groups.firstOrNull { it.communityId == entry?.roomId }?.let { groupName(it) }?.takeIf { it.isNotBlank() },
                         )
+                    }
+                }
+                if (holders != FileHoldersState.Closed) {
+                    Column(Modifier.fillMaxWidth().testable(FilesTags.HOLDERS_STATE, fileHoldersState(holders))) {
+                        FileHoldersRow(holders, onRetry = { viewModel.retryHolders() })
                     }
                 }
                 // Rename, move and replace: every node answers 501 to all three, so they are
@@ -745,7 +747,6 @@ private fun FileDetailsBlock(
         )
         is FileDetailsState.Shown -> {
             val d = state.details
-            val notSent = localizedString("ceg.envelope.not_sent")
             Column(modifier = Modifier.fillMaxWidth().testable(FilesTags.DETAILS_POPULATED, d.status)) {
                 FieldRow(
                     label = localizedString("mobile.files_details_status"), tag = FilesTags.DETAILS_STATUS,
@@ -758,27 +759,12 @@ private fun FileDetailsBlock(
                     },
                     tone = if (d.live) Tone.INK else Tone.DANGER,
                 )
-                FieldRow(
-                    label = localizedString("mobile.files_details_size"),
-                    value = d.size?.let { ai.ciris.mobile.shared.ui.screens.formatBytes(it) } ?: notSent,
-                    tone = if (d.size == null) Tone.DIM else Tone.INK,
-                )
-                FieldRow(
-                    label = localizedString("mobile.files_details_type"),
-                    value = d.format ?: notSent,
-                    tone = if (d.format == null) Tone.DIM else Tone.INK,
-                    mono = d.format != null,
-                )
-                FieldRow(
-                    label = localizedString("mobile.files_details_fingerprint"),
-                    value = d.sha256 ?: notSent,
-                    tone = if (d.sha256 == null) Tone.DIM else Tone.INK,
-                    mono = d.sha256 != null,
-                )
+                // What wasn't sent has no line here: it is named under "For support", and so is the fingerprint.
+                d.size?.let { FieldRow(label = localizedString("mobile.files_details_size"), value = ai.ciris.mobile.shared.ui.screens.formatBytes(it)) }
+                d.format?.let { FieldRow(label = localizedString("mobile.files_details_type"), value = it) }
                 FieldRow(
                     label = localizedString("mobile.files_details_added"),
-                    value = d.assertedAt.take(16).replace('T', ' '),
-                    divider = false,
+                    value = messageTime(d.assertedAt),
                 )
             }
         }

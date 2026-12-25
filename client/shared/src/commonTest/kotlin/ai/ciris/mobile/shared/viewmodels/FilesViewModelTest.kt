@@ -1081,13 +1081,13 @@ class FilesViewModelTest {
     @Test
     fun theGroupsPageAsksEachGroupForItsFilesAndOffersThoseWithoutAnyToo() {
         val drive = FakeDrive().apply { rooms = mapOf("g-hill" to listOf(entry("a", "g-hill"), entry("b", "g-hill", at = "2026-09-24T11:00:00Z")), "g-book" to listOf(entry("c", "g-book")), "g-new" to emptyList()) }
-        val groups = listOf(room("g-hill", "Hill walkers"), room("g-book", "Book club"), room("g-new", "New"), room("p", "Ann", 2, "pair"), room("n", "self", 1, notes = true))
+        val groups = listOf(room("g-hill", "Hill walkers"), room("g-book", "Book club"), room("g-new", ""), room("p", "Ann", 2, "pair"), room("n", "self", 1, notes = true))
         val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { groups }.also { made += it }.also { it.refresh() }
         assertEquals(setOf<Pair<String?, String?>>("community" to "g-hill", "community" to "g-book", "community" to "g-new"), drive.driveAsks.toSet(), "no chat of two and no notes")
         val listed = assertIs<FilesState.Listed>(vm.state.value)
         assertEquals(listOf("g-book", "g-hill"), listed.groups.map { it.roomId }, "in the order of their names, as on People")
         assertEquals(listOf("b", "a"), listed.groups[1].entries.map { it.attestationId }, "newest first within a group")
-        assertEquals(listOf("g-book", "g-hill", "g-new"), vm.groups.value.map { it.communityId })
+        assertEquals(listOf("g-book", "g-hill", "g-new"), vm.groups.value.map { it.communityId }, "one without a name is last")
         assertTrue(vm.unreadGroups.value.isEmpty())
     }
 

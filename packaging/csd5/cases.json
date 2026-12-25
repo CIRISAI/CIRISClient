@@ -934,7 +934,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_files_details_status"
+   ]
   },
   {
    "id": "CSD-007 meta=failed",

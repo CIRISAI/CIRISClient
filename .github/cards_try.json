@@ -1,17 +1,4 @@
 {
  "state": "pf",
- "tests": [
-  "Files*",
-  "People*",
-  "PicturesOf*",
-  "NewGroup*",
-  "Held*",
-  "RoomFiles*",
-  "ChatAttach*",
-  "*Shell*",
-  "ChatScreen*",
-  "Delegations*",
-  "DeviceLanguage*",
-  "Contact*"
- ]
+ "tests": []
 }

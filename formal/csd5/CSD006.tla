@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 5 distinct states with this model; TLC
+   The Python explorer reaches 6 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_row(s) == [s EXCEPT !.r_row = "pending", !.c_row_grant = "-"]
+Ask_row(s) == [s EXCEPT !.r_row = "pending", !.c_row_grant = "-", !.c_row_what = "-"]
 Match_row(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
@@ -24,14 +24,15 @@ Norm(s) == s
 Init == st =
         [r_row |-> "idle",
          c_row_grant |-> "-",
+         c_row_what |-> "-",
          sheet |-> "none"]
 
-Answers_row == {a \in [grant : {"false", "true"}] : TRUE}
+Answers_row == {a \in [grant : {"false", "true"}, what : {"false", "true"}] : ((~(a.grant = "true")) \/ (a.what = "true"))}
 
 Answer_row ==
     /\ st.r_row = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_row = "failed"])
-       \/ \E a \in Answers_row : st' = Norm([st EXCEPT !.r_row = "ok", !.c_row_grant = a.grant])
+       \/ \E a \in Answers_row : st' = Norm([st EXCEPT !.r_row = "ok", !.c_row_grant = a.grant, !.c_row_what = a.what])
 
 Press_receipt_facts ==
     /\ st.sheet = "none"
@@ -39,19 +40,26 @@ Press_receipt_facts ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_row(st)}}
 
+Press_receipt_copy ==
+    /\ st.sheet = "none"
+    /\ (st.r_row = "ok")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Next ==
     \/ Answer_row
     \/ Press_receipt_facts
+    \/ Press_receipt_copy
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_row # "idle" => Match_row(st))
 Inv_L3_drawn_only_when_answered ==
     ((st.r_row = "ok") => st.r_row = "ok")
-    /\ ((st.r_row = "ok") => st.r_row = "ok")
-    /\ ((st.r_row = "ok") => st.r_row = "ok")
-    /\ ((st.r_row = "ok") => st.r_row = "ok")
-    /\ ((st.r_row = "ok") => st.r_row = "ok")
+    /\ (((st.r_row = "ok") /\ (st.c_row_grant = "true")) => st.r_row = "ok")
+    /\ (((st.r_row = "ok") /\ (st.c_row_grant = "true")) => st.r_row = "ok")
+    /\ (((st.r_row = "ok") /\ (st.c_row_grant = "true")) => st.r_row = "ok")
+    /\ (((st.r_row = "ok") /\ (st.c_row_what = "true")) => st.r_row = "ok")
     /\ (((st.r_row = "ok") /\ (st.c_row_grant = "true")) => st.r_row = "ok")
     /\ ((st.r_row = "ok") => st.r_row = "ok")
     /\ ((st.r_row = "ok") => st.r_row = "ok")
