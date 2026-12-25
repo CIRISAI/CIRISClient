@@ -4983,6 +4983,7 @@
     "block_row": "您已在此设备上屏蔽此人。",
     "block_hidden_message": "来自您已屏蔽的人的消息，已在此设备上隐藏。",
     "block_hidden_file": "来自您已屏蔽的人的文件，已在此设备上隐藏。",
+    "block_members_unknown": "此设备尚不清楚这里的每个人是谁。在弄清之前，来自您已屏蔽的人的消息可能仍会显示。",
     "contacts_key_undecided": "尚未对该密钥作出决定",
     "install_title": "此安装",
     "mesh_upgraded_title": "CIRIS 网络已升级",

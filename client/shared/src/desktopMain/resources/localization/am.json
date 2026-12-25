@@ -1637,6 +1637,7 @@
     "block_row": "ይህን ሰው በዚህ መሣሪያ ላይ አግደዋል።",
     "block_hidden_message": "ካገዱት ሰው የመጣ መልዕክት፣ በዚህ መሣሪያ ላይ ተደብቋል።",
     "block_hidden_file": "ካገዱት ሰው የመጣ ፋይል፣ በዚህ መሣሪያ ላይ ተደብቋል።",
+    "block_members_unknown": "ይህ መሣሪያ እዚህ ያሉት ሁሉ እነማን እንደሆኑ ገና አያውቅም። እስኪያውቅ ድረስ ካገዱት ሰው የመጡ መልዕክቶች ሊታዩ ይችላሉ።",
     "contacts_key_undecided": "ቁልፍ ገና አልተወሰነም",
     "install_title": "ይህ ተከላ",
     "mesh_upgraded_title": "የCIRIS ሜሽ ተሻሽሏል።",

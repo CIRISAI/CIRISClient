@@ -1162,6 +1162,7 @@
     "block_row": "Anda memblokir orang ini di perangkat ini.",
     "block_hidden_message": "Pesan dari orang yang Anda blokir, disembunyikan di perangkat ini.",
     "block_hidden_file": "File dari orang yang Anda blokir, disembunyikan di perangkat ini.",
+    "block_members_unknown": "Perangkat ini belum mengetahui siapa saja semua orang di sini. Sampai perangkat ini tahu, pesan dari orang yang Anda blokir mungkin masih tampil.",
     "contacts_key_undecided": "Kunci belum diputuskan",
     "install_title": "Instalasi ini",
     "mesh_upgraded_title": "Mesh CIRIS telah ditingkatkan",

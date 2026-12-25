@@ -1388,6 +1388,7 @@
     "block_row": "이 기기에서 이 사람을 차단하셨습니다.",
     "block_hidden_message": "차단한 사람이 보낸 메시지이며, 이 기기에서 숨겨져 있습니다.",
     "block_hidden_file": "차단한 사람이 보낸 파일이며, 이 기기에서 숨겨져 있습니다.",
+    "block_members_unknown": "이 기기는 여기 있는 모든 사람이 누구인지 아직 알지 못합니다. 알게 될 때까지 차단한 사람의 메시지가 표시될 수 있습니다.",
     "contacts_key_undecided": "키 미결정",
     "install_title": "이 설치본",
     "mesh_upgraded_title": "CIRIS 메시가 업그레이드되었습니다",

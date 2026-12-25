@@ -1255,6 +1255,7 @@
     "block_row": "Sie haben diese Person auf diesem Gerät blockiert.",
     "block_hidden_message": "Eine Nachricht von einer Person, die Sie blockiert haben, auf diesem Gerät ausgeblendet.",
     "block_hidden_file": "Eine Datei von einer Person, die Sie blockiert haben, auf diesem Gerät ausgeblendet.",
+    "block_members_unknown": "Dieses Gerät weiß noch nicht, wer hier alle sind. Bis es das weiß, können Nachrichten von einer Person erscheinen, die Sie blockiert haben.",
     "contacts_key_undecided": "Schlüssel noch nicht entschieden",
     "install_title": "Diese Installation",
     "mesh_upgraded_title": "Das CIRIS-Mesh wurde aktualisiert",

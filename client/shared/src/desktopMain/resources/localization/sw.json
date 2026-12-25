@@ -1593,6 +1593,7 @@
     "block_row": "Umemzuia mtu huyu kwenye kifaa hiki.",
     "block_hidden_message": "Ujumbe kutoka kwa mtu uliyemzuia, umefichwa kwenye kifaa hiki.",
     "block_hidden_file": "Faili kutoka kwa mtu uliyemzuia, imefichwa kwenye kifaa hiki.",
+    "block_members_unknown": "Kifaa hiki bado hakijui kila mtu hapa ni nani. Hadi kijue, jumbe kutoka kwa mtu uliyemzuia zinaweza kuonekana.",
     "contacts_key_undecided": "Ufunguo haujaamuliwa",
     "install_title": "Usakinishaji huu",
     "mesh_upgraded_title": "Mesh ya CIRIS imesasishwa",

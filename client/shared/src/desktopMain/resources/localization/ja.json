@@ -5468,6 +5468,7 @@
     "block_row": "このデバイスでこの相手をブロックしています。",
     "block_hidden_message": "ブロックした相手からのメッセージです。このデバイスでは非表示です。",
     "block_hidden_file": "ブロックした相手からのファイルです。このデバイスでは非表示です。",
+    "block_members_unknown": "このデバイスは、ここにいる全員が誰なのかをまだ把握していません。把握するまでは、ブロックした相手からのメッセージが表示されることがあります。",
     "contacts_key_undecided": "鍵が未決定です",
     "install_title": "このインストール",
     "mesh_upgraded_title": "CIRISメッシュがアップグレードされました",

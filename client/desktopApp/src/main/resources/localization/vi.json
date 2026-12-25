@@ -5079,6 +5079,7 @@
     "block_row": "Bạn đã chặn người này trên thiết bị này.",
     "block_hidden_message": "Tin nhắn từ một người bạn đã chặn, được ẩn trên thiết bị này.",
     "block_hidden_file": "Tệp từ một người bạn đã chặn, được ẩn trên thiết bị này.",
+    "block_members_unknown": "Thiết bị này chưa biết tất cả mọi người ở đây là ai. Cho đến khi biết, tin nhắn từ một người bạn đã chặn có thể vẫn hiện ra.",
     "contacts_key_undecided": "Khóa chưa được quyết định",
     "install_title": "Bản cài đặt này",
     "mesh_upgraded_title": "Mạng lưới CIRIS đã được nâng cấp",

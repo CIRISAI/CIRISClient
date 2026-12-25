@@ -1612,6 +1612,7 @@
     "block_row": "Bu kişiyi bu cihazda engellediniz.",
     "block_hidden_message": "Engellediğiniz birinden gelen, bu cihazda gizlenen bir mesaj.",
     "block_hidden_file": "Engellediğiniz birinden gelen, bu cihazda gizlenen bir dosya.",
+    "block_members_unknown": "Bu cihaz buradaki herkesin kim olduğunu henüz bilmiyor. Öğrenene kadar, engellediğiniz birinin mesajları görünebilir.",
     "contacts_key_undecided": "Anahtar hakkında karar verilmedi",
     "install_sign_in_to_upgrade": "Bu kurulumu nasıl yükselteceğinizi görmek için oturum açın.",
     "install_upgrade": "Şimdi yükselt",

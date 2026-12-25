@@ -1405,6 +1405,7 @@
     "block_row": "Hai bloccato questa persona su questo dispositivo.",
     "block_hidden_message": "Un messaggio di una persona che hai bloccato, nascosto su questo dispositivo.",
     "block_hidden_file": "Un file di una persona che hai bloccato, nascosto su questo dispositivo.",
+    "block_members_unknown": "Questo dispositivo non sa ancora chi sono tutte le persone qui. Finché non lo sa, possono comparire messaggi di una persona che hai bloccato.",
     "contacts_key_undecided": "Chiave non decisa",
     "install_title": "Questa installazione",
     "mesh_upgraded_title": "La mesh CIRIS è stata aggiornata",

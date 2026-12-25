@@ -1148,6 +1148,7 @@
     "block_row": "Vous avez bloqué cette personne sur cet appareil.",
     "block_hidden_message": "Un message d'une personne que vous avez bloquée, masqué sur cet appareil.",
     "block_hidden_file": "Un fichier d'une personne que vous avez bloquée, masqué sur cet appareil.",
+    "block_members_unknown": "Cet appareil ne sait pas encore qui sont toutes les personnes ici. En attendant, des messages d'une personne que vous avez bloquée peuvent apparaître.",
     "contacts_key_undecided": "Clé non décidée",
     "data_reset_may_not_remove": "Cette version de CIRIS sur cet appareil pourrait ne pas supprimer ses données (discussions, mémoires, paramètres). L'application vérifie ensuite et vous informe.",
     "data_reset_will_not_remove": "Cette version de CIRIS sur cet appareil ne supprimera pas ses données (discussions, mémoires, paramètres) tant que CIRIS n'est pas mis à jour. L'application vérifie ensuite et vous informe.",

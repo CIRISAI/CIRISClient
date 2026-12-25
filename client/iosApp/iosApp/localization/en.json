@@ -5111,6 +5111,7 @@
     "block_row": "You blocked this person on this device.",
     "block_hidden_message": "A message from someone you blocked, hidden on this device.",
     "block_hidden_file": "A file from someone you blocked, hidden on this device.",
+    "block_members_unknown": "This device doesn't know yet who everyone here is. Messages from someone you blocked may show until it does.",
     "contacts_key_undecided": "Key not decided",
     "install_title": "This install",
     "mesh_upgraded_title": "The CIRIS mesh has been upgraded",
