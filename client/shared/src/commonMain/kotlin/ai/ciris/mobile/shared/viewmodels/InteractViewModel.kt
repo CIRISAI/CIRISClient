@@ -1518,11 +1518,12 @@ class InteractViewModel(
             } catch (e: Exception) {
                 logError(method, "Shutdown failed: ${e::class.simpleName}: ${e.message}")
                 if (!emergency || press != stopPress) return@launch
-                // Pressed again, and nobody is there any more: the stop before it was accepted, so what became of that one is asked.
-                if (stopsTaken > 0 && evidenceOf(e) == StopEvidence.NOBODY) {
+                // Pressed again with no answer to it, after a stop that was accepted: that one may have ended the assistant
+                // meanwhile, so it is asked. Where it hasn't, this press is what isn't confirmed.
+                if (stopsTaken > 0 && e !is ai.ciris.mobile.shared.api.NodeRefusal && e !is AnsweredError) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
-                    if (press == stopPress) _stopOutcome.value = after
+                    if (press == stopPress) _stopOutcome.value = after.takeIf { it == StopOutcome.STOPPED || it == StopOutcome.STILL_ENDING } ?: StopOutcome.NOT_CONFIRMED
                 } else {
                     _stopOutcome.value = StopOutcome.NOT_CONFIRMED
                 }

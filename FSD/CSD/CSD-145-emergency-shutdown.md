@@ -61,8 +61,9 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
      keeps running.");
    * refused, or no answer to the press: **not stopped** (today's
      `nav.stop.not_confirmed`).
-   * pressed again after a stop that was accepted, and nobody is there to take it: what
-     became of the first one is asked, as above.
+   * pressed again with no answer, after a stop that was accepted: what became of the
+     first one is asked, as above, and said where it has ended or is ending. Otherwise
+     the second press is not confirmed.
    * accepted, and the last read told nothing: **unclear** ("The stop was accepted,
      but this device can't tell whether your AI assistant has ended."), with
      *Look again*, which asks the health and sends nothing a second time.
