@@ -42,6 +42,7 @@ closes only what is under its own folder. Each script's first line gives its arg
 | `block_and_flag.py` | nodes alone, server 0.7.9: whose an invitation is and when that is proven, a no and a new invitation, a moderator's flag seen by the others, a block inside a shared group and one before it |
 | `app_blocks.py` | nodes for `BlockOnRealNodesTest`: the app's own page, view models and client block a person in a group, hide what they wrote, offer Unblock and show it again |
 | `member_known.py` | nodes alone: how long until a member of a group is known to the others, with and without names, with a block made before, and by who came first |
+| `first_after_start.py` | nodes alone: the first message to a device that has just started, 1, 3, 6 and 10 s after its start; seconds until it is there |
 | `ring_after_restart.py` | nodes alone: a person with two devices, one of them off when the call comes and back while it rings |
 | `call_again.py` | nodes alone: the caller hangs up and calls again 2.0 to 2.9 s later, ten times; a new call each time, both in it, nobody alone in the old one |
 | `phone_look.py` | the desktop app in a window as large as a phone, a picture after every press: a group, a message's menu, block, Blocked people, a flag, a device just added |
