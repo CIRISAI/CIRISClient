@@ -1884,11 +1884,6 @@ private fun CIRISAppSession(
     val configViewModel: ConfigViewModel = viewModel {
         ConfigViewModel(apiClient)
     }
-    // CIRISServer #346/#365 — the mesh-config plane, rendered at the head of
-    // the Config screen and kept walled off from the node's own config plane.
-    val meshConfigViewModel: ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel(apiClient)
-    }
     // CIRISServer #367 — the commons (reverse quorum).
     val commonsViewModel: ai.ciris.mobile.shared.viewmodels.CommonsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.CommonsViewModel(apiClient)
@@ -4516,7 +4511,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
-                    meshConfigViewModel = meshConfigViewModel,
                 )
             }
 
