@@ -4044,7 +4044,7 @@
     "trust_root_drill_yellow": "Eskimeye başlıyor, 90 ile 180 gün arası: {at}",
     "trust_root_empty": "Bu cihaz hiçbir kök bildirmiyor.",
     "trust_root_eval_error": "Değerlendirilemedi: {error}",
-    "trust_root_halt_clear": "Temizle",
+    "trust_root_halt_clear": "Yürürlükte değil",
     "trust_root_halt_label": "Durdurma",
     "trust_root_halt_latched": "KİLİTLENDİ: acil durdurma anahtarı çekildi",
     "trust_root_holder_label": "Sahip {key}",

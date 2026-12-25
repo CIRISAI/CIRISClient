@@ -350,7 +350,6 @@ ko	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_
 ko	mobile.users_wa_id	Wise Authority is the role's name, kept in Latin letters as this language's shipped strings do, and so is ID
 my	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 my	mobile.constitutional_killswitch_heading	HUMANITY_ACCORD is an identifier, and this language's shipped strings keep KILL-SWITCH as the term
-my	mobile.services_handler_label	this language's shipped strings keep Handler as the term
 pa	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 pa	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 pt	mobile.accord_coscrub_badge	scrub is kept as the term in this language's shipped strings (scrub feito por, co-scrub)
