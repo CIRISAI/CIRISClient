@@ -976,7 +976,9 @@ below.
     and nothing for the other two; edition 2 sends no reason and the menu offers none.
   * **A row that did not open** carries `unopened_reason` of `no_body`,
     `malformed_body`, `key_not_held` or `open_failed`, and no `unopened_detail`; each
-    has a sentence of its own now. A FILE row that did not open has no readable
+    has a sentence of its own now. `key_not_held` says "This message opens here as soon as this
+    device has its key." It names no time and promises none: on a device that was just added the key
+    comes by itself, for a message from before the person joined it may never come. A FILE row that did not open has no readable
     name either: its line reads "{who} added a file this node can't open"
     (`chat_file_added_unread`) and the files panel titles it "Name can't be read
     here" (`files_name_unread`), never "Untitled", which would say it has no name.

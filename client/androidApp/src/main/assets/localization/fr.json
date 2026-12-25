@@ -1212,7 +1212,7 @@
     "chat_moderation_not_on_this_node": "Ceci n'est pas encore disponible sur cet appareil.",
     "chat_unopened_no_body": "Le contenu de ce message n'est pas parvenu à cet appareil.",
     "chat_unopened_malformed_body": "Le contenu de ce message n'a pas pu être lu : il est mal formé.",
-    "chat_unopened_key_not_held": "Ce message est scellé avec une clé de salon que cet appareil ne détient pas encore ; il ne s'ouvrira donc pas ici.",
+    "chat_unopened_key_not_held": "Ce message s'ouvrira ici dès que cet appareil aura sa clé.",
     "chat_unopened_open_failed": "Ce message n'a pas pu être ouvert pour le moment. Actualisez pour réessayer.",
     "chat_withdraw_as": "Retirer : {reason}",
     "chat_recant_as": "Rétracter : {reason}",

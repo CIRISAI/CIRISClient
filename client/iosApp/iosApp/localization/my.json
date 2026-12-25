@@ -1986,7 +1986,7 @@
     "chat_moderation_not_on_this_node": "ဤအရာသည် ဤစက်တွင် ယခုအချိန်အထိ မရရှိသေးပါ။",
     "chat_unopened_no_body": "ဤမက်ဆေ့ချ်၏ အကြောင်းအရာသည် ဤစက်သို့ မရောက်ရှိသေးပါ။",
     "chat_unopened_malformed_body": "ဤမက်ဆေ့ချ်၏ အကြောင်းအရာကို ဖတ်၍ မရပါ— ပုံစံ မမှန်ကန်ပါ။",
-    "chat_unopened_key_not_held": "ဤမက်ဆေ့ချ်ကို ဤ device မကိုင်ဆောင်ရသေးသော အခန်း key ဖြင့် ပိတ်ထားသဖြင့် ဤနေရာတွင် ဖွင့်၍ မရပါ။",
+    "chat_unopened_key_not_held": "ဤ device က ၎င်း၏ key ကို ရရှိသည်နှင့် ဤမက်ဆေ့ချ်သည် ဤနေရာတွင် ပွင့်ပါမည်။",
     "chat_unopened_open_failed": "ဤမက်ဆေ့ချ်ကို ယခုအချိန်တွင် ဖွင့်၍ မရပါ။ ထပ်မံကြိုးစားရန် refresh ပြုလုပ်ပါ။",
     "chat_withdraw_as": "ရုပ်သိမ်းရန်: {reason}",
     "chat_recant_as": "ငြင်းဆိုပြန်ရန်: {reason}",

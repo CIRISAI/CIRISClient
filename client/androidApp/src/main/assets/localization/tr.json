@@ -1662,7 +1662,7 @@
     "chat_moderation_not_on_this_node": "Bu, bu cihazda henüz kullanılamıyor.",
     "chat_unopened_no_body": "Bu mesajın içeriği bu cihaza henüz ulaşmadı.",
     "chat_unopened_malformed_body": "Bu mesajın içeriği okunamadı: hatalı biçimlendirilmiş.",
-    "chat_unopened_key_not_held": "Bu mesaj, bu cihazın henüz sahip olmadığı bir oda anahtarıyla mühürlenmiş, bu yüzden burada açılmayacak.",
+    "chat_unopened_key_not_held": "Bu mesaj, bu cihazda anahtarı olur olmaz burada açılır.",
     "chat_unopened_open_failed": "Bu mesaj şu anda açılamadı. Tekrar denemek için yenileyin.",
     "chat_withdraw_as": "Geri çek: {reason}",
     "chat_recant_as": "Beyanı geri çek: {reason}",

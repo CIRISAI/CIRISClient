@@ -2550,7 +2550,7 @@
     "chat_moderation_not_on_this_node": "Wannan ba ya samuwa a kan wannan na'ura tukuna.",
     "chat_unopened_no_body": "Abin da ke cikin wannan saƙo bai isa wannan na'ura ba.",
     "chat_unopened_malformed_body": "Ba a iya karanta abin da ke cikin wannan saƙo ba: ba daidai ba ne tsarinsa.",
-    "chat_unopened_key_not_held": "An rufe wannan saƙo da maɓallin ɗaki wanda wannan na'ura ba ta riƙe ba tukuna, don haka ba zai buɗe a nan ba.",
+    "chat_unopened_key_not_held": "Wannan saƙo zai buɗe a nan da zarar wannan na'ura ta sami maɓallinsa.",
     "chat_unopened_open_failed": "Ba a iya buɗe wannan saƙo a yanzu ba. Ku sabunta don sake gwadawa.",
     "chat_withdraw_as": "Janye: {reason}",
     "chat_recant_as": "Musanta: {reason}",

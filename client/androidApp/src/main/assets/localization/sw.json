@@ -1654,7 +1654,7 @@
     "chat_moderation_not_on_this_node": "Hii haipatikani kwenye kifaa hiki bado.",
     "chat_unopened_no_body": "Maudhui ya ujumbe huu hayajafika kwenye kifaa hiki.",
     "chat_unopened_malformed_body": "Maudhui ya ujumbe huu hayakuweza kusomwa: yameharibika muundo wake.",
-    "chat_unopened_key_not_held": "Ujumbe huu umefungwa kwa ufunguo wa chumba ambao kifaa hiki hakina bado, kwa hivyo hautafunguka hapa.",
+    "chat_unopened_key_not_held": "Ujumbe huu utafunguka hapa mara tu kifaa hiki kitakapokuwa na ufunguo wake.",
     "chat_unopened_open_failed": "Ujumbe huu haukuweza kufunguliwa kwa sasa. Onyesha upya ili kujaribu tena.",
     "chat_withdraw_as": "Ondoa: {reason}",
     "chat_recant_as": "Kana: {reason}",

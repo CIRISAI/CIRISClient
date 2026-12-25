@@ -1206,7 +1206,7 @@
     "chat_moderation_not_on_this_node": "এটি এখনও এই ডিভাইসে উপলব্ধ নয়।",
     "chat_unopened_no_body": "এই বার্তার বিষয়বস্তু এই ডিভাইসে পৌঁছায়নি।",
     "chat_unopened_malformed_body": "এই বার্তার বিষয়বস্তু পড়া যায়নি: এটি সঠিকভাবে গঠিত নয়।",
-    "chat_unopened_key_not_held": "এই বার্তাটি একটি রুম কী দিয়ে সিল করা, যা এই ডিভাইসে এখনও নেই, তাই এটি এখানে খুলবে না।",
+    "chat_unopened_key_not_held": "এই ডিভাইস এর কী পেলেই বার্তাটি এখানে খুলবে।",
     "chat_unopened_open_failed": "এই বার্তাটি এখন খোলা যায়নি। আবার চেষ্টা করতে রিফ্রেশ করুন।",
     "chat_withdraw_as": "প্রত্যাহার: {reason}",
     "chat_recant_as": "অস্বীকার: {reason}",

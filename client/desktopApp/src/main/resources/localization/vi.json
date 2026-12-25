@@ -5087,7 +5087,7 @@
     "chat_moderation_not_on_this_node": "Điều này chưa khả dụng trên thiết bị này.",
     "chat_unopened_no_body": "Nội dung của tin nhắn này chưa đến được thiết bị này.",
     "chat_unopened_malformed_body": "Không thể đọc được nội dung của tin nhắn này: nội dung bị lỗi định dạng.",
-    "chat_unopened_key_not_held": "Tin nhắn này được niêm phong bằng một khóa phòng mà thiết bị này chưa có, nên sẽ không mở được ở đây.",
+    "chat_unopened_key_not_held": "Tin nhắn này sẽ mở ở đây ngay khi thiết bị này có khóa của nó.",
     "chat_unopened_open_failed": "Hiện không thể mở tin nhắn này. Hãy làm mới để thử lại.",
     "chat_withdraw_as": "Rút lại: {reason}",
     "chat_recant_as": "Rút lời: {reason}",

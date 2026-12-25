@@ -1435,7 +1435,7 @@
     "chat_moderation_not_on_this_node": "이것은 아직 이 기기에서 사용할 수 없습니다.",
     "chat_unopened_no_body": "이 메시지의 내용이 아직 이 기기에 도달하지 않았습니다.",
     "chat_unopened_malformed_body": "이 메시지의 내용을 읽을 수 없습니다. 형식이 잘못되었습니다.",
-    "chat_unopened_key_not_held": "이 메시지는 이 기기가 아직 가지고 있지 않은 룸 키로 봉인되어 있어 여기서 열리지 않습니다.",
+    "chat_unopened_key_not_held": "이 메시지는 이 기기가 해당 키를 갖게 되는 대로 여기서 열립니다.",
     "chat_unopened_open_failed": "이 메시지를 지금 열 수 없습니다. 새로고침하여 다시 시도하세요.",
     "chat_withdraw_as": "철회: {reason}",
     "chat_recant_as": "번복: {reason}",
