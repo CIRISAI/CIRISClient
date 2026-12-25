@@ -50,9 +50,9 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
  *
  * FOUR OUTCOMES, AND NONE OF THEM IS A BLANK SCREEN OR AN ERROR:
  *
- *   UNDECLARED  the node predates the declaration (CIRISServer#499). Say that.
- *               Not "unavailable", because a newer node will serve it and the
- *               operator should know an upgrade is the fix.
+ *   UNDECLARED  the node predates the declaration (CIRISServer#499). Say that,
+ *               not "unavailable". It names no newer node: no released server
+ *               serves the lookup.
  *   ABSENT      the node declared its capabilities and this was not among them.
  *               Say THAT — it is a different sentence, and conflating it with
  *               the above is what the three-state model exists to prevent. It
@@ -106,12 +106,16 @@ fun VerifyAgentCapabilityNotice(
                     else -> "mobile.verify_absent_cannot"
                 }
             )
-            val line = "state_verify_declared__" + declaredState(state)
             Text(
                 text = said,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable(line, said),
+                // Written out, one per state of CSD-087's `declared`: the card check reads no name built from a template.
+                modifier = when (state) {
+                    CapabilityState.UNREACHABLE -> Modifier.testable("state_verify_declared__error", said)
+                    CapabilityState.UNDETERMINED -> Modifier.testable("state_verify_declared__unknown", said)
+                    else -> Modifier.testable("state_verify_declared__not_on_this_node", said)
+                },
             )
             // EVERY non-PRESENT state gets a retry. I first withheld it from
             // ABSENT and UNDECLARED, reasoning that pressing again cannot change

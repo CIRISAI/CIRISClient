@@ -68,6 +68,9 @@ internal class SkillsScene(width: Int, height: Int, content: @Composable () -> U
 
     private fun nodes(): List<SemanticsNode> = owners.flatMap { it.getAllSemanticsNodes(mergingEnabled = false) }
 
+    /** How wide each thing that says [word] was laid out, on a page where nothing moves any more: 0 is one that nobody can see. */
+    fun widthsOf(word: String): List<Int> = nodes().filter { word in said(it) }.map { it.size.width }
+
     /** Every word on the page now: drawn, held by a field, or said for a picture. */
     fun words(): List<String> = PageThread.run { nodes().flatMap(::said).filter { it.isNotBlank() } }
 

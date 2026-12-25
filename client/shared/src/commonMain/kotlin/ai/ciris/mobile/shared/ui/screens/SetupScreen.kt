@@ -34,6 +34,8 @@ fun SetupScreen(
     claimPinProvider: suspend () -> String? = { null },
     nodeCodeProvider: suspend () -> String? = { null },
     onOwnerSignIn: (() -> Unit)? = null,
+    /** An owner leaves the assistant's steps ([SetupViewModel.beginForOwner]) by Back. */
+    onLeave: () -> Unit = {},
 ) {
     val sources = remember(apiClient, viewModel) {
         SetupSources(
@@ -67,5 +69,6 @@ fun SetupScreen(
         claimPin = claimPinProvider,
         nodeCode = nodeCodeProvider,
         onOwnerSignIn = onOwnerSignIn,
+        onLeave = onLeave,
     )
 }

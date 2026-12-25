@@ -464,8 +464,7 @@ deleted in the commit that closes it.
 Outside the model, and so not a gap of it: the card draws bytes in with an up
 arrow and bytes out with a down arrow (`NetworkInterfacesScreen.kt:209`,
 `:214`); and the label "Reach %" is followed by a value that carries its own
-`%`, and the value is put together in code with no plural, so one peer reads
-"(1 peers)" (`:288`).
+`%`.
 
 ### 6.2 The two sentences of its own
 

@@ -32,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /*
@@ -72,9 +74,10 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
                 contentAlignment = Alignment.Center,
             ) {
                 // The label is the screen reader's only handle on this control: a test tag is not a description.
+                // The glyph points to the right, where back is in a language that runs from the right.
                 Glyph(
                     GlyphName.ARROW_FORWARD, tint = t.dim, size = 18.dp,
-                    contentDescription = label, modifier = Modifier.mirrored(),
+                    contentDescription = label, modifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Modifier else Modifier.mirrored(),
                 )
             }
         } else {

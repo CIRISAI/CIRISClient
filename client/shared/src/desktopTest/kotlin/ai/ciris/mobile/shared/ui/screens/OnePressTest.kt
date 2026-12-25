@@ -31,9 +31,10 @@ class OnePressTest {
     fun aKeyboardStopsOnceOnEachControlOfAnAdapter() {
         val rows = listOf("api_1", "mcp_2", "home_3").map { AdapterItem(it, "Name of $it", "API", "running", isHealthy = true) }
         val stops = stops(9) {
-            Column {
-                for (row in rows) AdapterCard(row, isExpanded = false, details = null, onToggleExpand = {}, onReload = {}, onRemove = {}, onEditConfig = {})
-            }
+            AdaptersScreen(
+                adapters = rows, isLoading = false, expandedAdapterIds = emptySet(), adapterDetails = emptyMap(), onReloadAdapter = {}, onRemoveAdapter = {},
+                onToggleExpanded = {}, onEditConfig = {}, onAddAdapter = {}, onRefresh = {},
+            )
         }
         assertEquals<List<String?>>(rows.flatMap { row -> listOf("expand", "reload", "remove").map { "btn_adapters_$it.${row.id}" } }, stops)
     }

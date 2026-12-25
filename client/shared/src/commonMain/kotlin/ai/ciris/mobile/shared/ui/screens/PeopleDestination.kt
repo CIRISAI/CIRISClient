@@ -38,6 +38,7 @@ import ai.ciris.mobile.shared.viewmodels.groupRows
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,10 +57,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.ui.components.refusalSentence
 
@@ -141,6 +144,11 @@ internal fun PeopleDestinationBody(
     // The outcome line is not part of the add card and does not hold it open (CSD-005 `add_card`).
     val showAddCard = addCardShown(host.addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = false)
     val populated = listState == PeopleListState.POPULATED
+    // Whatever comes or goes above a row moves it: what stands over the requests, then they, then the rows before it.
+    var groupsHeight by remember { mutableStateOf(0) }
+    var requestsHeight by remember { mutableStateOf(0) }
+    val above = listOf(outcome, groupsHeight, listState, showAddCard, catchingUp?.reachable)
+    val stand = rowsStand(above, requestsHeight, pendingContacts.size, contacts.map { it.keyId }, pairInvites.keys)
 
     // ── The one outcome line: one place, under the header and above the Groups section. Outside the list, so a
     // result is on screen when its write ends wherever the list is scrolled to. ──
@@ -185,8 +193,9 @@ internal fun PeopleDestinationBody(
                 onRetry = viewModel::loadGroups,
                 founding = host.founding,
                 invitations = host.invitations,
-                // A group founded from here is a row of this section: read the groups again once the node applied it.
+                // A group founded from here is a row of this section: read the groups again once the node applied it, or gave no answer.
                 onFounded = viewModel::loadGroups,
+                modifier = Modifier.onSizeChanged { groupsHeight = it.height },
             )
         }
 
@@ -256,7 +265,9 @@ internal fun PeopleDestinationBody(
                 Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(PeopleTags.CATCHING_UP, text))
             }
         }
-        if (requests != null) item(key = "contact_requests") { ContactRequestsSection(requests) }
+        if (requests != null) item(key = "contact_requests") {
+            Box(Modifier.onSizeChanged { requestsHeight = it.height }) { ContactRequestsSection(requests, above = above) }
+        }
         // Rows stand only under an answer that has them: not while the list is asked again, nor under a failed or refused read.
         if (populated) items(pendingContacts, key = { "pending:" + it.code }) { pending ->
             PendingRow(
@@ -277,7 +288,7 @@ internal fun PeopleDestinationBody(
                 onOpenChat = { host.onOpenChat(contact) },
                 onOpenReceipt = host.onOpenReceipt,
                 invited = contact.keyId in pairInvites,
-                declining = declining == contact.keyId,
+                declining = !stand || declining == contact.keyId,
                 request = requestStates[contact.keyId],
                 requestFailed = requestActsFailed[contact.keyId],
                 lookedAt = host.lookedAt,
@@ -314,16 +325,18 @@ internal fun PeopleGroupsSection(
     founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
     invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
     onFounded: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    var foundOpen by remember { mutableStateOf(false) }
+    // Kept like what the card holds: the section is one item of the page's list, and an item out of view is taken apart (CSD-102 §2.2).
+    var foundOpen by rememberSaveable { mutableStateOf(false) }
     val retry: @Composable () -> Unit = {
         CirisTextButton(localizedString("mobile.common_try_again"), tag = PeopleTags.GROUPS_RETRY, onClick = onRetry)
     }
     val state = groupsSectionState(read)
     Column(
-        Modifier.fillMaxWidth().testable(PeopleTags.GROUPS_STATE, state.name.lowercase()),
+        modifier.fillMaxWidth().testable(PeopleTags.GROUPS_STATE, state.name.lowercase()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // The rows are in the order of their names, and the section says so above them (CSD-149 §2.6, 4).
@@ -408,6 +421,8 @@ private fun PeopleFounding(
     // The card's picker lists the person's contacts, and the card reads the edition: asked when it opens.
     LaunchedEffect(open) { if (open) founding.refresh() }
     LaunchedEffect(applied) { if (applied != null) onFounded() }
+    // No answer is not a no: the group may be there (CSD-102 §2.2).
+    LaunchedEffect(refusal) { if (refusal?.answered == false) onFounded() }
     if (open) {
         Column(Modifier.fillMaxWidth().testable(PeopleTags.FOUNDING)) {
             CreateCommunityCard(

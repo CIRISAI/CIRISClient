@@ -17,6 +17,7 @@ import ai.ciris.mobile.shared.models.chat.subtitleKey
 import ai.ciris.mobile.shared.models.chat.pairRoster
 import ai.ciris.mobile.shared.ui.components.AttestationHistoryDialog
 import ai.ciris.mobile.shared.ui.components.reasonSentence
+import ai.ciris.mobile.shared.ui.components.refusalSentence
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.answeredWords
@@ -209,6 +210,9 @@ fun ChatScreen(
     val timeline by viewModel.timeline.collectAsState()
     val transcriptLoaded by viewModel.transcriptLoaded.collectAsState()
     val loading by viewModel.loading.collectAsState()
+    // Why Refresh and Send wait for a read: "again" only where this visit has read the room before.
+    val readBefore by viewModel.readBefore.collectAsState()
+    val loadingWhy = localizedString(if (readBefore) "mobile.chat_refresh_reason_loading" else "mobile.state_loading")
     val draft by viewModel.draft.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
@@ -399,19 +403,18 @@ fun ChatScreen(
                         )
                         // Refresh is disabled while the room is being read; say why, only then.
                         if (loading) {
-                            val why = localizedString("mobile.chat_refresh_reason_loading")
                             Text(
-                                why,
+                                loadingWhy,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testable("txt_chat_refresh_reason", why),
+                                modifier = Modifier.testable("txt_chat_refresh_reason", loadingWhy),
                             )
                         }
                     }
                 },
                 actions = {
                     val callRoom = community?.communityId.orEmpty()
-                    if (onCall != null && community != null) {
+                    if (onCall != null && community != null && chatCallOffered(isRoom, rosterRead)) {
                         TextButton(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
@@ -514,32 +517,18 @@ fun ChatScreen(
             // A pair that never opened: the refusal, or the silence, is about the request, so that is what is said.
             val requestFailed = asked?.takeIf { it.canRetry && community == null && refusalReasonId != null }
             if (refusalReasonId != null || refusalDetail != null) {
-                val said = refusalWords(refusalReasonId, refusalDetail)
+                val said = refusalSentence(refusalReasonId, refusalDetail)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("chat_refusal", said.joinToString(" ")),
+                        .testable("chat_refusal", said),
                 ) {
                     if (requestFailed != null) RequestNotice(requestFailed.line, requestFailed.reason, onRetry = viewModel::requestAgain)
                     else Column(modifier = Modifier.padding(10.dp)) {
-                        said.firstOrNull()?.let { line ->
-                            Text(
-                                line,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-                        said.getOrNull(1)?.let { detail ->
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                detail,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
-                            )
-                        }
+                        Text(said, fontSize = 12.sp, color = MaterialTheme.colorScheme.onErrorContainer)
                         // The read itself failed. Not once the node said the person is out of the room: that is final.
                         if ((readFailed || community == null) && roomGone == null) TryAgain(viewModel::readAgain)
                     }
@@ -753,7 +742,7 @@ fun ChatScreen(
             val draftBytes = remember(draft) { draft.utf8Size() }
             // The node answered for this room and it is open: only then is there somewhere to send to. Else why not, in words.
             val openRoom = community != null && !joining && roomGone == null && transcriptLoaded && !readFailed && !loading
-            val notOpenWhy = if (loading) localizedString("mobile.chat_refresh_reason_loading")
+            val notOpenWhy = if (loading) loadingWhy
                 else reasonSentence(roomGone ?: refusalReasonId.takeIf { readFailed }) ?: localizedString("mobile.chat_send_reason_room_not_open")
             // No composer while a pair room is joining: there is nobody seated
             // to carry a message to, and a field that types into nothing says
@@ -1025,15 +1014,6 @@ fun pairWaitingKeys(phase: PairPhase): Pair<String, String>? = when (phase) {
  * `membership.not_the_proposer`). The body says the invitation stays open
  * until they answer or it lapses, which is what is true.
  */
-/**
- * What the node said no with: the bundle's sentence for its reason, and its own words beside it. Never the id itself:
- * where there is neither, that it was refused is what is known.
- */
-@Composable
-private fun refusalWords(reasonId: String?, detail: String?): List<String> =
-    listOfNotNull(reasonSentence(reasonId), detail?.takeIf { it.isNotBlank() })
-        .ifEmpty { listOfNotNull(reasonId?.let { localizedString("mobile.setup_apply_refused") }) }
-
 /** The request did not leave, or may not have: what is known, why when the node said, and Try again. */
 @Composable
 private fun RequestNotice(line: String?, reason: String?, onRetry: () -> Unit) {
@@ -1690,3 +1670,14 @@ internal fun inlineFileSize(bytes: Long): String = when {
  */
 internal fun chatLeaveOffered(canLeave: Boolean, roomResolved: Boolean, roomGone: String?): Boolean =
     canLeave && roomResolved && roomGone == null
+
+/**
+ * Whether Call is drawn on the chat of a room on a node with calls (CSD-134 section 3): a public room has none, and the
+ * room's own row says which it is. A room of more than two has its Call once that row is read; where it could not be
+ * read, or the node has no such row, Call is there and the call's page says what the node answers.
+ */
+internal fun chatCallOffered(isRoom: Boolean, roster: RoomRosterRead): Boolean = when (roster) {
+    is RoomRosterRead.Known -> roster.room.isPrivate != false
+    RoomRosterRead.Loading -> !isRoom
+    RoomRosterRead.NotAsked, RoomRosterRead.Failed -> true
+}

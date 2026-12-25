@@ -1,6 +1,5 @@
 # This device's network page. The reader's half (fold, decide) asks routes only a 0.5 node had (0.5.255 admin_ops.rs, git 120d4ac6^):
 # 0.7.8 answers them 404 with no body. `decide` has no route in the card, and its controls come only with a 0.5 node's fold.
-# identity, populated: the app has no tag of its own for it, only row_netops_signer_key, which is there before the read too.
 tags:
   federation_id: [federation_id_card]       # ui/components/FederationIdCard.kt:70, a shared card: no file this card names holds the tag
   judgement: ["row_reader_judgement_$id"]   # SelfReaderOpsSection.kt:1021-1061 write `${id.take(16)}`, which the card gate's scan can't read

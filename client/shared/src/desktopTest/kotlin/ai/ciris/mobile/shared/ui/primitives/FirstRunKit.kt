@@ -73,7 +73,7 @@ internal object FirstRunKit {
     ) : AutoCloseable {
         val widthPx = (widthDp * density).toInt()
         val heightPx = (heightDp * density).toInt()
-        private val scene = ImageComposeScene(widthPx, heightPx, Density(density, fontScale), content)
+        private val scene = ImageComposeScene(widthPx, heightPx, Density(density, fontScale), content = content)
         private var t = 0L
         var last: Image? = null; private set
 

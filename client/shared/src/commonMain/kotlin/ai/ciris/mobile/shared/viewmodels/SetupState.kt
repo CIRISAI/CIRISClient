@@ -73,23 +73,6 @@ val SUPPORTED_LANGUAGES = listOf(
     SupportedLanguage("yo", "Yorùbá", "Yoruba")
 )
 
-/**
- * Location search result from GeoNames database.
- * Used for typeahead autocomplete in the PREFERENCES step.
- */
-data class LocationSearchResult(
-    val city: String,
-    val region: String?,
-    val country: String,
-    val countryCode: String,
-    val latitude: Double,
-    val longitude: Double,
-    val population: Int,
-    val timezone: String?,
-    val displayName: String  // Pre-formatted "City, Region, Country"
-)
-
-
 /** How a step asked of the node ended. */
 @Serializable
 enum class StepOutcomeKind {
@@ -155,11 +138,15 @@ data class SetupCompleteOutcome(
 )
 
 /**
- * The first run's two paths: a NEW CIRIS ID, or this device added to an EXISTING one ("Already use CIRIS on
+ * How the wizard is entered. The first run's two paths: a NEW CIRIS ID, or this device added to an EXISTING one ("Already use CIRIS on
  * another device?", a secondary link on step 1). A live add-device request locks the path until it is cancelled.
  */
 @Serializable
-enum class IdentityPath { NEW, EXISTING }
+enum class IdentityPath {
+    NEW, EXISTING,
+    /** Not a first run: this device has its owner, who is signed in and sets up the AI assistant alone (CIRISClient#743). */
+    OWNER,
+}
 
 
 /** Can this node add a device at all? Learned from `GET /v1/setup/add-device`. */

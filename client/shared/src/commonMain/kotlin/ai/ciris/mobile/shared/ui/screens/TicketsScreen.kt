@@ -86,7 +86,7 @@ fun TicketsScreen(
         CreateTicketForm(
             process = process,
             isCreating = state.isCreatingTicket,
-            declined = state.createResult as? NotDone.Declined,
+            declined = state.createResult,
             onDismiss = onHideCreateDialog,
             onConfirm = { email, userIdentifier, notes ->
                 onCreateTicket(process.sop, email, userIdentifier, notes)
@@ -133,10 +133,8 @@ fun TicketsScreen(
                 TicketStatsRow(stats = stats)
             }
 
-            // What the last request came to, where no form is open to say it in
-            if (state.createFor == null) {
-                state.createResult?.let { NotDoneLine(it, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-            }
+            // What a request came to whose form is gone
+            state.createResultOnPage?.let { NotDoneLine(it, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
 
             // Tickets list
             LazyColumn(

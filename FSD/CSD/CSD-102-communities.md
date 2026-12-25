@@ -184,7 +184,7 @@ fields:
 populated: {tag: communities_list, renders: "the rooms at this tier as rows; tapping one opens card_community_detail"}
 empty:     {tag: communities_empty, renders: "You are not in any community yet. Found one and add the people you already have as contacts."}
 loading:   {tag: communities_loading, renders: "the loading block, never the empty sentence"}
-error:     {tag: communities_error, renders: "Could not read your communities. When the node did not answer: 'The node was asked and did not answer. This is not a report that you have none.' When the node answered with a refusal: its reason id, localized, with its English under it, and no 'did not answer' sentence"}
+error:     {tag: communities_error, renders: "Could not read your communities. When the node did not answer: 'The node was asked and did not answer. This is not a report that you have none.' When the node answered with a refusal: the bundle's sentence for its reason id, alone, and no 'did not answer' sentence"}
 ```
 
 Two further states, each its own tag, because each is a different fact:
@@ -858,13 +858,10 @@ envelope route returns. Calling both would sign the same change twice.
   duty: a community's duties come from its own authority set (CC 3.4.7.3 "Who
   confers"); the trust-root community's authority set (`ciris-canonical`'s)
   covers only `infra:serve`, `infra:attest` and the root's own room, CC 4.5.4
-  iv–v (O14, ruled by Eric 2026-11-21). CSD-090's accord route
-  (`/v1/accord/duty/propose`) is retired for this purpose and that card is to be
-  re-homed (O3); the accord router still mounts the route on a 0.6 node,
-  loopback only, and nothing here calls it. A minor cannot be appointed: a
+  iv–v (O14, ruled by Eric 2026-11-21). A minor cannot be appointed: a
   delegation onto a minor-band user confers no duty (CC `bf02d42`,
   `minor_cannot_hold_duty`). No route confers a room-scoped duty from its founder
-  yet. Stated on the card (`txt_community_appoint_unavailable`).
+  yet (CIRISClient#441). Stated on the card (`txt_community_appoint_unavailable`).
 * **The removal count is the node's, drawn as sent.** The room row's
   `removal.voices_needed` is shown exactly (`community_removal_voices_needed`,
   `txt_community_removal_voices`); null says a removal cannot be decided in
@@ -881,7 +878,10 @@ envelope route returns. Calling both would sign the same change twice.
   read is unknown until it answers: no rule choice is offered then, and nothing
   is said of what this node does not change (`governed_pending`). A write answered by a bare empty
   404 says this node does not serve it (`community_write_not_served`); Found it,
-  disabled while the name is blank, says why (`community.name_empty`).
+  disabled while the name is blank, says why (`community.name_empty`). The name
+  field takes at most 200 characters, as the node allows: a longer name gets that
+  same id. A refused act says the bundle's sentence for its id, alone; the node's
+  own words stand under the generic line only where the bundle has none.
 * **The affiliations record** (CC 4.4.3.2.8) has no route — CIRISServer#649.
 * **On 0.6 nothing is founded at `affiliations`.** `create_community` answers
   400 `community.tier_unknown` for any `tier` but `community`, and every room

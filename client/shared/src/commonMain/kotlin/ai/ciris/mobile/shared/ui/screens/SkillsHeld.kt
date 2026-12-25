@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.models.ImportedSkillData
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.ImportedSkillCard
+import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
@@ -43,7 +44,8 @@ import androidx.compose.ui.unit.dp
  * `skills_held_empty`, `skills_held_error` / `skills_held_not_on_this_node`
  * (never alike), `item_imported_skill_{module}`, `btn_delete_skill_{module}`,
  * `btn_skill_paste`. Under the list, [removeResult]: the last removal was
- * declined, or it isn't known whether it was done.
+ * declined, or it isn't known whether it was done. A list that couldn't be
+ * read says "Try refreshing": `btn_skills_held_refresh` ([onRefresh]) does.
  */
 @Composable
 fun SkillsHeldSection(
@@ -51,6 +53,7 @@ fun SkillsHeldSection(
     removeResult: AssistantSaid?,
     onPaste: () -> Unit,
     onRemove: (ImportedSkillData) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -68,8 +71,12 @@ fun SkillsHeldSection(
             ImportedSkillsState.Idle -> Unit
             ImportedSkillsState.Loading ->
                 StateBlock(ListState.Loading, tag = "skills_held_loading", inline = true)
-            is ImportedSkillsState.Failed ->
+            is ImportedSkillsState.Failed -> {
                 ReadFailureBlock(state.failure, tagPrefix = "skills_held", refusedTag = "state_skills_held_list__refused", inline = true)
+                if (state.failure is ReadFailure.Failed) {
+                    CirisTextButton(localizedString("mobile.common_refresh"), tag = "btn_skills_held_refresh", onClick = onRefresh)
+                }
+            }
             is ImportedSkillsState.Loaded ->
                 if (state.skills.isEmpty()) {
                     StateBlock(

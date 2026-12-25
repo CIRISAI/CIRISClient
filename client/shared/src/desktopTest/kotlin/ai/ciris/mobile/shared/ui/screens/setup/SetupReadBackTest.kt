@@ -296,6 +296,51 @@ class SetupReadBackTest {
         assertEquals(listOf("mint", "claim", "claim"), sent, "$mode: nothing of the person's goes to somebody else's device")
     }
 
+    /** Who owns the device is known by then; whether that claim's last step was done isn't, and the device says it. */
+    @Test
+    fun a_finishing_claim_without_an_answer_asks_whether_the_first_run_is_over() {
+        for (answer in listOf<() -> Nothing>({ throw IllegalStateException("no answer") }, { throw NodeRefusal(null, null, 502) })) {
+            for ((open, line) in listOf(true to "mobile.setup_claim_waits", null to "mobile.setup_claim_not_known_still")) onBoth {
+                node.probe = { NodeOwnershipProbe.Known(NodeOwnership.CLAIMED) }
+                node.firstRunOpen = { open }
+                node.claimAnswer = { if (count("claim") == 1) throw held("auth.claim.held") else answer() }
+                newId(traces = false)
+                apply()
+                ended()
+                says("first run open: $open", CLAIM, "failed", line, again = true)
+                assertFalse(drawn(SetupTags.OWNER_SIGN_IN), "$mode: there may be no owner to sign in as")
+                assertEquals(listOf("mint", "claim", "claim"), sent, "$mode: not sent again by itself")
+                node.claimAnswer = { claimed }
+                press(tryAgain(CLAIM))
+                until("the app opens") { opened.isNotEmpty() }
+            }
+            onBoth {
+                node.probe = { NodeOwnershipProbe.Known(NodeOwnership.CLAIMED) }
+                node.firstRunOpen = { false }
+                node.claimAnswer = { if (count("claim") == 1) throw held("auth.claim.held") else answer() }
+                newId(traces = false)
+                apply()
+                until("the owner's sign-in") { drawn(SetupTags.OWNER_SIGN_IN) }
+            }
+        }
+    }
+
+    /** The owner's statement can wait for a key as the claim does: that is no no. */
+    @Test
+    fun being_visible_that_waits_for_a_key_says_that_it_waits() = onBoth {
+        node.announceAnswer = { throw refusal(409, "auth.claim.waits_on_key_proof") }
+        newId(traces = false)
+        apply()
+        ended()
+        says("held", VISIBILITY, "failed", "mobile.setup_claim_waits", again = true)
+        assertEquals(1, count("announce"), "$mode: each one signs a statement more")
+        assertEquals(0, count("read-announce"), "$mode")
+        node.announceAnswer = {}
+        press(tryAgain(VISIBILITY))
+        until("it is done") { count("announce") == 2 }
+        says("held, after Try again", VISIBILITY, "done")
+    }
+
     // ── What the page says about what it signs ───────────────────────────────────────────────────
 
     @Test

@@ -255,6 +255,24 @@ class UserChatViewModel(
         _unsentAll.value = _unsentAll.value.filterNot { it.id == id }
     }
 
+    /**
+     * A Replace that got no answer, or was refused with [refused], and whose words found no room in the box: the person
+     * was in another chat, or had begun something else in this one. It is no message, so it is no "Not sent" row.
+     */
+    private class UndoneEdit(val roomId: String, val message: CegChatMessage, val text: String, val refused: NodeRefusal?)
+
+    private val undoneEdits = mutableListOf<UndoneEdit>()
+
+    /** An [UndoneEdit] of the open chat goes back into its empty box, with the message it changes and what became of it. */
+    private fun giveBackEdit() {
+        if (_draft.value.isNotBlank() || _editing.value != null || _attached.value != null) return
+        val edit = undoneEdits.firstOrNull { theOneId(it.roomId) == _community.value?.communityId } ?: return
+        undoneEdits -= edit
+        _editing.value = edit.message
+        _draft.value = edit.text
+        if (edit.refused != null) recordRefusal("send", edit.refused) else _reviseNote.value = "mobile.chat_send_unknown"
+    }
+
     /** "Remove": the held words are let go. Nothing was written, so nothing is withdrawn. */
     fun removeUnsent(id: String) {
         if (_unsentAll.value.firstOrNull { it.id == id }?.sending == true) return
@@ -346,6 +364,11 @@ class UserChatViewModel(
     /** True once a transcript load has completed — tells "empty" from "not asked yet". */
     private val _transcriptLoaded = MutableStateFlow(false)
     val transcriptLoaded: StateFlow<Boolean> = _transcriptLoaded.asStateFlow()
+
+    private val _readBefore = MutableStateFlow(false)
+
+    /** A read of this visit has come to an end, whatever it came to: only the next one reads the room "again". */
+    val readBefore: StateFlow<Boolean> = _readBefore.asStateFlow()
 
     /** The draft the composer is holding. Owned here so a refusal does not eat it. */
     private val _draft = MutableStateFlow("")
@@ -882,6 +905,7 @@ class UserChatViewModel(
         _messages.value = emptyList()
         _roomFiles.value = emptyList()
         _transcriptLoaded.value = false
+        _readBefore.value = false
         _pairPhase.value = PairPhase.OPEN
         _following.value = false
         _looked.value = null
@@ -1043,8 +1067,9 @@ class UserChatViewModel(
             // No answer after the words left the box: back into the box if it is empty, so the "not known"
             // sentence ("your text is still in the box") stays true and nothing is sent again by itself. Where the
             // box holds the next message, or the person is in another chat, the words stay in this one's
-            // conversation with the no-answer sentence, and are not lost.
-            fun backToBox() {
+            // conversation with the no-answer sentence, and are not lost. Those of a Replace, refused ones too, wait
+            // for this chat's box ([giveBackEdit]).
+            fun backToBox(refused: NodeRefusal? = null) {
                 val h = heldId
                 when {
                     h == null && here() && _draft.value == text -> Unit
@@ -1057,12 +1082,14 @@ class UserChatViewModel(
                     h != null -> markUnsent(h, null, null)
                     // On 0.6 the file already stands as its own row: only the words are held.
                     editing == null -> hold(id, text, attached.takeIf { !onEdition2 }, null, sending = false)
+                    else -> undoneEdits += UndoneEdit(id, editing, text, refused)
                 }
             }
             try {
                 if (editing != null) {
                     // Replace: a supersede of the original, never a new message.
                     chat.revise(node, id, editing.attestationId, "supersede", body = text)
+                    undoneEdits.removeAll { undone -> undone.message.attestationId == editing.attestationId }
                     emptyBox()
                     loadMessages(node, id, ticket(), quiet = true)
                     return@launch
@@ -1124,7 +1151,11 @@ class UserChatViewModel(
                 if (e.statusCode >= 500 && e.reasonId == null) {
                     backToBox()
                     sendNotKnown(node, id, ticket())
-                } else if (here()) recordRefusal("send", e)
+                } else {
+                    // Only a Replace comes here: a refused message is held as not sent above.
+                    backToBox(e)
+                    if (here()) recordRefusal("send", e)
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1403,8 +1434,8 @@ class UserChatViewModel(
      * (`membership:{stage}` attest at stage `resignation`). One step, no sheet: CC's cell is
      * `confirm: false` there, a way out (CSD-091, CSD-102). Offered on every room the app lists,
      * a two-person chat included: a person can always leave a room (the owner's ruling,
-     * CIRISServer#1071), so no refusal id is keyed here. A refusal is drawn by its id with the
-     * node's detail; no answer is not a refusal: the room is read again and the note says it is
+     * CIRISServer#1071), so no refusal id is keyed here. A refusal is drawn by its id, with the
+     * node's words where it has no sentence; no answer is not a refusal: the room is read again and the note says it is
      * not known whether the leave went through.
      */
     fun leaveRoom() {
@@ -1472,6 +1503,7 @@ class UserChatViewModel(
             dropReadLine()
             _messages.value = emptyList()
             _transcriptLoaded.value = false
+            giveBackEdit()
         }
         reading += 1
         try {
@@ -1514,6 +1546,7 @@ class UserChatViewModel(
             if (epoch == entryEpoch && request == transcriptRequest) {
                 _loading.value = false
                 _transcriptLoaded.value = true
+                _readBefore.value = true
             }
         }
     }

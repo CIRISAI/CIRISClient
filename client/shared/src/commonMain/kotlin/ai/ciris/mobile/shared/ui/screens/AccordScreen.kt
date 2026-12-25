@@ -212,20 +212,6 @@ fun AccordScreen(
      */
     finalGenesis: FinalGenesisViewModel,
     onBack: () -> Unit,
-    /**
-     * Open the guided genesis ceremony — reached from the `[+ New]` menu, enabled
-     * only when no accord family exists yet (a founder trio stands up a NEW mesh's
-     * 2-of-3 human kill-switch).
-     */
-    onStartCeremony: () -> Unit = {},
-    /**
-     * Open the DUTY conferral card (CIRISServer#392) — the accord confers a
-     * moderation duty on a fed-ID at its own quorum. It lives here rather than on
-     * the Moderation card because the duty is ABOUT moderation but the authority
-     * being exercised is the accord's: two seated holders, real tokens, the same
-     * holder-custody inputs (key_id + USB ML-DSA + PKCS#11) as the co-scrub flows.
-     */
-    onConferDuty: () -> Unit = {},
     /** Open this node's trust root (`TrustRootScreen`) — the node's side of this root. */
     onOpenTrustRoot: () -> Unit = {},
     /**
@@ -314,30 +300,6 @@ fun AccordScreen(
             NewAttestationAction("cosign_paste", "mobile.accord_new_cosign_paste") {
                 sheet = AccordSheet.CoscrubCosign(entry = null)
             },
-        )
-        add(
-            NewAttestationAction(
-                "found_accord",
-                "mobile.accord_new_found_accord",
-                enabled = family == null,
-            ) { onStartCeremony() },
-        )
-        // NODE VENDOR DRIFT #24 (restored after the 2.9.28
-        // re-vendor dropped it): the ONLY route into the Duty
-        // Conferral card (CIRISServer#392). `CIRISApp` still
-        // wires `Screen.DutyConferral` and `onConferDuty` is
-        // still a parameter above, but with this entry gone
-        // nothing in the UI could reach either — a whole
-        // ceremony was dead code behind a live route.
-        add(
-            NewAttestationAction(
-                "confer_duty",
-                "mobile.accord_new_confer_duty",
-                // The mirror of found_accord: you cannot
-                // confer on behalf of an accord that does
-                // not exist yet.
-                enabled = family != null,
-            ) { onConferDuty() },
         )
         add(
             NewAttestationAction("drill", "mobile.accord_new_drill", enabled = !haltOutcomeUnknown) {
@@ -952,6 +914,7 @@ private fun historyAttestation(ev: AccordHistoryEventDto, counted: AccordInvocat
         threshold = if (voice) counted?.quorumThreshold ?: 0 else 1,
         hiddenOps = setOf(AttOp.Cosign),
         over = kind == InvocationKind.CONSTITUTIONAL && ev.inForceHere != true,
+        standing = if (kind == InvocationKind.CONSTITUTIONAL) historyStandingText(ev, counted) else null,
     )
 }
 
@@ -2551,14 +2514,21 @@ private fun historyStandingText(ev: AccordHistoryEventDto, counted: AccordInvoca
 /** The uniform View-details / History sheet folded into every card's `⋮`. */
 @Composable
 private fun AttestationDetailsDialog(att: Attestation, onDismiss: () -> Unit) {
+    // A halt stands as its card says (CC 3.3.4); where the device didn't say whether it is in force, there is no status line.
+    val word = localizedString(statusWordKey(att.status))
+    val stands = when {
+        att.status == AttStatus.Withdrawn -> word
+        att.over -> att.standing
+        else -> att.standing ?: word
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(localizedString("mobile.accord_op_view_details")) },
         text = {
-            Column(modifier = Modifier.testable("accord_details_${att.id}")) {
+            Column(modifier = Modifier.testable("accord_details_${att.id}", stands)) {
                 DetailRow(localizedString("mobile.accord_detail_id"), att.id)
                 DetailRow(localizedString("mobile.accord_detail_kind"), att.badge)
-                DetailRow(localizedString("mobile.accord_detail_status"), localizedString(statusWordKey(att.status)))
+                stands?.let { DetailRow(localizedString("mobile.accord_detail_status"), it) }
                 att.dimension?.let { DetailRow(localizedString("mobile.accord_detail_dimension"), it) }
                 att.attesterKeyId?.let { DetailRow(localizedString("mobile.accord_detail_attester"), it) }
                 att.timestamp?.let { DetailRow(localizedString("mobile.accord_detail_when"), it) }
@@ -2666,43 +2636,5 @@ private fun AccordHistoryDialog(viewModel: AccordViewModel, att: Attestation, on
             AttestationHistoryDialog(title, AttHistory.Loaded(entries, complete = true), onDismiss)
         }
         else -> AttestationHistoryDialog(title, rowOnlyHistory(att), onDismiss)
-    }
-}
-
-/**
- * Drawn in place of an in-app 0.5.x ceremony or the accord's duty conferral on a
- * node that is not edition 1 (`AccordEditionGate`): what the screen would have
- * done is not something this node admits, and saying why is the whole screen.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AccordEditionNoticeScreen(
-    edition: NodeEdition,
-    onBack: () -> Unit,
-) {
-    Scaffold(
-        topBar = {
-            ScreenTopBar(
-                title = { Text(localizedString("mobile.accord_title")) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testableClickable("btn_accord_edition_back") { onBack() },
-                    ) {
-                        Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
-                    }
-                },
-            )
-        },
-    ) { pad ->
-        Column(modifier = Modifier.fillMaxSize().padding(pad).padding(16.dp)) {
-            Text(
-                text = localizedString(
-                    AccordEditionGate.noteKey(edition) ?: "mobile.accord_edition_unknown",
-                ),
-                fontSize = 14.sp,
-                modifier = Modifier.testable("note_accord_edition_screen"),
-            )
-        }
     }
 }

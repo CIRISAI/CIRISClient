@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.AgentRead
+import ai.ciris.mobile.shared.models.takesOne
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.NotDone
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
@@ -228,6 +229,32 @@ class AdapterWizardWireTest {
         assertEquals(1, assistant.sent("step").size)
         assertEquals(Json.parseToJsonElement("""{"host":"db.local","port":5432,"tls":false,"password":"hunter2"}"""), assistant.stepsSent().last())
         assertEquals(WizardAt.CONFIRM to setOf("password"), at to now?.secretFields)
+    }
+
+    /**
+     * What the AI assistant says of a step beside its fields (version 3.1.1, the steps of SQL, of the MCP server and of the
+     * accord's traces) was left on the way: one choice looked like several, and a field that is written by the adapter, or
+     * that means nothing for what was chosen, like any other.
+     */
+    @Test
+    fun a_step_carries_whether_it_takes_one_and_which_fields_are_asked() = runBlocking {
+        val server = Step("input", fields = """[{"name":"port","label":"Port","type":"number","default":3000,"readonly":false,
+            "depends_on":{"field":"transport_type","values":["sse","http"]}},{"name":"given","label":"Given","type":"boolean","depends_on":null},
+            {"name":"given_at","label":"Given at","type":"string","readonly":true}]""")
+        assistant.options = """[{"id":"stdio","label":"stdio"},{"id":"sse","label":"SSE"}]"""
+        for ((chosen, sends) in listOf(
+            "stdio" to """{"given":true}""",
+            "sse" to """{"port":3000,"given":true}""",
+        )) {
+            start(Step("select", required = true, fields = """[{"name":"transport_type"}]"""), server, Step("confirm"))
+            assertEquals(true, now?.session?.currentStep?.takesOne)
+            press { vm.submitSelection(chosen) }
+            press { vm.submitWizardStep(mapOf("given" to "true", "given_at" to "1999-01-01")) }
+            assertEquals(Json.parseToJsonElement(sends), assistant.stepsSent().last())
+            assertEquals(WizardAt.CONFIRM, at)
+        }
+        start(Step("select", required = true, fields = """[{"name":"exposure"}]""", multiple = true), Step("confirm"))
+        assertEquals(false, now?.session?.currentStep?.takesOne)
     }
 
     // csd-case: CSD-020 step=refused

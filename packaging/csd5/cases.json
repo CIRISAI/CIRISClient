@@ -18,8 +18,8 @@
   "CSD-016": 7,
   "CSD-020": 94,
   "CSD-021": 54,
-  "CSD-022": 24,
-  "CSD-023": 18,
+  "CSD-022": 26,
+  "CSD-023": 14,
   "CSD-024": 25,
   "CSD-025": 18,
   "CSD-026": 8,
@@ -54,11 +54,9 @@
   "CSD-065": 31,
   "CSD-066": 12,
   "CSD-067": 34,
-  "CSD-068": 5,
-  "CSD-069": 15,
   "CSD-070": 13,
   "CSD-071": 14,
-  "CSD-080": 18,
+  "CSD-080": 20,
   "CSD-081": 27,
   "CSD-083": 27,
   "CSD-084": 22,
@@ -66,7 +64,6 @@
   "CSD-086": 17,
   "CSD-087": 6,
   "CSD-088": 0,
-  "CSD-090": 19,
   "CSD-091": 23,
   "CSD-092": 34,
   "CSD-093": 25,
@@ -2334,7 +2331,9 @@
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_skills_held_refresh"
+   ]
   },
   {
    "id": "CSD-015 scan=ok",
@@ -3545,6 +3544,7 @@
    "confirm_before": false,
    "view_tags": [
     "txt_llm_settings_hosted_card_state",
+    "txt_llm_settings_mode_line",
     "txt_llm_settings_switch_state"
    ]
   },
@@ -3603,7 +3603,9 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_llm_settings_proxy_line"
+   ]
   },
   {
    "id": "CSD-021 providers=failed",
@@ -4058,6 +4060,29 @@
    ]
   },
   {
+   "id": "CSD-022 kept=ok",
+   "card": "CSD-022",
+   "member": "kept",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_agent_settings_brightness_unsaved",
+    "txt_agent_settings_classic_viz_unsaved",
+    "txt_agent_settings_live_background_unsaved",
+    "txt_agent_settings_theme_unsaved"
+   ]
+  },
+  {
+   "id": "CSD-022 kept=failed",
+   "card": "CSD-022",
+   "member": "kept",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-022 setup=ok",
    "card": "CSD-022",
    "member": "setup",
@@ -4275,24 +4300,6 @@
    "view_tags": []
   },
   {
-   "id": "CSD-023 mesh=ok",
-   "card": "CSD-023",
-   "member": "mesh",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-023 mesh=failed",
-   "card": "CSD-023",
-   "member": "mesh",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
    "id": "CSD-023 list.kind=listed",
    "card": "CSD-023",
    "member": "list.kind",
@@ -4323,24 +4330,6 @@
    "id": "CSD-023 list.kind=not_served",
    "card": "CSD-023",
    "member": "list.kind",
-   "kind": "read",
-   "outcome": "not_served",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-023 mesh.kind=answered",
-   "card": "CSD-023",
-   "member": "mesh.kind",
-   "kind": "read",
-   "outcome": "answered",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-023 mesh.kind=not_served",
-   "card": "CSD-023",
-   "member": "mesh.kind",
    "kind": "read",
    "outcome": "not_served",
    "confirm_before": false,
@@ -5078,6 +5067,7 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
+    "txt_logs_missing_device",
     "txt_logs_unread_device"
    ]
   },
@@ -5100,6 +5090,7 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
+    "txt_logs_missing_agent",
     "txt_logs_unread_agent"
    ]
   },
@@ -5110,7 +5101,9 @@
    "kind": "read",
    "outcome": "listed",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "txt_logs_unread_device"
+   ]
   },
   {
    "id": "CSD-029 agent.answer=refused",
@@ -9308,10 +9301,7 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": [
-    "mi_accord_open_confer",
-    "mi_accord_open_found"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-067 family=failed",
@@ -9408,10 +9398,7 @@
    "kind": "read",
    "outcome": "live",
    "confirm_before": false,
-   "view_tags": [
-    "mi_accord_open_confer",
-    "mi_accord_open_found"
-   ]
+   "view_tags": []
   },
   {
    "id": "CSD-067 family.kind=absent",
@@ -9615,188 +9602,6 @@
    "id": "CSD-067 concur=failed",
    "card": "CSD-067",
    "member": "concur",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-068 yubikey=ok",
-   "card": "CSD-068",
-   "member": "yubikey",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-068 yubikey=failed",
-   "card": "CSD-068",
-   "member": "yubikey",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-068 provision=done",
-   "card": "CSD-068",
-   "member": "provision",
-   "kind": "write",
-   "outcome": "done",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-068 provision=refused",
-   "card": "CSD-068",
-   "member": "provision",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-068 provision=failed",
-   "card": "CSD-068",
-   "member": "provision",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 yubikey=ok",
-   "card": "CSD-069",
-   "member": "yubikey",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 yubikey=failed",
-   "card": "CSD-069",
-   "member": "yubikey",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": [
-    "txt_accord_ceremony_token_reason"
-   ]
-  },
-  {
-   "id": "CSD-069 envelope=ok",
-   "card": "CSD-069",
-   "member": "envelope",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 envelope=failed",
-   "card": "CSD-069",
-   "member": "envelope",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 family=ok",
-   "card": "CSD-069",
-   "member": "family",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 family=failed",
-   "card": "CSD-069",
-   "member": "family",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 provision=done",
-   "card": "CSD-069",
-   "member": "provision",
-   "kind": "write",
-   "outcome": "done",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 provision=refused",
-   "card": "CSD-069",
-   "member": "provision",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 provision=failed",
-   "card": "CSD-069",
-   "member": "provision",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 cosign=done",
-   "card": "CSD-069",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "done",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 cosign=refused",
-   "card": "CSD-069",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 cosign=failed",
-   "card": "CSD-069",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 assemble=done",
-   "card": "CSD-069",
-   "member": "assemble",
-   "kind": "write",
-   "outcome": "done",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 assemble=refused",
-   "card": "CSD-069",
-   "member": "assemble",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-069 assemble=failed",
-   "card": "CSD-069",
-   "member": "assemble",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": true,
@@ -10120,6 +9925,24 @@
     "state_startup_brain__error",
     "state_startup_brain__loading"
    ]
+  },
+  {
+   "id": "CSD-080 declared=ok",
+   "card": "CSD-080",
+   "member": "declared",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-080 declared=failed",
+   "card": "CSD-080",
+   "member": "declared",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
   },
   {
    "id": "CSD-080 setup=ok",
@@ -10619,7 +10442,8 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "chip_setup_agent_adapters.<adapter>"
+    "chip_setup_agent_adapters.<adapter>",
+    "txt_setup_agent_adapters_later"
    ]
   },
   {
@@ -11528,186 +11352,6 @@
    "kind": "read",
    "outcome": "limited",
    "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 family=ok",
-   "card": "CSD-090",
-   "member": "family",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": [
-    "txt_duty_source_key_id",
-    "txt_duty_source_name",
-    "txt_duty_source_quorum",
-    "txt_duty_source_seats"
-   ]
-  },
-  {
-   "id": "CSD-090 family=failed",
-   "card": "CSD-090",
-   "member": "family",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 vocab=ok",
-   "card": "CSD-090",
-   "member": "vocab",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 vocab=failed",
-   "card": "CSD-090",
-   "member": "vocab",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 ladder=ok",
-   "card": "CSD-090",
-   "member": "ladder",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 ladder=failed",
-   "card": "CSD-090",
-   "member": "ladder",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 yubikey=ok",
-   "card": "CSD-090",
-   "member": "yubikey",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 yubikey=failed",
-   "card": "CSD-090",
-   "member": "yubikey",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 holders=ok",
-   "card": "CSD-090",
-   "member": "holders",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": [
-    "txt_duty_holder_none"
-   ]
-  },
-  {
-   "id": "CSD-090 holders=failed",
-   "card": "CSD-090",
-   "member": "holders",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": [
-    "txt_duty_holder_unread"
-   ]
-  },
-  {
-   "id": "CSD-090 owner=ok",
-   "card": "CSD-090",
-   "member": "owner",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 owner=failed",
-   "card": "CSD-090",
-   "member": "owner",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 propose=done",
-   "card": "CSD-090",
-   "member": "propose",
-   "kind": "write",
-   "outcome": "done",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 propose=refused",
-   "card": "CSD-090",
-   "member": "propose",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 propose=failed",
-   "card": "CSD-090",
-   "member": "propose",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 cosign=done:short",
-   "card": "CSD-090",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "done:short",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 cosign=done:adopted",
-   "card": "CSD-090",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "done:adopted",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 cosign=refused",
-   "card": "CSD-090",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "refused",
-   "confirm_before": true,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-090 cosign=failed",
-   "card": "CSD-090",
-   "member": "cosign",
-   "kind": "write",
-   "outcome": "failed",
-   "confirm_before": true,
    "view_tags": []
   },
   {
@@ -16284,7 +15928,6 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_rejoin",
     "btn_call_to_chat",
     "txt_call_no_answer"
    ]
@@ -16297,7 +15940,8 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_to_chat"
+    "btn_call_to_chat",
+    "txt_call_not_started"
    ]
   },
   {
@@ -16351,7 +15995,7 @@
    "outcome": "left",
    "confirm_before": false,
    "view_tags": [
-    "btn_call_rejoin"
+    "txt_call_no_answer"
    ]
   },
   {

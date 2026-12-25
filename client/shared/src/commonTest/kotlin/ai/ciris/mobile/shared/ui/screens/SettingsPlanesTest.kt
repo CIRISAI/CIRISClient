@@ -31,20 +31,15 @@ class SettingsPlanesTest {
         assertTrue(SettingsPlanes.showsGroundSearch(hasAgent = true))
     }
 
-    /** It clears a file in this device's own home and starts the app again, which must end in a set-up AI assistant. */
+    /** The assistant's settings are a file in this device's own home, and its steps open for the signed-in owner. */
     @Test
-    fun settingUpAgainIsOfferedOnlyWhereSetupThenOpensForTheAssistantShown() {
-        fun offered(
-            hasAgent: Boolean = true,
-            device: String = "http://127.0.0.1:4243",
-            opens: Boolean = true,
-            on: Platform = Platform.DESKTOP,
-        ) = SettingsPlanes.offersSetUpAgain(hasAgent, device, opens, on)
+    fun settingUpTheAssistantIsOfferedToTheOwnerOnTheirOwnDevice() {
+        fun offered(device: String = "http://127.0.0.1:4243", signedIn: Boolean = true, on: Platform = Platform.DESKTOP) =
+            SettingsPlanes.offersSetUp(device, signedIn, on)
 
         for (on in listOf(Platform.ANDROID, Platform.IOS, Platform.DESKTOP)) assertTrue(offered(on = on), "$on")
         assertFalse(offered(on = Platform.WEB), "a browser has no such file: nothing would be cleared")
-        assertFalse(offered(hasAgent = false), "there is none to set up again")
-        assertFalse(offered(device = "http://192.168.1.5:4243"), "this device's would be cleared, not the one shown")
-        assertFalse(offered(opens = false), "the AI assistant would be gone, and no setup would bring it back")
+        assertFalse(offered(device = "http://192.168.1.5:4243"), "this device's would be set up, not the one shown")
+        assertFalse(offered(signedIn = false), "nobody's steps would open")
     }
 }

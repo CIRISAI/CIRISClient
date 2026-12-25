@@ -298,18 +298,6 @@ Press_open_cosign_paste ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
 
-Press_open_found ==
-    /\ st.sheet = "none"
-    /\ (((st.l_menu = "true") /\ (st.l_edition = "one")) /\ (~((st.r_family = "ok") /\ (st.c_family_kind = "live"))))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(st)}}
-
-Press_open_confer ==
-    /\ st.sheet = "none"
-    /\ ((((st.l_menu = "true") /\ (st.l_edition = "one")) /\ (st.r_family = "ok")) /\ (st.c_family_kind = "live"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(st)}}
-
 Press_drill_submit ==
     /\ st.sheet = "none"
     /\ ((st.l_dialog = "drill") /\ (st.l_edition = "one"))
@@ -423,8 +411,6 @@ Next ==
     \/ Press_open_remint
     \/ Press_open_rescrub
     \/ Press_open_cosign_paste
-    \/ Press_open_found
-    \/ Press_open_confer
     \/ Press_drill_submit
     \/ Press_drill_node_submit
     \/ Press_announce_submit

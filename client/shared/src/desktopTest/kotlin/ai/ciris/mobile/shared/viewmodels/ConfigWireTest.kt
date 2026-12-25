@@ -1,18 +1,13 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.ConfigScreenData
 import ai.ciris.mobile.shared.ui.screens.ConfigWriteNote
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.configSettingsState
-import ai.ciris.mobile.shared.ui.screens.meshPlaneState
 import ai.ciris.mobile.shared.viewmodels.StubbedDevice.Companion.BROKEN
 import ai.ciris.mobile.shared.viewmodels.StubbedDevice.Companion.NOBODY
-import ai.ciris.mobile.shared.viewmodels.StubbedDevice.Companion.SIGNED_OUT
-import ai.ciris.mobile.shared.viewmodels.StubbedDevice.Companion.STOPPED
 import ai.ciris.mobile.shared.viewmodels.StubbedDevice.Companion.awaitThat
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +98,7 @@ class ConfigWireTest {
         assertEquals("refused", wordFor(403 to """{"error":"no owner","reason_id":"config.node_unowned"}"""))
         for (id in listOf("config.read_failed", "config.store_unavailable")) {
             assertEquals("unknown", wordFor((if (id.endsWith("failed")) 500 else 503) to """{"error":"store","reason_id":"$id"}"""), id)
-            assertEquals(id, assertIs<ReadFailure.Failed>(now.readFailure).because)
+            assertEquals("config.read_failed", assertIs<ReadFailure.Failed>(now.readFailure).because, "nothing was saved here, so nothing is said of saving")
         }
         assertEquals("not_on_this_node", wordFor(NOBODY))
         for (broken in listOf(BROKEN, null, 200 to "not json")) {
@@ -263,63 +258,8 @@ class ConfigWireTest {
         assertEquals(3 to ConfigScreenData(), reads to now, "a page that nobody looks at asks nothing")
     }
 
-    private fun mesh(): MeshConfigViewModel {
-        CIRISApiClient.setLocalNodeUrl(device.url)
-        return MeshConfigViewModel(device.client).also { made += it }
-    }
-
-    private val MeshConfigViewModel.word get() = meshPlaneState(loading.value, readFailure.value, read.value, notServed.value)
-
-    // csd-case: CSD-023 mesh=ok
-    // csd-case: CSD-023 mesh=failed
-    // csd-case: CSD-023 mesh.kind=answered
-    // csd-case: CSD-023 mesh.kind=not_served
-    @Test
-    fun a_mesh_plane_that_could_not_be_read_is_a_failed_read_and_no_exceptions_english() = runBlocking {
-        val mesh = mesh()
-        var plane: Pair<Int, String>? = null
-        device.says = { plane }
-        suspend fun wordFor(answer: Pair<Int, String>?): String {
-            plane = answer
-            device.keeps = { true }
-            mesh.refresh()
-            assertEquals("loading" to null, mesh.word to mesh.readFailure.value, "nothing of the last failure while it is asked again")
-            device.keeps = { false }
-            awaitThat("the plane's answer") { !mesh.loading.value }
-            return mesh.word
-        }
-        for (broken in listOf(null, 200 to "", 500 to "not json", 502 to "upstream")) {
-            assertEquals("error", wordFor(broken), "$broken")
-            assertEquals(ReadFailure.Failed(null), mesh.readFailure.value)
-        }
-        for ((answer, said) in listOf(SIGNED_OUT to RefusedText.SESSION_ENDED, STOPPED to RefusedText.STOPPED)) {
-            assertEquals("error", wordFor(answer), "$answer: no plane with nothing in it")
-            assertEquals(ReadFailure.Refused(said), mesh.readFailure.value)
-        }
-        assertEquals("not_on_this_node", wordFor(NOBODY))
-        assertNull(mesh.readFailure.value)
-        assertEquals("populated", wordFor(200 to PLANE))
-        assertNull(mesh.error.value)
-    }
-
-    /** The plane is asked each time its place on the page comes back: the slower answer to the earlier question is not the plane. */
-    @Test
-    fun the_mesh_plane_is_what_the_last_question_was_answered_with() = runBlocking {
-        val mesh = mesh()
-        var asked = 0
-        device.says = { if (++asked == 1) { Thread.sleep(700); 500 to "slow" } else 200 to PLANE }
-        mesh.refresh()
-        awaitThat("the first question") { asked == 1 }
-        mesh.refresh()
-        awaitThat("the second one's answer") { !mesh.loading.value }
-        assertEquals("populated", mesh.word)
-        delay(900)
-        assertEquals("populated", mesh.word)
-    }
-
     private companion object {
         const val LIST = "GET /v1/config"
-        const val PLANE = """{"standing":"effective","refused":false,"settings":[],"registry":[]}"""
         const val SETTINGS = """{
             "net.radio.enabled":{"key":"net.radio.enabled","value":true,"version":2,"updated_by":"owner","scope":"local"},
             "net.radio.frequency_hz":{"key":"net.radio.frequency_hz","value":915000000,"version":1,"updated_by":"owner","scope":"local"},

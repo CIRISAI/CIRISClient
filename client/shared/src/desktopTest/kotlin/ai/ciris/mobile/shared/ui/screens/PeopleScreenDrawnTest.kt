@@ -8,6 +8,9 @@ import ai.ciris.mobile.shared.api.ContactRequestsApi
 import ai.ciris.mobile.shared.api.ContactsApi
 import ai.ciris.mobile.shared.api.FoundChat
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.localization.LocalLocalization
+import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.drive.NoteListing
 import ai.ciris.mobile.shared.models.federation.AddContactResponse
@@ -25,16 +28,21 @@ import ai.ciris.mobile.shared.models.federation.InviteInbox
 import ai.ciris.mobile.shared.models.federation.RemoveContactResponse
 import ai.ciris.mobile.shared.models.federation.RequestRoute
 import ai.ciris.mobile.shared.platform.QrCameraAccess
+import ai.ciris.mobile.shared.platform.RestingElements
+import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactOpens
 import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
+import ai.ciris.mobile.shared.viewmodels.PeopleOutcome
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -43,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -62,18 +71,23 @@ private const val CODE = "CIRIS-V4-AAAABBBBCCCCDDDDEEEEFFFFGGGG"
 /** What the People page draws and what a press on it does (CSD-005, CSD-109), on the real screen and models with a node that answers as told. */
 class PeopleScreenDrawnTest {
     private val drawn = mutableMapOf<String, String?>()
+    /** How large each tag stands on the page. */
+    private val sizes = mutableMapOf<String, Pair<Int, Int>>()
     private val made = mutableListOf<ViewModel>()
 
     private class Node : ContactsApi, ConsentWithdrawApi, ConnectRequestsApi {
         var rows = listOf(Contact(keyId = ANN, servedName = "Ann", identity = ANN, kind = "user"), Contact(keyId = BEN, servedName = "Ben", identity = BEN, kind = "user"))
         var listGate: CompletableDeferred<Unit>? = null
         var listError: Exception? = null
+        var groupsError: Exception? = null
         var inbox = emptyList<InboxInvite>()
         var kept = emptyList<ConnectRequest>()
         var keptError: Exception? = null
         var addAnswer: (String) -> AddContactResponse = { AddContactResponse(keyId = "person-1", freshlyEmitted = true) }
         var declineError: Exception? = null
+        var removeError: Exception? = null
         val added = mutableListOf<String>()
+        val renamed = mutableListOf<String>()
         val removed = mutableListOf<String>()
         val declined = mutableListOf<String>()
         val keptActs = mutableListOf<String>()
@@ -83,6 +97,7 @@ class PeopleScreenDrawnTest {
             listError?.let { throw it }
             return ContactListResponse(contacts = rows, total = rows.size)
         }
+        override suspend fun listRooms(nodeUrl: String): List<CommunityRoom> { groupsError?.let { throw it }; return emptyList() }
         override suspend fun listPeers() = FederationPeerListResponse()
         override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse { added += keyId; return addAnswer(keyId) }
         override suspend fun contactCode(nodeUrl: String, nodes: String?) = throw NodeRefusal(null, null, 0)
@@ -91,11 +106,13 @@ class PeopleScreenDrawnTest {
         override suspend fun declinePairRoomInvite(nodeUrl: String, proposalId: String): InviteAnswer {
             declined += proposalId
             declineError?.let { throw it }
-            inbox = emptyList()
+            inbox = inbox.filterNot { it.proposalId == proposalId }
             return InviteAnswer(state = "declined")
         }
+        override suspend fun setContactName(nodeUrl: String, keyId: String, name: String?) { renamed += "$keyId $name" }
         override suspend fun removeContact(nodeUrl: String, keyId: String): RemoveContactResponse {
             removed += keyId
+            removeError?.let { throw it }
             rows = rows.filterNot { it.keyId == keyId }
             return RemoveContactResponse(keyId = keyId, removed = listOf("node-1"), withdrawnEverywhere = true, withdrawalSignedBy = listOf("me"))
         }
@@ -110,7 +127,7 @@ class PeopleScreenDrawnTest {
     fun arm() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         TestAutomation.configure(
-            onRegister = { tag, _, _, _, _, text -> drawn[tag] = text },
+            onRegister = { tag, _, _, w, h, text -> drawn[tag] = text; sizes[tag] = w to h },
             onUnregister = { drawn.remove(it) },
             onSetScreen = {},
             onClear = { drawn.clear() },
@@ -126,7 +143,8 @@ class PeopleScreenDrawnTest {
         Dispatchers.resetMain()
     }
 
-    private inner class Page(val look: () -> Unit) {
+    private inner class Page(val frame: () -> Unit) {
+        fun look() = repeat(10) { frame() }
         fun press(tag: String) {
             assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
             look()
@@ -136,6 +154,29 @@ class PeopleScreenDrawnTest {
             look()
         }
         fun gone(tag: String) = assertFalse(TestAutomation.triggerClick(tag), "$tag still takes a press")
+        /** Draws until [tag] takes a press: some buttons take none for a moment after they have come or moved. */
+        fun stands(tag: String) {
+            val end = System.nanoTime() + 20_000_000_000L
+            while (RestingElements.isResting(tag)) {
+                assertTrue(System.nanoTime() < end, "$tag never takes a press")
+                Thread.sleep(20)
+                look()
+            }
+        }
+        /** Presses [tag] once it [stands], and draws until [came]. */
+        fun pressOnceItStands(tag: String, came: () -> Boolean = { true }) {
+            stands(tag)
+            val end = System.nanoTime() + 20_000_000_000L
+            assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
+            do { frame(); assertTrue(System.nanoTime() < end, "$tag came to nothing: ${drawn.keys}") } while (!came())
+        }
+        /** Presses [tag] and, as soon as what came of it is drawn, [others]: the second of two quick presses. None of them takes it. */
+        fun pressTwice(tag: String, vararg others: String, came: () -> Boolean = { tag !in drawn }) {
+            pressOnceItStands(tag, came)
+            frame()
+            others.forEach(::gone)
+            look()
+        }
         fun scroll(direction: String) {
             TestAutomationState.requestScroll("", direction, 60_000, "people")
             repeat(3) { look() }
@@ -153,24 +194,30 @@ class PeopleScreenDrawnTest {
         return vm to opens
     }
 
-    /** People in English, as the shell's second place, kept up while [steps] press on it. */
+    /** People in English unless [words] are others, as the shell's second place, kept up while [steps] press on it. */
     private fun people(
         vm: ContactsViewModel,
         requests: ContactRequestsViewModel? = null,
         onOpenChat: (Contact, String, String?) -> Unit = { _, _, _ -> },
         chats: ChatsViewModel? = null,
+        words: LocalizationManager = FirstRunKit.english,
+        width: Int = 900,
+        density: Density = Density(1.5f),
         steps: Page.() -> Unit,
     ) {
         drawn.clear()
-        ImageComposeScene(900, 4200, Density(1.5f)) {
+        sizes.clear()
+        ImageComposeScene(width, 4200, density) {
             FirstRunKit.Themed {
-                ContactsScreen(vm, onBack = {}, onOpenChat = onOpenChat, requests = requests, chats = chats, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}))
+                CompositionLocalProvider(LocalLocalization provides words) {
+                    ContactsScreen(vm, onBack = {}, onOpenChat = onOpenChat, requests = requests, chats = chats, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}))
+                }
             }
         }.use { scene ->
             var at = 0L
-            val look = { repeat(10) { scene.render(at).close(); at += 100_000_000L } }
-            look()
-            Page(look).steps()
+            val page = Page { scene.render(at).close(); at += 100_000_000L }
+            page.look()
+            page.steps()
         }
     }
 
@@ -288,6 +335,29 @@ class PeopleScreenDrawnTest {
         }
     }
 
+    /** The list from before the removal still held her, so the app said "Already in your contacts." and sent nothing. */
+    @Test
+    fun whoeverWasRemovedIsAddedAgainWhateverTheReadAfterItCameTo() {
+        for (after in listOf("the read fails", "the read is still out", "neither the removal nor the read is answered")) {
+            val node = Node()
+            val (vm, _) = model(node)
+            people(vm) {
+                press(PeopleTags.receipt(ANN))
+                if (after == "the read is still out") node.listGate = CompletableDeferred() else node.listError = IllegalStateException("reset")
+                val known = !after.startsWith("neither")
+                if (!known) node.removeError = IllegalStateException("timeout")
+                press(PeopleTags.receiptActRemove(ANN))
+                if (after == "the read is still out") assertFalse(PeopleTags.row(ANN) in drawn, "she goes with the answer to the removal")
+                if (known) press(PeopleTags.RESULT_ADD_AGAIN) else { press(PeopleTags.ADD_OPEN); type(PeopleTags.ADD_KEY, ANN) }
+                press(PeopleTags.ADD_SUBMIT)
+                press("btn_contacts_add_confirm")
+                assertEquals(listOf(ANN), node.added, after)
+                assertEquals(AddContactOutcome.ADDED, (vm.outcome.value as? PeopleOutcome.Added)?.how, "$after: ${outcomeLine(vm)}")
+                node.listGate?.complete(Unit)
+            }
+        }
+    }
+
     @Test
     fun whatRemoveDoesIsSaidByWhatThisDeviceDoes() {
         for ((edition, ends, said) in listOf(
@@ -303,6 +373,20 @@ class PeopleScreenDrawnTest {
         }
     }
 
+    /** One sheet said "kept on this device only. Nothing was signed." above "taken off your contacts on all your devices". */
+    @Test
+    fun aReceiptDoesNotSayNothingWasSignedWhereARemovalReachesEveryDevice() {
+        val notSent = "This was not provided."
+        for ((ends, said) in listOf(true to notSent, false to "$notSent A contact kept on this device only. Nothing was signed.")) {
+            val (vm, _) = model(Node(), ends = ends)
+            people(vm) {
+                press(PeopleTags.receipt(ANN))
+                assertEquals(ends, "on all your devices" in drawn[PeopleTags.REMOVE_MEANS].orEmpty())
+                assertEquals(said, drawn["receipt_dimension"])
+            }
+        }
+    }
+
     private fun fromBen() = InboxInvite(proposalId = "prop-ben", groupId = "room-ben", isPairRoom = true, claimedChatWith = BEN)
 
     @Test
@@ -314,7 +398,8 @@ class PeopleScreenDrawnTest {
         people(vm) {
             assertEquals("If you decline, they will be told.", drawn[PeopleTags.chatDeclineTold(BEN)])
             assertNull(drawn[PeopleTags.chatDeclineTold(ANN)])
-            press(PeopleTags.chatDecline(BEN))
+            pressOnceItStands(PeopleTags.chatDecline(BEN))
+            look()
             assertEquals(listOf("prop-ben"), node.declined)
             assertTrue(drawn.keys.none { it.startsWith("sheet_") }, "${drawn.keys}")
             gone(PeopleTags.chatDecline(BEN))
@@ -327,7 +412,8 @@ class PeopleScreenDrawnTest {
         val node = Node().apply { inbox = listOf(fromBen()); declineError = NodeRefusal("auth.owner_gate.not_owner", "contacts and chat are owner (SYSTEM_ADMIN) surfaces", 403) }
         val (vm, _) = model(node)
         people(vm) {
-            press(PeopleTags.chatDecline(BEN))
+            pressOnceItStands(PeopleTags.chatDecline(BEN))
+            look()
             assertEquals("You are signed in, but not as this device's owner. This act needs the owner account (full access).", outcomeLine(vm))
             assertTrue(PeopleTags.chatDecline(BEN) in drawn)
         }
@@ -344,7 +430,7 @@ class PeopleScreenDrawnTest {
             assertEquals(3, facts("contacts_chat_accept").count { it.isNotEmpty() })
             press("btn_contacts_chat_accept_confirm")
             assertEquals(listOf<String?>("prop-ben"), opened)
-            // The chat that opened says the yes; the inbox goes on listing the invitation for a while.
+            // The chat that opened says the yes; what was read before it, and until the device has taken it, names the invitation.
             val yes = CompletableDeferred<Unit>()
             val chat = CoroutineScope(Dispatchers.Unconfined)
             chat.launch { opens.sayYes(NODE, BEN, "room-ben", "prop-ben") { yes.await() } }
@@ -358,7 +444,88 @@ class PeopleScreenDrawnTest {
         }
     }
 
+    /**
+     * From server 0.6 on an invitation goes by its room's id. So when Ben, whose chat this person has left, invites them back,
+     * his invitation has the id of the one they said yes to, and his row offered neither answer until the app was started again.
+     */
+    @Test
+    fun whoeverInvitesThemBackIntoAChatTheyLeftIsAnsweredLikeAnyOther() {
+        val node = Node().apply { inbox = listOf(fromBen()) }
+        val (vm, opens) = model(node)
+        val chat = CoroutineScope(Dispatchers.Unconfined)
+        val opened = mutableListOf<String?>()
+        var sent = 0
+        val yes = CompletableDeferred<Unit>()
+        /** The chat with Ben opens and says the yes; the device takes it, and its list names the invitation no more. */
+        fun saysYes() = chat.launch { opens.sayYes(NODE, BEN, "room-ben", "prop-ben") { sent++; yes.await(); node.inbox = emptyList() } }
+        people(vm, onOpenChat = { _, _, accept -> opened += accept; saysYes() }) {
+            press(PeopleTags.chatAccept(BEN))
+            press("btn_contacts_chat_accept_confirm")
+            vm.poll(); look()
+            gone(PeopleTags.chatAccept(BEN))
+            gone(PeopleTags.chatDecline(BEN))
+            yes.complete(Unit); look()
+            gone(PeopleTags.chatAccept(BEN))
+        }
+        // They chat, this person leaves, and Ben asks again. People was not open in between.
+        node.inbox = listOf(fromBen())
+        people(vm, onOpenChat = { _, _, accept -> opened += accept; saysYes() }) {
+            assertTrue(PeopleTags.chatDecline(BEN) in drawn, "his new invitation waits: ${drawn.keys.sorted()}")
+            press(PeopleTags.chatAccept(BEN))
+            press("btn_contacts_chat_accept_confirm")
+            assertEquals(listOf<String?>("prop-ben", "prop-ben"), opened)
+            assertEquals(2, sent, "and is said yes to for itself")
+            gone(PeopleTags.chatAccept(BEN))
+            // The same with the page on screen all the while.
+            vm.poll(); look()
+            node.inbox = listOf(fromBen())
+            vm.poll(); look()
+            assertTrue(PeopleTags.chatAccept(BEN) in drawn && PeopleTags.chatDecline(BEN) in drawn, "${drawn.keys.sorted()}")
+            pressOnceItStands(PeopleTags.chatDecline(BEN))
+            assertEquals(listOf("prop-ben"), node.declined)
+        }
+        chat.cancel()
+    }
+
     // ── The list is the answer to the last ask ───────────────────────────
+
+    /** The whole list went away for the read after a new name or a removal and came back at its beginning. */
+    @Test
+    fun aNewNameOrARemovalFarDownALongListLeavesThePersonWhereTheyAre() {
+        val node = Node().apply { rows = (10..99).map { Contact(keyId = "k$it", servedName = "Name $it", identity = "k$it", kind = "user", nameServed = true) } }
+        val (vm, _) = model(node)
+        people(vm) {
+            scroll("down")
+            val stays = { what: String -> assertTrue(PeopleTags.row("k99") in drawn && PeopleTags.row("k10") !in drawn, "$what: ${drawn.keys.sorted()}") }
+            stays("at the end of the list")
+            for ((what, act) in listOf<Pair<String, () -> Unit>>(
+                "a new name" to {
+                    press(PeopleTags.receipt("k95"))
+                    press(PeopleTags.receiptActRename("k95"))
+                    type("input_${PeopleTags.RENAME_PREFIX}", "Nele")
+                    press("btn_${PeopleTags.RENAME_PREFIX}_save")
+                    assertEquals(listOf("k95 Nele"), node.renamed)
+                },
+                "a removal" to {
+                    press(PeopleTags.receipt("k96"))
+                    press(PeopleTags.receiptActRemove("k96"))
+                    assertFalse(PeopleTags.row("k96") in drawn, "the one who was removed is gone at once")
+                },
+            )) {
+                node.listGate = CompletableDeferred()
+                act()
+                stays("$what, and the list is read again")
+                node.listGate!!.complete(Unit); look()
+                stays("$what, and the list was read")
+            }
+            // A read after their own act that fails is said, like any other.
+            node.listError = IllegalStateException("reset")
+            press(PeopleTags.receipt("k97"))
+            press(PeopleTags.receiptActRemove("k97"))
+            scroll("up")
+            assertEquals("error", drawn[PeopleTags.LIST_STATE])
+        }
+    }
 
     @Test
     // csd-case: CSD-006 row=failed
@@ -546,8 +713,14 @@ class PeopleScreenDrawnTest {
         }
         override suspend fun unignore(nodeUrl: String, grantAttestationId: String) = throw NodeRefusal(null, null, 0)
         override suspend fun unproven(nodeUrl: String): List<InboxInvite> = unproven
-        override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) { answers += (if (accept) "yes " else "no ") + proposalId }
+        /** Like the server: an invitation is off its list before it says that it took the answer. */
+        override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) {
+            answers += (if (accept) "yes " else "no ") + proposalId
+            unproven = unproven.filterNot { it.proposalId == proposalId }
+        }
     }
+
+    private fun stranger(id: String) = InboxInvite(proposalId = id, isPairRoom = true, inviterProven = null, claimsToBe = "nobody-known")
 
     private fun requestsOf(api: Asks) = ContactRequestsViewModel(api, { NODE }, wait = { awaitCancellation() }).also { made += it }
 
@@ -570,20 +743,109 @@ class PeopleScreenDrawnTest {
     @Test
     // csd-case: CSD-109 decline_unproven=done
     fun anInvitationNobodyProvedIsDeclinedInOneStepAndItsOutcomeIsClosed() {
-        val stranger = InboxInvite(proposalId = "p", isPairRoom = true, inviterProven = null, claimsToBe = "nobody-known")
-        val api = Asks().apply { unproven = listOf(stranger) }
+        val api = Asks().apply { unproven = listOf(stranger("p")) }
         val (vm, _) = model(Node())
         people(vm, requestsOf(api)) {
             assertEquals("If you decline, they will be told.", drawn[ContactRequestTags.unprovenDeclineTold("p")])
-            press(ContactRequestTags.unprovenDecline("p"))
+            pressOnceItStands(ContactRequestTags.unprovenDecline("p"))
+            look()
             assertEquals(listOf("no p"), api.answers)
             assertTrue(drawn.keys.none { it.startsWith("sheet_") }, "${drawn.keys}")
-            // The inbox goes on listing it for a while: the row that was answered offers nothing again.
             assertFalse(ContactRequestTags.unprovenDecline("p") in drawn)
             assertTrue(ContactRequestTags.NOTICE in drawn)
             press(ContactRequestTags.RESULT_CLOSE)
             assertFalse(ContactRequestTags.NOTICE in drawn || ContactRequestTags.RESULT_CLOSE in drawn, "${drawn.keys}")
         }
+    }
+
+    /**
+     * The next row stands where the answered one stood, and a line that comes above the rows moves them all. The second of two
+     * quick presses turned another person down as well, unread and for good: the next stranger, or a contact under the last one.
+     */
+    @Test
+    fun aSecondPressDeclinesNoOther() {
+        val api = Asks().apply { unproven = listOf("p1", "p2").map(::stranger) }
+        val node = Node().apply { inbox = listOf(fromBen(), InboxInvite(proposalId = "prop-ann", groupId = "room-ann", isPairRoom = true, claimedChatWith = ANN)) }
+        val (vm, _) = model(node)
+        val (p1, p2) = listOf("p1", "p2").map(ContactRequestTags::unprovenDecline)
+        val (ann, ben) = listOf(ANN, BEN).map(PeopleTags::chatDecline)
+        people(vm, requestsOf(api)) {
+            pressTwice(p1, p2, ann, ben)
+            pressTwice(p2, ann, ben)
+            assertEquals(listOf("no p1", "no p2"), api.answers)
+            node.declineError = NodeRefusal("membership.expired", null, 410)
+            pressTwice(ben, ann, ben) { outcomeLine(vm) != null }
+            node.declineError = null
+            pressTwice(ann, ben)
+            assertEquals(listOf("prop-ben", "prop-ann"), node.declined)
+            pressOnceItStands(ben)
+            assertEquals(listOf("prop-ben", "prop-ann", "prop-ben"), node.declined, "one that is meant is taken")
+        }
+    }
+
+    /** Not only an answer moves the rows: so do Try again above them, whose section changes, and Add contact, whose card opens there. */
+    @Test
+    fun aSecondPressOnWhatMovesTheRowsDeclinesNobody() {
+        val api = Asks().apply { unproven = listOf(stranger("p")) }
+        val node = Node().apply { inbox = listOf(fromBen()); groupsError = IllegalStateException("reset"); listError = groupsError }
+        val (vm, _) = model(node)
+        val stranger = ContactRequestTags.unprovenDecline("p")
+        val ben = PeopleTags.chatDecline(BEN)
+        people(vm, requestsOf(api)) {
+            stands(stranger)
+            node.groupsError = null
+            pressTwice(PeopleTags.GROUPS_RETRY, stranger)
+            stands(stranger)
+            node.listError = null
+            pressTwice(PeopleTags.LIST_RETRY, stranger, ben) { ben in drawn }
+            stands(stranger)
+            stands(ben)
+            pressTwice(PeopleTags.ADD_OPEN, stranger, ben) { PeopleTags.ADD_KEY in drawn }
+        }
+        assertEquals(emptyList<String>(), api.answers + node.declined)
+    }
+
+    /**
+     * Beside the text the second button had only the room the first one left: a letter in each line on a phone, and with large
+     * text no room at all, so that an invitation could be accepted there but not declined.
+     */
+    @Test
+    fun bothAnswersOfARowAreWholeOnASmallPhoneWithLargeText() {
+        val german = LocalizationManager(CoroutineScope(Dispatchers.Default), SecureStorage(), LocalizationResourceLoader())
+        runBlocking { german.initialize(); german.preloadLanguages(listOf("de")) }
+        german.setTemporaryLanguage("de")
+        val node = Node().apply {
+            inbox = listOf(fromBen())
+            addAnswer = { AddContactResponse(keyId = "", reasonId = "contacts.awaiting_key_body") }
+        }
+        val api = Asks().apply {
+            listed = listOf(asks("g1", ignorable = true))
+            unproven = listOf(stranger("p"))
+        }
+        val (vm, _) = model(node)
+        val requests = requestsOf(api)
+        fun answers(width: Int): Map<String, Pair<Int, Int>> {
+            var found = emptyMap<String, Pair<Int, Int>>()
+            people(vm, requests, words = german, width = width, density = Density(1f, 1.6f)) {
+                if (vm.pendingContacts.value.isEmpty()) {
+                    press(PeopleTags.ADD_OPEN)
+                    type(PeopleTags.ADD_KEY, CODE)
+                    press(PeopleTags.ADD_SUBMIT)
+                    press("btn_contacts_add_confirm")
+                }
+                val held = vm.pendingContacts.value.single().rowId
+                found = listOf(
+                    PeopleTags.pendingRetry(held), PeopleTags.pendingForget(held),
+                    ContactRequestTags.unprovenAccept("p"), ContactRequestTags.unprovenDecline("p"),
+                    ContactRequestTags.accept("g1"), ContactRequestTags.ignore("g1"),
+                    PeopleTags.chatAccept(BEN), PeopleTags.chatDecline(BEN),
+                ).associateWith { sizes[it] ?: (0 to 0) }
+            }
+            return found
+        }
+        val whole = answers(width = 1200)
+        assertTrue(whole.values.all { (w, h) -> h > 0 && w > h }, "$whole")
+        assertEquals(whole, answers(width = 360))
     }
 
     @Test

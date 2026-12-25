@@ -44,15 +44,13 @@ place:           {made: "where the person says they are, kept by the assistant: 
 setting:      {made: "a setting of its own that nothing reads, first in the list and hidden behind dots because of its name: PUT /v1/config/aaa.case_secret {\"value\": \"one\", \"reason\": \"a test home's own setting\"}, as the owner. `aaa` is what its section and its rows have in their tags. Every node also holds net.announce_ownership and transport.port_mapping, which no case may change"}
 long_record:  {only_with: agent, made: "more than one page (100 entries) in the assistant's own record: 51 times, as the owner, POST /v1/system/runtime/pause {\"reason\": \"a longer record\"} and then POST /v1/system/runtime/resume {\"reason\": \"a longer record\"}; each of the two writes one entry"}
 own_code:     {todo: true, made: "this device's own node code with the address the app uses in this run in it: the code of GET /v1/federation/node-code with only its address changed (the app's NodeCodeCodec.kt describes the form). No request makes it: the run has to build it and type it, another text each time"}
+answer_from_the_start: {todo: true, made: "an answer to GET /v1/setup/owned-nodes that the app was given before Manage nodes is opened. That page asks nothing: the app asks as it starts and each time it lands on its home screen, and a landing left before the answer lets its question go. So the run has to start the app with the answer armed, wait until it was given, and then walk to the page; for `loading` the page has to be open before that. An answer that names no owner opens Add Federation ID by itself first, once per start"}
 router_question: {todo: true, made: "not for a run to make: the router question of a first setup, still open. Its \"Allow\" and \"Not now\" stand at the end of a first setup and nowhere else, and no case may press \"Allow\""}
 edition_one:
   todo: true
   # Not tried: whether this app still sets up and signs in on it. The app calls a server "edition one" when GET /v1/federation/conformance
   # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
   made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"
-ceremony_provisioned:
-  todo: true
-  made: "an accord's founding with its six keys provisioned and the family's envelope built, on the page itself. Six times the four fields and the press, each POST /v1/accord/provision-holder and the POST /v1/accord/genesis/envelope after the last answered by the proxy, all in one case: a case does one write before its own today (`once:`)"
 partnership_request:
   only_with: agent
   # Of another account: the setup leaves the owner partnered already, and the page itself asks after the signed-in person's own request, which

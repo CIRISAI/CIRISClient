@@ -68,7 +68,9 @@ class ProviderMemberTest {
         }
         assertEquals("groq", anotherProvider(LlmAnswers().withProvider("groq"), top).provider, "a chip already picked stays")
         assertFalse(LlmAnswers().withProvider("openai").needsBaseUrl)
-        assertFalse(LlmAnswers().withProvider("local").needsBaseUrl, "a server the person runs has its address prefilled")
+        val ollama = LlmAnswers().withProvider("local")
+        assertTrue(ollama.needsBaseUrl && ollama.baseUrl.isNotBlank(), "a server the person runs is where they say; Ollama's usual address is filled in")
+        for (id in listOf("local_inference", "openai_compatible", "azure")) assertTrue(LlmAnswers().withProvider(id).needsBaseUrl, id)
     }
 
     /** The app's own account of the device's fact, for a run planned before the provider question is drawn. */

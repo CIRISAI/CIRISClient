@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7367 keys in 29 languages.**
+**7438 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6053 |
-| server | 518 |
+| client | 6019 |
+| server | 520 |
 | agent | 28 |
-| unclaimed | 768 |
+| unclaimed | 871 |
 
 ## Held in the app
 
@@ -25,17 +25,17 @@ bound: the node serves that screen once it answers.
 
 | Set | Keys |
 |---|---|
-| connect | 30 |
+| connect | 31 |
 | startup | 19 |
 
 ## Duplicates
 
-403 English strings sit under 1101 keys.
+407 English strings sit under 1109 keys.
 
 - **Same in every language:** 91 groups, 194 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 288 groups, 855 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 24 groups, 52 keys.
+- **Short, and differ in at least one language:** 291 groups, 861 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 25 groups, 54 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 139 keys, 46 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -45,7 +45,7 @@ Sentences that differ, most languages first:
 | English | Keys | Languages |
 |---|---|---|
 | Your age range is set. Protective defaults are active. | 2 | 25 |
-| No answer: it isn't known whether this was recorded. | 2 | 24 |
+| No answer: it isn't known whether this was recorded. | 2 | 23 |
 | This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
@@ -57,40 +57,42 @@ Sentences that differ, most languages first:
 | You left the call. | 2 | 14 |
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
+| someone in this room | 2 | 13 |
 | Who can read it | 2 | 12 |
-| invalid or expired session | 2 | 11 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
-| someone in this room | 2 | 11 |
 | This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
 | This device has not judged its accord holders yet. This is not a | 2 | 7 |
+| Invalid username or password. Please try again. | 2 | 2 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
+| Your session is no longer valid. Sign in again to continue. | 2 | 2 |
 | AI assistant network mode | 2 | 2 |
 | No accord holders on this device yet. | 2 | 1 |
 
 ## Dead root keys
 
-41 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
+42 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
 back to them, so they are unreachable and still translated. Marked `dead_root`.
 
 ## Unclaimed, by section
 
 | Section | Keys |
 |---|---|
+| `duty` | 65 |
 | `operator` | 64 |
 | `commons_surface` | 57 |
+| `surfaces` | 57 |
 | `admin` | 55 |
-| `setup` | 54 |
+| `setup` | 53 |
 | `adapters` | 43 |
 | `network` | 41 |
-| `drive` | 37 |
-| `mesh_config` | 33 |
+| `drive` | 36 |
+| `mesh_config` | 34 |
 | `commons` | 30 |
 | `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |
-| `duty` | 21 |
 | `errors` | 20 |
 | `accord` | 18 |
 | `moderation` | 18 |
@@ -98,8 +100,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `emergency` | 15 |
 | `membership` | 14 |
 | `add_device` | 12 |
+| `nav` | 12 |
 | `contacts` | 10 |
-| `nav` | 10 |
 | `notes` | 9 |
 | `community` | 8 |
 | `custody` | 7 |

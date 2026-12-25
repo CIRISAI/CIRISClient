@@ -50,8 +50,14 @@ the person's data and key. It is neither of the two acts that clear this device,
 Start over and Erase everything (CSD-039 section 1.1), and its confirm says where
 those are. With no AI assistant it is not drawn. It clears a file in this device's
 own home, so it is for this device's own AI assistant only: it is not drawn while
-another device's CIRIS is open, nor in a browser, which has no such file. On a
-device that has an owner it isn't offered yet (gap `setup-again-with-an-owner`).
+another device's CIRIS is open, nor in a browser, which has no such file. The same
+holds for the first setup of one, "Set up the AI assistant" (`SettingsPlanes.offersSetUp`).
+
+**What opens is the assistant's own steps** (CIRISClient#743; CSD-083 §2.6): its AI
+provider and the review. The person has this page open as the owner, so nothing about
+their CIRIS ID, their sign-in or who sees them is asked or sent. After "again" CIRIS
+starts anew. One mark kept on this device (`AssistantSetupDue`, a yes and nothing else)
+opens the steps once the person is signed in; it goes when they finish or leave.
 
 The screen gates the agent's plane — agent mode, AI
 configuration, the Interface entry, setting up the AI assistant again — and the ground search on the probed
@@ -235,7 +241,7 @@ writes:
     observed_by: place
   # Set up the AI assistant again (the code: rerun setup). Neither Start over nor Erase everything (CSD-039 section 1.1): it
   # keeps all data and the key. It deletes this device's .env (EnvFileUpdater.deleteEnvFile) and restarts the app into the wizard
-  # (AppRestarter.restartApp; gaps rerun-closes-on-desktop and setup-again-with-an-owner). No route. The configuration it
+  # (AppRestarter.restartApp; gap rerun-closes-on-desktop). No route. The configuration it
   # deletes cannot be put back, so it is confirmed (L6).
   rerun_setup:
     via: local
@@ -269,6 +275,7 @@ instances:
       error:     "config = failed"
       populated: config_read
     was: {loading: settings_loading}
+  # After a removal assistant 3.1.3 answers `none` (no provider: "Not set") or `ciris` (only CIRIS's hosted AI is left: as the hosted AI).
   - {id: ai_route, primitive: FieldRow, of: config, present: config_read}
   # The assistant's mode (AgentModeSection): the read's state; the mode it is set to, as a line; a button for each
   # other mode (csd:acts); and the last switch's outcome.
@@ -361,8 +368,8 @@ acts:
   # A failed read of the mode or of where you are is offered again, under its error.
   - {id: mode_retry, present: "mode = agent and agent_mode = failed", effect: [{ask: agent_mode}]}
   - {id: place_retry, present: "mode = agent and place = failed", effect: [{ask: place}]}
-  # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): straight to Setup (CSD-083). On a
-  # device with an owner that wizard can't end in an assistant (gap setup-again-with-an-owner).
+  # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): the assistant's own steps
+  # (CSD-083 section 2.6). Not drawn with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUp`).
   - {id: set_up_agent, present: "mode = node and setup = ok and setup.unconfigured", effect: [{leave: true}], was: btn_set_up_agent}
   # The LLM settings (CSD-021).
   - {id: llm_settings, present: "mode = agent", effect: [{leave: true}], was: btn_llm_settings}
@@ -391,8 +398,7 @@ acts:
     was: {root: btn_mode_proxy, reason: btn_mode_proxy__reason}
   # Server needs the free space the read's answer names (server_minimum_disk_bytes) where the assistant keeps its
   # data, and the answer says whether it is there (server_eligible); below it the button is off, with the free and
-  # the needed space drawn (network.mode_card.server_disk_gate), from the read's answer. The English value of that
-  # key also types the minimum by hand ("Requires ≥256 GB free disk"), beside its {required} parameter.
+  # the needed space drawn (network.mode_card.server_disk_gate), both from the read's answer.
   - id: to_server
     present: "mode_read and agent_mode.current != server"
     slots: [reason]
@@ -430,7 +436,7 @@ acts:
   # Sign out hands to the shell's sign-out, as CSD-037's does (CSD-149; CSD-037 section 2.5).
   - {id: sign_out, effect: [{leave: true}], was: btn_logout}
   # Set up the AI assistant again: with none, there is no configuration to delete. It deletes this device's own, so it is
-  # drawn neither with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUpAgain`); `mode` tells no
+  # drawn neither with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUp`); `mode` tells no
   # such devices apart.
   - {id: rerun, present: "mode = agent", effect: [{set: {reset_failed: false}}, {open: rerun_confirm}], was: btn_rerun_setup}
   # Data management (CSD-039) and consent (CSD-053).
@@ -491,16 +497,10 @@ isn't offered there, and the door for an AI assistant that isn't set up yet lead
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: rerun-closes-on-desktop
   card: 'once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone'
-  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again: the act is offered only where it does (setup-again-with-an-owner)'
+  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again and signed in'
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'settings_ai_setup_again_closes'
-- id: setup-again-with-an-owner
-  card: 'with an AI assistant a person can set it up again: `rerun` clears its settings and the wizard sets it up anew; and where it isn''t set up yet, `set_up_agent` opens the wizard that does it'
-  code: 'on a device that has an owner, in practice every device whose settings a person can open, setup doesn''t open at the next start (`checkFirstRunStatus`, CIRISApp.kt), and the wizard''s Apply ends on the owner''s sign-in without sending the AI assistant''s setup (`settleOnOwnedNode`, SetupApply.kt; CSD-147 `r_agent`). `rerun` would take the AI assistant away for good, so it isn''t offered there (`SettingsPlanes.offersSetUpAgain`); `set_up_agent` is, and ends on that sign-in. The assistant would take its setup there (section 2.3)'
-  issue: 'CIRISClient#743'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
-  open_while: 'setupOpensAtStart'
 ```
 
 The code's confirm before a switch, as the model would hold it if it were ruled for. It is not gated:
@@ -539,7 +539,7 @@ This screen draws no attestation: the unused `TrustSecurityCard` was deleted fro
 
 ### 2.3 What was seen on a node, and what was read
 
-One run is behind this card, for the gap `setup-again-with-an-owner` (2026-12-24, a test device with an owner and
+One run is behind this card, for the assistant's setup on a device with an owner (2026-12-24, a test device with an owner and
 assistant 3.1.1, no network). With the assistant's .env deleted and CIRIS started again, `GET /v1/setup/status` said
 `setup_required: false`, there was no claim PIN file, and `POST /v1/self/identity`, the wizard's first step, was
 refused (409 `self_identity.alias_held` under the owner's name, `self_identity.owner_held` under another).
@@ -688,7 +688,8 @@ the verified rung is a device test.
    CIRISClient#605). `GET /v1/setup/status` is about the node itself (CIRISServer
    `src/auth/bootstrap.rs` `setup_status`) and says no once the node is claimed; it
    is asked only where that name is missing, and an app with an assistant on such a
-   node is refused before anything is drawn (`NodeTooOldForAppScreen`).
+   node is refused before anything is drawn (`NodeTooOldForAppScreen`), as a node
+   of the 0.5 line is on every install (CSD-080 §2.4).
 
 ## 7. Open questions (who decides)
 

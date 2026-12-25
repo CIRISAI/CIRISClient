@@ -385,7 +385,6 @@ lists them.
 | Moderation | CSD-065 | Safety: Local community, Communities, Everyone | **People**, the group's page; its Everyone form under **More**, rules | moderating a group is an act on that group, and one page owns it (#383); Everyone has no group page |
 | ChildSafety | CSD-066 | Safety: every circle | **Me**, age and safety; its watchlist opt-in on the group's page (**People**) | the posture is about the person; the watchlist is turned on for one group, so the opt-in is on that group's page |
 | Accord | CSD-067 | Safety: Everyone | **More**, rules | the halt authority is the system's |
-| ProvisionAccordHolder | CSD-068 | Safety: Everyone | **More**, rules | stays beside Accord |
 | Constitutional | CSD-003 | Safety: Everyone | **More**, rules | stays beside Accord |
 | LayerAgent | CSD-050 | Rules: Just me, agent only | no row | it reads nothing (CSD-050 §1), and a row that opens onto nothing breaks L9 in spirit |
 | LayerFamily | CSD-100 (CSD-050, CSD-106) | Rules: Family | **People**, the household's page | the group's one page (#383) |
@@ -866,9 +865,9 @@ each list reads (the cards in §2.7).
   open_while: 'ai\.ciris\.mobile\.shared\.ui\.screens\.files\.FilesCohortSwitch\('
 - id: shell-moderation-everyone
   card: 'Moderation''s Everyone form is under More, rules (section 2.7); its group form is on the group''s page'
-  code: 'More''s rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
+  code: 'More''s rules row holds Accord and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
-  open_while: 'listOf\(NavSurface\.Accord, NavSurface\.ProvisionAccordHolder, NavSurface\.Constitutional\)'
+  open_while: 'listOf\(NavSurface\.Accord, NavSurface\.Constitutional\)'
   blocked_on: 'CIRISServer#1035'
 ```
 

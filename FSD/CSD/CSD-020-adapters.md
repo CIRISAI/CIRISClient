@@ -608,8 +608,9 @@ instances:
   - {id: waiting, primitive: FieldRow, of: authorize, present: "in_wizard and authorize = pending"}
   # A device sign-in, while it is out: the code to type and where to type it (the answer's user_code and address).
   - {id: user_code, primitive: FieldRow, of: authorize, present: "in_wizard and at = device_auth and authorize = pending"}
-  # A select step's options: the list, or a line that says there is nothing to choose, and one row with a checkbox per
-  # option (`SelectStepContent`). Then a confirm step's summary of what will be applied, an input step's fields.
+  # A select step's options: the list, or a line that says there is nothing to choose, and one row per option, with a
+  # checkbox, or with a radio button where the step takes one (`SelectStepContent`, `takesOne`; "A select step's ticks").
+  # Then a confirm step's summary of what will be applied, an input step's fields.
   - {id: options, primitive: FieldRow, present: "in_wizard and at = select"}
   - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select", was: {as_served: "opt_adapters_option.${option.id}", changed: "opt_adapters_option.${option.id}", missing: "opt_adapters_option.${option.id}"}}
   - {id: collected, primitive: FieldRow, present: "in_wizard and at = confirm"}
@@ -1111,6 +1112,15 @@ under it.
   nothing: a write has one list of what it sends, so `step` has none and the gate
   does not hold it to L12. Each is sent from what is drawn: a field the person
   left as it was goes with the value it shows, and a blank one is not sent.
+* *A field that is only shown, and one that is not asked.* The answer marks a
+  field `readonly` (the moment a consent was given, in the adapter for the
+  accord's traces): it is drawn with its value and is off, so nothing typed goes
+  out in its place; where it is blank it is not sent, and the adapter fills it
+  in. A field with a `depends_on` names another field and the values that one
+  must hold (the MCP server's host and port, for a server that is reached over
+  the network). It is drawn, required and sent only while that field holds one
+  of them, as it is filled in on this step or as an earlier step left it in
+  `collected_config`; where neither says, it is asked (`ConfigStepData.asked`).
 * *Where a session starts.* Re-authenticate starts the session at the
   adapter's sign-in step (`startStepId = authStepId`), Edit at the first. Both
   are `restart`, and its answer says where the session is.
@@ -1127,8 +1137,17 @@ under it.
   messages and errors. The model has that each is drawn, not what it says. The
   words are the app's, in the person's language; the names of the settings, the
   services and the tools are the ones the AI assistant sends, made readable.
-* *A select step's ticks.* The options are checkboxes (`option`) the Kotlin
-  starts from each option's `default_enabled`. `ticks` says whether the person
+* *A select step's ticks.* The options are rows (`option`) the Kotlin
+  starts from each option's `default_enabled`. A step takes one of them, and its
+  rows are radio buttons, where the answer says `multiple: false` and names the
+  one field the choice goes into (`fields`), as SQL's database, the MCP client's
+  transport and the MCP server's sign-in do: a press takes the place of the last
+  choice, and of several options the adapter starts as on the first one stays.
+  Any other step takes several, with checkboxes. For a step without such a field
+  that is not told: the AI assistant answers `multiple: false` for an adapter
+  that left it out as well, and Home Assistant's features and cameras and
+  Reddit's kinds of post, where several are meant, are answered like that (§8,
+  question 5). `ticks` says whether the person
   changed one and whether a required step has none, not which are ticked, and the
   model sends what is ticked without saying it (§8, question 2). A step that
   offers nothing says so where its options would stand, and goes on only when it
@@ -1175,7 +1194,7 @@ prints the same):
 | `btn_adapters_sign_in` | `btn_oauth_sign_in` |
 | `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | the same names: the frame's X carries the first while the sign-in waits (it closes the wizard and stops it), and `btn_wizard_dismiss` otherwise |
 | `btn_adapters_open_browser`, `txt_adapters_user_code` | the same names |
-| `opt_adapters_option.<option>` (the model's `as_served`, `changed` and `missing` stand for any option) | the same name: a select step's row, whose press ticks and unticks it |
+| `opt_adapters_option.<option>` (the model's `as_served`, `changed` and `missing` stand for any option) | the same name: a select step's row, whose press ticks and unticks it; where the step takes one, it takes the place of the last |
 | `btn_adapters_choose_next`, `btn_adapters_submit_form`, each with its `__reason` | the same names |
 | `btn_adapters_apply` | `btn_wizard_confirm` |
 | `input_adapters_config_field.<field>` | `input_config_<name>` |
@@ -1269,13 +1288,14 @@ plain-text 502 of `src/proxy.rs:167` when the agent does not answer.
 
 ### 3.1 The other doors to these routes, and why each is one
 
-The route gate lists four adapter writes that another card also makes. Each
+The route gate lists adapter writes that another card also makes. Setup is not
+such a door: it turns adapters on and leaves their questions to this page
+(CSD-083 §2.3). Each
 pair is one act with two doors, decided rather than drifted into:
 
 | route | other card | why it is a second door, not a second card |
 |---|---|---|
 | `DELETE /v1/system/adapters/{id}`, `PUT …/{id}/reload` | LLM settings (CSD-021) | That card lists only the adapters whose `services_registered` includes `LLM`, so a person fixing "what is my agent thinking with" need not find the brain's adapter among the channels. Same act, narrower list; it keeps those two controls and grows no others. **This card owns adapter management** — load, configure, re-authorise and every adapter. CSD-021 §3 records the same agreement from its side. |
-| `POST …/{adapter_type}/configure/start`, `…/configure/{session}/step`, `…/configure/{session}/complete` | Setup (CSD-082, the with-AI first run) | The same wizard, run once during setup to give a new agent its first channel. Setup is a one-way path that ends; this card is where the channel is changed afterwards. Neither lists or removes the other's adapters. |
 | `POST /v1/system/adapters/{adapter_type}` | Data management (CSD-039) | `DataManagementViewModel.enableAccordMetrics` loads exactly one adapter, `ciris_accord_metrics` with `consent_given: true` and `persist: true`, as the act of opting in — it is a consent control that happens to be carried by an adapter load. That card loads that one type and manages nothing; this card is where it is then seen, and removed. The route is uncited on CSD-039 (its owner's gap, in the baseline). |
 
 **Nothing under `/v1/system/adapters` is the node's own.** CIRISServer
@@ -1577,3 +1597,10 @@ its test is out), `btn_connector_remove_<i>`, `btn_connector_remove_confirm` /
    loaded and saved with no review in between unless the adapter's manifest has
    a confirm step. It can be undone by removing the adapter, so L6 does not ask
    for a confirm. **Who decides:** the owner.
+5. **May several options of a step be chosen?** A manifest may leave `multiple`
+   out, and the answer then says `false`, as it does for a step that takes one
+   (AI assistant 3.1.1, `schemas/runtime/manifest.py`, `ConfigurationStep`). The
+   client goes by the field the step names as well (§2.1, "A select step's
+   ticks"), and so a step that takes one and names no field still offers
+   checkboxes. **Who decides:** CIRISAgent, by a `multiple` that is absent where
+   the adapter did not say, or that every manifest states.

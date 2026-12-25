@@ -224,7 +224,7 @@ existing values with `--overwrite`, or review them against changed English with
 and flows through the rest, so nothing reaches a shipped bundle unreviewed.
 
 ```bash
-python3 localization/localize.py --lane translate --keys 'mesh_config.*' --dry-run
+python3 localization/localize.py --lane translate --keys 'consent.*' --dry-run
 python3 localization/localize.py --lane evaluate  --keys 'commons_surface.*' --lang yo
 ```
 

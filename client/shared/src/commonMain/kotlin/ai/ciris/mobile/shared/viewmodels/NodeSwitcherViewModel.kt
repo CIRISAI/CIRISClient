@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.asAgentUser
 // NODE VENDOR DRIFT #28 (restored after the 2.9.28 re-vendor dropped it):
 // the node-switch mode re-derive (CIRISServer#390) needs the gate types back.
 import ai.ciris.mobile.shared.models.ClientMode
@@ -9,6 +10,7 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
+import ai.ciris.mobile.shared.platform.NodeRoutes
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
@@ -120,8 +122,8 @@ class NodeSwitcherViewModel(
      * (or back) left the whole UI branching on the OLD node's answer — stale
      * mode on node switch was a live bug. `CIRISApp` collects this to keep its
      * composable gate (and the startup lights count) in step; the shared API
-     * client's own gate is pushed directly in [switchTo]. Null until a switch
-     * resolves a verdict.
+     * client's own gate is pushed directly in [switchTo]. Null until the device
+     * last switched to has answered: what another one said is not this one's.
      */
     private val _switchedMode = MutableStateFlow<ClientMode?>(null)
     val switchedMode: StateFlow<ClientMode?> = _switchedMode.asStateFlow()
@@ -283,6 +285,12 @@ class NodeSwitcherViewModel(
     private fun shownName(profile: NodeProfile): String =
         if (profile.isLocal && profile.name == NodeProfile.LOCAL_STORED_NAME) said("mobile.identity_node_this") else profile.name
 
+    private fun profileAt(address: String): NodeProfile? =
+        _profiles.value.firstOrNull { it.baseUrl.isNotBlank() && sameAddress(NodeRoutes.baseFor(it.baseUrl), address) }
+
+    /** What another device is called: the name it has here, else its [address]. */
+    fun nameAt(address: String): String = profileAt(address)?.takeIf { !it.isLocal }?.name ?: address
+
     /** Insert or replace a session profile in both the in-memory list and the UI flow. */
     private fun upsertSessionProfile(profile: NodeProfile) {
         sessionProfiles.update { held ->
@@ -366,6 +374,9 @@ class NodeSwitcherViewModel(
      * applies its token (in memory — the session token is NOT persisted, #125), then
      * marks it active. Screens observing [activeProfileId] should reload their data.
      *
+     * The device is asked first. The app does not go to one whose CIRIS is too old for it ([NodeRoutes.servesOldEdition]):
+     * nothing but the page that turns it away could be drawn there. A device that does not answer is not called old.
+     *
      * REMOTE-by-key_id is OUT OF SCOPE: an owned remote node from the live
      * owned-nodes projection carries no reachable endpoint (`baseUrl == ""`).
      * Selecting one is refused, and the line says what is missing, until mesh
@@ -385,6 +396,13 @@ class NodeSwitcherViewModel(
         _error.value = null
         viewModelScope.launch {
             try {
+                val caps = asAgentUser { apiClient.getNodeCapabilities(NodeRoutes.baseFor(profile.baseUrl)) }
+                if (NodeRoutes.servesOldEdition(caps)) {
+                    PlatformLogger.w(TAG, "[switchTo] '${profile.id}' ${NodeRoutes.refusal(caps)}: not switched")
+                    _error.value = if (profile.isLocal) said("mobile.node_too_old_for_app")
+                        else said("mobile.device_too_old_for_app", "name" to profile.name)
+                    return@launch
+                }
                 PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.id}' @ ${profile.baseUrl} (local=${profile.isLocal})")
                 // The session in hand stays with its node; the profile's own, if it has one, is set below (CSD-084).
                 apiClient.keepSessionWithCurrentNode()
@@ -395,6 +413,7 @@ class NodeSwitcherViewModel(
                     apiClient.setAccessToken(profile.sessionToken!!)
                 }
                 val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                _switchedMode.value = null
                 _activeProfileId.value = profile.id
                 _profiles.value = _profiles.value.map {
                     if (it.id == profile.id) it.copy(lastUsedEpochMs = now) else it
@@ -419,6 +438,17 @@ class NodeSwitcherViewModel(
                 _isSwitching.value = false
             }
         }
+    }
+
+    /**
+     * Server Connection moved the app to [address], away from the active device, which is too old for it: the one there is
+     * active from now on. That page asked it, kept its address and moved the client; here it only takes the other's place.
+     */
+    fun movedTo(address: String) {
+        val profile = profileAt(address) ?: run { saveProfile("", address); profileAt(address) } ?: return
+        _switchedMode.value = null
+        _activeProfileId.value = profile.id
+        viewModelScope.launch { deriveModeFor(profile.baseUrl) }
     }
 
     /**
@@ -619,6 +649,11 @@ class NodeSwitcherViewModel(
         if (_fedIdAdd.value != FedIdAdd.Running) _fedIdAdd.value = FedIdAdd.Idle
     }
 
+    /** What an add came to ([outcome]) has been said to the person: it is put away, and not said a second time. */
+    fun fedIdAddSaid(outcome: FedIdAdd) {
+        if (outcome != FedIdAdd.Running) _fedIdAdd.compareAndSet(outcome, FedIdAdd.Idle)
+    }
+
     /**
      * **Does the logged-in owner already have a federation ID?** — detected from the
      * local node's `GET /v1/setup/owned-nodes` projection: [OwnedNodesDto.owner] is
@@ -689,7 +724,7 @@ class NodeSwitcherViewModel(
         //    — a failed announce must not undo the (successful) fed-ID upgrade, so
         //    it is an outcome of its own rather than an error (mirrors first-run
         //    handling).
-        var said = listOf("mobile.fedid_added_private")
+        var said = listOf("mobile.add_fedid_added", "mobile.add_fedid_private")
         if (announce) {
             try {
                 val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
@@ -722,7 +757,7 @@ class NodeSwitcherViewModel(
 
         _notice.value = said.joinToString(" ") { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) }
         reload()
-        return FedIdAdd.Done
+        return FedIdAdd.Done(said)
     }
 
     /** The device's no, or null where no answer came: then nothing is known. */
@@ -1265,8 +1300,8 @@ sealed interface FedIdAdd {
     data object Idle : FedIdAdd
     /** From the confirm to the end of the chain. */
     data object Running : FedIdAdd
-    /** All that was asked for went through. */
-    data object Done : FedIdAdd
+    /** All that was asked for went through: the sentences that say so, by key. */
+    data class Done(val words: List<String>) : FedIdAdd
     /**
      * The ID was not made, or this device not re-rooted on it: [refusal], or null where no answer came and it isn't known.
      * [announceNotSent]: it isn't known, and the chain stopped before the announcement the person had said yes to.

@@ -25,13 +25,13 @@ a warning, not a hard failure.
 objects. It **never** tries an exact top-level match. So this works:
 
 ```json
-{ "mesh_config": { "ttl": { "expired": "…" } } }     // resolveKey("mesh_config.ttl.expired") -> "…"
+{ "consent": { "mesh_participation": { "action": "…" } } }   // resolveKey("consent.mesh_participation.action") -> "…"
 ```
 
 …and this is **dead at runtime, in every language including English**:
 
 ```json
-{ "mesh_config.ttl.expired": "…" }                    // resolveKey(…) -> null -> renders the raw id
+{ "consent.mesh_participation.action": "…" }                  // resolveKey(…) -> null -> renders the raw id
 ```
 
 This is not hypothetical: commit `0c728b1` added 53 server-emitted message ids in
@@ -93,7 +93,7 @@ resolves in the reader's language plus the English source to fall back to
 Kotlin call site**, in three different helper shapes:
 
 ```rust
-m("mesh_config.ttl.expired", "This row's window has closed. …")          // admin_ops.rs, mesh_config_surface.rs
+m("consent.mesh_participation.action", "Consent to CIRIS Mesh …")        // peer.rs
 refusal(code, "not_owner", "admin.refusal.not_owner", "You do not own …") // admin_ops.rs
 ("operator.carriage.idle", "Nothing is moving and nothing is withheld.") // operator_surface.rs (bare Msg tuple)
 ```

@@ -9,6 +9,8 @@ import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.platform.SecureStorage
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.ADA
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BO
 import ai.ciris.mobile.shared.ui.screens.federation.AskedDevice.Companion.BROKEN
@@ -253,6 +255,15 @@ class NetworkTrustGraphPageTest {
                 assertTrue(page.place(LEGEND).bottom <= 560 - 16, "the end of the legend: ${page.place(LEGEND)}")
             }
         }
+    }
+
+    /** A device without an AI assistant draws this graph too, and its legend said that the public servers come with the assistant. */
+    @Test
+    fun the_legend_is_true_without_an_ai_assistant() {
+        val legend = WordScene(900, 900) {
+            FirstRunKit.Themed { TrustGraphPage(Reading.Idle, Reading.Idle, selectedPeerId = null, onRefresh = {}, onPeerTap = {}) }
+        }.use { it.frames(); it.words(LEGEND) }
+        assertTrue("Thicker ring outline = canonical (one of the CIRIS public servers)." in legend, "$legend")
     }
 
     /** On a phone the four words were wider than their row in many languages, and the last one ran down the legend letter by letter. */

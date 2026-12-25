@@ -427,7 +427,7 @@ private fun NoAdaptersCard() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AdapterCard(
+private fun AdapterCard(
     adapter: AdapterItem,
     isExpanded: Boolean,
     details: AdapterDetailRead?,

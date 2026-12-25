@@ -43,19 +43,4 @@ class CanonicalSupersedeTest {
         assertNull(prepareSupersede(""))
         assertNull(prepareSupersede("   "))
     }
-
-    @Test
-    fun aStringFieldIsFoundWhereverTheEnvelopeNestsIt() {
-        // The provision response's custody attestation is a signed CEG object; the
-        // tier rides inside its envelope (verify-core `custody_tier`). Display-only,
-        // so a tolerant walk is right: the first string under that key, or nothing.
-        val custody = Json.parseToJsonElement(
-            """{"object":{"payload":{"custody_tier":"portable_2fa","holder":"wa-a1"}},"sig":"x"}""",
-        )
-        assertEquals("portable_2fa", firstStringField(custody, "custody_tier"))
-        assertNull(firstStringField(custody, "hardware_class"))
-        assertNull(firstStringField(null, "custody_tier"))
-        // A non-string under the key is not a tier.
-        assertNull(firstStringField(Json.parseToJsonElement("""{"custody_tier":3}"""), "custody_tier"))
-    }
 }

@@ -63,6 +63,9 @@ The checks, two severities:
     placeholder-parity a translated value carries exactly the placeholders of
                        its en.json source ({named}, ${…}, {0}, %s, %1$s).
                        Corruption, not lag: "{cont}" renders literally.
+    server-id-plain-words
+                       every sentence the server can answer with, and a person
+                       can meet in this app, is written for the person.
 
   WARNING (exit 0 by default; exit 1 under --strict):
     translation-drift  a locale missing en.json keys, or carrying empty values,
@@ -98,7 +101,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 # Repo root: this file lives at <root>/client/tools/check_localization_sync.py
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1023,6 +1026,209 @@ def print_divergence(root: Path) -> int:
     return 0
 
 
+# A SENTENCE THE SERVER CAN ANSWER WITH IS WRITTEN FOR THE PERSON WHO MEETS IT.
+#
+# The app draws the bundle's sentence for a reason id as it stands. Many of these began as the server's own words for whoever
+# writes a client ("first-run ROOT claim must carry `owner_binding`"), and a person was shown them. So every id the server's
+# source names and the bundle has is walked: its English begins with a capital letter, ends with a full stop, and holds none of
+# these words. A sentence worded for the person is a declared divergence like any other (DIVERGENCE_FILE).
+_WORDS_OF_CODE = ("POST", "/v1/", "key_id", "owner_binding", "ROOT")  # as code writes them: "post" and "root" are plain words
+_WORDS_OF_THE_SYSTEM = ("bearer", "oauth state", "node", "mesh")  # in any case
+
+
+class NotDrawn(NamedTuple):
+    """Ids the server's source names whose sentence no page of this app draws: it stays the server's own.
+
+    `found` and `not_found` are what shows it in the app's own source: patterns some file must hold (`{id}` is each id in
+    turn) and patterns no file may hold. When that is no longer so, a person can meet the sentence, and the check fails.
+    """
+
+    why: str
+    ids: Tuple[str, ...]
+    found: Tuple[str, ...] = ()
+    not_found: Tuple[str, ...] = ()
+
+
+NOT_DRAWN: Tuple[NotDrawn, ...] = (
+    NotDrawn("the claim pages have a sentence of their own for it",
+             ("auth.claim.already_claimed", "auth.claim.pin_invalid"),
+             found=(r'contains\("{id}"\)', r'"{id}"\s*to\s*"mobile\.')),
+    NotDrawn("the Claim page reads it as a device that can't be reached, and says that",
+             ("claim.no_route",),
+             found=(r'contains\("{id}"\)',)),
+    NotDrawn("the trust root's page has a sentence of its own for it",
+             ("trust_root.no_root",),
+             found=(r'"{id}"\s*->\s*"mobile\.',)),
+    NotDrawn("only `POST /v1/setup/root` answers with it: one device asks it of another, the app never does",
+             ("auth.claim.cohort_missing", "auth.claim.node_code_invalid", "auth.claim.node_code_missing",
+              "auth.claim.not_armed", "auth.claim.owner_binding_missing", "auth.claim.owner_binding_rejected", "auth.claim.pin_missing",
+              "auth.claim.store_unavailable"),
+             not_found=(r'"[^"\n]*/v1/setup/root',)),
+    NotDrawn("the app sends a name and a password to the device it runs on only, never with another device's code",
+             ("claim.password_not_forwarded",),
+             not_found=(r'\.claimRemote\([^()]*owner(?:Password|Username)[^()]*targetUrl',
+                        r'\.claimRemote\([^()]*targetUrl[^()]*owner(?:Password|Username)')),
+    NotDrawn("nothing in the app calls the one function that asks for it",
+             ("auth.claim.no_pending_session",),
+             not_found=(r'(?<!fun )\bcollectClaimedSession\(', r'::collectClaimedSession\b')),
+    NotDrawn("nothing in the app calls the one function that asks for it",
+             ("auth.self_login.malformed_body", "auth.self_login.missing_signature_header", "auth.self_login.no_directory",
+              "auth.self_login.signature_invalid", "auth.self_login.signer_not_admitted"),
+             not_found=(r'(?<!fun )\bselfLogin\(', r'::selfLogin\b')),
+    NotDrawn("the app asks none of the routes that answer with it",
+             ("owner_requests.no_identity", "owner_requests.unowned", "sign_owner_binding.no_identity"),
+             not_found=(r'"[^"\n]*/owner-requests', r'"[^"\n]*/sign-owner-binding')),
+    NotDrawn("the browser asks, and shows the device's own page for it",
+             ("auth.oauth.state_invalid", "auth.oauth.unsafe_redirect"),
+             not_found=(r'"[^"\n]*/oauth/[^"\n]*/callback', r'redirect_uri=')),
+    NotDrawn("it is written to the log, and the app goes on without",
+             ("auth.remember.session_invalid",),
+             found=(r'RememberIssue\.Refused -> log\(',)),
+    NotDrawn("the app reads the answer's status and nothing else",
+             ("auth.session.invalid_token", "auth.session.missing_bearer"),
+             found=(r'fun sessionLivenessFromStatus\(status: Int\)', r'fun sessionRefreshAnswer\(status: Int, accessToken: String\?\)')),
+    NotDrawn("the app asks for the three it knows and for no other",
+             ("chat.unknown_revision_op",),
+             found=(r'require\(op == "supersede" \|\| op == "withdraw" \|\| op == "recant"\)',)),
+    NotDrawn("a term of a consent, or its title: setup reads which ones are offered and draws none of their words",
+             ("consent.grant.analyze.title", "consent.grant.replication.title", "consent.mesh_participation.action", "location.title",
+              "mesh.announce_costs"),
+             not_found=(r'\.(?:announceRequirement|primaryAction|decliningAnalyze)\b', r'\.title\s*\??\.(?:text|id)\b',
+                        r'\bfun DisclosureString\.')),
+)
+
+# Sentences only an older server sends, by the part of the id before its last dot: each stands in a release from 0.5.151 to
+# 0.7.1 (add_device.roster_change_held in none at all), and none in the server this app is paired with. What becomes of them
+# goes with the older servers themselves (CIRISClient#732). THE LIST TAKES NO NEW ENTRY, and one that is worded for the person,
+# deleted, or sent again must leave it.
+OLDER_SERVERS_ONLY: Dict[str, str] = {
+    "accord": "genesis_superseded",
+    "accord.duty": "depth_over_rail depth_without_delegation no_subject partial_tampered unknown_duty",
+    "add_device": "already_owned apply_failed approval_held approve_failed mint_failed no_device node_proof not_accepting not_approved "
+                  "owner_route_pending rng roster_change_held unknown_identity",
+    "admin.admission.standing": "admitted",
+    "admin.enforcement": "refuse_writes",
+    "admin.reader": "advisory",
+    "admin.refusal": "attribution_absent community_absent reason_absent subject_absent",
+    "admin.refuse_writes": "not_reached reversal",
+    "admin.self.enforcement": "compelled shed",
+    "auth.self_login": "substrate_error",
+    "chat": "empty_message malformed_body message_not_live not_author reason_invalid self_chat",
+    "commons_surface.refusal": "action_absent cohort_absent grounds_absent objection_absent stamped_envelope_mismatch "
+                               "stamped_envelope_required",
+    "commons_surface.standing": "reversed",
+    "drive": "bad_cursor bad_filename delegate_may_not_author filename_empty flagged_by_moderation same_room",
+    "final_genesis": "already_planned amend_already_planned amend_carried_bytes_changed amend_input_refused amend_not_planned "
+                     "amend_quorum_not_met bad_request clock_not_synchronized clock_unverified no_hardware_signer no_serve_nodes "
+                     "not_planned not_testing_mode serve_node_no_dial_hint serve_node_no_pqc serve_node_unknown "
+                     "serve_node_without_transit_pair store transit_row_not_a_serve_node",
+    "mesh": "announce_requirement",
+    "mesh_config.history": "empty no_subscription present unreadable",
+    "mesh_config.plane": "no_rows_held none_binding unreadable",
+    "mesh_config.refusal": "attribution_absent grounds_absent node_unowned not_owner root_absent session_absent",
+    "moderation": "item_not_in_room not_flagged unknown_action",
+    "notes": "delegate_may_not_author",
+    "operator.carriage": "withholding",
+    "operator.receive": "decided_denominator",
+    "operator.trace_plane": "never_admitted producer_asserted_ts quiet",
+    "operator.trust_root": "unreadable",
+    "operator.volatility": "clock_dependent_local process_local",
+    "trust_root": "bundle_unlabelled no_transit_row not_a_serve_node store_unavailable",
+}
+
+_APP_SOURCES = ("client/shared/src", "client/androidApp/src", "client/desktopApp/src", "client/iosApp/iosApp")
+
+
+def not_for_a_person(sentence: str) -> List[str]:
+    """What keeps an English sentence from being shown to a person, in words; empty when nothing does."""
+    text = sentence.strip()
+    why: List[str] = []
+    if not text[:1].isupper():
+        why.append("does not begin with a capital letter")
+    if not text.endswith("."):
+        why.append("does not end with a full stop")
+    words = [w for w in _WORDS_OF_CODE if w in text] + [w for w in _WORDS_OF_THE_SYSTEM if w in text.lower()]
+    if words:
+        why.append("says " + ", ".join(f'"{w}"' for w in words))
+    return why
+
+
+def server_named_ids(root: Path) -> Dict[str, Path]:
+    """Every dotted literal of the server's source -> the first file it stands in.
+
+    Wider than `server_message_ids` on purpose: an id also reaches its refusal through a `match`, a constant or a helper that
+    scan does not know, and the person is shown its sentence all the same. A host or a file name is no key of the bundle.
+    """
+    ids: Dict[str, Path] = {}
+    for rs, label in _emitter_files(root):
+        for m in _DOTTED_ID.finditer(_without_test_modules(rs.read_text(encoding="utf-8"))):
+            ids.setdefault(m.group(1), label)
+    return ids
+
+
+def _app_source(root: Path) -> str:
+    """The app's own Kotlin and Swift as one text, without its tests."""
+    texts: List[str] = []
+    for base in _APP_SOURCES:
+        for f in sorted((root / base).rglob("*")):
+            if f.suffix in (".kt", ".swift") and not any(part.lower().endswith("test") for part in f.relative_to(root).parts):
+                texts.append(f.read_text(encoding="utf-8", errors="replace"))
+    return "\n".join(texts)
+
+
+def check_server_answers_are_for_a_person(
+    root: Path, en: dict, not_drawn: Sequence[NotDrawn] = NOT_DRAWN, older: Dict[str, str] = OLDER_SERVERS_ONLY,
+    sources: Optional[Tuple[Dict[str, Path], str]] = None,
+) -> Result:
+    """ERROR: a sentence the server can answer with, and a person can meet in this app, is written for the person.
+
+    The two lists are no way around it: each entry fails as soon as it is no longer true, or no longer needed.
+    `sources` is what `server_named_ids` and `_app_source` say, for a caller that asks more than once.
+    """
+    sentences = {k: v for k, v in flat_values(en).items() if isinstance(v, str)}
+    named, app = sources or (server_named_ids(root), _app_source(root))
+    walked = sorted(i for i in named if i in sentences)
+    msgs: List[str] = []
+
+    excused = {i for group in not_drawn for i in group.ids}
+    for i in walked:
+        why = not_for_a_person(sentences[i])
+        if why and i not in excused:
+            msgs.append(f"{i} ({named[i]}) {', '.join(why)}: {sentences[i][:80]!r}. Say what is so and what the person can do")
+
+    for group in not_drawn:
+        for i in group.ids:
+            if i not in named or i not in sentences:
+                gone = "named by the server" if i in sentences else "in the bundle"
+                msgs.append(f"NOT_DRAWN: {i} is no longer {gone}; delete its entry")
+            elif not not_for_a_person(sentences[i]):
+                msgs.append(f"NOT_DRAWN: {i} is worded for a person now; delete its entry")
+        lost = [p.replace("{id}", i) for p in group.found for i in (group.ids if "{id}" in p else group.ids[:1])
+                if not re.search(p.replace("{id}", re.escape(i)), app)]
+        met = [p for p in group.not_found if re.search(p, app)]
+        if lost or met:
+            shown = "; ".join([f"no file holds {p}" for p in lost] + [f"a file holds {p}" for p in met])
+            msgs.append(f"NOT_DRAWN: '{group.why}' no longer shows in the app's source ({shown}). If a person can meet "
+                        f"{', '.join(group.ids)} now, word it for them and delete the entry")
+
+    old = {f"{family}.{name}" for family, names in older.items() for name in names.split()}
+    for i in sorted(old):
+        if i in named:
+            msgs.append(f"OLDER_SERVERS_ONLY: the server names {i}; word it for a person and delete its entry")
+        elif i not in sentences or not not_for_a_person(sentences[i]):
+            how = "worded for a person now" if i in sentences else "gone from the bundle"
+            msgs.append(f"OLDER_SERVERS_ONLY: {i} is {how}; delete its entry")
+    families = {i.rpartition(".")[0] for i in walked} | set(older)
+    for i, text in sentences.items():
+        family = i.rpartition(".")[0]
+        if i in named or i in old or not family or i.startswith("mobile."):
+            continue
+        if (family in families or ".refusal." in i or ".refused." in i) and (why := not_for_a_person(text)):
+            msgs.append(f"{i} stands among the server's sentences, the server no longer names it, and it {', '.join(why)}: word it for a "
+                        f"person or delete it (OLDER_SERVERS_ONLY takes no new entry)")
+    return msgs, len(walked)
+
+
 def check_server_ids_covered(root: Path, en: dict, ids: Dict[str, Path]) -> Result:
     """WARNING: a server-emitted id with no en.json entry at all.
 
@@ -1228,7 +1434,8 @@ def run_checks(root: Path, *, debt_list_applies: bool = True) -> Report:
     entry on the list is trivially "no longer emitted" — so the freshness check
     would fire on every mutation and drown out what each one is testing. The
     list is proven separately, against real semantics, by
-    `_prove_the_debt_list_is_kept_honest`.
+    `_prove_the_debt_list_is_kept_honest`. The same goes for `NOT_DRAWN` and
+    `OLDER_SERVERS_ONLY` (`_prove_the_plain_words_lists_are_kept_honest`).
 
     Where the emitters are is NOT one of these narrowings. It is a pointer
     (`--server-src`, see [EMITTER_ROOTS]) with no default and no way to opt
@@ -1264,13 +1471,13 @@ def run_checks(root: Path, *, debt_list_applies: bool = True) -> Report:
     rep.record("key-resolvability", msgs, n, severity="error", unit="address(es)")
 
     if not _emitter_src_dirs(root):
-        # NOT a skip. Five checks exist to compare what the server EMITS against
+        # NOT a skip. Six checks exist to compare what the server EMITS against
         # what en.json defines, and with nowhere to look they have a denominator
         # of zero — which this file's own rule says is an error, not a pass.
         # The sources are public; the run just has to be told where they are.
         rep.errors.append(
             "no Rust emitter sources found — pass --server-src <checkout> (e.g. a "
-            "CIRISServer clone at the version this client pairs with). Five checks "
+            "CIRISServer clone at the version this client pairs with). Six checks "
             "could not run, and a bundle guard that cannot see the emitters is "
             "reporting on half the problem"
         )
@@ -1279,6 +1486,7 @@ def run_checks(root: Path, *, debt_list_applies: bool = True) -> Report:
             "server-id-coverage",
             "server-id-text",
             "server-id-single-valued",
+            "server-id-plain-words",
             "unlocalized-debt-current",
         ):
             rep.lines.append(
@@ -1295,6 +1503,9 @@ def run_checks(root: Path, *, debt_list_applies: bool = True) -> Report:
         rep.record("server-id-text", msgs, n, severity="error", unit="emitted id(s)")
         msgs, n = check_server_ids_are_single_valued(root)
         rep.record("server-id-single-valued", msgs, n, severity="error", unit="emitted id(s)")
+        lists = {} if debt_list_applies else {"not_drawn": (), "older": {}}
+        msgs, n = check_server_answers_are_for_a_person(root, en, **lists)
+        rep.record("server-id-plain-words", msgs, n, severity="error", unit="sentence(s)")
         if debt_list_applies:
             msgs, n = check_known_unlocalized_list_is_current(root, en)
             rep.record("unlocalized-debt-current", msgs, n, severity="error", unit="known id(s)")
@@ -1589,6 +1800,35 @@ def _mutations() -> List[Tuple[str, str, Any, str]]:
         """
         _truncate_nav_home(root)
 
+    def answer_says(text: str):
+        """The server's sentence and the bundle's are the same, and no person should read it."""
+
+        def go(root: Path) -> None:
+            path = root / MIRROR_BUNDLES[0] / "en.json"
+            doc = load_json(path)
+            doc["nav"]["home"] = text
+            _write_json(path, doc)
+            _resync(root)
+            rs = root / SERVER_SRC / "fixture.rs"
+            rs.write_text(_FIXTURE_RS.replace(_FIXTURE_EN["nav"]["home"], text), encoding="utf-8")
+
+        return go
+
+    def answer_through_a_match(root: Path) -> None:
+        """The id reaches its refusal through a `match`: no (id, text) pair, and the person is shown its sentence all the same."""
+        path = root / MIRROR_BUNDLES[0] / "en.json"
+        doc = load_json(path)
+        doc["nav"]["away"] = "the page is not here"
+        _write_json(path, doc)
+        pd = root / MIRROR_BUNDLES[0] / "de.json"
+        dd = load_json(pd)
+        dd["nav"]["away"] = "Die Seite ist nicht hier."
+        _write_json(pd, dd)
+        _resync(root)
+        rs = root / SERVER_SRC / "fixture.rs"
+        rs.write_text(_FIXTURE_RS + 'fn away(x: bool) -> &\'static str { match x { true => "nav.away", false => "nav.home" } }\n',
+                      encoding="utf-8")
+
     def _declare(root: Path, sha: str, reason: str = "person word") -> None:
         f = root / DIVERGENCE_FILE
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -1617,6 +1857,11 @@ def _mutations() -> List[Tuple[str, str, Any, str]]:
 
     return [
         ("an engine-owned section back in a bundle", "error", engine_section_returns, "engine-owned section"),
+        ("a server's answer that begins in lower case", "error", answer_says("the session has ended."), "begin with a capital letter"),
+        ("a server's answer with no full stop", "error", answer_says("The session has ended"), "end with a full stop"),
+        ("a server's answer that names a route", "error", answer_says("Ask POST /v1/auth/login first."), 'says "POST", "/v1/"'),
+        ("a server's answer that says the system's word", "error", answer_says("This Node has no owner."), 'says "node"'),
+        ("an answer whose id stands in no (id, text) pair", "error", answer_through_a_match, "nav.away"),
         ("a divergence nobody declared", "error", undeclared_divergence, "not declared"),
         ("a truncated value WITH a divergence row", "error", declared_truncation, "can never be declared"),
         ("a divergence row whose hash is not the server's current text", "error", declared_stale_hash, "STALE"),
@@ -1761,6 +2006,63 @@ def _prove_the_debt_list_is_kept_honest(root: Path) -> int:
             f"  ok    the debt list is honest in both directions "
             f"({len(KNOWN_UNLOCALIZED)} entry(ies): covered and gone both fail)"
         )
+    return failures
+
+
+def _prove_the_plain_words_lists_are_kept_honest(root: Path) -> int:
+    """`NOT_DRAWN` and `OLDER_SERVERS_ONLY`, against the REAL tree: clean as they stand, and every way an entry can outlive its
+    reason fails. Without the emitters nothing here would prove anything (see `_prove_the_debt_list_is_kept_honest`)."""
+    if not _emitter_src_dirs(root):
+        print("  FAIL  the plain-words lists' honesty proof needs the emitters: pass --server-src <checkout>")
+        return 1
+    en = load_json(root / CANONICAL_BUNDLE / "en.json")
+
+    def with_text(msg_id: str, text: str) -> dict:
+        doc = json.loads(json.dumps(en))
+        node = doc
+        *path, last = msg_id.split(".")
+        for part in path:
+            node = node[part]
+        node[last] = text
+        return doc
+
+    def and_excused(*groups: NotDrawn) -> dict:
+        return {"not_drawn": NOT_DRAWN + groups}
+
+    def and_of_older_servers(**families: str) -> dict:
+        return {"older": {**OLDER_SERVERS_ONLY, **families}}
+
+    plain = "Somebody owns this device already."
+    chat_without_one = " ".join(n for n in OLDER_SERVERS_ONLY["chat"].split() if n != "self_chat")
+    cases = (
+        ("the server's own sentence back in the bundle",
+         with_text("claim.no_identity", "no identity yet (POST /v1/self/identity)"), {}, "claim.no_identity"),
+        ("an id that is no longer excused", en, {"not_drawn": NOT_DRAWN[1:]}, "auth.claim.pin_invalid"),
+        ("an excused id that is worded for a person", with_text("auth.claim.pin_invalid", plain), {}, "auth.claim.pin_invalid is worded"),
+        ("an excused id the server does not name", en, and_excused(NotDrawn("gone", ("ghost.id",))), "ghost.id is no longer"),
+        ("an excuse the app's source no longer holds", en,
+         and_excused(NotDrawn("moved", ("claim.no_route",), found=("no such line in the app",))), "'moved' no longer shows"),
+        ("an excuse the app's source speaks against", en,
+         and_excused(NotDrawn("asked", ("claim.no_route",), not_found=(r"\bfun claimRemote\(",))), "'asked' no longer shows"),
+        ("an older server's sentence the server names again", en, and_of_older_servers(claim="no_route"), "names claim.no_route"),
+        ("an older server's sentence worded for a person", with_text("chat.self_chat", plain), {}, "chat.self_chat is worded"),
+        ("an older server's sentence that is gone", en, and_of_older_servers(ghost="id"), "ghost.id is gone"),
+        ("an older server's sentence nobody listed", en, and_of_older_servers(chat=chat_without_one), "chat.self_chat stands among"),
+    )
+    failures = 0
+    sources = server_named_ids(root), _app_source(root)
+    clean, walked = check_server_answers_are_for_a_person(root, en, sources=sources)
+    for m in clean:
+        print(f"  FAIL  the plain-words lists are not currently honest: {m}")
+        failures += 1
+    for label, doc, lists, needle in cases:
+        msgs, _ = check_server_answers_are_for_a_person(root, doc, **lists, sources=sources)
+        if not any(needle in m for m in msgs):
+            print(f"  FAIL  {label}: no message with {needle!r}")
+            failures += 1
+    if failures == 0:
+        print(f"  ok    the plain-words lists are honest: {walked} sentence(s) walked, {sum(len(g.ids) for g in NOT_DRAWN)} never drawn, "
+              f"{sum(len(n.split()) for n in OLDER_SERVERS_ONLY.values())} of older servers; {len(cases)} breaks, every one caught")
     return failures
 
 
@@ -1960,6 +2262,7 @@ def self_test() -> int:
         failures += _prove_keyset_comparison_is_blind(Path(td) / "blind")
         failures += _prove_test_fixtures_are_not_server_emissions(Path(td) / "cfgtest")
         failures += _prove_the_debt_list_is_kept_honest(Path("."))
+        failures += _prove_the_plain_words_lists_are_kept_honest(Path("."))
 
     print()
     if failures:
@@ -1979,7 +2282,7 @@ def main() -> int:
         help="checkout containing the Rust sources that emit localized message "
              "ids (a repo root, or its src/ directly). Repeatable. Required "
              "whenever <root>/src is not one — the bundles live here, the "
-             "emitters live in the consumers, and the five server-id-* checks "
+             "emitters live in the consumers, and the six server-id-* checks "
              "compare the two. There is no way to declare the absence: without "
              "this the run FAILS and tells you to pass it",
     )
@@ -2010,7 +2313,7 @@ def main() -> int:
     EMITTER_ROOTS = tuple(Path(p) for p in args.server_src)
 
     if args.self_test:
-        # `_prove_the_debt_list_is_kept_honest` grades the real tree at CWD;
+        # `_prove_the_debt_list_is_kept_honest` and its plain-words sibling grade the real tree at CWD;
         # every other part of the self-test grades a fixture, and must not see
         # the pointer.
         EMITTER_FOR_ROOT = Path(".").resolve()
