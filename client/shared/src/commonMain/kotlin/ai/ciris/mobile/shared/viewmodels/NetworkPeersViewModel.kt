@@ -50,7 +50,7 @@ enum class PeerTrustFilter {
     fun keeps(peer: LocalPeerState): Boolean = when (this) {
         ALL -> true
         CANONICAL -> peer.canonical
-        else -> peer.trust == toTrustState()
+        else -> peer.shownTrust == toTrustState()
     }
 }
 
@@ -241,7 +241,7 @@ class NetworkPeersViewModel(
         fun sortPeers(peers: List<LocalPeerState>): List<LocalPeerState> =
             peers.sortedWith(
                 compareByDescending<LocalPeerState> { it.canonical }
-                    .thenBy { trustPriority(it.trust) }
+                    .thenBy { trustPriority(it.shownTrust) }
                     .thenByDescending { it.lastSeen?.toEpochMilliseconds() ?: 0L },
             )
     }

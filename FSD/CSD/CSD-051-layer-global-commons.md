@@ -206,11 +206,11 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/FederationIdCard.kt
 instances:
-  # The hub (NetworkScreen.kt:98-127): the title "Network", then the cards below, then the stats strip and the tiles.
+  # The hub (NetworkScreen.kt:98-124): the title "Network", then the cards below, then the tiles. It reads no figure and draws none (L4).
   - {id: page, primitive: CardShell, was: screen_network_hub}
-  # "Federation identity" (IdentityCard, :176-222).
+  # "Federation identity" (IdentityCard, :173-219).
   - {id: identity_card, primitive: CardShell, was: card_network_identity}
-  # The signer key, monospaced, in <…> (AddressRow, :225-262). Its value is the key the node named or the not-read
+  # The signer key, monospaced, in <…> (AddressRow, :222-259). Its value is the key the node named or the not-read
   # glyph, never a default, so the row is not bound to the read (as CSD-036's signer_key); the block below is.
   - {id: key, primitive: FieldRow, was: text_network_identity_key}
   # What the identity read came to. `unknown` is the node saying it has no key it can read.
@@ -226,7 +226,7 @@ instances:
   # The Federation ID card (FederationIdCard.kt), with an AI assistant only, and only beside its answer: the keys for
   # `held`, "Identity initializing…" for the 503.
   - {id: federation_id, primitive: CardShell, of: aggregate, present: "mode = agent and aggregate_said", was: federation_id_card}
-  # "Your AI assistant's network mode is set in Settings" and its link (ModeSettingsLink, :284-313).
+  # "Your AI assistant's network mode is set in Settings" and its link (ModeSettingsLink, :281-310).
   - {id: mode_link, primitive: CardShell, present: "mode = agent", was: card_network_mode_link}
 ```
 
@@ -236,7 +236,7 @@ acts:
   - {id: entry, present: "identity = idle", effect: [{ask: identity}]}
   # Not a press: with an AI assistant the hub asks the aggregate once the identity read has ended, either way (:83).
   - {id: read_aggregate, present: "mode = agent and identity in [ok, failed] and aggregate = idle", effect: [{ask: aggregate}]}
-  # Copy the key (:245-260). Beside a key only.
+  # Copy the key (:242-257). Beside a key only.
   - {id: copy, present: keyed, effect: [], was: btn_network_identity_copy}
   # "Open Settings": the assistant's network mode is set there (CSD-022 §2.0.1), not here.
   - {id: open_mode_settings, present: "mode = agent", effect: [{leave: true}], was: btn_network_mode_open_settings}
@@ -259,10 +259,6 @@ writes.
 
 **What the model leaves out** (`CSD5.md` §6, and these):
 
-* *The stats strip.* Four cells labelled Peers, Transports, Queue and Errors
-  (`StatsStrip`, `:320-342`) always draw the dash: no read stands behind them
-  (gap `stats-strip-unread`). Their tags are passed as values in a list, which
-  the tag scan does not read, so they are neither instances nor `was:` rows.
 * *The page title.* The hub is titled "Network" (`network.title`) under a row
   labelled "Global Commons"; that mismatch is this card's subject (§1, §5), not
   a gap between the card and the code.
@@ -275,36 +271,29 @@ prints the same):
 | derived (this model) | the Kotlin today |
 |---|---|
 | `card_layer_global_commons_page` | `screen_network_hub` (`:102`) |
-| `card_layer_global_commons_identity_card` | `card_network_identity` (`:187`) |
-| `txt_layer_global_commons_key` | `text_network_identity_key` (`:242`) |
-| `state_layer_global_commons_identity` (value: the state), `__idle`, `__loading`, `__error`, `__unknown` | the same (`:192-215`); its `__populated` body is the key row |
+| `card_layer_global_commons_identity_card` | `card_network_identity` (`:184`) |
+| `txt_layer_global_commons_key` | `text_network_identity_key` (`:239`) |
+| `state_layer_global_commons_identity` (value: the state), `__idle`, `__loading`, `__error`, `__unknown` | the same (`:189-212`); its `__populated` body is the key row |
 | `card_layer_global_commons_federation_id` | `federation_id_card` (`FederationIdCard.kt`) |
-| `card_layer_global_commons_mode_link` | `card_network_mode_link` (`:288`) |
-| `btn_layer_global_commons_copy` | `btn_network_identity_copy` (`:249`) |
-| `btn_layer_global_commons_open_mode_settings` | `btn_network_mode_open_settings` (`:309`) |
-| `btn_layer_global_commons_open_tile.<tile>` | `tile_federation_<tile>` (`:447`), the tile's enum name in lower case |
+| `card_layer_global_commons_mode_link` | `card_network_mode_link` (`:285`) |
+| `btn_layer_global_commons_copy` | `btn_network_identity_copy` (`:246`) |
+| `btn_layer_global_commons_open_mode_settings` | `btn_network_mode_open_settings` (`:306`) |
+| `btn_layer_global_commons_open_tile.<tile>` | `tile_federation_<tile>` (`:383`), the tile's enum name in lower case |
 | `btn_layer_global_commons_entry`, `btn_layer_global_commons_read_aggregate` | none: not presses |
 
 Nothing is renamed with this card. The tile cards' flows enter through
 `tile_federation_*` (today `testing/flows/csd-047-network-content.yaml` clicks
 `tile_federation_content`, and CSD-046's draft asserts `tile_federation_map`
-absent), so a rename lists those flows. No flow asserts the stats tags.
+absent), so a rename lists those flows.
 
-### 2.2 Where the code is behind the card
+### 2.2 Figures and sentences
 
-Each entry is a place where the Kotlin does something other than §2 and §2.1
-say, with a pattern that holds while it is so. Closing a gap deletes its entry
-in the same commit.
-
-```yaml csd:code_gaps
-- id: stats-strip-unread
-  card: 'the hub draws no figure that no read stands behind (CSD/5 L4): a cell is a number this device read, or it is not drawn. Open, the client lead to decide: read the strip (the peer counts are in the identity answer, the rest in GET /v1/federation/metrics, which the Interfaces and Queue tiles already read) or take it out'
-  code: 'StatsStrip draws four cells, Peers, Transports, Queue and Errors, each a fixed not-read dash with no read behind it, on every visit'
-  issue: 'CIRISClient#717'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NetworkScreen.kt
-  open_while: '"text_stat_peers" to localizedString\("network\.stats_strip\.peers"\)'
-  decides: 'CIRISClient (the client lead)'
-```
+**No figure without a read (CSD/5 L4).** The hub draws none: a figure is a number
+this device read, or it isn't drawn. The hub reads the device's key and the AI
+assistant's identity. The peer counts beside the key are not read here (§2.1), and
+what the transports, the queue and the failures come to is on the pages its tiles
+open. A strip of four labels, Peers, Transports, Queue and Errors, each over a dash
+that no read could ever fill, is gone (CIRISClient#717).
 
 **The sentences.** `network.identity_card.key_unreadable` for the `unknown`
 state, `mobile.state_read_failed` and `network.identity_card.read_failed_body`
@@ -344,8 +333,8 @@ and the cases the gate generates from §2.1 are the hub's as it is today.
 
 * The hub's error block is the signer-key read's own failure block; the
   Federation ID card is not drawn on a bare node (§2).
-* **CSD/5** (§2.1): the hub `NetworkScreen.kt` as it is, two reads, no write,
-  with the gap in §2.2. Read from source; nothing in §2.1 was observed on a node.
+* **CSD/5** (§2.1): the hub `NetworkScreen.kt` as it is, two reads, no write, and
+  no known gap. Read from source; nothing in §2.1 was observed on a node.
 * **Open**: the recommendation in §5. Half of it has happened: CSD-149 §2.7
   placed the hub under More › this device. The other half has not: the row is
   still the circle's surface, `layer-global-commons`, labelled "Global
@@ -373,8 +362,8 @@ answers over a socket: the key, with and without the peer counts, and its copy;
 a device that names no key; a read that failed; the assistant's identity, with a
 dash for the transport key it doesn't send, its 503, and each answer that draws
 no card; no ask before an AI assistant is known to be there; a second visit that
-starts with no answer; an icon on the copy control and on every tile; and room
-for the copy control beside a long key.
+starts with no answer; no figure anywhere on the hub; an icon on the copy control
+and on every tile; and room for the copy control beside a long key.
 
 **The recommendation, so it is on the record.** `layer-global-commons` should
 route to `LayerHubScreen(scope = GLOBAL_COMMONS)` like its four siblings, and

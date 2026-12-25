@@ -212,6 +212,13 @@ fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOp
     val joining = changes.path == IdentityPath.EXISTING
     // Under 18 on the new-ID path is refused on step 1 (CIRISClient#357): Apply has nothing to run for it.
     if (changes.refusedAsMinor) return@buildList
+    // The owner sets up the assistant alone: no CIRIS ID, no claim, no sign-in, nothing about the person.
+    if (changes.path == IdentityPath.OWNER) {
+        if (changes.traces.scored) add(ApplyItem.SCORING)
+        if (changes.traces.share == true) add(ApplyItem.TRACES)
+        add(ApplyItem.AGENT_SETUP)
+        return@buildList
+    }
     if (joining) add(ApplyItem.JOIN) else { add(ApplyItem.IDENTITY); add(ApplyItem.CLAIM) }
     add(ApplyItem.OWNER_SESSION)
     if (signInToLink(changes) != null) add(ApplyItem.SIGN_IN_LINK)
@@ -369,6 +376,10 @@ class SetupApplyRunner(
 
     private fun gate(item: ApplyItem): Gate {
         val s = host.apply()
+        // The owner's own session is open: nothing here waits for a claim or a sign-in.
+        if (host.changes.path == IdentityPath.OWNER) {
+            return if (s.items.takeWhile { it != item }.all { s.outcome(it).terminal }) Gate.RUN else Gate.BLOCKED
+        }
         val spineDone = s.outcome(ApplyItem.CLAIM) is ItemOutcome.Done || s.outcome(ApplyItem.JOIN) is ItemOutcome.Done
         val sessionDone = s.outcome(ApplyItem.OWNER_SESSION) is ItemOutcome.Done
         return when (item) {
@@ -566,6 +577,8 @@ class SetupApplyRunner(
         }
         val local = c.signIn as? SignInChoice.Local
         val provider = c.signIn as? SignInChoice.Provider
+        // The claim that finishes a held one is on its way: the node reads an owner already, and has none to sign in as yet.
+        var finishing = false
         try {
             val code = nodeCodeSource()?.takeIf { it.isNotBlank() } ?: node.nodeCode()
             suspend fun send() = node.claim(
@@ -588,6 +601,7 @@ class SetupApplyRunner(
                 // Not sent again while it is held: each claim signs one more owner binding that never goes away. Once the
                 // node reads this person as its owner, the same claim finishes the first run and writes nothing (CIRISServer#1043).
                 if (!ownerReadWhileHeld()) return set(ApplyItem.CLAIM, ItemOutcome.Refused(CLAIM_WAITS, e.statusCode))
+                finishing = true
                 send()
             }
             if (resp.role == null) {
@@ -611,11 +625,26 @@ class SetupApplyRunner(
             when {
                 claimWaitOf(e) != null -> set(ApplyItem.CLAIM, ItemOutcome.Refused(CLAIM_WAITS, e.statusCode))
                 // A 5xx with no reason is not a refusal: the claim may have landed (CIRISClient#642).
-                e.statusCode >= 500 && e.reasonId == null -> claimNotKnown(e.statusCode)
+                e.statusCode >= 500 && e.reasonId == null -> if (finishing) finishNotKnown() else claimNotKnown(e.statusCode)
                 else -> claimRefused(e)
             }
         } catch (e: Exception) {
-            claimNotKnown(null)
+            if (finishing) finishNotKnown() else claimNotKnown(null)
+        }
+    }
+
+    /**
+     * The claim that finishes a held one got no answer. Who owns the node is no news here: it read this owner before that
+     * claim was sent. Whether its last step was done is, and the node says it: with its first run over there is an owner to
+     * sign in as. The same claim again writes nothing more, so the person may try it.
+     */
+    private suspend fun finishNotKnown() {
+        val open = try { node.nodeFirstRunOpen() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        PlatformLogger.i(TAG, "[ORDER] the claim that finishes a held one got no answer: first run open = $open")
+        when (open) {
+            false -> claimNotKnown(null)
+            true -> set(ApplyItem.CLAIM, ItemOutcome.Refused(CLAIM_WAITS, retryable = true))
+            null -> set(ApplyItem.CLAIM, ItemOutcome.Failed(SetupViewModel.CLAIM_NOT_KNOWN, retryable = true))
         }
     }
 
@@ -898,7 +927,9 @@ class SetupApplyRunner(
                     delay(ownerStandingAskMs)
                     continue
                 }
-                endedAs(e) { readBackAnnounce() }.also { PlatformLogger.w(TAG, "[ORDER] announce $it (non-fatal)") }
+                // The owner's statement waits for a key the device doesn't have yet: a wait, and no no. Not asked again by itself.
+                val held = (e as? NodeRefusal)?.takeIf { claimWaitOf(it) != null }?.let { ItemOutcome.Refused(CLAIM_WAITS, it.statusCode) }
+                (held ?: endedAs(e) { readBackAnnounce() }).also { PlatformLogger.w(TAG, "[ORDER] announce $it (non-fatal)") }
             }
             set(ApplyItem.VISIBILITY, outcome)
             return
@@ -1114,7 +1145,8 @@ class SetupApplyRunner(
      */
     private suspend fun runAgentSetup() {
         val claim = host.apply().outcome(ApplyItem.CLAIM)
-        val claimMade = host.apply().claimed
+        val owner = host.changes.path == IdentityPath.OWNER
+        val claimMade = host.apply().claimed || owner
         var asks = host.apply().completion.asks
         var waited = 0L
         var gap = ownerStandingAskMs
@@ -1133,11 +1165,6 @@ class SetupApplyRunner(
                 completion(SetupCompletePhase.DONE, null, asks)
                 set(ApplyItem.AGENT_SETUP, ItemOutcome.Done())
                 agentSetupLanded()
-                host.changes.privacy.location?.let { loc ->
-                    try { node.persistLocation(loc) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                        PlatformLogger.w(TAG, "agent setup: the place was not kept: ${e::class.simpleName}")
-                    }
-                }
                 return
             }
             val reason = result.refusalReason
@@ -1158,7 +1185,8 @@ class SetupApplyRunner(
                 PlatformLogger.i(TAG, "[ORDER] complete_setup no answer status=${result.status}: reading setup status")
                 completion(SetupCompletePhase.NOT_KNOWN, null, asks)
                 set(ApplyItem.AGENT_SETUP, ItemOutcome.Working(COMPLETE_NOT_KNOWN))
-                val required = try { node.setupRequired() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                // On a device with an owner `/v1/setup/status` is about the device, which is set up: the assistant is asked.
+                val required = try { if (owner) node.assistantInSetup() else node.setupRequired() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 when (required) {
                     false -> {
                         completion(SetupCompletePhase.DONE, null, asks)

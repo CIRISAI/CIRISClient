@@ -106,7 +106,13 @@ class GroupPageDrawnTest {
             assertFalse(english("mobile.invites_roster_none") in words(), "an empty list here is no answer to who is invited")
 
             // The group itself stands on the same page, with the way to its moderation and the way out.
+            assertEquals("Allotment", text(CommunityTags.DETAIL_NAME))
+            assertEquals("3", words(CommunityTags.DETAIL_COUNT).last())
+            assertEquals("Ada", words(CommunityTags.moderatorRow("room-me")).first(), "who moderates is named by the person, as the members are")
             says("txt_community_removal_voices", "mobile.community_removal_voices_needed", mapOf("n" to "2"))
+            // Nothing else can be changed about it on this edition, which is said once in the place of the doors.
+            says("txt_community_governed_pending", "mobile.community_governed_pending")
+            assertFalse(drawn(CommunityTags.DISSOLVE) || drawn(CommunityTags.COSIGN) || drawn(CommunityTags.roleEdit("room-bo")))
             press(CommunityTags.OPEN_MODERATION)
             assertEquals(listOf(ID), opened)
             assertTrue(pressable(CommunityTags.LEAVE))
@@ -115,6 +121,14 @@ class GroupPageDrawnTest {
             assertEquals(0, node.asked(GroupNode.ROOMS), "the page of one group needs no list of all of them: ${node.log.map { it.call }}")
             assertEquals(1, node.asked(GroupNode.GROUP))
         }
+    }
+
+    /** Between two people no removal can ever be decided: the page says that, and no number of voices. */
+    @Test
+    fun aGroupTooSmallToRemoveAnybodySaysSo() {
+        val node = GroupNode()
+        node[GroupNode.GROUP] = Says(body = GroupNode.group(GroupNode.ME, GroupNode.BO, needs = null))
+        onPage(node) { says("txt_community_removal_voices", "mobile.community_removal_cannot_conclude") }
     }
 
     @Test
@@ -322,12 +336,12 @@ class GroupPageDrawnTest {
     // csd-case: CSD-103 remove=refused
     // csd-case: CSD-103 result=refused
     @Test
-    fun aRefusedRemovalIsSaidInTheNodesWordsAndTheRowStays() = onPage { node ->
+    fun aRefusedRemovalSaysWhyAndTheRowStays() = onPage { node ->
         node[GroupNode.remove("room-bo")] = GroupNode.no(404, "community.not_a_member", "room-bo")
         press(remove("room-bo"))
         confirm("community_remove")
         until("the refusal is said") { drawn(CommunityTags.REFUSAL) }
-        assertEquals(listOf(english("community.not_a_member"), "room-bo"), said(CommunityTags.REFUSAL))
+        assertEquals(listOf(english("community.not_a_member")), said(CommunityTags.REFUSAL), "the sentence alone: what the node sends with it is the person's key")
         assertTrue(drawn(member("room-bo")))
         assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.WRITE_UNKNOWN))
         settled(node)
@@ -595,6 +609,16 @@ class GroupPageDrawnTest {
         until("what waits is read again") { node.asked(GroupNode.HELD) == 2 && drawn(APPROVE) }
     }
 
+    /** A removal's `community.not_a_member` is about the person it names; a voice's is about the reader, whom the group took out meanwhile. */
+    @Test
+    fun aVoiceOfSomebodyNoLongerInTheGroupSaysThatOfThem() = onPage(waiting()) { node ->
+        node[VOICE] = GroupNode.no(404, "community.not_a_member", "you hold no seated key in room $ID on this node")
+        press(APPROVE)
+        confirm(InviteTags.CONFIRM_SEAT)
+        until("the refusal is said") { drawn(CommunityTags.REFUSAL) }
+        assertEquals(listOf(english("drive.not_a_member")), said(CommunityTags.REFUSAL))
+    }
+
     // csd-case: CSD-106 approve_seat=failed
     @Test
     fun aVoiceWithNoAnswerIsNotKnownAndTheRowsAreReadAgain() = onPage(waiting()) { node ->
@@ -716,6 +740,8 @@ class GroupPageDrawnTest {
 
     // ── Leaving ──────────────────────────────────────────────────────────────────────────────────
 
+    // csd-case: CSD-102 leave=done
+    // csd-case: CSD-102 result=applied
     /** Leaving takes one press; what it means stands beside it first. Its own page stays, and says once that they left. */
     @Test
     fun leavingIsOnePressAndThePageSaysItOnce() = onPage { node ->
@@ -751,6 +777,41 @@ class GroupPageDrawnTest {
         state(GROUP_STATE, "gone")
         says("community_roster_empty", "community.not_found")
         says(CommunityTags.APPLIED, CommunitiesViewModel.LEFT)
+    }
+
+    /** The person's own notes are left by nobody: the page says so, and stays. */
+    @Test
+    fun theOwnNotesAreLeftByNobody() = onPage { node ->
+        node[GroupNode.LEAVE] = Says(body = GroupNode.left("own_notes"))
+        press(CommunityTags.LEAVE)
+        says(CommunityTags.APPLIED, "mobile.community_own_notes")
+        state(GROUP_STATE, "populated")
+    }
+
+    // csd-case: CSD-102 leave=refused
+    // csd-case: CSD-102 result=refused
+    @Test
+    fun aRefusedLeaveSaysWhyAndTheGroupStays() = onPage { node ->
+        node[GroupNode.LEAVE] = GroupNode.NOT_IN_IT
+        press(CommunityTags.LEAVE)
+        says(CommunityTags.REFUSAL, "community.not_found")
+        settled(node)
+        assertEquals("populated", text(GROUP_STATE))
+        assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.WRITE_UNKNOWN), "${tags()}")
+        assertEquals(1, node.asked(GroupNode.GROUP), "a no changed nothing, so nothing is read again")
+    }
+
+    // csd-case: CSD-102 leave=failed
+    // csd-case: CSD-102 result=failed
+    @Test
+    fun aLeaveWithNoAnswerIsNotKnownAndTheGroupIsReadAgain() = onPage { node ->
+        val before = node.asked(GroupNode.ROOMS)
+        node[GroupNode.LEAVE] = Says(cut = true)
+        press(CommunityTags.LEAVE)
+        says(CommunityTags.WRITE_UNKNOWN, "mobile.community_write_unknown")
+        until("the group and the list are read again") { node.asked(GroupNode.GROUP) == 2 && node.asked(GroupNode.ROOMS) > before }
+        assertEquals("populated", text(GROUP_STATE), "what is drawn stays meanwhile")
+        assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.REFUSAL), "${tags()}")
     }
 
     // ── Older messages ───────────────────────────────────────────────────────────────────────────

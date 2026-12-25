@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.asStateFlow
 /** What [ActiveCalls] needs of a call: its state, Leave, and letting it go. `CallViewModel` is one. */
 interface HeldCall {
     val state: StateFlow<CallState>
+    /** This device left and the node did not confirm it. It can come after [close]: the call hears the answer out. */
+    val leaveUnconfirmed: StateFlow<Boolean>
+    /** The app's window is out of sight: no picture is decoded for it. The sound goes on. */
+    var windowHidden: Boolean
     fun leave(reason: LeaveReason = LeaveReason.LEFT)
     fun close()
 }
@@ -36,6 +40,17 @@ class ActiveCalls<C : HeldCall>(
     private val _active = MutableStateFlow<Active<C>?>(null)
     val active: StateFlow<Active<C>?> = _active.asStateFlow()
 
+    private val _lastLeft = MutableStateFlow<C?>(null)
+    /**
+     * The call the person left last ([leave]), for the line that says the node did not confirm it
+     * (CSD-134 §2.3): they are on another page by then, so the app says it there. Null once they
+     * have put it away ([leftSeen]) or are in a call again.
+     */
+    val lastLeft: StateFlow<C?> = _lastLeft.asStateFlow()
+
+    /** The person has read that the last leave was not confirmed. */
+    fun leftSeen() { _lastLeft.value = null }
+
     /** The call held for [room] on [nodeUrl], to show again on its screen; null when there is none. */
     fun callFor(room: String, nodeUrl: String): C? =
         _active.value?.takeIf { it.room == room && it.nodeUrl == nodeUrl }?.call
@@ -48,6 +63,7 @@ class ActiveCalls<C : HeldCall>(
     fun hold(room: String, nodeUrl: String, label: String, call: C) {
         val prev = _active.value
         if (prev != null && prev.call !== call) end(prev)
+        _lastLeft.value = null
         _active.value = Active(room, nodeUrl, label, call)
     }
 
@@ -72,10 +88,17 @@ class ActiveCalls<C : HeldCall>(
         if (call.state.value is CallState.InCall) call.leave(LeaveReason.BACKGROUNDED)
     }
 
-    /** Leave, pressed on the call bar: this device leaves and the bar goes. */
+    /** The app's window went out of sight, or came back: a hidden one shows no picture, so none is decoded (CSD-134 §2.8). */
+    fun inSight(visible: Boolean) {
+        _active.value?.call?.windowHidden = !visible
+        if (!visible) backgrounded()
+    }
+
+    /** Leave, pressed in the call or on its bar: this device leaves at once, and the call or the bar goes. */
     fun leave() {
         val a = _active.value ?: return
         a.call.leave(LeaveReason.LEFT)
+        _lastLeft.value = a.call
         end(a)
     }
 

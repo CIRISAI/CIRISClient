@@ -28,9 +28,9 @@ enum class DirectoryPickerPurpose {
     UsbCustody,
 
     /**
-     * An ordinary "where should this file go". Starts wherever the operator lives,
-     * because the answer is usually their home or Documents, and a USB is merely one
-     * possibility among many. No page asks this today.
+     * An ordinary "where should this file go" — the genesis seed, a co-scrub
+     * partial. Starts wherever the operator lives, because the answer is usually
+     * their home or Documents, and a USB is merely one possibility among many.
      */
     SaveFile,
 }
@@ -48,8 +48,8 @@ enum class DirectoryPickerPurpose {
  * NODE VENDOR DRIFT #20 / #30: removable media, mostly — the accord holder's
  * AEAD-wrapped ML-DSA-65 half, a portable identity, a node-list backup, the
  * things that live on a USB key precisely because they must be able to leave the
- * machine. But a caller with a different question ("where should this file be
- * saved?") reuses this picker too, because it is the only folder picker there
+ * machine. But callers with a different question ("where should this genesis seed
+ * be saved?") reuse this picker too, because it is the only folder picker there
  * is. Our version makes that question an ARGUMENT — [purpose], required, with no
  * default — because one component silently answering two questions is this
  * codebase's most expensive recurring shape, and here it cost an operator their

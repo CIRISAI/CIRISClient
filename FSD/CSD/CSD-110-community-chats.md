@@ -73,7 +73,7 @@ presses nothing.
 | a room of more than two | `GET /v1/communities` | CSD-091, by the room's id | the room's `cohort_scope` (on 0.6, `community`), with its name as the group |
 | a two-person chat | `GET /v1/communities` (`is_pair_room`, or a count of two: `CommunityRoom.isTwoPersonChat`) | a pair: CSD-091, through its contact. A room of two the node does not call a pair: CSD-091, by the room's id | the same; it is titled by the other person |
 | a room of one | `GET /v1/communities` | CSD-091, by the room's id | the same |
-| notes to self | `GET /v1/notes`; the room it names in `self_rooms` is this row, not a room row | CSD-008 | `self` |
+| notes to self | `GET /v1/notes`; the room it names in `self_rooms`, or whose row says `is_notes_room` (server 0.7.9), is this row, not a room row | CSD-008 | `self` |
 | the agent's conversation | `GET /v1/agent/history`, only where an agent is attached | CSD-010 | `self`, marked as an AI |
 
 **Newest first, once a node serves the time; by name until then, and the list
@@ -835,10 +835,9 @@ Measured on a real 0.6 node (2026-12-02):
   tags is built from a constant (the table in §2.1), which the CSD/5 scan cannot
   see. The 0.6 row shape is read from source (the bullets below).
 * **A call in a public room is refused** `409 call_room_has_no_key`, en "Calls in
-  public rooms wait on moderation." The room this list opens still offers Call,
-  because the room's privacy is not plumbed to `ChatScreen`. That gap is CSD-134's
-  (`public-room-call-shown`) and is not repeated here. The refusal's sentence is
-  in the bundle now, so the call screen says it in words.
+  public rooms wait on moderation." The room this list opens offers no Call when the
+  room's own row says it is public (`private: false`; CSD-134 §3). Where that row could
+  not be read Call is there, and the call screen says the refusal in words.
 * **A pair room is one room per pair** (CIRISServer `d05e8183`). If both people
   open before either holds the other's invitation, the 0.6 node keeps the lower
   room id on both sides and leaves the other out of `GET /v1/communities`

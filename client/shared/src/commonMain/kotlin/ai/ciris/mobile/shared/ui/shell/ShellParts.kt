@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.nav.NavTags
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /*
@@ -71,16 +74,17 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
                 contentAlignment = Alignment.Center,
             ) {
                 // The label is the screen reader's only handle on this control: a test tag is not a description.
+                // The glyph points to the right, where back is in a language that runs from the right.
                 Glyph(
                     GlyphName.ARROW_FORWARD, tint = t.dim, size = 18.dp,
-                    contentDescription = label, modifier = Modifier.mirrored(),
+                    contentDescription = label, modifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Modifier else Modifier.mirrored(),
                 )
             }
         } else {
             Spacer(Modifier.width(6.dp))
         }
         if (published != null) {
-            Box(modifier = Modifier.testable(SHELL_CARD_TITLE_TAG)) {
+            Box(modifier = Modifier.testable(SHELL_CARD_TITLE_TAG).wholeWords()) {
                 ProvideTextStyle(CirisTheme.type.title.copy(color = t.ink)) { published() }
             }
         } else if (title != null) {
@@ -89,14 +93,18 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
     }
 }
 
-/** The opened thing's name, drawn once, in the top bar (CSD-149 §2.1, 1). One composable, so the tag has one place. */
+/**
+ * The opened thing's name, drawn once, in the top bar (CSD-149 §2.1, 1). One composable, so the tag has one place. The bar
+ * is as high as the name needs. Each name of the app's own has room in these six lines, with the largest text and the
+ * widest letters too; a longer one, which only a person's own name for a group can be, ends in an ellipsis.
+ */
 @Composable
 internal fun ShellCardTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
         style = CirisTheme.type.title, color = CirisTheme.tokens.ink,
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.testable(SHELL_CARD_TITLE_TAG),
+        maxLines = 6, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.testable(SHELL_CARD_TITLE_TAG).wholeWords(),
     )
 }
 

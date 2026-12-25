@@ -20,7 +20,6 @@ merge:
     writes:
       add_peer:
         only_with: agent                    # the assistant's own route (routes/system/peers.py:250); the app doesn't ask a device without one
-        sent_by: opener                     # Add sends at once (gap add-peer-unconfirmed)
         refused:                            # peers.py:276
           status: 400
           keyed_on: error

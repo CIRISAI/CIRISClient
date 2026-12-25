@@ -280,7 +280,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: refresh, present: "dialog = none", enabled: "standings != pending", reason: mobile.state_loading, effect: [{ask: standings}], was: btn_self_refresh}
+  - {id: refresh, present: "dialog = none", enabled: "standings != pending", reason: mobile.state_loading, effect: [{ask: standings}], slots: [reason], was: {root: btn_self_refresh, reason: btn_self_refresh__reason}}
   - {id: declare, per: axis, present: "answered and dialog = none", effect: [{set: {dialog: declare}}], was: "btn_self_declare_$tag"}
   - {id: declare_compelled, present: "answered and dialog = none", effect: [{set: {dialog: declare_compelled}}]}
   - id: lift

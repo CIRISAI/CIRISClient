@@ -1,0 +1,223 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-152",
+ "surface": "block_person",
+ "registry_draft": 7,
+ "distinct_states": 25,
+ "context": [],
+ "locals": {
+  "open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "blocked",
+    "unblocked",
+    "refused",
+    "failed"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "peers": {
+   "of": [],
+   "carries": {
+    "refused": {
+     "type": "bool"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/federation/peers/{}"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "asking": "open and result = none",
+  "lifting": "peers = ok and peers.refused"
+ },
+ "writes": {
+  "block": {
+   "family": "config:{scope}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "block",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_block_person_block"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "asking and not lifting",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "peers.refused",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/federation/peers/{}/trust"
+   }
+  },
+  "unblock": {
+   "family": "config:{scope}",
+   "verb": "withdraw",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "unblock",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_block_person_unblock"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "asking and lifting",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "peers.refused",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/federation/peers/{}/trust"
+   }
+  }
+ },
+ "drawn": [
+  {
+   "id": "sheet",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": "open",
+   "tags": {
+    "root": "card_block_person_sheet"
+   }
+  },
+  {
+   "id": "stops",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "asking and not lifting",
+   "tags": {
+    "root": "txt_block_person_stops"
+   }
+  },
+  {
+   "id": "not_stopped",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "asking and not lifting",
+   "tags": {
+    "root": "txt_block_person_not_stopped"
+   }
+  },
+  {
+   "id": "seen",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "asking and not lifting",
+   "tags": {
+    "root": "txt_block_person_seen"
+   }
+  },
+  {
+   "id": "way_back",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "asking",
+   "tags": {
+    "root": "txt_block_person_way_back"
+   }
+  },
+  {
+   "id": "elsewhere",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and ((result = none and not lifting) or result = blocked)",
+   "tags": {
+    "root": "txt_block_person_elsewhere"
+   }
+  },
+  {
+   "id": "together",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and ((result = none and not lifting) or result = blocked)",
+   "tags": {
+    "root": "txt_block_person_together"
+   }
+  },
+  {
+   "id": "left",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and result = blocked",
+   "tags": {
+    "root": "txt_block_person_left"
+   }
+  },
+  {
+   "id": "not_left",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and result = blocked",
+   "tags": {
+    "root": "txt_block_person_not_left"
+   }
+  },
+  {
+   "id": "held",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and result = blocked",
+   "tags": {
+    "root": "txt_block_person_held"
+   }
+  },
+  {
+   "id": "outcome",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and result != none",
+   "tags": {
+    "root": "txt_block_person_outcome"
+   }
+  }
+ ]
+}

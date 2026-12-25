@@ -388,7 +388,7 @@ acts:
   - {id: poll, present: "(verify = ok and (verify.manifest = waiting or (mode = agent and verify.pending))) or (mode = agent and verify = failed)", effect: [{ask: verify}]}
   # The top bar's refresh: one GET with ?refresh=true, and what comes back is drawn. Disabled while a refresh or retry
   # is out.
-  - {id: refresh, enabled: "verify != pending", reason: mobile.state_loading, effect: [{ask: verify}], was: btn_trust_refresh}
+  - {id: refresh, enabled: "verify != pending", reason: mobile.state_loading, effect: [{ask: verify}], slots: [reason], was: {root: btn_trust_refresh, reason: btn_trust_refresh__reason}}
   # The error card's retry.
   - {id: retry, present: "verify = failed", effect: [{ask: verify}], was: btn_trust_retry}
   # A tier's header opens it, or closes it (ExpandableTierCard).
@@ -595,6 +595,12 @@ entry in the same commit.
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/EpistemicNav.kt
   open_while: 'labelKey = "nav\.surface\.trust"'
+- id: refusal-drawn-as-failed-read
+  card: 'an answer that is a no says why, apart from a read that failed: the AI assistant''s 429 that there were too many requests just now (mobile.state_too_many_requests), and its owner''s stop that it is stopped (notice.stop.text)'
+  code: 'getVerifyStatus throws one plain exception for every status but 200 and returns loaded = false for it, so both are the error card: "Couldn''t read this", and under it "Try refreshing.", which is wrong advice after a 429. The read sends no session, so while the owner''s stop stands the AI assistant answers its ordinary 401 and does not say why; only a read with the session gets the 423 whose detail.kind is stopped_by_owner'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: 'throw Exception\(errorDetail \?: "Verify status failed: HTTP'
 - id: poll-keeps-answer
   card: 'the timed read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read'
   code: 'while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
@@ -620,7 +626,7 @@ and the Verify Log the answer's members by their wire names with the values as s
 | substrate fabric versions | `GET /v1/system/fabric` (best-effort, never gates the page) | **CIRISAgent** (v3.0.13 `routes/system/fabric.py:74`) | live, **agent-only** — CIRISServer v0.7.5 does not serve it (`routes.tsv` has no `system/fabric`), so it reaches the AI assistant through the node's brain fallback and is a bare 404 on a node with none; the card then quietly does not appear |
 | the mobile device attestation (Play Integrity / App Attest) | `GET /v1/setup/verify-status` | **CIRISAgent** (v3.0.13 `routes/setup/attestation.py:297`) | live, and agent-only — correctly gated off on a node. It starts from this page only when the answer says `level_pending: true` and the host gave the page a device-attestation callback. The node's answer does not say true, so with an AI assistant before 3.1 it never starts; the AI assistant's 3.1 answer says true while its device check waits (3.1 `routes/verify_status.py:8-14, 173-182`), and then it does (§2.1) |
 | Android: Play Integrity nonce → verify → report failure | `GET /v1/setup/play-integrity/nonce`, `POST …/verify`, `POST …/failed` | CIRISAgent v3.0.13 `routes/setup/attestation.py:544, 615, 658` | **live** — `CIRISApiClient.getPlayIntegrityNonce` / `verifyPlayIntegrity` / `reportPlayIntegrityFailed` (`CIRISApiClient.kt:15143, 15198, 15262`), driven by `androidApp/.../integrity/PlayIntegrityManager.kt:41, 96, 80`. The token then rides `GET /v1/setup/verify-status?mode=full` (`CIRISApiClient.kt:10312-10314`). Not re-read for this card |
-| iOS: App Attest nonce → verify, and its status | `GET /v1/setup/app-attest/nonce`, `POST /v1/setup/app-attest/verify`, `GET /v1/setup/attestation-status` | CIRISAgent v3.0.13 `routes/setup/attestation.py:369, 442, 336` | live, **not called — there is no iOS half in the client at all**, not dead code: zero `app-attest` or `AppAttest` call sites in `shared/` (the only `DCAppAttest` mention is a doc comment, `models/federation/SelfLogin.kt:44`). An iPhone therefore never climbs the device rung Android can |
+| iOS: App Attest nonce → verify, and its status | `GET /v1/setup/app-attest/nonce`, `POST /v1/setup/app-attest/verify`, `GET /v1/setup/attestation-status` | CIRISAgent v3.0.13 `routes/setup/attestation.py:369, 442, 336` | nonce and verify **live**, asked by the iPhone's own half and not from `shared/`: `iosApp/iosApp/AppAttestManager.swift:239, 266`, started by `ContentView.swift:1563` when the page asks the host for the device check (§2.1), its result handed to the page by `iosMain/kotlin/Main.ios.kt:204-215`. It is the device half of level 2 there, as Play Integrity's is on Android. `attestation-status` is live and **not called** |
 | (not this card) emit a CEG attestation | `POST /v1/auth/attestation` | CIRISServer v0.7.5 `src/auth/attestation.rs:29-41` — a person's client asking the node to record a claim it signed, answered with a named 501 at v0.7.5 (module doc `:1-6`), not a device attestation | mounted, **correctly not called.** It is not a "device attestation to the node", and it is not a read: verify status is rows one and two (`CIRISApiClient.kt:10326-10341`) |
 | which family each rung IS | — | CIRISVerify | **both are emitted** — `attestation:license_validity` at `ciris-verify-core/src/federation_provenance.rs:107` (bundle field `attest_bundle.rs:160-162`), `provenance:build_manifest:{target}` via `BuildManifest::to_attestation_entries`. And there is no upstream "L4" to bind to: **CIRISVerify dropped the L1–L5 numbering from its wire strings in v3.7.0** (`docs/THREAT_MODEL.md:761` — "the ladder concept … now it lives only in consumer-side policy, where it belongs"). |
 
@@ -781,6 +787,7 @@ different things on one destination, and neither is the one about people (gap
   stop stands (the read sends no session), its 429, and its 200 that says
   `loaded: false` ("The device check has not finished yet.") are each "Couldn't read
   this": `getVerifyStatus` catches everything and returns `loaded=false`, so the page
-  does not know which it was.
+  does not know which it was. The two that are a no, the 401 and the 429, are the gap
+  `refusal-drawn-as-failed-read` (CIRISClient#699).
 * Node side: hardware type is hard-coded `SOFTWARE_ONLY` (v0.7.5
   `compose.rs:1171-1174`), so `max_level` never exceeds 2.

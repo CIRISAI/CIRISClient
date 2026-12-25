@@ -305,6 +305,20 @@ class CallPerDeviceTest {
         assertNull(callNameKnown("", names) { "Ben" })
     }
 
+    /** Beside a room key the node sends the person's own identity where it knows it: contacts are saved under that. */
+    @Test fun whoCannotComeIsKnownByThePersonTheNodeNames() = runTest {
+        val (s, t) = joined()
+        say(t, """{"type":"member_must_update","member":"rk-ben","node":"node-b","person":"fed-ben"}""")
+        say(t, """{"type":"member_in_other_call","member":"rk-cem","node":"node-c","person":"fed-cem"}""")
+        say(t, """{"type":"member_waits","member":"rk-dee","cause":"device_not_seated","person":"fed-dee"}""")
+        assertEquals(mapOf("rk-ben" to "fed-ben", "rk-cem" to "fed-cem", "rk-dee" to "fed-dee"), s.call().names)
+        assertEquals(Triple(setOf("rk-ben"), setOf("rk-cem"), setOf("rk-dee")), Triple(s.call().mustUpdate, s.call().inOtherCall, s.call().waits))
+        // Without one nothing is known, and a device's own key is nobody's.
+        say(t, """{"type":"member_in_other_call","member":null,"node":"node-x"}""")
+        assertTrue("node-x" in s.call().inOtherCall)
+        assertFalse("node-x" in s.call().names)
+    }
+
     // ── the frames as the node sends them ──
 
     @Test fun theFramesParseAsTheServerSendsThem() {
@@ -312,6 +326,10 @@ class CallPerDeviceTest {
         assertEquals(CallEvent.CallStarted, CallEvent.parse("""{"type":"call_started"}"""))
         assertEquals(CallEvent.NewCallWanted("group_went_on"), CallEvent.parse("""{"type":"start_a_new_call","why":"group_went_on"}"""))
         assertEquals(CallEvent.MemberMustUpdate("rk-ben", "node-b"), CallEvent.parse("""{"type":"member_must_update","member":"rk-ben","node":"node-b"}"""))
+        assertEquals(
+            CallEvent.MemberMustUpdate("rk-ben", "node-b", "fed-ben"),
+            CallEvent.parse("""{"type":"member_must_update","member":"rk-ben","node":"node-b","person":"fed-ben"}"""),
+        )
         assertEquals(CallEvent.MemberInOtherCall(null, "node-b"), CallEvent.parse("""{"type":"member_in_other_call","member":null,"node":"node-b"}"""))
         assertEquals(CallEvent.MemberWaits("rk-ben", "device_not_seated"), CallEvent.parse("""{"type":"member_waits","member":"rk-ben","cause":"device_not_seated"}"""))
         assertEquals(CallEvent.MemberWaits(null, "commit_waits"), CallEvent.parse("""{"type":"member_waits","member":null,"cause":"commit_waits"}"""))

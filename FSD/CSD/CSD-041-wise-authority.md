@@ -188,12 +188,16 @@ it keeps the plain dialog below, unchanged.
   text: `wa.resolve_one_subject`, `wa.base_link_digest_requires_approve`,
   `wa.base_link_digest_mismatch`, `wa.amendment_text_requires_approve`,
   `wa.no_signed_request_row`, `deferral.unknown_request`, `deferral.no_identity`
-  (the owner's federation ID isn't on this device), else the agent's own
-  English. Of a 403 only `deferral.resolver_has_no_key` and `deferral.delegated` say
-  "not as this device's owner": the owner's own decision can be refused too
-  (`deferral.refused`). The plain dialog's decision is said in the same line, in its own words
-  (`mobile.wa_approved`, `mobile.wa_rejected`), and one without an answer is said
-  as not known (`mobile.wa_decision_not_known`), never as a no.
+  (the owner's federation ID isn't on this device), `deferral.refused` (this device
+  didn't accept the signed decision), `deferral.store` (it couldn't sign or save it),
+  else the agent's own English. Of a 403 only `deferral.resolver_has_no_key` and
+  `deferral.delegated` say "not as this device's owner": the owner's own decision can be
+  refused too (`deferral.refused`). The plain dialog's decision is said in the same line,
+  in its own words (`mobile.wa_approved`, `mobile.wa_rejected`), and one without an answer
+  is said as not known (`mobile.wa_decision_not_known`), never as a no. So is
+  `deferral.timeout`, in a sentence of its own: the assistant answers "not recorded" after
+  15 seconds without stopping the signing, so the decision may still land (CIRISAgent
+  v3.1.1, `deferral_rows._call_raw`).
 
 ### 2.2 The screen as a function of its inputs (CSD/5)
 
@@ -230,8 +234,9 @@ local:
   # What the last resolve came to, from either dialog, drawn above the list until dismissed (note_identity_outcome):
   # approved, rejected (a modify is recorded as a rejection, wa.py:557-562), refused (the AI assistant answered no,
   # drawn with its reason id), unknown (no answer, a 5xx; the device's own 502 when it lost its AI assistant names a
-  # reason, `proxy.*`, and is no answer either, CIRISServer v0.7.8 src/proxy.rs:287-306; only a 5xx in which the AI
-  # assistant itself says why, deferral.store, is a refusal: it recorded nothing). Both dialogs set it
+  # reason, `proxy.*`, and is no answer either, CIRISServer v0.7.8 src/proxy.rs:287-306; nor is deferral.timeout, with
+  # which the assistant only stopped waiting for the signing; only a 5xx in which the AI assistant itself says why,
+  # deferral.store, is a refusal: it recorded nothing). Both dialogs set it
   # (IdentityResolveOutcome).
   # `NotResolved` (a 200 whose success is false) is left out: at v3.0.13 the route never answers it (wa.py:669-675
   # raises a 400 instead, and :677-692 answers success true).
@@ -382,7 +387,7 @@ writes:
   # jurisdiction (:512-529), 400 "it may have already been resolved" (:669-675), the owner's stop. From 3.1.1 also 401
   # deferral.not_signed_in: the session ended between the AI assistant's own check and the node's, and the app signs in
   # again and sends once more (_row_refusal_status, wa.py:309-315). Unknown: the 503s
-  # (no rows :336-341, signing :650-660, jurisdiction lookup :475-488), 500 (:694-701), no answer.
+  # (no rows :336-341, signing :650-660, jurisdiction lookup :475-488, deferral.timeout), 500 (:694-701), no answer.
   approve:
     via: {verb: POST, path: "/v1/wa/deferrals/{deferral_id}/resolve"}
     sends: [guidance]

@@ -37,4 +37,19 @@ data class RoomModeration(
     /** 0.7.7: this viewer can choose to see it. Null on an older node, which is read as before ([canReveal]). */
     @SerialName("may_reveal")
     val mayReveal: Boolean? = null,
+    /** 0.7.7: every flag that holds it now. Empty for a viewer who chose to see it: then only the room's list says who flagged it. */
+    val flags: List<HoldingFlag> = emptyList(),
+) {
+    /** [key]'s own flag holds it: only whoever flagged can clear it. */
+    fun heldBy(key: String?): Boolean = key != null && flags.any { it.flaggedBy == key }
+
+    /** This viewer chose to see it, and can have it held again for themselves. */
+    val shownByChoice: Boolean get() = revealed && !withheld
+}
+
+@Serializable
+data class HoldingFlag(
+    @SerialName("flag_attestation_id") val flagAttestationId: String = "",
+    @SerialName("flagged_by") val flaggedBy: String = "",
+    @SerialName("class") val contentClass: String = "",
 )

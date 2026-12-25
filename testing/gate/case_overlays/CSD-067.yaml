@@ -1,13 +1,15 @@
 # The accord page on a home of today: its node is 0.7.x, edition 2 (GET /v1/federation/conformance), and the app was handed that
 # before the page opened. So the page starts on `other`, not on the card's first value `one`. What is asked of an edition 1 node
-# only (`drill`, the drill a holder gives an id) waits for a home with such a node; there the page starts on `one`.
-# family, populated: drawn as card_accordfamily_<id> by the shared card (ui/components/Attestation.kt), which no state can name.
+# only (the canonical servers' three lists, `drill`, `announce`, `concur`) waits for a home with such a node; there the page starts on `one`.
+# family, populated: drawn as card_accordfamily_<id> by the shared card (ui/components/Attestation.kt:424), which no state can name.
 tags:
-  holder: ["card_holder_$ref"]              # ui/components/Attestation.kt, the card every attestation is drawn as
+  holder: ["card_holder_$ref"]              # ui/components/Attestation.kt:424, the card every attestation is drawn as
   invocation: ["card_invocation_$id"]
   details_open: ["card_accordfamily_$id", "card_holder_$id", "card_invocation_$id"]     # a press on the card itself opens its details
-  open_drill: [mi_new_drill]                # the rows of [+ New]: Attestation.kt, `mi_new_${action.id}`
+  cosign_open: ["mi_op_cosign_$id"]         # Attestation.kt:366: in the row's own menu (card_menu_<id>), so a closed menu shows no such tag
+  open_drill: [mi_new_drill]                # the rows of [+ New]: Attestation.kt:685 `mi_new_${action.id}`
   open_halt: [mi_new_halt]
+  open_announce: [mi_new_announce]
   key_label: ["input_scrub_key_label_$act"]
   usb_folder: ["input_scrub_usb_$act"]
   sheet_close: ["btn_scrub_cancel_$act"]
@@ -49,7 +51,7 @@ merge:
                    row_id: *row, kind: confirmed, signer: *one, signer_holder: true, asserted_at_ms: 1797836400000, asserted_at: "2026-12-21T07:00:00+00:00", accord_root: humanity-accord, withdrawn: false}
               halt_standing: &reading "Whether a halt is in force is this node's own reading: its fuse runs on this node's own elapsed time, so another node may read the same halt differently (CC 3.3.4)."
             carries: {kind: listed, pending: true}
-      lists:
+      lists:                                # on this home the history alone: the canonical servers' lists are asked of an edition 1 node only
         asked: [open]
         answers:
           none: {real: device, carries: {kind: listed, any: false, standing: false}}
@@ -86,12 +88,15 @@ merge:
             body: {halted: null, lapsed: false, halt: null, latch_path: /home/ciris/HUMANITY_ACCORD_HALT, record: null, releases: [],
                    release_token_path: null, held_read_age_ms: 120, error: "read halt latch /home/ciris/HUMANITY_ACCORD_HALT: Permission denied (os error 13)"}
             carries: {standing: unreadable}
-    # A halt and a drill are signed on a holder's key and reach every device: no run lets one through.
-    # What the server says is written here for the day the dialogs can be filled. On this home New offers `drill_node` and `halt`,
-    # and five things stand between the page and their button: New, the menu's row, the holder, the key's label, the USB
-    # folder (the app also waits for a PIN, which the card leaves out on purpose). `drill` is offered by an edition 1 node only.
+    # A halt, a drill, an announcement and a concurrence are signed on a holder's key and reach every device: no run lets one through.
+    # What the server says is written here for the day the dialogs can be filled. On this home New offers `drill_node` and `halt`
+    # only, and five things stand between the page and their button: New, the menu's row, the holder, the key's label, the USB
+    # folder (the app also waits for a PIN, which the card leaves out on purpose). `drill`, `announce` and `concur` are offered by an
+    # edition 1 node only; 0.7.8 has no route for the last two.
     writes:
       drill:    {needs: edition_one, never: "a drill is signed on a holder's own key and sent to every device of the accord"}
+      announce: {needs: edition_one, never: "an announcement is signed on a holder's own key and sent to every device of the accord"}
+      concur:   {needs: edition_one, never: "it is a holder's signature on a halt or a drill that is waiting"}
       drill_node:
         sent_by: opener                     # the dialog's button sends (gap holder-sheet-no-confirm-drill)
         never: "a drill is signed on a holder's own key and sent to every device of the accord"

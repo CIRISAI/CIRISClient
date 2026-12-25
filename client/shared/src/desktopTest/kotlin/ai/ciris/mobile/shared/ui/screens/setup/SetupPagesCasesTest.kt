@@ -201,6 +201,27 @@ class SetupPagesCasesTest {
         }
     }
 
+    /** Setup asks none of an adapter's own questions, so it says which chosen one still has some. */
+    @Test
+    fun a_chosen_feature_with_questions_of_its_own_says_that_they_come_after_setup() {
+        val offered = listOf(
+            CommunicationAdapter("discord", "Discord", "Chat on Discord", requires_config = true),
+            CommunicationAdapter("weather", "Weather", "The weather", enabled_by_default = true),
+        )
+        SetupCase(SetupMode.AGENT, adapters = { offered }).use { c ->
+            c.open()
+            c.press("${SetupTags.AGE}.adult")
+            c.vm.goTo(WizardStep.AGENT)
+            c.frames()
+            c.press(SetupTags.AGENT_ADVANCED)
+            assertFalse(c.drawn(SetupTags.ADAPTERS_LATER), "the one that is on asks nothing")
+            c.press("${SetupTags.ADAPTERS}.discord")
+            assertTrue(c.words().any { it.startsWith("Discord: ") }, "${c.words()}")
+            c.press("${SetupTags.ADAPTERS}.discord")
+            assertFalse(c.drawn(SetupTags.ADAPTERS_LATER), "nothing is left to answer")
+        }
+    }
+
     private fun disclosure(vararg grants: String): ConsentDisclosure {
         fun said(id: String) = DisclosureString(id = id, text = id)
         return ConsentDisclosure(

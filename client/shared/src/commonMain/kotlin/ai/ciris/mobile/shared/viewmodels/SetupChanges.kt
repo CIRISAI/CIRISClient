@@ -179,8 +179,6 @@ data class PrivacyAnswers(
     val anonymousAsked: Boolean = false,
     /** "Rough location": local communities tied to where you are. Kept on this device only. */
     val localCommunity: LocalCommunityIntent = LocalCommunityIntent.UNANSWERED,
-    /** A place picked from the search, sent to the agent with its setup (agent builds). */
-    val location: LocationSearchResult? = null,
 )
 
 /** The traces question and, only after a Yes, "be scored". Both start unanswered (CC 4.5.13); unanswered sends nothing. */
@@ -205,19 +203,18 @@ data class LlmAnswers(
 ) {
     /** On-device inference and local servers need no key (the agent's `KEYLESS_LLM_PROVIDERS`). */
     val keyless: Boolean
-        get() {
-            val p = provider.lowercase()
-            return p == "localai" || p == "local" || p == "local_inference" || p == "mobile_local" ||
-                p.startsWith("mobile local") || p.startsWith("local inference")
-        }
+        get() = runsWithoutKey(provider)
+
+    /** Where it is asked, for the check, the list of models and the finished setup alike; null while nobody said where. */
+    val address: String? get() = if (provider.isBlank()) null else providerAddress(provider, baseUrl)
 
     /**
-     * The step requires an address for it: an endpoint the person names ("Another provider", the agent's `other`, and the
-     * other OpenAI-compatible ids with no address of their own). The agent sends the key to the address it is given and,
-     * with none, to OpenAI's, so Next waits for one (CSD-083 `base_url`).
+     * The person says where it is: "Another provider" (the agent's `other`), and a server they run. The agent sends the
+     * key to the address it is given and, with none, to OpenAI's, so Next waits for one (CSD-083 `base_url`). Every other
+     * provider has its own address, and the step draws no field for it.
      */
     val needsBaseUrl: Boolean
-        get() = provider.lowercase() in NAMED_ENDPOINT_PROVIDER_IDS
+        get() = provider.isNotBlank() && ownAddressOf(provider) == null && canonicalProviderId(provider) != LOCAL_ON_DEVICE_PROVIDER_ID
 
     /** The step draws a model field for it: every provider but the model on this device (CIRISClient#600). */
     val needsModel: Boolean
@@ -239,8 +236,6 @@ data class AgentAnswers(
     val templateId: String = DEFAULT_TEMPLATE_ID,
     /** Adapters to enable; `api` is always in the set. */
     val enabledAdapterIds: Set<String> = setOf("api"),
-    /** Configuration an adapter's own wizard collected, by adapter type. */
-    val configuredAdapterData: Map<String, Map<String, String>> = emptyMap(),
     /** Navigation and weather tools; [publicApiEmail] goes in their User-Agent. */
     val publicApiServices: Boolean = false,
     val publicApiEmail: String = "support@ciris.ai",

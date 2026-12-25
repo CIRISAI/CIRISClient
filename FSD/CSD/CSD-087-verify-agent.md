@@ -23,11 +23,11 @@ string (`AgentVerification.kt:17-24`).
 capability is missing IS the feature.** No node released today serves
 `registry:lookup`; CIRISRegistry is still folding into CIRISServer. Four
 outcomes, none of them a blank screen and none of them an error:
-`UNDECLARED` (the node predates the declaration — an upgrade is the fix),
+`UNDECLARED` (the node predates the declaration),
 `ABSENT` (the node declared its capabilities and this was not among them),
 `UNDETERMINED` (the node said it does not know), `UNREACHABLE` (we could not
-ask). The remedies differ — upgrade, wait, retry, and another device only once a
-server serves the lookup (CIRISServer#669) — and folding any two of the four into
+ask). The remedies differ — wait, retry, and an upgrade or another device only once
+a server serves the lookup (CIRISServer#669) — and folding any two of the four into
 one sentence is a false diagnosis.
 
 ## 2. Surface (what)
@@ -213,9 +213,9 @@ instances:
   # What the declaration says, in exactly one state. `unknown` is the node's own "I could not read my record"
   # (undetermined); `not_on_this_node` is a node that said it does not do this (absent) and one too old to say
   # (undeclared), each with its own title and sentence (mobile.verify_absent_title and mobile.verify_absent_cannot,
-  # mobile.verify_undeclared_*), because their remedies differ: an upgrade for the second, and for the first another
-  # device, which the sentence names only once a server serves the lookup (registry-lookup-not-served). `loading` is
-  # the app's question being out, the first and every one after it (mobile.verify_asking).
+  # mobile.verify_undeclared_*), because their remedies differ: a newer version for the second, another device for the
+  # first. Neither sentence names its remedy before a server serves the lookup (registry-lookup-not-served): until then
+  # none helps. `loading` is the app's question being out, the first and every one after it (mobile.verify_asking).
   - id: declared
     primitive: StateBlock
     of: caps
@@ -285,8 +285,9 @@ did not answer and offers Check again, and the app asks again by itself on a
 backoff. A node that says it could not read its own record (`null`) is the
 `unknown` state, asked again the same way. A node that answered with a list
 without `registry:lookup`, or one too old to carry the list at all, is
-`not_on_this_node`, each with its own sentence, because only the second is mended
-by an upgrade. Check again is offered for every one of these,
+`not_on_this_node`, each with its own sentence, because an upgrade changes only what
+the second says. Neither sentence promises that a newer device can verify builds: no
+released server serves the lookup. Check again is offered for every one of these,
 since an owner can upgrade the node or have the role conferred at the same
 address. Only a list that names `registry:lookup` draws the form instead. Check
 is disabled until a hash is typed and while a check is out, and says which; it sends

@@ -184,7 +184,7 @@ fields:
 populated: {tag: communities_list, renders: "the rooms at this tier as rows; tapping one opens card_community_detail"}
 empty:     {tag: communities_empty, renders: "You are not in any community yet. Found one and add the people you already have as contacts."}
 loading:   {tag: communities_loading, renders: "the loading block, never the empty sentence"}
-error:     {tag: communities_error, renders: "Could not read your communities. When the node did not answer: 'The node was asked and did not answer. This is not a report that you have none.' When the node answered with a refusal: its reason id, localized, with its English under it, and no 'did not answer' sentence"}
+error:     {tag: communities_error, renders: "Could not read your communities. When the node did not answer: 'The node was asked and did not answer. This is not a report that you have none.' When the node answered with a refusal: the bundle's sentence for its reason id, alone, and no 'did not answer' sentence"}
 ```
 
 Two further states, each its own tag, because each is a different fact:
@@ -878,7 +878,10 @@ envelope route returns. Calling both would sign the same change twice.
   read is unknown until it answers: no rule choice is offered then, and nothing
   is said of what this node does not change (`governed_pending`). A write answered by a bare empty
   404 says this node does not serve it (`community_write_not_served`); Found it,
-  disabled while the name is blank, says why (`community.name_empty`).
+  disabled while the name is blank, says why (`community.name_empty`). The name
+  field takes at most 200 characters, as the node allows: a longer name gets that
+  same id. A refused act says the bundle's sentence for its id, alone; the node's
+  own words stand under the generic line only where the bundle has none.
 * **The affiliations record** (CC 4.4.3.2.8) has no route — CIRISServer#649.
 * **On 0.6 nothing is founded at `affiliations`.** `create_community` answers
   400 `community.tier_unknown` for any `tier` but `community`, and every room
@@ -898,7 +901,7 @@ envelope route returns. Calling both would sign the same change twice.
   room of one is listed: a community just founded has only its founder. What
   this costs: a community of exactly two is drawn with the chats until a third
   person joins. The room a node founds for notes to self is a row like any other
-  and is left out by the notes' own answer, which names it (`self_rooms`); while
+  and is left out by its row's `is_notes_room` (server 0.7.9), before that by the notes' own answer, which names it (`self_rooms`); while
   that answer can't be had it is listed as a room of one. Open for
   CIRISServer#1027: a member that says what the room is.
 * **A private room's roster is room keys.** In a private room the node's

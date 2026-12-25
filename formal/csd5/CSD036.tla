@@ -150,6 +150,12 @@ Press_open_hub ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_copy_federation_id ==
+    /\ st.sheet = "none"
+    /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_fold_read ==
     /\ st.sheet = "none"
     /\ (st.l_deciding = "none")
@@ -193,6 +199,7 @@ Next ==
     \/ Press_read
     \/ Press_read_aggregate
     \/ Press_open_hub
+    \/ Press_copy_federation_id
     \/ Press_fold_read
     \/ Press_honour
     \/ Press_decline
@@ -335,6 +342,9 @@ Inv_L3_fold_honest_zero ==
     /\ ((((st.r_fold = "ok") /\ (st.c_fold_kind = "read")) /\ (st.c_fold_standing # "none_held")) => st.r_fold = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"held", "initializing"})) => st.r_aggregate = "ok")
+    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"held", "initializing"})) => st.r_aggregate = "ok")
+    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")) => st.r_aggregate = "ok")
+    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")) => st.r_aggregate = "ok")
     /\ (((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")) => st.r_agent_mode = "ok")
     /\ (((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")) => st.r_agent_mode = "ok")
     /\ (((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")) => st.r_agent_mode = "ok")

@@ -36,7 +36,7 @@ surface: null
 screen: Startup
 flow_only: true
 entry: "cold start, or a screen recreated while the process lived — both are the router's initial value (`mutableStateOf<Screen>(Screen.Startup)`, CIRISApp.kt)"
-exit: "a device with no owner: the wizard (Setup), after the mesh-upgrade notice where the node says a 0.5.x mesh was reset. A device with an owner: Login, home, home with the sign-in sheet, or, for a screen recreated over a backend that was already serving with its session open, the screen the person was on (§2.1)"
+exit: "a device with no owner: the wizard (Setup), after the mesh-upgrade notice where the node says a 0.5.x mesh was reset. A device with an owner: Login, home, home with the sign-in sheet, or, for a screen recreated over a backend that was already serving with its session open, the screen the person was on (§2.1). A device too old for the app: the page that says so, in place of all of these (§2.4)"
 ```
 
 **`flow_only: true` is checked in both directions**, which is the point of it:
@@ -127,6 +127,12 @@ fields:
     type: bool
     example: true
     renders: "not drawn; it is the branch — true (a device with no owner) leaves for the wizard, after the mesh-upgrade notice where the node reports one; false leaves for the session check (§2.2: `setup`)"
+  - ceg: x_private:device_too_old
+    use: display-only
+    type: bool
+    example: true
+    renders: "not drawn on this screen; it is the branch: true leaves for the page that says that CIRIS is too old for this app, on this device or on another one, and nothing else opens (§2.4; §2.2: `declared`)"
+    tag: txt_node_too_old_for_app
   - ceg: x_private:startup_already_serving
     use: display-only
     type: bool
@@ -282,12 +288,14 @@ code asks (`StartupViewModel.startCIRIS`, then the
 
 1. the start of CIRIS on this device (`runtime`);
 2. the wait for this device's node to answer (`node`);
-3. two questions asked of that node side by side: what kind of node it is
-   (`gate`), and whether it has an owner (`setup`, with `owner_seen`);
-4. the way out: the wizard (CSD-083), with the mesh-upgrade notice first where
-   the node says a 0.5.x mesh was reset (CSD-088), or the session check
-   (CSD-081 §4.2), which ends on Login, on home, or on the screen the person
-   was on (§2.1).
+3. three questions asked of that node side by side: what kind of node it is
+   (`gate`), what it can do (`declared`), and whether it has an owner (`setup`,
+   with `owner_seen`);
+4. the way out: the page of a device too old for the app (§2.4), and nothing
+   else, where `declared` says it is one; otherwise the wizard (CSD-083), with
+   the mesh-upgrade notice first where the node says a 0.5.x mesh was reset
+   (CSD-088), or the session check (CSD-081 §4.2), which ends on Login, on home,
+   or on the screen the person was on (§2.1).
 
 **Each wait is one read.** The code asks `node`, `gate` and `setup` again and
 again until a deadline (`NodeBindWait`: 250 ms doubling to 2 s, for 90 s, or
@@ -387,6 +395,16 @@ reads:
     of: []
     carries:
       agent: {type: bool, facet: data}
+  # GET /v1/federation/conformance on the device in use: from the app's first moment on, again and again until it answers, and once
+  # more beside `gate` (`probeGateOnce`), so that a device that comes up late has said it before a way out opens. `old`: it names
+  # no `edition`, which every node since 0.6 does, or there is an AI assistant and it does not name
+  # `node:forwards-agent-routes` (`NodeRoutes.gate`). It is never a version. No answer, an error, an answer that is no JSON and an
+  # edition the app does not know are `failed` here: they decide nothing, nothing is drawn of them, and the app goes on.
+  declared:
+    via: {verb: GET, path: /v1/federation/conformance}
+    of: []
+    carries:
+      old: {type: bool, facet: data}
   # GET /v1/setup/status on this device's own node (`askOwner`, `FirstRunCheck.kt`). CIRISServer 0.7.5
   # `src/auth/bootstrap.rs:1776-1819` answers 200 `{data: {is_first_run, setup_required, config_exists, ...}}` to a caller on
   # the device itself, and `src/auth/loopback.rs:44-55` answers any other caller 403 `{error, reason_id: auth.loopback_only}`
@@ -417,6 +435,8 @@ defs:
   up: "runtime = ok and runtime.kind != refused"
   # The node has said there is no AI assistant to draw for.
   no_agent: "gate = ok and not gate.agent"
+  # The app does not open on this device (section 2.4).
+  too_old: "declared = ok and declared.old"
   # The error block is drawn: its title, the reason, Retry and the diagnostics block.
   stopped: "runtime = failed or (runtime = ok and runtime.kind = refused) or setup = failed or (setup = ok and setup.kind = refused)"
 ```
@@ -498,25 +518,27 @@ acts:
   - {id: start, present: "runtime = idle", effect: [{ask: runtime}]}
   # Once CIRIS is serving, the app waits for this device's node (`awaitNodeBound`). Not a control.
   - {id: bind, present: "up and node = idle", effect: [{ask: node}]}
-  # The node answered: what kind of node it is, and whether it has an owner, are asked. Not controls.
-  - {id: probe, present: "node = ok and gate = idle", effect: [{ask: gate}]}
+  # The node answered: what kind of node it is, what it can do, and whether it has an owner, are asked. Not controls.
+  - {id: probe, present: "node = ok and gate = idle", effect: [{ask: gate}, {ask: declared}]}
   - {id: check, present: "node = ok and setup = idle", effect: [{ask: setup}, {ask: owner_seen}]}
   # Retry under the error: the whole launch again (`StartupViewModel.retry`), so every later answer is let go, the kind-of-node
   # answer and what is left of the last start included.
-  - {id: retry, present: stopped, effect: [{drop: [node, gate, setup, owner_seen]}, {ask: runtime}]}
+  - {id: retry, present: stopped, effect: [{drop: [node, gate, declared, setup, owner_seen]}, {ask: runtime}]}
   # Retry on the node's error: the wait again (`retryNodeWait`).
   - {id: node_retry, present: "node = failed", effect: [{ask: node}]}
   # Retry on the kind-of-node error: the question again (`retryBrainProbe`).
-  - {id: brain_retry, present: "gate = failed", effect: [{ask: gate}]}
+  - {id: brain_retry, present: "gate = failed", effect: [{ask: gate}, {ask: declared}]}
   # The ways out. None is a control: the app leaves by itself once the answers are in.
+  # A device too old for the app: the page that says so (section 2.4), whatever else was answered. No other way out opens.
+  - {id: to_too_old, present: too_old, effect: [{leave: true}]}
   # A device with no owner whose node says a 0.5.x mesh was reset: the notice first (CSD-088), whatever the kind-of-node answer.
-  - {id: to_notice, present: "setup = ok and setup.kind = first_run and setup.prior_mesh", effect: [{leave: true}]}
+  - {id: to_notice, present: "setup = ok and setup.kind = first_run and setup.prior_mesh and not too_old", effect: [{leave: true}]}
   # A device with no owner: the wizard (CSD-083). It is not opened until the kind-of-node answer is in, because its steps depend
   # on it (`composedScreen`, `ComposedScreen.kt`); until then this screen stays drawn, after the notice too.
-  - {id: to_setup, present: "setup = ok and setup.kind = first_run and gate = ok", effect: [{leave: true}]}
+  - {id: to_setup, present: "setup = ok and setup.kind = first_run and gate = ok and not too_old", effect: [{leave: true}]}
   # A device with an owner: the session check, which ends on Login, on home, on home with the sign-in sheet, or on the screen the
   # person was on (CSD-081 section 4.2; section 2.1 here).
-  - {id: to_session, present: "setup = ok and setup.kind = owned", effect: [{leave: true}]}
+  - {id: to_session, present: "setup = ok and setup.kind = owned and not too_old", effect: [{leave: true}]}
 ```
 
 **Where the code does not draw this yet.** Each entry is checked against the
@@ -611,12 +633,73 @@ Tests: `FirstStartTest`, `BackendSupervisorTest`, `StartupFirstAnswerTest`,
 `ServicesWaitTest`, `OneNodePerHomeTest`, `HomeHolderTest`. Not yet observed on a node that changes
 its store (CIRISServer 0.7.7).
 
+### 2.4 A device too old for the app
+
+**The app turns away a device it can't use, before anything opens.** What it
+needs is read from that device's own answer to `GET /v1/federation/conformance`,
+never from a version (`NodeRoutes.gate`):
+
+* the member `edition`, on every install. Every node since 0.6 names it; one
+  that doesn't is of the 0.5 line;
+* on an install with an AI assistant also `node:forwards-agent-routes` in
+  `features` (server 0.7.4; CIRISServer#1041).
+
+**Only an answer turns a person away.** A device that wasn't asked yet, doesn't
+answer, answers with an error or with something that is no JSON, or names an
+edition the app doesn't know is let in, as it was. A later read that fails
+throws nobody out who is in, and lets nobody in who was turned away.
+
+**Which device.** The one in use: this device's own, unless the app was started
+for another one or a switch took it there (CSD-035). And, where Server Connection
+(CSD-084) kept the address of another device, that one: every start asks it. Each
+is asked from the app's first moment until it answers, after 2, 4, 8 and 16
+seconds and then every 30. This screen stands until the device in use has
+answered the questions of a start, and what it can do is one of them, so neither
+Login nor the wizard opens on one that is too old. The start doesn't wait for a
+device whose address was kept; where that one answers late, the page takes the
+place of what is open.
+
+**The page** (`NodeTooOldForAppScreen`, `screen_node_too_old_for_app`) is drawn
+in place of every screen, with the way to Help and nothing else beside it. It
+scrolls, for large text on a small screen. Its sentence
+(`txt_node_too_old_for_app`) names no version:
+
+| which device | the sentence | what the person can do here |
+|---|---|---|
+| this one | `mobile.node_too_old_for_app`: this app needs a newer CIRIS on this device; update it here, then open the app again | nothing: the app can't do without this device's own CIRIS, so no button is drawn |
+| another one | `mobile.device_too_old_for_app`: CIRIS on that device is too old for this app; update it there, then try again. The device is called by its name on the Devices page, else by its address | "Connect to another device" (`btn_node_too_old_connection`): Server Connection (CSD-084) opens in the page's place |
+
+**The way out.** While Server Connection is up in the page's place the app stays
+closed. Its Disconnect goes back to this device, and a connect goes to the device
+chosen; that page asks it first, and refuses one that is too old as well. Closing
+it opens the app where its start stood, or draws this page again while the device
+set is still too old. That one is asked again at each closing, so one that was
+updated meanwhile is let in. Where the device in use was the one left, the
+one connected to takes its place (`NodeSwitcherViewModel.movedTo`). A session
+stays with the device that issued it, so a person who was signed in signs in
+there again.
+
+A switch (CSD-035) and a connect (CSD-084) ask the other device before they move
+the app, so this page is met on this device's own CIRIS, and on another one only
+where the app was with it already: an address kept by an earlier version, or a
+device that was set back to an older CIRIS.
+
+The log says which device it was, which of the two needs it doesn't meet, and
+both versions.
+
+Tests: `NodeRoutesTableTest` and `TooOldForAppTest` (who is turned away),
+`NodeTooOldWireTest` (over a socket: what a node of the 0.5 line answers, and
+every answer that is none of it), `TurnedAwayDrawnTest` (the page and its button,
+each way in and out, late answers and failed reads, and the page in every
+language at 360 dp with text at 200 %).
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
 | liveness + service map + `data.agent.{folded,reachable}` | `GET /v1/system/health` | CIRISServer (`src/health.rs`, 0.5.168+) | live |
 | `ClientMode` (NODE / AGENT / undetermined) | derived from the above, `models/ClientMode.kt` | CIRISClient | live |
+| does the app open on this device | `GET /v1/federation/conformance`: `edition`, and `features` for an install with an AI assistant; no session | CIRISServer 0.7.8 `src/conformance.rs`; read by `getNodeCapabilities`, judged by `NodeRoutes.gate` | live: `CIRISApp.kt` asks the device in use until it answers, and `probeGateOnce` once more beside the health; `askedElsewhere` (`api/TooOldForApp.kt`) asks the one whose address was kept (section 2.4) |
 | the node's own health, never enriched | `GET /v1/health` | CIRISServer 0.7.5 `src/health.rs:610` — deliberately node-only (`:598-600`) and the boot drift-witness for the contract hashes it serves (`:584-590`) | live, **not called, correctly**: it cannot answer the folded question, which is why `getNodeHealth` moved to `/v1/system/health` (`CIRISApiClient.kt:9328-9334`, CIRISServer#390). The comments on the node-vs-agent gate (`CIRISApp.kt`) and on `clientMode` / `setClientMode` (`StartupViewModel.kt`) name `/v1/system/health` |
 | boot progress, as the agent reports it | `GET /v1/system/startup-status` | CIRISAgent 3.0.13 `routes/system/health.py:1023` | live, **not called** — Startup counts services from the backend's console lines (`[SERVICE n/m]`, `StartupViewModel.kt`) and from `service_status.json` on iOS with `/v1/telemetry/unified` as its fallback (`PythonRuntime.ios.kt:205-218`). A computer and the web count none and say so (`getServicesStatus`, 0 of 0). `PythonRuntime.ios.kt:301`'s comment says this route is polled; it is not (`:306` reads the file). It is the agent's own answer to "how far along am I" |
 | is setup still required | `GET /v1/setup/status` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1776-1819`, served by the node itself: the agent's route of that name (CIRISAgent 3.0.13 `routes/setup/status.py:46-47`) is not reached through the node (`src/proxy.rs:351`, `:397-408`) | live; **loopback-only** (`src/auth/loopback.rs:44-55`, 403 `auth.loopback_only` to a caller off the device) |
@@ -687,7 +770,7 @@ backend answering and the first screen, Startup stays drawn and these run one
 after another, each a wait the person sits through: the node's bind (asked
 again for up to 90 s once this start has heard it, and for up to ten minutes
 before that (section 2.3), then the error with Retry); `GET /v1/setup/status`; one
-gate probe (`GET /v1/system/health`); the first-run check (`/v1/setup/status`,
+gate probe (`GET /v1/system/health`, then `GET /v1/federation/conformance`); the first-run check (`/v1/setup/status`,
 then `GET /v1/setup/owned-nodes`, asked again every 500 ms for up to 30 s
 while neither has a usable answer); the kept session's load (5 s); `GET
 /v1/auth/me` (10 s); the renewal, `POST /v1/auth/refresh` (15 s); `GET
@@ -761,7 +844,8 @@ and while Startup counts, `screen_startup` is the one element that makes it so.
 else, each failure as its own sentence, Retry), `FirstRunCheckTest` and
 `SignInWireTest` (whether the device has an owner, from every answer of the two
 reads), `StartupScreenDrawnTest` (the lights, the error, and the words turning
-with the language, as drawn).
+with the language, as drawn). The page of a device too old for the app has the
+four tests §2.4 names.
 
 **Not tested here.** The phase sequence; the HA-addon branch (no fixture). The
 `proposed:` tag above is not asserted until it is tagged.

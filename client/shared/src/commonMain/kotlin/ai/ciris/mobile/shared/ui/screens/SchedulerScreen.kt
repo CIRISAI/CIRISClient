@@ -10,8 +10,12 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.STATUS_TINT
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.StatusChip
+import ai.ciris.mobile.shared.ui.primitives.WholeWordTiles
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.viewmodels.CancelNotDone
 import ai.ciris.mobile.shared.viewmodels.MAX_HOUR_DIGITS
 import ai.ciris.mobile.shared.viewmodels.NotDone
@@ -43,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.localization.localizedString
@@ -151,7 +156,11 @@ fun SchedulerScreen(
                     )
                     val listed = state.list.answer()?.size
                     Text(
-                        text = listed?.let { localizedString("mobile.scheduler_task_count", "count", it.toString()) } ?: NOT_READ,
+                        text = when (listed) {
+                            null -> NOT_READ
+                            1 -> localizedString("mobile.scheduler_task_count_one")
+                            else -> localizedString("mobile.scheduler_task_count", "count", listed.toString())
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testable("stat_scheduler_listed", listed?.toString() ?: NOT_READ)
@@ -163,10 +172,8 @@ fun SchedulerScreen(
             state.cancelResult?.let { cancel ->
                 item { CancelNotDoneLine(cancel) }
             }
-            if (!state.showCreateDialog) {
-                state.createResult?.let { result ->
-                    item { CreateNotDoneLine(result) }
-                }
+            state.createResultOnPage?.let { result ->
+                item { CreateNotDoneLine(result) }
             }
 
             // Task list. A read that is out or failed says so and draws no row; the
@@ -352,7 +359,7 @@ private fun CognitiveStateCard(state: String) {
         modifier = Modifier.fillMaxWidth()
             .testable(if (isUnknownState(state)) "state_scheduler_agent_state__unknown" else "state_scheduler_agent_state__populated", word),
         colors = CardDefaults.cardColors(
-            containerColor = color.copy(alpha = 0.1f)
+            containerColor = color.copy(alpha = STATUS_TINT)
         )
     ) {
         Row(
@@ -362,7 +369,7 @@ private fun CognitiveStateCard(state: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = localizedString("mobile.scheduler_cognitive"),
                     style = MaterialTheme.typography.labelMedium,
@@ -372,7 +379,9 @@ private fun CognitiveStateCard(state: String) {
                     text = word,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = color
+                    // The card has the state's colour; the words on it are the page's, so that they can be read.
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.wholeWords()
                 )
                 Text(
                     text = localizedString(descriptionKey),
@@ -418,10 +427,7 @@ private fun SchedulerStatTiles(counts: SchedulerStatsData?, modifier: Modifier =
     val recurring = counts?.recurringTasks?.toString() ?: NOT_READ
     val completed = counts?.tasksCompletedTotal?.toString() ?: NOT_READ
     val quarantined = counts?.tasksDeadLettered
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    WholeWordTiles(gap = 12.dp, modifier = modifier.fillMaxWidth()) {
         SchedulerStatCard(
             icon = CIRISIcons.dateRange,
             label = localizedString("mobile.scheduler_stat_pending"),
@@ -431,21 +437,21 @@ private fun SchedulerStatTiles(counts: SchedulerStatsData?, modifier: Modifier =
                 pending > 0 -> semantic.warning
                 else -> semantic.success
             },
-            modifier = Modifier.weight(1f).testable("stat_scheduler_pending", pending?.toString() ?: NOT_READ)
+            modifier = Modifier.testable("stat_scheduler_pending", pending?.toString() ?: NOT_READ)
         )
         SchedulerStatCard(
             icon = CIRISIcons.refresh,
             label = localizedString("mobile.scheduler_stat_recurring"),
             value = recurring,
             color = semantic.info,
-            modifier = Modifier.weight(1f).testable("stat_scheduler_recurring", recurring)
+            modifier = Modifier.testable("stat_scheduler_recurring", recurring)
         )
         SchedulerStatCard(
             icon = CIRISIcons.checkCircle,
             label = localizedString("mobile.scheduler_stat_completed"),
             value = completed,
             color = semantic.success,
-            modifier = Modifier.weight(1f).testable("stat_scheduler_completed", completed)
+            modifier = Modifier.testable("stat_scheduler_completed", completed)
         )
         // Quarantined tasks: the one number that says the scheduler is
         // failing quietly (`tasks_dead_lettered`, CSD-012).
@@ -458,7 +464,7 @@ private fun SchedulerStatTiles(counts: SchedulerStatsData?, modifier: Modifier =
                 quarantined > 0 -> semantic.error
                 else -> semantic.success
             },
-            modifier = Modifier.weight(1f).testable("scheduler_stat_dead_lettered", quarantined?.toString() ?: NOT_READ)
+            modifier = Modifier.testable("scheduler_stat_dead_lettered", quarantined?.toString() ?: NOT_READ)
         )
     }
 }
@@ -474,7 +480,7 @@ private fun SchedulerStatCard(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = color.copy(alpha = 0.1f)
+            containerColor = color.copy(alpha = STATUS_TINT)
         )
     ) {
         Column(
@@ -494,12 +500,13 @@ private fun SchedulerStatCard(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = color
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -587,15 +594,7 @@ private fun ScheduledTaskCard(
                         fontWeight = FontWeight.Medium
                     )
                 }
-                AssistChip(
-                    onClick = {},
-                    label = { Text(status) },
-                    modifier = Modifier.testableResting("chip_scheduler_task_status.$id", status),
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = statusColor.copy(alpha = 0.2f),
-                        labelColor = statusColor
-                    )
-                )
+                StatusChip(status, statusColor, Modifier.testableResting("chip_scheduler_task_status.$id", status))
             }
 
             // Description
@@ -617,7 +616,7 @@ private fun ScheduledTaskCard(
                 Text(
                     text = runs,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f).testable("txt_scheduler_task_when.$id", runs)
                 )
                 if (task.deferralCount > 0) {
@@ -721,7 +720,10 @@ private fun CreateTaskDialog(
                             text = reason,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("${submitTag}__reason", reason)
+                            modifier = Modifier.testable(
+                                if (isRecurring) "btn_scheduler_submit_repeating__reason" else "btn_scheduler_submit_once__reason",
+                                reason,
+                            )
                         )
                     }
                 }

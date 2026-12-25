@@ -491,16 +491,27 @@ acts:
 ```yaml csd:code_gaps
 - id: link-no-reread
   card: 'a link that got no answer is read back before the line says it did not land'
-  code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner''s linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
+  code: 'OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing: the node (0.7.8) has no route that lists an owner''s linked sign-ins (CIRISServer#1064). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
   issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'OwnerLinkAnswer\.Unanswered -> set\(ApplyItem\.SIGN_IN_LINK, ItemOutcome\.Failed'
+  blocked_on: 'CIRISServer#1064'
 - id: options-no-reread
   card: 'privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land'
-  code: 'SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing'
+  code: 'SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing: the node (0.7.8, src/setup_options.rs) answers that read with what can be chosen and its defaults, before a choice and after one, and never with what it keeps. Sending the same options again is harmless: they take the place of the ones before'
   issue: 'CIRISClient#739'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
   open_while: 'SetupOptionsWrite\.NoAnswer -> set\(ApplyItem\.PRIVACY, ItemOutcome\.Failed'
+  blocked_on: 'CIRISServer: GET /v1/setup/options has to say which choices are kept'
+```
+
+
+What the page draws on a way in that the model doesn't follow (CSD-083 §2.6, the owner sets up the assistant alone):
+
+```yaml csd5-draft
+acts:
+  # Before Apply, under the answers: the CIRIS ID, the sign-in and the privacy choices stay as they are.
+  - {id: review_unchanged, effect: [], was: txt_setup_review_unchanged}
 ```
 
 ### 2.1.1 The sign-in reaches the owner, and the device stays signed in (CIRISClient#436)
@@ -617,6 +628,15 @@ it writes nothing and finishes the first run (CIRISServer#1043), and for anybody
 already claimed, which leads to the owner's sign-in. After a minute without an owner the line says "This
 device has your claim and hasn't been able to confirm it yet. Wait a minute, then try again.", with Try
 again. The model has no timer here either: it has that end, a refusal with Try again.
+
+If the claim that finishes a held one gets no answer, asking who owns the device would say nothing new: it
+read this owner before that claim was sent. Its first run is asked for instead (`GET /v1/setup/status`). Over:
+there is an owner to sign in as, and Apply ends there. Still open: the line says that the claim waits. No
+answer: it isn't known. The last two have Try again, because the same claim writes nothing more.
+
+**Being visible can wait too.** The owner's statement can be held for a key the device doesn't have yet
+(409 `auth.claim.waits_on_*`, `auth.claim.held`). The line then says that it waits, in the claim's sentence and
+with Try again. It isn't sent again by itself: each one signs a statement more.
 
 **Where the model is coarser than the code.**
 
@@ -760,7 +780,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the owner session | the claim's own; else `POST /v1/auth/login`; else the held provider token exchanged; a held browser sign-in is presented as `POST /v1/auth/native/{provider}` `{"hold": …}`; on the add-a-device path the seat's own, `POST /v1/setup/add-device/session`, kept only once `GET /v1/self/contact-code?nodes=none` opens to it (CIRISClient#408) | CIRISServer | live; the hold from 0.6.8 (CIRISServer#980) |
 | the sign-in reaches the owner | `POST /v1/auth/oauth/link` `{provider, hold \| id_token}`; `POST /v1/auth/owner/password` `{password, username?}`; gated on `GET /v1/auth/signin-state` `owner_signin` | CIRISServer (`src/auth/oauth.rs`, `src/auth/remember.rs`) | live since 0.6.11 (CIRISServer#992); loopback only |
 | the age answer | `POST /v1/self/age` | CIRISServer | live since 0.6.0 (`src/self_age.rs`; 0.7.7 `:177`), with the owner's session. `GET /v1/self/age` reads the band back (since 0.6.10 `adult` for an adult, before that `unknown`); Apply asks it after a write whose answer says nothing, and for the person a joined device belongs to (§2.2) |
-| visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is 409 `{error, reason_id}`: `federation.announce_refused`, the token of an owner's statement that waits (`auth.claim.waits_on_*`, `auth.claim.held`), or `setup_anonymous_requires_unannounced`; the line says the id's own sentence where the bundle has one, else "This was refused." A device that has just joined answers 500 until its ownership is proven (0.7.8: up to 14 s): asked again every 2 s, for half a minute, before it is read back. The read is the node's own setting, `GET /v1/config?prefix=net.announce_ownership`: the node writes it only once the owner's statement stands at `federation` (0.7.8 `src/claim_remote.rs:1894-1911`). `announced` on `GET /v1/setup/owned-nodes` can't tell: on a device that joined it is true from the join itself |
+| visible to the network | `POST /v1/federation/announce` | CIRISServer `src/claim_remote.rs` | live; a refusal is 409 `{error, reason_id}`: `federation.announce_refused`, the token of an owner's statement that waits (`auth.claim.waits_on_*`, `auth.claim.held`), or `setup_anonymous_requires_unannounced`; the line says the id, and for the ones that wait that it waits (§2.2)'s own sentence where the bundle has one, else "This was refused." A device that has just joined answers 500 until its ownership is proven (0.7.8: up to 14 s): asked again every 2 s, for half a minute, before it is read back. The read is the node's own setting, `GET /v1/config?prefix=net.announce_ownership`: the node writes it only once the owner's statement stands at `federation` (0.7.8 `src/claim_remote.rs:1894-1911`). `announced` on `GET /v1/setup/owned-nodes` can't tell: on a device that joined it is true from the join itself |
 | the privacy options | `POST /v1/setup/options` | CIRISServer `src/setup_options.rs` | live (CSD-088 §3.1 is the contract) |
 | the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |
 | be scored | `POST` / `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live on 0.6; withdrawing is CSD-039's |

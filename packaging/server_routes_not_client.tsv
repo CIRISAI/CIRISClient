@@ -45,12 +45,8 @@ GET	/v1/chat/{}/files/{}	not-client	no 0.6.0 screen reads it
 POST	/v1/chat/{}/call/layers	not-client	no layer choice in the 0.6.0 client
 GET	/v1/self/sessions	not-client	no sessions list in the 0.6.0 client; candidate for CSD-133 after day one
 POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClient.kt:3656 selfLogin); delete after 0.6.0
-POST	/v1/accord/canonical/add	not-client	a whole signed later trust root handed in at once, the import file of the ceremony tool (0.7.7, src/accord_canonical.rs): an operator's act; what a holder does for one from a page is CIRISClient#721
-POST	/v1/accord/ci-key/propose	not-client	refuses every call with 501 accord.coscrub_awaits_persist (src/accord_provision.rs); nothing to offer a person until a server serves it
-POST	/v1/accord/ci-key/cosign	not-client	refuses every call with 501 accord.coscrub_awaits_persist (src/accord_provision.rs); nothing to offer a person until a server serves it
-POST	/v1/accord/genesis/propose	not-client	refuses every call with 410 accord.remint_retired (src/accord_provision.rs): a genesis is made offline, with the ceremony tool
-POST	/v1/accord/genesis/cosign	not-client	refuses every call with 410 accord.remint_retired (src/accord_provision.rs): a genesis is made offline, with the ceremony tool
-GET	/v1/accord/canonical/withdrawals	not-client	the canonical servers whose role was withdrawn, and by which one each was replaced (src/accord_provision.rs); no page here lists the servers of the trust root or the ones that left it
+POST	/v1/accord/canonical/add	not-client	client method exists with no caller: AccordViewModel.addCanonicalServer (AccordViewModel.kt:955) is named only in comments (AccordScreen.kt:127, Attestation.kt:54); delete after 0.6.0
+POST	/v1/accord/ci-key/cosign	not-client	client method exists with no caller: AccordViewModel.cosignCiKeys (AccordViewModel.kt:1194) has no call site outside itself; delete after 0.6.0
 GET	/v1/accord/yubikey-status	not-client	whether the security key in the node's own machine is ready to sign (src/accord_provision.rs); no page here asks for it: the signing acts refuse by themselves when the key is missing or another holder's
 POST	/v1/accord/family/cosign	not-client	refuses every call with 501 accord.family_cosign_awaits_persist (src/accord_provision.rs); nothing to offer a person until a server serves it
 GET	/v1/vocabulary	not-client	the words of the node's model, among them the scopes a delegation may carry (src/vocabulary_surface.rs); no page here offers a delegation of a duty (CIRISClient#441)
@@ -66,7 +62,6 @@ GET	/v1/node/diagnostics/memory	operator	operator diagnostics, loopback only, re
 GET	/v1/node/diagnostics/reads	operator	operator diagnostics, loopback only (v0.7.5 src/diag.rs:102)
 GET	/v1/steward-key	not-client	the registry's v4 trust-root body for CIRISVerify 20.x readers (v0.7.5 src/trust_root_api.rs:326-376); the app reads /v1/trust-root and /v1/trust-root/bundle
 GET	/v1/trust-root/statements	not-client	the trust-root body for CIRISVerify 24 readers (v0.7.5 src/trust_root_api.rs:329, :369); the app reads /v1/trust-root and /v1/trust-root/bundle
-GET	/v1/trust-root/transit-row	not-client	what a server the trust root seats holds of its own transit key: row, key and head (0.7.8 src/trust_root_api.rs:413); any other device answers 404 trust_root.not_a_seat, a person's too
 GET	/v1/memory/{}/{}	not-client	client method exists with no caller: CIRISApiClient.getNodeEdges (CSD-028 "Still open": wired and uncalled; ids with `/` blocked_by CIRISServer#661)
 POST	/v1/self/oauth-link	not-client	client methods exist with no screen caller: linkOAuthIdentity (none) and preprovisionOAuthEmail (NodeRoutesTableTest only); a sign-in is linked at setup through /v1/auth/oauth/link (CSD-081 §3)
 POST	/v1/setup/connect-node	not-client	client method exists with no caller: CIRISApiClient.connectToNode; its setup card was folded into CSD-083 (CSD-084 §3)
@@ -109,3 +104,4 @@ POST	/v1/ceremony/pipeline/grant-status	operator	the pipeline ceremony, on the n
 POST	/v1/ceremony/pipeline/voice-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: a further holder's voice (ceremony_pipeline.rs)
 POST	/v1/ceremony/pipeline/acceptance-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the owner's acceptance of a held grant (ceremony_pipeline.rs)
 POST	/v1/ceremony/pipeline/statements	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: keeps the signed rows of a ceremony (ceremony_pipeline.rs)
+GET	/v1/chat/{}/items/{}/moderation	not-client	one item of what GET /v1/chat/{}/flags says of the whole room; the app reads the list (CSD-153) and each message carries its own flag

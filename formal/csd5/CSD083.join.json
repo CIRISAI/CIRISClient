@@ -855,6 +855,18 @@
    "tags": {
     "root": "chip_setup_agent_adapters.<adapter>"
    }
+  },
+  {
+   "id": "agent_adapters_later",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
+   "tags": {
+    "root": "txt_setup_agent_adapters_later"
+   }
   }
  ]
 }

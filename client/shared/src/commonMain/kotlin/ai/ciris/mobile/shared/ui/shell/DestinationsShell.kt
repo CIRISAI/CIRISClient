@@ -23,6 +23,7 @@ import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.nav.NavTags
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.LocalLayoutBand
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,22 +112,28 @@ internal fun DestinationsShell(
         onOpen = { onOpen(Screen.Interact) },
     )
     val publishedTitle = rememberShellCardTitleSlot()
+    val stage = remember { mutableStateOf(false) }
+    val stop: @Composable () -> Unit = { StopEverything(onStop, compact = !band.rail) }
     val body: @Composable ColumnScope.() -> Unit = {
         // ONE TITLE (CSD-149 §2.1, 1): the top bar names the opened thing, and the header under it keeps the back
         // arrow. A screen that publishes its own title (a chat's name) keeps it in the header, under the destination.
         val opened = (openedName?.takeIf { it.isNotBlank() } ?: cardTitle(screen, open)).takeIf { publishedTitle.value == null }
-        TopBar(open, opened, onStop, compact = !band.rail)
+        // A page that fills the screen with a picture (a call's stage, CSD-134 §2.8) draws the back, the name and the
+        // stop on it, in their places; the bar would stand over the picture with a second name.
+        if (!stage.value) TopBar(open, opened, onStop, compact = !band.rail)
         // THE CONDITIONS NOTICE'S PLACE (CSD-149 §2.1, 2): shown under the top bar when it has something to say, and
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), drawn by CSD-146 (NoticePlace.kt).
         notice()
-        CardHeader(null, onBack, publishedTitle.value)
+        if (!stage.value) CardHeader(null, onBack, publishedTitle.value)
         // The other cards of the entry that opened this page are rows ON the page, its last (CSD-149 §2.11): the page
         // draws them where its own content ends, so nothing sits above what waits for the person's answer.
         val rows = pageRows(screen, hasAgent)
         val pageRowsSlot: (@Composable () -> Unit)? = if (rows.isEmpty()) null else ({ PageRows(rows, onOpen) })
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            CompositionLocalProvider(LocalShellCardTitle provides publishedTitle, LocalShellPageRows provides pageRowsSlot) { content() }
+            CompositionLocalProvider(
+                LocalShellCardTitle provides publishedTitle, LocalShellPageRows provides pageRowsSlot, LocalShellStage provides ShellStage(stage, stop),
+            ) { content() }
         }
     }
     if (band.rail) {
@@ -136,7 +145,7 @@ internal fun DestinationsShell(
     } else {
         Column(modifier = Modifier.fillMaxSize().background(t.ground)) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth()) { body() }
-            if (!hostsComposer) BottomBar(open, onDestination, assistant)
+            if (!hostsComposer && !stage.value) BottomBar(open, onDestination, assistant)
         }
     }
 }
@@ -185,28 +194,52 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit
             .fillMaxWidth()
             .background(t.ground)
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            // The stop is taller than it looks, so the bar is as high as before.
+            .padding(start = 12.dp, end = if (compact) 5.dp else 12.dp, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // However many lines the name has, the stop stands where it stands beside one.
+        val line = with(LocalDensity.current) { type.title.lineHeight.roundToPx() }
+        val besideTheStop = Modifier.weight(1f).alignBy { line / 2 }
         if (opened != null) {
             // The opened thing's name keeps the tag it had in the header: it is drawn once, here.
-            ShellCardTitle(opened, Modifier.weight(1f))
+            ShellCardTitle(opened, besideTheStop)
         } else {
             Text(
                 open?.let { localizedString(destinationLabelKey(it)) } ?: "CIRIS",
                 style = type.title, color = t.ink,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = besideTheStop.wholeWords(),
             )
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
-        if (onStop != null) Row(
+        StopEverything(onStop, compact, Modifier.alignBy { it.measuredHeight / 2 })
+    }
+}
+
+/** What a page that fills the screen with a picture is given: say so with [up], and draw [stop] at the end of its own top line. */
+internal class ShellStage(val up: androidx.compose.runtime.MutableState<Boolean>, val stop: @Composable () -> Unit)
+
+internal val LocalShellStage = androidx.compose.runtime.staticCompositionLocalOf<ShellStage?> { null }
+
+/** CSD-145's stop, the same control wherever the top line is drawn: at its end, in the person's own ground or on the dark one. Nothing for a session that can't stop the AI assistant. */
+@Composable
+internal fun StopEverything(onStop: (() -> Unit)?, compact: Boolean, modifier: Modifier = Modifier) {
+    if (onStop == null) return
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    // The place to press is larger than what is drawn: 48 dp on a phone, 40 dp where there is a pointer.
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.sizeIn(minWidth = if (compact) 48.dp else 40.dp, minHeight = if (compact) 48.dp else 40.dp).clip(CirisShape.chip)
+            .testableClickable(NavTags.STOP_TAG, localizedString("nav.stop_everything")) { onStop() },
+    ) {
+        Row(
             modifier = Modifier
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
                 .border(CirisShape.hairlineWidth, t.danger.copy(alpha = 0.45f).compositeOver(t.ground), CirisShape.chip)
-                .testableClickable(NavTags.STOP_TAG, localizedString("nav.stop_everything")) { onStop() }
                 .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),

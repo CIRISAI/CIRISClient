@@ -75,7 +75,7 @@ fields:
     use: display-only
     type: bool
     example: false
-    renders: "on green mobile.skill_security_safe, or mobile.skill_security_caution when the scan named something minor; on the error tone mobile.skill_security_danger or mobile.skill_security_blocked; absent means false. On the paste door the verdict carries `skill_security_verdict` (`safe` / `blocked`) and a preview with no report renders `skill_scan_missing` as an error"
+    renders: "on green mobile.skill_security_safe, or mobile.skill_security_caution when the scan named something minor; on the error tone mobile.skill_security_danger or mobile.skill_security_blocked, or mobile.skill_scan_failed for a report that names nothing: the AI assistant couldn't read the text, so nothing was scanned and no counts are drawn; absent means false. On the paste door the verdict carries `skill_security_verdict` (`safe` / `blocked`) and a preview with no report renders `skill_scan_missing` as an error"
     tag: skill_security_verdict
   - ceg: x_private:security_critical_count
     use: display-only
@@ -134,8 +134,8 @@ own English `summary` is not drawn, nor an exception's text or a status code.
 ```yaml csd:states
 populated: {tag: state_skills_held_list, renders: "one row per skill the AI assistant carries (item_imported_skill_{module}), each with its remove button, above the editor. The block's own tag says it by its value, `populated`"}
 empty:     {tag: skills_held_empty, renders: "This AI assistant has no imported skills. (mobile.skill_held_empty): drawn only after a list read that succeeded and listed no skill. The editor and the paste door are still offered"}
-loading:   {tag: skills_held_loading, renders: "the held list's spinner, in place of the rows (SkillsHeld.kt:70). The screen asks as it opens, so it is what the list starts with"}
-error:     {tag: skills_held_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (SkillsHeld.kt:72): no answer, or a status with no reason id, never the empty sentence. The exception's own English and its status code are in the log, never here. The second line says to refresh, and this screen has no refresh"}
+loading:   {tag: skills_held_loading, renders: "the held list's spinner, in place of the rows (SkillsHeld.kt:73). The screen asks as it opens, so it is what the list starts with"}
+error:     {tag: skills_held_error, renders: "Couldn't read this and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock (SkillsHeld.kt:75): no answer, or a status with no reason id, never the empty sentence. The exception's own English and its status code are in the log, never here. The second line says to refresh, and the button under it does (btn_skills_held_refresh)"}
 not_on_this_node: {tag: skills_held_not_on_this_node, renders: "This isn't available here. It belongs to an AI assistant, and this device runs without one. (mobile.state_not_on_this_node): a 404 from a host with no such route"}
 refused:   {tag: state_skills_held_list__refused, renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. An ended session, an account below admin and the rate limiter are said the same way, each with its own sentence"}
 ```
@@ -169,8 +169,8 @@ Everything here is read from source: this repo's Kotlin, CIRISAgent v3.0.13
 this section was observed on a node.
 
 **How an answer is classified.** The client sends all five routes to the node
-(`NodeRoutes.baseFor`, `CIRISApiClient.kt:285`), each through `agentHttpClient`
-(`CIRISApiClient.kt:272-277`). CIRISServer serves none of them itself: it has no
+(`NodeRoutes.baseFor`, `CIRISApiClient.kt:292`), each through `agentHttpClient`
+(`CIRISApiClient.kt:273-278`). CIRISServer serves none of them itself: it has no
 `/v1/system/adapters` route, and `/v1/system` is not one of the prefixes it
 keeps for the agent (`src/brain_fold.rs:22-37`), so each request reaches the
 agent through the fallback that passes every request the node does not serve to
@@ -184,7 +184,7 @@ in, that fallback is not installed (`:1626`) and the node answers its own 404.
 | 404 from a host with no such route: the node's own when no agent is folded in, or an agent that does not mount the routes (FastAPI's `{"detail": "Not Found"}`) | `not_here` | `not_on_this_node` |
 | a status with a sentence and no id: 400 `detail=str(e)` for text the agent cannot parse (`skill_import.py:496`, `:648`), 400 `{message, findings}` for a scan that did not clear the skill (`:658-669`), 404 `Imported skill '…' not found` (`:787`), 403 `Insufficient permissions. Requires ADMIN role or higher.` (`dependencies/auth.py:791-810`), the framework's 422 | a read is `failed`; a write is `declined` | `error` for a read; the declined line for a write |
 | a 5xx (the agent's `Failed to parse skill`, `Failed to convert skill`, `Failed to delete`), the node's plain-text 502 when it cannot reach the agent (`src/proxy.rs:281-283`), the node's own 404 after a write, no answer at all, or a 200 that cannot be read | a read is `failed`; a write is `unknown` | `error` for a read; the unknown line for a write, and the held list is read again |
-| 401 | not in the model: the session layer answers it (`SessionRetry`, `CIRISApiClient.kt:249-255`) | the shell's sign-in |
+| 401 | not in the model: the session layer answers it (`SessionRetry`, `CIRISApiClient.kt:249-256`) | the shell's sign-in |
 
 The card reads no `mode`: it is offered only where an AI assistant is attached
 (§2), so every state here has one, and a host that answers 404 anyway is
@@ -217,7 +217,9 @@ is the same member of the validate answer, which carries its report at the top
 level and always (`SkillValidateResponse`, `skill_import.py:105`).
 `check.errors` is whether the answer lists errors: when the agent cannot parse
 the draft it answers 200 with `valid: false`, the parser's error, and a report
-that is not safe and names no finding (`:539-564`).
+that is not safe and names no finding (`:539-564`). Nothing was scanned then, so
+the report says that the skill couldn't be checked, gives no verdict on its
+safety and draws none of the four counts (`verdictKey`, `SkillStudioScreen.kt`).
 
 **What an import comes to.** Four outcomes, kept apart. The agent wrote the skill
 and loaded it into the running AI assistant (`loaded`: `auto_loaded` is true). It
@@ -376,7 +378,7 @@ kotlin:
 instances:
   # The editor (EditingScreen, SkillStudioScreen.kt:216-375), with the held list as its first item.
   - {id: studio, primitive: CardShell, present: editing, was: skill_editing}
-  # What the AI assistant carries (SkillsHeldSection, SkillsHeld.kt:48-103).
+  # What the AI assistant carries (SkillsHeldSection, SkillsHeld.kt:50-110).
   - {id: held_section, primitive: CardShell, present: editing, was: card_skills_held}
   - id: held_list
     primitive: StateBlock
@@ -395,7 +397,7 @@ instances:
   # The last removal's outcome, under the list.
   - {id: remove_declined, primitive: FieldRow, present: "editing and remove_result = declined"}
   - {id: remove_unknown, primitive: FieldRow, present: "editing and remove_result = unknown"}
-  # The removal's sheet (SkillRemovalSheet, SkillsHeld.kt:172-187): which skill, what changes, who acts.
+  # The removal's sheet (SkillRemovalSheet, SkillsHeld.kt:179-194): which skill, what changes, who acts.
   - id: remove
     primitive: ConfirmSheet
     while: has_rows
@@ -442,7 +444,8 @@ instances:
   # that the scan runs before import; it shows no verdict.
   - {id: preview_tab, primitive: Choice, var: tab, present: "studio = preview", was: [tab_skill_md, tab_security]}
   # The check of the draft and its report (SecurityReviewScreen, SkillStudioScreen.kt:485-572): the summary, the four
-  # counts and one card per finding, drawn inside `populated`; the answer's errors are rows of their own.
+  # counts (none for a text that couldn't be read) and one card per finding, drawn inside `populated`; the answer's
+  # errors are rows of their own.
   - id: report
     primitive: StateBlock
     of: check
@@ -498,6 +501,8 @@ acts:
   - {id: entry, present: "held = idle", effect: [{ask: held}]}
   # The held list.
   - {id: paste, present: free, effect: [{set: {door: open}}], was: btn_skill_paste}
+  # Refresh, under a list that couldn't be read. Not for a refusal or a host without the route: asking again changes nothing.
+  - {id: held_refresh, present: "free and held = failed", effect: [{ask: held}]}
   - {id: remove_open, per: skill, present: "free and has_rows", effect: [{set: {remove_result: none}}, {open: remove}], was: "btn_delete_skill_${skill.moduleName}"}
   # The paste door. Its close is drawn in every phase, and a tap outside the door does the same.
   - {id: door_close, present: "door != closed", effect: [{set: {door: closed}}, {drop: [scan]}], was: btn_skill_import_close}
@@ -538,7 +543,8 @@ acts:
   - {id: tool_save, present: "dialog = tool", enabled: "tool_name != blank", reason: mobile.skill_error_tool_name, slots: [reason], effect: [{set: {dialog: none, tools: true}}], was: btn_save_tool}
   - {id: tool_cancel, present: "dialog = tool", effect: [{set: {dialog: none}}], was: btn_cancel_tool}
   - {id: add_param, present: "dialog = tool", effect: [{set: {dialog: param}}], was: btn_add_parameter}
-  - {id: param_cancel, present: "dialog = param", effect: [{set: {dialog: none}}], was: btn_cancel_param}
+  # Back to the tool the parameter is for, with all that was typed for it (dismissDialog); so does a tap outside.
+  - {id: param_cancel, present: "dialog = param", effect: [{set: {dialog: tool}}], was: btn_cancel_param}
   - {id: env_cancel, present: "dialog = env", effect: [{set: {dialog: none}}], was: btn_cancel_env}
   - {id: tag_cancel, present: "dialog = tag", effect: [{set: {dialog: none}}], was: btn_cancel_tag}
   # The preview.
@@ -593,7 +599,7 @@ acts:
   for editing starts blank in the model, because an effect can only blank a text;
   in the Kotlin it starts with the tool's own values.
 * *The draft's own check.* Before the preview the Kotlin runs
-  `SkillDraft.validate()` (`models/SkillImport.kt:256-272`): with a blank name,
+  `SkillDraft.validate()` (`models/SkillImport.kt:261-277`): with a blank name,
   description or instructions, a name with other letters than the agent takes, or
   a tool or variable that lacks a part, Preview stays on the editor and draws an
   untagged list of what is missing (`DraftProblemsCard`), in the bundle's words;
@@ -608,18 +614,22 @@ acts:
   (`SkillImportDialog.kt:141-147`); a tap outside the door closes it too
   (`onDismissRequest`).
 * *Adapters' Import skill.* The Adapters card opens this screen with the paste
-  door already open (`CIRISApp.kt:2989-2995`). In the model that is `paste`.
+  door already open (`CIRISApp.kt:2990-2996`). In the model that is `paste`.
 * *`entry`.* It is the screen asking when it opens, not a press. The tag derived
   for it, `btn_skills_entry`, exists in no Kotlin and is never drawn.
 * *The editor's own back.* `btn_skill_back` (`SkillStudioScreen.kt:245-262`) is
   the top bar's `navigationIcon`, which `ScreenTopBar` drops inside the shell
   (`ui/shell/ScreenTopBar.kt:84-107`), and this screen is always inside it
-  (`CIRISApp.kt:6574-6600`). The shell's own arrow leaves the screen for
-  Adapters (`CIRISApp.kt:6560`), as on every card, so the model has no act for
+  (`CIRISApp.kt:6575-6601`). The shell's own arrow leaves the screen for
+  Adapters (`CIRISApp.kt:6561`), as on every card, so the model has no act for
   it. The preview's and the report's arrows are steps inside the screen
   (`flowNavigationIcon`), drawn always: `preview_back`, `review_back`.
+* *How the file is written.* Its head is YAML, so every value a person typed is
+  written there as a string in quotes: a colon, a `#`, a line break or a bare
+  number would otherwise mean something else, and the AI assistant couldn't read
+  the file or dropped the rest of the line (`SkillFileTextTest`).
 * *What the draft says and the file does not.* `SkillDraft.toSkillMd()`
-  (`models/SkillImport.kt:193`) writes the names of the environment variables and
+  (`models/SkillImport.kt:195`) writes the names of the environment variables and
   no more of them, and not what a tool costs. What the editor asks for besides
   (a variable's description, whether it is required, its default; a tool's cost)
   reaches the AI assistant from no door. What is sent is drawn before Import, so
@@ -633,14 +643,15 @@ prints the same):
 | derived (this model) | the Kotlin today |
 |---|---|
 | `card_skills_studio` | `skill_editing`: the editor's Scaffold (`SkillStudioScreen.kt:241`) |
-| `card_skills_held_section` | `card_skills_held`: the section's column (`SkillsHeld.kt:58`) |
-| `state_skills_held_list` (value: the state) | the same name, on the section's column (`SkillsHeld.kt:59`) |
-| `state_skills_held_list__loading`, `__empty`, `__error`, `__not_on_this_node` | `skills_held_loading`, `skills_held_empty`, `skills_held_error`, `skills_held_not_on_this_node` (`SkillsHeld.kt:67-79`, the last two from `ReadFailureBlock(tagPrefix = "skills_held")`) |
-| `state_skills_held_list__refused` | the same name (`SkillsHeld.kt:72`) |
+| `card_skills_held_section` | `card_skills_held`: the section's column (`SkillsHeld.kt:61`) |
+| `state_skills_held_list` (value: the state) | the same name, on the section's column (`SkillsHeld.kt:62`) |
+| `state_skills_held_list__loading`, `__empty`, `__error`, `__not_on_this_node` | `skills_held_loading`, `skills_held_empty`, `skills_held_error`, `skills_held_not_on_this_node` (`SkillsHeld.kt:70-86`, the last two from `ReadFailureBlock(tagPrefix = "skills_held")`) |
+| `state_skills_held_list__refused` | the same name (`SkillsHeld.kt:75`) |
 | `state_skills_held_list__idle`, `__populated` | none |
-| `row_skills_skill.<skill>`, `btn_skills_remove_open.<skill>` | `item_imported_skill_{module}` (`SkillsHeld.kt:85`), `btn_delete_skill_{module}` (`SkillImportDialog.kt:743`) |
+| `row_skills_skill.<skill>`, `btn_skills_remove_open.<skill>` | `item_imported_skill_{module}` (`SkillsHeld.kt:92`), `btn_delete_skill_{module}` (`SkillImportDialog.kt:743`) |
 | `sheet_skills_remove` and its slots | `sheet_skill_remove`, `skill_remove_fact_1` to `_3`, `skill_remove_note`, `btn_skill_remove_confirm`, `btn_skill_remove_cancel` (`ConfirmSheet(tagPrefix = "skill_remove")`) |
-| `txt_skills_remove_declined`, `txt_skills_remove_unknown` | the same names, under the list (`SkillsHeld.kt:90-95`) |
+| `txt_skills_remove_declined`, `txt_skills_remove_unknown` | the same names, under the list (`SkillsHeld.kt:97-102`) |
+| `btn_skills_held_refresh` | the same name, under the list's error (`SkillsHeld.kt:77`) |
 | `btn_skills_paste`, `btn_skills_door_close`, `btn_skills_source_show`, `btn_skills_analyze`, `btn_skills_door_import`, `btn_skills_door_done` | `btn_skill_paste`, `btn_skill_import_close`, `btn_show_source_url`, `btn_skill_analyze`, `btn_skill_import_confirm`, `btn_skill_import_done` |
 | `input_skills_paste_text`, `input_skills_source` | `input_skill_md`, `input_skill_source_url`, both with input sinks (`SkillImportDialog.kt:92`) |
 | `state_skills_scan_state` (value: the state) | the same name, on the door's column until its import made a skill (`SkillImportDialog.kt:166-169`) |
@@ -655,7 +666,7 @@ prints the same):
 | `input_skills_name`, `input_skills_description`, `input_skills_version`, `input_skills_instructions` | `input_skill_name`, `input_skill_description`, `input_skill_version`, `input_instructions_md` |
 | `btn_skills_preview`, `btn_skills_add_tool`, `btn_skills_tools_add`, `btn_skills_add_env`, `btn_skills_category` | `btn_skill_preview`, `fab_add_tool`, `btn_add_tool`, `btn_add_env_var`, `chip_category` |
 | `row_skills_tool.<tool>`, `btn_skills_tool_edit.<tool>`, `btn_skills_tool_delete.<tool>` | `item_tool_{index}`, `btn_edit_tool_{index}`, `btn_delete_tool_{index}` |
-| `btn_skills_tag_open` | the same name, on "Add a tag" (`SkillStudioCards.kt:191`) |
+| `btn_skills_tag_open` | the same name, on "Add a tag" (`SkillStudioCards.kt:186`) |
 | `card_skills_tool_dialog`, `input_skills_tool_name_field`, `input_skills_tool_description`, `input_skills_tool_cost`, `input_skills_tool_when`, `btn_skills_tool_save`, `btn_skills_tool_cancel`, `btn_skills_add_param` | `dialog_edit_tool`, `input_tool_name`, `input_tool_description`, `input_tool_cost`, `input_tool_when_to_use`, `btn_save_tool`, `btn_cancel_tool`, `btn_add_parameter` |
 | `btn_skills_tool_save__reason` | the same name, above Save while the tool has no name (`SkillStudioDialogs.kt:246-255`) |
 | `card_skills_param_dialog`, `input_skills_param_name`, `_type`, `_description`, `_default`, `opt_skills_param_required_box.<option>`, `btn_skills_param_cancel` | `dialog_edit_parameter`, `input_param_name`, `_type`, `_description`, `_default`, `checkbox_param_required`, `btn_cancel_param` |
@@ -696,7 +707,7 @@ local:
 view:
   # ParameterListItem (SkillStudioDialogs.kt:293), inside the tool dialog.
   - {id: param, primitive: ItemRow, per: param, present: "dialog = tool and params", was: "item_param_$index"}
-  # EnvVarListItem (SkillStudioCards.kt:408), on the variables card.
+  # EnvVarListItem (SkillStudioCards.kt:403), on the variables card.
   - {id: env_var, primitive: ItemRow, per: env_var, present: "editing and envs", was: "item_env_var_$index"}
 acts:
   # enabled = name.isNotBlank(); back to the tool dialog (saveParameter).

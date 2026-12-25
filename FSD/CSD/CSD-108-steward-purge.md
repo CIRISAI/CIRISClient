@@ -5,7 +5,7 @@ extended to generic rows under global trust root moderation (CIRISPersist#1046)
 **Door**: CIRISPersist#1046 (milestone v54.1.0; at v63.2.0 `Engine::steward_purge_execute`, `steward_purge_counted`, `purge_finalize`; routes asked in CIRISServer#756, open) ·
 **CC reading**: CIRISConstitution#165 (proposed rc8 text)
 **Extends**: CSD-065's tier 3 (Descend), the key purge that exists today, and
-the co-scrub, the quorum cosign of 0.5.x that v62 deleted (§1.1). **Placed as** a leaf
+CSD-067's co-scrub, the quorum cosign of 0.5.x that v62 deleted (§1.1). **Placed as** a leaf
 of the Accord card (CSD-067), beside CSD-105
 **Flow**: unwritten. Every tag below is `proposed:`; there is no route to drive
 
@@ -24,7 +24,7 @@ owner: CIRISClient
 ```
 
 > **On v62 (audit of 2026-11-21): stale, and its authority is OPEN.** This card
-> was built on the co-scrub of 0.5.x and the canonical withdraw door. v62 has
+> was built on CSD-067's co-scrub and the canonical withdraw door. v62 has
 > neither: there is no co-scrub, and the withdraw and supersede doors are
 > deleted (only a later bundle un-seats a canonical; Eric's ruling). A counted
 > row on v62 is one statement per signer over one payload, counted by persist and
@@ -138,7 +138,7 @@ not by its name.
   The same primitive is behind `POST /v1/auth/erasure` (CSD-039 §3), but that
   route is the subject's own request and the client cannot reach it today
   (CIRISServer#677).
-* **The quorum cosign is the co-scrub of 0.5.x.** The pattern is propose, hand the
+* **The quorum cosign is CSD-067's co-scrub.** The pattern is propose, hand the
   byte-identical partial to the next holder, cosign until quorum, and read the
   partials still below quorum. On 0.5.x it carried the canonical-server propose,
   cosign and withdraw ops (`withdraw_canonical_role`'s door) and the accord's duty

@@ -196,6 +196,16 @@ class MyDevicesPageTest {
         settle(scene)
     }
 
+    /** Draw until [there] holds: what a test waits for comes when it comes, however busy the computer is. */
+    private fun until(scene: ImageComposeScene, what: String, there: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!there()) {
+            assertTrue(System.currentTimeMillis() < end, "it never came: $what; ${registered.keys}")
+            scene.render().close()
+            Thread.sleep(20)
+        }
+    }
+
     private val approveCard = AddDeviceTags.APPROVE_CARD
     private val changesCard = RosterTags.CARD
 
@@ -430,8 +440,9 @@ class MyDevicesPageTest {
             val before = devices.ownedReads
             owner.listing = AddDeviceList(requests = listOf(held.copy(state = "seated")))
             runBlocking { approve.refreshNow() }
-            pass(scene, readAfterMs.sum() + 1_500)
-            assertEquals(before + readAfterMs.size, devices.ownedReads)
+            until(scene, "the last read") { devices.ownedReads == before + readAfterMs.size }
+            pass(scene, readAfterMs.max() + 600)
+            assertEquals(before + readAfterMs.size, devices.ownedReads, "and none after it")
             assertEquals(listOf(0L, 3_000L, 8_000L), SEAT_READ_AFTER_MS, "what a person's app waits")
             assertTrue("identity_node_row_node-here" in registered, "the list is what the node said: ${registered.keys}")
         }

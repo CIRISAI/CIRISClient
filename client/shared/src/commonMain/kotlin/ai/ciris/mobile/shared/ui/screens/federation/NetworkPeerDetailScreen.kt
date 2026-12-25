@@ -100,15 +100,25 @@ fun NetworkPeerDetailScreen(
     val appearanceSaving by viewModel.appearanceSaving.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.load() }
+    // Where the device refuses a blocked person, blocking and unblocking go through the one panel that says what they do
+    // (CSD-152), and the peer is read again when it did something. Elsewhere `blocked` is the mark it was.
+    val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered()
+    ai.ciris.mobile.shared.ui.components.blockedPeople(setOf(keyId))
+    val refusedNow = ai.ciris.mobile.shared.ui.components.blockedHere(keyId)
+    var refusedBefore by remember(keyId) { mutableStateOf(refusedNow) }
+    LaunchedEffect(refusedNow) {
+        if (refusedNow != refusedBefore) {
+            refusedBefore = refusedNow
+            viewModel.refresh()
+        }
+    }
 
     pendingTrust?.let { target ->
         AlertDialog(
             onDismissRequest = { viewModel.cancelPendingTrust() },
             title = { Text(localizedString("network.peer_detail.confirm_block_title")) },
-            // TODO(CIRISClient#512, CIRISServer#1023): `blocked` is only a label on the node today, and nothing is
-            // refused because of it. The body says exactly that. When a node refuses a blocked
-            // person's messages, calls and requests, the body says what it stops, gated on the
-            // member the node reports for it, never on the version string.
+            // Drawn only on a device that does not name `peer:block`: there `blocked` is a label, nothing is refused
+            // because of it, and the body says exactly that.
             text = { Text(localizedString("network.peer_detail.confirm_block_body")) },
             confirmButton = {
                 TextButton(
@@ -221,13 +231,25 @@ fun NetworkPeerDetailScreen(
                             onOutcome = { viewModel.requestOutcome(it) },
                         )
                     }
-                    item(key = "trust") {
+                    if (!current.peer.keepsAWord) blocking?.let { b ->
+                        item(key = "block") {
+                            BlockSection(blocked = current.peer.refused) { b.ask(keyId, current.peer.aliasOverride, lifting = current.peer.refused) }
+                        }
+                    }
+                    if (current.peer.keepsAWord) item(key = "trust") {
                         TrustStateSection(
                             currentTrust = current.peer.trust,
                             // One flag for both groups: a manual trust change must not
                             // race a mismatch's untrust on the same sideband row.
                             inFlight = writeInFlight,
-                            onTrustChange = { viewModel.requestTrust(it) },
+                            onTrustChange = { word ->
+                                val toBlock = word == PeerTrustState.BLOCKED
+                                when {
+                                    blocking == null -> viewModel.requestTrust(word)
+                                    toBlock != current.peer.refused -> blocking.ask(keyId, current.peer.aliasOverride, lifting = !toBlock)
+                                    !toBlock -> viewModel.requestTrust(word)
+                                }
+                            },
                         )
                     }
                     item(key = "reachability") { ReachabilitySection(reachability = current.reachability) }
@@ -277,7 +299,7 @@ private fun sasReadState(read: SasRead): String = when (read) {
 @Composable
 private fun PeerHeader(peer: LocalPeerState) {
     val clipboard = LocalClipboardManager.current
-    val (icon, tint) = trustGlyph(peer.trust)
+    val (icon, tint) = trustGlyph(peer.shownTrust)
 
     Card(
         modifier = Modifier
@@ -298,7 +320,7 @@ private fun PeerHeader(peer: LocalPeerState) {
                 ) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = trustWord(peer.trust),
+                        contentDescription = trustWord(peer.shownTrust),
                         tint = tint,
                         modifier = Modifier.size(26.dp),
                     )
@@ -395,6 +417,20 @@ private fun TrustStateSection(
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             SavingLine("txt_peer_detail_trust_saving")
+        }
+    }
+}
+
+/** A peer for whom no word is kept: they can be blocked on this device, and unblocked, and nothing else is offered. */
+@Composable
+private fun BlockSection(blocked: Boolean, onPress: () -> Unit) {
+    SectionCard(titleKey = "network.peer_detail.trust_state_title") {
+        if (blocked) {
+            val said = localizedString("mobile.block_row")
+            Text(said, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testable("txt_peer_detail_blocked", said))
+        }
+        TextButton(onClick = onPress, modifier = Modifier.testableClickable("btn_peer_detail_block") { onPress() }) {
+            Text(localizedString(if (blocked) "mobile.block_menu_unblock" else "mobile.block_menu"))
         }
     }
 }

@@ -1,6 +1,7 @@
 package ai.ciris.api.models
 
 import kotlinx.serialization.*
+import kotlinx.serialization.json.JsonElement
 
 /**
  * A configuration step in the adapter wizard.
@@ -14,7 +15,9 @@ data class ConfigurationStep(
     val title: String? = null,
     val description: String? = null,
     val required: Boolean? = null,
-    val fields: List<ConfigurationFieldDefinition>? = null
+    val fields: List<ConfigurationFieldDefinition>? = null,
+    // A select step takes several options. False also where the adapter says nothing of it
+    val multiple: Boolean? = null
 )
 
 /**
@@ -37,7 +40,11 @@ data class ConfigurationFieldDefinition(
     @SerialName("help_text") val helpText: String? = null,
     val description: String? = null,
     // Options for select-type fields
-    val options: List<ConfigurationFieldOption>? = null
+    val options: List<ConfigurationFieldOption>? = null,
+    // Shown, but not editable
+    val readonly: Boolean? = null,
+    // Asked only while another field holds a value: {"field": "...", "values": [...]}, or "equals", or "not_equals"
+    @SerialName("depends_on") val dependsOn: JsonElement? = null
 )
 
 /**

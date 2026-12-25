@@ -18,6 +18,7 @@ import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.ui.screens.CapacityReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.capacityReading
+import ai.ciris.mobile.shared.ui.screens.countWord
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.AdapterOrbit
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
@@ -366,6 +367,12 @@ class InteractViewModel(
         healthJob = null
         trustPollJob?.cancel()
         trustPollJob = null
+        // The detail that was open was asked for again and again as well. Dropped here and not by setSelection, which also
+        // starts such reads: a page that only signs a person out calls none of their routes.
+        selectionPollJob?.cancel()
+        selectionPollJob = null
+        _selectionKind.value = null
+        _selectionDetail.value = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
@@ -2876,8 +2883,8 @@ class InteractViewModel(
                 }
                 SelectionDetail.BusArc(
                     summaryLine = if (status != null) {
-                        "LLM -${status.providersAvailable}/${status.providersTotal} providers -" +
-                            "${status.totalRequests} req -${status.circuitBreakersSummary}"
+                        "LLM -${countWord(status.providersAvailable)}/${countWord(status.providersTotal)} providers -" +
+                            "${countWord(status.totalRequests)} req -${status.circuitBreakersSummary}"
                     } else "LLM bus",
                     bus = kind.bus,
                     messagesSent = status?.totalRequests?.toLong(),

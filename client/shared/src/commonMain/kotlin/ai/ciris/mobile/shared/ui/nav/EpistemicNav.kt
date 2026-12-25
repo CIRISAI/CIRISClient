@@ -231,9 +231,9 @@ sealed class NavSurface(
     /**
      * Accord — the HUMANITY_ACCORD constitutional surface (CIRISServer #41). The
      * entrenched accord family + its `quorum:2/3` kill-switch consensus protocol,
-     * the FIPS / hardware-attested holder roster, what waits for another holder
-     * (with the CC 4.2.1 per-kind visual treatment) and the history, with the two
-     * acts a holder signs: a drill and a halt. The app holds no keys. Live (no gate).
+     * the FIPS / hardware-attested holder roster, and the pending invocations
+     * (with the CC 4.2.1 per-kind visual treatment) the local holder may concur
+     * on. Read view + owner-gated concur; the app holds no keys. Live (no gate).
      */
     object Accord : NavSurface("accord", "Trust Root", CIRISIcons.shield,
         labelKey = "nav.surface.accord")

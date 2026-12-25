@@ -137,7 +137,8 @@
      "id": "graph_switch",
      "primitive": "Action",
      "tags": {
-      "root": "btn_nodes_graph_switch.<node>"
+      "root": "btn_nodes_graph_switch.<node>",
+      "reason": "btn_nodes_graph_switch__reason.<node>"
      },
      "shows": [],
      "sent_from": "action",
@@ -149,7 +150,8 @@
      "id": "switch",
      "primitive": "Action",
      "tags": {
-      "root": "btn_nodes_switch.<node>"
+      "root": "btn_nodes_switch.<node>",
+      "reason": "btn_nodes_switch__reason.<node>"
      },
      "shows": [],
      "sent_from": "action",

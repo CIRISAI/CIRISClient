@@ -506,7 +506,8 @@ device's own copy is deleted unless another file here has the same contents. It 
 a copy of the file outside this app stays where it is. It says nothing about destruction that
 the node did not say.
 
-The file routes do not carry `withdraw_effect`; the transcript of the file's own room does
+From server 0.7.9 on the lists of files carry `withdraw_effect` themselves (`GET /v1/drive`, `GET /v1/chat/{room}/files`),
+and the sheet says it at once. Before, the file routes do not; the transcript of the file's own room does
 (`GET /v1/chat/{room}/messages`), and it answers for a room of one and for a household as
 well. So the sheet asks for it as it opens. Until the answer is there the press is off and
 says why; after ten seconds without one, on a refusal and on a word this app doesn't know,
@@ -670,6 +671,8 @@ instances:
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
+  # In a room's panel, in the place of a file from somebody this device refuses (CSD-152), with Show and Hide.
+  - {id: blocked, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_blocked.$attestationId"}
   # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and on 0.6 since 0.7.7.
   - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld", was: "files_withheld_$attestationId"}
   - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_bytes.$attestationId"}
@@ -789,6 +792,7 @@ acts:
   # (FilesViewModel.cancelAdd: refresh).
   - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}, {ask: drive}, {drop: [meta, holders]}]}
   - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed] or stopped_late)", effect: [{drop: [add]}, {set: {add_result: none, whole_sent: false}}]}
+  - {id: blocked_show, per: file, present: has_rows, effect: [], was: "btn_files_blocked_show.$attestationId"}
   - {id: open, per: file, present: has_rows, effect: [{ask: file}], was: "files_row_$attestationId"}
   - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}], was: btn_file_check_again}
   - {id: close, present: "file != idle", effect: [{drop: [file]}], was: btn_file_close}
@@ -894,7 +898,7 @@ version. Rows marked "not called" are live on the node and not wired here.
 | withdraw a file you wrote | `DELETE /v1/files/{id}?cohort&room_id` | CIRISServer `withdraw_file` | **live**, called. Author only; persist then refuses every read of the bytes (CC 2.3) and holders drop it on their next pass. The confirm (`dialog_file_withdraw`) says that the others in the room no longer see it, what happens to the file's contents, and that a copy outside this app stays (§2.1) |
 | what a withdraw does with the file's contents | `GET /v1/chat/{room}/messages`, the answer's `withdraw_effect.file` | CIRISServer v0.7.8 `src/communities.rs`: `withdraw_effect` (`:1604`). The file routes don't carry it | called — `api/DriveApi.kt` `readWithdrawEffect`, when the confirm opens, never by a listing. The sentence said for each answer: §2.1 |
 | a moderator's takedown of a FILE by legal basis | none yet | CIRISPersist · CIRISServer | **blocked_by CIRISPersist#1160** (persist's signer check cannot authorize a fed-ID moderator); drawn as the unavailable `btn_file_act_takedown_{id}` with that reason |
-| report a file to the room's moderators | none yet | CIRISServer | **blocked_by CIRISServer#665**; drawn as the unavailable `btn_file_act_report_{id}` (CSD-128 is the protected reporter channel) |
+| report a file to the room's moderators | none yet | CIRISServer | **blocked_by CIRISServer#665**; drawn as the unavailable `btn_file_act_report_{id}` before edition 2, and not at all on edition 2, which answers it with 501 (`moderation.report_not_served`) and has no feature word for it (CSD-128 is the protected reporter channel) |
 | a moderator flags a room file | `POST /v1/chat/{room}/items/{attestation_id}/flag {class?: reported\|infohazard}` | CIRISServer `src/contacts_chat.rs` (`adopt/edge-v45` `05cbe665`, for 0.5.246) | called — `api/DriveApi.kt` `moderateItem`. Behind `sheet_moderation_flag`; drawn for a holder of `moderate` only (CSD-065 §2.4). Not on a tag yet; not observed on a node |
 | a moderator clears a file's live flag | `POST /v1/chat/{room}/items/{item_attestation_id}/clear` | CIRISServer, as above | called — `api/DriveApi.kt` `moderateItem`. One step, by the version that carries the flag |
 | appeal a file's flag | `POST /v1/chat/{room}/items/{item_attestation_id}/reconsider {grounds}` | CIRISServer `src/contacts_chat.rs` (`adopt/edge-v45` `e9866938`, for 0.5.246) | called — `api/DriveApi.kt` `appealItem`. Behind `sheet_moderation_appeal`; offered on any flagged file, and the node names who has standing (CSD-065 §2.4). Not on a tag yet; not observed on a node |
@@ -927,7 +931,7 @@ do is a code gap in §6.
 | notes, `GET /v1/notes` | `{self_rooms, notes}`, each note in the message shape (CSD-008). The client reads it so: an answer that has `self_rooms` is decoded as `V62Notes` (`readNotes`) |
 | a body and a file in one message | server bug CIRISServer#922: the body is lost. Open, owner CIRISServer |
 | custody, `GET /v1/files/{id}/custody` | served, in its own 0.6 shape (CSD-107 §3.1). Asked when a receipt opens too, for "Where the bytes are" (§3.3) |
-| withdraw, `DELETE /v1/files/{id}` | served: no request body and no query is read; the row is found in any room the person is in and its author's withdraw is written. Answers `{withdrawn, status_attestation_id}`. Refusals: the owner gate's 401 and 403; 403 `community.delegate_may_not_author`; 403 `community.author_signer_unavailable`; 404 `files.not_found` (an id no room holds, or a row that is not a file); 403 `files.not_yours`; 404 `chat.message_not_found`; 403 `chat.not_the_author`; 502 `chat.write_failed`; 503 `chat.store_unavailable`. A 502 or 503, or no answer, is "not known" and the list is read again. The `chat.*` sentences in en.json are about messages and one is an internal sentence; a file needs its own words (code work list) The client sends it as on 0.5 (`fileAct`, with a `cohort` query the node ignores), so the call works; it is confirmed (owner's ruling, §2.1) |
+| withdraw, `DELETE /v1/files/{id}` | served: no request body and no query is read; the row is found in any room the person is in and its author's withdraw is written. Answers `{withdrawn, status_attestation_id}`. Refusals: the owner gate's 401 and 403; 403 `community.delegate_may_not_author`; 403 `community.author_signer_unavailable`; 404 `files.not_found` (an id no room holds, or a row that is not a file); 403 `files.not_yours`; 404 `chat.message_not_found`; 403 `chat.not_the_author`; 502 `chat.write_failed`; 503 `chat.store_unavailable`. A 502 or 503, or no answer, is "not known" and the list is read again. The `chat.*` sentences in en.json are about messages and chats; a file has its own words (`FILE_REFUSAL_WORDS`). The client sends it as on 0.5 (`fileAct`, with a `cohort` query the node ignores), so the call works; it is confirmed (owner's ruling, §2.1) |
 | the file's row without its bytes, `GET /v1/files/{id}/meta` | served: `{attestation_id, community_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}`, the same member set as a row of the listing. Called when a receipt opens (§3.2) |
 | rename, move, replace: `POST /v1/files/{id}/rename`, `POST /v1/files/{id}/move`, `PUT /v1/files/{id}` | answer 501 `files.revision_awaits_persist` ("Renaming, moving or replacing a file isn't available yet."). The sentence is in en.json. The receipt says so in one line and calls nothing (§3.2) |
 | the bytes, refusals of `GET /v1/files/{id}` | 404 `files.not_found`; 409 `files.bytes_not_held` (the row did not open); 410 `files.withdrawn`; 404 `files.bytes_not_held` (this node holds no blob at the row's digest); 409 `files.key_not_held` (a private room's key for the file has not arrived: a named wait with Check again, like 0.5's `drive.awaiting_key`); 500 `files.digest_mismatch`; 503 `files.blob_plane_failed`; 409 with the wait token as the id (from 0.6.4, `files.chunks_pending` and `blob_no_candidate_holder` while a large file's parts arrive: the named wait, worded for parts); 404 `files.not_found` also for a row that is not a file |

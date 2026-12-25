@@ -92,9 +92,6 @@ class ContactRequestsViewModel(
     /** The unproven invitation whose yes waits on its own confirm. */
     val askingUnproven: StateFlow<ai.ciris.mobile.shared.models.federation.InboxInvite?> = _askingUnproven.asStateFlow()
 
-    /** The unproven invitations this person has answered, by proposal id. The node goes on listing one for some seconds after it took the answer. */
-    private val answeredUnproven = mutableSetOf<String>()
-
     private suspend fun readUnproven(mine: () -> Boolean) {
         val listed = try { api.unproven(nodeUrl()) } catch (x: Exception) {
             if (x is kotlinx.coroutines.CancellationException) throw x
@@ -102,10 +99,9 @@ class ContactRequestsViewModel(
             return
         }
         if (!mine()) return
-        val next = listed.filter { it.proposalId !in answeredUnproven }
-        _unproven.value = next
+        _unproven.value = listed
         // The sheet is about an invitation that waits. One that is gone, or has been proven since, closes it.
-        if (_askingUnproven.value?.let { a -> next.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
+        if (_askingUnproven.value?.let { a -> listed.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
     }
 
     /** Ask to accept an unproven invitation; the confirm says that this device can't tell who sent it. */
@@ -130,7 +126,6 @@ class ContactRequestsViewModel(
     private fun answerUnproven(invite: ai.ciris.mobile.shared.models.federation.InboxInvite, accept: Boolean) =
         answer(if (accept) "acceptUnproven" else "declineUnproven") {
             api.answerUnproven(nodeUrl(), invite.proposalId, accept)
-            answeredUnproven += invite.proposalId
             _unproven.value = _unproven.value.filterNot { it.proposalId == invite.proposalId }
             if (accept) ContactRequestNotice.UNPROVEN_ACCEPTED else ContactRequestNotice.UNPROVEN_DECLINED
         }
@@ -337,7 +332,6 @@ class ContactRequestsViewModel(
         epoch += 1
         stopPolling()
         beginVisit()
-        answeredUnproven.clear()
         _busy.value = false
     }
 }

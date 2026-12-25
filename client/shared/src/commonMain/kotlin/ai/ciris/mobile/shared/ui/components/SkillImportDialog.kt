@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.ui.screens.SecuritySummaryCard
 import ai.ciris.mobile.shared.ui.screens.SkillSaidLine
 import ai.ciris.mobile.shared.ui.screens.SkillScanFailed
 import ai.ciris.mobile.shared.ui.screens.skillDeclinedText
+import ai.ciris.mobile.shared.ui.shell.GrowingTopBar
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
@@ -128,7 +129,7 @@ fun SkillImportDialog(
         ) {
             Scaffold(
                 topBar = {
-                    TopAppBar(
+                    GrowingTopBar(
                         title = {
                             Text(
                                 when {
@@ -357,7 +358,7 @@ private fun PreviewAsCards(
         SimpleField(localizedString("mobile.skill_field_name"), preview.name)
         SimpleField(localizedString("mobile.skill_field_desc"), preview.description)
         SimpleField(localizedString("mobile.skill_field_version"), "v${preview.version}")
-        SimpleField(localizedString("mobile.skill_field_name_hint"), preview.moduleName)
+        SimpleField(localizedString("mobile.adapter_remove_fact_adapter"), preview.moduleName)
     }
 
     // Card 2: Tools (always visible)

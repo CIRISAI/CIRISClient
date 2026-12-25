@@ -187,6 +187,25 @@ class VerifyAgentDrawnTest {
         }
     }
 
+    /** A device too old to say what it can do says that, and promises nothing of a newer one: in every language it is one sentence. */
+    // csd-case: CSD-087 caps=ok
+    @Test
+    fun aDeviceTooOldToSayPromisesNoNewerOne() {
+        FirstRunKit.Scene(420, 900, 1f) {
+            FirstRunKit.Themed { VerifyAgentScreen(capabilities = NodeCapabilities.UNDECLARED, nodeUrl = "n", onLookup = { LookupResult.NotFound }, onBack = {}) }
+        }.use { scene ->
+            scene.frames(3)
+            assertEquals("not_on_this_node", text("state_verify_declared"))
+            assertEquals(words("verify_undeclared_body"), text("state_verify_declared__not_on_this_node"))
+        }
+        val bundles = File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" && f.name != "manifest.json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        for (bundle in bundles) {
+            val said = Regex(""""verify_undeclared_body": "([^"]*)"""").find(bundle.readText())?.groupValues?.get(1).orEmpty()
+            assertTrue(said.isNotBlank() && said.count { it in ".。।။።۔" } <= 1, "${bundle.name}: $said")
+        }
+    }
+
     // csd-case: CSD-087 lookup.answer=not_served
     @Test
     fun aRouteTheDeviceDoesNotServeIsSaidAsThat() {
@@ -232,7 +251,7 @@ class VerifyAgentDrawnTest {
         assertTrue("var capabilitiesAsked by remember(effectiveNodeUrl) { mutableStateOf(true) }" in app, "nothing is answered yet when the app starts")
         val asks = Regex("""(capabilitiesAsked = true\s*)?apiClient\.getNodeCapabilities\(effectiveNodeUrl\)""").findAll(app).toList()
         assertTrue(asks.isNotEmpty() && asks.all { it.groupValues[1].isNotEmpty() }, "asked without a word: ${asks.map { it.value }}")
-        assertTrue(Regex("""nodeCapabilities = caps\s*capabilitiesAsked = false""").containsMatchIn(app), "an answer came and it is still said to be asked")
+        assertTrue(Regex("""nodeCapabilities = ai\.ciris\.mobile\.shared\.api\.knownAfter\(caps, nodeCapabilities\)\s*capabilitiesAsked = false""").containsMatchIn(app), "an answer came and it is still said to be asked")
     }
 
     /** Every way back leads to the screen that opened this one: the page's Back, the shell's and the system's. */

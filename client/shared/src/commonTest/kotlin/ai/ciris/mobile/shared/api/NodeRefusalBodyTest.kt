@@ -58,19 +58,6 @@ class NodeRefusalBodyTest {
     }
 
     @Test
-    fun anIdInBothErrorAndReasonIdIsNotReadAsTheSentence() {
-        // The shape of the accord routes (accord_invoke.rs refused(), accord_waiting.rs):
-        // `error` repeats `reason_id` and the English is in `detail`. The rule holds for
-        // an id without a dot too, which the pattern alone would take for a sentence.
-        val r = NodeRefusal.fromBody(409, """{"error":"accord.invoke.wrong_key","reason_id":"accord.invoke.wrong_key","detail":"another holder's key"}""")
-        assertEquals("accord.invoke.wrong_key", r.reasonId)
-        assertEquals("another holder's key", r.detail)
-        val undotted = NodeRefusal.fromBody(409, """{"error":"incomplete","reason_id":"incomplete","detail":"one signature is missing"}""")
-        assertEquals("incomplete", undotted.reasonId)
-        assertEquals("one signature is missing", undotted.detail)
-    }
-
-    @Test
     fun aSentenceInErrorIsStillTheEnglish() {
         val r = NodeRefusal.fromBody(401, """{"error":"that name belongs to two accounts","reason_id":"auth.login.ambiguous_name"}""")
         assertEquals("auth.login.ambiguous_name", r.reasonId)

@@ -40,7 +40,7 @@
       "note": "The 0.5.x registry. AccordViewModel reads GET /v1/accord/holders (served, accord_invoke.rs:187) on edition 2 and this only in the else-branch, which the classifier cannot read as an edition-1 gate."
     },
     "GET /v1/accord/family": {
-      "category": "unclassified",
+      "category": "ungated",
       "methods": [
         "CIRISApiClient.getAccordFamily"
       ],
@@ -50,6 +50,34 @@
       "category": "ungated",
       "methods": [
         "CIRISApiClient.getAccordFamilyHistory"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/final-genesis": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFinalGenesisStatus"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/final-genesis/amend": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFinalGenesisAmendStatus"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/final-genesis/recovery-keys": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getFinalGenesisRecoveryKeys"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "GET /v1/accord/genesis/remint-source": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.getGenesisRemintSource"
       ],
       "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
     },
@@ -80,20 +108,6 @@
         "CIRISApiClient.getFederationPeerSAS"
       ],
       "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
-    "GET /v1/mesh-config": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.getMeshConfig"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
-    },
-    "GET /v1/mesh-config/history": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.getMeshConfigHistory"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "GET /v1/registry/lookup": {
       "category": "ungated",
@@ -128,6 +142,76 @@
         "CIRISApiClient.getWatchlist"
       ],
       "note": "Not mounted on 0.6: v0.7.5 has no /v1/safety router (only the workload prefix). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-066."
+    },
+    "GET /v1/self/blocked": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.listBlockedPeople"
+      ],
+      "note": "In server 0.7.9, after the pinned 0.7.8: everybody this device refuses. Without it (404) the app asks about each person by themselves (CSD-152). Goes at the re-pin."
+    },
+    "POST /v1/accord/announce": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.initiateAnnounce"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/amend/finish": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.finishFinalGenesisAmend"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/amend/plan": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.planFinalGenesisAmend"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/amend/sign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.signFinalGenesisAmend"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/finish": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.finishFinalGenesis"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/plan": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.planFinalGenesis"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/recovery-key": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.verifyFinalGenesisRecoveryKey"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/final-genesis/sign": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.signFinalGenesis"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
+    },
+    "POST /v1/accord/invocation/concur": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.concurInvocation"
+      ],
+      "note": "Accord ceremony route; edition 2 retires or moves the in-app ceremony (AccordEditionGate). Unconfirmed whether the client gates every call; classifier saw no edition test."
     },
     "POST /v1/admin/reader/decline": {
       "category": "ungated",
@@ -262,7 +346,7 @@
       "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
     },
     "POST /v1/families/{}/members": {
-      "category": "ungated",
+      "category": "unclassified",
       "methods": [
         "CIRISApiClient.addFamilyMember",
         "ClientHouseholds.addMember"
@@ -283,20 +367,6 @@
         "CIRISApiClient.fetchFederationContent"
       ],
       "note": "Not mounted on 0.6 (compose.rs:1587-1592 'rev 20: not mounted'; federation_surface.rs drops fetch_content from the advertised capabilities). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. The Content tile still offers it: follow-up. CSD-047/051: 0.6: pending (CIRISServer)."
-    },
-    "POST /v1/mesh-config/durable": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.postMeshConfigDurable"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
-    },
-    "POST /v1/mesh-config/relief": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.postMeshConfigRelief"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "POST /v1/mesh/relay": {
       "category": "unclassified",

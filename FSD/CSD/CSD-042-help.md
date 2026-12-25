@@ -97,8 +97,10 @@ A person reaches Help in two ways, and it is the same page in both.
   in `HelpDoor.kt`). It lays the page over the one the person is on, which stays
   composed behind it, so nothing typed or waited for there is lost, and out of
   reach, so no key meant for Help presses what lies under it; Help's back arrow or
-  the phone's back returns to it. The starting page stops turning through the
-  languages while Help lies over it, so Help is read in the person's own.
+  the phone's back returns to it. When the start ends while Help is read, Help
+  stays, and its back leads to the app that opened behind it. The starting page
+  stops turning through the languages while Help lies over it, so Help is read in
+  the person's own.
 
 **No reads, no writes, no context.** `HelpScreen` takes `onNavigateBack`, this
 device's version as a string and a `Modifier`: no `apiClient`, no mode, no

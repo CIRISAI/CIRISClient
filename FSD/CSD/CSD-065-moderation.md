@@ -71,19 +71,6 @@ owner: CIRISClient
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ModerationScreen.kt
   open_while: '"moderation\.ladder\.(catalogue|delegations|preview)_unreadable",\s*"detail"'
-- id: hide-again-not-offered
-  card: 'a person who chose to see a held message or file can have it held again, for themselves (section 2.4)'
-  code: 'nothing calls POST /v1/chat/{room}/items/{item_attestation_id}/hide (served since 0.7.7), so from this app a Reveal is for good'
-  issue: 'CIRISClient#718'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: '/hide"'
-- id: room-flags-not-read
-  card: 'a moderator''s own list of what is flagged in the room is read from the device (section 2.4)'
-  code: 'nothing calls GET /v1/chat/{room}/flags or GET /v1/chat/{room}/items/{item_attestation_id}/moderation (served since 0.7.7), and no page lists what is flagged'
-  issue: 'CIRISClient#512'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_until: '/v1/chat/[^"\n]*/flags"'
-  blocked_on: 'CIRISClient#512: a moderator''s acts stay off until they are proven on a real node'
 ```
 
 **Model.** What this card draws and offers, cited from CIRISConstitution's formal model (pinned in `packaging/model/`) and held to it by `packaging/check_csd_model.py`: a modelled state the card leaves out, or a signer, policy or confirm that differs, fails CI.
@@ -906,8 +893,9 @@ for everyone, the author and the moderator included. Its `unopened_reason` is `w
   0.5.243 sentence, the note and Reveal.
 * A refused choice is drawn by its id; `moderation.cannot_be_shown` (409) is what a node answers where
   nothing can open the item.
-* Nothing here flags, reports, clears, appeals or rules: on an edition 2 node those acts are not drawn,
-  on a message or on a file (CIRISClient#512).
+* On an edition 2 node flag and clear are drawn only where it names `room:moderation` (server 0.7.9), on a message and on
+  a file, with one kind of flag, `infohazard`: CSD-153. Reporting, appealing, ruling and moderating an author are not
+  drawn there (CIRISClient#512).
 
 **Reveal (server 0.5.243).** Flags come only from holders of the room's
 `moderate` duty. A withheld message shows why and offers Reveal
@@ -920,11 +908,11 @@ appeal's standing. Delegates are refused.
 
 **Hide again (server 0.7.7).** The choice can be taken back: `POST /v1/chat/{room}/items/{item_attestation_id}/hide`
 withdraws this viewer's own consent, and the item is held on their devices again (CC 4.5.13). It opens nothing to
-anybody, so it is one step. The app doesn't offer it yet (gap `hide-again-not-offered`).
+anybody, so it is one step. The app offers it under a message, and in a file's receipt, that this person chose to see, where the device names `room:moderation` (CSD-153).
 
 **What is flagged in the room (server 0.7.7).** `GET /v1/chat/{room}/flags` lists every flagged item with who flagged
 it, as what and when, and whether it was cleared; `GET /v1/chat/{room}/items/{item_attestation_id}/moderation` reads one
-item. They are for a moderator's own list, which comes with the acts themselves (CIRISClient#512; gap `room-flags-not-read`).
+item. The first is a moderator's own list, "Flagged in this chat" (CSD-153); the app doesn't read the second.
 
 **Appeal and ruling (server 0.5.246, CC 4.5.5).** A flag can be appealed, and a
 reviewer of the room rules on the appeal:

@@ -58,14 +58,16 @@ class NetworkPeerDetailDrawnTest {
         var codeSays: () -> FederationPeerSASResponse = { throw NodeRefusal(null, null, 404) },
         var changeSays: () -> Unit = {},
         var keeps: Boolean = true,
+        val key: String = KEY,
     ) : PeerSidebandApi {
         var trust = PeerTrustState.TRUSTED
+        var refused = false
         var look: PeerAppearance? = null
         var reading: CompletableDeferred<Unit>? = null
         var writing: CompletableDeferred<Unit>? = null
         val sent = mutableListOf<String>()
         private fun peer() = LocalPeerState(
-            keyId = KEY, pubkeyEd25519Base64 = "AA==", canonical = false, trust = trust,
+            keyId = key, pubkeyEd25519Base64 = "AA==", canonical = false, trust = trust, refused = refused,
             firstSeen = Instant.fromEpochSeconds(0), appearance = look,
         )
         override suspend fun getFederationPeer(keyId: String): FederationPeerDetailResponse {
@@ -87,10 +89,14 @@ class NetworkPeerDetailDrawnTest {
         }
     }
 
-    private fun page(device: Device, height: Int = 2400, steps: (look: (Int) -> Unit) -> Unit) {
+    private fun page(device: Device, height: Int = 2400, blocking: ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel? = null, steps: (look: (Int) -> Unit) -> Unit) {
         val none = CIRISApiClient(baseUrl = "http://127.0.0.1:1")
-        val vm = NetworkPeerDetailViewModel(none, KEY, device).also { made += it }
-        FirstRunKit.Scene(420, height, 1f) { FirstRunKit.Themed { NetworkPeerDetailScreen(none, KEY, vm) } }.use { s -> steps { s.frames(it) } }
+        val vm = NetworkPeerDetailViewModel(none, device.key, device).also { made += it }
+        FirstRunKit.Scene(420, height, 1f) {
+            FirstRunKit.Themed {
+                androidx.compose.runtime.CompositionLocalProvider(ai.ciris.mobile.shared.ui.components.LocalBlockPerson provides blocking) { NetworkPeerDetailScreen(none, device.key, vm) }
+            }
+        }.use { s -> steps { s.frames(it) } }
     }
 
     private fun words(tag: String) = drawn[tag]?.text
@@ -217,6 +223,34 @@ class NetworkPeerDetailDrawnTest {
             assertEquals("Only this device's owner can change this. Sign in as the owner and try again.", line?.text)
             assertTrue(line!!.y in 0 until 420, "drawn where a person sees it: $line")
         }
+    }
+
+    /** The server keeps no word for a person's id: none is offered or drawn as chosen, and only blocking is there (CSD-152). */
+    @Test
+    fun aPersonIsOfferedBlockingAndNoWordOfTrust() {
+        val block = ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel(object : ai.ciris.mobile.shared.viewmodels.BlockPersonApi {
+            override suspend fun everybody() = emptySet<String>()
+            override suspend fun refuses(person: String) = false
+            override suspend fun rooms() = emptyList<ai.ciris.mobile.shared.models.federation.CommunityRoom>()
+            override suspend fun block(person: String) = error("nothing is sent by opening the panel")
+            override suspend fun unblock(person: String) = error("nothing is sent by opening the panel")
+        }, { true }).also { made += it }
+        val person = Device(key = "urn:ietf:params:oauth:ckt:sha-256:abc")
+        page(person, blocking = block) { look ->
+            look(4)
+            assertFalse("seg_trust_state" in drawn || "btn_trust_trusted" in drawn, "no word is offered: ${drawn.keys}")
+            press("btn_peer_detail_block"); look(4)
+            assertEquals(false, block.panel.value?.lifting)
+            assertTrue(person.sent.isEmpty())
+        }
+        block.close()
+        page(Device(key = "urn:x").apply { refused = true }, blocking = block) { look ->
+            look(4)
+            assertEquals("You blocked this person on this device.", words("txt_peer_detail_blocked"))
+            press("btn_peer_detail_block")
+            assertEquals(true, block.panel.value?.lifting)
+        }
+        page(person) { look -> look(4); assertFalse("btn_peer_detail_block" in drawn || "seg_trust_state" in drawn, "a device whose block stops nothing") }
     }
 
     private companion object {

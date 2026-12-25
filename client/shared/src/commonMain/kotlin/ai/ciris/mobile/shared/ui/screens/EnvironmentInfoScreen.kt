@@ -246,7 +246,8 @@ fun EnvironmentInfoScreen(
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
+                        text = if (sources?.size == 1) localizedString("mobile.env_context_enrichment_one")
+                            else localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -751,7 +752,7 @@ private fun SmartEnrichmentCard(key: String, value: String) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         getEnrichmentIcon(key),
                         contentDescription = null,
@@ -948,7 +949,7 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         getDomainIcon(group),
                         contentDescription = group,
@@ -959,7 +960,8 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                     Text(
                         text = inWords(group),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(

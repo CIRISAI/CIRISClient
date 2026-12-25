@@ -45,10 +45,10 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
  * A field report from any of them was previously a screenshot; this makes it a
  * file.
  *
- * ONE implementation, three call sites, on purpose, and one version/environment
- * fetch behind it ([DebugBundle.environment]): a bundle from login and a bundle
- * from chat describing the same build differently is how a support thread wastes
- * its first two replies.
+ * ONE implementation, three call sites, on purpose. The version/environment
+ * fetch behind it ([DebugBundle.environment]) was already growing a second copy
+ * in FailurePanel — a bundle from login and a bundle from chat describing the
+ * same build differently is how a support thread wastes its first two replies.
  *
  * Both routes out are offered because both fail differently: saving needs
  * writable storage, copying needs a clipboard service, and on the platforms

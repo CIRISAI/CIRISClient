@@ -29,6 +29,16 @@ def test_each_platform_loads_the_variants_only_where_test_mode_is_known():
     assert ios.count("UxVariants.load(") == 1, "iOS: a second load outside the test-mode branch"
 
 
+def test_the_pretend_call_is_read_where_test_mode_is_known_and_nowhere_else():
+    """A call drawn from figures (CSD-134 §2.8) never stands in a person's app: one host reads for it, in that same
+    branch, and the reader itself takes nothing without test mode (PretendCallTest)."""
+    desk = _read("desktopApp/src/main/kotlin/ai/ciris/desktop/Main.kt")
+    m = re.search(r"if \(TestAutomationServer\.isTestModeEnabled\(\)\) \{(.*?)\n    \} else", desk, re.S)
+    assert m and "PretendCall.load(System.getenv(), testMode = true)" in m.group(1), "desktop: inside the test-mode branch"
+    loads = [p for p in CLIENT.glob("*/src/*[mM]ain*/**/*.kt") if "PretendCall.load(" in p.read_text(encoding="utf-8")]
+    assert [p.name for p in loads] == ["Main.kt"] and desk.count("PretendCall.load(") == 1, loads
+
+
 def test_every_state_reports_the_variants():
     shared = _read("shared/src/commonMain/kotlin/ai/ciris/mobile/shared/testing/TestAutomationHandler.kt")
     assert "variants = UxVariants.reported()" in shared, "Android and iOS answer /state through the shared handler"

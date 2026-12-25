@@ -114,6 +114,8 @@ data class FederationPeerSASUpdateResponse(
 @Serializable
 data class FederationPeerTrustUpdateRequest(
     val trust: PeerTrustState,
+    /** Sent only as `true`, with `blocked`, to a server that names `peer:block`: an older one refuses a member it doesn't know. */
+    val refuse: Boolean? = null,
 )
 
 /**

@@ -215,7 +215,7 @@ fun ConsentScreen(
                     stream = stream,
                     name = streamName(consentData, stream.id),
                     isActive = stream.id == consentData.currentStream,
-                    offReason = when {
+                    noRequest = when {
                         !unnamed -> null
                         partnershipOptions == null -> localizedString("mobile.state_loading")
                         else -> localizedString("mobile.consent_partner_unread")
@@ -497,7 +497,7 @@ private fun PartnershipPendingBanner(modifier: Modifier = Modifier) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = localizedString("consent_pending_desc"),
+                text = localizedString("mobile.consent_pending_desc"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SemanticColors.Default.onSuccess
             )
@@ -542,8 +542,8 @@ private fun StreamCard(
     stream: ConsentStreamInfo,
     name: String,
     isActive: Boolean,
-    /** Why the button is off for a reason other than being the current one; null when it is not. */
-    offReason: String?,
+    /** Why no partnership can be asked for now, on the partnered card; null when it can, and on the other two. */
+    noRequest: String?,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -624,8 +624,8 @@ private fun StreamCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val on = !isActive && offReason == null
-            OffReason("btn_stream_${stream.id}", off = !isActive && offReason != null, reason = offReason.orEmpty(), maxLines = 4)
+            val on = !isActive && noRequest == null
+            if (noRequest != null) OffReason("btn_stream_partnered", off = !isActive, reason = noRequest, maxLines = 4)
             Button(
                 onClick = onSelect,
                 enabled = on,
