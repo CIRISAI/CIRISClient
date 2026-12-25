@@ -40,15 +40,15 @@ data class NodeCodeShareResponse(
     val contactCodeUnavailable: String? = null,
 ) {
     /**
-     * This NODE's code: for adding this device to a person's own devices and for
-     * claiming it. It names a node and no person, so it is never a contact code:
+     * This NODE's code: for adding this device to a person's own devices, which is
+     * claiming it. Both read this form only: [contactCode] is refused there. It names a node and no person, so it is never a contact code:
      * added on People it answers `kind: node` and there is no one to chat with
      * (CSD-005 §3.1). A person's code is `GET /v1/self/contact-code` only (CSD-092).
      */
-    val shareCode: String get() = contactCode?.takeIf { it.isNotBlank() } ?: code
+    val claimCode: String? get() = code.takeIf { it.isNotBlank() }
 
-    /** What a QR of [shareCode] says: the payload sent with that very code, or null when none was sent with it. */
-    val shareQrPayload: String? get() = (if (contactCode.isNullOrBlank()) qrPayload else contactQrPayload)?.takeIf { it.isNotBlank() }
+    /** What a QR of [claimCode] says, or null when none was sent. */
+    val claimQrPayload: String? get() = qrPayload.takeIf { it.isNotBlank() }
 }
 
 /**

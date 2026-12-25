@@ -198,8 +198,8 @@ class NetworkIdentityPageTest {
         wire.answers[CODE] = 200 to """{"code":"CIRIS-V1-AAAA","qr_payload":"CIRISV1AAAA","key_id":"k","contact_code":"CIRIS-V4-BBBB","contact_qr_payload":"CIRISV4BBBB"}"""
         page().use { page ->
             page.settled()
-            assertEquals("CIRIS-V4-BBBB", page["text_my_node_code"])
-            assertEquals("CIRISV4BBBB", page["qr_network_identity_code_qr"])
+            assertEquals("CIRIS-V1-AAAA", page["text_my_node_code"])
+            assertEquals("CIRISV1AAAA", page["qr_network_identity_code_qr"], "a V4 code sent beside it is refused by both uses the words name")
         }
     }
 
