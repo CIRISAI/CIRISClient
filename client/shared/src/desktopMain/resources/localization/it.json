@@ -1443,6 +1443,7 @@
     "interact_runtime_unreadable": "Questo accesso non può vedere né modificare se l'assistente IA è in pausa.",
     "interact_runtime_unconfirmed": "Non è stato possibile stabilire se l'assistente IA lo abbia ricevuto. Ciò che dice ora è mostrato qui.",
     "interact_send_unconfirmed": "L'assistente IA non ha confermato di aver ricevuto il tuo messaggio. Se lo ha fatto, la sua risposta apparirà qui.",
+    "interact_send_stopped": "Hai fermato il tuo assistente IA, quindi non ha finito di rispondere a questo messaggio.",
     "interact_send_unconfirmed_mark": "Non confermato",
     "interact_send_needs_content": "Digita un messaggio o allega un file per inviarlo.",
     "interact_attach_full": "Questo messaggio contiene già il numero massimo di file.",
@@ -6046,7 +6047,9 @@
       "nothing_body": "Nessun assistente IA è in esecuzione o sta agendo su questo dispositivo, quindi non c'è nulla da fermare. Il pulsante è qui comunque, nello stesso posto, perché lo è sempre.",
       "fact_keeps_desktop": "I tuoi file, i tuoi cerchi e ogni registrazione restano. Questo dispositivo va offline insieme al tuo assistente IA finché non riapri di nuovo l'app.",
       "stopped": "Il tuo assistente IA si è fermato. Riapri l'app per avviarlo di nuovo.",
-      "still_running": "Al tuo assistente IA è stato chiesto di fermarsi, ma sta ancora rispondendo. Premi di nuovo se continua a funzionare."
+      "still_running": "Al tuo assistente IA è stato chiesto di fermarsi, ma sta ancora rispondendo. Premi di nuovo se continua a funzionare.",
+      "still_ending": "Il tuo assistente IA si sta ancora arrestando.",
+      "unclear": "L'arresto è stato accettato, ma questo dispositivo non può dire se il tuo assistente IA si è fermato."
     },
     "back": "Indietro",
     "destination": {

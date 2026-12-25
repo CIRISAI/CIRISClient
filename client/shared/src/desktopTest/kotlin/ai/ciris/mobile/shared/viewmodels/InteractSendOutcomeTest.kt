@@ -136,6 +136,40 @@ class InteractSendOutcomeTest {
         }
     }
 
+    /** A message it was still answering comes back as a 500 when the stop takes the assistant: that is why, and no error. */
+    @Test
+    fun aMessageThatWasOpenWhenTheAssistantWasStoppedSaysSo() = runBlocking {
+        for (stops in listOf(true, false)) {
+            val stopped = java.util.concurrent.CountDownLatch(if (stops) 1 else 0)
+            val pool = java.util.concurrent.Executors.newCachedThreadPool()
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+                executor = pool
+                createContext("/") { ex ->
+                    ex.requestBody.use { it.readBytes() }
+                    val status = when (ex.requestURI.path) {
+                        "/v1/agent/interact" -> { stopped.await(10, java.util.concurrent.TimeUnit.SECONDS); Thread.sleep(if (stops) 300 else 0); 500 }
+                        "/v1/system/shutdown" -> 200
+                        else -> 404
+                    }
+                    val bytes = """{"data":{"status":"ok"}}""".toByteArray()
+                    ex.sendResponseHeaders(status, bytes.size.toLong())
+                    ex.responseBody.use { it.write(bytes) }
+                    if (ex.requestURI.path == "/v1/system/shutdown") stopped.countDown()
+                }
+                start()
+            }
+            try {
+                val vm = InteractViewModel(CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok")).also { made += it }
+                vm.onInputTextChanged("are you there"); vm.sendMessage()
+                if (stops) vm.shutdown(emergency = true)
+                vm.settled()
+                val said = vm.messages.value.single { it.type == MessageType.SYSTEM }.text
+                val key = if (stops) "mobile.interact_send_stopped" else "mobile.interact_send_unconfirmed"
+                assertEquals(ai.ciris.mobile.shared.localization.LocalizationHelper.getString(key), said)
+            } finally { server.stop(0); pool.shutdownNow() }
+        }
+    }
+
     /** The log's last lines go into a bug report a person hands over: what was said in the chat is not in them. */
     @Test
     fun whatIsSaidInTheChatStaysOutOfTheLog() = runBlocking {

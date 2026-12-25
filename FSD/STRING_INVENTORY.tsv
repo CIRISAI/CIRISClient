@@ -3757,7 +3757,7 @@ mobile.interact_attachment_unsupported_type	client	client	literal	-	-	-	-
 mobile.interact_attachments	client	client	literal	-	-	-	-
 mobile.interact_clear	client	client	literal	-	76	differs:28	-
 mobile.interact_close	client	client	literal	-	52	differs:6	-
-mobile.interact_connected	client	client	literal	-	270	differs:4	-
+mobile.interact_connected	client	client	dynamic	-	270	differs:4	-
 mobile.interact_credits_free	client	client	literal	-	-	-	-
 mobile.interact_credits_renew	client	client	literal	-	-	-	-
 mobile.interact_credits_today	client	client	literal	-	-	-	-
@@ -3842,6 +3842,7 @@ mobile.interact_send_held	client	client	literal	-	-	-	-
 mobile.interact_send_held_owner	client	client	literal	-	-	-	-
 mobile.interact_send_needs_content	client	client	literal	-	-	-	-
 mobile.interact_send_not_allowed	client	client	literal	-	-	-	-
+mobile.interact_send_stopped	client	client	literal	-	-	-	-
 mobile.interact_send_taken_held	client	client	literal	-	-	-	-
 mobile.interact_send_unconfirmed	client	client	literal	-	-	-	-
 mobile.interact_send_unconfirmed_mark	client	client	literal	-	231	differs:8	-
@@ -6373,9 +6374,11 @@ nav.stop.not_confirmed	client	client	literal	-	-	-	-
 nav.stop.nothing_body	client	client	literal	-	-	-	-
 nav.stop.nothing_title	unclaimed	-	-	-	-	-	-
 nav.stop.sent	client	client	literal	-	-	-	-
+nav.stop.still_ending	client	client	literal	-	-	-	-
 nav.stop.still_running	client	client	literal	-	-	-	-
 nav.stop.stopped	client	client	literal	-	-	-	-
 nav.stop.title	client	client	literal	-	-	-	-
+nav.stop.unclear	client	client	literal	-	-	-	-
 nav.stop_everything	client	client	literal	-	386	same	-
 nav.surface.accord	client	client	literal	-	143	same	-
 nav.surface.accord_ceremony	unclaimed	-	-	-	130	same	-

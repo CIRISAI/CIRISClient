@@ -39,7 +39,6 @@ import ai.ciris.mobile.shared.viewmodels.ChatsRow
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
 import ai.ciris.mobile.shared.viewmodels.LookedAt
 import ai.ciris.mobile.shared.api.ChatWithPerson
-import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
 import androidx.compose.foundation.layout.Arrangement

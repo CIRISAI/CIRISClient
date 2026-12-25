@@ -1200,6 +1200,7 @@
     "interact_runtime_unreadable": "Cette connexion ne peut pas voir ni modifier si l'assistant IA est en pause.",
     "interact_runtime_unconfirmed": "Impossible de déterminer si l'assistant IA a bien reçu cela. Ce qu'il indique maintenant est affiché ici.",
     "interact_send_unconfirmed": "L'assistant IA n'a pas confirmé avoir reçu votre message. S'il l'a reçu, sa réponse apparaîtra ici.",
+    "interact_send_stopped": "Vous avez arrêté votre assistant IA, il n'a donc pas fini de répondre à ce message.",
     "interact_send_unconfirmed_mark": "Non confirmé",
     "interact_send_needs_content": "Saisissez un message ou joignez un fichier pour l'envoyer.",
     "interact_attach_full": "Ce message contient déjà autant de fichiers que possible.",
@@ -6046,7 +6047,9 @@
       "nothing_body": "Aucun assistant IA ne fonctionne ni n'agit sur cet appareil, il n'y a donc rien à arrêter. Le bouton est quand même ici, au même endroit, parce qu'il y est toujours.",
       "fact_keeps_desktop": "Vos fichiers, vos cercles et chaque enregistrement restent. Cet appareil passe hors ligne avec votre assistant IA jusqu'à ce que vous rouvriez l'application.",
       "stopped": "Votre assistant IA s'est arrêté. Rouvrez l'application pour le démarrer.",
-      "still_running": "Il a été demandé à votre assistant IA de s'arrêter et il répond encore. Appuyez à nouveau s'il continue de fonctionner."
+      "still_running": "Il a été demandé à votre assistant IA de s'arrêter et il répond encore. Appuyez à nouveau s'il continue de fonctionner.",
+      "still_ending": "Votre assistant IA est encore en train de s'arrêter.",
+      "unclear": "L'arrêt a été accepté, mais cet appareil ne peut pas savoir si votre assistant IA s'est arrêté."
     },
     "back": "Retour",
     "destination": {

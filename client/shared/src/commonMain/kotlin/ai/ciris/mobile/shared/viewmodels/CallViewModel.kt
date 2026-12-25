@@ -17,6 +17,7 @@ import ai.ciris.mobile.shared.calls.media.MeasuringSink
 import ai.ciris.mobile.shared.calls.media.opusAvailable
 import ai.ciris.mobile.shared.calls.media.toImageBitmap
 import ai.ciris.mobile.shared.calls.personKeyOf
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -722,7 +723,7 @@ class CallViewModel(
                     mic.start(onFrame)
                 } catch (e: Exception) {
                     started = false
-                    PlatformLogger.w(CALL_LOG_TAG, "[audio] the microphone did not start: ${e::class.simpleName}: ${e.message}")
+                    PlatformLogger.w(CALL_LOG_TAG, "[audio] the microphone did not start: ${errorForLog(e)}")
                     runCatching { mic.stop() }
                 }
             }

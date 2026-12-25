@@ -141,7 +141,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-142](CSD-142-observations.md) | Observations (a notice others can support, rebut or ask to clarify) | `sketched` | draft | — | — | — | **2** | none yet |
 | [CSD-143](CSD-143-drafts-and-bookmarks.md) | Notes, drafts and bookmarks (private until the owner shares one wider) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-144](CSD-144-registry-lookups.md) | Registry lookups (a build, a partner, a revocation, the transparency witnesses) | `sketched` | draft | — | — | — | **4** | none yet |
-| [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 34 | 5 | 5 | — | none yet |
+| [CSD-145](CSD-145-emergency-shutdown.md) | Stop everything (stop the assistant on this device) | `sketched` | yes | 24 | 5 | 5 | — | none yet |
 | [CSD-146](CSD-146-notice.md) | What holds now (the notice on every screen) | `building` | yes | 32 | 5 | 5 | **3** | none yet |
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 1,661,510 | 226 | 174 | **2** | — |
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |

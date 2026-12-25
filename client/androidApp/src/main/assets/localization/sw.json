@@ -1643,6 +1643,7 @@
     "interact_runtime_unreadable": "Kuingia huku hakuwezi kuona wala kubadilisha kama msaidizi wa AI amesitishwa.",
     "interact_runtime_unconfirmed": "Haikuwezekana kujua kama msaidizi wa AI alipata hilo. Kile ambacho msaidizi wa AI anasema sasa kinaonyeshwa hapa.",
     "interact_send_unconfirmed": "Msaidizi wa AI hajathibitisha kwamba alipokea ujumbe wako. Kama alipokea, jibu lake litaonekana hapa.",
+    "interact_send_stopped": "Umemsimamisha msaidizi wako wa AI, kwa hivyo hakumaliza kujibu hili.",
     "interact_send_unconfirmed_mark": "Haijathibitishwa",
     "interact_send_needs_content": "Andika ujumbe au ambatanisha faili ili kutuma.",
     "interact_attach_full": "Ujumbe huu tayari umebeba faili nyingi kadiri unavyoweza.",
@@ -6046,7 +6047,9 @@
       "nothing_body": "Hakuna msaidizi wa AI anayeendeshwa au kutenda kwenye kifaa hiki, kwa hivyo hakuna cha kusimamisha. Kitufe hiki kipo hapa hata hivyo, mahali pale pale, kwa sababu hukaa hapo kila wakati.",
       "fact_keeps_desktop": "Faili zako, duara zako na kila rekodi hubaki. Kifaa hiki huenda nje ya mtandao pamoja na msaidizi wako wa AI hadi utakapofungua programu tena.",
       "stopped": "Msaidizi wako wa AI amesimama. Fungua programu tena ili kumwanzisha.",
-      "still_running": "Msaidizi wako wa AI aliombwa asimame na bado anajibu. Bonyeza tena ikiwa bado anaendelea kufanya kazi."
+      "still_running": "Msaidizi wako wa AI aliombwa asimame na bado anajibu. Bonyeza tena ikiwa bado anaendelea kufanya kazi.",
+      "still_ending": "Msaidizi wako wa AI bado anaendelea kuzimika.",
+      "unclear": "Ombi la kusimamisha limekubaliwa, lakini kifaa hiki hakiwezi kujua kama msaidizi wako wa AI amezimika."
     },
     "back": "Rudi",
     "destination": {

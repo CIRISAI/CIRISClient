@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.auth
 
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
+import ai.ciris.mobile.shared.platform.errorForLog
 
 /**
  * Renewing the BILLING credential on a desktop (CIRISClient#172).
@@ -121,7 +122,7 @@ suspend fun refreshBillingCredentialFromBrowser(
                     BillingCredentialRefreshOutcome.Refreshed
                 },
                 onFailure = { e ->
-                    log("failed to write .env: ${e.message}")
+                    log("failed to write .env: ${errorForLog(e)}")
                     BillingCredentialRefreshOutcome.WriteFailed(e.message ?: e::class.simpleName ?: "unknown")
                 },
             )

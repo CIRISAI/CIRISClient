@@ -19,6 +19,7 @@ import ai.ciris.mobile.shared.models.SetupOptions
 import ai.ciris.mobile.shared.models.SetupOptionsWrite
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -560,7 +561,7 @@ class SetupApplyRunner(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        NodeOwnershipProbe.Unknown(e.message ?: "exception")
+        NodeOwnershipProbe.Unknown(errorForLog(e))
     }
 
     // ── Claim ──────────────────────────────────────────────────────────────────────────────────

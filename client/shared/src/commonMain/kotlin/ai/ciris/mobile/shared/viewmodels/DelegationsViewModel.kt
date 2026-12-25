@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.CreateDelegationResponse
 import ai.ciris.mobile.shared.models.federation.DelegationConstraints
 import ai.ciris.mobile.shared.models.federation.DelegationDto
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -133,7 +134,7 @@ class DelegationsViewModel(
                 _delegations.value = api.list()
                 _listError.value = null
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[refresh] ${e.message}")
+                PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
                 _listError.value = failure(e, "read your delegations")
             } finally {
                 _loading.value = false
@@ -247,7 +248,7 @@ class DelegationsViewModel(
             try {
                 block()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[$action] ${e.message}")
+                PlatformLogger.w(TAG, "[$action] ${errorForLog(e)}")
                 _error.value =
                     if (unknownCode && (e as? NodeRefusal)?.statusCode == 404) {
                         ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_code_unknown")
