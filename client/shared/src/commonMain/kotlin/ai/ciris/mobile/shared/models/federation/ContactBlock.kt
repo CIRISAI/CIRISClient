@@ -32,7 +32,14 @@ data class BlockedPeople(val blocked: List<BlockedPerson>)
 data class BlockedPerson(
     @SerialName("key_id") val keyId: String,
     @SerialName("display_name") val displayName: String? = null,
-)
+    /** When the block was made: a time of the server's, in words or in milliseconds. Read [sinceWhen]. */
+    val since: kotlinx.serialization.json.JsonPrimitive? = null,
+) {
+    /** Null where it can't be read: then the row says nothing of a time. */
+    fun sinceWhen(): kotlinx.datetime.Instant? = since?.content?.let { said ->
+        runCatching { said.toLongOrNull()?.let(kotlinx.datetime.Instant::fromEpochMilliseconds) ?: kotlinx.datetime.Instant.parse(said) }.getOrNull()
+    }
+}
 
 @Serializable
 data class RoomNotLeft(

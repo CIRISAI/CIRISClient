@@ -77,9 +77,9 @@ class Server079WireTest {
     /** With what the servers really said, before the block, during it and after it. The list of peers named nobody all along. */
     @Test
     fun whoIsBlockedIsReadFromWhatTheServerSaysOfThem() = runBlocking {
-        RecordedServer079().use { server ->
+        RecordedServer079(hasList = false).use { server ->
             val api = ClientBlockPerson(server.client) { server.url }
-            assertNull(api.everybody(), "this wheel has no list of the blocked")
+            assertNull(api.everybody(), "a server without the list")
             assertFalse(api.refuses(Recorded079.ANN))
             val said = api.block(Recorded079.ANN)
             assertEquals(listOf("group-pair") to listOf(Recorded079.GARDEN), said.block!!.leftRooms to said.block!!.stillTogether)
@@ -93,15 +93,34 @@ class Server079WireTest {
         Unit
     }
 
-    /** `GET /v1/self/blocked`, from the server's own code: not in the recorded wheel, and not run yet. */
+    /** The list as the server said it with nobody blocked, with Ann, and after she was unblocked. */
+    @Test
+    fun theListOfTheBlockedAsTheServerSaidIt() = runBlocking {
+        RecordedServer079().use { server ->
+            val api = ClientBlockPerson(server.client) { server.url }
+            assertEquals(emptyList(), api.everybody())
+            api.block(Recorded079.ANN)
+            val ann = api.everybody()!!.single()
+            assertEquals(Recorded079.ANN to null, ann.keyId to ann.displayName)
+            assertEquals("2026-12-25T04:11:16.054Z", ann.sinceWhen().toString())
+            api.unblock(Recorded079.ANN)
+            assertEquals(emptyList(), api.everybody())
+        }
+        assertEquals(emptyList(), Recorded079.of("blocked-none", ai.ciris.mobile.shared.models.federation.BlockedPeople.serializer()).blocked)
+    }
+
+    /** What else the list can carry or fail with; these are written, not recorded. */
     @Test
     fun theListOfTheBlockedIsOneReadAndNoAnswerIsNoEmptyList() = runBlocking {
         val api = ClientBlockPerson(client) { url }
         assertNull(api.everybody(), "404: a server without the route")
         answers["GET /v1/self/blocked"] = 200 to """{"blocked":[{"key_id":"ann","display_name":"Ann","since":"2026-12-24T00:00:00Z","refusal_rows":["r"]}],"total":1}"""
-        assertEquals(setOf("ann"), api.everybody())
+        val ann = api.everybody()!!.single()
+        assertEquals(listOf("ann", "Ann", "2026-12-24T00:00:00Z"), listOf(ann.keyId, ann.displayName, ann.sinceWhen().toString()))
+        answers["GET /v1/self/blocked"] = 200 to """{"blocked":[{"key_id":"ann","since":1798070400000},{"key_id":"bob","since":"soon"}],"total":2}"""
+        assertEquals(listOf("2026-12-24T00:00:00Z", "null"), api.everybody()!!.map { it.sinceWhen().toString() })
         answers["GET /v1/self/blocked"] = 200 to """{"blocked":[],"total":0}"""
-        assertEquals(emptySet(), api.everybody())
+        assertEquals(emptyList(), api.everybody())
         for (no in listOf(503 to """{"error":"store"}""", 200 to "{}")) {
             answers["GET /v1/self/blocked"] = no
             assertFailsWith<Exception>("$no") { api.everybody() }

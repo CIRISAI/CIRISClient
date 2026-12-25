@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * What servers of 0.7.9 really answered, recorded by `testing/realnode/block_and_flag.py` on 2026-12-24 from the wheel of
- * b3f05819 (`resources/recorded/`; ids, keys and names replaced). "me" founded Garden, where Ann and Bob are; Ann was
+ * de213a88 (`resources/recorded/`; ids, keys and names replaced). "me" founded Garden, where Ann and Bob are; Ann was
  * blocked and unblocked, and her message flagged. A test that needs another answer changes a member of one of these.
  */
 internal object Recorded079 {
@@ -29,7 +29,7 @@ internal object Recorded079 {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val answers = json.parseToJsonElement(
-        Recorded079::class.java.getResource("/recorded/server-0.7.9-b3f05819.json")!!.readText(),
+        Recorded079::class.java.getResource("/recorded/server-0.7.9-de213a88.json")!!.readText(),
     ).jsonObject.getValue("answers").jsonObject
 
     operator fun get(name: String): JsonObject = answers.getValue(name).jsonObject
@@ -39,13 +39,15 @@ internal object Recorded079 {
 }
 
 /**
- * A server that says what the recorded one said about Ann, blocked or not. [hasList]: it also has `GET /v1/self/blocked`, which
- * the recorded wheel had not: that one answer is written from the server's code.
+ * A server that says what the recorded one said about Ann, blocked or not. Without [hasList] it has no `GET /v1/self/blocked`,
+ * as a server before 0.7.9: then each person is asked about by themselves.
  */
-internal class RecordedServer079(@Volatile var annIsRefused: Boolean = false, private val hasList: Boolean = false) : AutoCloseable {
+internal class RecordedServer079(@Volatile var annIsRefused: Boolean = false, private val hasList: Boolean = true) : AutoCloseable {
     val calls = CopyOnWriteArrayList<String>()
     /** Every read of who is blocked fails, as a store that can't be read does. */
     @Volatile var readsFail = false
+    /** Says this for the list of the blocked instead of what was recorded. */
+    @Volatile var listSays: JsonObject? = null
     private val before = CIRISApiClient.LOCAL_NODE_URL
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { ex ->
@@ -72,9 +74,7 @@ internal class RecordedServer079(@Volatile var annIsRefused: Boolean = false, pr
             Recorded079[if (annIsRefused) "block" else "unblock"]
         }
         !call.startsWith("GET ") -> null
-        call == "GET /v1/self/blocked" && hasList && !readsFail -> Json.parseToJsonElement(
-            if (annIsRefused) """{"blocked":[{"key_id":"${Recorded079.ANN}","display_name":null,"since":null,"refusal_rows":["row-7"]}],"total":1}""" else """{"blocked":[],"total":0}""",
-        ).jsonObject
+        call == "GET /v1/self/blocked" && hasList && !readsFail -> listSays ?: Recorded079[if (annIsRefused) "blocked-one" else "blocked-after"]
         call == "GET /v1/federation/peers/${Recorded079.ANN}" && !readsFail -> Recorded079[if (annIsRefused) "peer-blocked" else "peer-before"]
         call == "GET /v1/federation/peers/${Recorded079.BOB}" && !readsFail -> JsonObject(
             mapOf("peer" to with(Recorded079) { this["peer-before"].getValue("peer").jsonObject.with("key_id" to JsonPrimitive(BOB)) }),

@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.BlockAnswer
+import ai.ciris.mobile.shared.models.federation.BlockedPerson
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.HeldInvitation
@@ -48,10 +49,10 @@ class BlockPersonViewModelTest {
         val calls = mutableListOf<String>()
         /** Server 0.7.9 as released has the list; the ones before it do not. */
         var hasList = false
-        override suspend fun everybody(): Set<String>? {
+        override suspend fun everybody(): List<BlockedPerson>? {
             calls += "everybody"
             if (peersFail) throw NodeRefusal(null, null, 503)
-            return refuses.takeIf { hasList }
+            return refuses.takeIf { hasList }?.map { BlockedPerson(it) }
         }
         override suspend fun refuses(person: String): Boolean {
             calls += "refuses $person"
@@ -110,6 +111,27 @@ class BlockPersonViewModelTest {
         assertEquals(setOf(ANN), vm.blocked.value)
         vm.look(listOf(ANN, "urn:ben"))
         assertEquals(listOf("everybody"), d.calls)
+    }
+
+    /** The page that lists them: read when it opens, after every unblock, and not at all where the server has no list. */
+    // csd-case: CSD-152 peers.kind=listed
+    // csd-case: CSD-152 peers.kind=not_mounted
+    // csd-case: CSD-152 peers.kind=refused
+    @Test
+    fun thePageOfTheBlockedFollowsTheDevicesList() {
+        val d = Device(refuses = setOf(ANN), answer = { BlockAnswer(refused = false) }).apply { hasList = true }
+        val vm = vm(d)
+        vm.openList()
+        assertEquals(BlockedList.Loaded(listOf(BlockedPerson(ANN))), vm.everybody.value)
+        vm.ask(ANN, "Ann", lifting = true); vm.act()
+        assertEquals(BlockedList.Loaded(emptyList()), vm.everybody.value)
+        d.peersFail = true; vm.openList()
+        assertIs<BlockedList.Failed>(vm.everybody.value)
+        val older = vm(Device(refuses = setOf(ANN)))
+        older.openList()
+        assertEquals(BlockedList.NotServed, older.everybody.value)
+        vm.clearSessionState()
+        assertEquals(BlockedList.NotAsked, vm.everybody.value)
     }
 
     /** 503 is never "nobody is blocked": the last list stays, and of the others it can't be told now. */

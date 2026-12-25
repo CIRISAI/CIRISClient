@@ -4,12 +4,14 @@ import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.federation.BlockAnswer
+import ai.ciris.mobile.shared.models.federation.BlockedPerson
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.models.federation.calledHere
 import ai.ciris.mobile.shared.models.federation.sharedWith
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -22,7 +24,7 @@ import kotlinx.coroutines.launch
 /** What blocking asks of the device. A seam, so the panel is driven by a fake in tests. */
 interface BlockPersonApi {
     /** Everybody this device refuses, `GET /v1/self/blocked`; null on a server without it, where each is asked about by [refuses]. */
-    suspend fun everybody(): Set<String>?
+    suspend fun everybody(): List<BlockedPerson>?
     /**
      * Whether this device refuses [person]: `refused` of `GET /v1/federation/peers/{key_id}`. One person at a time: the
      * list of peers holds devices and services and no person, so nobody blocked is ever in it (seen on server 0.7.9). A
@@ -46,8 +48,8 @@ class ClientBlockPerson(
     private val client: ai.ciris.mobile.shared.api.CIRISApiClient,
     private val nodeUrl: () -> String,
 ) : BlockPersonApi {
-    override suspend fun everybody(): Set<String>? = try {
-        client.listBlockedPeople(nodeUrl()).blocked.map { it.keyId }.toSet()
+    override suspend fun everybody(): List<BlockedPerson>? = try {
+        client.listBlockedPeople(nodeUrl()).blocked
     } catch (e: RouteNotOnThisHost) {
         null
     }
@@ -55,6 +57,17 @@ class ClientBlockPerson(
     override suspend fun rooms() = client.listCommunities(nodeUrl()).communities
     override suspend fun block(person: String) = client.setFederationPeerTrust(person, PeerTrustState.BLOCKED, refuse = true)
     override suspend fun unblock(person: String) = client.setFederationPeerTrust(person, UNBLOCK_WORD)
+}
+
+/** The read of everybody this device refuses, for the page that lists them (CSD-152 section 2.2). */
+sealed interface BlockedList {
+    data object NotAsked : BlockedList
+    data object Loading : BlockedList
+    /** The server has no such list, so none is drawn. */
+    data object NotServed : BlockedList
+    data class Failed(val failure: ReadFailure) : BlockedList
+    /** As the server ordered them, the newest block first. */
+    data class Loaded(val people: List<BlockedPerson>) : BlockedList
 }
 
 /** Where the panel is (CSD-152 `stage`). */
@@ -112,6 +125,21 @@ class BlockPersonViewModel(
      */
     val blocked: StateFlow<Set<String>> = _blocked.asStateFlow()
 
+    private val _everybody = MutableStateFlow<BlockedList>(BlockedList.NotAsked)
+    val everybody: StateFlow<BlockedList> = _everybody.asStateFlow()
+
+    /** The page that lists them opened, or asks again: one ask, whatever is known from before. */
+    fun openList() {
+        if (!served() || _everybody.value == BlockedList.Loading) return
+        _everybody.value = BlockedList.Loading
+        hasList = true
+        viewModelScope.launch {
+            read(emptySet())
+            // The answer was dropped, because somebody was blocked or unblocked meanwhile: that act's own read is the later one.
+            if (_everybody.value == BlockedList.Loading) read(emptySet())
+        }
+    }
+
     private val _unread = MutableStateFlow<Set<String>>(emptySet())
     /**
      * The people the device was asked about and gave no answer for the last time: whether they are blocked can't be told now,
@@ -155,7 +183,13 @@ class BlockPersonViewModel(
     private fun isDue(person: String) = !stands(person) && !stands(EVERYBODY)
 
     private suspend fun read(people: Set<String>) {
-        if (hasList) hasList = !silent(EVERYBODY, people, { api.everybody() }) { _blocked.value = it }
+        if (hasList) {
+            hasList = !silent(EVERYBODY, people, { api.everybody() }) { all ->
+                _blocked.value = all.map { it.keyId }.toSet()
+                _everybody.value = BlockedList.Loaded(all)
+            }
+            if (!hasList) _everybody.value = BlockedList.NotServed
+        }
         if (!hasList) people.forEach { p ->
             silent(p, setOf(p), { api.refuses(p) }) { _blocked.value = if (it) _blocked.value + p else _blocked.value - p }
         }
@@ -180,6 +214,7 @@ class BlockPersonViewModel(
             if (epoch != sessionEpoch) return false
             answeredAt -= whose
             _unread.value = _unread.value + (people - _blocked.value) + whose
+            if (whose == EVERYBODY) _everybody.value = BlockedList.Failed(ReadFailure.of(e))
         }
         return false
     }
@@ -270,6 +305,7 @@ class BlockPersonViewModel(
         toAsk.clear()
         answeredAt.clear()
         hasList = true
+        _everybody.value = BlockedList.NotAsked
         _unread.value = emptySet()
         _panel.value = null
         _blocked.value = emptySet()
