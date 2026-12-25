@@ -2403,6 +2403,8 @@ mobile.claim_node_success_body	client	client	literal	-	-	-	-
 mobile.claim_node_success_title	client	client	literal	-	-	-	-
 mobile.claim_node_title	client	client	literal	-	199	differs:13	-
 mobile.claim_node_to_consent	client	client	literal	-	-	-	-
+mobile.code_leads_to	client	client	literal	-	-	-	-
+mobile.code_leads_to_named	client	client	literal	-	-	-	-
 mobile.common_all	client	client	literal	-	-	-	-
 mobile.common_back	client	client	literal	connect	50	differs:6	-
 mobile.common_cancel	client	client	literal	-	51	differs:7	-

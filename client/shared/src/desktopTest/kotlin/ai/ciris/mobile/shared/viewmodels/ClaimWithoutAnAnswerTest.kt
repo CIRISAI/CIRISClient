@@ -113,6 +113,17 @@ class ClaimWithoutAnAnswerTest {
         type("input_claim_node_pin", "1234-5678")
     }
 
+    /** The page says where Claim goes, and has no Claim for an address the app doesn't connect to. */
+    @Test
+    fun theCodeSaysWhereItLeadsBeforeTheClaim() = page {
+        type("input_claim_node_code", code)
+        until("where it leads") { "txt_claim_node_code_leads" in this }
+        until("the button") { "btn_claim_node_submit" in this }
+        type("input_claim_node_code", NodeCodeCodec.encode(DecodedNodeCode(keyId = TARGET, pubkeyEd25519Base64 = Base64.encode(ByteArray(32) { 7 }), transportHint = "http://far.example:4243")))
+        until("no Claim there") { "btn_claim_node_submit" !in this && "txt_claim_node_code_leads" in this }
+        assertTrue(asked.none { "node-code" in it }, "$asked")
+    }
+
     /** Fill in, press Claim, and draw until the page has said what came of it. */
     private fun TaggedPage.claimIt(vm: NodeSwitcherViewModel) {
         fillIn()
