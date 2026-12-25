@@ -19,6 +19,7 @@ import ai.ciris.mobile.shared.models.federation.trustRootFailure
 import ai.ciris.mobile.shared.models.federation.trustRootView
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.untrustConsequence
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -176,7 +177,7 @@ class TrustRootViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] ${e.message}")
+                    PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
                     TrustRootRead.Failed(trustRootFailure(e))
                 }
             },
@@ -188,7 +189,7 @@ class TrustRootViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        PlatformLogger.i(TAG, "[refresh] lineage: ${e.message}")
+        PlatformLogger.i(TAG, "[refresh] lineage: ${errorForLog(e)}")
         if (trustRootFailure(e) == TrustRootFailure.NotOnThisNode) olderServedBundle() else servedBundleRead(e)
     }
 
@@ -197,7 +198,7 @@ class TrustRootViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        PlatformLogger.i(TAG, "[refresh] served bundle: ${e.message}")
+        PlatformLogger.i(TAG, "[refresh] served bundle: ${errorForLog(e)}")
         servedBundleRead(e)
     }
 
@@ -244,7 +245,7 @@ class TrustRootViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[confirmImport] ${e.message}")
+                PlatformLogger.w(TAG, "[confirmImport] ${errorForLog(e)}")
                 ImportStage.Failed(trustRootFailure(e))
             }
             refresh()
@@ -274,7 +275,7 @@ class TrustRootViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[confirmUntrust] ${e.message}")
+                PlatformLogger.w(TAG, "[confirmUntrust] ${errorForLog(e)}")
                 UntrustStage.Failed(id, trustRootFailure(e))
             }
             refresh()
@@ -295,7 +296,7 @@ class TrustRootViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[trustAgain] ${e.message}")
+                PlatformLogger.w(TAG, "[trustAgain] ${errorForLog(e)}")
                 AcceptStage.Failed(id, trustRootFailure(e))
             }
             refresh()

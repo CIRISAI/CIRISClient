@@ -69,13 +69,13 @@ owner: CIRISClient
   code: 'each of the three reads is caught and logged, and the section takes an empty list'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
-  open_while: '\[refresh\] (canonical-servers|canonical-withdrawals|pending-coscrubs): \$\{e\.message\}"\)\s*emptyList\(\)'
+  open_while: '\[refresh\] (canonical-servers|canonical-withdrawals|pending-coscrubs): \$\{errorForLog\(e\)\}"\)\s*emptyList\(\)'
 - id: events-failure-keeps-last-lists
   card: 'on a node of the earlier mesh too, a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it'
   code: 'on edition 1 the failure is logged only, and the drills and announcements of the last answer stay on the screen'
   issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AccordViewModel.kt
-  open_while: '\[refresh\] events: \$\{e\.message\}'
+  open_while: '\[refresh\] events: \$\{errorForLog\(e\)\}'
 - id: holder-sheet-no-confirm-drill
   card: 'a drill is a confirmed row (a CC cell); the holder dialog''s one button opens a confirm sheet that states what is sent, and the write is sent from that sheet'
   code: 'the dialog''s button sends: HardwareScrubSheet.onSubmit calls initiateDrill and closes the dialog'

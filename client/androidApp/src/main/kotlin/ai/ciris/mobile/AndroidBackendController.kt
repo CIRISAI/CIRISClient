@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.backend.ProbeOutcome
 import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.AGENT_ENDPOINT
 import ai.ciris.mobile.shared.platform.BackendEndpoint
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
 import android.content.Context
 import android.content.Intent
@@ -236,7 +237,7 @@ class AndroidBackendController(context: Context) : LocalBackendController {
                     // Unknown failures resolve toward PATIENCE, not toward a
                     // restart: the cost of waiting is a slower recovery, the
                     // cost of a wrong restart is a cold boot the user watches.
-                    Log.w(TAG, "probe: unclassified ${e::class.simpleName}: ${e.message}")
+                    Log.w(TAG, "probe: unclassified ${errorForLog(e)}")
                     ProbeOutcome.TIMEOUT
                 } finally {
                     conn?.disconnect()

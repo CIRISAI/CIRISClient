@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -220,11 +221,11 @@ internal class DesktopH264(
         val file = try {
             store.verified() ?: store.download()
         } catch (e: OpenH264CheckFailed) {
-            System.err.println("[call] OpenH264 was not kept: ${e.message}")
+            System.err.println("[call] OpenH264 was not kept: ${errorForLog(e)}")
             _state.value = H264Download.State.FAILED_CHECK
             return
         } catch (e: IOException) {
-            System.err.println("[call] OpenH264 was not downloaded: $e")
+            System.err.println("[call] OpenH264 was not downloaded: ${errorForLog(e)}")
             _state.value = H264Download.State.FAILED_DOWNLOAD
             return
         }
@@ -236,7 +237,7 @@ internal class DesktopH264(
             api = load(file)
             _state.value = H264Download.State.ON
         } catch (t: Throwable) { // UnsatisfiedLinkError, a version that is not the pinned one, no JNA for this OS
-            System.err.println("[call] OpenH264 would not load: $t")
+            System.err.println("[call] OpenH264 would not load: ${errorForLog(t)}")
             api = null
             _state.value = H264Download.State.FAILED_LOAD
         }

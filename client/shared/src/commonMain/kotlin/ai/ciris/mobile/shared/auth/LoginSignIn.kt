@@ -5,7 +5,9 @@ import ai.ciris.mobile.shared.backend.BackendHold
 import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.models.AuthResponse
 import ai.ciris.mobile.shared.models.OAuthHandoff
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.wordsForLog
 import ai.ciris.mobile.shared.viewmodels.OwnerAnswer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +52,7 @@ class LoginSignIn(private val scope: CoroutineScope, outcome: LoginOutcome? = nu
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "the erase broke off: ${e::class.simpleName}: ${e.message}")
+            PlatformLogger.e(TAG, "the erase broke off: ${errorForLog(e)}")
             BackendHold.release() // held for the erase, on a computer: CIRIS may be started again
             LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
         }
@@ -66,7 +68,7 @@ class LoginSignIn(private val scope: CoroutineScope, outcome: LoginOutcome? = nu
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "sign-in failed: ${e::class.simpleName}: ${e.message}")
+                PlatformLogger.e(TAG, "sign-in failed: ${errorForLog(e)}")
                 loginOutcomeOf(e)
             } finally {
                 progress = null
@@ -100,7 +102,7 @@ suspend fun nativeSignIn(
     val picked = when (val result = pick()) {
         is NativeSignInResult.Success -> result
         is NativeSignInResult.Error -> {
-            PlatformLogger.w(TAG, "the provider's sheet ended with an error: ${result.message}")
+            PlatformLogger.w(TAG, "the provider's sheet ended with an error: ${wordsForLog(result.message)}")
             return loginOutcomeOf(result)
         }
         // Closed by the person: the screen is as it was before the press.
@@ -112,7 +114,7 @@ suspend fun nativeSignIn(
             return null
         }
         is OwnerAnswer.NotKnown -> {
-            PlatformLogger.w(TAG, "no answer to whether this device has an owner: ${said.detail}")
+            PlatformLogger.w(TAG, "no answer to whether this device has an owner: ${wordsForLog(said.detail)}")
             return LoginOutcome.NoAnswer()
         }
         OwnerAnswer.Owned, is OwnerAnswer.Refused -> Unit
@@ -165,7 +167,7 @@ private suspend fun <T : Any> answerOrNull(what: String, read: suspend () -> T):
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    PlatformLogger.i(TAG, "no answer to $what: ${e::class.simpleName}: ${e.message}")
+    PlatformLogger.i(TAG, "no answer to $what: ${errorForLog(e)}")
     null
 }
 

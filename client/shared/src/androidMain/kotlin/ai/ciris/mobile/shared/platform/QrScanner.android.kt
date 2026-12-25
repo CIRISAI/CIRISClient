@@ -128,7 +128,7 @@ actual fun QrCameraPreview(
                 provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
                 bound = provider to arrayOf(preview, analysis)
             } catch (e: Exception) {
-                PlatformLogger.e("QrScanner", "camera did not start: ${e.message}")
+                PlatformLogger.e("QrScanner", "camera did not start: ${errorForLog(e)}")
                 latestFailed()
             }
         }, mainExecutor)
@@ -175,7 +175,7 @@ private class QrFrameAnalyzer(private val onText: (String) -> Unit) : ImageAnaly
             }
             if (!text.isNullOrEmpty()) onText(text)
         } catch (e: Exception) {
-            PlatformLogger.w("QrScanner", "frame skipped: ${e.message}")
+            PlatformLogger.w("QrScanner", "frame skipped: ${errorForLog(e)}")
         } finally {
             image.close()
         }

@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.selfreader.OwnerDelegationDto
 import ai.ciris.mobile.shared.models.selfreader.SelfStandingOutcome
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -299,7 +300,7 @@ class AdminLadderViewModel(
                     ).withNodeDelegationPrefill()
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "operations catalogue unread: ${e.message}")
+                PlatformLogger.w(TAG, "operations catalogue unread: ${errorForLog(e)}")
                 _state.value = _state.value.copy(
                     catalogueSource = when (val f = ReadFailure.of(e)) {
                         is ReadFailure.NotOnThisNode -> CatalogueSource.NotOnThisNode(f.detail)
@@ -454,7 +455,7 @@ class AdminLadderViewModel(
                     }
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "preview failed: ${e.message}")
+                PlatformLogger.e(TAG, "preview failed: ${errorForLog(e)}")
                 _state.value = _state.value.copy(
                     previewing = false,
                     previewError = e.message ?: e::class.simpleName ?: "unknown",
@@ -538,7 +539,7 @@ class AdminLadderViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "commit failed: ${e.message}")
+                PlatformLogger.e(TAG, "commit failed: ${errorForLog(e)}")
                 noAnswerAfterCommit(selection, e.message ?: e::class.simpleName ?: "unknown")
             }
         }
@@ -562,7 +563,7 @@ class AdminLadderViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "the second look after a commit without an answer failed: ${e.message}")
+            PlatformLogger.e(TAG, "the second look after a commit without an answer failed: ${errorForLog(e)}")
             null
         }
         // Let go while it was out: by an edit, a new preview, or a new commit with a second look of its own.

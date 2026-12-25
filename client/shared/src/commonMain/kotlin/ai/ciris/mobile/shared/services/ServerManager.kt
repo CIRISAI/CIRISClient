@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.services
 
 import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.delay
 
@@ -173,7 +174,7 @@ class ServerManager(
                     }
                 }
             } catch (e: Exception) {
-                PlatformLogger.d(TAG, " [SmartStartup] Local-shutdown failed: ${e.message}")
+                PlatformLogger.d(TAG, " [SmartStartup] Local-shutdown failed: ${errorForLog(e)}")
                 break  // Fall through to auth
             }
         }
@@ -257,7 +258,7 @@ class ServerManager(
                 }
             }
         } catch (e: Exception) {
-            PlatformLogger.d(TAG, " [SmartStartup] ✗ Auth shutdown exception: ${e.message}")
+            PlatformLogger.d(TAG, " [SmartStartup] ✗ Auth shutdown exception: ${errorForLog(e)}")
             onStatus?.invoke(LocalizationHelper.getString("mobile.status_shutdown_error")
                 .replace("{error}", e.message ?: "Unknown"))
             false

@@ -465,7 +465,7 @@ private fun WizardStepContent(
                 ai.ciris.mobile.shared.platform.PlatformLogger.i(
                     "WizardStepContent",
                     "=== RENDERING STEP === type='${step.stepType}', index=${session.currentStepIndex}, " +
-                    "title='${step.title}', fields=${step.fields.size}, required=${step.required}"
+                    "fields=${step.fields.size}, required=${step.required}"
                 )
             }
 

@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.calls.media
 
 import ai.ciris.mobile.shared.calls.Layer
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.util.Log
 
 /**
@@ -12,7 +13,7 @@ import android.util.Log
 internal object AomNative {
     /** Null where the library did not load: this device then falls back to H.264. */
     val loaded: Boolean by lazy {
-        runCatching { System.loadLibrary("ciris_aom") }.onFailure { Log.e(TAG, "libciris_aom did not load", it) }.isSuccess
+        runCatching { System.loadLibrary("ciris_aom") }.onFailure { Log.e(TAG, "libciris_aom did not load: ${errorForLog(it)}") }.isSuccess
     }
 
     @JvmStatic external fun encOpen(w: Int, h: Int, fps: Int, kbps: Int, threads: Int): Long

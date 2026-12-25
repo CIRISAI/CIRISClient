@@ -90,7 +90,7 @@ actual fun getAppVersion(): String {
         val packageInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         packageInfo.versionName.also { cachedVersionName = it } ?: ANDROID_VERSION_FALLBACK
     } catch (e: PackageManager.NameNotFoundException) {
-        Log.e("Platform", "Failed to get version name", e)
+        Log.e("Platform", "Failed to get version name: ${errorForLog(e)}")
         ANDROID_VERSION_FALLBACK
     }
 }
@@ -112,7 +112,7 @@ actual fun getAppBuildNumber(): String {
         }
         code.also { cachedVersionCode = it }
     } catch (e: PackageManager.NameNotFoundException) {
-        Log.e("Platform", "Failed to get version code", e)
+        Log.e("Platform", "Failed to get version code: ${errorForLog(e)}")
         "0"
     }
 }

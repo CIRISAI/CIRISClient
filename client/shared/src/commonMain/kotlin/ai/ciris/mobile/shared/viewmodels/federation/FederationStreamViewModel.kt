@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.FederationEventStream
 import ai.ciris.mobile.shared.models.federation.FederationChannel
 import ai.ciris.mobile.shared.models.federation.FederationEventEnvelope
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
 import androidx.lifecycle.viewModelScope
@@ -143,7 +144,7 @@ abstract class FederationStreamViewModel(
             try {
                 stream.subscribe(channel(), resumeId)
                     .catch { e ->
-                        PlatformLogger.w(tag, "stream error: ${e.message}")
+                        PlatformLogger.w(tag, "stream error: ${errorForLog(e)}")
                         _error.value = e.message ?: e::class.simpleName
                         _connectionState.value = FederationStreamConnectionState.ERROR
                     }
@@ -156,7 +157,7 @@ abstract class FederationStreamViewModel(
                     }
                     .collect { envelope -> dispatch(envelope) }
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "subscribe failed: ${e.message}")
+                PlatformLogger.w(tag, "subscribe failed: ${errorForLog(e)}")
                 _error.value = e.message ?: e::class.simpleName
                 _connectionState.value = FederationStreamConnectionState.ERROR
             }
