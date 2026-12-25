@@ -91,6 +91,8 @@ class UserChatViewModel(
     /** `PUT /v1/communities/{id}/name`: this person's own label for the room; null clears it (server 0.6.7+). */
     private val labelRoom: suspend (node: String, communityId: String, name: String?) -> Unit =
         { node, id, name -> apiClient.putRoomName(id, name, node) },
+    /** The device holds a flagged message back for its room (`room:moderation`), read at call time. Without it a 0.6 device takes no flag from here. */
+    private val moderationServed: () -> Boolean = { false },
     /** The app's one open per contact. The app passes the one People and Chats use; the default is this model's own, and ends with it. */
     opens: ContactOpens? = null,
 ) : BaseFederationViewModel(apiClient) {
@@ -967,6 +969,17 @@ class UserChatViewModel(
         viewModelScope.launch { actOnMessage("reveal", itemId, node, id, epoch) { chat.reveal(node, id, itemId) } }
     }
 
+    /** Whether a flag set here holds the message back ([moderationServed]). */
+    val flagsHold: Boolean get() = moderationServed()
+
+    /** Take back the choice to see one held message: held again, for this viewer alone. One step. */
+    fun hideAgain(itemId: String) {
+        val id = _community.value?.communityId ?: return
+        val node = roomNodeUrl ?: return
+        val epoch = entryEpoch
+        viewModelScope.launch { actOnMessage("hide", itemId, node, id, epoch) { chat.hide(node, id, itemId) } }
+    }
+
     /**
      * A moderator's flag on one message, signed by the person's own key: every
      * reader then sees a notice in its place until they reveal it. The transcript
@@ -997,7 +1010,7 @@ class UserChatViewModel(
     }
 
     private fun moderate(itemId: String, contentClass: String?) {
-        if (onEdition2) return
+        if (onEdition2 && !flagsHold) return
         val id = _community.value?.communityId ?: return
         val node = roomNodeUrl ?: return
         val epoch = entryEpoch

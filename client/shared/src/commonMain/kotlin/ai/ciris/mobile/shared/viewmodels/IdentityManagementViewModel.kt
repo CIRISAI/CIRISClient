@@ -518,7 +518,9 @@ class IdentityManagementViewModel(
                 _notice.value = "Minted this device's fed-ID. Show its fedcode to your primary device to enroll it."
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[enrollThisDevice] ${e.message}")
-                _error.value = "Couldn't mint this device's identity: ${e.message}"
+                // The device's own reason, in the person's words (`self_identity.*`), else that it isn't known.
+                _error.value = ai.ciris.mobile.shared.api.declinedBecause(e)
+                    ?: ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.data_act_no_answer")
             } finally {
                 _busy.value = false
             }

@@ -157,6 +157,9 @@ private fun ContactsScreenBody(
     onCamera: (ai.ciris.mobile.shared.platform.QrCameraAccess) -> Unit,
 ) {
     val pickerMode = onPeerPicked != null
+    // Who is blocked on this device, and the panel that blocks or unblocks (CSD-152). Null where the device serves no block.
+    ai.ciris.mobile.shared.ui.components.blockedPeople()
+    val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered().takeIf { !pickerMode }
     val t = CirisTheme.tokens
     val type = CirisTheme.type
 
@@ -445,6 +448,8 @@ private fun ContactsScreenBody(
                                 onRemove = { receiptFor = null; viewModel.removeContact(contact.keyId) },
                                 renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
                                 onRename = { receiptFor = null; viewModel.startRename(contact) },
+                                blockLabel = blocking?.let { ai.ciris.mobile.shared.ui.components.blockLabel(contact.keyId) },
+                                onBlock = { receiptFor = null; blocking?.ask(contact.keyId, contact.knownName()) },
                                 edition = viewModel.edition(),
                                 localDimension = localDimension,
                             )
@@ -647,6 +652,8 @@ private fun ContactsScreenBody(
                                 // Only where the node serves names: the row itself carries `display_name` (#380).
                                 renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
                                 onRename = { receiptFor = null; viewModel.startRename(contact) },
+                                blockLabel = blocking?.let { ai.ciris.mobile.shared.ui.components.blockLabel(contact.keyId) },
+                                onBlock = { receiptFor = null; blocking?.ask(contact.keyId, contact.knownName()) },
                                 edition = viewModel.edition(),
                                 localDimension = localDimension,
                             ),
@@ -1171,6 +1178,7 @@ internal fun ContactRow(
 ) {
     val t = CirisTheme.tokens
     val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
+    val isBlocked = ai.ciris.mobile.shared.ui.components.blockedHere(contact.keyId)
     // Their own invitation is the row's news while it waits. And a row that says they added this person back
     // is newer than "waiting for them to accept".
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(request, contact.knownName())?.takeIf {
@@ -1207,6 +1215,7 @@ internal fun ContactRow(
             ContactReach.CONNECTED, null -> Unit
         }
         lookFlag(lookedAt, contact.keyId, PeopleTags.look(contact.keyId))?.let { add(it) }
+        if (isBlocked) add(RowFlag(localizedString("mobile.block_row"), tag = PeopleTags.blocked(contact.keyId)))
         // A label only. Away and reinstalled-as-someone-new look the same from
         // here, so it says neither, and the row stays.
         contact.staleSince?.let {

@@ -293,7 +293,7 @@ private fun FilterEntry(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
-    val (icon, tint) = trustGlyph(peer.trust)
+    val (icon, tint) = trustGlyph(peer.shownTrust)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -321,7 +321,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = localizedString(trustWord(peer.trust)),
+                    contentDescription = localizedString(trustWord(peer.shownTrust)),
                     tint = tint,
                     modifier = Modifier.size(22.dp),
                 )
@@ -356,7 +356,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
             }
 
             // Trailing: trust pill
-            TrustPill(peer.trust, tag = "chip_network_peers_trust.${peer.keyId}")
+            TrustPill(peer.shownTrust, tag = "chip_network_peers_trust.${peer.keyId}")
         }
     }
 }

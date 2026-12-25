@@ -21,6 +21,7 @@ import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.chat.pairRooms
 import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.AddContactResponse
+import ai.ciris.mobile.shared.models.federation.sayWhichIsNotes
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -428,11 +429,12 @@ class ContactsViewModel(
         viewModelScope.launch {
             fun mine() = current(epoch, url) && request == groupsRequest
             try {
-                val groups = peopleGroups(readRooms())
+                val rooms = readRooms()
+                val groups = peopleGroups(rooms)
                 if (!mine()) return@launch
                 _groupsRead.value = GroupsRead.Listed(groups)
                 // Only a list that holds a group can hold the notes room (CSD-005 `load_notes`).
-                if (groups.isNotEmpty()) loadNotesRooms(::mine)
+                if (groups.isNotEmpty() && !rooms.sayWhichIsNotes()) loadNotesRooms(::mine)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
@@ -1870,7 +1872,7 @@ sealed interface NotesRoomsRead {
 fun peopleGroups(
     rooms: List<ai.ciris.mobile.shared.models.federation.CommunityRoom>,
 ): List<ai.ciris.mobile.shared.models.federation.CommunityRoom> =
-    rooms.filter { !it.isPair && !it.unfinishedChat }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
+    rooms.filter { !it.isPair && !it.unfinishedChat && it.isNotesRoom != true }.sortedWith(compareBy({ groupName(it).lowercase() }, { it.communityId }))
 
 /** A group's name as the node serves it: its `display_name` where the row has one, else its `name`. */
 fun groupName(room: ai.ciris.mobile.shared.models.federation.CommunityRoom): String =

@@ -585,6 +585,8 @@ writes:
   # menu item and so its own press; a 0.6 node reads none, and the screen sends none.
   withdraw: {via: {verb: POST, path: "/v1/chat/{community_id}/messages/{attestation_id}/{op}"}, sends: [], row: {family: "chat:*", verb: withdraw, scope: community}, confirm: false}
   recant:   {via: {verb: POST, path: "/v1/chat/{community_id}/messages/{attestation_id}/{op}"}, sends: [], row: {family: "chat:*", verb: recant, scope: community}, confirm: false}
+  # POST /v1/chat/{id}/items/{item}/hide (0.7.7): this viewer's own choice to see a held message is withdrawn. For them alone.
+  hide:     {via: {verb: POST, path: "/v1/chat/{community_id}/items/{attestation_id}/hide"}, sends: [], row: {family: "view_consent:{class}", verb: withdraw, scope: community}, confirm: false}
   # POST /v1/communities/{id}/leave: this person's own resignation, membership:{stage} attest at stage
   # resignation. The pinned cell is confirm false there (CC 4.5.13: a way out), as CSD-102's leave.
   # Every room the app lists, a two-person chat included: a person can always leave a room (the owner's
@@ -644,6 +646,8 @@ instances:
   - {id: duty_badge, primitive: Chip, of: room, per: message, present: "populated and room.extras", was: "chat_msg_duty_badge_${message.attestationId}"}
   - {id: unopened, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_msg_unopened_${message.attestationId}"}
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_${message.attestationId}"}
+  # In the place of what somebody wrote whom this device refuses (CSD-152): one line, with Show and Hide.
+  - {id: blocked, primitive: FieldRow, of: room, per: row, present: "populated and room.extras", was: "txt_chat_blocked.$key"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
   # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
   - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
@@ -775,6 +779,23 @@ acts:
   # node says this viewer may see it (`moderation.may_reveal`, absent on an older node).
   - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
+  # Take that choice back, one step: only on a message this viewer chose to see, on a device that names `room:moderation`.
+  - id: hide_again
+    per: message
+    was: "btn_chat_hide_again.${message.attestationId}"
+    present: "populated and room.extras"
+    effect:
+      - issue: hide
+        on_ok: [{set: {write_refused: false}}, {ask: room}]
+        on_refused: [{set: {write_refused: true}}, {ask: room}]
+        on_fail: [{set: {revise_note: true}}, {ask: room}]
+  # Show or hide one message of a blocked person, on this device. It asks and sends nothing.
+  - {id: blocked_show, per: row, present: "populated and room.extras", effect: [], was: "btn_chat_blocked_show.$key"}
+  # The chat's ⋮ (`ChatMoreMenu`), drawn only where it holds something: Block… in a chat of two (CSD-152), and Flagged in this
+  # chat for a moderator in a larger one (CSD-153). The model says neither which kind of room it is nor who moderates.
+  - {id: more, present: "room = ok", effect: []}
+  - {id: flagged, present: "room = ok", effect: [{leave: true}]}
+  - {id: block, present: "room = ok", effect: [{leave: true}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
   - {id: pick_file, present: "files_open and room = ok", effect: [{set: {attached: true, files_open: false}}]}
   - {id: attachment_remove, present: "attached and not joining", effect: [{set: {attached: false}}]}
@@ -904,8 +925,10 @@ below.
     `attachment_attestation_id` (a file in a message is `{file: {name, mime,
     data_base64}}` or a `file:v1` row through the files routes; CSD-007).
   * **No `viewer_duties`.** The moderator's items fall back to `author_duties` on the
-    viewer's own messages, which 0.6 fills from the room's duty holders. The flag,
-    clear, appeal and rule items are not drawn on edition 2 and nothing of them is called (§3.1).
+    viewer's own messages, which 0.6 fills from the room's duty holders. Since 0.7.9 the room's own row
+    says it (`duty_holders` with `my_key_id`), also before the viewer has written anything. Flag and clear are drawn on
+    edition 2 only where the device names `room:moderation` in `features`, in a room of more than two (CSD-153); appeal,
+    ruling, a report and "Moderate the author" are not, and nothing of them is called (§3.1).
     **Reveal is** (since server 0.7.7), on a held message and on a held file's line, only where
     `moderation.may_reveal` is not false. What a held row says is CSD-065 §2.4's; a held file's line names
     no file (the person's own reads "You" and why it is held), and a held message's own file or attachment
@@ -965,6 +988,13 @@ below.
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
   removal must not ask it (§2.3, 5), and no opening does (§2.3.1).
+
+**Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks who is blocked when it opens
+(`refused` on `GET /v1/federation/peers`). What such a person wrote in a room both are still in stands behind one line, "A
+message from someone you blocked, hidden on this device.", with Show and Hide for each; a file they added stands behind the
+same line. Their words are not quoted above somebody's answer, and copying the chat leaves out what is not open. Whose a
+message is goes by the person the device names for it (`author_person`, else the room's own row): one whose author it can't
+name is drawn, since nobody can say that it is theirs. Without the word nothing is asked and nothing is hidden.
 
 **Open questions, with who decides.**
 
@@ -1188,7 +1218,7 @@ on a read and `community.delegate_may_not_author` on a write.
 | leave | `POST /v1/communities/{id}/leave` | **served** (CSD-102 §3): 200 `{community_id, op: "leave", attestation_id}`. No last-founder and no pair-room check: a person can always leave a room (the owner's ruling, CIRISServer#1071), and the client keys no `community.last_founder`. After it, the room's reads answer 404 `community.left` |
 | replace, withdraw, recant | `POST …/messages/{id}/{supersede\|withdraw\|recant}` with `{body}` or `{reason}` | **served, a different shape.** `{body}` for `supersede` (a non-empty body, else 400 `community.malformed`; no 16 KiB check on this route; 400 `community.malformed` too when the id is not a row id); `withdraw` and `recant` read no member: **a `reason` is dropped.** Answer `{attestation_id, community_id, op, supersedes \| withdraws \| recants: <the row id sent>}`. Refusals: 404 `chat.message_not_found`, 403 `chat.not_the_author`, 404 `chat.unknown_revision_op`, 404 `community.not_found`. There is no `chat.message_not_live`, `chat.not_author`, `chat.reason_invalid` or `chat.message_too_large` on this route. |
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |
-| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal, flag and clear: served since 0.7.7** (`src/room_moderation.rs:473-475`). Reveal is drawn where a row says so (§2.4); flag and clear are not drawn on edition 2 (CIRISClient#512). Reconsider and rule: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04; open question 5): a control for a route that is not mounted is hidden, not shown greyed |
+| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal, hide, flag and clear: served since 0.7.7, and drawn by the word `room:moderation` (0.7.9), but for Reveal, which goes by `may_reveal`** (`src/room_moderation.rs:473-475`). Reveal is drawn where a row says so (§2.4); flag and clear are not drawn on edition 2 (CIRISClient#512). Reconsider and rule: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04; open question 5): a control for a route that is not mounted is hidden, not shown greyed |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | **0.6: not in 0.6.0** (CIRISServer, 2026-12-05): no withdraw verb; a sent invitation lapses or is declined; the next wheel answers 501 `community.invite_withdraw_not_in_0_6`.
 | the room's row, for who is in it | `GET /v1/chat/{room}/messages` carries no roster | `GET /v1/communities/{id}` (`UserChatViewModel.loadRoster`, edition 2 only): the room row, the node's word for who is in a pair room; a failed read is `RoomRosterRead.Failed`, never a roster (open question 10 asks whether the messages read could carry it) |
 | a room's files: list, add, open | `GET /v1/drive?cohort=community&room_id=`, `POST /v1/files {cohort, room_id}`, `GET /v1/files/{id}` | **served, a different shape,** and CSD-007's: `GET /v1/chat/{id}/files` → `{community_id, files: [{attestation_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}]}`; `POST /v1/chat/{id}/files {name, format?, data_base64}` → 201 `{attestation_id, community_id, size, inline: false}`; `POST /v1/files {community_id?, …}` is the same write with the room in the body; `GET /v1/chat/{id}/files/{row}` and `GET /v1/files/{row}` answer `{attestation_id, community_id, name, format, size, sha256, data_base64}` (404 `files.not_found`, 409 `files.bytes_not_held`, 410 `files.withdrawn`). The client calls the first three through `ClientDrive` on edition 2; **it does not call `GET /v1/chat/{id}/files/{row}`**, it reads `GET /v1/files/{row}` |

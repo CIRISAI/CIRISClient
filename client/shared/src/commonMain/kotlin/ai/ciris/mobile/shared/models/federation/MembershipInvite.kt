@@ -145,6 +145,11 @@ data class InboxInvite(
     /** 0.7.7: whom an UNPROVEN invitation says it is from (`chat_with` is sent only once it is proven). A claim, for its words alone. */
     @SerialName("claims_to_be") val claimsToBe: String? = null,
     /**
+     * 0.7.9: the person who invites, to a group as well, once it is proven to be from them, else null. A server before it
+     * sends no such member ([PERSON_NOT_SENT]). Read [inviter], never this.
+     */
+    @SerialName("inviter_person") val sentInviterPerson: String? = PERSON_NOT_SENT,
+    /**
      * `community` or `affiliations` — the room's audience tier (0.5.219+; null
      * for a household, a pair room, and on 0.5.218, which does not send it).
      * When present, each community hub shows only its own tier's invitations.
@@ -169,11 +174,29 @@ data class InboxInvite(
     val chatWith: String? get() = claimedChatWith.takeIf { proven }
     val proposerKeyId: String? get() = claimedProposerKeyId.takeIf { proven && privateRoom != true && it.isNotBlank() }
 
+    /** The person who invites, where the device proved it: its own word for them, else the key that invited where that is a person's. */
+    val inviter: String? get() =
+        sentInviterPerson?.takeIf { proven && it.isNotBlank() && it != PERSON_NOT_SENT } ?: proposerKeyId
+
+    /** The device checked, and it is NOT from the person it names (`inviter_proven: false`). Null is "not known yet", which is another answer. */
+    val notFromThem: Boolean get() = inviterProven == false
+
+    /** Not known yet: rows that decide it have not come, so a later read can say more. */
+    val stillChecked: Boolean get() = inviterProven == null
+
+    /**
+     * After a no, a new invitation by the same person into the same group is shown again (server 0.7.9). No word names it,
+     * so it goes by the member the same server began to send on every row.
+     */
+    val asksAgain: Boolean get() = sentInviterPerson != PERSON_NOT_SENT
+
     companion object {
         const val KIND_FAMILY = "family"
         const val KIND_COMMUNITY = "community"
         /** An affiliation's invitation (CIRISServer 0.5.222+); see `hubKindOf`. */
         const val KIND_AFFILIATIONS = "affiliations"
+        /** Stands for an `inviter_person` that was not sent; no key is empty. */
+        const val PERSON_NOT_SENT = ""
     }
 }
 
