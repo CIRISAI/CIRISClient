@@ -5205,6 +5205,7 @@
     "interact_runtime_unreadable": "Este inicio de sesión no puede ver ni cambiar si el asistente de IA está pausado.",
     "interact_runtime_unconfirmed": "No se pudo determinar si el asistente de IA recibió eso. Lo que dice ahora se muestra aquí.",
     "interact_send_unconfirmed": "El asistente de IA no ha confirmado que recibió tu mensaje. Si lo hizo, su respuesta aparecerá aquí.",
+    "interact_send_stopped": "Detuviste a tu asistente de IA, así que no terminó de responder a esto.",
     "interact_send_unconfirmed_mark": "No confirmado",
     "interact_send_needs_content": "Escribe un mensaje o adjunta un archivo para enviarlo.",
     "interact_attach_full": "Este mensaje ya lleva todos los archivos que puede llevar.",
@@ -6041,7 +6042,9 @@
       "nothing_body": "Ningún asistente de IA está en ejecución ni actuando en este dispositivo, así que no hay nada que detener. El botón está aquí de todos modos, en el mismo lugar, porque siempre lo está.",
       "fact_keeps_desktop": "Tus archivos, tus círculos y cada registro permanecen. Este dispositivo se queda fuera de línea con tu asistente de IA hasta que abras la aplicación de nuevo.",
       "stopped": "Tu asistente de IA se ha detenido. Abre la aplicación de nuevo para iniciarlo.",
-      "still_running": "Se le pidió a tu asistente de IA que se detuviera y todavía está respondiendo. Pulsa de nuevo si sigue funcionando."
+      "still_running": "Se le pidió a tu asistente de IA que se detuviera y todavía está respondiendo. Pulsa de nuevo si sigue funcionando.",
+      "still_ending": "Tu asistente de IA todavía se está apagando.",
+      "unclear": "La detención fue aceptada, pero este dispositivo no puede saber si tu asistente de IA ha terminado."
     },
     "back": "Atrás",
     "destination": {

@@ -1636,6 +1636,7 @@
     "interact_runtime_unreadable": "Bu oturum açma işlemi, yapay zeka asistanının duraklatılıp duraklatılmadığını göremez veya değiştiremez.",
     "interact_runtime_unconfirmed": "Yapay zeka asistanının bunu alıp almadığı anlaşılamadı. Şu anda söylediği burada gösteriliyor.",
     "interact_send_unconfirmed": "Yapay zeka asistanı mesajınızı aldığını onaylamadı. Aldıysa, yanıtı burada görünecektir.",
+    "interact_send_stopped": "Yapay zeka asistanınızı durdurdunuz, bu yüzden buna yanıtını tamamlamadı.",
     "interact_send_unconfirmed_mark": "Onaylanmadı",
     "interact_send_needs_content": "Göndermek için bir mesaj yazın veya bir dosya ekleyin.",
     "interact_attach_full": "Bu mesaj zaten taşıyabileceği kadar dosya taşıyor.",
@@ -6041,7 +6042,9 @@
       "nothing_body": "Bu cihazda düşünen ya da eylemde bulunan bir yapay zeka asistanı yok, bu nedenle durdurulacak bir şey yok. Düğme yine de her zaman olduğu gibi aynı yerde.",
       "fact_keeps_desktop": "Dosyalarınız, çevreleriniz ve her kayıt kalır. Siz uygulamayı tekrar açana kadar bu cihaz, yapay zeka asistanınızla birlikte çevrimdışı olur.",
       "stopped": "Yapay zeka asistanınız durdu. Başlatmak için uygulamayı tekrar açın.",
-      "still_running": "Yapay zeka asistanınızdan durması istendi ve hâlâ yanıt veriyor. Çalışmaya devam ederse tekrar basın."
+      "still_running": "Yapay zeka asistanınızdan durması istendi ve hâlâ yanıt veriyor. Çalışmaya devam ederse tekrar basın.",
+      "still_ending": "Yapay zeka asistanınız hâlâ kapanıyor.",
+      "unclear": "Durdurma isteği kabul edildi, ancak bu cihaz yapay zeka asistanınızın kapanıp kapanmadığını bilemiyor."
     },
     "back": "Geri",
     "destination": {

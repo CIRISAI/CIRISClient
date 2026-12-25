@@ -1196,6 +1196,7 @@
     "interact_runtime_unreadable": "Proses masuk ini tidak dapat melihat atau mengubah apakah asisten AI sedang berhenti sejenak.",
     "interact_runtime_unconfirmed": "Tidak dapat diketahui apakah asisten AI menerima itu. Apa yang dikatakannya sekarang ditampilkan di sini.",
     "interact_send_unconfirmed": "Asisten AI belum mengonfirmasi bahwa pesan Anda diterima. Jika diterima, balasannya akan muncul di sini.",
+    "interact_send_stopped": "Anda menghentikan asisten AI Anda, jadi jawabannya untuk ini tidak selesai.",
     "interact_send_unconfirmed_mark": "Belum dikonfirmasi",
     "interact_send_needs_content": "Ketik pesan atau lampirkan berkas untuk dikirim.",
     "interact_attach_full": "Pesan ini sudah membawa berkas sebanyak yang dapat dibawanya.",
@@ -6041,7 +6042,9 @@
       "nothing_body": "Tidak ada asisten AI yang sedang berpikir atau bertindak di perangkat ini, sehingga tidak ada yang perlu dihentikan. Tombol ini tetap ada di sini, di tempat yang sama, karena memang selalu begitu.",
       "fact_keeps_desktop": "Berkas, lingkaran, dan setiap catatan Anda tetap ada. Perangkat ini akan offline bersama asisten AI Anda hingga Anda membuka aplikasi ini lagi.",
       "stopped": "Asisten AI Anda telah berhenti. Buka aplikasi ini lagi untuk memulainya.",
-      "still_running": "Asisten AI Anda telah diminta untuk berhenti dan masih menjawab. Tekan lagi jika asisten AI tetap berjalan."
+      "still_running": "Asisten AI Anda telah diminta untuk berhenti dan masih menjawab. Tekan lagi jika asisten AI tetap berjalan.",
+      "still_ending": "Asisten AI Anda masih dalam proses berhenti.",
+      "unclear": "Permintaan berhenti diterima, tetapi perangkat ini tidak dapat memastikan apakah asisten AI Anda sudah berhenti."
     },
     "back": "Kembali",
     "destination": {
