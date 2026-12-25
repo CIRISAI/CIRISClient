@@ -5486,6 +5486,7 @@
     "node_too_old_for_app": "ਇਸ ਐਪ ਨੂੰ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਨਵੇਂ CIRIS ਦੀ ਲੋੜ ਹੈ। ਇੱਥੇ CIRIS ਨੂੰ ਅੱਪਡੇਟ ਕਰੋ, ਫਿਰ ਐਪ ਨੂੰ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
     "startup_runtime_ready": "CIRIS ਤਿਆਰ ਹੈ",
     "consent_partnership_declined": "ਤੁਹਾਡੀ ਭਾਈਵਾਲੀ ਦੀ ਬੇਨਤੀ ਅਸਵੀਕਾਰ ਕਰ ਦਿੱਤੀ ਗਈ।",
+    "consent_partnership_not_accepted": "ਮਾਲਕ ਨੇ ਤੁਹਾਡੀ ਬੇਨਤੀ ਸਵੀਕਾਰ ਨਹੀਂ ਕੀਤੀ। ਤੁਹਾਡੇ ਲਈ ਕੁਝ ਨਹੀਂ ਬਦਲਿਆ।",
     "delegations_page_title": "ਕਿਸੇ AI ਸਹਾਇਕ ਜਾਂ ਵਿਅਕਤੀ ਨੂੰ ਅਧਿਕਾਰ ਸੌਂਪੋ",
     "delegations_page_intro": "ਕਿਸੇ AI ਸਹਾਇਕ ਜਾਂ ਹੋਰ ਵਿਅਕਤੀ ਦੀ fed-ID ਨੂੰ ਤੁਹਾਡੀ ਤਰਫ਼ੋਂ ਕਾਰਵਾਈ ਕਰਨ ਦਾ ਅਧਿਕਾਰ ਦਿਓ — ਉਹਨਾਂ ਨੂੰ ਇੱਕ ਕੋਡ ਦਿਓ, ਉਹਨਾਂ ਵੱਲੋਂ ਦਿੱਤੇ ਕੋਡ ਨੂੰ ਮਨਜ਼ੂਰ ਕਰੋ, ਜਾਂ ਜੋ ਸਰਗਰਮ ਹੈ ਉਸਦਾ ਪ੍ਰਬੰਧ ਕਰੋ।",
     "delegations_relationships_title": "ਦੋ ਵੱਖ-ਵੱਖ ਸੰਬੰਧ",

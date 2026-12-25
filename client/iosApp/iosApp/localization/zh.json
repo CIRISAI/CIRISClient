@@ -5458,6 +5458,7 @@
     "node_too_old_for_app": "本应用需要此设备上运行更新版本的 CIRIS。请在此处更新 CIRIS，然后重新打开应用。",
     "startup_runtime_ready": "CIRIS 已就绪",
     "consent_partnership_declined": "您的合作请求已被拒绝。",
+    "consent_partnership_not_accepted": "所有者没有接受您的请求。对您来说没有任何变化。",
     "delegations_page_title": "委派给 AI 助手或个人",
     "delegations_page_intro": "授权某个 AI 助手或他人的 fed-ID 代表您行事 — 向他们提供代码、批准他们给您的代码，或管理现有授权。",
     "delegations_relationships_title": "两种不同的关系",

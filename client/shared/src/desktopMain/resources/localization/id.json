@@ -5491,6 +5491,7 @@
     "node_too_old_for_app": "Aplikasi ini memerlukan CIRIS yang lebih baru di perangkat ini. Perbarui CIRIS di sini, lalu buka aplikasi ini lagi.",
     "startup_runtime_ready": "CIRIS siap",
     "consent_partnership_declined": "Permintaan kemitraan Anda ditolak.",
+    "consent_partnership_not_accepted": "Pemilik tidak menerima permintaan Anda. Tidak ada yang berubah bagi Anda.",
     "delegations_page_title": "Delegasikan ke asisten AI atau orang",
     "delegations_page_intro": "Otorisasikan asisten AI atau fed-ID milik orang lain untuk bertindak atas nama Anda — tawarkan kode, setujui kode yang mereka berikan, atau kelola yang aktif.",
     "delegations_relationships_title": "Dua jenis hubungan yang berbeda",

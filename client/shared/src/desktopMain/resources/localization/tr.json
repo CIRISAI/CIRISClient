@@ -5461,6 +5461,7 @@
     "node_too_old_for_app": "Bu uygulama, bu cihazda daha yeni bir CIRIS'e ihtiyaç duyar. CIRIS'i burada güncelleyin, ardından uygulamayı tekrar açın.",
     "startup_runtime_ready": "CIRIS hazır",
     "consent_partnership_declined": "Ortaklık isteğiniz reddedildi.",
+    "consent_partnership_not_accepted": "Sahibi isteğinizi kabul etmedi. Sizin için hiçbir şey değişmedi.",
     "delegations_page_title": "Bir yapay zeka asistanına veya kişiye yetki devret",
     "delegations_page_intro": "Bir yapay zeka asistanını veya başka bir kişinin fed-ID'sini sizin adınıza hareket etmesi için yetkilendirin — onlara bir kod sunun, size verdikleri bir kodu onaylayın veya etkin olanları yönetin.",
     "delegations_relationships_title": "İki farklı ilişki",

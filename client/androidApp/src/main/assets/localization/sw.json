@@ -5486,6 +5486,7 @@
     "node_too_old_for_app": "Programu hii inahitaji CIRIS mpya zaidi kwenye kifaa hiki. Sasisha CIRIS hapa, kisha ufungue programu tena.",
     "startup_runtime_ready": "CIRIS iko tayari",
     "consent_partnership_declined": "Ombi lako la ushirikiano limekataliwa.",
+    "consent_partnership_not_accepted": "Mmiliki hakukubali ombi lako. Hakuna kilichobadilika kwako.",
     "delegations_page_title": "Kabidhi kwa msaidizi wa AI au mtu",
     "delegations_page_intro": "Idhinisha msaidizi wa AI au fed-ID ya mtu mwingine kutenda kwa niaba yako — wape msimbo, idhinisha msimbo waliokupa, au dhibiti vilivyo hai.",
     "delegations_relationships_title": "Mahusiano mawili tofauti",

@@ -5458,6 +5458,7 @@
     "node_too_old_for_app": "Este aplicativo precisa de um CIRIS mais novo neste dispositivo. Atualize o CIRIS aqui e abra o aplicativo novamente.",
     "startup_runtime_ready": "O CIRIS está pronto",
     "consent_partnership_declined": "Seu pedido de parceria foi recusado.",
+    "consent_partnership_not_accepted": "O proprietário não aceitou seu pedido. Nada mudou para você.",
     "delegations_page_title": "Delegar para um assistente de IA ou pessoa",
     "delegations_page_intro": "Autorize um assistente de IA ou o fed-ID de outra pessoa a agir em seu nome — ofereça um código, aprove um código fornecido ou gerencie o que está ativo.",
     "delegations_relationships_title": "Dois relacionamentos diferentes",

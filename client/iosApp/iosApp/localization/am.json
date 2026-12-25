@@ -5463,6 +5463,7 @@
     "node_too_old_for_app": "ይህ መተግበሪያ በዚህ መሣሪያ ላይ የበለጠ አዲስ CIRIS ያስፈልገዋል። CIRISን እዚህ ያዘምኑ፣ ከዚያ መተግበሪያውን እንደገና ይክፈቱ።",
     "startup_runtime_ready": "CIRIS ዝግጁ ነው",
     "consent_partnership_declined": "የእርስዎ የአጋርነት ጥያቄ ውድቅ ተደርጓል።",
+    "consent_partnership_not_accepted": "ባለቤቱ ጥያቄዎን አልተቀበሉም። ለእርስዎ ምንም የተቀየረ ነገር የለም።",
     "delegations_page_title": "ለAI ረዳት ወይም ለሰው ውክልና ይስጡ",
     "delegations_page_intro": "የAI ረዳት ወይም የሌላ ሰው ፌዴሬሽን መታወቂያ በእርስዎ ስም እንዲሰራ ፈቃድ ይስጡ — ኮድ ያቅርቡላቸው፣ የሰጡዎትን ኮድ ያጽድቁ፣ ወይም በሥራ ላይ ያለውን ያስተዳድሩ።",
     "delegations_relationships_title": "ሁለት የተለያዩ ግንኙነቶች",

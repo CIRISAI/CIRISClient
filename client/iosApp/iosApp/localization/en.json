@@ -5613,6 +5613,7 @@
     "node_too_old_for_app": "This app needs a newer CIRIS on this device. Update CIRIS here, then open the app again.",
     "startup_runtime_ready": "CIRIS is ready",
     "consent_partnership_declined": "Your partnership request was declined.",
+    "consent_partnership_not_accepted": "The owner didn't accept your request. Nothing has changed for you.",
     "delegations_page_title": "Delegate to an AI assistant or person",
     "delegations_page_intro": "Authorize an AI assistant or another person's fed-ID to act on your behalf — offer them a code, approve a code they gave you, or manage what's active.",
     "delegations_relationships_title": "Two different relationships",

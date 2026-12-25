@@ -5467,6 +5467,7 @@
     "node_too_old_for_app": "Diese App benötigt ein neueres CIRIS auf diesem Gerät. Aktualisieren Sie CIRIS hier und öffnen Sie die App dann erneut.",
     "startup_runtime_ready": "CIRIS ist bereit",
     "consent_partnership_declined": "Ihre Partnerschaftsanfrage wurde abgelehnt.",
+    "consent_partnership_not_accepted": "Der Eigentümer hat Ihre Anfrage nicht angenommen. Für Sie hat sich nichts geändert.",
     "delegations_page_title": "An einen KI-Assistenten oder eine Person delegieren",
     "delegations_page_intro": "Autorisieren Sie einen KI-Assistenten oder die Fed-ID einer anderen Person, in Ihrem Namen zu handeln — bieten Sie ihnen einen Code an, genehmigen Sie einen Code, den Sie erhalten haben, oder verwalten Sie, was aktiv ist.",
     "delegations_relationships_title": "Zwei unterschiedliche Beziehungen",

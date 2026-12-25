@@ -5465,6 +5465,7 @@
     "node_too_old_for_app": "Wannan manhajar tana buƙatar sabon CIRIS a kan wannan na'ura. Sabunta CIRIS a nan, sannan ku sake buɗe manhajar.",
     "startup_runtime_ready": "CIRIS ta shirya",
     "consent_partnership_declined": "An ƙi buƙatar haɗin gwiwarku.",
+    "consent_partnership_not_accepted": "Mai shi bai karɓi buƙatarku ba. Babu abin da ya canza a gare ku.",
     "delegations_page_title": "Wakilta ga mataimakin AI ko mutum",
     "delegations_page_intro": "Ba wa mataimakin AI ko fed-ID na wani mutum izinin yin aiki a madadin ku — ku ba su lamba, ku amince da lambar da suka ba ku, ko ku sarrafa abin da ke aiki.",
     "delegations_relationships_title": "Dangantaka biyu daban-daban",

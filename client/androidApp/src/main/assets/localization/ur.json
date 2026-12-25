@@ -5458,6 +5458,7 @@
     "node_too_old_for_app": "اس ایپ کو اس آلے پر CIRIS کے نئے ورژن کی ضرورت ہے۔ یہاں CIRIS کو اپ ڈیٹ کریں، پھر ایپ دوبارہ کھولیں۔",
     "startup_runtime_ready": "CIRIS تیار ہے",
     "consent_partnership_declined": "آپ کی شراکت داری کی درخواست مسترد کر دی گئی۔",
+    "consent_partnership_not_accepted": "مالک نے آپ کی درخواست قبول نہیں کی۔ آپ کے لیے کچھ نہیں بدلا۔",
     "delegations_page_title": "کسی AI معاون یا فرد کو تفویض کریں",
     "delegations_page_intro": "کسی AI معاون یا کسی دوسرے فرد کی fed-ID کو اپنی جانب سے کارروائی کا اختیار دیں — انہیں ایک کوڈ پیش کریں، ان کے دیے گئے کوڈ کو منظور کریں، یا فعال تفویضات کا نظم کریں۔",
     "delegations_relationships_title": "دو مختلف تعلقات",

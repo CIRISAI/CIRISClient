@@ -161,6 +161,7 @@ class ConsentScreenDrawnTest {
         val sentences = mapOf(
             PartnershipAnswer.ACCEPTED to "Your partnership request was accepted.",
             PartnershipAnswer.DECLINED to "Your partnership request was declined.",
+            PartnershipAnswer.NOT_ACCEPTED to "The owner didn't accept your request. Nothing has changed for you.",
             PartnershipAnswer.UNDECIDED to "Your partnership request ended without a decision. You can ask again.",
         )
         draw { scene ->

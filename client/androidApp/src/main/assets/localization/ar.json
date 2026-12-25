@@ -5490,6 +5490,7 @@
     "node_too_old_for_app": "يحتاج هذا التطبيق إلى إصدار أحدث من CIRIS على هذا الجهاز. حدّث CIRIS هنا، ثم افتح التطبيق مرة أخرى.",
     "startup_runtime_ready": "CIRIS جاهز",
     "consent_partnership_declined": "رُفض طلب الشراكة الخاص بك.",
+    "consent_partnership_not_accepted": "لم يقبل المالك طلبك. لم يتغيّر شيء بالنسبة إليك.",
     "delegations_page_title": "التفويض إلى مساعد ذكاء اصطناعي أو شخص",
     "delegations_page_intro": "فوِّض مساعد ذكاء اصطناعي أو معرّف اتحاد لشخص آخر للتصرف نيابةً عنك — اعرض عليهم رمزاً، أو وافق على رمز أعطوك إياه، أو أدِر التفويضات الفعّالة.",
     "delegations_relationships_title": "علاقتان مختلفتان",

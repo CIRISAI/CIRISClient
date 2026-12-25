@@ -239,7 +239,7 @@ reads:
       stream: {type: enum, values: [none, temporary, partnered, anonymous]}
       # GET /v1/consent/partnership/status said pending (consent.py:427-452).
       pending: {type: bool, facet: data}
-      # The same route's answer to the person's request: accepted, declined (`rejected`), undecided (`deferred`, `failed`).
+      # The same route's answer to the person's request: accepted, declined (`rejected`, or a request that was out and is gone, section 7), undecided (`deferred`, `failed`).
       said: {type: enum, values: [none, accepted, declined, undecided], facet: data}
       # It was refused or gave no answer.
       pending_unread: {type: bool, facet: data}
@@ -666,10 +666,17 @@ request goes to the owner as a deferral like any other, and is answered where th
 
 | `partnership_status` | what it means | drawn |
 |---|---|---|
-| `none` | not a partner, nothing asked | nothing |
+| `none` | not a partner, and no request is out | nothing; after a request that was out, once, that the owner didn't accept it |
 | `pending` | asked; the owner hasn't answered | `txt_consent_pending`, asked again every 5 s while the page is open |
 | `partnered` | a partner | by the current stream, and by no line of its own |
 | `accepted`, `rejected`, `deferred`, `failed` | an assistant before 3.1.3, which answers a request itself and says so once | `txt_consent_partnership_answer`, in the visit that hears it |
+
+**A no.** The owner's no leaves `none`, as if nobody had asked. So the device remembers that a request is out
+(`PartnershipRequestOut`, one mark for each AI assistant and person), and when `pending` has become `none` the page says
+once "The owner didn't accept your request. Nothing has changed for you." in `txt_consent_partnership_answer`. The mark goes
+when the request is accepted, and when the person chooses another stream themselves. A device that never saw the request
+wait can't tell. *Asked of CIRISAgent, not promised:* `last_request: {state: "declined"}` beside `none`; when it is there it
+is taken instead of the mark, also on another device, once for each end, and any other state says nothing.
 
 **An assistant before 3.1.3 goes on working.** It takes the same request, and its four words are still read. One thing
 stays wrong there: a request it accepted is said to be `pending` for good (`check_partnership_status` never returns

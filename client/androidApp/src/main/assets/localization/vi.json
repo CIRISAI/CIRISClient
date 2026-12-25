@@ -5458,6 +5458,7 @@
     "node_too_old_for_app": "Ứng dụng này cần một phiên bản CIRIS mới hơn trên thiết bị này. Hãy cập nhật CIRIS tại đây, rồi mở lại ứng dụng.",
     "startup_runtime_ready": "CIRIS đã sẵn sàng",
     "consent_partnership_declined": "Yêu cầu hợp tác của bạn đã bị từ chối.",
+    "consent_partnership_not_accepted": "Chủ sở hữu không chấp nhận yêu cầu của bạn. Không có gì thay đổi đối với bạn.",
     "delegations_page_title": "Ủy quyền cho một trợ lý AI hoặc một người",
     "delegations_page_intro": "Cấp quyền cho một trợ lý AI hoặc fed-ID của người khác hành động thay mặt bạn — cung cấp mã cho họ, phê duyệt mã họ đưa cho bạn, hoặc quản lý các mục đang hoạt động.",
     "delegations_relationships_title": "Hai mối quan hệ khác nhau",

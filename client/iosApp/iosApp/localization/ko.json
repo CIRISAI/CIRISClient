@@ -5458,6 +5458,7 @@
     "node_too_old_for_app": "이 앱은 이 기기에서 더 새로운 버전의 CIRIS가 필요합니다. 여기서 CIRIS를 업데이트한 후 앱을 다시 여세요.",
     "startup_runtime_ready": "CIRIS가 준비되었습니다",
     "consent_partnership_declined": "파트너십 요청이 거절되었습니다.",
+    "consent_partnership_not_accepted": "소유자가 요청을 수락하지 않았습니다. 달라진 것은 없습니다.",
     "delegations_page_title": "AI 어시스턴트나 사람에게 위임",
     "delegations_page_intro": "AI 어시스턴트나 다른 사람의 fed-ID에 사용자를 대신해 행동할 권한을 부여합니다 — 코드를 제시하거나, 받은 코드를 승인하거나, 활성화된 항목을 관리하세요.",
     "delegations_relationships_title": "서로 다른 두 관계",

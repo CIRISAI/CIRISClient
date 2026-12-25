@@ -185,6 +185,7 @@ fun ConsentScreen(
                 PartnershipAnswer.ACCEPTED -> "mobile.consent_partnership_accepted"
                 PartnershipAnswer.DECLINED -> "mobile.consent_partnership_declined"
                 PartnershipAnswer.UNDECIDED -> "mobile.consent_partnership_undecided"
+                PartnershipAnswer.NOT_ACCEPTED -> "mobile.consent_partnership_not_accepted"
             }?.let { key -> item { OutcomeLine(localizedString(key), "txt_consent_partnership_answer") } }
             if (consentData.partnershipUnread != null) {
                 item { OutcomeLine(localizedString("mobile.consent_partnership_unread"), "txt_consent_partnership_unread") }
@@ -804,6 +805,9 @@ enum class PartnershipAnswer {
 
     /** Put off, or broken off: the request is over and nothing was decided. */
     UNDECIDED,
+
+    /** The owner said no, or never answered: the request is gone and the person is no partner. */
+    NOT_ACCEPTED,
 }
 
 data class ConsentScreenData(

@@ -38,7 +38,10 @@ data class PartnershipStatusResponse (
     @SerialName(value = "partnership_status") @Required val partnershipStatus: kotlin.String,
 
     /* Status message */
-    @SerialName(value = "message") @Required val message: kotlin.String
+    @SerialName(value = "message") @Required val message: kotlin.String,
+
+    /* How the last request ended, asked of CIRISAgent and not promised: {"state": "declined"}. By hand, not in the OpenAPI */
+    @SerialName(value = "last_request") val lastRequest: kotlinx.serialization.json.JsonObject? = null
 
 ) {
 

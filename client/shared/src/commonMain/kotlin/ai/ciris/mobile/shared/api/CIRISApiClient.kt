@@ -12241,7 +12241,8 @@ class CIRISApiClient internal constructor(
                 status = body.partnershipStatus,
                 requestedAt = null,
                 decidedAt = null,
-                reason = body.message
+                reason = body.message,
+                lastRequest = body.lastRequest,
             )
         } catch (e: Exception) {
             logException(method, e)
@@ -17890,7 +17891,9 @@ data class PartnershipStatusData(
     val status: String,
     val requestedAt: String?,
     val decidedAt: String?,
-    val reason: String?
+    val reason: String?,
+    /** How the last request ended, where the AI assistant says so: `state`. */
+    val lastRequest: JsonObject? = null,
 )
 
 // ===== System Data Models =====

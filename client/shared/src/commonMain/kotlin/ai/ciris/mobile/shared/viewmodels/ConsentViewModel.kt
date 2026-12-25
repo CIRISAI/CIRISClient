@@ -7,6 +7,9 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.declinedBecause
 import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
+import ai.ciris.mobile.shared.models.PartnershipRequestOut
+import ai.ciris.mobile.shared.models.PartnershipRequestStore
+import ai.ciris.mobile.shared.models.PartnershipRequestsInMemory
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.ConsentAuditEntryData
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 
 /** What a stream change or a partnership request came to when it was not done (CSD-054). */
 sealed interface ConsentWriteOutcome {
@@ -78,6 +82,8 @@ class ConsentViewModel(
     readRecord: (suspend () -> ConsentScreenData)? = null,
     /** What a partnership covers. */
     readOptions: (suspend () -> AgentRead<PartnershipOptionsDto>)? = null,
+    /** What this device remembers of a request that is out. */
+    private val requestsOut: PartnershipRequestStore = PartnershipRequestsInMemory(),
 ) : ViewModel() {
 
     private val recordReader: suspend () -> ConsentScreenData = readRecord ?: { readRecordFromApi() }
@@ -116,6 +122,7 @@ class ConsentViewModel(
         reading = false
         writing = false
         heard = null
+        who = null
         _isLoading.value = false
         forgetTheVisit()
     }
@@ -362,12 +369,35 @@ class ConsentViewModel(
     private suspend fun askPartnership(): PartnershipAnswer {
         val epoch = sessionEpoch
         val said = withContext(NonCancellable) {
-            partnershipAnswerOf(apiClient.getPartnershipStatus().status).also {
-                if (current(epoch) && it != PartnershipAnswer.NONE && it != PartnershipAnswer.PENDING) heard = it
+            val answer = apiClient.getPartnershipStatus()
+            val said = partnershipAnswerOf(answer.status)
+            val gone = notAccepted(answer.status, answer.lastRequest)
+            if (current(epoch)) when {
+                gone -> heard = PartnershipAnswer.NOT_ACCEPTED
+                said != PartnershipAnswer.NONE && said != PartnershipAnswer.PENDING -> heard = said
             }
+            said
         }
         currentCoroutineContext().ensureActive()
         return said
+    }
+
+    /** Whose request it is: the AI assistant's address and the person. Null when nobody says who that is. Asked once a session. */
+    private suspend fun whose(): String? {
+        who?.takeIf { it.startsWith("${apiClient.baseUrl} ") }?.let { return it }
+        val epoch = sessionEpoch
+        val answer = apiClient.getSessionUserId()?.let { "${apiClient.baseUrl} $it" }
+        if (current(epoch)) who = answer
+        return answer
+    }
+    private var who: String? = null
+
+    /** Is the request that was out gone, with no yes? Remembers what [status] says for the next time. */
+    private suspend fun notAccepted(status: String, lastRequest: JsonObject?): Boolean {
+        val whose = whose() ?: return false
+        val step = PartnershipRequestOut.step(status, lastRequest, requestsOut.read(whose))
+        requestsOut.keep(whose, step.remember)
+        return step.notAccepted
     }
 
     /**
@@ -406,7 +436,15 @@ class ConsentViewModel(
     fun changeStream(streamId: String) {
         val method = "changeStream"
         logInfo(method, "Changing consent stream to: $streamId")
-        write(method, send = { apiClient.grantConsent(streamId) }, taken = { loadConsentData() })
+        write(
+            method,
+            send = {
+                apiClient.grantConsent(streamId)
+                // Another choice of their own: a request that goes with it is nobody's no.
+                whose()?.let { requestsOut.keep(it, null) }
+            },
+            taken = { loadConsentData() },
+        )
     }
 
     /**

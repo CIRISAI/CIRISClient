@@ -1893,7 +1893,7 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.viewmodels.CommonsViewModel(apiClient)
     }
     val consentViewModel: ConsentViewModel = viewModel {
-        ConsentViewModel(apiClient)
+        ConsentViewModel(apiClient, requestsOut = ai.ciris.mobile.shared.models.PartnershipRequestsOnDevice(secureStorage))
     }
     // The person's own consent record (CSD-054) is app-scoped: without this it
     // held the previous owner's stream after they had signed out. Same
