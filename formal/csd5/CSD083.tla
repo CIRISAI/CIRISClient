@@ -643,4 +643,5 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) /\ (st.c_test_kind = "valid")) => st.r_test = "ok")
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) /\ (st.c_test_kind = "refused")) => st.r_test = "ok")
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "ok")) /\ (st.c_adapters_any = "true")) => st.r_adapters = "ok")
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "ok")) /\ (st.c_adapters_any = "true")) => st.r_adapters = "ok")
 ================================================================

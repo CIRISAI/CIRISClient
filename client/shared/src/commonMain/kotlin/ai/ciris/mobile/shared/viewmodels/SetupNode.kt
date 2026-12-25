@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
 import ai.ciris.mobile.shared.api.CapacityAnswer
 import ai.ciris.mobile.shared.api.CaptureSetting
 import ai.ciris.mobile.shared.api.CaptureWrite
-import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
 import ai.ciris.mobile.shared.models.CompleteSetupRequest
 import ai.ciris.mobile.shared.models.NodeOwnershipProbe
@@ -44,6 +43,11 @@ interface SetupNode {
     suspend fun inspectKeyset(dir: String): KeysetInspection?
     /** `GET /v1/setup/status` on the agent: is setup still required? Null = no answer. */
     suspend fun setupRequired(): Boolean?
+    /** `GET /v1/setup/status` on the node: is its first run still open, whoever it reads as its owner? Null = no answer. */
+    suspend fun nodeFirstRunOpen(): Boolean? = null
+
+    /** The assistant's own `cognitive_state` in `GET /v1/system/health`: has it not been set up yet? Null = it doesn't say. */
+    suspend fun assistantInSetup(): Boolean? = null
 
     // ── The held browser sign-in (CIRISServer#980): verified by the node, nothing created ───────
     /** The browser URL that starts a held sign-in for [provider], bound to [nonce]. Opening it creates no user, session or claim. */
@@ -126,8 +130,6 @@ interface SetupNode {
      * [lookForMs] is how long to keep looking for a deferral the agent has not opened yet (zero is one look).
      */
     suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult
-    /** After the agent's setup: keep the picked place on the agent. Best effort; no outcome line. */
-    suspend fun persistLocation(location: LocationSearchResult)
 }
 
 /** The node's own setting behind "visible to others": it announces its owner again at every start while this is true. */
@@ -161,6 +163,11 @@ class ClientSetupNode(
     override suspend fun inspectKeyset(dir: String): KeysetInspection? = client?.inspectKeysetFolder(dir = dir)
 
     override suspend fun setupRequired(): Boolean? = api.getSetupStatus().data.setup_required
+
+    override suspend fun nodeFirstRunOpen(): Boolean? = need().nodeSetupRequired(node)
+
+    override suspend fun assistantInSetup(): Boolean? =
+        need().getNodeHealth(node).cognitiveState?.let { it == ai.ciris.mobile.shared.models.COGNITIVE_STATE_SETUP }
 
     override fun heldSignInUrl(provider: String, nonce: String): String =
         client?.oauthHoldLoginUrl(provider, nonce, node) ?: super.heldSignInUrl(provider, nonce)
@@ -267,21 +274,5 @@ class ClientSetupNode(
         val a = anchor ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(real))
             .also { anchor = it }
         return a.run(real.baseUrl.trim().trimEnd('/'), lookForMs, onApproving)
-    }
-
-    override suspend fun persistLocation(location: LocationSearchResult) {
-        api.updateUserLocation(
-            LocationResultData(
-                city = location.city,
-                region = location.region,
-                country = location.country,
-                countryCode = location.countryCode,
-                latitude = location.latitude,
-                longitude = location.longitude,
-                population = location.population,
-                timezone = location.timezone,
-                displayName = location.displayName,
-            )
-        )
     }
 }

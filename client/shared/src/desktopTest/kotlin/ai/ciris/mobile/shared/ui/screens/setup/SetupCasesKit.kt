@@ -177,6 +177,8 @@ internal class SetupCase(
 
     /** Every time the app was opened, with the owner session it was handed. */
     val opened = mutableListOf<OwnerSession?>()
+    /** How often the wizard was left by Back from its first step. */
+    var left = 0
 
     val vm = SetupViewModel(
         FakeCIRISApiClientForBilling(),
@@ -203,7 +205,7 @@ internal class SetupCase(
             FirstRunKit.Themed {
                 SetupWizard(
                     viewModel = vm, sources = sources, onFinished = { opened += it }, providerSignIn = provider,
-                    claimPin = { "PIN-1234" }, onOwnerSignIn = {}, openBrowser = { false },
+                    claimPin = { "PIN-1234" }, onOwnerSignIn = {}, openBrowser = { false }, onLeave = { left++ },
                 )
             }
         }

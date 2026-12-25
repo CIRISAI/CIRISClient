@@ -144,10 +144,30 @@ actual class SecureStorage internal constructor(
     }
 
     private fun getEnvKeyName(provider: String): String = when (provider.lowercase()) {
-        "openrouter" -> "OPENAI_API_KEY"  // OpenRouter uses OPENAI_API_KEY with custom base URL
-        "openai" -> "OPENAI_API_KEY"
         "anthropic" -> "ANTHROPIC_API_KEY"
+        "google" -> "GOOGLE_API_KEY"
+        // Every other provider: the AI assistant keeps one line for all of them.
         else -> "OPENAI_API_KEY"
+    }
+
+    /**
+     * Whether the key line of .env is [provider]'s. OPENAI_API_KEY holds the key of whichever provider the AI assistant is set
+     * to, so it is that one's and no other's (CIRISClient#744). Which one that is, is told as the assistant tells it
+     * (`routes/setup/config.py`, `_detect_llm_provider`).
+     */
+    private fun envKeyBelongsTo(provider: String, env: Map<String, String>): Boolean {
+        if (getEnvKeyName(provider) != "OPENAI_API_KEY") return true
+        fun named(id: String) = if (id == "openai_compatible") "other" else id
+        val said = (env["CIRIS_LLM_PROVIDER"]?.ifEmpty { null } ?: env["LLM_PROVIDER"])?.lowercase().orEmpty()
+        val base = env["OPENAI_API_BASE"].orEmpty()
+        val holds = when {
+            said.isNotEmpty() -> said
+            base.isEmpty() || "api.openai.com" in base -> "openai"
+            else -> listOf("openrouter.ai" to "openrouter", "groq.com" to "groq", "together." to "together", "mistral.ai" to "mistral",
+                "deepseek.com" to "deepseek", "cohere" to "cohere", "deepinfra.com" to "deepinfra", "api.x.ai" to "xai",
+                "localhost" to "local", "127.0.0.1" to "local").firstOrNull { it.first in base }?.second ?: "other"
+        }
+        return named(holds) == named(provider.lowercase())
     }
 
     actual suspend fun saveApiKey(key: String, value: String): Result<Unit> = runCatching {
@@ -158,8 +178,8 @@ actual class SecureStorage internal constructor(
 
         // Save to .env file (source of truth)
         val envKeyName = getEnvKeyName(key)
-        val envVars = readEnvVars()
-        envVars[envKeyName] = value
+        // A file that is set to another provider is not this key's: beside that one's address it would go there.
+        if (!envKeyBelongsTo(key, readEnvVars())) return@runCatching
 
         // Rebuild .env file preserving comments and order
         val lines = if (envFile.exists()) envFile.readLines().toMutableList() else mutableListOf()
@@ -184,7 +204,7 @@ actual class SecureStorage internal constructor(
         val envVars = readEnvVars()
         val envKeyName = getEnvKeyName(key)
         val envValue = envVars[envKeyName]
-        if (!envValue.isNullOrEmpty()) {
+        if (!envValue.isNullOrEmpty() && envKeyBelongsTo(key, envVars)) {
             return@runCatching envValue
         }
 

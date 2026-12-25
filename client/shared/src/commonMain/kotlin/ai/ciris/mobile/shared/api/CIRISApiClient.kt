@@ -88,6 +88,8 @@ import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.LlmValidationResult
 import ai.ciris.mobile.shared.viewmodels.StartLocalServerResult
 import ai.ciris.mobile.shared.viewmodels.ModelInfo
+import ai.ciris.mobile.shared.viewmodels.keptAddress
+import ai.ciris.mobile.shared.viewmodels.providerAddress
 import ai.ciris.mobile.shared.viewmodels.SetupCompletionResult
 import ai.ciris.mobile.shared.viewmodels.StateTransitionResult
 import ai.ciris.mobile.shared.viewmodels.VerifyStatusResponse
@@ -484,6 +486,7 @@ class CIRISApiClient internal constructor(
         const val AGENT_CONFIG_PATH = "/v1/agent/config"
 
         private const val TAG = "CIRISApiClient"
+        private const val NO_ADDRESS = "nobody said where this provider is"
 
         /** What the Android hosts pass as the session before anyone has signed in. */
         const val NO_SESSION_YET = "pending"
@@ -4498,9 +4501,7 @@ class CIRISApiClient internal constructor(
             if (!status.status.isSuccess()) {
                 return NodeOwnershipProbe.Unknown("setup/status ${status.status.value}")
             }
-            // A narrow read: the generated setup model is the BRAIN's, and this is the node.
-            val setupRequired = Regex("\"setup_required\"\\s*:\\s*(true|false)")
-                .find(status.bodyAsText())?.groupValues?.get(1)?.toBooleanStrictOrNull()
+            val setupRequired = setupRequiredIn(status.bodyAsText())
                 ?: return NodeOwnershipProbe.Unknown("setup/status carried no setup_required")
             val state = nodeOwnershipFrom(ownerBinding = null, nodeSetupRequired = setupRequired)
             logInfo(method, "$state (owner_binding=<none>, setup_required=$setupRequired)")
@@ -4510,6 +4511,20 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logWarn(method, "ownership probe got no answer from $nodeUrl: ${e.message}")
             NodeOwnershipProbe.Unknown(e.message ?: e::class.simpleName ?: "exception")
+        } finally {
+            client.close()
+        }
+    }
+
+    /** A narrow read of `GET /v1/setup/status`: the generated setup model is the BRAIN's, and this is the node. */
+    private fun setupRequiredIn(body: String): Boolean? =
+        Regex("\"setup_required\"\\s*:\\s*(true|false)").find(body)?.groupValues?.get(1)?.toBooleanStrictOrNull()
+
+    /** `GET {nodeUrl}/v1/setup/status`: is the node's first run still open? Null when it doesn't say. */
+    suspend fun nodeSetupRequired(nodeUrl: String = LOCAL_NODE_URL): Boolean? {
+        val client = federationHttpClient(requestTimeoutMillis = 10_000)
+        return try {
+            client.get("$nodeUrl/v1/setup/status").let { if (it.status.isSuccess()) setupRequiredIn(it.bodyAsText()) else null }
         } finally {
             client.close()
         }
@@ -9525,7 +9540,10 @@ class CIRISApiClient internal constructor(
         model: String? = null
     ): LlmValidationResult {
         val method = "validateLlmConfiguration"
-        logInfo(method, "Validating LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=${model ?: "default"}")
+        val address = providerAddress(provider, baseUrl)
+        logInfo(method, "Validating LLM config: provider=$provider, address=${if (address == null) "none" else "given"}, model=${model ?: "default"}")
+        // Without an address the AI assistant takes the key to OpenAI, whoever it is for (CIRISClient#744).
+        if (address == null && apiKey.isNotBlank()) return LlmValidationResult(valid = false, message = NO_ADDRESS, answered = false)
 
         // A raw request, as listModels makes: the generated model has no `reason`, `detail` or `host` (CIRISClient#600),
         // and dropping them would read every refusal as a general one. Unknown members are ignored.
@@ -9543,7 +9561,7 @@ class CIRISApiClient internal constructor(
                 client.post("${this.baseUrl}/v1/setup/validate-llm") {
                     authHeader()?.let { header("Authorization", it) }
                     contentType(io.ktor.http.ContentType.Application.Json)
-                    setBody(mapOf("provider" to provider, "api_key" to apiKey, "base_url" to baseUrl, "model" to model))
+                    setBody(mapOf("provider" to provider, "api_key" to apiKey, "base_url" to address, "model" to model))
                 }
             } finally {
                 client.close()
@@ -9611,7 +9629,9 @@ class CIRISApiClient internal constructor(
         baseUrl: String? = null
     ): ModelListResult {
         val method = "listModels"
-        logInfo(method, "Listing models: provider=$provider, address=${if (baseUrl == null) "default" else "given"}")
+        val address = providerAddress(provider, baseUrl)
+        logInfo(method, "Listing models: provider=$provider, address=${if (address == null) "none" else "given"}")
+        if (address == null && apiKey.isNotBlank()) return ModelListResult(emptyList(), "error", NO_ADDRESS)
 
         return try {
             // Use manual HTTP request to ensure auth header is sent
@@ -9629,7 +9649,7 @@ class CIRISApiClient internal constructor(
             val requestBody = mapOf(
                 "provider" to provider,
                 "api_key" to apiKey,
-                "base_url" to baseUrl
+                "base_url" to address
             )
 
             val response = client.post("${this.baseUrl}/v1/setup/list-models") {
@@ -10545,7 +10565,8 @@ class CIRISApiClient internal constructor(
             //    any URL with "proxy" in it: a person's own proxy was taken for CIRIS's, and the chat held what they
             //    wrote for credits they don't need (CSD-010 section 3).
             val llmBaseUrl = data.llmBaseUrl ?: ""
-            val urlIsCirisProxy = data.llmProvider == "ciris_proxy" ||
+            // `ciris` (assistant 3.1.3): the person's own provider was removed, and only the hosted AI is left.
+            val urlIsCirisProxy = data.llmProvider == "ciris_proxy" || data.llmProvider == "ciris" ||
                     llmBaseUrl.contains("ciris.ai", ignoreCase = true) ||
                     llmBaseUrl.contains("ciris-services", ignoreCase = true)
             val isCirisProxy = cirisServicesEnabled != false && urlIsCirisProxy
@@ -10599,7 +10620,7 @@ class CIRISApiClient internal constructor(
      *
      * @param provider LLM provider ID (openai, openrouter, anthropic, etc.)
      * @param apiKey API key (null to keep existing)
-     * @param baseUrl Custom base URL (null for provider default)
+     * @param baseUrl Custom base URL (null for the provider's own address)
      * @param model Model name (null to keep existing)
      * @return Result with success status and message
      */
@@ -10610,6 +10631,7 @@ class CIRISApiClient internal constructor(
         model: String?
     ): Result<String> {
         val method = "updateLlmConfig"
+        if (providerAddress(provider, baseUrl) == null && !apiKey.isNullOrBlank()) return Result.failure(IllegalArgumentException(NO_ADDRESS))
         logInfo(method, "Updating LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=${model ?: "unchanged"}")
 
         return try {
@@ -10633,7 +10655,7 @@ class CIRISApiClient internal constructor(
             val request = UpdateLlmRequest(
                 llmProvider = provider,
                 llmApiKey = apiKey,
-                llmBaseUrl = baseUrl,
+                llmBaseUrl = baseUrl ?: keptAddress(provider, null),
                 llmModel = model
             )
 

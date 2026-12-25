@@ -102,8 +102,8 @@ fun SettingsScreen(
     // The probed ClientMode (CIRISServer#479: there is no build flavor). Gates
     // the agent's plane so a node build is not offered doors the rail closed.
     hasAgent: Boolean = true,
-    /** Setup opens by itself when the app starts again: this device has no owner yet ([SettingsPlanes.offersSetUpAgain]). */
-    setupOpensAtStart: Boolean = false,
+    /** The person's own session is open, so the assistant's steps open for them ([SettingsPlanes.offersSetUp]). */
+    signedIn: Boolean = false,
     /** "Require sign-in every time" (CIRISClient#387), drawn in the sign-in section; CIRISApp binds it. */
     securityRow: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
@@ -238,7 +238,7 @@ fun SettingsScreen(
             // Goes STRAIGHT to the wizard. Not the rerun-setup path below it,
             // which deletes .env and restarts — with no .env to delete that
             // restarts into this same state, a loop.
-            if (brainUnconfigured) {
+            if (brainUnconfigured && SettingsPlanes.offersSetUp(apiClient.baseUrl, signedIn)) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -424,7 +424,7 @@ fun SettingsScreen(
 
             // Set up the AI assistant again: clears its settings and keeps all data. Not Start over and not Erase
             // everything (CSD-039 section 1.1). With no AI assistant there is nothing to set up again (CSD-022).
-            if (SettingsPlanes.offersSetUpAgain(hasAgent, apiClient.baseUrl, setupOpensAtStart)) {
+            if (hasAgent && SettingsPlanes.offersSetUp(apiClient.baseUrl, signedIn)) {
                 SetUpAgainCard(viewModel = viewModel, onAsk = {
                     viewModel.forgetResetFailure()
                     showResetConfirmDialog = true
@@ -539,6 +539,11 @@ private fun RerunQuestion() = Column(verticalArrangement = Arrangement.spacedBy(
 private fun aiRouteLine(isCirisProxy: Boolean, config: ai.ciris.mobile.shared.api.LlmConfigData): String =
     if (isCirisProxy)
         localizedString("mobile.settings_using_proxy")
+    // What assistant 3.1.3 says once the provider was removed: there is none, or only CIRIS's hosted AI is left.
+    else if (config.provider == "none")
+        localizedString("mobile.settings_not_set")
+    else if (config.provider == "ciris")
+        localizedString("mobile.setup_agent_hosted")
     else
         listOf(config.provider.replaceFirstChar { it.uppercase() }, config.model).filter { it.isNotBlank() }.joinToString(" / ")
 
@@ -1364,17 +1369,12 @@ internal object SettingsPlanes {
     fun showsGroundSearch(hasAgent: Boolean): Boolean = hasAgent
 
     /**
-     * "Set up the AI assistant again" clears a file in this device's own home. So it is offered for this device's own
-     * AI assistant only ([deviceUrl]: the device this page reads), and not in a browser, which has no such file. And only
-     * where setup opens at the next start: on a device with an owner it doesn't, and the wizard sets up no assistant
-     * there, so the act would take the assistant away for good (CSD-022, gap `setup-again-with-an-owner`).
+     * Whether the AI assistant can be set up from here, for the first time or again. Its settings are a file in this
+     * device's own home: so for this device's own AI assistant only ([deviceUrl]: the device this page reads), not in a
+     * browser, which has no such file, and with the person's session open, which the assistant's steps are for.
      */
-    fun offersSetUpAgain(
-        hasAgent: Boolean,
-        deviceUrl: String,
-        setupOpensAtStart: Boolean,
-        platform: Platform = getPlatform(),
-    ): Boolean = hasAgent && setupOpensAtStart && platform != Platform.WEB && ownershipOf(deviceUrl) == Ownership.OURS
+    fun offersSetUp(deviceUrl: String, signedIn: Boolean, platform: Platform = getPlatform()): Boolean =
+        signedIn && platform != Platform.WEB && ownershipOf(deviceUrl) == Ownership.OURS
 }
 
 /**

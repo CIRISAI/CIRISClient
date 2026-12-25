@@ -115,7 +115,7 @@ Pick_cloud_type ==
     /\ ((st.l_open_add = "true") /\ (st.l_cloud_open = "true"))
     /\ TRUE
     /\ \E v \in {"openai", "other"} \ {st.l_cloud_type} :
-         st' \in {Norm(t) : t \in {Drop_check([st EXCEPT !.l_cloud_type = v])}}
+         st' \in {Norm(t) : t \in {Drop_cloud_key(Drop_check([st EXCEPT !.l_cloud_type = v]))}}
 
 Edit_cloud_key ==
     /\ st.sheet = "none"

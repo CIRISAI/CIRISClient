@@ -610,6 +610,9 @@ private fun CIRISAppSession(
     LaunchedEffect(currentScreen) { InterfaceDoor.shown(currentScreen) }
     // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
     val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
+    // "Set up the AI assistant again" was pressed before this start (CSD-022): signed in again, its steps open by themselves.
+    val assistantSetupDue = remember(secureStorage) { ai.ciris.mobile.shared.viewmodels.AssistantSetupDue.stored(secureStorage) }
+    var assistantSetupFrom by remember { mutableStateOf<Screen>(homeTarget()) }
     LaunchedEffect(pastSignIn) {
         if (pastSignIn) ai.ciris.mobile.shared.ceg.OwnNameSync.run(apiClient)
     }
@@ -1499,6 +1502,15 @@ private fun CIRISAppSession(
                 },
             )
         }
+    LaunchedEffect(pastSignIn, currentAccessToken, brainUnconfigured, setupHasAgent) {
+        if (!pastSignIn || currentAccessToken == null || !brainUnconfigured || !setupHasAgent) return@LaunchedEffect
+        if (!ai.ciris.mobile.shared.ui.screens.SettingsPlanes.offersSetUp(apiClient.baseUrl, signedIn = true)) return@LaunchedEffect
+        if (!assistantSetupDue.isDue()) return@LaunchedEffect
+        platformLog(TAG, "[INFO] the assistant's settings were cleared to set it up again → Screen.Setup")
+        assistantSetupFrom = homeTarget()
+        setupViewModel.beginForOwner()
+        currentScreen = Screen.Setup
+    }
     // Set HA addon mode if running in Home Assistant addon context
     if (isHAAddonMode) {
         setupViewModel.setHAAddonMode(true)
@@ -3733,9 +3745,11 @@ private fun CIRISAppSession(
                     brainUnconfigured = brainUnconfigured,
                     // CSD-022 §6.1: the agent's plane follows the probed mode.
                     hasAgent = clientMode?.isAgent ?: false,
-                    setupOpensAtStart = isFirstRun == true,
+                    signedIn = currentAccessToken != null,
                     onSetUpAgent = {
                         platformLog(TAG, "[INFO] user chose to set up the agent from node mode → Screen.Setup")
+                        assistantSetupFrom = Screen.Settings
+                        setupViewModel.beginForOwner()
                         currentScreen = Screen.Setup
                     },
                     onNavigateBack = { currentScreen = homeTarget() },
@@ -5721,7 +5735,14 @@ private fun CIRISAppSession(
                             }
                         }
                     },
+                    // The owner changed their mind: nothing was sent, and they are back where they came from.
+                    onLeave = {
+                        coroutineScope.launch { runCatching { assistantSetupDue.done() } }
+                        setupViewModel.resetState()
+                        currentScreen = assistantSetupFrom
+                    },
                     onSetupComplete = { session ->
+                        coroutineScope.launch { runCatching { assistantSetupDue.done() } }
                         platformLog(TAG, "[INFO] first run applied (owner session: ${session?.source ?: "none"})")
                         // From here to the shell the pass is drawn as the wizard's last step carried on: the Setup
                         // arm's hold below (the probe is cleared next) and then Startup (StartupScreen `afterSetup`).

@@ -133,7 +133,8 @@ local:
   # A provider's priority menu is open (ProviderCircuitBreakerRow `priorityExpanded`, remembered by the row).
   priority_open: {type: bool, lives_while: "open_advanced and providers = ok and providers.rows"}
   # The cloud form (viewmodels/CloudProviderForm.kt): open, the provider picked, the key typed, the model chosen.
-  # Remembered by the card, so closing the Add section lets them go; the key is cleared at the press of Add.
+  # Remembered by the card, so closing the Add section lets them go; the key is cleared at the press of Add, and when
+  # another provider is picked: it was typed for the one before (CIRISClient#744).
   cloud_open:  {type: bool, lives_while: open_add}
   cloud_type:  {type: enum, values: [openai, other], lives_while: open_add}
   cloud_key:   {type: text, lives_while: open_add}
@@ -481,7 +482,7 @@ instances:
   - {id: server_picker, primitive: CardShell, of: discovery, present: "server_pick and servers and discovery.many"}
   - {id: server_model, primitive: Choice, var: server_model, present: "server_pick and servers and discovery.many", was: "opt_llm_settings_server_model.$key"}
   - {id: cloud_card, primitive: CardShell, present: open_add}
-  - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}], was: [opt_llm_settings_cloud_type, "opt_llm_settings_cloud_type.$id"]}
+  - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}, {set: {cloud_key: blank}}], was: [opt_llm_settings_cloud_type, "opt_llm_settings_cloud_type.$id"]}
   - {id: cloud_key, primitive: Field, var: cloud_key, present: cloud_form, on_change: [{drop: [check]}]}
   # Fetching models..., the check's verdict (key, models, chosen model), and its failure.
   - {id: check_wait, primitive: FieldRow, present: "cloud_form and check = pending"}
