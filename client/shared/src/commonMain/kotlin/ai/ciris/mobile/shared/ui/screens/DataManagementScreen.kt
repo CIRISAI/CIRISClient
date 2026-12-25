@@ -599,9 +599,7 @@ private fun DeleteTracesCard(
             ) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 if (offer is ai.ciris.mobile.shared.viewmodels.AccordOffer.Failure) {
-                    // In words only, like the page's own line above.
-                    val failure = (offer.failure as? ReadFailure.Failed)?.copy(detail = null) ?: offer.failure
-                    ReadFailureBlock(failure = failure, tagPrefix = "data_accord", refusedTag = null, inline = true)
+                    ReadFailureBlock(failure = offer.failure, tagPrefix = "data_accord", refusedTag = null, inline = true)
                 } else {
                     Button(
                         onClick = onEnableAdapter,

@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.platform
 
 import ai.ciris.mobile.shared.models.capability.Capability
 import ai.ciris.mobile.shared.models.capability.NodeCapabilities
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 
 /**
  * ONE BASE: THE NODE'S READ API, FOR EVERY ROUTE (CIRISServer#1041; the owner's decision of
@@ -107,19 +106,18 @@ object NodeRoutes {
 
     /** What the app may do with the node it has. */
     enum class Gate {
-        /** Go on: a node of the 0.6 line or later that, where there is an AI assistant, forwards its routes. */
+        /** Go on: a node-only install, or a node that forwards the assistant's routes. */
         OPEN,
-        /** Refuse: a node of the 0.5 line, or one beside an AI assistant that does not forward its routes. */
+        /** An install with an AI assistant on a node that does not forward its routes: refuse. */
         NODE_TOO_OLD,
-        /** An install with an AI assistant whose node's declaration could not be read: decide nothing yet. */
+        /** The node's declaration could not be read: decide nothing yet. */
         NOT_READ,
     }
 
     /**
-     * What the app needs of a node, read from `GET /v1/federation/conformance` and never from a version string: the
-     * member `edition`, which every node since 0.6 sends ([servesOldEdition]), and on an install with an AI assistant
-     * also [Capability.NODE_FORWARDS_AGENT_ROUTES] in `features`. A node-only install needs no feature. A node that
-     * was not read is never refused.
+     * The requirement, by feature, never by version: on an install with an AI assistant the node must
+     * name [Capability.NODE_FORWARDS_AGENT_ROUTES] in `features` of `GET /v1/federation/conformance`.
+     * A node-only install needs no feature.
      */
     fun gate(assistantInstalled: Boolean, caps: NodeCapabilities): Gate = when {
         !assistantInstalled -> Gate.OPEN
@@ -127,15 +125,4 @@ object NodeRoutes {
         caps.hasFeature(Capability.NODE_FORWARDS_AGENT_ROUTES) -> Gate.OPEN
         else -> Gate.NODE_TOO_OLD
     }
-
-    /**
-     * A node of the 0.5 line, by its own answer: one without `edition`. "Not read yet", "could not be read" and a number
-     * this app does not know are [NodeEdition.UNKNOWN], and not old. Asked of a device before the app is moved to it, too.
-     */
-    fun servesOldEdition(caps: NodeCapabilities): Boolean = caps.edition == NodeEdition.EDITION_1
-
-    /** Why [gate] refuses, for the log. */
-    fun refusal(caps: NodeCapabilities): String =
-        if (servesOldEdition(caps)) "names no `edition`, so it is a node of the 0.5 line"
-        else "does not name ${Capability.NODE_FORWARDS_AGENT_ROUTES} on an install with an AI assistant"
 }

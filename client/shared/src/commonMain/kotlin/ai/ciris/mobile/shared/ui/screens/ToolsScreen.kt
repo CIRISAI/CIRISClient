@@ -9,7 +9,10 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.StatusChip
+import ai.ciris.mobile.shared.ui.primitives.WholeWordTiles
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.viewmodels.Reading
 import ai.ciris.mobile.shared.viewmodels.ToolsScreenState
 import ai.ciris.mobile.shared.viewmodels.answer
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -146,7 +150,7 @@ fun ToolsScreen(
                         value = state.searchQuery,
                         onValueChange = onSearchQueryChange,
                         modifier = Modifier.fillMaxWidth().testable("input_tools_query", state.searchQuery),
-                        placeholder = { Text(localizedString("mobile.tools_search_placeholder")) },
+                        placeholder = { Text(localizedString("mobile.tools_search_placeholder"), modifier = Modifier.wholeWords()) },
                         leadingIcon = {
                             Icon(CIRISIcons.search, contentDescription = null)
                         },
@@ -154,17 +158,14 @@ fun ToolsScreen(
                     )
 
                     // Filters Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    WholeWordTiles(gap = 8.dp, modifier = Modifier.fillMaxWidth()) {
                         // Category Filter
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box {
                             FilterChip(
                                 selected = state.selectedCategory != null,
                                 onClick = { showCategoryDropdown = !showCategoryDropdown },
                                 label = {
-                                    Text(state.selectedCategory ?: localizedString("mobile.common_category"))
+                                    Text(state.selectedCategory ?: localizedString("mobile.common_category"), modifier = Modifier.padding(vertical = 4.dp))
                                 },
                                 modifier = Modifier.fillMaxWidth()
                                     .testableWithHandler("opt_tools_category") { showCategoryDropdown = !showCategoryDropdown }
@@ -202,16 +203,12 @@ fun ToolsScreen(
                         }
 
                         // Provider Filter
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box {
                             FilterChip(
                                 selected = state.selectedProvider != null,
                                 onClick = { showProviderDropdown = !showProviderDropdown },
                                 label = {
-                                    Text(
-                                        text = state.selectedProvider?.take(15) ?: localizedString("mobile.common_provider"),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Text(state.selectedProvider ?: localizedString("mobile.common_provider"), modifier = Modifier.padding(vertical = 4.dp))
                                 },
                                 modifier = Modifier.fillMaxWidth()
                                     .testableWithHandler("opt_tools_provider") { showProviderDropdown = !showProviderDropdown }
@@ -319,22 +316,20 @@ private fun ToolsStatsCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
     ) {
-        Row(
+        WholeWordTiles(
+            gap = 16.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+                .padding(16.dp)
         ) {
             StatColumn(
                 label = localizedString("mobile.tools_total"),
                 value = total,
-                color = SemanticColors.Default.success,
                 modifier = Modifier.testable("stat_tools_total", total)
             )
             StatColumn(
                 label = localizedString("mobile.tools_providers"),
                 value = providers,
-                color = SemanticColors.Default.info,
                 modifier = Modifier.testable("stat_tools_providers", providers)
             )
         }
@@ -345,7 +340,6 @@ private fun ToolsStatsCard(
 private fun StatColumn(
     label: String,
     value: String,
-    color: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -356,12 +350,13 @@ private fun StatColumn(
             text = value,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = color
+            color = MaterialTheme.colorScheme.onPrimaryContainer
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -397,62 +392,47 @@ private fun ToolCard(
             // Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = CIRISIcons.build,
-                        contentDescription = null,
-                        tint = categoryColor,
-                        modifier = Modifier.size(20.dp)
+                Icon(
+                    imageVector = CIRISIcons.build,
+                    contentDescription = null,
+                    tint = categoryColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tool.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.wholeWords()
                     )
-                    Column {
-                        Text(
-                            text = tool.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                    // The category stands under the name: beside it, on a phone, a longer one broke the name inside a word.
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         val provider = tool.provider.ifBlank { NOT_READ }
                         Text(
                             text = provider,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_tools_tool_provider.${tool.name}", provider)
+                            modifier = Modifier.align(Alignment.CenterVertically).testable("txt_tools_tool_provider.${tool.name}", provider)
                         )
+                        // Category Badge
+                        val category = tool.category.ifBlank { NOT_READ }
+                        StatusChip(category, categoryColor, Modifier.testableResting("chip_tools_tool_category.${tool.name}", category))
                     }
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Category Badge
-                    val category = tool.category.ifBlank { NOT_READ }
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = categoryColor.copy(alpha = 0.15f),
-                        modifier = Modifier.testableResting("chip_tools_tool_category.${tool.name}", category)
-                    ) {
-                        Text(
-                            text = category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = categoryColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    // Expand Icon
-                    Icon(
-                        imageVector = if (isExpanded) CIRISIcons.arrowUp else CIRISIcons.arrowDown,
-                        contentDescription = if (isExpanded) localizedString("mobile.common_collapse") else localizedString("mobile.common_expand"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                // Expand Icon
+                Icon(
+                    imageVector = if (isExpanded) CIRISIcons.arrowUp else CIRISIcons.arrowDown,
+                    contentDescription = if (isExpanded) localizedString("mobile.common_collapse") else localizedString("mobile.common_expand"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // Description
@@ -490,7 +470,6 @@ private fun ToolCard(
                             Text(
                                 text = cost,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = SemanticColors.Default.warning,
                                 modifier = Modifier.testable("stat_tools_tool_cost.${tool.name}", cost)
                             )
                         }

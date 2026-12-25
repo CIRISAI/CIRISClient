@@ -73,6 +73,11 @@ claimable_node:
   todo: true
   # Not tried. A run would have to type this node's own code and PIN: the app reads the code, asks the address in it for the same code, and only then sends a claim.
   made: "another node that runs and is nobody's yet. Start a second node with a home of its own, unclaimed. At its own address: GET /v1/federation/node-code -> code, and GET /v1/setup/status -> data.claim_pin_file, the file that holds its PIN"
+edition_one:
+  todo: true
+  # Not tried: whether this app still sets up and signs in on it. The app calls a server "edition one" when GET /v1/federation/conformance
+  # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
+  made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"
 lapsed_outside_account:
   todo: true
   # Never to be made for a run: its one use here is the button that opens that company's sign-in page.

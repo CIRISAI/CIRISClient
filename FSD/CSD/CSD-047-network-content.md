@@ -52,7 +52,7 @@ fields:
     use: display-only
     type: string
     example: "hello"
-    renders: "the result card: content id, size, fetched-at, and a text preview when the bytes decode"
+    renders: "the result card: content id, size, when it was fetched (by this device's clock), and a text preview when the bytes decode"
     tag: card_content_result
 ```
 
@@ -263,7 +263,7 @@ a listed list. The timeout's value. More than one peer: a `per:` instance is
 checked for one, and the key in the tag keeps two apart. Whether the digest is
 64 hex: filled stands for it. What the result card draws of the bytes (the
 content type, which 0.5.x always sends as `null` and the card draws as a dash;
-the size; when it was fetched; a preview of the first 200 bytes as text or hex,
+the size; when it was fetched, by this device's clock; a preview of the first 200 bytes as text or hex,
 and a dash for a payload that is not base64). The way out is the shell's
 (CSD-149), not this card's.
 

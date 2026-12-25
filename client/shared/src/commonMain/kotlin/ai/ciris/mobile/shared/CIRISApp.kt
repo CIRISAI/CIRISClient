@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.probeFederationIdentity
@@ -62,6 +63,7 @@ import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.screens.*
 import ai.ciris.mobile.shared.viewmodels.AdaptersViewModel
 import ai.ciris.mobile.shared.viewmodels.AuditViewModel
@@ -112,8 +114,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -628,9 +632,6 @@ private fun CIRISAppSession(
     var addFederationIdReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
     var fedIdCatchupPrompted by remember { mutableStateOf(false) }
 
-    // Where Verify a build was opened from: Manage nodes, or a row of AI assistants you own. Every back returns there.
-    var verifyAgentReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
-
     // `/screen` is reported from INSIDE the screen host (ReportComposedScreen in
     // mainScreenContent), not from here. A LaunchedEffect on `currentScreen`
     // reported the navigation intent, which said Setup while StartupScreen was
@@ -669,8 +670,6 @@ private fun CIRISAppSession(
             is Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false)
 
             is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget())
-
-            is Screen.VerifyAgent -> verifyAgentReturnScreen
 
             // Federation sub-screens (reached from Global Commons hub tiles) go
             // back to the Global Commons layer hub. Phase B (2026-05-31): retarget
@@ -1446,25 +1445,27 @@ private fun CIRISAppSession(
     var nodeCapabilities by remember(effectiveNodeUrl) {
         mutableStateOf(ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE)
     }
-    // Whether that question is out right now. The rest of the app goes on with the last answer; Verify a build
-    // says that it is being asked, and draws nothing from before (CSD-087).
-    var capabilitiesAsked by remember(effectiveNodeUrl) { mutableStateOf(true) }
     // What a view model reads the node through. `nodeCapabilities` above is a NEW state each time the
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
     val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
-    // THE REQUIREMENT, BY THE NODE'S OWN ANSWER (NodeRoutes.gate): it names its `edition`, which a node of the
-    // 0.5 line does not. And every route goes to the node (CIRISServer#1041; server 0.7.4), so on an install with
-    // an AI assistant it must forward the assistant's routes. One that does not is refused below, before anything
-    // is drawn, rather than half-working.
+    // THE REQUIREMENT, BY FEATURE (CIRISServer#1041; server 0.7.4). Every route goes to the node, so on
+    // an install with an AI assistant the node must forward the assistant's routes. One whose node
+    // does not is refused below, before anything is drawn, rather than half-working.
     val agentRoutesGate = ai.ciris.mobile.shared.platform.NodeRoutes.gate(
-        assistantInstalled = ai.ciris.mobile.shared.api.hasAssistant(
-            mode = if (switched) switchedMode else clientMode,
-            foundHere = assistantNamed || brainPresent == true,
-            another = switched && nodeSwitcherViewModel.activeProfile?.isLocal != true,
-        ),
+        assistantInstalled = (assistantNamed && !switched) || clientMode?.isAgent == true || brainPresent == true,
         caps = nodeCapabilities,
     )
+    LaunchedEffect(agentRoutesGate) {
+        if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
+            platformLog(
+                TAG,
+                "[WARN][node-too-old] ${nodeRoutes.value} does not name " +
+                    "${ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES} on an install " +
+                    "with an AI assistant: node v${nodeVersion ?: "unknown"}, app v${ai.ciris.mobile.shared.models.CLIENT_VERSION}",
+            )
+        }
+    }
     val setupHasAgent = brainPresent == true
     val setupViewModel: SetupViewModel =
         viewModel(key = "setup-$setupHasAgent") {
@@ -1505,18 +1506,14 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.api.NodeReprobe.untilAnswered<ai.ciris.mobile.shared.models.capability.NodeCapabilities>(
             answered = { !it.unreachable && !it.undetermined },
             onResult = { caps ->
-                nodeCapabilities = ai.ciris.mobile.shared.api.knownAfter(caps, nodeCapabilities)
-                capabilitiesAsked = false
+                nodeCapabilities = caps
                 val line = "[INFO][caps] $effectiveNodeUrl declares ${caps.declared?.size ?: "nothing"}" +
                     if (caps.unreachable) " (unreachable)" else "" +
                     if (caps.undetermined) " (undetermined)" else ""
                 if (line != lastLine) platformLog(TAG, line)
                 lastLine = line
             },
-        ) {
-            capabilitiesAsked = true
-            apiClient.getNodeCapabilities(effectiveNodeUrl)
-        }
+        ) { apiClient.getNodeCapabilities(effectiveNodeUrl) }
     }
 
     // Login shown or shown again while the node has not answered: ask now,
@@ -2020,9 +2017,8 @@ private fun CIRISAppSession(
     /**
      * One attempt at the gate probe: read the node's `/v1/system/health`, derive
      * the three-state probe and COMMIT it. Throws when there is nothing to commit,
-     * and the message names what failed, for the log. An AI assistant that stays
-     * silent is [ai.ciris.mobile.shared.viewmodels.AssistantSilent]: the splash's
-     * error says that in the person's words (CSD-080 section 2.2).
+     * and the message names what failed. That message is what the splash's
+     * error shows (CIRISClient#149).
      */
     suspend fun probeGateOnce() {
         val nh = apiClient.getNodeHealth(CIRISApiClient.LOCAL_NODE_URL)
@@ -2033,13 +2029,8 @@ private fun CIRISAppSession(
         // assistant's routes the assistant's own SETUP in this same folded health answers; the node's
         // /v1/setup/status there is about the node. Elsewhere the setup status is asked as before.
         // A failed read answers false, i.e. no downgrade. Read on every attempt, inline or retried.
-        val declared = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
-        // The gate's answer too: the start goes on from here to Setup or Login, and the read above, which waits between
-        // its attempts, could say half a minute later that this device is too old for them.
-        if (!declared.unreachable && ai.ciris.mobile.shared.viewmodels.sameAddress(CIRISApiClient.LOCAL_NODE_URL, effectiveNodeUrl)) {
-
-        }
-        val forwards = declared.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
+        val forwards = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
+            .hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
         brainUnconfigured = ai.ciris.mobile.shared.models.brainUnconfiguredFrom(
             forwardsAgentRoutes = forwards,
             cognitiveState = nh.cognitiveState,
@@ -2055,7 +2046,7 @@ private fun CIRISAppSession(
             role = nh.role,
         )
         if (p.undetermined) {
-            throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(
+            throw IllegalStateException(
                 "the agent is folded into this node but not answering yet " +
                     "(folded=${nh.agentFolded}, reachable=${nh.agentReachable})",
             )
@@ -2072,7 +2063,7 @@ private fun CIRISAppSession(
      * one was retried for 60 s and then dropped. Both now go through
      * [StartupViewModel.awaitBrainProbe]. It uses the node bind's backoff and
      * deadline, puts a waiting line on the splash, and past the deadline shows
-     * an error with Retry.
+     * an error naming the failure, with Retry.
      *
      * It stays off the startup path, because nothing in routing needs the
      * answer (CIRISClient#48: 62 s of nothing to touch when it was inline). It
@@ -2767,27 +2758,10 @@ private fun CIRISAppSession(
             resetCheckResult?.let { checked ->
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
-            // The gate, for the device in use and for the one Server Connection moved the app to, at this start or an earlier one.
-            if (ai.ciris.mobile.shared.ui.screens.turnedAway(
-                    client = apiClient,
-                    inUse = ai.ciris.mobile.shared.api.DeviceAt(effectiveNodeUrl, nodeCapabilities),
-                    gate = agentRoutesGate,
-                    again = nodeReprobeEpoch,
-                    nodes = nodeSwitcherViewModel,
-                    connection = serverConnectionViewModel,
-                    deviceVersion = nodeVersion,
-                    onLeft = { inUse ->
-                        if (inUse) hasSwitchedNode = true
-                        // The device still set may have been updated meanwhile.
-                        nodeReprobeEpoch++
-                        // The session in hand is the left device's (keepSessionWithCurrentNode): sign in on this one.
-                        if (currentAccessToken != null && apiClient.sessionToSend() == null && isSignedInSurface(currentScreen)) {
-                            currentAccessToken = null
-                            currentScreen = Screen.Login
-                        }
-                    },
-                )
-            ) return@CirisTheme
+            if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
+                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
+                return@CirisTheme
+            }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
             // shell and fill the window. After login the destinations shell
@@ -3027,7 +3001,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Reloading adapter: $adapterId")
                         adaptersViewModel.reloadAdapter(adapterId)
                     },
-                    onAskRemove = adaptersViewModel::clearActNote,
                     onRemoveAdapter = { adapterId ->
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Removing adapter: $adapterId")
                         adaptersViewModel.removeAdapter(adapterId)
@@ -3058,7 +3031,6 @@ private fun CIRISAppSession(
                             tests = connectorsVm.tests.collectAsState().value,
                             removeRefused = connectorsVm.removeRefused.collectAsState().value,
                             onTest = { id -> connectorsVm.test(id) },
-                            onAskRemove = connectorsVm::clearRemoval,
                             onRemove = { id -> connectorsVm.remove(id) },
                         )
                     },
@@ -3756,7 +3728,6 @@ private fun CIRISAppSession(
                     brainUnconfigured = brainUnconfigured,
                     // CSD-022 §6.1: the agent's plane follows the probed mode.
                     hasAgent = clientMode?.isAgent ?: false,
-                    setupOpensAtStart = isFirstRun == true,
                     onSetUpAgent = {
                         platformLog(TAG, "[INFO] user chose to set up the agent from node mode → Screen.Setup")
                         currentScreen = Screen.Setup
@@ -3903,10 +3874,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
                     viewModel = identityManagementViewModel,
                     onClaim = { currentScreen = Screen.ClaimNode },
-                    onVerify = {
-                        verifyAgentReturnScreen = Screen.OwnedAgents
-                        currentScreen = Screen.VerifyAgent
-                    },
+                    onVerify = { currentScreen = Screen.VerifyAgent },
                 )
             }
             Screen.MyDevices -> {
@@ -4368,6 +4336,12 @@ private fun CIRISAppSession(
                     }
                 }
 
+                LaunchedEffect(transportState.error) {
+                    transportState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Transport] error: $error")
+                    }
+                }
+
                 TransportScreen(
                     state = transportState,
                     onRefresh = { transportViewModel.refresh() },
@@ -4604,12 +4578,14 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.VerifyAgent] caps=${nodeCapabilities.state(ai.ciris.mobile.shared.models.capability.Capability.REGISTRY_LOOKUP)}")
                 VerifyAgentScreen(
                     capabilities = nodeCapabilities,
-                    asking = capabilitiesAsked,
                     nodeUrl = effectiveNodeUrl,
                     onLookup = { hash -> apiClient.lookupAgentHash(hash, effectiveNodeUrl) },
                     onRetryProbe = { capabilityProbeAttempt++ },
-                    // The screen that opened this one, as the shell's own back does.
-                    onBack = { currentScreen = verifyAgentReturnScreen },
+                    // homeTarget, not Interact: on a bare node the landing
+                    // surface is Contacts and Interact is not in the sidebar, so
+                    // returning there drops a node user onto a screen their node
+                    // cannot serve (Codex, PR #20).
+                    onBack = { currentScreen = Screen.ManageNodes },
                 )
             }
 
@@ -4639,10 +4615,7 @@ private fun CIRISAppSession(
                     viewModel = nodeSwitcherViewModel,
                     onBack = { currentScreen = Screen.Interact },
                     onClaimNode = { currentScreen = Screen.ClaimNode },
-                    onVerifyAgent = {
-                        verifyAgentReturnScreen = Screen.ManageNodes
-                        currentScreen = Screen.VerifyAgent
-                    },
+                    onVerifyAgent = { currentScreen = Screen.VerifyAgent },
                     // Catch-up: legacy owner (no fed-ID) → guided Add Federation ID.
                     // Manual entry returns to Manage Nodes (vs. the login auto-
                     // present, which returns to Interact).
@@ -4650,11 +4623,12 @@ private fun CIRISAppSession(
                         addFederationIdReturnScreen = Screen.ManageNodes
                         currentScreen = Screen.AddFederationId
                     },
-                    // Graph-view data sources: delegations (you → agent) and
-                    // consent:replication (node ↔ node), as far as their own
-                    // pages have read them; this page asks for neither.
+                    // Graph-view data sources: delegations (you → agent),
+                    // consent:replication (node ↔ node), plus the shared API
+                    // client that powers the live neural background.
                     delegationsViewModel = delegationsViewModel,
                     consentObjectsViewModel = consentObjectsViewModel,
+                    apiClient = apiClient,
                 )
             }
 
@@ -5004,7 +4978,6 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
                     reading = capacityForCard,
                     noAssistant = clientMode?.isNode == true,
-                    onRetry = interactViewModel::askCapacityUnlessHeld,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }
@@ -5123,7 +5096,6 @@ private fun CIRISAppSession(
                     destination = ShellDestination.MORE,
                     entry = ShellEntry.byId(ShellDestination.MORE, (currentScreen as Screen.MorePage).row),
                     hasAgent = clientMode?.isAgent ?: false,
-                    edition = nodeCapabilities.edition,
                     onOpen = { target -> currentScreen = target },
                     // CSD-150: this device's router, so only while the app is on this device's own node.
                     deviceSetting = {
@@ -5924,9 +5896,6 @@ private fun CIRISAppSession(
                             // Hold a STABLE reconfiguring state while the runtime
                             // reloads and :4243 rebinds — no Setup↔Startup↔Interact↔Login cycle.
                             reconfiguring = true
-                            // This run of setup is over, and so are its answers. A device it left without an owner opens
-                            // setup again after the hold: on the first step, not on this run's finished page.
-                            setupViewModel.resetState()
                             currentScreen = Screen.Startup
                         }
                     },
@@ -6077,7 +6046,7 @@ private fun CIRISAppSession(
                     Screen.SkillStudio -> Screen.Adapters
                     Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgentNow)
                     Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
-                    Screen.VerifyAgent -> verifyAgentReturnScreen
+                    Screen.VerifyAgent -> Screen.ManageNodes
                     else -> null
                 }
                 if (legacy != null) return@run legacy
@@ -7032,7 +7001,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     // 1. Pre-shell: no sidebar (the same four `showSidebar` drops), so no surface.
     Screen.Startup, Screen.Login, Screen.Setup, Screen.ServerConnection -> null
     is Screen.MeshUpgraded -> null
-    // 2. In-shell leaves of Nodes, wherever they were opened from, keep the
+    // 2. In-shell leaves of Nodes — both of ClaimNode's entries and
+    //    VerifyAgent's entry and exit are Manage Nodes / the shell — keep the
     //    Nodes card lit, the convention UserChat -> Contacts states above.
     Screen.ClaimNode, Screen.VerifyAgent -> ai.ciris.mobile.shared.ui.nav.NavSurface.Nodes
     // 3. No single parent: AddFederationId returns to whoever called it and can
@@ -7112,8 +7082,9 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
 /**
  * Theme picker dialog - accessible from top bar gear menu.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemePickerDialog(
+internal fun ThemePickerDialog(
     currentTheme: ColorTheme,
     currentBrightness: BrightnessPreference,
     onThemeSelected: (ColorTheme) -> Unit,
@@ -7122,10 +7093,10 @@ private fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(localizedString("mobile.nav_app_theme")) },
+        title = { Text(localizedString("mobile.nav_app_theme"), modifier = Modifier.wholeWords()) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testableVerticalScroll("theme_picker"),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Brightness selection
@@ -7134,7 +7105,7 @@ private fun ThemePickerDialog(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -7142,7 +7113,7 @@ private fun ThemePickerDialog(
                         FilterChip(
                             selected = currentBrightness == pref,
                             onClick = { onBrightnessSelected(pref) },
-                            label = { Text(pref.displayName) }
+                            label = { Text(localizedString(pref.nameKey), modifier = Modifier.wholeWords()) }
                         )
                     }
                 }
@@ -7155,7 +7126,7 @@ private fun ThemePickerDialog(
                 )
 
                 val themes = ColorTheme.entries.toList()
-                val chunkedThemes = themes.chunked(4)
+                val chunkedThemes = themes.chunked(3)
 
                 chunkedThemes.forEach { row ->
                     Row(
@@ -7171,7 +7142,7 @@ private fun ThemePickerDialog(
                             )
                         }
                         // Fill remaining space
-                        repeat(4 - row.size) {
+                        repeat(3 - row.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -7210,7 +7181,7 @@ private fun ThemeColorChip(
             .clickable { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(6.dp),
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Color dots
@@ -7233,9 +7204,12 @@ private fun ThemeColorChip(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = theme.displayName,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
+                text = localizedString(theme.nameKey),
+                // As small as on the settings page: a tile is narrower here, and some names are one long word.
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wholeWords()
             )
         }
     }

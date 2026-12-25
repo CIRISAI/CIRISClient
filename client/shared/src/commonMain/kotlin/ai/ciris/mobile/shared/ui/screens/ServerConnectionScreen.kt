@@ -197,7 +197,6 @@ private fun TroubleLine(trouble: ServerTrouble, onClose: () -> Unit) {
     val text = when (trouble) {
         is ServerTrouble.NoAnswer -> localizedString("mobile.server_no_answer", "address", trouble.address)
         ServerTrouble.NotAnAddress -> localizedString("mobile.server_not_an_address", "example", EXAMPLE_ADDRESS)
-        is ServerTrouble.TooOld -> localizedString("mobile.device_too_old_for_app", "name", trouble.address)
         ServerTrouble.NotSaved -> localizedString("mobile.server_not_saved")
         ServerTrouble.LeftRunning -> localizedString("mobile.server_left_running")
         ServerTrouble.StillRunning -> localizedString("mobile.server_still_running")

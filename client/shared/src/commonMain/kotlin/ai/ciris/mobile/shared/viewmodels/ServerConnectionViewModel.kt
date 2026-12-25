@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.asAgentUser
 import ai.ciris.mobile.shared.backend.BackendHold
 import ai.ciris.mobile.shared.backend.Ownership
 import ai.ciris.mobile.shared.backend.ownershipOf
@@ -106,9 +105,6 @@ sealed interface ServerTrouble {
     /** What was typed is no address. */
     data object NotAnAddress : ServerTrouble
 
-    /** The CIRIS at [address] is too old for this app: the address set and what this device keeps are the old ones. */
-    data class TooOld(val address: String) : ServerTrouble
-
     /** This device's record was not saved; the address set is the old one. */
     data object NotSaved : ServerTrouble
 
@@ -120,13 +116,6 @@ sealed interface ServerTrouble {
 
     /** It stopped for a restart and did not start again. */
     data object NotStarted : ServerTrouble
-
-    /** What the node [said] now makes this line untrue: it is silent and was said to run, or it answers and was said not to. */
-    fun isOver(said: NodeSaid): Boolean = when (this) {
-        LeftRunning, StillRunning -> said == NodeSaid.Silent
-        is NoAnswer, NotStarted -> said is NodeSaid.Answered
-        NotAnAddress, NotSaved, is TooOld -> false
-    }
 }
 
 data class ServerConnectionState(
@@ -342,14 +331,13 @@ class ServerConnectionViewModel(
             // Moved while it was out: ask the one that is set now.
             if (apiClient.baseUrl != asked) continue
             set {
-                val trouble = trouble?.takeUnless { it.isOver(said) }
                 when (said) {
                     // Drawn once for one silence: closed, it stays closed until the node has answered or another is asked.
                     NodeSaid.Silent -> copy(
                         said = said, outcome = null,
                         trouble = if (trouble == null && this.said != NodeSaid.Silent) ServerTrouble.NoAnswer(asked) else trouble,
                     )
-                    else -> copy(said = said, trouble = trouble)
+                    else -> copy(said = said, trouble = trouble.takeIf { it !is ServerTrouble.NoAnswer })
                 }
             }
             return
@@ -372,14 +360,14 @@ class ServerConnectionViewModel(
         }
     }
 
-    /** Connect to the typed address. It stays in its field when it could not be used or kept, or is refused. */
+    /** Connect to the typed address. It stays in its field when it could not be used or kept. */
     fun connect() {
         val typed = _state.value.typed
         press(ServerPress.CONNECTING) {
             val address = addressOf(typed)
             if (address == null) {
                 set { copy(trouble = ServerTrouble.NotAnAddress) }
-            } else if (!tooOld(address)) {
+            } else {
                 // What a person typed meanwhile stays.
                 moveTo(address) { set { if (this.typed == typed) copy(typed = "") else this } }
             }
@@ -387,22 +375,10 @@ class ServerConnectionViewModel(
     }
 
     /** Connect to a remembered address. */
-    fun connectTo(address: String) = press(ServerPress.CONNECTING) { if (!tooOld(address)) moveTo(address) }
+    fun connectTo(address: String) = press(ServerPress.CONNECTING) { moveTo(address) }
 
-    /** Leave the other device's node: back to this device's own. The way back is never refused. */
+    /** Leave the other device's node: back to this device's own. */
     fun disconnect() = press(ServerPress.CONNECTING) { moveTo(home) }
-
-    /**
-     * Asks the node at [address] before anything is kept or moved. The app does not open on one that is too old for it
-     * ([NodeRoutes.servesOldEdition]), and an address kept here is the next start's too. No answer is no refusal.
-     */
-    private suspend fun tooOld(address: String): Boolean {
-        val caps = ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE
-        if (!NodeRoutes.servesOldEdition(caps)) return false
-        logInfo("tooOld", "$address ${NodeRoutes.refusal(caps)}: not connected")
-        set { copy(trouble = ServerTrouble.TooOld(address)) }
-        return true
-    }
 
     /** Keeps [address] on this device, asks it from now on, and reads it. Nothing changes when it couldn't be kept. */
     private suspend fun moveTo(address: String, moved: () -> Unit = {}) {

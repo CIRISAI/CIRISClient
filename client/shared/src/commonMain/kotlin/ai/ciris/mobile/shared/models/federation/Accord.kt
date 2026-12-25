@@ -238,34 +238,6 @@ data class AccordEventDto(
 data class AccordEventsResponse(
     val drills: List<AccordEventDto> = emptyList(),
     val announcements: List<AccordEventDto> = emptyList(),
-    /** The accord's whole history, oldest first (`accord:history`, 0.7.7). Null on the earlier mesh, which sends the two lists alone. */
-    val events: List<AccordHistoryEventDto>? = null,
-)
-
-/**
- * One row of the accord's history as the device lists it (CIRISServer 0.7.7, `src/accord_waiting.rs`): a halt, a drill, a
- * notice, or one holder's voice for confirming or ending a halt. A row says who signed it, not how many voices its count
- * needs; that is on the invocations read ([AccordInvocationDto.quorumThreshold]).
- */
-@Serializable
-data class AccordHistoryEventDto(
-    @SerialName("row_id")
-    val rowId: String,
-    /** The spelling [InvocationKind.fromWire] reads. */
-    @SerialName("invocation_kind")
-    val invocationKind: String,
-    /** Whether the signer is a holder in force: a row anyone else signed counts for nothing. */
-    @SerialName("signer_holder")
-    val signerHolder: Boolean,
-    val signer: String? = null,
-    /** The instant the signer states, RFC 3339. */
-    @SerialName("asserted_at")
-    val assertedAt: String? = null,
-    /** True when a withdrawal of the row stands; null when the device cannot tell yet. */
-    val withdrawn: Boolean? = null,
-    /** On a halt alone: whether THIS device holds it in force. Its fuse is the device's own, so another may read it differently (CC 3.3.4). */
-    @SerialName("in_force_here")
-    val inForceHere: Boolean? = null,
 )
 
 /** The disk halt-latch record, when the node is halted (who/when/which invocation). */

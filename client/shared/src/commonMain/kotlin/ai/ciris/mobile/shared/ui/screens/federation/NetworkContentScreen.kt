@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens.federation
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.FederationContentResponse
@@ -24,7 +25,6 @@ import ai.ciris.mobile.shared.viewmodels.federation.SAID_OF_THE_PEER
 import ai.ciris.mobile.shared.viewmodels.federation.peersMatching
 import ai.ciris.mobile.shared.viewmodels.stateWord
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -244,7 +244,6 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
             .testableClickable("peer_pick_row_${peer.keyId}") { onClick() },
     ) {
         Row(
@@ -480,7 +479,7 @@ private fun ResultPanel(res: FederationContentResponse) {
             )
             ResultRow(
                 key = localizedString("network.content.result.fetched_at"),
-                value = res.fetchedAt.toString(),
+                value = messageTime(res.fetchedAt.toString()),
             )
             Spacer(Modifier.height(8.dp))
             Text(
