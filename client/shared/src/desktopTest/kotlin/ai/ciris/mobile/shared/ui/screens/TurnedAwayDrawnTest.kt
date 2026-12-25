@@ -227,8 +227,9 @@ class TurnedAwayDrawnTest {
         cabin.answers[Declares.ROUTE] = 200 to Declares.OLD
         val client = here.client().also { it.updateBaseUrl(cabin.elsewhere) }
         start(client, inUse = cabin.elsewhere) {
-            nodes.saveProfile("Cabin", cabin.elsewhere)
             page.await("it is turned away") { PAGE in page }
+            // The name comes later than the page: it takes the address's place there.
+            PageThread.run { nodes.saveProfile("Cabin", cabin.elsewhere) }
             page.await("by its name") { page[SENTENCE] == said("mobile.device_too_old_for_app", "name" to "Cabin") }
 
             // The page opened and closed again changes nothing.

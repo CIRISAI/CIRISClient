@@ -704,6 +704,7 @@ internal fun CreateCommunityCard(
             // At most the 200 characters the node takes: a longer name is refused as if there were none (CSD-102 §3.1).
             input = { CirisTextField(tag = CommunityTags.CREATE_NAME, value = name, onValueChange = { name = it.take(200) }, enabled = !busy) },
         )
+        ai.ciris.mobile.shared.ui.components.OwnNameLine()
         Text(s("community_create_members"), style = type.label, color = t.mute)
         if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) {
             // Edition unread: fail closed. No member chips, and the room is founded with the name alone.

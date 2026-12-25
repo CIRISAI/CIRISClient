@@ -408,7 +408,7 @@ class ServerConnectionViewModel(
     private suspend fun tooOld(address: String): Boolean {
         val caps = asAgentUser { apiClient.getNodeCapabilities(address) }
         if (!NodeRoutes.servesOldEdition(caps)) return false
-        logInfo("tooOld", "$address ${NodeRoutes.refusal(caps)}: not connected")
+        logInfo("tooOld", "the address asked for: ${NodeRoutes.refusal(caps)}: not connected")
         set { copy(trouble = ServerTrouble.TooOld(address)) }
         return true
     }

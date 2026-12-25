@@ -179,8 +179,8 @@ fields:
   - ceg: x_private:contact_request_ignored
     use: display-only
     type: string
-    example: "Someone wants to connect · 9f3a1c2e · Ignored. Only you can see this."
-    renders: "one row per ignored request in the collapsed 'Ignored' section, from the list's `ignored` entries (each carries ignore_id): the same title and short key id, then 'Ignored. Only you can see this.' Shown only to the person; the requester's view never changes. A 0.6 node up to v0.7.6 sends `ignored: []`, so the section is not drawn there"
+    example: "Someone wants to connect · 9f3a1c2e · Ignored. They aren't told."
+    renders: "one row per ignored request in the collapsed 'Ignored' section, from the list's `ignored` entries (each carries ignore_id): the same title and short key id, then 'Ignored. They aren't told.' Shown only to the person; the requester's view never changes. A 0.6 node up to v0.7.6 sends `ignored: []`, so the section is not drawn there"
     tag: "row_contact_request_ignored_*"
   - ceg: x_private:contact_request_unignore
     use: emit

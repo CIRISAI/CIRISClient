@@ -113,8 +113,8 @@ class ContactOpensWireTest {
         assertEquals(RequestStage.NOT_KNOWN, state("ann")?.stage)
         // It had arrived after all: the look finds the chat, and still nothing is sent.
         node.rooms = """{"communities":[{"community_id":"room-ann","is_pair_room":true,"chat_with":"ann","member_count":2,"inviter_proven":true}],"total":1}"""
-        opens.onAppForeground()
-        awaitThat("the look") { state("ann")?.stage == RequestStage.OPEN }
+        // One that begins while an earlier look is still out joins it, and that one may have read the list before: come back until it is seen.
+        awaitThat("the look") { opens.onAppForeground(); state("ann")?.stage == RequestStage.OPEN }
         assertEquals(1, node.chats.size)
     }
 
