@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.calls.DeclineReason
 import ai.ciris.mobile.shared.models.capability.Capability
 import ai.ciris.mobile.shared.models.capability.NodeCapabilities
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen
 import com.sun.net.httpserver.HttpServer
@@ -29,7 +30,8 @@ import kotlin.test.fail
  * The routes table ([NodeRoutes.TABLE]) held against the client: with the launcher's real
  * environment (CIRIS_API_URL and CIRIS_NODE_URL both the AI assistant's :8080), every route,
  * the assistant's own included, reaches the node's base and nothing reaches the assistant's port.
- * And on an install with an AI assistant a node that does not forward its routes is refused.
+ * And a node that names no `edition` is refused on every install, and on one with an AI assistant also a node that does not
+ * forward its routes.
  */
 class NodeRoutesTableTest {
 
@@ -94,7 +96,24 @@ class NodeRoutesTableTest {
         assertEquals("http://127.0.0.1:4243", CIRISApiClient.LOCAL_NODE_URL)
     }
 
-    // ── The requirement, by feature ────────────────────────────────────────
+    // ── The requirement, by the device's own answer ────────────────────────
+
+    /** Every edition, with and without an AI assistant, with and without the feature. Only the first row is new in kind: it closes every install. */
+    @Test
+    fun aDeviceThatNamesNoEditionIsTooOldOnEveryInstallAndOneThatWasNotReadNeverIs() {
+        for (assistant in listOf(false, true)) for (forwards in listOf(false, true)) {
+            val features = if (forwards) setOf(Capability.NODE_FORWARDS_AGENT_ROUTES) else setOf(Capability.CHAT_CALL)
+            fun gate(edition: NodeEdition) =
+                NodeRoutes.gate(assistant, NodeCapabilities(declared = emptySet(), features = features, edition = edition))
+            val install = "assistant=$assistant forwards=$forwards"
+            assertEquals(NodeRoutes.Gate.NODE_TOO_OLD, gate(NodeEdition.EDITION_1), install)
+            val byFeature = if (assistant && !forwards) NodeRoutes.Gate.NODE_TOO_OLD else NodeRoutes.Gate.OPEN
+            assertEquals(byFeature, gate(NodeEdition.EDITION_2), install)
+            assertEquals(byFeature, gate(NodeEdition.UNKNOWN), "$install: a number this app doesn't know is not an old one")
+        }
+        assertEquals(NodeRoutes.Gate.NOT_READ, NodeRoutes.gate(true, NodeCapabilities.UNREACHABLE))
+        assertEquals(NodeRoutes.Gate.OPEN, NodeRoutes.gate(false, NodeCapabilities.UNREACHABLE))
+    }
 
     @Test
     fun anInstallWithAnAssistantNeedsTheForwardingFeature() {

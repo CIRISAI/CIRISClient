@@ -5488,6 +5488,8 @@
     "status_agent_ready_timeout": "دستیار هوش مصنوعی هنوز در حال راه‌اندازی است؛ با این حال ادامه می‌دهیم",
     "version_mismatch_banner": "این دستگاه CIRIS نسخهٔ v{server} را اجرا می‌کند؛ این برنامه برای نسخهٔ v{client} ساخته شده است. به‌روزرسانی توصیه می‌شود.",
     "node_too_old_for_app": "این برنامه به نسخهٔ جدیدتری از CIRIS روی این دستگاه نیاز دارد. CIRIS را اینجا به‌روزرسانی کنید، سپس برنامه را دوباره باز کنید.",
+    "device_too_old_for_app": "CIRIS روی {name} برای این برنامه خیلی قدیمی است. CIRIS را آنجا به‌روزرسانی کنید، سپس دوباره تلاش کنید.",
+    "device_too_old_connect": "اتصال به یک دستگاه دیگر",
     "startup_runtime_ready": "CIRIS آماده است",
     "consent_partnership_submitted": "درخواست مشارکت شما برای بررسی ارسال شد.",
     "consent_partnership_declined": "درخواست مشارکت شما رد شد.",

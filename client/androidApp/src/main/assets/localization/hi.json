@@ -5515,6 +5515,8 @@
     "status_agent_ready_timeout": "AI सहायक अभी भी शुरू हो रहा है; फिर भी आगे बढ़ा जा रहा है",
     "version_mismatch_banner": "यह डिवाइस CIRIS v{server} चला रहा है; ऐप v{client} के लिए बना है। अपडेट की सलाह दी जाती है।",
     "node_too_old_for_app": "इस ऐप को इस डिवाइस पर नए CIRIS की आवश्यकता है। यहाँ CIRIS अपडेट करें, फिर ऐप को दोबारा खोलें।",
+    "device_too_old_for_app": "{name} पर CIRIS इस ऐप के लिए बहुत पुराना है। वहाँ CIRIS अपडेट करें, फिर दोबारा प्रयास करें।",
+    "device_too_old_connect": "किसी अन्य डिवाइस से कनेक्ट करें",
     "startup_runtime_ready": "CIRIS तैयार है",
     "consent_partnership_submitted": "आपका साझेदारी अनुरोध समीक्षा के लिए भेज दिया गया है।",
     "consent_partnership_declined": "आपका साझेदारी अनुरोध अस्वीकार कर दिया गया।",

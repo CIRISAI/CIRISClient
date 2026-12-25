@@ -5486,6 +5486,8 @@
     "status_agent_ready_timeout": "Yapay zeka asistanı hâlâ başlatılıyor; yine de devam ediliyor",
     "version_mismatch_banner": "Bu cihaz CIRIS v{server} çalıştırıyor; uygulama v{client} için derlenmiş. Güncelleme önerilir.",
     "node_too_old_for_app": "Bu uygulama, bu cihazda daha yeni bir CIRIS'e ihtiyaç duyar. CIRIS'i burada güncelleyin, ardından uygulamayı tekrar açın.",
+    "device_too_old_for_app": "{name} cihazındaki CIRIS bu uygulama için çok eski. CIRIS'i orada güncelleyin, ardından tekrar deneyin.",
+    "device_too_old_connect": "Başka bir cihaza bağlan",
     "startup_runtime_ready": "CIRIS hazır",
     "consent_partnership_submitted": "Ortaklık isteğiniz incelemeye gönderildi.",
     "consent_partnership_declined": "Ortaklık isteğiniz reddedildi.",

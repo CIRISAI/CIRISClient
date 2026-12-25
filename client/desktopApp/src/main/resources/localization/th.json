@@ -5483,6 +5483,8 @@
     "status_agent_ready_timeout": "ผู้ช่วย AI กำลังเริ่มทำงานอยู่ แต่ระบบจะดำเนินการต่อไปอยู่ดี",
     "version_mismatch_banner": "อุปกรณ์นี้ใช้งาน CIRIS v{server}; แอปถูกสร้างมาสำหรับ v{client} แนะนำให้อัปเดต",
     "node_too_old_for_app": "แอปนี้ต้องการ CIRIS เวอร์ชันใหม่กว่าบนอุปกรณ์นี้ อัปเดต CIRIS ที่นี่ แล้วเปิดแอปอีกครั้ง",
+    "device_too_old_for_app": "CIRIS บน {name} เก่าเกินไปสำหรับแอปนี้ อัปเดต CIRIS ที่นั่น แล้วลองอีกครั้ง",
+    "device_too_old_connect": "เชื่อมต่อกับอุปกรณ์อื่น",
     "startup_runtime_ready": "CIRIS พร้อมใช้งานแล้ว",
     "consent_partnership_submitted": "คำขอเป็นพาร์ทเนอร์ของคุณถูกส่งไปให้ตรวจสอบแล้ว",
     "consent_partnership_declined": "คำขอเป็นพาร์ทเนอร์ของคุณถูกปฏิเสธ",

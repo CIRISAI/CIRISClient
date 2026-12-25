@@ -1,4 +1,27 @@
 {
- "state": "cT",
- "tests": []
+ "state": "d0",
+ "tests": [
+  "*NodeTooOldWireTest*",
+  "*TooOldForAppTest*",
+  "*NodeRoutesTableTest*",
+  "*TurnedAwayDrawnTest*",
+  "*NodeSwitcherPillTest*",
+  "*NodesPageTest*",
+  "*ServerConnectionScreenDrawnTest*",
+  "*ServerConnectionBackTest*",
+  "*HelpDrawnTest*",
+  "*InteractScreenDrawnTest*",
+  "*VerifyAgentDrawnTest*",
+  "*LaunchWiringTest*",
+  "*NodeReprobeWireTest*",
+  "*NodeEditionTest*",
+  "*SessionStaysWithItsNodeTest*",
+  "*ClaimAnchorPathsTest*",
+  "*AddFederationIdDrawnTest*",
+  "*ClaimRefusalWireTest*",
+  "*ClaimNodeCopyTest*",
+  "*ClaimNodeMinorRefusalTest*",
+  "*ClaimWithoutAnAnswerTest*",
+  "*WipeForgetsNodeTest*"
+ ]
 }

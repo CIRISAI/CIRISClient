@@ -5516,6 +5516,8 @@
     "status_agent_ready_timeout": "لا يزال مساعد الذكاء الاصطناعي في طور البدء؛ سنتابع على أي حال",
     "version_mismatch_banner": "يشغّل هذا الجهاز CIRIS v{server}؛ بينما بُنِي التطبيق للإصدار v{client}. يُنصَح بالتحديث.",
     "node_too_old_for_app": "يحتاج هذا التطبيق إلى إصدار أحدث من CIRIS على هذا الجهاز. حدّث CIRIS هنا، ثم افتح التطبيق مرة أخرى.",
+    "device_too_old_for_app": "إصدار CIRIS على {name} قديم جداً بالنسبة إلى هذا التطبيق. حدِّث CIRIS هناك، ثم حاول مرة أخرى.",
+    "device_too_old_connect": "الاتصال بجهاز آخر",
     "startup_runtime_ready": "CIRIS جاهز",
     "consent_partnership_submitted": "أُرسِل طلب الشراكة الخاص بك للمراجعة.",
     "consent_partnership_declined": "رُفض طلب الشراكة الخاص بك.",
