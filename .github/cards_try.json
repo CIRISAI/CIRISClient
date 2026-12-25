@@ -1,9 +1,12 @@
 {
  "state": "CIRISClient",
  "tests": [
-  "*TurnedAway*",
-  "*NodeTooOld*",
-  "*LogSecretsScan*",
-  "*NodeSwitcher*"
+  "*GroupPage*",
+  "*NewGroup*",
+  "*Communit*",
+  "*Invit*",
+  "*PeopleScreen*",
+  "*Localization*",
+  "*SkillStudio*"
  ]
 }
