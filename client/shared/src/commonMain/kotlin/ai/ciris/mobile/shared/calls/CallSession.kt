@@ -508,6 +508,7 @@ class CallSession(
                         endedStreams = call.endedStreams + listOfNotNull(event.streamId?.lowercase()),
                         attendees = call.attendees - event.member - theirs,
                         departed = call.departed + (event.member to event.left),
+                        here = call.here - theirs - setOfNotNull(event.member, voice, event.person, event.node, call.names[voice]),
                         // Gone, not reconnecting: the departed line says why they left.
                         reconnecting = call.reconnecting.filterNot { (node, member) ->
                             node == event.member || node == event.node || node in theirs || (member != null && member == voice)
@@ -629,7 +630,12 @@ class CallSession(
                 is CallEvent.Rung -> {
                     PlatformLogger.i(TAG, "[ring] rung " + event.members.joinToString(",") { "${it.person ?: it.member}:${it.state.wire ?: "other"}" })
                     event.members.fold(call) { c, m -> c.named(c.voiceOf(m.member, m.person), m.person) }
-                        .let { c -> c.copy(rung = c.rung + event.members.associate { c.voiceOf(it.member, it.person) to it.state }) }
+                        .let { c ->
+                            // The node says how the ring went once every device has answered it, which can be after
+                            // somebody has joined: whoever is in the call isn't ringing any more.
+                            val out = event.members.filterNot { it.member in c.here || it.person in c.here }
+                            c.copy(rung = c.rung + out.associate { c.voiceOf(it.member, it.person) to it.state })
+                        }
                 }
                 is CallEvent.Declined -> {
                     PlatformLogger.i(TAG, "[ring] declined by ${event.person ?: event.member} reason=${event.reason}")
@@ -854,6 +860,9 @@ class CallSession(
             roomKeyed = answer.inCall?.roomKeyed ?: false,
             names = answer.inCall?.names.orEmpty(),
             linked = answer.legs,
+            // Joined into a call that goes on: who is in it isn't rung, whatever a ring says of them later.
+            here = answer.inCall?.people?.filter { it.connected }?.flatMap { it.nodes + it.person }?.toSet()
+                ?: (answer.attendees + answer.attendeePeople.keys + answer.attendeePeople.values).toSet(),
         )
 
         /**
@@ -1053,6 +1062,8 @@ sealed interface CallState {
          * until the node says; a call joined into one already going never rings.
          */
         val rung: Map<String, RungState> = emptyMap(),
+        /** Who else has come into this call and not left it, by every key the node named them with. How they were rung is over. */
+        val here: Set<String> = emptySet(),
         /** Nobody answered: everyone rung declined or was busy, or 45 s passed with nobody joining. */
         val noAnswer: NoAnswer? = null,
         /** How the node told the room, from the join answer; null when this joined a call already going. */
@@ -1137,8 +1148,8 @@ sealed interface CallState {
          * says "in another call" of someone no link could be made to; a link that is up ends that.
          */
         fun inThisCall(keys: Set<String>): InCall =
-            if (keys.none { it in mustUpdate || it in inOtherCall || it in waits }) this
-            else copy(mustUpdate = mustUpdate - keys, inOtherCall = inOtherCall - keys, waits = waits - keys)
+            if (keys.all { it in here } && keys.none { it in mustUpdate || it in inOtherCall || it in waits || it in rung }) this
+            else copy(mustUpdate = mustUpdate - keys, inOtherCall = inOtherCall - keys, waits = waits - keys, rung = rung - keys, here = here + keys)
 
         /** The key a person is told apart by in this call, from an event's `member` and `person`. */
         fun voiceOf(member: String, person: String?): String = if (roomKeyed) member else person ?: member
