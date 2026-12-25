@@ -189,7 +189,7 @@ fun DelegationsScreen(
                         onClick = onBack,
                         modifier = Modifier.testableClickable("btn_delegations_back") { onBack() },
                     ) {
-                        Icon(CIRISIcons.arrowBack, contentDescription = "Back")
+                        Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.common_back"))
                     }
                 },
             )
@@ -307,9 +307,9 @@ fun DelegationsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PaneTab("Offer a code", pane == "offer", "btn_delegation_pane_offer") { pane = "offer" }
-                PaneTab("Approve a code", pane == "incoming", "btn_delegation_pane_incoming") { pane = "incoming" }
-                PaneTab("Manage", pane == "manage", "btn_delegation_pane_manage") { pane = "manage" }
+                PaneTab(localizedString("mobile.delegations_tab_offer"), pane == "offer", "btn_delegation_pane_offer") { pane = "offer" }
+                PaneTab(localizedString("mobile.delegations_tab_approve"), pane == "incoming", "btn_delegation_pane_incoming") { pane = "incoming" }
+                PaneTab(localizedString("nav.group.manage"), pane == "manage", "btn_delegation_pane_manage") { pane = "manage" }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -510,7 +510,7 @@ private fun OfferPane(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "Generate an offer code",
+            localizedString("mobile.delegations_make_code"),
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -538,7 +538,7 @@ private fun OfferPane(
                 modifier = Modifier.testableClickable("btn_delegation_mode_create", enabled = !busy) { onModeChange("create") },
             ) {
                 Text(
-                    "New fed-ID",
+                    localizedString("mobile.delegations_new_id"),
                     fontWeight = if (delegateMode == "create") FontWeight.Bold else FontWeight.Normal,
                 )
             }
@@ -549,7 +549,7 @@ private fun OfferPane(
                 modifier = Modifier.testableClickable("btn_delegation_mode_existing", enabled = !busy) { onModeChange("existing") },
             ) {
                 Text(
-                    "Existing fed-ID",
+                    localizedString("mobile.delegations_existing_id"),
                     fontWeight = if (delegateMode == "existing") FontWeight.Bold else FontWeight.Normal,
                 )
             }
@@ -565,8 +565,8 @@ private fun OfferPane(
                     Icon(CIRISIcons.person, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (existingKeyId.isBlank()) "Choose from Contacts"
-                        else "Change identity (${existingKeyId.take(12)}…)",
+                        if (existingKeyId.isBlank()) localizedString("mobile.delegations_choose_contact")
+                        else localizedString("mobile.delegations_change_id", "id", existingKeyId.take(12) + "…"),
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -577,7 +577,7 @@ private fun OfferPane(
                 singleLine = true,
                 enabled = !busy,
                 label = {
-                    Text(if (onOpenContacts != null) "Or paste a key_id manually" else "Existing fed-ID key_id")
+                    Text(localizedString(if (onOpenContacts != null) "mobile.delegations_paste_id" else "mobile.delegations_existing_id"))
                 },
                 modifier = Modifier.fillMaxWidth().testable("input_delegation_key_id"),
             )
@@ -612,7 +612,7 @@ private fun OfferPane(
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text("Generate offer code")
+            Text(localizedString("mobile.delegations_make_code"))
         }
 
         // ── Created result — the URL + PIN to hand over ──────────────────────
@@ -656,7 +656,7 @@ private fun OfferPane(
                     SelectionContainer(modifier = Modifier.testable("offer_block")) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             CopyableValue(
-                                label = "Host",
+                                label = localizedString("mobile.setup_agent_base_url"),
                                 value = host,
                                 valueFontSize = 13.sp,
                                 testTag = "delegation_created_host",
@@ -672,7 +672,7 @@ private fun OfferPane(
                             )
                             Spacer(Modifier.height(8.dp))
                             CopyableValue(
-                                label = "Claim URL",
+                                label = localizedString("mobile.delegations_link"),
                                 value = created.claimUrl,
                                 valueFontSize = 13.sp,
                                 testTag = "delegation_created_url",
@@ -680,7 +680,7 @@ private fun OfferPane(
                             )
                             Spacer(Modifier.height(8.dp))
                             CopyableValue(
-                                label = "Client",
+                                label = localizedString("mobile.delegations_access"),
                                 value = created.clientId,
                                 valueFontSize = 12.sp,
                                 testTag = "delegation_created_client_id",
@@ -688,7 +688,7 @@ private fun OfferPane(
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Hand this URL + PIN over; it expires in ${created.expiresIn / 60} minutes.",
+                                localizedString("mobile.delegations_expires_hint", "minutes", (created.expiresIn / 60).toString()),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -731,7 +731,7 @@ private fun OfferPane(
                         onClick = onClearCreated,
                         modifier = Modifier.testableClickable("btn_delegation_created_done") { onClearCreated() },
                     ) {
-                        Text("Done")
+                        Text(localizedString("mobile.common_done"))
                     }
                 }
             }
@@ -780,7 +780,7 @@ private fun CopyableValue(
         ) {
             Icon(
                 imageVector = CIRISMaterialIcons.Filled.ContentCopy,
-                contentDescription = "Copy $label",
+                contentDescription = "${localizedString("mobile.common_copy")}: $label",
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(18.dp),
             )
@@ -788,7 +788,7 @@ private fun CopyableValue(
     }
     if (copied) {
         Text(
-            "Copied",
+            localizedString("mobile.contact_code_copied"),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.testable("${testTag}_copied"),
@@ -807,6 +807,8 @@ private fun buildDelegationOfferText(
     created: ai.ciris.mobile.shared.models.federation.CreateDelegationResponse,
     host: String,
     fallback: ai.ciris.mobile.shared.models.federation.DelegationConstraints?,
+    /** In the language of the person who hands it over. */
+    text: (String) -> String = { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) },
 ): String {
     val catalog = ai.ciris.mobile.shared.models.federation.CapabilityCatalog
     val ch = created.delegation
@@ -816,22 +818,22 @@ private fun buildDelegationOfferText(
         ?: fallback?.actionsDeny?.takeIf { it.isNotEmpty() }
     val expiresIn = ch?.expiresIn ?: created.expiresIn.takeIf { it > 0 }
     return buildString {
-        appendLine("CIRIS delegation offer")
-        appendLine("Host:      $host")
-        appendLine("Claim URL: ${created.claimUrl}")
-        appendLine("PIN:       ${created.pin}")
-        append("Client:    ${created.clientId}")
-        if (!goal.isNullOrBlank()) append("\nGoal:      $goal")
+        appendLine(text("mobile.delegations_offer_heading"))
+        appendLine("${text("mobile.setup_agent_base_url")}: $host")
+        appendLine("${text("mobile.delegations_link")}: ${created.claimUrl}")
+        appendLine("PIN: ${created.pin}")
+        append("${text("mobile.delegations_access")}: ${created.clientId}")
+        if (!goal.isNullOrBlank()) append("\n${text("mobile.delegations_permits_goal")}: $goal")
         val allowedText = when {
-            allow == null -> "all actions"
-            allow.isEmpty() -> "read-only (no actions)"
+            allow == null -> text("mobile.delegations_permits_all_actions")
+            allow.isEmpty() -> text("mobile.delegations_permits_read_only")
             else -> allow.joinToString(", ") { catalog.labelFor(it) }
         }
-        append("\nAllowed:   $allowedText")
+        append("\n${text("mobile.delegations_permits_allowed")}: $allowedText")
         if (!deny.isNullOrEmpty()) {
-            append("\nDenied:    ${deny.joinToString(", ") { catalog.labelFor(it) }}")
+            append("\n${text("mobile.delegations_permits_denied")}: ${deny.joinToString(", ") { catalog.labelFor(it) }}")
         }
-        if (expiresIn != null && expiresIn > 0) append("\nExpires:   ${expiresIn / 60} min")
+        if (expiresIn != null && expiresIn > 0) append("\n${text("mobile.delegations_permits_expiry")}: ${expiresIn / 60} min")
     }
 }
 
@@ -942,14 +944,14 @@ private fun ConstraintsEditor(
                     ) {
                         catalog.selectable.forEach { v ->
                             FilterChip(
-                                selected = v.verb in allowVerbs,
-                                onClick = { onToggleAllow(v.verb) },
+                                selected = v in allowVerbs,
+                                onClick = { onToggleAllow(v) },
                                 enabled = !busy,
-                                label = { Text(v.label, fontSize = 12.sp) },
+                                label = { Text(catalog.labelFor(v), fontSize = 12.sp) },
                                 modifier = Modifier.testableClickable(
-                                    "chip_${testTagPrefix}_allow_${v.verb}",
+                                    "chip_${testTagPrefix}_allow_$v",
                                     enabled = !busy,
-                                ) { onToggleAllow(v.verb) },
+                                ) { onToggleAllow(v) },
                             )
                         }
                     }
@@ -977,14 +979,14 @@ private fun ConstraintsEditor(
                 ) {
                     catalog.selectable.forEach { v ->
                         FilterChip(
-                            selected = v.verb in denyVerbs,
-                            onClick = { onToggleDeny(v.verb) },
+                            selected = v in denyVerbs,
+                            onClick = { onToggleDeny(v) },
                             enabled = !busy,
-                            label = { Text(v.label, fontSize = 12.sp) },
+                            label = { Text(catalog.labelFor(v), fontSize = 12.sp) },
                             modifier = Modifier.testableClickable(
-                                "chip_${testTagPrefix}_deny_${v.verb}",
+                                "chip_${testTagPrefix}_deny_$v",
                                 enabled = !busy,
-                            ) { onToggleDeny(v.verb) },
+                            ) { onToggleDeny(v) },
                         )
                     }
                 }

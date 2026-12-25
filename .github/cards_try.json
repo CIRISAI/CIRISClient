@@ -9,6 +9,9 @@
   "RoomFiles*",
   "ChatAttach*",
   "*Shell*",
-  "ChatScreen*"
+  "ChatScreen*",
+  "Delegations*",
+  "DeviceLanguage*",
+  "Contact*"
  ]
 }
