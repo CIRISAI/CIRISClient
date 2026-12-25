@@ -189,7 +189,8 @@ class StartupReportedTest {
     fun aFailedStartIsSaidByItsKindAndNeverByItsEnglishText() = runTest(dispatcher) {
         val kinds = listOf(
             silent(URL) to StartupErrorText("mobile.startup_node_unreachable_body", mapOf("url" to URL, "seconds" to "600")),
-            StartFailure.Ended("Cannot connect to CIRIS server. The process ended with code 1") to StartupErrorText("mobile.startup_error_ended"),
+            StartFailure.Ended("Cannot connect to CIRIS server. The process ended with code 1") to
+                StartupErrorText(if (ai.ciris.mobile.shared.platform.isIOS()) "mobile.startup_error_ended_iphone" else "mobile.startup_error_ended"),
             StartFailure.NotInstalled("pip install --upgrade ciris-server", "Could not find the 'ciris-server' executable") to
                 StartupErrorText("mobile.startup_error_not_installed", mapOf("command" to "pip install --upgrade ciris-server")),
             HomeInUseException("held", HomeHeldBy.ASSISTANT) to StartupErrorText("mobile.startup_error_home_assistant"),

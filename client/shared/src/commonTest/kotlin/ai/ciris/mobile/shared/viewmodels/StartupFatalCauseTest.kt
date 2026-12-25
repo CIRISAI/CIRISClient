@@ -20,6 +20,9 @@ class StartupFatalCauseTest {
 
     private fun vm() = StartupViewModel(FakePythonRuntime(), FakeCIRISApiClient())
 
+    /** An iPhone has words of its own for it: nobody can start CIRIS there but by opening the app again. */
+    private val endedKey = if (ai.ciris.mobile.shared.platform.isIOS()) "mobile.startup_error_ended_iphone" else "mobile.startup_error_ended"
+
     /** The exact line CIRISAgent prints (fix/qa-desktop-input-settle, 2.17.0). */
     private val diskLine = "[FATAL_CODE] disk_space free_mb=22.2 required_mb=50 ciris_mb=531.4"
 
@@ -76,14 +79,14 @@ class StartupFatalCauseTest {
         val vm = vm()
         vm.onFatalLine("[FATAL_EXIT] CIRIS cannot start: something new")
         val err = assertIs<StartupError.Ended>(vm.startupError.value)
-        assertEquals("mobile.startup_error_ended", err.localizedText().key, "its own text is English, and is not drawn")
+        assertEquals(endedKey, err.localizedText().key, "its own text is English, and is not drawn")
         assertEquals("CIRIS cannot start: something new", err.detail)
         assertEquals("CIRIS cannot start: something new", vm.errorMessage.value, "the report a person sends has it")
     }
 
     @Test
     fun anUnknownCodeOrAMissingValueSaysThatItEnded() {
-        val ended = "mobile.startup_error_ended"
+        val ended = endedKey
         assertEquals(ended, StartupError.Fatal(FatalCode("quota_exceeded", mapOf("x" to "1")), "raw").localizedText().key)
         assertEquals(ended, StartupError.Fatal(FatalCode("disk_space", mapOf("required_mb" to "50")), "raw").localizedText().key)
         val short = StartupError.Fatal(FatalCode("disk_space", mapOf("free_mb" to "1.0", "required_mb" to "50")), "raw")
