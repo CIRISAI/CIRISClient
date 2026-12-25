@@ -94,6 +94,8 @@ fun ManageConsentScreen(
     onOpenUserConsent: () -> Unit = {},
     /** Navigate to the Data card (CSD-039), which owns the reasoning-traces opt-in. */
     onOpenDataSharing: () -> Unit = {},
+    /** The door to what the AI assistant may do (CSD-054) is drawn only where one is attached. */
+    hasAgent: Boolean = true,
 ) {
     val state by viewModel.state.collectAsState()
     // The question before a set-up is open. It goes when the page no longer offers the set-up.
@@ -146,9 +148,6 @@ fun ManageConsentScreen(
                 val said = localizedString(key, state.messageParams.mapValues { localizedString(it.value) })
                 MessageBar(said, isError = false, tag = "bar_consent_message") { viewModel.clearMessages() }
             }
-
-            // Who is blocked on this device, and the way to unblock them (CSD-152 section 2.2).
-            ai.ciris.mobile.shared.ui.components.BlockedPeopleCard()
 
             // ── consent:replication peering ──────────────────────────────────
             Surface(
@@ -277,7 +276,7 @@ fun ManageConsentScreen(
             Spacer(Modifier.height(4.dp))
 
             // ── user-data consent pointer ────────────────────────────────────
-            PointerCard(
+            if (hasAgent) PointerCard(
                 title = localizedString("mobile.manage_consent_userdata_title"),
                 desc = localizedString("mobile.manage_consent_userdata_desc"),
                 button = localizedString("mobile.manage_consent_open_userdata"),

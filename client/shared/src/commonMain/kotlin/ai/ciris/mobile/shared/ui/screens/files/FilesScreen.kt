@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.ceg.PersonNames
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.messageTime
@@ -305,8 +306,8 @@ fun FilesScreen(
 
     // Which household, for a family tab: the one the hub's switcher picked.
     val family = viewModel.cohort == FilesCohort.FAMILY
-    val householdsLoad: HouseholdsLoad? = if (family) households?.load?.collectAsState()?.value else null
-    val selectedHouseholdId: String? = if (family) households?.selectedId?.collectAsState()?.value else null
+    val householdsLoad: HouseholdsLoad? = households?.load.readOr(null).takeIf { family }
+    val selectedHouseholdId: String? = households?.selectedId.readOr(null).takeIf { family }
     val household: FamilyDto? = (householdsLoad as? HouseholdsLoad.Loaded)?.families?.let { fs ->
         fs.firstOrNull { it.familyId == selectedHouseholdId } ?: fs.firstOrNull()
     }

@@ -49,6 +49,9 @@ class ChatRosterTest {
             mapOf("p-a" to "Sam"),
         )
         assertEquals(RosterLine.Room(3, listOf("Sam"), 1), rosterLineFor(read, isPair = false, pairName = null, listedCount = 3))
+        // Known as a person, and without a name: counted, and never called by a piece of their key.
+        val nameless = RoomRosterRead.Known(room(3, member("k-me", me = true), member("k-a", person = "p-a"), member("k-b", person = "p-b").copy(servedName = "Noor")), mapOf())
+        assertEquals(RosterLine.Room(3, listOf("Noor"), 1), rosterLineFor(nameless, isPair = false, pairName = null, listedCount = 3))
         val none = RoomRosterRead.Known(room(3, member("k-me", me = true), member("k-a"), member("k-b")), emptyMap())
         assertEquals(RosterLine.Room(3, emptyList(), 2), rosterLineFor(none, isPair = false, pairName = null, listedCount = 3))
     }

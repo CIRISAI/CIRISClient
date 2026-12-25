@@ -45,6 +45,15 @@ import androidx.compose.ui.unit.dp
  */
 val LocalShellCardTitle = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 
+/** A page's whole top line, for the shell to draw as its own ([ScreenTopBar] `oneLine`): the name with the line under it, and the page's controls. */
+class ShellOneLine(val title: @Composable () -> Unit, val actions: @Composable RowScope.() -> Unit)
+
+/**
+ * Where a page puts its [ShellOneLine], on a window with the bottom bar. Null where the shell draws its lines apart: on a
+ * wide window there is room, and before the shell there is none.
+ */
+val LocalShellOneLine = staticCompositionLocalOf<MutableState<ShellOneLine?>?> { null }
+
 /** The shell's holder for whatever title the hosted screen publishes. */
 @Composable
 fun rememberShellCardTitleSlot(): MutableState<(@Composable () -> Unit)?> =
@@ -89,7 +98,18 @@ fun ScreenTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     flowNavigationIcon: (@Composable () -> Unit)? = null,
+    /** An open chat on a phone (CSD-149 §2.1): back, the name, the controls and the stop share one line instead of three. */
+    oneLine: Boolean = false,
 ) {
+    val line = if (oneLine && LocalInsideShell.current) LocalShellOneLine.current else null
+    if (line != null) {
+        DisposableEffect(title, actions) {
+            val mine = ShellOneLine(title, actions)
+            line.value = mine
+            onDispose { if (line.value === mine) line.value = null }
+        }
+        return
+    }
     if (LocalInsideShell.current) {
         val slot = LocalShellCardTitle.current
         if (slot != null) {
@@ -189,7 +209,7 @@ internal fun GrowingTopBar(
  * A row gives what is left to its last control, so on a phone the one at the edge was a few pixels wide.
  */
 @Composable
-private fun BarControls(modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit) =
+internal fun BarControls(modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit) =
     Layout({ BarControlsScope.actions() }, modifier) { controls, constraints ->
         val lines = mutableListOf<MutableList<Placeable>>()
         var room = 0

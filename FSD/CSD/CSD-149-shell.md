@@ -76,6 +76,10 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    (CSD-145, `btn_stop_everything`) is at its end, in every destination, in the
    same place, for a session that can stop the assistant (CSD-145 §2.1). This
    card adds nothing to the stop and changes nothing in it.
+   **An open chat on a `compact` window has one line, not three:** back, the chat's name with the line under it, Call,
+   the chat's "…", and the stop where it always is. "Chats" is not said while a chat is open. The name keeps what is left:
+   Call is its sign alone there, and says "Call" to whoever has it read out (`ScreenTopBar` `oneLine`, 2026-12-25; before,
+   "Chats", the name and the controls each had a line of their own on a phone). A wide window draws them apart, as every page.
 2. **Conditions notice.** The place under the top bar is the shell's
    `notice` (CIRISConstitution#251, ruled 2026-12-19; registry draft 7, CC
    `csd/CSD.md` §5.2). A `notice_<kind>` is a standing state that the shell
@@ -107,6 +111,8 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    on `compact` the bar gives way to a chat's composer, so the keyboard does
    not cover the field (CIRISClient#186). The rail cannot be put away (the
    grid's `btn_rail_toggle` went with it, CIRISClient#547).
+   Chats has the speech bubble, on the bar and on every row of a chat or a group; "a person with a plus" means adding
+   somebody and nothing else. A row of Me or More has the sign of the card it begins with, the same as on the page behind it.
 4. **My things is gone.** What was behind the avatar is under Me (what is
    about the person) or More (what is about this device and the system). §2.7
    places each row.
@@ -394,7 +400,7 @@ lists them.
 | LayerGlobalCommons | CSD-051 | Rules: Everyone | **More**, this device | what it opens is the node's transport settings (CSD-051 §1) |
 | Trust | CSD-052 | Rules: every circle | **More**, this device | a fact about this install, the same in every circle (CSD-052 §1) |
 | ManageConsent | CSD-053 | Rules: every circle | **Me**, privacy and consent | |
-| Consent | CSD-054 | Rules: every circle | **Me**, privacy and consent | |
+| Consent | CSD-054 | Rules: every circle, agent only | **Me**, privacy and consent | |
 | Delegations | CSD-055 | Rules: every circle | **Me**, who may act for you | it is authority the person has handed out. On a 0.6 node the write cannot land until Persist 62.10 (CIRISClient#441, CIRISServer#995); CSD-055 is where that is said, and #441 asks it to |
 | Billing | CSD-056 | Rules: Communities | **Me**, Billing | what a person pays is about the person |
 | Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
@@ -688,7 +694,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | Me: My devices | `nav_me_devices` | My devices | drawn |
 | Me: sign-in and lock | `nav_me_sign_in` | sign-in and lock | proposed |
 | Me: age and safety | `nav_me_safety` | age and safety | drawn |
-| Me: privacy and consent | `nav_me_privacy` | privacy and consent | drawn |
+| Me: privacy and consent | `nav_me_privacy` | "Privacy" (`mobile.chat_reason_privacy`); its page begins with Blocked people (CSD-152 §2.2) | drawn |
 | Me: your data | `nav_me_data` | your data | drawn |
 | Me: who may act for you | `nav_me_delegations` | who may act for you | drawn |
 | Me: Billing | `nav_me_billing` | Billing | drawn |
@@ -752,6 +758,12 @@ a tag, so the table of tags above reads neither row.
 | Entry | Opens on | The other cards it holds |
 |---|---|---|
 | Me: My devices | MyDevices | a row each on that page, its last (OwnedAgents) |
+
+**An entry whose page is always opened.**
+
+| Entry | What the page draws besides its rows | Its card |
+|---|---|---|
+| Me: privacy | who is blocked, above the rows, so the page is opened also where it holds one row | CSD-152 |
 
 ## 3. Contracts (who)
 

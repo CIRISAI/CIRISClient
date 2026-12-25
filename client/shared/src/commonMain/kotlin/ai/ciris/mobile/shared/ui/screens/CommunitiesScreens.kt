@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.brokeBecause
 import ai.ciris.mobile.shared.api.bundleHas
@@ -467,7 +468,7 @@ fun CommunityGovernanceSection(
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    val founding = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
+    val founding = invitations?.support.readOr(InviteSupport.UNKNOWN)
     val read by viewModel.rooms.collectAsState()
     val contacts by viewModel.contacts.collectAsState()
     val selected by viewModel.selected.collectAsState()

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "9cc22410bdb7623c3359865dfb471e340a843933",
+  "commit": "960e194a79d0ba93816f4458f54996a37af34af7",
   "date": "2026-12-25",
   "client_version": "0.7.2"
  },
@@ -2050,14 +2050,14 @@
   },
   {
    "id": "CSD-053",
-   "title": "Manage Consent (a grant, and the way back)",
+   "title": "Sharing between your devices (a grant, and the way back)",
    "file": "FSD/CSD/CSD-053-manage-consent.md",
    "group": "me",
    "where": "Me › privacy and consent",
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1462,
+    "states": 2924,
     "parts": 0
    },
    "cases": {

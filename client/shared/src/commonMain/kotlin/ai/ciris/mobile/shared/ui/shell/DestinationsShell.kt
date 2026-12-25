@@ -113,6 +113,8 @@ internal fun DestinationsShell(
     )
     val publishedTitle = rememberShellCardTitleSlot()
     val stage = remember { mutableStateOf(false) }
+    // An open chat on a phone: its name and controls in the shell's own line, and no second or third one.
+    val oneLine = remember { mutableStateOf<ShellOneLine?>(null) }
     val stop: @Composable () -> Unit = { StopEverything(onStop, compact = !band.rail) }
     val body: @Composable ColumnScope.() -> Unit = {
         // ONE TITLE (CSD-149 §2.1, 1): the top bar names the opened thing, and the header under it keeps the back
@@ -120,12 +122,14 @@ internal fun DestinationsShell(
         val opened = (openedName?.takeIf { it.isNotBlank() } ?: cardTitle(screen, open)).takeIf { publishedTitle.value == null }
         // A page that fills the screen with a picture (a call's stage, CSD-134 §2.8) draws the back, the name and the
         // stop on it, in their places; the bar would stand over the picture with a second name.
-        if (!stage.value) TopBar(open, opened, onStop, compact = !band.rail)
+        val chat = oneLine.value?.takeIf { !band.rail && !stage.value }
+        if (chat != null) OneLineBar(chat, onBack, onStop)
+        else if (!stage.value) TopBar(open, opened, onStop, compact = !band.rail)
         // THE CONDITIONS NOTICE'S PLACE (CSD-149 §2.1, 2): shown under the top bar when it has something to say, and
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), drawn by CSD-146 (NoticePlace.kt).
         notice()
-        if (!stage.value) CardHeader(null, onBack, publishedTitle.value)
+        if (!stage.value && chat == null) CardHeader(null, onBack, publishedTitle.value)
         // The other cards of the entry that opened this page are rows ON the page, its last (CSD-149 §2.11): the page
         // draws them where its own content ends, so nothing sits above what waits for the person's answer.
         val rows = pageRows(screen, hasAgent)
@@ -133,6 +137,7 @@ internal fun DestinationsShell(
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             CompositionLocalProvider(
                 LocalShellCardTitle provides publishedTitle, LocalShellPageRows provides pageRowsSlot, LocalShellStage provides ShellStage(stage, stop),
+                LocalShellOneLine provides oneLine.takeIf { !band.rail },
             ) { content() }
         }
     }
@@ -160,7 +165,7 @@ internal fun destinationLabelKey(d: ShellDestination): String = when (d) {
 }
 
 private fun destinationGlyph(d: ShellDestination): GlyphName = when (d) {
-    ShellDestination.CHATS -> GlyphName.SPEAK_UP
+    ShellDestination.CHATS -> GlyphName.CHAT
     ShellDestination.PEOPLE -> GlyphName.PERSON
     ShellDestination.FILES -> GlyphName.FILE
     ShellDestination.ME -> GlyphName.IDENTITY
@@ -215,6 +220,26 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
         StopEverything(onStop, compact, Modifier.alignBy { it.measuredHeight / 2 })
+    }
+}
+
+/** An open chat's one line on a phone: back, the name with the line under it, the chat's controls, and the stop where it always is. */
+@Composable
+private fun OneLineBar(chat: ShellOneLine, onBack: (() -> Unit)?, onStop: (() -> Unit)?) {
+    val t = CirisTheme.tokens
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(t.ground)
+            .statusBarsPadding()
+            .padding(start = 2.dp, end = 5.dp)
+            .shellCardHeader(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) BackArrow(onBack, size = 44.dp) else androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+        PublishedName(chat.title, Modifier.weight(1f))
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides t.ink) { BarControls(actions = chat.actions) }
+        StopEverything(onStop, compact = true)
     }
 }
 
@@ -544,11 +569,14 @@ internal fun DestinationPage(
     edition: NodeEdition = NodeEdition.UNKNOWN,
     /** This device's own setting, under its rows on More › this device: the router switch (CSD-150). */
     deviceSetting: @Composable () -> Unit = {},
+    /** Who is blocked, above the rows on Me › Privacy (CSD-152 section 2.2). */
+    blockedPeople: @Composable () -> Unit = {},
 ) {
     if (entry != null) {
         SurfaceList(
             entry.cards(hasAgent, edition), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
             footer = if (entry == ShellEntry.MORE_DEVICE) ({ deviceSetting(); AppVersionLine() }) else null,
+            header = if (entry == ShellEntry.ME_PRIVACY) blockedPeople else null,
         )
         return
     }
@@ -570,6 +598,8 @@ internal fun DestinationPage(
                 title = localizedString(e.labelKey),
                 tag = e.tag,
                 onClick = { onOpen(openEntry(e, hasAgent)) },
+                // The sign of the card the entry begins with, as the page behind it draws it.
+                leading = { androidx.compose.material3.Icon(e.surfaces.first().icon, contentDescription = null, tint = t.dim, modifier = Modifier.size(20.dp)) },
             )
         }
     }

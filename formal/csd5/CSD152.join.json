@@ -195,6 +195,16 @@
    }
   },
   {
+   "id": "title",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open",
+   "tags": {
+    "root": "txt_block_person_title"
+   }
+  },
+  {
    "id": "stops",
    "primitive": "FieldRow",
    "bound_to": null,

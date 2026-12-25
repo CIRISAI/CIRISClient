@@ -44,6 +44,8 @@ closes only what is under its own folder. Each script's first line gives its arg
 | `member_known.py` | nodes alone: how long until a member of a group is known to the others, with and without names, with a block made before, and by who came first |
 | `ring_after_restart.py` | nodes alone: a person with two devices, one of them off when the call comes and back while it rings |
 | `call_again.py` | nodes alone: the caller hangs up and calls again 2.0 to 2.9 s later, ten times; a new call each time, both in it, nobody alone in the old one |
+| `phone_look.py` | the desktop app in a window as large as a phone, a picture after every press: a group, a message's menu, block, Blocked people, a flag, a device just added |
+| `ios_pages.py`, `ios_calls.py` | the app in the iOS simulator (`docs/local-ios.md`, "Every main page opens"): every page once; a chat opened five times and three calls. After each press: is the app still there? |
 | `mixed_ring.py`, `mixed_group.py` | nodes alone, two versions: a call to a person with two devices, with a no on one of them; a group of three, a flag and a block |
 | `wheel_check.py` | macOS: a server wheel, compared from outside, installed, run once |
 | `assistant.sh fresh`, `assistant.sh again` | macOS: the AI assistant's desktop start, twice, and an older home with a newer build |
