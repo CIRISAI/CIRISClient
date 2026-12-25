@@ -1323,7 +1323,7 @@ fun CommunityRosterScreen(
                     viewModel.loadDecisions(room.communityId)
                 }
                 val roomDecisions = decisions[room.communityId] ?: ai.ciris.mobile.shared.viewmodels.DecisionsRead.NotAsked
-                Column(Modifier.fillMaxWidth().rosterInvitesRoot(roomInvites)) {
+                Column(Modifier.fillMaxWidth().rosterInvitesRoot(roomInvites, rosterEdition)) {
                 PendingInvites(
                     read = roomInvites,
                     ownerKeyId = myKeyId,
