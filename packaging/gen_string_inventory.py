@@ -47,11 +47,6 @@ HELD = {
     "connect": "ui/screens/ServerConnectionScreen.kt",
     "startup": "ui/screens/StartupScreen.kt",
 }
-#: Read by an app's own host, which is in another repository: no Kotlin here names them.
-HOST_PREFIXES = {
-    # The iPhone's pages before and after the shared app: CIRISAgent apps/ios (ContentView.swift, StoreKitManager.swift).
-    "mobile.startup_ios_": "CIRISAgent apps/ios",
-}
 KOTLIN_ROOT = "commonMain/kotlin/ai/ciris/mobile/shared"
 TSV = "FSD/STRING_INVENTORY.tsv"
 SUMMARY = "FSD/STRING_INVENTORY.md"
@@ -206,8 +201,6 @@ def build_rows(
         users = []
         if by_client or dynamic:
             users.append("client")
-        if any(key.startswith(p) for p in HOST_PREFIXES):
-            users.append("host")
         if key in server:
             users.append("server")
         if key in agent:
@@ -335,7 +328,7 @@ def self_test() -> int:
     langs = {
         "en": {"a.x": "Cancel", "a.y": "Cancel", "b.x": "Stop", "b.y": "Stop", "c": "Used",
                "d": "Nobody uses this", "e": "Server line", "f.confirm_what": "What changes",
-               "g": "Old", "mobile.g": "New", "mobile.startup_ios_x": "On the iPhone"},
+               "g": "Old", "mobile.g": "New"},
         "de": {"a.x": "Abbrechen", "a.y": "Abbrechen", "b.x": "Halt", "b.y": "Stopp", "c": "x",
                "d": "y", "e": "z", "f.confirm_what": "w", "g": "a", "mobile.g": "b"},
     }
@@ -344,7 +337,6 @@ def self_test() -> int:
         (rows["a.x"][6] == "same", "same translations did not grade same"),
         (rows["b.x"][6] == "differs:1", "split translations did not grade differs"),
         (rows["d"][1] == "unclaimed", "an unused key was claimed"),
-        (rows["mobile.startup_ios_x"][1:3] == ("client", "host"), "a key an app's host reads was not claimed"),
         (rows["e"][1] == "server", "a server id was not owned by the server"),
         (rows["b.y"][3] == "dynamic", "a dynamic prefix was not seen"),
         (rows["c"][4] == "connect", "a held key was not marked"),

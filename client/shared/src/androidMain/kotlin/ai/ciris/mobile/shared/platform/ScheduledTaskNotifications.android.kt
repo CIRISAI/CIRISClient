@@ -28,14 +28,11 @@ import java.util.concurrent.TimeUnit
 actual object ScheduledTaskNotifications {
 
     private const val CHANNEL_ID = "ciris_scheduled_tasks"
-    private val channelName: String get() = channelWords("mobile.scheduler_tasks", "Scheduled tasks")
+    private const val CHANNEL_NAME = "Scheduled Tasks"
+    private const val CHANNEL_DESCRIPTION = "Notifications for CIRIS scheduled task triggers"
 
     private const val IMMEDIATE_CHANNEL_ID = "ciris_task_updates"
-    private val immediateChannelName: String get() = channelWords("mobile.notify_channel_notices", "Approvals and notices")
-
-    /** A channel's name stands in the phone's own settings: in the person's language, or [otherwise] while no words are loaded. */
-    internal fun channelWords(key: String, otherwise: String): String =
-        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(key).takeIf { it != key && it.isNotBlank() } ?: otherwise
+    private const val IMMEDIATE_CHANNEL_NAME = "Task Updates"
 
     private var applicationContext: Context? = null
     private val taskIdToNotificationId = mutableMapOf<String, Int>()
@@ -66,9 +63,10 @@ actual object ScheduledTaskNotifications {
             // Scheduled tasks channel
             val scheduledChannel = NotificationChannel(
                 CHANNEL_ID,
-                channelName,
+                CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
+                description = CHANNEL_DESCRIPTION
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(scheduledChannel)
@@ -76,9 +74,10 @@ actual object ScheduledTaskNotifications {
             // Immediate updates channel
             val immediateChannel = NotificationChannel(
                 IMMEDIATE_CHANNEL_ID,
-                immediateChannelName,
+                IMMEDIATE_CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
+                description = "Immediate notifications for task completions and updates"
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(immediateChannel)
@@ -468,8 +467,6 @@ actual object ScheduledTaskNotifications {
         val context = applicationContext ?: return
 
         if (!hasNotificationPermission()) return
-        // Again, so that the names follow the person's language: it wasn't known yet when the app started.
-        createNotificationChannels()
 
         val notificationId = taskId?.let { getOrCreateNotificationId(it) } ?: nextNotificationId++
 

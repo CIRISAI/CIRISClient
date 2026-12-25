@@ -105,6 +105,8 @@ import kotlinx.datetime.Instant
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.models.NodeProfile
+import ai.ciris.mobile.shared.viewmodels.ConsentObjectsViewModel
+import ai.ciris.mobile.shared.viewmodels.GrantDirectionState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -153,6 +155,8 @@ fun InteractScreen(
     onAddNode: () -> Unit = {},  // Navigate to add/edit node (reuses ServerConnection)
     // Claim-Ownership: drive the NodeCode + claim-PIN founder flow (Screen.ClaimNode).
     onClaimNode: () -> Unit = {},
+    // Consent-objects card (change #3a): bilateral consent:replication setup.
+    consentObjectsViewModel: ConsentObjectsViewModel? = null,
     // Reverse-quorum moderation (CC 0.5.1 §4.5.13): drives the per-content
     // "⋯ / report" proposal affordance + the 48-hour-window proposal sheet.
     // When null, the affordance is hidden (e.g. previews / minimal hosts).
@@ -464,6 +468,10 @@ fun InteractScreen(
                 )
             }
 
+            // Consent-objects (bilateral consent:replication) is NOT surfaced on
+            // the Interact main page — the interact surface is just interact. The
+            // consent-objects management lives under Settings → Consent
+            // (Screen.Consent / Screen.ManageConsent), reachable from the nav.
 
         // Auth error is now handled by LaunchedEffect above - navigates to login silently
 
@@ -1113,6 +1121,157 @@ private fun NodeSwitcherBadge(
         }
     }
     if (pressedHere) NodesWrongLine(viewModel)
+}
+
+/**
+ * Consent-objects card (change #3a).
+ *
+ * Drives the bilateral `consent:replication` setup across the two connected
+ * nodes. Fetches each node's self-key-record, then POSTs `/v1/federation/peering`
+ * in each direction (A grants to B, B grants to A). The grant is ratified iff
+ * both directions are granted; both are shown independently.
+ */
+@Composable
+private fun ConsentObjectsCard(
+    viewModel: ConsentObjectsViewModel,
+    theme: InteractTheme,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsState()
+
+    Surface(
+        color = theme.surface,
+        shape = RoundedCornerShape(8.dp),
+        shadowElevation = if (theme.isDark) 0.dp else 1.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "🤝", fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(
+                    text = "Consent objects",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = theme.textPrimary,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                if (state.isRatified) {
+                    Text(
+                        text = "Ratified ✓",
+                        fontSize = 11.sp,
+                        color = theme.statusConnected,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            Text(
+                text = "Bilateral consent:replication across two nodes.",
+                fontSize = 11.sp,
+                color = theme.textSecondary,
+                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+            )
+
+            // Node A / Node B
+            NodeRow("A", state.nodeA?.shownName(), state.nodeA?.baseUrl, theme)
+            NodeRow("B", state.nodeB?.shownName(), state.nodeB?.baseUrl, theme)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Both directions
+            GrantDirectionRow("A → B  (capacity:)", state.aToB, theme)
+            GrantDirectionRow("B → A  (health:)", state.bToA, theme)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = { viewModel.runBilateralPeering() },
+                enabled = state.canRun,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .testableClickable("btn_consent_peering", enabled = state.canRun) { viewModel.runBilateralPeering() },
+            ) {
+                if (state.isRunning) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    text = if (state.isRunning) "Setting up consent…" else "Set up bilateral consent",
+                    fontSize = 12.sp,
+                )
+            }
+
+            state.message?.let {
+                Text(
+                    text = it,
+                    fontSize = 11.sp,
+                    color = if (state.isRatified) theme.statusConnected else theme.textSecondary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            state.error?.let {
+                Text(
+                    text = it,
+                    fontSize = 11.sp,
+                    color = theme.statusDisconnected,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NodeRow(
+    tag: String,
+    name: String?,
+    url: String?,
+    theme: InteractTheme,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(vertical = 1.dp),
+    ) {
+        Text(
+            text = "Node $tag:",
+            fontSize = 11.sp,
+            color = theme.textSecondary,
+            modifier = Modifier.width(56.dp),
+        )
+        Text(
+            text = if (name != null) "$name (${url ?: "?"})" else "— not selected —",
+            fontSize = 11.sp,
+            color = if (name != null) theme.textPrimary else theme.statusWarning,
+        )
+    }
+}
+
+@Composable
+private fun GrantDirectionRow(
+    label: String,
+    state: GrantDirectionState,
+    theme: InteractTheme,
+) {
+    val (symbol, color) = when (state) {
+        GrantDirectionState.GRANTED -> "✓" to theme.statusConnected
+        GrantDirectionState.FAILED -> "✗" to theme.statusDisconnected
+        GrantDirectionState.IN_PROGRESS -> "…" to theme.statusWarning
+        GrantDirectionState.IDLE -> "•" to theme.textSecondary
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(vertical = 1.dp),
+    ) {
+        Text(text = symbol, fontSize = 12.sp, color = color, modifier = Modifier.width(20.dp))
+        Text(text = label, fontSize = 11.sp, color = theme.textPrimary)
+    }
 }
 
 /**

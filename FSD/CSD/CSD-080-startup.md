@@ -686,20 +686,6 @@ every answer that is none of it), `TurnedAwayDrawnTest` (the page and its button
 each way in and out, late answers and failed reads, and the page in every
 language at 360 dp with text at 200 %).
 
-### 2.5 The language before anybody has chosen one
-
-The app speaks the first language this device is set to that is among its 29, in the device's own order; where none is, English.
-A regional form counts for its language (`de-AT` is German; `zh-Hans` and `zh-Hant` are the one Chinese there is), and so does
-an old code (`in` for Indonesian). `languageFor` decides it from what the system says (`deviceLanguages`): a phone's list, a
-browser's list, the language of a computer's menus. It is nobody's choice: `hasExplicitLanguageSelection` stays false, nothing
-is saved by it, this page goes on turning through the languages, and a device set to another language is followed at the next
-start. A language the person picks always wins.
-
-The iPhone draws a few pages of its own before this one and after a sleep (CIRISAgent, `apps/ios`). Their words are in this
-bundle, `mobile.startup_ios_*`, and no Kotlin reads them.
-
-Tests: `DeviceLanguageTest` (a table of what devices say, and that a choice wins).
-
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |

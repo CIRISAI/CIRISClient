@@ -117,7 +117,7 @@ class ServicesPageTest {
         on.clear()
         FirstRunKit.Scene(500, 2400, 1f) {
             FirstRunKit.Themed {
-                ServicesScreen(data, isLoading = loading, expandedServiceIds = open, onRefresh = {}, onDiagnose = {})
+                ServicesScreen(data, isLoading = loading, expandedServiceIds = open, onRefresh = {}, onDiagnose = {}, onResetCircuitBreakers = {})
             }
         }.use { scene ->
             scene.frames(60)

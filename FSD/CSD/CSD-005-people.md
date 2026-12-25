@@ -108,8 +108,17 @@ already is. The fragment stays on a row only where it is what tells rows apart:
 the row has no known name (it reads "Someone you haven't named yet"), or another
 row of the list has the same name (`rowsThatShowTheirKey`,
 `PeopleDestinationTest`). A held code's row keeps its fragment: it has no name
-and no receipt. A row whose conversation is open says "Chat open" there, as
-Chats does.
+and no receipt. Beside "Open chat" a row doesn't say that the chat is open; it
+says what is news: "No messages yet", or a request and where it stands.
+
+**A row shows who it is.** A person is their letters in a circle, in the colour
+they have in a chat (`InitialsCircle`); one without a name here is the outline of
+a person, and a device the sign of devices. Until 0.7 the tile held the state of
+the key, and since a 0.6 row carries none it was a question mark beside everybody.
+What stands about the key is in the details, in words (`txt_contacts_key_state`:
+"This person's key", then the stance the device sent, or "This was not
+provided."). A group has the sign of several people, in its row and on "New
+group"; "Add contact" has a person with a plus and "Share my code" a code.
 
 **Contacts is People's first page** (CSD-149 §2.7, §2.11): `nav_map` derives
 `destination_people`, and the shell shows it directly. (The grid of circles and
@@ -233,8 +242,8 @@ row cannot know it (`aContactReceiptWithoutAGrantSaysWhatItKnowsAndWhatItDoesNot
 A member the grant carries but leaves empty is likewise `NotSent`.
 
 **Add contact is reachable whatever the list holds.** The header carries a
-LABELLED action, `btn_contacts_add_open` ("Add contact", with the invite
-glyph), in browse mode on every list — empty, populated, or holding only
+LABELLED action, `btn_contacts_add_open` ("Add contact", with a person and a
+plus), in browse mode on every list — empty, populated, or holding only
 pending rows. It toggles the add card, and opening it scrolls the list to the card: under
 a few groups it is below the fold of a small phone. Over a list the node answered empty and
 that is not searched, the card opens by itself as well, beside the empty state
@@ -755,6 +764,8 @@ instances:
   # Decline takes one step, so the row says before it that they are told.
   - {id: chat_decline_told, primitive: FieldRow, of: invites, per: contact, present: invited, was: "txt_contacts_chat_decline_told.$keyId"}
   - {id: receipt, primitive: ReceiptSheet, per: contact, present: "has_rows and receipt_open"}
+  # The stance on their key in words, or that the device sent none: the row itself shows who it is.
+  - {id: key_state, primitive: FieldRow, of: contacts, present: "has_rows and receipt_open"}
   # Remove takes one step, so the receipt says before it what it does on this node.
   - {id: remove_means, primitive: FieldRow, of: contacts, present: "has_rows and receipt_open"}
 
@@ -964,7 +975,7 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | adding the same person twice | same route; `freshly_emitted: false` | CIRISServer | **live**: the standing grant already covers every prefix, so nothing is written (`contacts_chat.rs:1775-1778`). The card reads it as `proposed:contacts_add_already` |
 | a code whose key this node does not hold yet | same route; **202** `{reason_id: contacts.awaiting_key_body, key_id, fed_id, converges_on_its_own: true}`, built by `refuse_with(StatusCode::ACCEPTED, …)` — nothing written | CIRISServer (`src/contacts_chat.rs:2499-2512`) · CIRISClient (the pending row) | **live, both halves.** A 2xx is not an add: after a 202 `listContacts` returns nothing for the code and `POST /v1/chat` fails 403 `chat.not_a_contact`. `AddContactResponse.pending` is "carries a `reason_id`", `AddContactOutcome.PENDING` never shows "added", the code is kept as a `PendingContact` row and POSTed again on a bounded backoff (`ContactsViewModel.startPendingLoop`: 2 s doubling to 60 s, 20 asks, a list refresh wakes or restarts it) until the node answers without a `reason_id` or refuses. **What the node does meanwhile depends on its version:** 0.5.221 writes nothing and never finishes the contact — the re-POST IS the contract there; from **0.5.231** (`pending_contacts`, `contacts_chat.rs:5257`, CIRISServer#777) the node holds the pasted code in memory for 24 h and re-runs the add itself every 10 s once the key is in its directory, so the contact completes with no second request — but a node restart drops that table, so the client's loop stays as the fallback. A pending whose key appears in `GET /v1/contacts` is dropped at the next list read (`settlePendingAgainst`); pinned by `PendingContactTest` and, on a real socket, `PendingContactWireTest` (202 → row → re-POST → 201 → added) |
 | the person-facing copy of the contact refusals (CIRISClient#188 §2, CIRISServer#776) | the bundle's `contacts.*` entries, rendered by `reason_id` | CIRISClient (bundle) · CIRISServer (the English the node emits) | **partly blocked.** `contacts.unknown_fed_id` ("Admit the key first (peering) — an announced-but-unadmitted bookmark…"), `unreachable`, `awaiting_consent`, `consent_not_granted`, `code_commitment_mismatch` and `unresolvable` are plain (they match the server's wording, CIRISServer#776; pinned by `ContactCodeWireTest.theFedIdRefusalAndThePendingRowSpeakPlainly`). `contacts.awaiting_key_body` ("…fetched from the mesh…"), `key_pull_unavailable`, `malformed_code`, `prior_rung_incomplete` and `self_contact` are the server's operator sentence at the pin, and `check_localization_sync.py`'s `server-id-text` REQUIRES the bundle's English to equal what the server emits (a locale translated from a sentence the node does not say is the failure that check exists for) — so they change on the server first and re-sync here, `evidence/blocked_upstream.tsv` row 776. The pending row's own lines (`mobile.contacts_pending_*`, `mobile.contacts_add_pending`) are this repo's and are plain |
-| the add entry point on a populated list (CIRISClient#187) | — (`btn_contacts_add_open`, header) | **CIRISClient** | **live** — a labelled text action (`CirisTextButton` with the invite glyph). Driven with one contact present by `csd-005-people.yaml::add_contact_is_still_offered_with_a_contact_listed` |
+| the add entry point on a populated list (CIRISClient#187) | — (`btn_contacts_add_open`, header) | **CIRISClient** | **live** — a labelled text action (`CirisTextButton` with a person and a plus). Driven with one contact present by `csd-005-people.yaml::add_contact_is_still_offered_with_a_contact_listed` |
 | "That isn't a person's code" | refusal `contacts.unresolvable` (400) | CIRISServer (id) · CIRISClient (copy) | the id is **live** (`contacts_chat.rs:529`); the bundle's copy is "That identifier does not resolve to a contact." (`en.json:644`). **Ask (CIRISClient card):** "That isn't a person's code. Ask them for their contact code: People › Share my contact code." |
 | a code that does not decode | refusal `contacts.malformed_code` (400) | CIRISServer | live (`contacts_chat.rs:520`); bundle key present |
 | a code from a newer CIRIS (CIRISClient#409) | the same refusal: today's node answers a whole code in a format it does not know with 400 `contacts.malformed_code` (token `fedcode_version` or `fedcode_kind` in `detail`), or 404 `contacts.unknown_fed_id` for a prefix above `CIRIS-V4-` | CIRISClient (the sentence) · CIRISServer (the id) | **live**. The version travels twice in a code (CIRISVerify `edition2::fedcode`): the prefix `CIRIS-V4-` and the payload's first byte `0x04`, then a kind byte 1..5, then a CRC-16 over the payload. `ContactCodeFormat` tells the two apart from the pasted text: a prefix above V4, or a V4 whose CRC holds and whose version or kind is unknown, is a whole code from a newer CIRIS, and the add's refusal line is "This code is from a newer version of CIRIS. Update CIRIS to add this contact." (`mobile.contacts_code_newer`, under `contacts_add_refusal`, with no token detail); a code whose base32 or CRC is broken keeps "didn't come through whole". Tests: `ContactCodeFormatTest`, `ContactCodeViewModelTest.aWholeCodeFromANewerCirisSaysUpdateNotDidntComeThroughWhole` / `aTruncatedCodeKeepsTheNodesDidntComeThroughWholeLine`. **Ask (CIRISServer):** a reason id of its own for a CRC-valid code in a newer format (for example `contacts.code_newer_format`), so the node says it and the client stops inferring it |
@@ -1126,7 +1137,7 @@ NOT"); **0.6: pending (CIRISServer)** for both.
 
 A row's second line says what the node said about the conversation the row opens, and
 nothing where it did not (CIRISClient#372: "No messages yet" beside a chat with nine
-messages both ways). `chat_started: true` is "Conversation open" ("Chat open" under the destinations shell) and `false` is "No
+messages both ways). `chat_started: true` is "Conversation open" (nothing on People, whose row has "Open chat" beside it) and `false` is "No
 messages yet". A row with no `chat_started` (a 0.6.6 row has none; 0.6.7 leaves it out
 when it could not read the pair, `list_contacts`: "unreadable: null, never false") is
 not read as false: the rooms are asked once (`GET /v1/communities`), a two-person room

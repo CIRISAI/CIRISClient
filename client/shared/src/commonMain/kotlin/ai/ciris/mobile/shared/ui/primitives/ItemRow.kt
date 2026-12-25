@@ -134,7 +134,7 @@ fun ItemRow(
                     )
                     for (chip in chips) Box(Modifier.align(Alignment.CenterVertically)) { Chip(chip) }
                 }
-                if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = if (metaMono) 1 else 2, overflow = TextOverflow.Ellipsis)
                 if (secondary != null) {
                     val m = if (secondaryTag != null) Modifier.testable(secondaryTag, secondary) else Modifier
                     Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)

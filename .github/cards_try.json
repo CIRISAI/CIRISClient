@@ -1,12 +1,4 @@
 {
- "state": "eng",
- "tests": [
-  "Chat*",
-  "Identity*",
-  "Device*",
-  "Delegations*",
-  "Services*",
-  "RoomFiles*",
-  "HonestStates*"
- ]
+ "state": "pf",
+ "tests": []
 }

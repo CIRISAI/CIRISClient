@@ -761,8 +761,6 @@ val fatReleaseAar by tasks.registering {
 // said only "UncaughtExceptionsBeforeTest at BillingViewModelTest.kt:100" (PR
 // #203), and finding the add-device poll took a local stress run. FULL keeps it.
 tasks.withType<Test>().configureEach {
-    // The tests read English where they choose no language, whatever the machine they run on is set to (DeviceLanguageTest).
-    systemProperty("user.language", "en"); systemProperty("user.country", "US")
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showCauses = true

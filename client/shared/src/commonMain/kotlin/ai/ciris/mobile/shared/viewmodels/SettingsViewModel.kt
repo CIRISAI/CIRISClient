@@ -783,7 +783,7 @@ class SettingsViewModel(
 
         if (_isCirisProxy.value) {
             logWarn(method, "Cannot save settings in CIRIS Proxy mode")
-            _errorMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.settings_managed_by_ciris")
+            _errorMessage.value = "Settings are managed by CIRIS in proxy mode"
             return
         }
 
@@ -861,7 +861,7 @@ class SettingsViewModel(
 
             } catch (e: Exception) {
                 logError(method, "Failed to save settings: ${errorForLog(e)}")
-                _errorMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.settings_not_saved")
+                _errorMessage.value = "Failed to save settings: ${e.message}"
             } finally {
                 _isSaving.value = false
             }
@@ -907,7 +907,7 @@ class SettingsViewModel(
 
             } catch (e: Exception) {
                 logError(method, "Logout failed: ${errorForLog(e)}")
-                _errorMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.sign_out_failed")
+                _errorMessage.value = "Logout failed: ${e.message}"
             }
         }
     }
