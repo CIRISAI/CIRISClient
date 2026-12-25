@@ -325,8 +325,8 @@ local:
   # The address of "Another provider" (`other_provider`). The agent sends the key to the address it is given, and with none
   # to OpenAI's, so Next waits for it (`agent_ready`). It is asked once the key is typed, and the model once the address is
   # (one field at a time, in screen order); emptying the key lets the address go in the model, where the code keeps it
-  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). A server the person
-  # runs has its address prefilled, so the model keeps none for it.
+  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). Ollama's usual address
+  # is filled in, so the model keeps none for `local`; emptied, it is a missing answer too (section 2.3).
   base_url:  {type: text, lives_while: "step = agent and provider = other_provider and api_key != blank"}
   # The model the assistant will use: the model field of a server the person runs and of a provider with a key. The agent
   # checks that exact model, refuses a blank one without a call and guesses none (CIRISClient#600), so Next waits for it
@@ -668,7 +668,9 @@ destinations check passes with no entry for any of them in `other_ends`.
   without a call and guesses none, so `model` is a missing answer of Your agent (`agent_ready`), marked
   under the field like the key. As soon as a key is typed, or for a server the person runs at its
   address, the step reads the provider's list (`POST /v1/setup/list-models`, no tokens, once, bounded
-  at 30 s; the field stays editable). A list from the provider fills an empty field with its
+  at 30 s; the field stays editable). Where the person types both a key and an address ("Another
+  provider"), the list comes with Test and not by itself: an address that is half typed is somebody
+  else's, and the key would go there. A list from the provider fills an empty field with its
   recommended model, else its first, where the person sees it before Next; a saved list
   (`source: static`, which a wrong key gets too) says so with the provider's words, fills nothing and
   is never taken as proof of the key: only the check is. A list that cannot be read says so, and the
@@ -676,6 +678,16 @@ destinations check passes with no entry for any of them in `other_ends`.
   model; the field is. A missing key and a missing model are answered `key_rejected` and
   `model_not_found` with no call, and the step then asks for the field rather than saying the
   provider refused it (`lineKey`).
+* **A key goes to the provider it was given for, and to no other** (CIRISClient#744). A provider with an
+  address of its own is asked there (`CLOUD_PROVIDERS`, the table the AI settings page uses too), for the
+  check, the list of models and the finished setup alike (`providerAddress`), and the step draws no
+  address field for it. Every other one (`needsBaseUrl`: "Another provider", Azure OpenAI, OpenAI
+  Compatible, and a server the person runs) is asked where the person says: without an address nothing is
+  sent, Next and Test mark the field ("Add the provider's address to continue."), and the client's own calls
+  refuse too. The agent takes a key without an address to api.openai.com, whoever it is for
+  (`llm_validation.py`). Picking another provider starts with an empty key, address and model (Ollama with
+  its usual address and model); going back to the one before brings nothing back. With no assistant wanted,
+  a key that was typed before is not handed over.
 * The check's last points: A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 

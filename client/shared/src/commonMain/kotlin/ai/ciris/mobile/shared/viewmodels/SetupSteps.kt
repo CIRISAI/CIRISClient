@@ -102,7 +102,7 @@ enum class SetupAnswer(val step: WizardStep) {
     LLM_MODE(WizardStep.AGENT),
     LLM_PROVIDER(WizardStep.AGENT),
     LLM_API_KEY(WizardStep.AGENT),
-    /** The address of an endpoint the person names ([LlmAnswers.needsBaseUrl]): without it the key would go to OpenAI. */
+    /** The address of a provider that has none of its own ([LlmAnswers.needsBaseUrl]): without it the key would go to OpenAI. */
     LLM_BASE_URL(WizardStep.AGENT),
     /**
      * The model the assistant will use, wherever the step draws the model field (every provider but the model on this

@@ -88,6 +88,8 @@ import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.LlmValidationResult
 import ai.ciris.mobile.shared.viewmodels.StartLocalServerResult
 import ai.ciris.mobile.shared.viewmodels.ModelInfo
+import ai.ciris.mobile.shared.viewmodels.keptAddress
+import ai.ciris.mobile.shared.viewmodels.providerAddress
 import ai.ciris.mobile.shared.viewmodels.SetupCompletionResult
 import ai.ciris.mobile.shared.viewmodels.StateTransitionResult
 import ai.ciris.mobile.shared.viewmodels.VerifyStatusResponse
@@ -484,6 +486,7 @@ class CIRISApiClient internal constructor(
         const val AGENT_CONFIG_PATH = "/v1/agent/config"
 
         private const val TAG = "CIRISApiClient"
+        private const val NO_ADDRESS = "nobody said where this provider is"
 
         /** What the Android hosts pass as the session before anyone has signed in. */
         const val NO_SESSION_YET = "pending"
@@ -10140,7 +10143,10 @@ class CIRISApiClient internal constructor(
         model: String? = null
     ): LlmValidationResult {
         val method = "validateLlmConfiguration"
-        logInfo(method, "Validating LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=${model ?: "default"}")
+        val address = providerAddress(provider, baseUrl)
+        logInfo(method, "Validating LLM config: provider=$provider, address=${if (address == null) "none" else "given"}, model=${model ?: "default"}")
+        // Without an address the AI assistant takes the key to OpenAI, whoever it is for (CIRISClient#744).
+        if (address == null && apiKey.isNotBlank()) return LlmValidationResult(valid = false, message = NO_ADDRESS, answered = false)
 
         // A raw request, as listModels makes: the generated model has no `reason`, `detail` or `host` (CIRISClient#600),
         // and dropping them would read every refusal as a general one. Unknown members are ignored.
@@ -10158,7 +10164,7 @@ class CIRISApiClient internal constructor(
                 client.post("${this.baseUrl}/v1/setup/validate-llm") {
                     authHeader()?.let { header("Authorization", it) }
                     contentType(io.ktor.http.ContentType.Application.Json)
-                    setBody(mapOf("provider" to provider, "api_key" to apiKey, "base_url" to baseUrl, "model" to model))
+                    setBody(mapOf("provider" to provider, "api_key" to apiKey, "base_url" to address, "model" to model))
                 }
             } finally {
                 client.close()
@@ -10226,7 +10232,9 @@ class CIRISApiClient internal constructor(
         baseUrl: String? = null
     ): ModelListResult {
         val method = "listModels"
-        logInfo(method, "Listing models: provider=$provider, address=${if (baseUrl == null) "default" else "given"}")
+        val address = providerAddress(provider, baseUrl)
+        logInfo(method, "Listing models: provider=$provider, address=${if (address == null) "none" else "given"}")
+        if (address == null && apiKey.isNotBlank()) return ModelListResult(emptyList(), "error", NO_ADDRESS)
 
         return try {
             // Use manual HTTP request to ensure auth header is sent
@@ -10244,7 +10252,7 @@ class CIRISApiClient internal constructor(
             val requestBody = mapOf(
                 "provider" to provider,
                 "api_key" to apiKey,
-                "base_url" to baseUrl
+                "base_url" to address
             )
 
             val response = client.post("${this.baseUrl}/v1/setup/list-models") {
@@ -11214,7 +11222,7 @@ class CIRISApiClient internal constructor(
      *
      * @param provider LLM provider ID (openai, openrouter, anthropic, etc.)
      * @param apiKey API key (null to keep existing)
-     * @param baseUrl Custom base URL (null for provider default)
+     * @param baseUrl Custom base URL (null for the provider's own address)
      * @param model Model name (null to keep existing)
      * @return Result with success status and message
      */
@@ -11225,6 +11233,7 @@ class CIRISApiClient internal constructor(
         model: String?
     ): Result<String> {
         val method = "updateLlmConfig"
+        if (providerAddress(provider, baseUrl) == null && !apiKey.isNullOrBlank()) return Result.failure(IllegalArgumentException(NO_ADDRESS))
         logInfo(method, "Updating LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=${model ?: "unchanged"}")
 
         return try {
@@ -11248,7 +11257,7 @@ class CIRISApiClient internal constructor(
             val request = UpdateLlmRequest(
                 llmProvider = provider,
                 llmApiKey = apiKey,
-                llmBaseUrl = baseUrl,
+                llmBaseUrl = baseUrl ?: keptAddress(provider, null),
                 llmModel = model
             )
 

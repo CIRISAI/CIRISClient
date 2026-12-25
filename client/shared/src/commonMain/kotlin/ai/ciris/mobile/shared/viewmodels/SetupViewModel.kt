@@ -714,6 +714,8 @@ class SetupViewModel(
         listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)? = null,
     ) {
         if (_state.value.reads.llmValidating) return
+        // Nobody said where the provider is: the field says so, and nothing is sent.
+        if (_state.value.changes.agent.llm.address == null) return update { it.copy(markMissing = true) }
         reads { it.copy(llmNextAsked = false) }
         startLlmCheck(validate, listModels)
     }
@@ -736,8 +738,8 @@ class SetupViewModel(
 
     private fun llmRequest(llm: LlmAnswers) = ValidateLlmRequest(
         provider = canonicalProviderId(llm.provider),
-        api_key = llm.apiKey,
-        base_url = llm.baseUrl.takeIf { it.isNotEmpty() },
+        api_key = if (llm.keyless) "" else llm.apiKey,
+        base_url = llm.address,
         model = llm.model.takeIf { it.isNotEmpty() },
     )
 
@@ -816,16 +818,15 @@ class SetupViewModel(
 
     /**
      * The provider's models, read as soon as the step can ask for them (CIRISClient#600, the client lead's ruling):
-     * a provider with a key once the key is typed, a server the person runs at its address. `POST /v1/setup/list-models`
+     * a provider with a key once the key is typed, a server the person runs at its address. A key never goes to an address
+     * by itself while that may be half typed: where both are typed, Test asks for the list too. `POST /v1/setup/list-models`
      * spends no tokens; it is bounded at [LLM_MODELS_BOUND_S], and the model field stays editable while it loads.
      */
     fun readProviderModels(listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)?) {
         val s = _state.value
         val llm = s.changes.agent.llm
         if (listModels == null || !needsLlmCheck(s) || !llm.needsModel) return
-        if (if (llm.keyless) llm.baseUrl.isBlank() else llm.apiKey.isBlank()) return
-        // An endpoint the person names is read at its address, never at OpenAI's default.
-        if (llm.needsBaseUrl && llm.baseUrl.isBlank()) return
+        if (if (llm.keyless) llm.address == null else llm.apiKey.isBlank() || llm.needsBaseUrl) return
         loadModelsOnce(llm, listModels)
     }
 

@@ -25,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -407,6 +408,7 @@ class SettingsViewModel(
 
         if (!config.isCirisProxy) {
             // BYOK mode - populate form fields
+            changingProvider?.cancel()
             _llmProvider.value = config.provider
             _llmModel.value = config.model
             _llmBaseUrl.value = config.baseUrl ?: ""
@@ -414,32 +416,48 @@ class SettingsViewModel(
 
             // The key stored here is read and goes nowhere: opening a page sends no key. The assistant that answered may
             // run on another device, and no page draws the list of models it would have been sent for (CSD-021, CSD-022).
+            forgetKey()
             loadApiKeyFromStorage(config.provider)
         }
 
         logInfo(method, "Configuration loaded successfully")
     }
 
+    /** The key in the field came from this device's store, and nobody typed it for the address beside it. */
+    private var keyIsStored = false
+
+    /** The key in the field goes with the provider it is for (CIRISClient#744). */
+    private fun forgetKey() {
+        _apiKey.value = ""
+        _apiKeyMasked.value = ""
+        keyIsStored = false
+    }
+
     /**
-     * Load API key from secure storage for BYOK mode.
+     * Put the key that is stored here for [provider] into the field. One that isn't there leaves the field empty; one that
+     * comes when another provider is picked, or a key is typed, is not taken.
      */
     private suspend fun loadApiKeyFromStorage(provider: String) {
         val method = "loadApiKeyFromStorage"
-        logDebug(method, "Loading API key for provider: $provider")
-
-        try {
-            secureStorage.getApiKey(provider).onSuccess { key ->
-                if (key != null) {
-                    _apiKeyMasked.value = maskApiKey(key)
-                    _apiKey.value = key
-                    logDebug(method, "Loaded API key for $provider (masked)")
-                } else {
-                    logDebug(method, "No API key found for $provider")
-                }
-            }
-        } catch (e: Exception) {
-            logWarn(method, "Failed to load API key: ${e.message}")
+        val key = secureStorage.getApiKey(provider).getOrElse {
+            logWarn(method, "The key for $provider could not be read: ${it::class.simpleName}")
+            null
         }
+        currentCoroutineContext().ensureActive()
+        if (key.isNullOrEmpty() || _llmProvider.value != provider || _apiKey.value.isNotEmpty()) return
+        _apiKeyMasked.value = maskApiKey(key)
+        _apiKey.value = key
+        keyIsStored = true
+    }
+
+    /**
+     * Whether the key stored for [provider] is stored for another one too. Until 0.7.2 the field kept the key of the
+     * provider before, and Save stored it under the new one's name: such a key is nobody's to send.
+     */
+    private suspend fun storedForAnotherToo(provider: String): Boolean {
+        val key = secureStorage.getApiKey(provider).getOrNull()
+        if (key.isNullOrEmpty()) return false
+        return availableProviders.any { (other, _) -> other != provider && secureStorage.getApiKey(other).getOrNull() == key }
     }
 
     /**
@@ -536,9 +554,12 @@ class SettingsViewModel(
         "openai_compatible" to "http://127.0.0.1:8080/v1"  // Generic local server
     )
 
+    /** What picking a provider started: its stored key, and its models. The next pick lets it go. */
+    private var changingProvider: Job? = null
+
     /**
-     * Update LLM provider (BYOK mode only).
-     * Resets base URL and API key to provider defaults, then fetches available models.
+     * Pick another provider (BYOK mode only). It starts with its own address and model, and with the key that is stored here
+     * for it, or none (CIRISClient#744). Its models are asked for with that key; with none, only where none is needed.
      */
     fun onProviderChanged(provider: String) {
         if (_isCirisProxy.value) {
@@ -553,28 +574,24 @@ class SettingsViewModel(
             logWarn(method, "On-device inference is not open yet; $provider not picked")
             return
         }
+        if (provider == _llmProvider.value) return
         logInfo(method, "Provider changed to: $provider")
 
+        changingProvider?.cancel()
         _llmProvider.value = provider
+        forgetKey()
+        _modelListWarning.value = null
+        _selectedServer.value = null
 
         // Reset base URL to provider's default (clear for cloud providers, set localhost for local)
         val defaultBaseUrl = defaultBaseUrlsByProvider[provider] ?: ""
         _llmBaseUrl.value = defaultBaseUrl
         logInfo(method, "Reset base URL to: ${defaultBaseUrl.ifEmpty { "(empty - use provider default)" }}")
 
-        // Clear API key for local providers (they don't need one)
-        // For cloud providers, load from storage
-        if (provider == "local" || provider == "openai_compatible" || provider == "local_inference") {
-            _apiKey.value = ""
-            _apiKeyMasked.value = ""
-            logInfo(method, "Cleared API key for local provider")
-        }
-
         // For local_inference, reset model selection - discovery is triggered by LLMSettingsViewModel
         if (provider == "local_inference") {
             _availableModels.value = emptyList()
             _llmModel.value = ""
-            _selectedServer.value = null
             return
         }
 
@@ -585,10 +602,9 @@ class SettingsViewModel(
         _llmModel.value = modelsByProvider[provider]?.firstOrNull() ?: ""
 
         // Load API key for cloud providers and fetch live models
-        viewModelScope.launch {
-            if (provider != "local" && provider != "openai_compatible") {
-                loadApiKeyFromStorage(provider)
-            }
+        changingProvider = viewModelScope.launch {
+            // A key stored for a provider without an address of its own was given for an address that is no longer there.
+            if (ownAddressOf(provider) != null && !storedForAnotherToo(provider)) loadApiKeyFromStorage(provider)
             fetchModelsForProvider(provider)
         }
     }
@@ -620,7 +636,8 @@ class SettingsViewModel(
             logInfo(method, "Using ${server.models.size} models from discovery: ${server.models}")
         } else {
             // Otherwise fetch from the server's API
-            viewModelScope.launch {
+            changingProvider?.cancel()
+            changingProvider = viewModelScope.launch {
                 fetchModelsForProvider("local")
             }
         }
@@ -654,17 +671,21 @@ class SettingsViewModel(
             // `mobile_local` provider is keyless by design — it talks to
             // a loopback server spawned by the Python adapter — so treat
             // it the same way as the `local` (Ollama) provider here.
-            val apiKey = _apiKey.value
-            if (apiKey.isEmpty() && provider != "local" && provider != LOCAL_ON_DEVICE_PROVIDER_ID) {
+            val keyless = runsWithoutKey(provider)
+            val apiKey = if (keyless) "" else _apiKey.value
+            if (apiKey.isEmpty() && !keyless) {
                 logWarn(method, "No API key available, using static model list")
                 return
             }
 
+            val askedFor = Triple(_llmProvider.value, _apiKey.value, _llmBaseUrl.value)
             val result = apiClient.listModels(
                 provider = providerId,
                 apiKey = apiKey,
-                baseUrl = _llmBaseUrl.value.takeIf { it.isNotEmpty() }
+                baseUrl = providerAddress(provider, askedFor.third)
             )
+            // An answer about a provider, a key or an address that is no longer in the form is not taken.
+            if (askedFor != Triple(_llmProvider.value, _apiKey.value, _llmBaseUrl.value)) return
             val models = result.models
 
             // A static fallback is CACHED DATA, not this provider's catalogue
@@ -688,8 +709,10 @@ class SettingsViewModel(
             } else {
                 logWarn(method, "API returned no models, keeping static list")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            logError(method, "Failed to fetch models: ${e.message}")
+            logError(method, "Failed to fetch models: ${e::class.simpleName}")
             // Keep static fallback
         }
     }
@@ -713,7 +736,10 @@ class SettingsViewModel(
             logWarn("onBaseUrlChanged", "Cannot change base URL in CIRIS Proxy mode")
             return
         }
+        if (url == _llmBaseUrl.value) return
         _llmBaseUrl.value = url
+        // A stored key was given for the address it was stored with. One that was typed is the person's to send.
+        if (keyIsStored) forgetKey()
     }
 
     /**
@@ -725,6 +751,7 @@ class SettingsViewModel(
             return
         }
         _apiKey.value = key
+        keyIsStored = false
         if (key.isNotEmpty()) {
             _apiKeyMasked.value = key // Don't mask while typing
         }
@@ -743,6 +770,12 @@ class SettingsViewModel(
             return
         }
 
+        // As they are at the press: the form can change while the assistant answers.
+        val provider = _llmProvider.value
+        val key = _apiKey.value
+        val address = _llmBaseUrl.value
+        val model = _llmModel.value
+        val running = _llmConfig.value
         logInfo(method, "Saving BYOK settings: provider=${_llmProvider.value}, model=${_llmModel.value}, own address=${_llmBaseUrl.value.isNotBlank()}")
 
         viewModelScope.launch {
@@ -754,11 +787,9 @@ class SettingsViewModel(
                 // Validate — the on-device `mobile_local` provider has no
                 // external key. Everything else still requires one unless
                 // the user is using the Ollama-style "local" provider.
-                val providerLower = _llmProvider.value.lowercase()
-                val isKeylessProvider = providerLower == "local" ||
-                    providerLower == LOCAL_ON_DEVICE_PROVIDER_ID ||
-                    providerLower == "on-device (local gemma 4)"
-                if (_apiKey.value.isEmpty() && !isKeylessProvider) {
+                val providerLower = provider.lowercase()
+                val isKeylessProvider = runsWithoutKey(provider) || providerLower == "on-device (local gemma 4)"
+                if (key.isEmpty() && !isKeylessProvider) {
                     logWarn(method, "Validation failed: API key is required")
                     throw Exception("API key is required")
                 }
@@ -773,16 +804,22 @@ class SettingsViewModel(
                     "together ai", "together" -> "together"
                     "local", "localai" -> "local"
                     LOCAL_ON_DEVICE_PROVIDER_ID, "on-device (local gemma 4)" -> LOCAL_ON_DEVICE_PROVIDER_ID
-                    else -> _llmProvider.value.lowercase()
+                    else -> providerLower
                 }
 
                 // Save to backend .env file first - this is the source of truth
                 logInfo(method, "Calling API to update .env: provider=$providerId")
                 val result = apiClient.updateLlmConfig(
                     provider = providerId,
-                    apiKey = _apiKey.value.takeIf { it.isNotEmpty() },
-                    baseUrl = _llmBaseUrl.value.takeIf { it.isNotEmpty() },
-                    model = _llmModel.value.takeIf { it.isNotEmpty() }
+                    // No key at all means "keep the one there is". For another provider, or at another address, that one is
+                    // somebody else's: the word that stands for "no key" takes its place.
+                    apiKey = when {
+                        !isKeylessProvider -> key
+                        running?.provider == provider && running.baseUrl.orEmpty() == address -> null
+                        else -> "local"
+                    },
+                    baseUrl = address.ifEmpty { null },
+                    model = model.takeIf { it.isNotEmpty() }
                 )
 
                 // Fail the save if backend update fails - the agent reads from .env, not local storage
@@ -794,13 +831,13 @@ class SettingsViewModel(
                 logInfo(method, "API update successful")
 
                 // Only save to local storage AFTER backend succeeds (for quick UI access)
-                secureStorage.save("llm_provider", _llmProvider.value).getOrThrow()
-                secureStorage.save("llm_model", _llmModel.value).getOrThrow()
-                secureStorage.save("llm_base_url", _llmBaseUrl.value).getOrThrow()
-                secureStorage.saveApiKey(_llmProvider.value, _apiKey.value).getOrThrow()
-
-                // Update masked version
-                _apiKeyMasked.value = maskApiKey(_apiKey.value)
+                secureStorage.save("llm_provider", provider).getOrThrow()
+                secureStorage.save("llm_model", model).getOrThrow()
+                secureStorage.save("llm_base_url", address).getOrThrow()
+                if (key.isNotEmpty() && !isKeylessProvider) {
+                    secureStorage.saveApiKey(provider, key).getOrThrow()
+                    if (_llmProvider.value == provider && _apiKey.value == key) _apiKeyMasked.value = maskApiKey(key)
+                }
 
                 _saveSuccess.value = true
                 logInfo(method, "Settings saved successfully")

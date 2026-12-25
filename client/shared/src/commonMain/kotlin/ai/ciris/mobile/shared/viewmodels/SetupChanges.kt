@@ -205,19 +205,18 @@ data class LlmAnswers(
 ) {
     /** On-device inference and local servers need no key (the agent's `KEYLESS_LLM_PROVIDERS`). */
     val keyless: Boolean
-        get() {
-            val p = provider.lowercase()
-            return p == "localai" || p == "local" || p == "local_inference" || p == "mobile_local" ||
-                p.startsWith("mobile local") || p.startsWith("local inference")
-        }
+        get() = runsWithoutKey(provider)
+
+    /** Where it is asked, for the check, the list of models and the finished setup alike; null while nobody said where. */
+    val address: String? get() = if (provider.isBlank()) null else providerAddress(provider, baseUrl)
 
     /**
-     * The step requires an address for it: an endpoint the person names ("Another provider", the agent's `other`, and the
-     * other OpenAI-compatible ids with no address of their own). The agent sends the key to the address it is given and,
-     * with none, to OpenAI's, so Next waits for one (CSD-083 `base_url`).
+     * The person says where it is: "Another provider" (the agent's `other`), and a server they run. The agent sends the
+     * key to the address it is given and, with none, to OpenAI's, so Next waits for one (CSD-083 `base_url`). Every other
+     * provider has its own address, and the step draws no field for it.
      */
     val needsBaseUrl: Boolean
-        get() = provider.lowercase() in NAMED_ENDPOINT_PROVIDER_IDS
+        get() = provider.isNotBlank() && ownAddressOf(provider) == null && canonicalProviderId(provider) != LOCAL_ON_DEVICE_PROVIDER_ID
 
     /** The step draws a model field for it: every provider but the model on this device (CIRISClient#600). */
     val needsModel: Boolean

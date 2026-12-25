@@ -126,9 +126,6 @@ internal fun pickProvider(
     return if (id == LOCAL_ON_DEVICE_PROVIDER_ID) llm.onDevice() else llm.withProvider(id)
 }
 
-/** Providers that take an address (a server you run, or one that is not a known cloud). */
-private val NEEDS_URL = setOf("local", "local_inference", "openai_compatible", "other", "azure")
-
 /**
  * Step 4, Your agent (only on a build that can run one). Want an assistant? If yes: CIRIS hosted AI, only
  * for an owner who signed in with Apple or Google (a local login reads one sentence saying why it is
@@ -249,16 +246,17 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
         )
     }
     // "Another provider" asks in screen order, one field at a time: the key, then its address, then the model (CSD-083
-    // `agent_base_url`, `agent_model`); the provider's list is read at that address. Every other provider draws its fields at once.
-    val addressDrawn = !llm.needsBaseUrl || llm.apiKey.isNotEmpty()
-    val modelDrawn = !llm.needsBaseUrl || (addressDrawn && llm.baseUrl.isNotEmpty())
-    if (llm.provider in NEEDS_URL && addressDrawn) {
+    // `agent_base_url`, `agent_model`). Every other provider draws its fields at once, and an address only where it has none
+    // of its own.
+    val oneByOne = llm.needsBaseUrl && !llm.keyless
+    val addressDrawn = llm.needsBaseUrl && (!oneByOne || llm.apiKey.isNotEmpty())
+    val modelDrawn = !oneByOne || (addressDrawn && llm.baseUrl.isNotEmpty())
+    if (addressDrawn) {
         Field(
             tag = SetupTags.BASE_URL,
             label = localizedString("mobile.setup_agent_base_url"),
             value = llm.baseUrl,
             onValueChange = { v -> vm.edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(baseUrl = v.trim()))) } },
-            optional = !llm.needsBaseUrl,
         )
     }
     if (llm.provider != LOCAL_ON_DEVICE_PROVIDER_ID && modelDrawn) {
@@ -273,6 +271,7 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
     }
     // The provider's models, read as soon as the key is typed (or, for a server the person runs, at its address), and
     // offered under the field, which stays editable while they load (CIRISClient#600). A short wait lets typing settle.
+    // With a typed address and a key they come with Test: an address that is half typed is somebody else's.
     val listModels = env.sources.listModels
     LaunchedEffect(llm.provider, llm.apiKey, llm.baseUrl) {
         delay(MODELS_READ_SETTLE_MS)
