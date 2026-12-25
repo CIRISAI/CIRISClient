@@ -169,9 +169,8 @@ fun LLMSettingsScreen(
         ) {
             ConfigStateBlock(loading = configLoading, failure = configFailure)
 
-            // Section 1: Status Overview (Always Visible). Hosted AI may have been turned off since the configuration was
-            // read: then the proxy it names serves nothing.
-            StatusOverviewCard(proxy = if (proxy == true) hosted.answer() else proxy, bus = bus)
+            // Section 1: Status Overview (Always Visible)
+            StatusOverviewCard(proxy = proxy, bus = bus)
 
             // Section 2: Adapters (Collapsible)
             CollapsibleSection(
@@ -391,11 +390,13 @@ private fun RemoveQuestions(llmViewModel: LLMSettingsViewModel) {
         )
     }
     provider?.let { name ->
+        // `<provider>_primary` is the one setup made (persistence/llm_providers.py): its settings go with it.
+        val effect = if (name.endsWith("_primary")) "mobile.llm_remove_provider_effect_primary" else "mobile.llm_remove_provider_effect"
         ConfirmSheet(
             title = localizedString("mobile.llm_remove_provider"),
             facts = listOf(
                 ConfirmFact(localizedString("mobile.common_provider"), name),
-                ConfirmFact(localizedString("mobile.skill_remove_fact_effect"), localizedString(removalEffectKey(name), mapOf("name" to name))),
+                ConfirmFact(localizedString("mobile.skill_remove_fact_effect"), localizedString(effect, mapOf("name" to name))),
                 ConfirmFact(localizedString("mobile.skill_remove_fact_actor"), localizedString("mobile.skill_remove_actor")),
             ),
             confirmLabel = localizedString("mobile.common_remove"),
@@ -407,25 +408,13 @@ private fun RemoveQuestions(llmViewModel: LLMSettingsViewModel) {
     }
 }
 
-/**
- * What removing the provider [name] does, by what the AI assistant does with it (persistence/llm_providers.py). The one
- * that setup made is `<provider>_primary`, and it is built from the AI assistant's settings file at every start. For
- * `local_primary` the file loses the model and the stand-in for a key, but keeps a key that a person typed; for any other
- * it loses nothing.
- */
-private fun removalEffectKey(name: String): String = when {
-    name == "local_primary" -> "mobile.llm_remove_provider_effect_local"
-    name.endsWith("_primary") -> "mobile.llm_remove_provider_effect_kept"
-    else -> "mobile.llm_remove_provider_effect"
-}
-
 // ============================================================================
 // Section 1: Status Overview
 // ============================================================================
 
 @Composable
 private fun StatusOverviewCard(
-    /** Whether the AI assistant is set to CIRIS's proxy and may use it; null until both were read. */
+    /** Whether CIRIS's proxy serves the requests; null until the configuration was read. */
     proxy: Boolean?,
     bus: LlmRead<LlmBusStatus>
 ) {
@@ -480,17 +469,17 @@ private fun StatusOverviewCard(
     }
 }
 
-/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading; nor is a number left out. */
+/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading. */
 @Composable
 private fun BusFigures(bus: LlmBusStatus) {
-    val noneAsked = bus.totalRequests == 0
+    val asked = bus.totalRequests > 0
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StatusItem(
             label = localizedString("mobile.llm_settings_providers"),
-            value = if (bus.providersAvailable == null || bus.providersTotal == null) NOT_READ else healthyOf(bus.providersAvailable, bus.providersTotal),
+            value = healthyOf(bus.providersAvailable, bus.providersTotal),
             modifier = Modifier.weight(1f)
         )
         StatusItem(
@@ -505,12 +494,12 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.llm_average_time"),
-            value = if (noneAsked || bus.averageLatencyMs == null) NOT_READ else "${bus.averageLatencyMs.toInt()} ms",
+            value = if (asked) "${bus.averageLatencyMs.toInt()} ms" else NOT_READ,
             modifier = Modifier.weight(1f)
         )
         StatusItem(
             label = localizedString("mobile.llm_error_rate"),
-            value = if (noneAsked || bus.errorRate == null) NOT_READ else "${((bus.errorRate * 1000).toInt() / 10.0)}%",
+            value = if (asked) "${((bus.errorRate * 1000).toInt() / 10.0)}%" else NOT_READ,
             modifier = Modifier.weight(1f)
         )
     }
@@ -521,20 +510,20 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.system_uptime"),
-            value = if (bus.uptimeSeconds == null) NOT_READ else shortTime(bus.uptimeSeconds.toLong()),
+            value = shortTime(bus.uptimeSeconds.toLong()),
             modifier = Modifier.weight(1f)
         )
         Box(modifier = Modifier.weight(1f)) {
-            val allHealthy = bus.allCircuitBreakersHealthy
-            if (allHealthy != null && (bus.providersTotal ?: 0) > 0) BreakersChip(bus, allHealthy)
+            if (bus.providersTotal > 0) BreakersChip(bus)
         }
     }
 }
 
 /** Whether the bus holds any provider back: how many are paused, or that one is being tried again. */
 @Composable
-private fun BreakersChip(bus: LlmBusStatus, allHealthy: Boolean) {
+private fun BreakersChip(bus: LlmBusStatus) {
     val semantic = SemanticColors.Default
+    val allHealthy = bus.allCircuitBreakersHealthy
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = if (allHealthy) semantic.surfaceSuccess else semantic.surfaceWarning
@@ -553,7 +542,7 @@ private fun BreakersChip(bus: LlmBusStatus, allHealthy: Boolean) {
             Text(
                 text = when {
                     allHealthy -> localizedString("mobile.llm_circuit_closed")
-                    (bus.circuitBreakersOpen ?: 0) > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
+                    bus.circuitBreakersOpen > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
                     else -> localizedString("mobile.llm_circuit_half_open")
                 },
                 fontSize = 11.sp,
@@ -596,7 +585,7 @@ private fun strategyKey(strategy: DistributionStrategy): String = when (strategy
     DistributionStrategy.LEAST_LOADED -> "mobile.llm_distribution_least_loaded"
 }
 
-/** The bundle's word for a provider's priority: what the AI assistant keeps of it, and doesn't follow (CSD-021 §2.2). */
+/** The bundle's word for where a provider stands in the order the bus tries them in. */
 private fun priorityKey(priority: ProviderPriority): String = when (priority) {
     ProviderPriority.CRITICAL -> "mobile.llm_priority_critical"
     ProviderPriority.HIGH -> "mobile.llm_order_primary"
@@ -862,9 +851,8 @@ private fun RegisteredProvidersContent(
     llmViewModel: LLMSettingsViewModel
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Every request goes through CIRIS only while no other provider is there: the bus picks among all of them
-        val all = read.answer().orEmpty()
-        if (proxy == true && all.isNotEmpty() && all.all { it.isHosted() }) UsingProxyLine()
+        // Show proxy info if using CIRIS Proxy
+        if (proxy == true) UsingProxyLine()
 
         // Show all registered providers
         Column(
@@ -888,7 +876,6 @@ private fun RegisteredProvidersContent(
         if (proxy == true) {
             HostedAiCard(
                 hosted = hosted,
-                providers = read.answer(),
                 offer = offer,
                 busy = busy,
                 onDisable = { llmViewModel.disableCirisServices(LlmPart.SECTIONS) },
@@ -968,6 +955,7 @@ private fun ProviderRow(provider: LlmProviderStatus, busy: Boolean, llmViewModel
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
+                    PriorityBadge(provider.priority)
                     Text(
                         text = localizedString(providerStateKey(provider)),
                         style = MaterialTheme.typography.bodySmall,
@@ -1008,6 +996,28 @@ private fun ProviderRow(provider: LlmProviderStatus, busy: Boolean, llmViewModel
     }
 }
 
+@Composable
+private fun PriorityBadge(priority: ProviderPriority) {
+    val semantic = SemanticColors.Default
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = when (priority) {
+            ProviderPriority.CRITICAL -> semantic.surfaceError
+            ProviderPriority.HIGH -> MaterialTheme.colorScheme.primaryContainer
+            ProviderPriority.NORMAL -> MaterialTheme.colorScheme.secondaryContainer
+            ProviderPriority.LOW -> MaterialTheme.colorScheme.tertiaryContainer
+            ProviderPriority.FALLBACK -> MaterialTheme.colorScheme.surfaceVariant
+        }
+    ) {
+        Text(
+            text = localizedString(priorityKey(priority)),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
 /**
  * Card for turning CIRIS hosted AI off and on: what it says and what it offers is from an answer of its own status, and
  * from nothing else.
@@ -1015,7 +1025,6 @@ private fun ProviderRow(provider: LlmProviderStatus, busy: Boolean, llmViewModel
 @Composable
 private fun HostedAiCard(
     hosted: LlmRead<Boolean>,
-    providers: List<LlmProviderStatus>?,
     offer: HostedAiOffer,
     busy: Boolean,
     onDisable: () -> Unit,
@@ -1060,23 +1069,15 @@ private fun HostedAiCard(
                     fontWeight = FontWeight.Medium
                 )
             }
-            if (allowed == null) HostedNotAnswered(hosted)
-            else HostedAiAnswer(allowed, hostedStateKey(allowed, proxy = true, providers), offer, busy, onDisable, onEnable)
+            if (allowed == null) HostedNotAnswered(hosted) else HostedAiAnswer(allowed, offer, busy, onDisable, onEnable)
         }
     }
 }
 
 /** What the hosted card says and offers once its status was answered. */
 @Composable
-private fun HostedAiAnswer(
-    allowed: Boolean,
-    stateKey: String,
-    offer: HostedAiOffer,
-    busy: Boolean,
-    onDisable: () -> Unit,
-    onEnable: () -> Unit
-) {
-    val hostedLine = localizedString(stateKey)
+private fun HostedAiAnswer(allowed: Boolean, offer: HostedAiOffer, busy: Boolean, onDisable: () -> Unit, onEnable: () -> Unit) {
+    val hostedLine = localizedString(if (allowed) "mobile.settings_using_proxy" else "mobile.common_disabled")
     Text(
         text = hostedLine,
         modifier = Modifier.testable("txt_llm_settings_hosted_card_state", hostedLine),
@@ -2129,7 +2130,6 @@ private fun AdvancedSettingsContent(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium
             )
-            PriorityNotFollowedLine()
             list.forEach { provider ->
                 ProviderCircuitBreakerRow(
                     provider = provider,
@@ -2144,14 +2144,7 @@ private fun AdvancedSettingsContent(
         }
 
         // CIRIS Services Toggle (Danger Zone)
-        CirisServicesToggle(
-            llmViewModel = llmViewModel,
-            proxy = proxy,
-            hosted = hosted,
-            providers = providers.answer(),
-            offer = offer,
-            busy = busy
-        )
+        CirisServicesToggle(llmViewModel = llmViewModel, proxy = proxy, hosted = hosted, offer = offer, busy = busy)
     }
 }
 
@@ -2192,7 +2185,6 @@ private fun CirisServicesToggle(
     llmViewModel: LLMSettingsViewModel,
     proxy: Boolean?,
     hosted: LlmRead<Boolean>,
-    providers: List<LlmProviderStatus>?,
     offer: HostedAiOffer,
     busy: Boolean
 ) {
@@ -2224,7 +2216,7 @@ private fun CirisServicesToggle(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
-                    if (allowed == null) HostedNotAnswered(hosted) else HostedStateLine(hostedStateKey(allowed, proxy, providers))
+                    if (allowed == null) HostedNotAnswered(hosted) else HostedStateLine(allowed, proxy)
                 }
                 if (allowed == true) {
                     val turnOff = { showDisableDialog = true }
@@ -2265,36 +2257,30 @@ private fun CirisServicesToggle(
     }
 }
 
-/**
- * One of CIRIS's own providers, by the AI assistant's own rule: turning hosted AI off takes away those with "ciris" in
- * their name (routes/system/llm_routes.py), the one beside a person's own provider among them (`ciris_proxy_fallback`).
- */
-private fun LlmProviderStatus.isHosted(): Boolean = name.contains("ciris", ignoreCase = true)
-
-/**
- * The sentence for hosted AI: off, used, or allowed and not used. The last two are said only as the providers that were
- * read bear them out, and otherwise only that it is allowed.
- *
- * TWO DIFFERENT QUESTIONS (CIRISAgent#1064). [allowed] is the KILL SWITCH: whether hosted AI is permitted, by its own
- * status. It does NOT mean that CIRIS serves requests: a person with their own provider and the switch on was told
- * "Using CIRIS proxy for LLM requests" while every call went to their provider on their key. [proxy] is what the AI
- * assistant is set to, and that isn't who serves either: beside a person's own provider it registers hosted AI too, and
- * picks among both; and hosted AI that was turned back on is registered at its next start.
- */
-private fun hostedStateKey(allowed: Boolean, proxy: Boolean?, providers: List<LlmProviderStatus>?): String {
-    val all = providers.orEmpty()
-    return when {
-        !allowed -> "mobile.common_disabled"
-        proxy == true && all.any { it.isHosted() } -> "mobile.settings_using_proxy"
-        proxy == false && all.isNotEmpty() && all.none { it.isHosted() } -> "mobile.llm_hosted_unused"
-        else -> "mobile.common_enabled"
-    }
-}
-
 @Composable
-private fun HostedStateLine(stateKey: String) {
-    val switchLine = localizedString(stateKey)
+private fun HostedStateLine(allowed: Boolean, proxy: Boolean?) {
+    val switchLine = localizedString(
+        when {
+            !allowed -> "mobile.common_disabled"
+            proxy == true -> "mobile.settings_using_proxy"
+            proxy == false -> "mobile.llm_hosted_unused"
+            // Allowed; who serves the requests was not read.
+            else -> "mobile.common_enabled"
+        }
+    )
     Text(
+        // TWO DIFFERENT QUESTIONS (CIRISAgent#1064).
+        //
+        // `allowed` is the KILL SWITCH — it reports
+        // whether the CIRIS proxy is permitted, from
+        // /v1/system/llm/ciris-services/status (`disabled`). It
+        // does NOT mean CIRIS is serving requests. A BYOK user
+        // with the switch on was told "Using CIRIS proxy for LLM
+        // requests" while every call went to his own provider on
+        // his own key — and that is what a maintainer read when
+        // triaging his report.
+        //
+        // `proxy` is who is actually serving. Say that.
         text = switchLine,
         modifier = Modifier.testable("txt_llm_settings_switch_state", switchLine),
         style = MaterialTheme.typography.bodySmall,
@@ -2448,19 +2434,7 @@ private fun ProviderCircuitBreakerRow(
     }
 }
 
-/** That a priority is kept and not followed (CSD-021 §2.2 `priority-not-followed`). It goes once the AI assistant follows it. */
-@Composable
-private fun PriorityNotFollowedLine() {
-    val line = localizedString("mobile.llm_order_not_followed")
-    Text(
-        text = line,
-        modifier = Modifier.testable("txt_llm_settings_order_line", line),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-    )
-}
-
-/** The priority the AI assistant keeps for the provider; a pick sends another. */
+/** Where the provider stands in the order the bus tries them in; a pick sends that place. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PriorityMenu(provider: LlmProviderStatus, busy: Boolean, onPriorityChange: (ProviderPriority) -> Unit) {

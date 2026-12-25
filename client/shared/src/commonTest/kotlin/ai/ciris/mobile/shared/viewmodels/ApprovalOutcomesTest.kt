@@ -256,8 +256,8 @@ class ApprovalOutcomesTest {
             Triple("approve", { false }, IdentityResolveOutcome.NotResolved),
             Triple("approve", { throw refusedOnce }, refused(refusedOnce)),
             Triple("reject", { throw stopped }, refused(stopped)),
-            Triple("approve", { throw broke }, IdentityResolveOutcome.Unknown()),
-            Triple("approve", { throw noAnswer }, IdentityResolveOutcome.Unknown()),
+            Triple("approve", { throw broke }, IdentityResolveOutcome.Unknown),
+            Triple("approve", { throw noAnswer }, IdentityResolveOutcome.Unknown),
         )
         for ((decision, answer, outcome) in answers) {
             val api = Api().apply { resolve = answer }

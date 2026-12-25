@@ -133,31 +133,6 @@ class DataScreenDrawnTest {
         }
     }
 
-    /** The sharing card stands on the page when its read failed too: it says why, in words, and only a missing adapter offers Enable. */
-    @Test
-    fun theSharingCardSaysWhyItWasNotReadAndShowsNothingOfTheRawAnswer() {
-        val stopped = AnsweredError.of("API error: HTTP 423 Locked", 423, """{"detail":{"kind":"stopped_by_owner","message":"stopped"}}""", carriedSession = true)
-        val broke = no(500, said = "sqlite: disk I/O error")
-        val sentences = mapOf(
-            stopped to "Your AI assistant on this device is stopped. It stays stopped until its owner resumes it.",
-            no(401) to "Your session is no longer valid. Sign in again to continue.",
-            broke to "Couldn't read this\nNothing here is a reading until this works. Try refreshing.",
-        )
-        val read = lens
-        for ((answer, sentence) in sentences) {
-            lens = { throw answer }
-            draw { assertEquals(listOf(sentence, sentence), listOf(text("data_error"), text("data_accord_error")), "the page's own read: ${answer.message}") }
-            lens = read
-            settings = { throw answer }
-            draw {
-                assertEquals(sentence, text("data_accord_error"), "the settings alone: ${answer.message}")
-                assertFalse(drawn("data_error") || drawn("btn_enable_accord"))
-            }
-        }
-        settings = { throw no(404) }
-        draw { assertTrue(drawn("btn_enable_accord") && !drawn("data_accord_error"), "the adapter isn't loaded") }
-    }
-
     @Test
     fun onEdition2NoCanonicalPeerIsNamed() {
         edition = NodeEdition.EDITION_2

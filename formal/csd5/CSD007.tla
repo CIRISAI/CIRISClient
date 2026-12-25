@@ -198,12 +198,6 @@ Press_add_status_close ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_whole_sent_false(Set_add_result_none(Drop_add(st)))}}
 
-Press_blocked_show ==
-    /\ st.sheet = "none"
-    /\ ((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_open ==
     /\ st.sheet = "none"
     /\ ((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true"))
@@ -265,7 +259,6 @@ Next ==
     \/ Press_last_byte
     \/ Press_add_cancel
     \/ Press_add_status_close
-    \/ Press_blocked_show
     \/ Press_open
     \/ Press_check_again
     \/ Press_close
@@ -387,8 +380,7 @@ Inv_L3_file_honest_zero ==
 Inv_L3_sent_sent_count_only_while_pending ==
     (((st.x_circle # "federation") /\ (st.w_add = "pending")) /\ ((st.x_circle # "federation") /\ (st.w_add = "pending"))) => (st.w_add = "pending")
 Inv_L3_drawn_only_when_answered ==
-    (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
-    /\ ((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.c_drive_withheld = "true")) => st.r_drive = "ok")
+    ((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.c_drive_withheld = "true")) => st.r_drive = "ok")
     /\ (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
     /\ ((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.c_drive_limited = "true")) => st.r_drive = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")

@@ -1,6 +1,6 @@
 # This device's identity page: three reads of the node, one of the assistant, asked one after the other each time it opens.
-# Each of the three parts says what its own read came to, under a tag of its own (`state_network_identity_identity`, `_code_read`,
-# `_federation_id`). The federation id's card (`federation_id_card`, ui/components/FederationIdCard.kt) stands only beside an answer.
+# Most states here have no tag in the app (the card's gap states-untagged). The federation id's body is drawn in
+# ui/components/FederationIdCard.kt (`federation_id_card`) for every answer, a refusal too.
 merge:
   inputs:
     reads:

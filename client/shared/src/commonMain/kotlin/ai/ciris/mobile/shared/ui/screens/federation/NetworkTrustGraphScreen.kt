@@ -145,17 +145,13 @@ internal fun TrustGraphPage(
 ) {
     val peers = read.answer().orEmpty()
     val canonicalCount = peers.count { it.peer.canonical }
-    val summary = if (peers.size == 1) {
-        localizedString("network.trust_graph.summary_one", "canonical", canonicalCount.toString())
-    } else {
-        localizedString(
-            key = "network.trust_graph.summary",
-            params = mapOf(
-                "count" to peers.size.toString(),
-                "canonical" to canonicalCount.toString(),
-            ),
-        )
-    }
+    val summary = localizedString(
+        key = "network.trust_graph.summary",
+        params = mapOf(
+            "count" to peers.size.toString(),
+            "canonical" to canonicalCount.toString(),
+        ),
+    )
 
     Scaffold(
         topBar = {

@@ -88,9 +88,9 @@ object OwnerLinkRefusal {
     val ALL: List<String> = LINES.keys.toList()
 
     /**
-     * The bundle key the link line draws a refusal by (`mobile.signin_link_*`). Not the shared `auth.*`
-     * entry: `auth.owner_gate.not_owner` there says that an act needs the owner account, not that the sign-in
-     * was not linked. Null for an id this client has no line for (the line then says "the node said no",
+     * The bundle key the link line draws a refusal by (`mobile.signin_link_*`). Not the node's own `auth.*`
+     * entry: `auth.owner_gate.not_owner` there says "contacts and chat are owner surfaces", which is not what a
+     * refused link means. Null for an id this client has no line for (the line then says "the node said no",
      * never the raw id).
      */
     fun key(id: String?): String? = id?.let { LINES[it] }?.let { "mobile.signin_link_$it" }

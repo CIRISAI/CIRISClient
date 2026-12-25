@@ -119,11 +119,6 @@ class AdapterConnectorsViewModel(private val backend: ConnectorsBackend) : ViewM
         }
     }
 
-    /** The person is asked before a removal: what the last one of this connector came to is no longer said. */
-    fun clearRemoval(connectorId: String) {
-        _removeRefused.value = _removeRefused.value - connectorId
-    }
-
     fun remove(connectorId: String) {
         if (!removing.add(connectorId)) return
         val sentOn = visit

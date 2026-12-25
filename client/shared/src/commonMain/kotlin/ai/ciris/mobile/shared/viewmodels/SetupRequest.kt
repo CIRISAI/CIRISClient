@@ -48,13 +48,16 @@ const val LOCAL_ON_DEVICE_DEFAULT_MODEL = "gemma-4-e2b"
 /** Loopback of the on-device OpenAI-compatible server (`MobileLocalLLMConfig.base_url()` on the Python side). */
 const val LOCAL_ON_DEVICE_BASE_URL = "http://127.0.0.1:8091/v1"
 
-/** Ollama, the one server of the person's own whose usual address is known: picking it fills in [LOCAL_OLLAMA_BASE_URL]. */
-const val LOCAL_OLLAMA_PROVIDER_ID = "local"
+/** Providers that point at a local OpenAI-compatible Ollama server; picking one prefills [LOCAL_OLLAMA_BASE_URL]. */
+val LOCAL_OLLAMA_PROVIDER_IDS = listOf("local", "openai_compatible")
 const val LOCAL_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 const val LOCAL_OLLAMA_DEFAULT_MODEL = "gemma4:e2b-it-qat"
 
 /** "Another provider" (CSD-083 `other_provider`): an OpenAI-compatible endpoint the person names, the agent's `other`. */
 const val OTHER_PROVIDER_ID = "other"
+
+/** Providers whose address the person types and the agent has no default for ([LlmAnswers.needsBaseUrl]). */
+val NAMED_ENDPOINT_PROVIDER_IDS = setOf(OTHER_PROVIDER_ID, "azure")
 
 /** The providers offered for "your own provider", keyless first (a person with no key has working choices at the top). */
 val SETUP_LLM_PROVIDERS: List<Pair<String, String>> = listOf(
@@ -92,18 +95,14 @@ fun canonicalProviderId(value: String): String = when (value) {
     else -> value
 }
 
-/**
- * Choosing a provider for "your own provider". Another one starts empty: the key, the address and the model before it were
- * given for the provider before it (CIRISClient#744). Ollama starts with its usual address and model.
- */
+/** Choosing a provider for "your own provider": a local server's defaults fill only empty fields. */
 fun LlmAnswers.withProvider(provider: String): LlmAnswers {
-    if (provider == this.provider) return copy(mode = LlmMode.OWN)
-    val ollama = provider == LOCAL_OLLAMA_PROVIDER_ID
-    return LlmAnswers(
+    val local = provider in LOCAL_OLLAMA_PROVIDER_IDS
+    return copy(
         mode = LlmMode.OWN,
         provider = provider,
-        baseUrl = if (ollama) LOCAL_OLLAMA_BASE_URL else "",
-        model = if (ollama) LOCAL_OLLAMA_DEFAULT_MODEL else "",
+        baseUrl = if (local && baseUrl.isEmpty()) LOCAL_OLLAMA_BASE_URL else baseUrl,
+        model = if (local && model.isEmpty()) LOCAL_OLLAMA_DEFAULT_MODEL else model,
     )
 }
 
@@ -122,8 +121,7 @@ fun LlmAnswers.onDevice(): LlmAnswers = copy(
  */
 fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword: String): CompleteSetupRequest {
     val agent = changes.agent
-    // Without an assistant a key that was typed before is nobody's to have.
-    val llm = if (agent.runWithoutAi) LlmAnswers() else agent.llm
+    val llm = agent.llm
     val provider = changes.signIn as? SignInChoice.Provider
     val local = changes.signIn as? SignInChoice.Local
     val traces = changes.traces.share == true
@@ -139,7 +137,9 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
             put("CIRIS_ACCORD_METRICS_TRACE_LEVEL", "detailed")
         }
         if (agent.publicApiServices && agent.publicApiEmail.isNotBlank()) put("PUBLIC_API_CONTACT_EMAIL", agent.publicApiEmail)
+        for ((_, config) in agent.configuredAdapterData) putAll(config)
     }
+    val place = changes.privacy.location
     val oauthProvider = when {
         build.haAddon -> "home_assistant"
         provider != null -> provider.provider
@@ -156,12 +156,11 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
         llm_provider = if (hosted) "other" else providerId,
         llm_api_key = when {
             hosted -> provider?.idToken ?: ""
-            providerId == LOCAL_OLLAMA_PROVIDER_ID -> "local"
-            // A server of the person's own takes no key; nor does a provider nobody gave an address for.
-            llm.keyless || llm.address == null -> ""
+            providerId == LOCAL_ON_DEVICE_PROVIDER_ID -> ""
+            llm.apiKey.isEmpty() && providerId == "local" -> "local"
             else -> llm.apiKey
         },
-        llm_base_url = if (hosted) CIRISConfig.CIRIS_LLM_PROXY_URL else keptAddress(llm.provider, llm.baseUrl),
+        llm_base_url = if (hosted) CIRISConfig.CIRIS_LLM_PROXY_URL else llm.baseUrl.takeIf { it.isNotEmpty() },
         llm_model = if (hosted) "default" else llm.model.takeIf { it.isNotEmpty() },
         backup_llm_api_key = if (hosted) provider?.idToken else null,
         backup_llm_base_url = if (hosted) CIRISConfig.CIRIS_LLM_PROXY_URL_EU else null,
@@ -178,6 +177,12 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
         oauth_external_id = provider?.subject,
         oauth_email = provider?.email,
         preferred_language = agent.preferredLanguage,
+        location_country = place?.country,
+        location_region = place?.region,
+        location_city = place?.city,
+        location_latitude = place?.latitude,
+        location_longitude = place?.longitude,
+        timezone = place?.timezone,
         trace_analyze = changes.traces.scored,
         run_without_ai = agent.runWithoutAi,
         signing_key_provisioned = false,

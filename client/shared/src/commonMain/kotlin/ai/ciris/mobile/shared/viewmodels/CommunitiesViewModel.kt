@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome
 import ai.ciris.mobile.shared.models.federation.CommunityPendingChange
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
-import ai.ciris.mobile.shared.models.federation.sayWhichIsNotes
 import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.knownName
@@ -215,11 +214,10 @@ class CommunitiesViewModel(
     }
 
     /**
-     * The node lists the person's own notes as a room of one, and says so on the row from 0.7.9 on. Before, the notes' answer names it, and only that tells it from a
+     * The node lists the person's own notes as a room of one. The notes' answer names it, and only that tells it from a
      * group nobody has joined yet, so it is asked where the list holds a room of one. Not answered, the room stays listed.
      */
     private suspend fun withoutOwnNotes(rooms: List<CommunityRoom>): List<CommunityRoom> {
-        if (rooms.sayWhichIsNotes()) return rooms.filter { it.isNotesRoom != true }
         if (rooms.none { it.peopleCount == 1 }) return rooms
         val notes = try {
             apiClient.readNotes(nodeUrl()).selfRooms.toSet()

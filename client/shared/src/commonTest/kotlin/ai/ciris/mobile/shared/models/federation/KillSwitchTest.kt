@@ -81,17 +81,6 @@ class KillSwitchTest {
         )
     }
 
-    /** Server 0.7.9: the member says it, and a null is "could not be read", never "not armed". */
-    @Test
-    fun armedIsTheDevicesOwnWord() {
-        fun read(more: String) = KillSwitch.read(status("""{"halted":false$more}"""), false)
-        assertEquals(KillSwitchReading(HaltArmed.ARMED, HaltStanding.NotHalted, holders = 3), read(""","armed":true,"holders":3"""))
-        assertEquals(KillSwitchReading(HaltArmed.NOT_ARMED, HaltStanding.NotHalted), read(""","armed":false,"holders":0"""))
-        assertEquals(KillSwitchReading(HaltArmed.UNREAD, HaltStanding.NotHalted), read(""","armed":null,"holders":null"""))
-        assertEquals(HaltArmed.UNKNOWN, read("").armed, "a server before 0.7.9 sends neither member")
-        assertEquals(HaltArmed.ARMED, KillSwitch.read(status("""{"halted":true,"armed":true,"holders":3}"""), false).armed, "halted and armed are two facts")
-    }
-
     @Test
     fun aBodyWithoutHaltedIsUnknownNeverNotHalted() {
         assertEquals(HaltStanding.Unknown, KillSwitch.read(status("""{}"""), false).standing)

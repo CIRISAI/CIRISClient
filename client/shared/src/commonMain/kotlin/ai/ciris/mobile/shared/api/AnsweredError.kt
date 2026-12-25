@@ -46,14 +46,15 @@ object RefusedText {
 }
 
 /**
- * Reason ids that are said with the sentence this app has for the same answer. For the `*.refusal.not_owner` ones the
- * bundle keeps the server's own, which speaks of roles ("… require the owner (SYSTEM_ADMIN) role."): a person is shown
- * this one. The owner gate's say the same as theirs here.
+ * Reason ids whose sentence in the bundle is the server's own and speaks of roles and tokens ("contacts and chat are
+ * owner (SYSTEM_ADMIN) surfaces"), each with the sentence this app has for the same answer. The bundle keeps what the
+ * server emits; a person is shown this one.
  */
 private val SAID_PLAINLY = mapOf(
     "auth.owner_gate.not_owner" to RefusedText.NOT_THE_OWNER,
     "admin.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
     "commons_surface.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
+    "mesh_config.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
     "auth.owner_gate.invalid_session" to RefusedText.SESSION_ENDED,
     "auth.owner_gate.missing_bearer" to RefusedText.NOT_SIGNED_IN,
 )

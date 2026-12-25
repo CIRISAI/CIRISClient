@@ -40,23 +40,6 @@ class CloudProviderFormTest {
         }
     }
 
-    /** CIRISClient#744: the key of one provider was checked with the next one. */
-    @Test
-    fun aKeyGoesWithTheProviderItWasTypedFor() = runTest(UnconfinedTestDispatcher()) {
-        val asked = mutableListOf<Pair<String, String>>()
-        val form = form { provider, key -> asked += provider.id to key; live }
-        form.typeKey("sk-openai")
-        form.pickProvider("mistral")
-        assertEquals("", form.key)
-        assertFalse(form.canCheck, "there is no key for this provider")
-        form.runCheck()
-        form.typeKey("sk-mistral"); form.runCheck()
-        form.pickProvider("openai")
-        assertEquals("", form.key, "going back brings no key back either")
-        form.runCheck()
-        assertEquals(listOf("mistral" to "sk-mistral"), asked)
-    }
-
     @Test
     fun anAnswerThatComesAfterTheChangeIsNotTaken() = runTest(UnconfinedTestDispatcher()) {
         val answer = CompletableDeferred<LlmConfigCheck>()

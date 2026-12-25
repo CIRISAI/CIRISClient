@@ -52,6 +52,8 @@ mobile.call_relaying_for_node	node	another	drawn only when the node that runs th
 mobile.final_genesis_amend_fetch_too_old	node	another	'That node': the canonical server the amend fetches from
 mobile.provision_holder_success_next	node	another	the node's owner is another person, who registers the new accord holder: a server someone runs
 mobile.trust_root_import_allegiance_hint	node	another	the node a trust-root seed came from: a server
+mobile.verify_absent_body	node	another	'Another node': not this device, which the string calls 'This device'
+mobile.verify_undeclared_body	node	another	'A newer node': not this device, which the string calls 'This device'
 network.peers.add_peer_paste_label	node	another	a peer's node code: another machine
 # ── mesh ──
 admin.enforcement.refuse_writes	node	mesh	'no node decrees another node's admission set', 'many nodes': the mesh's nodes as a class; the string calls its own 'This device'

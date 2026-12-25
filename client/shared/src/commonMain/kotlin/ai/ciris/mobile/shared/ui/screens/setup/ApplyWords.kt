@@ -56,8 +56,8 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
 }
 
 /**
- * The link's refusal in its own words (CIRISClient#436): never the shared `auth.*` entry for the same id, which is
- * written for any act (`auth.owner_gate.not_owner` there does not say that the sign-in was not linked).
+ * The link's refusal in its own words (CIRISClient#436): never the node's `auth.*` entry for the same id, which is
+ * written for another surface (`auth.owner_gate.not_owner` there is about contacts and chat).
  */
 @Composable
 private fun linkReason(item: ApplyItem, id: String?): String? {
@@ -110,6 +110,7 @@ private fun anchorReason(item: ApplyItem, id: String?): String? =
 internal fun ownReasonKey(id: String?): String? = when (id) {
     SetupViewModel.NO_OWNER_SESSION -> "mobile.setup_step_reason_no_session"
     SetupViewModel.STEP_TIMED_OUT -> "mobile.setup_step_reason_timed_out"
+    SetupViewModel.CLAIM_SETTLE_TIMEOUT -> "mobile.setup_claim_timed_out"
     SetupViewModel.CLAIM_NOT_KNOWN -> "mobile.setup_claim_not_known_still"
     ClaimPinFile.PIN_FILE_ABSENT -> "mobile.setup_claim_pin_file_absent"
     // The device answered the claim and named no owner's role.

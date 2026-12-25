@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1262 distinct states with this model; TLC
+   The Python explorer reaches 398 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,12 +14,10 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_declared(s) == [s EXCEPT !.r_declared = "pending", !.c_declared_old = "-"]
 Ask_gate(s) == [s EXCEPT !.r_gate = "pending", !.c_gate_agent = "-"]
 Ask_node(s) == [s EXCEPT !.r_node = "pending"]
 Ask_runtime(s) == [s EXCEPT !.r_runtime = "pending", !.c_runtime_kind = "-", !.c_runtime_prep = "-", !.c_runtime_verify = "-", !.c_runtime_services = "-"]
 Ask_setup(s) == [s EXCEPT !.r_setup = "pending", !.c_setup_kind = "-", !.c_setup_prior_mesh = "-"]
-Drop_declared(s) == [s EXCEPT !.r_declared = "idle", !.c_declared_old = "-"]
 Drop_gate(s) == [s EXCEPT !.r_gate = "idle", !.c_gate_agent = "-"]
 Drop_node(s) == [s EXCEPT !.r_node = "idle"]
 Drop_owner_seen(s) == [s EXCEPT !.r_owner_seen = "idle"]
@@ -27,7 +25,6 @@ Drop_setup(s) == [s EXCEPT !.r_setup = "idle", !.c_setup_kind = "-", !.c_setup_p
 Match_runtime(s) == TRUE
 Match_node(s) == TRUE
 Match_gate(s) == TRUE
-Match_declared(s) == TRUE
 Match_setup(s) == TRUE
 Match_owner_seen(s) == TRUE
 
@@ -44,8 +41,6 @@ Init == st =
          r_node |-> "idle",
          r_gate |-> "idle",
          c_gate_agent |-> "-",
-         r_declared |-> "idle",
-         c_declared_old |-> "-",
          r_setup |-> "idle",
          c_setup_kind |-> "-",
          c_setup_prior_mesh |-> "-",
@@ -73,13 +68,6 @@ Answer_gate ==
     /\ \/ st' = Norm([st EXCEPT !.r_gate = "failed"])
        \/ \E a \in Answers_gate : st' = Norm([st EXCEPT !.r_gate = "ok", !.c_gate_agent = a.agent])
 
-Answers_declared == {a \in [old : {"false", "true"}] : TRUE}
-
-Answer_declared ==
-    /\ st.r_declared = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_declared = "failed"])
-       \/ \E a \in Answers_declared : st' = Norm([st EXCEPT !.r_declared = "ok", !.c_declared_old = a.old])
-
 Answers_setup == {a \in [kind : {"first_run", "owned", "refused"}, prior_mesh : {"false", "true"}] : ((a.kind # "refused") \/ (~(a.prior_mesh = "true")))}
 
 Answer_setup ==
@@ -103,7 +91,7 @@ Press_probe ==
     /\ st.sheet = "none"
     /\ ((st.r_node = "ok") /\ (st.r_gate = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_declared(Ask_gate(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_gate(st)}}
 
 Press_check ==
     /\ st.sheet = "none"
@@ -115,7 +103,7 @@ Press_retry ==
     /\ st.sheet = "none"
     /\ ((((st.r_runtime = "failed") \/ ((st.r_runtime = "ok") /\ (st.c_runtime_kind = "refused"))) \/ (st.r_setup = "failed")) \/ ((st.r_setup = "ok") /\ (st.c_setup_kind = "refused")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_runtime(Drop_owner_seen(Drop_setup(Drop_declared(Drop_gate(Drop_node(st))))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_runtime(Drop_owner_seen(Drop_setup(Drop_gate(Drop_node(st)))))}}
 
 Press_node_retry ==
     /\ st.sheet = "none"
@@ -127,29 +115,23 @@ Press_brain_retry ==
     /\ st.sheet = "none"
     /\ (st.r_gate = "failed")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_declared(Ask_gate(st))}}
-
-Press_to_too_old ==
-    /\ st.sheet = "none"
-    /\ ((st.r_declared = "ok") /\ (st.c_declared_old = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
+    /\ st' \in {Norm(t) : t \in {Ask_gate(st)}}
 
 Press_to_notice ==
     /\ st.sheet = "none"
-    /\ ((((st.r_setup = "ok") /\ (st.c_setup_kind = "first_run")) /\ (st.c_setup_prior_mesh = "true")) /\ (~((st.r_declared = "ok") /\ (st.c_declared_old = "true"))))
+    /\ (((st.r_setup = "ok") /\ (st.c_setup_kind = "first_run")) /\ (st.c_setup_prior_mesh = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_to_setup ==
     /\ st.sheet = "none"
-    /\ ((((st.r_setup = "ok") /\ (st.c_setup_kind = "first_run")) /\ (st.r_gate = "ok")) /\ (~((st.r_declared = "ok") /\ (st.c_declared_old = "true"))))
+    /\ (((st.r_setup = "ok") /\ (st.c_setup_kind = "first_run")) /\ (st.r_gate = "ok"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_to_session ==
     /\ st.sheet = "none"
-    /\ (((st.r_setup = "ok") /\ (st.c_setup_kind = "owned")) /\ (~((st.r_declared = "ok") /\ (st.c_declared_old = "true"))))
+    /\ ((st.r_setup = "ok") /\ (st.c_setup_kind = "owned"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
@@ -157,7 +139,6 @@ Next ==
     \/ Answer_runtime
     \/ Answer_node
     \/ Answer_gate
-    \/ Answer_declared
     \/ Answer_setup
     \/ Press_start
     \/ Press_bind
@@ -166,7 +147,6 @@ Next ==
     \/ Press_retry
     \/ Press_node_retry
     \/ Press_brain_retry
-    \/ Press_to_too_old
     \/ Press_to_notice
     \/ Press_to_setup
     \/ Press_to_session
@@ -176,7 +156,6 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_runtime # "idle" => Match_runtime(st))
     /\ (st.r_node # "idle" => Match_node(st))
     /\ (st.r_gate # "idle" => Match_gate(st))
-    /\ (st.r_declared # "idle" => Match_declared(st))
     /\ (st.r_setup # "idle" => Match_setup(st))
     /\ (st.r_owner_seen # "idle" => Match_owner_seen(st))
 Inv_L2_runtime_exactly_one_state ==

@@ -179,17 +179,12 @@ class ApprovalsDrawnTest {
         for ((outcome, says) in listOf(
             IdentityResolveOutcome.PlainApproved to en.getString("mobile.wa_approved"),
             IdentityResolveOutcome.PlainRejected to en.getString("mobile.wa_rejected"),
-            IdentityResolveOutcome.Unknown() to en.getString("mobile.wa_decision_not_known"),
-            IdentityResolveOutcome.Unknown("deferral.timeout") to
-                "Signing your decision took too long, so it isn't known whether it was recorded. The list was read again.",
+            IdentityResolveOutcome.Unknown to en.getString("mobile.wa_decision_not_known"),
             refused(null, null, 423, "stopped_by_owner") to en.getString(RefusedText.STOPPED),
             refused(null, "It may have already been resolved.", 400) to "It may have already been resolved.",
             refused(null, null, 400) to en.getString("mobile.wa_update_failed"),
             refused("deferral.no_identity", "The resolution was not recorded", 403) to en.getString("deferral.no_identity"),
-            refused("deferral.refused", "The resolution was not recorded", 403) to "Your decision wasn't recorded. This device didn't accept it.",
-            refused("deferral.store", "The resolution was not recorded", 503) to
-                "Your decision wasn't recorded. This device couldn't sign or save it. Try again in a moment.",
-            refused("deferral.digest_on_rejection", "The resolution was not recorded", 403) to "The resolution was not recorded",
+            refused("deferral.refused", "The resolution was not recorded", 403) to "The resolution was not recorded",
         )) assertEquals(says, draw(outcome = outcome)["note_identity_outcome"])
 
         for ((decision, tag, says) in listOf(

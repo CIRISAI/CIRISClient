@@ -91,7 +91,7 @@ and applies it four times:
 Screen.SkillStudio, Screen.SkillImport -> NavSurface.Skills      // CIRISApp.kt:5910
 is Screen.NetworkPeerDetail            -> NavSurface.LayerGlobalCommons  // :5926
 is Screen.UserChat                     -> NavSurface.Contacts    // :5937
-Screen.TrustRoot                       -> NavSurface.Accord      // `screenToSurface`
+Screen.DutyConferral                   -> NavSurface.Accord      // :5941
 ```
 
 So `-> null` would not break a pattern, it would contradict a documented one.
@@ -110,9 +110,10 @@ route taken to it. The thing that should eventually go is
 `Screen.ClaimNode -> Screen.Interact` in the legacy back map (`:4921`), which
 sends a claim back to the agent home; not the highlight.
 
-`Screen.VerifyAgent` has the same shape: it is entered from ManageNodes and from
-AI assistants you own (CSD-087 §2), goes back to whichever it was, and is
-`NavSurface.Nodes` too, for the same reason. `AddFederationId` is the third of three different right answers and
+`Screen.VerifyAgent` has the same shape — its only entry and its exit are both
+ManageNodes (CSD-087 §2) — and is currently `-> null` at `:5964`, so the Nodes
+row goes dark during a verify; it should be `NavSurface.Nodes` for the same
+reason. `AddFederationId` is the third of three different right answers and
 should stay `null`: it returns to wherever it was called from and can be pushed
 automatically over the landing screen, so it has no single parent. Three screens
 needing three answers is why the branch collapsed them into one in the first
@@ -182,14 +183,13 @@ group; the owner then signs a second binding at the group's scope
 self, family, community, affiliations, species, biosphere, federation, in
 widening order). A node that does not declare it accepts the three
 `self | family | community`, and those are offered. A scope this client has no
-label for is shown as the node names it. The list holds the group scopes too,
-and 0.7.8 signs no owner binding at them (`group-scopes-offered-and-never-signed`).
+label for is shown as the node names it.
 
 ```yaml csd:states
 populated: {tag: input_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
 empty:     {tag: card_claim_no_signer, renders: "this device's own node is not running: the form renders but Claim is disabled, and the card says why. A claim form with no signer behind it is an empty form in the only sense that matters here"}
 loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Claiming…' on the button, a spinner in it, and every field disabled"}
-error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned' — never folded into one sentence; after no answer, or a target that wasn't reached, what this device's own list holds"}
+error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned', an unreachable target — never folded into one sentence; after no answer, what this device's own list holds"}
 ```
 
 ### 2.1 What the screen models (CSD/5)
@@ -202,15 +202,10 @@ approves the signed template's base link once (`ClaimAnchor`, CSD-083 for the
 model the setup wizard shares). A claim at a wider scope than `self` widens
 and is not modelled here: this block holds the claim at `self`, which is what
 Yourself selects and what the code sends unless the person opens More options.
-The claim is a press of the person's, and a press sends at most one. When it
-gets no answer (or a 5xx that names no reason) it isn't known whether it landed:
-this device's own node is asked once for the list of what its owner owns, and
-the page says what that list holds. The same goes for `claim.target_unreachable`.
-This device answers it to every claim it couldn't deliver, also where the other
-one took the claim and its answer was lost on the way (CIRISServer 0.7.8,
-`src/claim_remote.rs`). An owner found at the next try can then be this person,
-and the page says that this isn't known. The claim is never sent again by
-itself, and no role is made up.
+The claim is a press of the person's. When it gets no answer (or a 5xx that
+names no reason) it isn't known whether it landed: this device's own node is
+asked once for the list of what its owner owns, and the page says what that list
+holds. The claim is never sent again by itself, and no role is made up.
 
 **A minor band on record: the claim never starts** (CC 3.2: a binding whose owner
 a row on record places in a minor band counts for nothing, and an owner with no
@@ -254,7 +249,7 @@ local:
   pin:          {type: text}
   display_name: {type: text}
   # How the claim ended. `refused` is the node's reason id (a wrong PIN, an owned node, a bad code); `failed` is no answer,
-  # a 5xx that names no reason, or `claim.target_unreachable`: the other device may have taken the claim all the same.
+  # or a 5xx that names no reason.
   claim_result: {type: enum, values: [none, claimed, refused, failed], keyed_on: reason_id}
   # How the approval of the signed template's base link ended (CC 2.7.11; the code is `ClaimAnchor`, CSD-083 section 2.1). Asked once,
   # after the claim landed on the node this client is attached to, with the claiming identity's own session; never sent again.
@@ -365,12 +360,6 @@ acts:
   issue: 'CIRISClient#715'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
   open_while: 'cohortScope !in COHORT_SCOPES'
-- id: group-scopes-offered-and-never-signed
-  card: 'the picker offers the scopes a claim may name; a group scope is for an unannounced node joining that group'
-  code: 'the node lists family, community and affiliations among its scopes and signs an owner binding only at self, federation, species and biosphere (CIRISServer 0.7.8, src/auth/ownership.rs:648-665). So of the three scopes that are sent only self can land: a claim for the family or a community ends in "The owner binding couldn''t be signed, so the other device wasn''t claimed.", with no word that the choice was the reason, and every further try ends the same way. Sending affiliations too would add a third such choice'
-  issue: 'CIRISClient#715'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
-  open_while: 'scopes\.filter \{ it != "self" \}'
 ```
 
 ## 3. Contracts (who)
@@ -433,7 +422,7 @@ The refusal text is the bundle's, by `ClaimFailure.messageKey`
 (CIRISClient#184): a rejected PIN is `mobile.claim_node_err_pin_rejected`
 ("check the PIN in the claim_pin file in the node's home folder"), an owned
 target is `mobile.claim_node_err_already_claimed`, one that can't be reached is
-`claim.target_unreachable` with what this device's own list holds, a code that can't be read is
+`claim.target_unreachable`, a code that can't be read is
 `claim.node_code_invalid`, and a blank PIN is
 `mobile.claim_node_err_pin_blank`. None of them names a console — no console
 carries the PIN (`ClaimNodeCopyTest`). A refusal that is none of the outcomes told apart is drawn by the
@@ -442,8 +431,7 @@ bundle's sentence for its id, else in the node's own English, else by its status
 
 Submit while the answer gets lost: this device's own list is read once and
 `txt_claim_node_claim_error` says what it holds, by `ClaimAfterNoAnswer.messageKey`
-(CIRISClient#680, `ClaimWithoutAnAnswerTest`). A try after that which finds an owner also says that it isn't known
-whether the device is yours. Opening the screen again starts afresh.
+(CIRISClient#680, `ClaimWithoutAnAnswerTest`). Opening the screen again starts afresh.
 
 Enter a NodeCode and its live PIN, choose a cohort, submit.
 

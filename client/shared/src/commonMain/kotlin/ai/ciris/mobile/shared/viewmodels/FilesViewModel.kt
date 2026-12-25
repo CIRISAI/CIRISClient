@@ -100,7 +100,7 @@ data class WithdrawAsk(val entry: DriveEntry, val contents: ContentsAfterWithdra
 /** An act on one file (the author's withdraw, the room's moderation acts), and how it ended. */
 sealed interface FileActState {
     // No RENAME or MOVE: every node answers 501 `files.revision_awaits_persist` to both (CSD-007 §3.2).
-    enum class Kind { WITHDRAW, REVEAL, HIDE, FLAG, CLEAR_FLAG, APPEAL, RULE }
+    enum class Kind { WITHDRAW, REVEAL, FLAG, CLEAR_FLAG, APPEAL, RULE }
     data object Idle : FileActState
     data class Working(val entry: DriveEntry, val kind: Kind) : FileActState
     /** [contents]: what the withdraw did with the file's contents, as its sheet said. Null for every other act. */
@@ -353,8 +353,6 @@ class FilesViewModel(
      */
     fun askWithdraw(entry: DriveEntry) {
         effectJob?.cancel()
-        // The list the file stands in says it (server 0.7.9): nothing more is asked.
-        listedEffect?.let { _withdrawAsk.value = WithdrawAsk(entry, ContentsAfterWithdraw.of(it)); return }
         _withdrawAsk.value = WithdrawAsk(entry)
         effectJob = viewModelScope.launch {
             val contents = try {
@@ -391,12 +389,6 @@ class FilesViewModel(
     fun revealFile(entry: DriveEntry) {
         val item = entry.moderation?.itemAttestationId ?: return
         runAct(entry, FileActState.Kind.REVEAL) { api.revealItem(entry.roomId, item) }
-    }
-
-    /** Take that choice back: held again, for this viewer alone (0.7.7). */
-    fun hideFile(entry: DriveEntry) {
-        val item = entry.moderation?.itemAttestationId ?: return
-        runAct(entry, FileActState.Kind.HIDE) { api.hideItem(entry.roomId, item) }
     }
 
     /** A room moderator's flag on one file (0.5.246): `reported` or `infohazard`, signed by their own key. */
@@ -562,11 +554,10 @@ class FilesViewModel(
                 val entries = if (room != null) {
                     api.readDrive(cohort = FilesCohort.COMMUNITY.wire, roomId = room).also {
                         _viewerDuties.value = it.viewerDuties
-                        listedEffect = it.withdrawEffect
                     }.entries
                 } else when (cohort) {
-                    FilesCohort.SELF -> api.readDrive(cohort = cohort.wire).also { listedEffect = it.withdrawEffect }.entries
-                    FilesCohort.FAMILY -> api.readDrive(cohort = cohort.wire, roomId = roomId).also { listedEffect = it.withdrawEffect }.entries
+                    FilesCohort.SELF -> api.readDrive(cohort = cohort.wire).entries
+                    FilesCohort.FAMILY -> api.readDrive(cohort = cohort.wire, roomId = roomId).entries
                     // `cohort=community` with no room is refused by the node
                     // (`400 drive.community_id_required`, 0.5.217 and 0.5.218),
                     // and this tab spans EVERY community room. So it reads the
@@ -595,9 +586,6 @@ class FilesViewModel(
         }
     }
 
-    /** What the last list said a withdraw does; null where it didn't say. */
-    private var listedEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null
-
     /** Every page of the unfiltered drive, up to [MAX_PAGES] (a cursor that never ends is the node's bug, not a hang here). */
     private suspend fun wholeDrive(): List<DriveEntry> {
         val out = mutableListOf<DriveEntry>()
@@ -605,7 +593,6 @@ class FilesViewModel(
         repeat(MAX_PAGES) {
             val page = api.readDrive(cohort = null, roomId = null, limit = PAGE, after = after)
             out += page.entries
-            listedEffect = page.withdrawEffect
             after = page.resume ?: return out
         }
         PlatformLogger.w(TAG, "drive still had pages after $MAX_PAGES; listing what was read")

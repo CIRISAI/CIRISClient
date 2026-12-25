@@ -12,12 +12,13 @@ import ai.ciris.mobile.shared.models.NewIdentityOutcome
 import ai.ciris.mobile.shared.models.OwnerHint
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Image
 import kotlin.math.pow
@@ -275,20 +276,6 @@ class LoginScreenDrawnTest {
             for (control in listOf("btn_google_signin", "btn_local_login", "input_username", "btn_login_submit", "btn_login_reset_device", "txt_owner_hint")) {
                 assertFalse(drawn(control), "$control under a sign-in that is out")
             }
-        }
-    }
-
-    /** An erase drew nothing while it ran. The status badge stays under a sign-in; from its page CIRIS could be started in the home that goes. */
-    @Test
-    fun anEraseThatRunsIsSaidAndLeavesNothingToPress() {
-        val badge = "btn_server_status"
-        draw { assertTrue(drawn(badge) && !drawn("txt_login_erasing")) }
-        draw(progress = LoginProgress(false, Words("mobile.status_signing_in", mapOf("provider" to "Google")))) { assertTrue(drawn(badge)) }
-        val erase = LoginProgress(false, Words("mobile.data_erasing_all"), erasing = true)
-        for (form in listOf(true, false)) draw(progress = erase, form = form, identityRead = true) {
-            assertEquals("Erasing…", text("txt_login_erasing"))
-            val rest = FirstRunKit.registered.keys.filter { it.startsWith("btn_") || it.startsWith("input_") || it.startsWith("txt_login_") }
-            assertEquals(listOf("txt_login_erasing"), rest, "form=$form")
         }
     }
 

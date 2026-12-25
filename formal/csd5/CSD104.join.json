@@ -7,7 +7,7 @@
  "card": "CSD-104",
  "surface": "peer_detail",
  "registry_draft": 7,
- "distinct_states": 7777,
+ "distinct_states": 5185,
  "context": [],
  "locals": {
   "appearance_open": {
@@ -64,13 +64,10 @@
       "blocked",
       "unknown"
      ]
-    },
-    "kept": {
-     "type": "bool"
     }
    },
    "where": [
-    "peer.kind = found or (peer.trust = trusted and not peer.kept)"
+    "peer.kind = found or peer.trust = trusted"
    ],
    "via": {
     "verb": "GET",
@@ -204,7 +201,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "body and peer.kept",
+     "present": "body",
      "enabled": null,
      "per": "option"
     }
@@ -440,21 +437,9 @@
     "read": "peer"
    },
    "per": null,
-   "present": "body and peer.kept",
+   "present": "body",
    "tags": {
     "root": "txt_peer_detail_trust_now"
-   }
-  },
-  {
-   "id": "blocked",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "peer"
-   },
-   "per": null,
-   "present": "body and not peer.kept and peer.trust = blocked",
-   "tags": {
-    "root": "txt_peer_detail_blocked"
    }
   },
   {

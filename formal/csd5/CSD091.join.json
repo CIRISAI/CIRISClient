@@ -279,35 +279,6 @@
     "path": "/v1/chat/{}/messages/{}/{}"
    }
   },
-  "hide": {
-   "family": "view_consent:{class}",
-   "verb": "withdraw",
-   "scope": "community",
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "hide_again",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_chat_hide_again.<message>"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "populated and room.extras",
-     "enabled": null,
-     "per": "message"
-    }
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/chat/{}/items/{}/hide"
-   }
-  },
   "leave": {
    "family": "membership:{stage}",
    "verb": "attest",
@@ -492,18 +463,6 @@
    "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_moderation_note.<message>"
-   }
-  },
-  {
-   "id": "blocked",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "room"
-   },
-   "per": "row",
-   "present": "populated and room.extras",
-   "tags": {
-    "root": "txt_chat_blocked.<row>"
    }
   },
   {

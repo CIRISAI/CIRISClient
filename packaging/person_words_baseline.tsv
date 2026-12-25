@@ -25,18 +25,21 @@
 #   [client-text] a reason id the server sends with a computed diagnostic (format!), so this English is the
 #                 client's own: it is reworded here, like any other row.
 key	words	note
+auth.claim.cohort_invalid	node	[claim] [client-text]
 auth.claim.node_code_invalid	node	[claim] [client-text] the node code is the claimed node's
 auth.claim.node_code_missing	node	[claim] [server-text]
 auth.claim.not_armed	node	[claim] [server-text]
 auth.claim.owner_binding_rejected	node	[claim] [client-text]
 auth.claim.pin_missing	node	[claim] [server-text]
 auth.claim.store_unavailable	node	[claim] [client-text]
+auth.claim.wrong_node	node	[claim] [server-text]
 auth.self_login.malformed_body	node	[sign-in] [client-text]
 auth.self_login.missing_signature_header	node	[sign-in] [client-text]
 auth.self_login.signature_invalid	node	[sign-in] [client-text]
 auth.self_login.substrate_error	node	[sign-in] unclaimed in FSD/STRING_INVENTORY.tsv: no server id and no client literal reads it
 auth.session.invalid_token	node	[sign-in] [server-text] a sign-out refusal
 claim.no_route	node	[new-device] [server-text]
+claim.node_code_invalid	node	[new-device] [client-text]
 mobile.claim_node_claim_another	node	[claim]
 mobile.claim_node_claimed_title	node	[claim]
 mobile.claim_node_code_label	node	[claim]
@@ -84,3 +87,4 @@ network.identity_card.copy_node_code	node	this device's own code, called 'node c
 network.mode_card.client_description	node	[sign-in] Client mode: 'a remote node'
 network.mode_card.server_description	node	Server mode makes this device 'a full federation node'
 network.peers.empty_subtitle	node	'your node code': this device's code
+transport.agent_mode_hint	node,agent	'This node' is this device (Transport, CSD-031); 'agent mode' names its mode

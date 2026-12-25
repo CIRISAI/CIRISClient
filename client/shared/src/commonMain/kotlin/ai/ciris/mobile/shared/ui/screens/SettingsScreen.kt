@@ -2,8 +2,6 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LocationResultData
-import ai.ciris.mobile.shared.backend.Ownership
-import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.CLIENT_VERSION
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
@@ -26,8 +24,6 @@ import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
-import ai.ciris.mobile.shared.platform.Platform
-import ai.ciris.mobile.shared.platform.getPlatform
 import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -104,8 +100,6 @@ fun SettingsScreen(
     // The probed ClientMode (CIRISServer#479: there is no build flavor). Gates
     // the agent's plane so a node build is not offered doors the rail closed.
     hasAgent: Boolean = true,
-    /** The person's own session is open, so the assistant's steps open for them ([SettingsPlanes.offersSetUp]). */
-    signedIn: Boolean = false,
     /** "Require sign-in every time" (CIRISClient#387), drawn in the sign-in section; CIRISApp binds it. */
     securityRow: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
@@ -240,7 +234,7 @@ fun SettingsScreen(
             // Goes STRAIGHT to the wizard. Not the rerun-setup path below it,
             // which deletes .env and restarts — with no .env to delete that
             // restarts into this same state, a loop.
-            if (brainUnconfigured && SettingsPlanes.offersSetUp(apiClient.baseUrl, signedIn)) {
+            if (brainUnconfigured) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -424,7 +418,7 @@ fun SettingsScreen(
 
             // Set up the AI assistant again: clears its settings and keeps all data. Not Start over and not Erase
             // everything (CSD-039 section 1.1). With no AI assistant there is nothing to set up again (CSD-022).
-            if (hasAgent && SettingsPlanes.offersSetUp(apiClient.baseUrl, signedIn)) {
+            if (hasAgent) {
                 SetUpAgainCard(viewModel = viewModel, onAsk = {
                     viewModel.forgetResetFailure()
                     showResetConfirmDialog = true
@@ -537,11 +531,6 @@ private fun RerunQuestion() = Column(verticalArrangement = Arrangement.spacedBy(
 private fun aiRouteLine(isCirisProxy: Boolean, config: ai.ciris.mobile.shared.api.LlmConfigData): String =
     if (isCirisProxy)
         localizedString("mobile.settings_using_proxy")
-    // What assistant 3.1.3 says once the provider was removed: there is none, or only CIRIS's hosted AI is left.
-    else if (config.provider == "none")
-        localizedString("mobile.settings_not_set")
-    else if (config.provider == "ciris")
-        localizedString("mobile.setup_agent_hosted")
     else
         listOf(config.provider.replaceFirstChar { it.uppercase() }, config.model).filter { it.isNotBlank() }.joinToString(" / ")
 
@@ -1380,14 +1369,6 @@ private fun PreferencesSection() {
 internal object SettingsPlanes {
     fun showsAgentPlane(hasAgent: Boolean): Boolean = hasAgent
     fun showsGroundSearch(hasAgent: Boolean): Boolean = hasAgent
-
-    /**
-     * Whether the AI assistant can be set up from here, for the first time or again. Its settings are a file in this
-     * device's own home: so for this device's own AI assistant only ([deviceUrl]: the device this page reads), not in a
-     * browser, which has no such file, and with the person's session open, which the assistant's steps are for.
-     */
-    fun offersSetUp(deviceUrl: String, signedIn: Boolean, platform: Platform = getPlatform()): Boolean =
-        signedIn && platform != Platform.WEB && ownershipOf(deviceUrl) == Ownership.OURS
 }
 
 /**
@@ -1508,7 +1489,9 @@ private fun LocalCommunitiesSection(secureStorage: ai.ciris.mobile.shared.platfo
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Not a row: beside a long first answer the second was one letter wide on a phone.
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.YES to ("yes" to "mobile.setup_place_yes"),
                 ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.NO to ("no" to "mobile.setup_place_no"),

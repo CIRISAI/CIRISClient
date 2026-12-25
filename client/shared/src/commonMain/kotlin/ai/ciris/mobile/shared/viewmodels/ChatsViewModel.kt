@@ -178,7 +178,7 @@ object ChatsList {
     ): List<ChatsRow.Room> {
         fun byRoom(room: CommunityRoom, contact: Contact?) = removalKeepsChat && room.isPair && contact == null &&
             (contactsKnown || room.peopleCount >= CommunityRoom.TWO_PEOPLE)
-        val shown = rooms.filter { it.isNotesRoom != true && (selfRoom.isNullOrEmpty() || it.communityId != selfRoom) }
+        val shown = rooms.filter { selfRoom.isNullOrEmpty() || it.communityId != selfRoom }
         val found = oneEach(shown.map { room -> room to CommunitiesViewModel.chatContact(room, contacts) })
         val titles = CommunitiesViewModel.tellApart(
             found.map { (room, contact) ->
@@ -223,7 +223,7 @@ object ChatsList {
      * Never while a read is out or failed, and never with an AI assistant attached, whose conversation is a row.
      */
     fun nothing(hasAgent: Boolean, notes: ChatsRead<NoteListing>, rooms: ChatsRead<List<CommunityRoom>>): Boolean =
-        !hasAgent && rooms is ChatsRead.Ok && rooms.value.none { it.isNotesRoom != true && it.communityId != (notes as? ChatsRead.Ok)?.value?.room } &&
+        !hasAgent && rooms is ChatsRead.Ok && rooms.value.none { it.communityId != (notes as? ChatsRead.Ok)?.value?.room } &&
             notes is ChatsRead.Ok && notes.value.notes.isEmpty()
 
     /** Every read behind the rows has answered: only then may a picked circle say it holds nothing. */

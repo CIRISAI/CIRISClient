@@ -16,7 +16,6 @@ import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.AdminLadderState
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
-import ai.ciris.mobile.shared.viewmodels.HeldRows
 import ai.ciris.mobile.shared.viewmodels.NodeDelegations
 import ai.ciris.mobile.shared.viewmodels.SafetyViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -320,7 +319,7 @@ fun ModerationScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp).testable("txt_flag_id", it))
                     }
-                    Text(localizedString("mobile.moderation_file_takedown_not_yet"), fontSize = 11.sp,
+                    Text(localizedString("mobile.moderation_file_takedown_unavailable"), fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp).testable("txt_file_takedown_unavailable"))
                 }
@@ -352,16 +351,13 @@ fun ModerationScreen(
             if (state.noAnswer) {
                 Text(localizedString("mobile.safety_no_answer"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
-            // Each a sentence of the bundle by its key; the device's own words, where it gave a reason the bundle lacks.
             state.error?.let {
-                val line = localizedString(it)
-                Text(line, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
-                    modifier = Modifier.testable("txt_moderation_error", line))
+                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
+                    modifier = Modifier.testable("txt_moderation_error"))
             }
             state.message?.let {
-                val line = localizedString(it)
-                Text(line, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
-                    modifier = Modifier.testable("txt_moderation_message", line))
+                Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
+                    modifier = Modifier.testable("txt_moderation_message"))
             }
         }
 
@@ -753,9 +749,6 @@ private fun EnforcementLadderCard(
                     modifier = Modifier.testable("txt_moderation_commit_error", noAnswer),
                 )
             }
-            Column(Modifier.fillMaxWidth().testable("state_moderation_held_rows_line", ladderHeldRowsState(state.heldRows))) {
-                HeldRowsLine(state.heldRows, named = true)
-            }
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
                 LadderRefusalBlock(it)
@@ -1125,8 +1118,6 @@ private fun LadderConfirmSheet(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            // The sheet stays open over the card, so it says how the second look stands too.
-            HeldRowsLine(state.heldRows)
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
                 LadderRefusalBlock(it)
@@ -1503,42 +1494,6 @@ private fun ladderDelegationsState(state: AdminLadderState): String = when (stat
     is NodeDelegations.Read -> if (state.usableDelegations.isEmpty()) "empty" else "populated"
 }
 
-/** The state of the second look after a rung that got no answer, as CSD-065 names it (`held_rows_line`). */
-private fun ladderHeldRowsState(read: HeldRows): String = when (read) {
-    HeldRows.NOT_ASKED -> "idle"
-    HeldRows.ASKING -> "loading"
-    HeldRows.UNREAD -> "error"
-    HeldRows.READ -> "populated"
-}
-
-/**
- * How the second look stands, in words; nothing where none was needed. [named] gives the line the card's names, written out
- * because the card check reads no name built from a template; the sheet over it draws the same line without one.
- */
-@Composable
-private fun HeldRowsLine(read: HeldRows, named: Boolean = false) {
-    val key = when (read) {
-        HeldRows.NOT_ASKED -> return
-        HeldRows.ASKING -> "moderation.ladder.second_look_asking"
-        HeldRows.READ -> "moderation.ladder.second_look_read"
-        HeldRows.UNREAD -> "moderation.ladder.second_look_unread"
-    }
-    val said = localizedString(key)
-    Text(
-        said,
-        fontSize = 12.sp,
-        color = if (read == HeldRows.UNREAD) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp).then(
-            when {
-                !named -> Modifier
-                read == HeldRows.ASKING -> Modifier.testable("state_moderation_held_rows_line__loading", said)
-                read == HeldRows.READ -> Modifier.testable("state_moderation_held_rows_line__populated", said)
-                else -> Modifier.testable("state_moderation_held_rows_line__error", said)
-            },
-        ),
-    )
-}
-
 /** Where the ladder came from, said only when it is NOT the node's own table. */
 @Composable
 private fun LadderCatalogueSourceLine(source: CatalogueSource) {
@@ -1657,16 +1612,13 @@ private fun NamedModeratorVerdictBlock(state: ai.ciris.mobile.shared.viewmodels.
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testable("txt_named_moderator_not_on_this_node"),
         )
-        failure != null -> {
-            val unread = localizedString("mobile.moderation_named_unread")
-            Text(
-                unread,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testable("txt_named_moderator_error", unread),
-            )
-        }
+        failure != null -> Text(
+            localizedString("mobile.moderation_named_error", "detail", failure.detail ?: ""),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testable("txt_named_moderator_error"),
+        )
         v == null -> Text(
             localizedString("mobile.moderation_named_none"),
             fontSize = 13.sp,

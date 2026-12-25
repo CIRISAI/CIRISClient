@@ -144,24 +144,6 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         }
     }
 
-    /**
-     * The inbox once more, quietly, while the device is still finding out whom an invitation is from: the rows stay while
-     * it is asked, and an ask that fails, or that an answer or another read overtook, changes nothing.
-     */
-    fun recheck(): kotlinx.coroutines.Job = viewModelScope.launch {
-        val epoch = sessionEpoch
-        val request = inboxRequest
-        if (_busy.value || _inbox.value !is InboxRead.Loaded) return@launch
-        try {
-            val next = InboxRead.Loaded(api.myInvites().invites)
-            if (epoch == sessionEpoch && request == inboxRequest && !_busy.value) _inbox.value = next
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[recheck] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
-        }
-    }
-
     /** Ask to accept; the confirm names who, into what, and what it means. */
     fun askToAccept(invite: InboxInvite) {
         _refusal.value = null

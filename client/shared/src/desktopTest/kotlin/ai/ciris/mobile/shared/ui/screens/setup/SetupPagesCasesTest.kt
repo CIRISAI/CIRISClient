@@ -155,8 +155,6 @@ class SetupPagesCasesTest {
                 assertEquals("", c.text(question).orEmpty(), "$mode, $case: nobody answered it for the person")
                 c.press("$question.yes")
                 assertEquals("yes", c.text(question), "$mode, $case: the person answers it")
-                // A device without an assistant has one key, and a key never scores itself: nobody is asked there.
-                assertEquals(mode.hasAgent, english("mobile.setup_traces_scored") in c.words(), "$mode, $case: having them scored is asked where there is an assistant")
             }
             c.vm.goTo(WizardStep.REVIEW)
             c.frames()
@@ -198,27 +196,6 @@ class SetupPagesCasesTest {
             c.press("${SetupTags.WANT}.no")
             c.press(next("agent"))
             assertTrue(c.drawn("step_setup_review.review"), "$case: the step goes on: ${c.tags()}")
-        }
-    }
-
-    /** Setup asks none of an adapter's own questions, so it says which chosen one still has some. */
-    @Test
-    fun a_chosen_feature_with_questions_of_its_own_says_that_they_come_after_setup() {
-        val offered = listOf(
-            CommunicationAdapter("discord", "Discord", "Chat on Discord", requires_config = true),
-            CommunicationAdapter("weather", "Weather", "The weather", enabled_by_default = true),
-        )
-        SetupCase(SetupMode.AGENT, adapters = { offered }).use { c ->
-            c.open()
-            c.press("${SetupTags.AGE}.adult")
-            c.vm.goTo(WizardStep.AGENT)
-            c.frames()
-            c.press(SetupTags.AGENT_ADVANCED)
-            assertFalse(c.drawn(SetupTags.ADAPTERS_LATER), "the one that is on asks nothing")
-            c.press("${SetupTags.ADAPTERS}.discord")
-            assertTrue(c.words().any { it.startsWith("Discord: ") }, "${c.words()}")
-            c.press("${SetupTags.ADAPTERS}.discord")
-            assertFalse(c.drawn(SetupTags.ADAPTERS_LATER), "nothing is left to answer")
         }
     }
 

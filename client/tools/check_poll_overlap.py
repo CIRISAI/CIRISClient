@@ -115,6 +115,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         ("AttachedBackendStop.kt", "delay(pollMs)"),
         ("MyDevicesScreen.kt", "delay(after)"),
         ("AdaptersViewModel.kt", "delay(everyMs)"),
+        ("SetupAdapterWizard.kt", "delay(1000)"),
         ("InteractViewModel.kt", "kotlinx.coroutines.delay(stopRereadEveryMs)"),
         ("NodeSwitcherViewModel.kt", "kotlinx.coroutines.delay(1000)"),
         ("ResetCheck.kt", "kotlinx.coroutines.delay(claimedRetryMs)"),

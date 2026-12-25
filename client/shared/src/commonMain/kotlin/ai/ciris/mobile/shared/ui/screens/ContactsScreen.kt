@@ -51,8 +51,6 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -157,9 +155,6 @@ private fun ContactsScreenBody(
     onCamera: (ai.ciris.mobile.shared.platform.QrCameraAccess) -> Unit,
 ) {
     val pickerMode = onPeerPicked != null
-    // Who is blocked on this device, and the panel that blocks or unblocks (CSD-152). Null where the device serves no block.
-    ai.ciris.mobile.shared.ui.components.blockedPeople()
-    val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered().takeIf { !pickerMode }
     val t = CirisTheme.tokens
     val type = CirisTheme.type
 
@@ -247,9 +242,6 @@ private fun ContactsScreenBody(
     val attesterGloss = localizedString("mobile.receipt_contact_attester_person")
     val openChatLabel = localizedString("mobile.contacts_open_chat")
     val scopeNote = localizedString("mobile.receipt_contact_scope_note")
-    // "Kept on this device only. Nothing was signed." is not said where a removal ends the contact on all of this person's
-    // devices: the same sheet says that ([RemoveMeans]; CSD-006 section 6, question 3).
-    val localDimension = if (viewModel.removalEndsContact()) "" else localizedString("mobile.receipt_contact_local")
 
     // Remove a contact (CSD-005, CIRISServer#657): the receipt's act → DELETE. A way out, so one step (CC 4.5.13); the
     // receipt says what it does, and the outcome line offers to add them again.
@@ -448,10 +440,8 @@ private fun ContactsScreenBody(
                                 onRemove = { receiptFor = null; viewModel.removeContact(contact.keyId) },
                                 renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
                                 onRename = { receiptFor = null; viewModel.startRename(contact) },
-                                blockLabel = blocking?.let { ai.ciris.mobile.shared.ui.components.blockLabel(contact.keyId) },
-                                onBlock = { receiptFor = null; blocking?.ask(contact.keyId, contact.knownName()) },
                                 edition = viewModel.edition(),
-                                localDimension = localDimension,
+                                localDimension = localizedString("mobile.receipt_contact_local"),
                             )
                         },
                         onOpenReceipt = { receiptFor = it },
@@ -652,10 +642,8 @@ private fun ContactsScreenBody(
                                 // Only where the node serves names: the row itself carries `display_name` (#380).
                                 renameLabel = localizedString("mobile.own_id_rename").takeIf { contact.nameServed },
                                 onRename = { receiptFor = null; viewModel.startRename(contact) },
-                                blockLabel = blocking?.let { ai.ciris.mobile.shared.ui.components.blockLabel(contact.keyId) },
-                                onBlock = { receiptFor = null; blocking?.ask(contact.keyId, contact.knownName()) },
                                 edition = viewModel.edition(),
-                                localDimension = localDimension,
+                                localDimension = localizedString("mobile.receipt_contact_local"),
                             ),
                             onOpenChat = { openOrAccept(contact) },
                             onOpenReceipt = { receiptFor = it },
@@ -1082,7 +1070,6 @@ internal fun pendingWho(p: PendingContact): String? =
  * `POST /v1/chat` to a non-contact is `chat.not_a_contact`. Try again asks now;
  * Forget drops the code and changes nothing on the node.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PendingRow(
     pending: PendingContact,
@@ -1110,8 +1097,8 @@ internal fun PendingRow(
         meta = shortKey(pending.who, head = 16, tail = 0),
         secondary = detail,
         flags = listOf(RowFlag(status, tag = PeopleTags.pendingStatus(id), tone = if (refusal != null) Tone.DANGER else Tone.DIM)),
-        controls = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(ChipSpec(
                     label = localizedString("mobile.contacts_pending_retry"),
                     tag = PeopleTags.pendingRetry(id),
@@ -1136,7 +1123,6 @@ internal fun PendingRow(
 /** How often the contact list reads itself again. */
 private const val CONTACTS_POLL_MS = 10_000L
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ContactRow(
     contact: Contact,
@@ -1156,7 +1142,6 @@ internal fun ContactRow(
      * of the Chat chip — opening the chat would accept it.
      */
     invited: Boolean = false,
-    /** Its Decline takes no press now: one is out, or the row has just been moved ([rowsStand]). */
     declining: Boolean = false,
     onAccept: () -> Unit = {},
     onDecline: () -> Unit = {},
@@ -1178,7 +1163,6 @@ internal fun ContactRow(
 ) {
     val t = CirisTheme.tokens
     val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
-    val isBlocked = ai.ciris.mobile.shared.ui.components.blockedHere(contact.keyId)
     // Their own invitation is the row's news while it waits. And a row that says they added this person back
     // is newer than "waiting for them to accept".
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(request, contact.knownName())?.takeIf {
@@ -1215,7 +1199,6 @@ internal fun ContactRow(
             ContactReach.CONNECTED, null -> Unit
         }
         lookFlag(lookedAt, contact.keyId, PeopleTags.look(contact.keyId))?.let { add(it) }
-        if (isBlocked) add(RowFlag(localizedString("mobile.block_row"), tag = PeopleTags.blocked(contact.keyId)))
         // A label only. Away and reinstalled-as-someone-new look the same from
         // here, so it says neither, and the row stays.
         contact.staleSince?.let {
@@ -1248,27 +1231,25 @@ internal fun ContactRow(
         chips = trustChips(contact.canonical, contact.trust, tag = PeopleTags.rowTrust(contact.keyId)),
         flags = flags,
         receipt = receipt,
-        // Under the text, each whole on a phone too: one press on Decline is final.
-        controls = if (!invited) null else ({
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip(ChipSpec(
-                    label = localizedString("mobile.contacts_chat_accept"),
-                    tag = PeopleTags.chatAccept(contact.keyId),
-                    kind = ChipKind.CHOICE,
-                    tone = Tone.BRAND,
-                    onClick = onAccept,
-                ))
-                Chip(ChipSpec(
-                    label = localizedString("mobile.contacts_chat_decline"),
-                    tag = PeopleTags.chatDecline(contact.keyId),
-                    kind = ChipKind.CHOICE,
-                    tone = Tone.DIM,
-                    onClick = if (declining) null else onDecline,
-                ))
-            }
-        }),
-        trailing = if (invited) null else ({
-            if (!contact.deviceOnly) {
+        trailing = {
+            if (invited) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip(ChipSpec(
+                        label = localizedString("mobile.contacts_chat_accept"),
+                        tag = PeopleTags.chatAccept(contact.keyId),
+                        kind = ChipKind.CHOICE,
+                        tone = Tone.BRAND,
+                        onClick = onAccept,
+                    ))
+                    Chip(ChipSpec(
+                        label = localizedString("mobile.contacts_chat_decline"),
+                        tag = PeopleTags.chatDecline(contact.keyId),
+                        kind = ChipKind.CHOICE,
+                        tone = Tone.DIM,
+                        onClick = if (declining) null else onDecline,
+                    ))
+                }
+            } else if (!contact.deviceOnly) {
                 // One under another: three chips do not fit beside a name on a phone.
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (asked?.canRetry == true) {
@@ -1298,7 +1279,7 @@ internal fun ContactRow(
                     ))
                 }
             }
-        }),
+        },
         tag = PeopleTags.row(contact.keyId),
         onClick = if (contact.deviceOnly) null else onOpenChat,
         onOpenReceipt = onOpenReceipt,

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "7b92049b7eb6a16c3bf3d68a23134f623875ce91",
+  "commit": "969baa00fdf4e827322c8ac3ef2d334939250832",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -102,32 +102,72 @@
   "cards": 107,
   "stages": {
    "envisioned": 9,
-   "sketched": 19,
+   "sketched": 18,
    "building": 73,
-   "testable": 6,
+   "testable": 7,
    "verified": 0,
    "shipped": 0
   },
   "model_checked": 87,
-  "model_draft": 20,
-  "cases": 1952,
-  "cases_tested": 1379,
-  "gaps": 240,
-  "cards_with_gaps": 86,
-  "flows_running": 10,
+  "model_draft": 18,
+  "cases": 1953,
+  "cases_tested": 1246,
+  "gaps": 390,
+  "cards_with_gaps": 92,
+  "flows_running": 11,
   "flows_agent": 3,
-  "flows_draft": 35,
-  "passed_somewhere": 0,
-  "passed_everywhere": 0,
+  "flows_draft": 37,
+  "passed_somewhere": 11,
+  "passed_everywhere": 11,
   "per_platform": {
-   "linux": 0,
-   "windows": 0,
-   "macos": 0,
-   "android": 0,
-   "ios": 0
+   "linux": 11,
+   "windows": 11,
+   "macos": 11,
+   "android": 11,
+   "ios": 11
   }
  },
- "runs": [],
+ "runs": [
+  {
+   "run": 50812987883,
+   "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+   "date": "2026-12-21T13:38:09Z",
+   "event": "schedule",
+   "spec": "five_platform",
+   "legs": {
+    "android": {
+     "verdict": "pass",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "host": "Android emulator"
+    },
+    "ios": {
+     "verdict": "pass",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "host": "iOS simulator"
+    },
+    "linux": {
+     "verdict": "pass",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "host": "CI runner"
+    },
+    "macos": {
+     "verdict": "pass",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "host": "CI runner"
+    },
+    "windows": {
+     "verdict": "pass",
+     "client": "0.6.18",
+     "server": "v0.7.5",
+     "host": "CI runner"
+    }
+   }
+  }
+ ],
  "languages": {
   "count": 29,
   "list": [
@@ -317,7 +357,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 603204,
+    "states": 356736,
     "parts": 0
    },
    "cases": {
@@ -350,14 +390,33 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 4401,
+    "states": 1401,
     "parts": 0
    },
    "cases": {
     "total": 14,
-    "tested": 1
+    "tested": 0
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "armed-source",
+     "card": "armed is read from the node: a genesis in force, N holders seated, and an acceptance edge for this node",
+     "code": "armed and standing are two fields (KillSwitch.kt), but armed is always unknown: no node reports it yet",
+     "issue": "CIRISClient#736"
+    },
+    {
+     "id": "disarmed-string-in-bundle",
+     "card": "no string says a node that is not halted is disarmed, or that all is nominal (§1)",
+     "code": "en.json still carries mobile.constitutional_killswitch_disarmed, \"Kill-switch disarmed — all systems nominal\", which no screen draws",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "none-says-registered",
+     "card": "on edition 2 the holders are seated by the trust root, and a device that lists none says that nobody is seated",
+     "code": "the line reads \"No registered accord holders\" (mobile.constitutional_holders_none) on every node: \"registered\" is what a 0.5.x holder was",
+     "issue": "CIRISClient#721"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -420,14 +479,20 @@
     {
      "id": "add-sends-request",
      "card": "the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it",
-     "code": "an answered add sends it with no four-fact sheet of its own: the add's own sheet (btn_contacts_add_confirm) is the only one, and says of the request that adding someone also sends them one. Try again on the row of a request that did not leave, or may not have (btn_contacts_request_retry), sends it again and asks nothing. Whether the four-fact sheet comes before these two is open (CIRISClient#646)",
+     "code": "an answered add, and Try again on the row, send POST /v1/chat with no sheet of their own; the press on Add contact is the only one. The line beside that button, \"Adding someone also sends them a request to chat.\" (txt_contacts_add_sends_request), stands in for the sheet until the sheet question is settled (CIRISClient#646)",
      "issue": "CIRISClient#728"
     },
     {
      "id": "poll-keeps-answer",
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list's error state. The model also polls only a list with rows; the code polls an answered empty list too",
-     "code": "ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The read after a removal or a new name keeps the rows too while it is out; one that fails is said, with no rows. The code is right for both; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)",
+     "code": "ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The code is right for a timed read; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "contact-block",
+     "card": "contact.state has blocked: one party's private block of further requests (CC 5.4.6)",
+     "code": "no client route or state blocks a person's requests; PeerTrustState.BLOCKED is a stance on a key, not this",
+     "issue": "CIRISClient#512"
     }
    ],
    "flows": [
@@ -443,11 +508,156 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_005_people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      },
+      {
+       "check": "people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_005_people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      },
+      {
+       "check": "people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_005_people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      },
+      {
+       "check": "people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_005_people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      },
+      {
+       "check": "people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_005_people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      },
+      {
+       "check": "people",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -482,11 +692,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_006_receipt",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_006_receipt",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_006_receipt",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_006_receipt",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_006_receipt",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -571,11 +876,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_008_notes_to_self",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_008_notes_to_self",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_008_notes_to_self",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_008_notes_to_self",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_008_notes_to_self",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -865,12 +1265,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 128280,
+    "states": 94660,
     "parts": 4
    },
    "cases": {
     "total": 54,
-    "tested": 26
+    "tested": 25
    },
    "gaps": [
     {
@@ -878,18 +1278,6 @@
      "card": "turning hosted AI off takes one step from both doors (L6: it signs no row and Turn back on undoes it); the code's confirm is written under the draft fence below",
      "code": "the Advanced switch opens a confirm (btn_confirm_disable_ciris, btn_cancel_disable_ciris) and only its Disable sends; the Providers card's Disable sends at once",
      "issue": "CIRISClient#728"
-    },
-    {
-     "id": "priority-not-followed",
-     "card": "a provider's priority is the order the AI assistant asks its providers in: the next one only where the one before it fails",
-     "code": "the AI assistant (3.1.1, 3.1.2) saves the priority and its bus never finds it: it looks a provider up by `id(service)` (logic/buses/llm_bus.py:1643) and the registry keeps it under its `service_name` (logic/registries/base.py:136), so all count the same and the strategy picks among all of them. Hosted AI beside a person's own provider (`ciris_proxy_fallback`), or one meant as a spare, gets messages whenever it is picked. The page says so above the menus (txt_llm_settings_order_line) and draws no priority on a row; both go back once a version follows it",
-     "issue": "CIRISClient#706"
-    },
-    {
-     "id": "setup-provider-comes-back",
-     "card": "a provider that is removed is gone, with its key",
-     "code": "the AI assistant (3.1.1, 3.1.2) keeps the lines that setup wrote for its provider (`<provider>_primary`), the key among them, and has it again after its next start; for `local_primary` only where it has a key that a person typed. The question before the removal says that it comes back and that its key stays saved",
-     "issue": "CIRISClient#706"
     }
    ],
    "flows": [],
@@ -910,12 +1298,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 34213,
+    "states": 2377,
     "parts": 3
    },
    "cases": {
-    "total": 26,
-    "tested": 21
+    "total": 24,
+    "tested": 20
    },
    "gaps": [
     {
@@ -933,7 +1321,7 @@
     {
      "id": "rerun-closes-on-desktop",
      "card": "once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone",
-     "code": "on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again and signed in",
+     "code": "on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again",
      "issue": "CIRISClient#703"
     }
    ],
@@ -948,19 +1336,19 @@
   },
   {
    "id": "CSD-023",
-   "title": "Config (what this node is running)",
+   "title": "Config (what this node is running, and what a root asks of it)",
    "file": "FSD/CSD/CSD-023-config.md",
    "group": "more",
    "where": "More › this device",
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 208,
+    "states": 2828,
     "parts": 0
    },
    "cases": {
-    "total": 14,
-    "tested": 14
+    "total": 18,
+    "tested": 18
    },
    "gaps": [
     {
@@ -968,6 +1356,18 @@
      "card": "Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell's boolean (CSD5.md §4). CC's cell confirms a supersede only when it widens the row's scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it",
      "code": "the dialog's Save calls onUpdateConfig at once and closes the dialog",
      "issue": "CIRISClient#734"
+    },
+    {
+     "id": "mesh-asked-ungated",
+     "card": "the mesh plane is asked of a 0.5.x node; a node that reports \"edition\": 2 has no mesh-config route, and the section says the plane is not on this device",
+     "code": "MeshConfigViewModel asks GET /v1/mesh-config of every node, edition 2 included (docs/handoff/server-routes-v0.7.5-2026-12-21.txt lists the call as unserved)",
+     "issue": "CIRISClient#711"
+    },
+    {
+     "id": "mesh-reread-keeps-plane",
+     "card": "a read of the mesh plane in flight draws loading and nothing of the previous answer (L3)",
+     "code": "the progress affordance is drawn only while no plane is held; a re-read keeps the previous plane, and a failed re-read keeps it drawn under the read-failed words",
+     "issue": "CIRISClient#732"
     }
    ],
    "flows": [],
@@ -988,7 +1388,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 85,
+    "states": 130,
     "parts": 0
    },
    "cases": {
@@ -1030,10 +1430,22 @@
    },
    "gaps": [
     {
+     "id": "planes-drawn-as-composed",
+     "card": "an edition-2 node answers the state read with six blocks (node, owner, mesh, rooms, disk, lifecycle), drawn one card per block (card_system_plane.<block>) with its facts or the reason the node could not read it; 0.5's composed cards are drawn only for a 0.5 answer, told apart by the node's edition",
+     "code": "getNodeOperatorState decodes every 200 as 0.5's NodeOperatorState (decodeFederationEnvelope, which ignores unknown keys, and every member has a default), so a v0.7.5 answer is drawn as a 0.5 reading with nothing in it: a band chip that says UNKNOWN, the client's default and not the node's word, \"Read at\" with no time, and trace plane and ingest cards that say the answer carried no such reading. The six blocks the node sent are drawn nowhere",
+     "issue": "CIRISClient#729"
+    },
+    {
      "id": "poll-keeps-answer",
      "card": "the timed reads are `ask`s, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read",
      "code": "startPolling asks the health and the AI assistant's reads every REFRESH_INTERVAL_MS (5 s) and the node's state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "services-grid-never-drawn",
+     "card": "the AI assistant's services are summed up on this screen (section 2, health:liveness:{version}, proposed:system_services_health), from what the node's health carries of them; whether this screen or Services (CSD-016) draws them is open (section 6)",
+     "code": "getUnifiedTelemetry sets services to an empty map (the overview carries none), so systemData.services is always empty and ServicesHealthGrid is never drawn; the node's health carries the AI assistant's services summary (CIRISServer src/health.rs, folded_health) and getSystemHealth does not read it",
+     "issue": "CIRISClient#729"
     }
    ],
    "flows": [
@@ -1086,7 +1498,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 112554,
+    "states": 95238,
     "parts": 0
    },
    "cases": {
@@ -1099,12 +1511,6 @@
      "card": "a memory whose words are the AI assistant's carries the AI mark (CC 3.4.14 R1, R2) in the recent list, the search's answer and the opened memory (recent_origin, found_origin, opened_origin)",
      "code": "the Kotlin draws no origin chip at all (no chip_memory_*_origin tag), and the client reads no generated marking from the node, which sends none yet (§6)",
      "issue": "CIRISClient#741"
-    },
-    {
-     "id": "search-leaves-out-older-unsaid",
-     "card": "\"No memories match this search.\" is said only when none on the device does, and a list without found_cut holds every match (found, found_cut)",
-     "code": "a device without an AI assistant looks through the newest 500 memories of each scope (CIRISServer src/memory_api.rs, query_memory), an AI assistant through 5,000 (CIRISAgent memory_query_helpers.py, _paginate_nodes); neither answer says that older ones were left out, so a match among them is missing and the page cannot tell",
-     "issue": "CIRISClient#708"
     }
    ],
    "flows": [],
@@ -1163,7 +1569,7 @@
    },
    "cases": {
     "total": 13,
-    "tested": 13
+    "tested": 11
    },
    "gaps": [
     {
@@ -1171,6 +1577,12 @@
      "card": "the result line names a place the person can reach (§2.3)",
      "code": "on an iPhone whose app keeps UIFileSharingEnabled off (CIRISAgent's), Files does not list the app's folder, so the line names the app and the file alone and Share (§2.4) is the way out. Saving through the system's own sheet, where the person picks the folder, would name a place",
      "issue": "CIRISClient#713"
+    },
+    {
+     "id": "refusals-drawn-as-failed",
+     "card": "a no is the block's refused state, with its own sentence: the owner's stop (423, detail.kind stopped_by_owner), the AI assistant's 429, and the device route's 403 to a caller on another computer without the owner's session",
+     "code": "getSystemLogs and getNodeOwnLogs throw on every status but 2xx, and the view model keeps the message alone, so each is drawn as a read that failed: whose lines are missing, or \"Couldn't read this\" with the status under it",
+     "issue": "CIRISClient#699"
     },
     {
      "id": "poll-keeps-answer",
@@ -1203,7 +1615,7 @@
    "stage": "envisioned",
    "model": {
     "kind": "checked",
-    "states": 375376,
+    "states": 378736,
     "parts": 0
    },
    "cases": {
@@ -1253,14 +1665,110 @@
    },
    "cases": {
     "total": 9,
-    "tested": 9
+    "tested": 0
    },
    "gaps": [
+    {
+     "id": "facts-state-untagged",
+     "card": "the identity block is in exactly one state and says which (state_transport_facts, whose value is the state): idle, loading, error, empty or populated; a measured zero is empty, drawn as \"Nobody reachable yet\" beside the address (section 2, csd:states)",
+     "code": "a measured zero is drawn as \"0 (0 canonical)\" in the populated card, and the block's tag then says populated; there is no empty state",
+     "issue": "CIRISClient#702"
+    },
+    {
+     "id": "idle-drawn-as-unavailable",
+     "card": "before the first read answers the block is idle, then loading; it guesses at no cause",
+     "code": "with no identity, no failure and isLoading not yet set (the first frame, before startPolling's coroutine runs) the card draws transport.unavailable, \"Transport facts unavailable (device degraded?)\", a guess at a cause, and the code fallback says \"node\"",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "loading-not-drawn",
+     "card": "while the identity read is out the block is loading, and nothing of an earlier answer is drawn (CSD/5 L3)",
+     "code": "the spinner is drawn only while isLoading is set and no identity was ever read, so a refresh keeps the last address and counts drawn as the answer until the new one lands",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "failure-keeps-answer",
+     "card": "a read that failed is the error block, whatever was read before (CSD/5 L3)",
+     "code": "withLoadFailure sets loadFailure and keeps identity, and the screen draws identity first: a refresh that fails leaves the last answer on screen and draws no failure at all",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "answer-outlives-visit",
+     "card": "each time the screen opens it has asked nothing yet: no identity and no form is drawn until this visit's reads answer",
+     "code": "the view model is the app's (CIRISApp.kt, `viewModel { TransportViewModel(apiClient) }`) and leaving only resets the start flag, so the next visit draws the last visit's identity, failure and form, edits included, until this visit's reads land",
+     "issue": "CIRISClient#701"
+    },
+    {
+     "id": "not-reported-on-404",
+     "card": "GET /v1/federation/identity is the node's and always served (CIRISServer src/federation_surface.rs:104-113), so a 404 is a read that failed, drawn as the error block",
+     "code": "ReadFailure.of reads the 404 in \"Federation identity fetch failed: 404 Not Found\" as not on this node and draws mobile.transport_not_on_this_node, \"This device doesn't report its transports\"",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "counts-withheld-drawn-as-failed",
+     "card": "an answer with no peer counts (a caller that is not the node's operator, federation_surface.rs:150-157) draws the address and the capabilities and no peers row; an answer whose signer_key_id is null draws the address as not sent",
+     "code": "FederationIdentity requires peer_count_total, peer_count_canonical and a non-null signer_key_id, so either answer fails to decode and the whole card is drawn as a read that failed",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "peers-not-a-reading-drawn",
+     "card": "a peer count the node says is not a reading (peer_counts_standing mesh_not_running or store_unavailable) is drawn as a dash, never as 0 (CSD/5 L4; FederationIdentity.peerCountReading)",
+     "code": "the peers row draws peerCountTotal and peerCountCanonical as numbers whatever the standing says, so a node whose mesh is not running reads \"0 (0 canonical)\"",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "form-before-read-back",
+     "card": "the radio form (switch, six fields, Apply) is the answer to the read-back of GET /v1/config: it is drawn only once the node listed what is saved (state_transport_saved populated); before that the block is loading, a refusal draws the node's reason (config.node_unowned, config.not_owner, config.missing_bearer, config.invalid_session), a failure the read-failure block, so Apply never writes values nobody read",
+     "code": "the form and Apply are drawn from the start with built-in values; a read-back that fails or is refused is only logged and leaves them, and Apply then writes them over what the node had saved. radioConfigRead is set and never read by the screen",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "form-defaults-not-the-nodes",
+     "card": "a key nothing has saved is not drawn as a value the node does not run: the node runs its baked defaults for an unset key (915 MHz, SF 7, CR 5, 17 dBm; CIRISServer src/config_reconcile.rs:262-269), which no route serves. Open, CIRISServer and this client to decide: the node serves its resolved radio values, or the form draws an unset key as unset",
+     "code": "TransportScreenState starts the form at 868 MHz, so on a node with nothing saved the form shows a frequency the node is not using, and Apply writes it",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "enabled-written-first",
+     "card": "until the node takes the radio's parameters together (section 6, item 3), net.radio.enabled is written LAST, so a refusal part-way never leaves the radio switched on with parameters the owner did not choose",
+     "code": "radioConfigValues puts net.radio.enabled first, and the loop stops at the first refusal",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "apply-outcomes",
+     "card": "what Apply came to is one of three lines: saved; refused, with the node's reason by its id (reason_id, or error: delegation_denied), and the saved values read back; no answer, \"it isn't known what was saved\", and the saved values read back (CSD/5 L3)",
+     "code": "a refusal and no answer are both drawn as transport_save_error, \"Failed to save radio configuration: API error: HTTP N\", English built in code with the exception's text; nothing is read back, so after a refusal part-way the form shows the person's values as if none were written. Refresh clears the error line and leaves the saved one",
+     "issue": "CIRISClient#712"
+    },
     {
      "id": "apply-no-sheet",
      "card": "Apply puts the values it writes in front of the person (the ConfirmSheet apply_sheet) and the PUTs are sent only from its confirm: a saved key is replaced by a supersede, and the gate reads a supersede by its cell's boolean (CSD5.md section 4). CC's cell confirms a supersede only when it widens the row's scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it",
      "code": "Apply calls applyRadioConfig at once and the PUTs go out with no sheet",
      "issue": "CIRISClient#728"
+    },
+    {
+     "id": "hint-words",
+     "card": "the line drawn with an AI assistant says the radio settings are this device's, in the words a person reads (\"this device\", \"AI assistant\")",
+     "code": "transport.agent_mode_hint reads \"This node is in agent mode; transport config applies to the underlying node.\" in the bundle, and the code's fallback says the same",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "apply-reason",
+     "card": "Apply, disabled while the last Apply is out, says why (mobile.settings_saving)",
+     "code": "Apply is disabled with a spinner in it and no words",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle",
+     "code": "the saved line (\"Radio configuration saved\") and the word \"canonical\" in the peers row are English built in code (section 6, item 6)",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "radio-apply-sent-twice",
+     "card": "Apply sends the radio settings once; while they are being saved it does nothing",
+     "code": "TransportViewModel.applyRadioConfig asks nothing before it writes: two presses before the screen has redrawn, with the button still on, write the same settings twice",
+     "issue": "CIRISClient#629"
     }
    ],
    "flows": [],
@@ -1286,7 +1794,7 @@
    },
    "cases": {
     "total": 17,
-    "tested": 17
+    "tested": 0
    },
    "gaps": [
     {
@@ -1296,9 +1804,63 @@
      "issue": "CIRISClient#716"
     },
     {
+     "id": "states-untagged",
+     "card": "each of the three blocks is in exactly one state and says which (state_network_identity_identity, state_network_identity_code_read, state_network_identity_federation_id, whose value is the state): the identity read loading while it is out, its failure as soon as it fails, the code read's failure in the code's own block",
+     "code": "the view model holds one loading flag for the chain of four reads, so each block's tag says loading until the last of the four has ended, whichever is out. A failed identity read is drawn only once all four reads have ended (`identityUnread && !loading`); until then the header of dashes stands under the spinner. A failed code read is the shared dismissable banner, which draws the exception's own English (\"node-code fetch failed: 500 … for http://127.0.0.1:…\") over the code card's dash, and is not drawn at all when the identity read failed too (the banner is suppressed while the identity is unread)",
+     "issue": "CIRISClient#702"
+    },
+    {
+     "id": "identity-answers-drawn-as-failed",
+     "card": "an answer whose signer_key_id is null (no mesh runs, CIRISServer src/federation_surface.rs:131-141) is the identity block's unknown state, and an answer with no peer counts (a caller that is not the node's operator, :150-157) draws the key, the capabilities and the counts as not read",
+     "code": "FederationIdentity requires a non-null signer_key_id and both peer counts, so either answer fails to decode and the screen draws \"Couldn't read this\" in place of the header (the same defect CSD-031 and CSD-051 record)",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "not-reported-on-404",
+     "card": "GET /v1/federation/identity is the node's and always served (CIRISServer src/federation_surface.rs:112, compose.rs:1533), so a 404 is a read that failed, drawn as the error block",
+     "code": "ReadFailure.of reads the 404 in \"Federation identity fetch failed: 404 Not Found\" as not on this node, and the screen draws mobile.state_not_on_this_node, \"This isn't available here. It belongs to an AI assistant, and this device runs without one.\", which is false of a route the node serves itself",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "total-dashed-when-canonical-unread",
+     "card": "under peer_counts_standing store_unavailable the total is a reading and is drawn; only the canonical count is the not-read dash (CIRISServer src/federation_surface.rs:60, :176-179: the canonical records could not be read, peers.len() stands)",
+     "code": "peerCountReading draws a number only under measured (or no standing), so store_unavailable draws both counts as the dash",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "controls-without-value",
+     "card": "the \"?\" and Copy are drawn only beside a key, and the code's Copy only beside a code the node sent",
+     "code": "all three are drawn in every state the header and the code card are, disabled with no words while there is no key or no code",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "refresh-keeps-answers",
+     "card": "Refresh asks again, and until each read answers nothing of its earlier answer is drawn as this one (CSD/5 L3: the model's ask drops the old answer)",
+     "code": "refresh() never clears the identity, the code, the aggregate or the owner: while the reads are out the last answers stay drawn with no loading, and a read that fails leaves its last answer drawn, the identity under the banner and the owner's fed-ID as the header's first key",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "answer-outlives-visit",
+     "card": "each time the screen opens it has asked nothing yet, and draws no key, code or aggregate as this visit's until this visit's reads answer",
+     "code": "the view model is the app's (`viewModel { NetworkIdentityViewModel(apiClient) }` with no key, under the app's ViewModelStoreOwner), so the screen opening again draws the last visit's answers until this visit's reads land",
+     "issue": "CIRISClient#701"
+    },
+    {
+     "id": "federation-id-drawn-initializing",
+     "card": "the Federation ID block follows the aggregate read: loading while it is out, the keys for an answer, \"Identity initializing…\" for the AI assistant's 503, its refusal (the owner's stop, a 401, a 429), \"Couldn't read this\" for a failure, and not on this device for a bare 404",
+     "code": "FederationIdCard(null), \"Identity initializing…\", is drawn before the read, while it is out, for the 503, and for every refusal and failure, which refresh() swallows (runCatching) leaving the last aggregate drawn. Only RouteNotOnThisHost draws not on this device, so a device whose mode is not yet probed, which sends the request, draws a node's bare 404 as initializing too. federation_id_card_error is a tag ReadFailureBlock can build from the prefix but is never drawn here: the block is only ever given NotOnThisNode",
+     "issue": "CIRISClient#716"
+    },
+    {
      "id": "code-and-its-uses",
      "card": "the code drawn beside the words is one those words are true of. A v0.7.5 node sends two (CIRISServer src/federation_nodecode.rs:87-112): the CIRIS-V4 code (contact_code, while its mesh is up), which POST /v1/contacts takes (:87-88) and the claim refuses (claim_remote.rs:587-595: nodecode::decode reads CIRIS-V1 only, nodecode.rs:46, :398-417; claim.node_code_invalid), and the CIRIS-V1 claim handle (code), which the claim takes and People refuses (contacts_chat.rs:1341-1348, contacts.code_without_pqc_commitment). Open, the client lead to decide: draw the V1 handle under the words it has, or both, each with its use",
-     "code": "one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, \"Use this code to add this device to your own devices, or to claim it. It is not a contact code\". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only (\"The node code couldn't be read. Check it and try again.\"), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of",
+     "code": "one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, \"Use this code to add this device to your own devices, or to claim it. It is not a contact code\". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only (\"That is not a valid node code: unsupported NodeCode version\"), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "qr-placeholder",
+     "card": "the code is drawn as a QR (QrCode, ui/primitives/QrCode.kt, a real symbol from platform/util/QrEncoder.kt) of the QR payload the node sent with the code drawn (qr_payload with code, contact_qr_payload with contact_code), beside its text",
+     "code": "QrPlaceholder draws a 64 dp icon in a frame and encodes nothing, in every state of the code card, before any code is read and after a failed read too",
      "issue": "CIRISClient#716"
     }
    ],
@@ -1326,14 +1888,75 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 942,
+    "states": 514,
     "parts": 0
    },
    "cases": {
     "total": 5,
-    "tested": 5
+    "tested": 0
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "bare-404-drawn-as-not-on-this-node",
+     "card": "a 404 on this route is a failed read and draws the error state: every node this client serves mounts it as its own (src/compose.rs:1530; since CIRISServer v0.5.35, below node_min 0.5.168)",
+     "code": "ReadFailure.of reads any message holding 404 as NotOnThisNode, and ReadFailureBlock draws it as federation_peers_not_on_this_node, an empty state with an info glyph rather than an error, with mobile.state_not_on_this_node: \"It belongs to an AI assistant, and this device runs without one\", which is not true of a route the node serves",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "add-peer-unconfirmed",
+     "card": "the add has no way back (no route removes or changes a peer added by code), so Add opens a ConfirmSheet and the code is sent only from its confirm (L6, way_back: none)",
+     "code": "Add calls submitAddPeer, which sends the code at once; no sheet stands in front of it",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "empty-drawn-before-ask",
+     "card": "before the first read is asked the block is idle: nothing is drawn as the answer (CSD/5 L3)",
+     "code": "the screen draws EmptyState (\"No peers yet\") whenever the list is empty, nothing is loading and no failure is held, which is so in the frames before load() sets loading",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "reread-keeps-list",
+     "card": "asking the list again drops the old answer first: while a read is out the block is loading and no row of an earlier answer is drawn (CSD/5 L3, L11)",
+     "code": "the spinner is drawn only while the list is empty, so Refresh, a filter picked and each return to the screen (the view model is the app's, viewModel { NetworkPeersViewModel(apiClient) }) keep the previous rows drawn until the answer lands",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "failed-reread-keeps-list",
+     "card": "a read that fails is the error block whatever was drawn before: the rows of an earlier answer are not drawn under it (CSD/5 L3; §1, a list that could not be read never looks like a list that was)",
+     "code": "when a re-read fails with rows held, the old rows stay and the dismissable banner_federation_error (ErrorBanner, NetworkIdentityScreen.kt) is drawn above them with the raw exception text; once dismissed, the old list reads as current",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "older-answer-drawn-under-new-filter",
+     "card": "an answer is about its question (L11): the answer to the list asked under one filter is not drawn under another",
+     "code": "refresh launches a new read each time and none is cancelled or checked against the filter on its return, so when a filter is picked while a read is out the answer that lands last is drawn, under whichever chip is selected",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "add-error-raw-english",
+     "card": "a refused add is drawn by its reason id, the AI assistant's `error`: INVALID_NODE_CODE (by subtype), PUBKEY_CONFLICT, BOOTSTRAP_SEEDER_UNAVAILABLE, the owner's stop (detail.kind), and a 401 or 403; on a device with no AI assistant the line says this device cannot add a peer from a code without one; each from the bundle",
+     "code": "addPeerFromNodeCode throws \"NodeCode add failed: <status>\" without reading the body, and the sheet draws the exception message as it is: English, a status code, never the reason; with no AI assistant it draws RouteNotOnThisHost's \"…is not served by this node (it runs without an agent)\"",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "add-failed-no-reread",
+     "card": "when no answer came for an add, the list is asked again (on_fail asks peers), so the screen shows what the node holds and not only that the add is unknown",
+     "code": "submitAddPeer refreshes only after a done answer; after a failure it draws the error line and leaves the list as it was",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "filtered-empty-says-no-peers",
+     "card": "when the node answered rows and the filter or the switch hides every one, the empty block says that nothing matches what is picked, not that there are no peers",
+     "code": "EmptyState takes no argument and always draws \"No peers yet\" and \"Share your node code to invite, or add a peer's code\", under the Blocked chip and with the switch off alike",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "words-not-from-bundle",
+     "card": "every word the screen draws or speaks is in the person's language, from the bundle",
+     "code": "Scan QR shows the English literal \"QR scanning coming soon\" although network.peers.add_peer_scan_qr_unavailable holds it; a row's trust glyph speaks the wire word (peer.trust.wire) to a screen reader",
+     "issue": "CIRISClient#716"
+    }
+   ],
    "flows": [
     {
      "name": "csd_033_network_peers",
@@ -1363,9 +1986,106 @@
    },
    "cases": {
     "total": 15,
-    "tested": 13
+    "tested": 0
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "states-not-said",
+     "card": "the read's block says its state on one root tag, state_nodes_owned, whose value is the state; the pin's on state_nodes_pin",
+     "code": "state_nodes_pin says error for a node that serves another key, which is refused, as for a node that did not answer: connectByNodeCode keeps one sentence for either and nothing that tells them apart",
+     "issue": "CIRISClient#702"
+    },
+    {
+     "id": "read-state-list-view-only",
+     "card": "the read's state and the unverified line are drawn whichever view is open (section 2.1)",
+     "code": "both are drawn only in NodesListView; the graph, where the screen opens, draws the fallback after a failed read as the mesh with nothing to say it was not checked",
+     "issue": "CIRISClient#702"
+    },
+    {
+     "id": "graph-loading-drawn-as-empty",
+     "card": "while the first read is out the screen draws loading and no empty sentence (section 2, csd:states)",
+     "code": "NodeGraphView draws \"No nodes yet — add one to see your mesh.\" (English in every language) whenever it holds no row, which is so while the first read is in flight",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "unowned-drawn-as-list",
+     "card": "an answer that lists no node (owner null, or no node read) is the empty state, mobile.manage_nodes_empty, with the add panels beneath it",
+     "code": "reload always puts this device's row first, so that answer is drawn as a one-row list, nodes_list = list; nodesListBody is EMPTY only after the person removed every row",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "refused-drawn-as-failed",
+     "card": "the node's refusal (403, reason_id auth.loopback_only) is the refused state, drawn with that sentence, and the rows are the fallback, said to be unverified",
+     "code": "reload stores every thrown read as Failed (switcherReadFailed), so the refusal is drawn as \"Couldn't read this\" with the node's English message under it",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "bare-404-says-too-old",
+     "card": "a bare 404 is a read that failed (error): every node this client serves mounts the route",
+     "code": "ReadFailure.of reads it as NotOnThisNode, drawn as nodes_not_on_this_node, \"This device cannot list the devices you own. It is too old to answer that question.\"",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "failure-says-refresh",
+     "card": "the error state draws what could not be read and the unverified line, and asks nothing the screen cannot do",
+     "code": "ReadFailureBlock draws mobile.state_read_failed_body, \"Nothing here is a reading until this works. Try refreshing.\", and this screen has no Refresh: the read is asked again only when the app lands on its home screen",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "lines-built-in-code",
+     "card": "the error and notice lines are in the person's language, from the bundle",
+     "code": "switchTo, the USB pair and importNodeListJson write English sentences with the exception's message in them (\"Could not switch to …\", \"Couldn't write ciris-nodes.json …\", \"Saved 3 node(s) …\"), and one of them tells the person a node is \"reachable over the mesh — switching to it is coming soon\"",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "pin-words-in-code",
+     "card": "the pin's three refusals and its failure are each drawn in the person's language",
+     "code": "connectByNodeCode writes them in English with the exception's message (\"That is not a valid node code: …\", \"Identity mismatch — the node at … is NOT the one this code is for\", \"Could not reach or verify the node at …\")",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "pin-outlives-code-edit",
+     "card": "editing the code lets the pin's answer go (CSD/5 L11)",
+     "code": "the field only sets codeInput; the bootstrap state is kept, so \"Identity-pinned: <name>\" stays beside a code that no longer names that node, until the code panel is closed or opened",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "override-url-outlives-field",
+     "card": "the address typed beside a code that carries none is sent with the press it was typed for, and only while it is drawn (CSD/5 L12)",
+     "code": "codeUrlOverride is remembered after the field is hidden (the field is drawn only in BootstrapPhase.NEED_URL) and is sent with every later Connect & pin, and baseUrlFor puts it ahead of the address the new code carries; so a second code is checked against the first node's address and refused as a mismatch (or not reached), with nothing on screen saying which address was asked. It goes only when the list view is left",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "disabled-without-reason",
+     "card": "Connect & pin and Save, disabled, say why (mobile.common_required, \"Required\", while the code or the address is blank). While a pin is out Connect & pin is not offered and the pin block's loading stands in its place, so \"Required\" is never drawn under a code that is filled in",
+     "code": "both are greyed with no words; while a pin is out Connect & pin stays drawn (btn_add_node_code_connect), disabled, with a spinner for its label",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "graph-reads-owner-again",
+     "card": "the screen asks the owned-nodes question once, and the graph draws the person from that answer",
+     "code": "NodeGraphView asks GET /v1/setup/owned-nodes again each time the graph is composed, for the centre vertex's label, and a failure is drawn as the generic \"You (Fed ID)\"",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "graph-edges-from-other-reads",
+     "card": "the graph draws the rows of the owned-nodes read; an edge drawn from another read is drawn only beside that read's answer",
+     "code": "the graph draws delegation and consent:replication edges from DelegationsViewModel and ConsentObjectsViewModel as they hold them, with no state of those reads: an unasked or failed read draws no edge, the same as an answer with none",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "graph-words-in-code",
+     "card": "every word the graph draws is in the person's language, from the bundle, and names the AI assistant as \"AI assistant\"",
+     "code": "the legend (\"Legend\", \"Node mesh\", \"you · Fed ID\", \"node\", \"agent\", \"Relationships\"), the panel (\"active\", \"Connections\", \"Set active\", \"Remove\", the Close button's \"Close\"), each edge's category and state names and the empty line are English in code; the legend calls the AI assistant \"agent\", and the panel's badge draws the vertex kind's enum name (FED_ID, NODE, AGENT)",
+     "issue": "CIRISClient#712"
+    },
+    {
+     "id": "tabs-words-in-code",
+     "card": "the toggle's two labels are in the person's language, from the bundle",
+     "code": "ViewTab is given \"Graph\" and \"List\" in English",
+     "issue": "CIRISClient#712"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -1384,12 +2104,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 121468,
+    "states": 55868,
     "parts": 0
    },
    "cases": {
-    "total": 26,
-    "tested": 6
+    "total": 20,
+    "tested": 0
    },
    "gaps": [
     {
@@ -1417,10 +2137,64 @@
      "issue": "CIRISClient#732"
     },
     {
+     "id": "mode-progress-drawn-at-idle",
+     "card": "before the mode is asked for, the card is in its own idle state; the progress affordance is drawn only while a read is pending (CSD/5 L3)",
+     "code": "progress_netops_mode is drawn whenever there is no answer and no failure, with the value \"waiting\" before the ask and \"loading\" during it",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "mode-reread-keeps-answer",
+     "card": "asking for the mode again drops the old answer first: no mode, SERVER-eligibility or disk number is drawn while the read is pending (CSD/5 L3, L11)",
+     "code": "NetworkViewModel is shared by the hub and Settings; loadAgentMode keeps the previous status, mode and failure until the new answer arrives, so a second visit draws the first reading under a read in flight",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "identity-reread-keeps-answer",
+     "card": "asking for the identity again drops the old answer first: no signer key and no failure block stand while the read is pending (CSD/5 L3)",
+     "code": "loadFederationIdentity keeps the previous address and failure until the new answer arrives",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "unrecognised-mode-drawn-as-proxy",
+     "card": "an answer whose mode is absent or not one of client, proxy, server is not a reading of the mode: the mode row is absent and the read is a failure (CC 3.1.9: never inferred)",
+     "code": "parseAgentModeStatus maps a missing or unknown mode to PROXY (AgentMode.fromWire), so the row prints PROXY as though the agent had said it",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "absent-disk-numbers-drawn-as-zero",
+     "card": "a disk number is drawn only when the answer carried it (CSD/5 L4)",
+     "code": "parseAgentModeStatus reads a missing available_disk_bytes as 0 and draws \"0 B\"",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "null-signer-key-drawn-as-failed-read",
+     "card": "a 0.6 node that answers with signer_key_id null has answered that it cannot name its own key",
+     "code": "FederationIdentity.signerKeyId is a non-null String and so are the two peer counts, so a null key, and a stranger's answer that omits the counts, fail to decode and draw netops_identity_error (\"Couldn't read this\")",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "identity-unknown-not-drawn",
+     "card": "a null signer key draws the identity state unknown: the row keeps the not-read glyph and a block says the node answered but could not name its key (tag netops_identity_unknown)",
+     "code": "no block of that name exists; once the decode accepts null the row would draw only the glyph, with nothing saying why",
+     "issue": "CIRISClient#716"
+    },
+    {
+     "id": "federation-id-drawn-initializing",
+     "card": "the Federation ID card is drawn only beside an answer; on a host with no agent the page draws not_on_this_node (as CSD-032), never \"initializing\"",
+     "code": "NetworkOpsScreen draws FederationIdCard unconditionally, so a node-only host, a pending read and a failed read all draw \"Identity initializing…\", and a failed re-read keeps the old aggregate",
+     "issue": "CIRISClient#716"
+    },
+    {
      "id": "identity-not-on-this-node-says-no-agent",
      "card": "the identity route's not_on_this_node says the node is too old to name its own key (needs ciris-server 0.5.115 or newer), never that it runs without an agent",
      "code": "ReadFailureBlock for netops_identity passes no notOnThisNode text, so mobile.state_not_on_this_node is drawn: \"It belongs to an agent, and this node runs without one.\"",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "labels-hard-coded-english",
+     "card": "every label on the card is a bundle key, as in the 29 locales",
+     "code": "NetworkOpsScreen draws \"Federation identity\", \"Signer key\", \"Agent mode\", \"Current\", \"SERVER-eligible\", \"yes\", \"no\", \"Disk budget\", \"Available\", \"SERVER minimum\", \"Data directory\" and \"CIRISEdge · this node\" as English literals",
+     "issue": "CIRISClient#716"
     }
    ],
    "flows": [
@@ -1480,11 +2254,156 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_037_devices_and_keys",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      },
+      {
+       "check": "csd_037_sign_out_from_me",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_037_devices_and_keys",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      },
+      {
+       "check": "csd_037_sign_out_from_me",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_037_devices_and_keys",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      },
+      {
+       "check": "csd_037_sign_out_from_me",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_037_devices_and_keys",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      },
+      {
+       "check": "csd_037_sign_out_from_me",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_037_devices_and_keys",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      },
+      {
+       "check": "csd_037_sign_out_from_me",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -1860,11 +2779,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_047_network_content",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_047_network_content",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_047_network_content",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_047_network_content",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_047_network_content",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -1959,14 +2973,9 @@
    "where": "People › the household's page",
    "stage": "building",
    "model": {
-    "kind": "checked",
-    "states": 8,
-    "parts": 0
+    "kind": "none"
    },
-   "cases": {
-    "total": 0,
-    "tested": 0
-   },
+   "cases": null,
    "gaps": [
     {
      "id": "group-hubs-no-row",
@@ -2000,7 +3009,14 @@
     "total": 9,
     "tested": 9
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "stats-strip-unread",
+     "card": "the hub draws no figure that no read stands behind (CSD/5 L4): a cell is a number this device read, or it is not drawn. Open, the client lead to decide: read the strip (the peer counts are in the identity answer, the rest in GET /v1/federation/metrics, which the Interfaces and Queue tiles already read) or take it out",
+     "code": "StatsStrip draws four cells, Peers, Transports, Queue and Errors, each a fixed not-read dash with no read behind it, on every visit",
+     "issue": "CIRISClient#717"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -2019,7 +3035,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 64546,
+    "states": 46114,
     "parts": 0
    },
    "cases": {
@@ -2034,16 +3050,40 @@
      "issue": "CIRISClient#722"
     },
     {
-     "id": "refusal-drawn-as-failed-read",
-     "card": "an answer that is a no says why, apart from a read that failed: the AI assistant's 429 that there were too many requests just now (mobile.state_too_many_requests), and its owner's stop that it is stopped (notice.stop.text)",
-     "code": "getVerifyStatus throws one plain exception for every status but 200 and returns loaded = false for it, so both are the error card: \"Couldn't read this\", and under it \"Try refreshing.\", which is wrong advice after a 429. The read sends no session, so while the owner's stop stands the AI assistant answers its ordinary 401 and does not say why; only a read with the session gets the 423 whose detail.kind is stopped_by_owner",
-     "issue": "CIRISClient#699"
+     "id": "read-failure-called-attestation-failed",
+     "card": "a read that could not be read is the error state: \"Couldn't read this\" and its second line (mobile.state_read_failed, mobile.state_read_failed_body). It says nothing about the attestation, which nobody read",
+     "code": "getVerifyStatus catches every failure (no answer, a timeout, any status but 200, a body with no data) and returns loaded = false with the message, and the page draws that, and a 200 that says loaded: false, as ErrorCard: \"Attestation Failed\" (mobile.trust_failed) over the English exception text. Since #618, with the mode probed as with an AI assistant, that includes the node's 502 when its AI assistant does not answer and the AI assistant's 401 (its owner's stop; the read sends no session) or 429, none of them about the attestation",
+     "issue": "CIRISClient#695"
     },
     {
      "id": "poll-keeps-answer",
      "card": "the timed read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read",
      "code": "while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "copy-reason",
+     "card": "the Verify Log's Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)",
+     "code": "Copy is a greyed TextButton with no words; \"Not reported\" is drawn only inside the opened log",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "assistant-badge-is-node-version",
+     "card": "what is drawn as the AI assistant's version is the AI assistant's own report (CC 3.4.5: a running configuration is a self-report)",
+     "code": "with an AI assistant attached the page draws \"AI assistant v{version}\" (mobile.trust_agent_ver) from agent_version. Where the node's answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node's own version (CIRISServer v0.7.5 src/health.rs:671, env!(\"CARGO_PKG_VERSION\")). From the AI assistant's 3.1 answer it is the AI assistant's (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the page draws, speaks or copies is in the person's language, from the bundle",
+     "code": "the tier titles (\"Binary Loaded\", \"Environment\", \"Registry Network\", \"Registry & Audit\"), the checks lines, every explanation, the detail rows' labels and values (\"Registry Key\", \"Audit Trail\", \"Verified\", \"Pending\"), \"Verify Log\", \"Level Debug\"'s rows, the icons' spoken labels (\"Back\", \"Refresh\") and the words \"No diagnostics\" that the fifth tier's Copy puts on the clipboard are English literals",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "level-beside-an-older-assistant",
+     "card": "a level is drawn from the AI assistant's own answer; this device's answer alone makes none (section 2.2)",
+     "code": "beside an AI assistant before 3.1, whose /v1/agent/verify-status is a 404, the ladder is computed from this device's own answer: level 1 to 0.7.6, and on 0.7.7 and later level 0 of 5, beside \"Nothing was found wrong.\"",
+     "issue": "CIRISClient#722"
     }
    ],
    "flows": [],
@@ -2252,12 +3292,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 12361,
+    "states": 10711,
     "parts": 0
    },
    "cases": {
-    "total": 25,
-    "tested": 22
+    "total": 24,
+    "tested": 21
    },
    "gaps": [],
    "flows": [
@@ -2284,12 +3324,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 7500,
+    "states": 12996,
     "parts": 2
    },
    "cases": {
     "total": 31,
-    "tested": 4
+    "tested": 0
    },
    "gaps": [
     {
@@ -2297,6 +3337,12 @@
      "card": "quarantine and its release are signed by the community's slash holder with their own statement; v62 refuses a node-signed marker",
      "code": "the client posts /v1/admin/quarantine, which server 0.5.252 signs with the node key; the 0.5 route stays for 0.5 nodes",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "self-key-record-unread-as-no-identity",
+     "card": "a key record of the node that could not be read (404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable`, no answer) is said as a read that failed, not as a device with no identity",
+     "code": "any failure of that read leaves the key id empty, and the report and flag forms stop at \"No federation identity on this device yet.\" with nothing sent",
+     "issue": "CIRISClient#722"
     },
     {
      "id": "admin-self-refusal-drawn-as-error",
@@ -2317,10 +3363,28 @@
      "issue": "CIRISClient#732"
     },
     {
-     "id": "ladder-lines-carry-the-errors-text",
-     "card": "a read that failed is said in the page's own words; what the system said of it (a timeout, a status) is for the log",
-     "code": "three lines of the ladder carry the text of the error: the ladder that could not be read, the owner's delegation ids, and the preview. Only an edition one device serves the ladder",
-     "issue": "CIRISClient#732"
+     "id": "report-errors-in-english-only",
+     "card": "every line the report form draws is a localized sentence (CC 5.3.2.6 words in 29 locales)",
+     "code": "four failures of the report form are English strings written in the view model",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "second-look-has-no-line",
+     "card": "after a rung that got no answer, the selection is asked again and the page says how that read stands (`held_rows_line`)",
+     "code": "the second look (AdminLadderViewModel.noAnswerAfterCommit) puts its answer in the preview's place without a word: no line says that it is out, and one that failed is written to the log only",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "hide-again-not-offered",
+     "card": "a person who chose to see a held message or file can have it held again, for themselves (section 2.4)",
+     "code": "nothing calls POST /v1/chat/{room}/items/{item_attestation_id}/hide (served since 0.7.7), so from this app a Reveal is for good",
+     "issue": "CIRISClient#718"
+    },
+    {
+     "id": "room-flags-not-read",
+     "card": "a moderator's own list of what is flagged in the room is read from the device (section 2.4)",
+     "code": "nothing calls GET /v1/chat/{room}/flags or GET /v1/chat/{room}/items/{item_attestation_id}/moderation (served since 0.7.7), and no page lists what is flagged",
+     "issue": "CIRISClient#512"
     }
    ],
    "flows": [],
@@ -2346,9 +3410,39 @@
    },
    "cases": {
     "total": 12,
-    "tested": 6
+    "tested": 0
    },
    "gaps": [
+    {
+     "id": "enable-from-blank-form",
+     "card": "Enable and Disable open the confirm only when the group key and the watchlist id are filled; a press with either blank names the missing field and opens nothing",
+     "code": "both buttons open the confirm whatever the form holds, and setWatchlistEnabled refuses a blank group or id after the confirm with an English error line",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "lines-not-localized",
+     "card": "every line under the form (the error line and the message line) is a key in the bundle, in every locale",
+     "code": "SafetyViewModel writes English literals for \"Enter a group key_id first.\", \"Group and watchlist id are required.\" and \"Watchlist enabled for this group.\" (and \"disabled\")",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "busy-disables-without-reason",
+     "card": "while a write is in flight, Enable, Disable and the two age buttons stay drawn, disabled, with a line saying a change is being sent (key mobile.child_safety_busy)",
+     "code": "they are enabled = !working or canWrite, and a spinner stands in for the reason (L5)",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "adult-statement-said-to-record-nothing",
+     "card": "since server 0.6.10 stating \"18 or older\" is recorded and reads `adult`, so a person with no age range on record is told that nothing is on record, and no more",
+     "code": "the line goes on: \"Stating 18 or older records nothing here, so it reads the same as not answering.\" (mobile.child_safety_posture_none_recorded), which was true before 0.6.10",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "minor-statement-not-said-to-stand",
+     "card": "the sheet for \"under 18\" says that it stands: since server 0.6.10 the lowest of the person's own statements is what the device reads, whatever they state or withdraw later (section 2.5)",
+     "code": "the sheet says that the record becomes under 18 and nothing about a way back. A later \"18 or older\" is answered with 200 and drawn as \"Your age range is set.\", while the posture goes on reading under 18",
+     "issue": "CIRISClient#722"
+    },
     {
      "id": "age-asks-first-for-a-row-kept-at-self",
      "card": "a statement of age is one press on a node that keeps its row at self, as every current one does: CC's cell confirms it only when it widens (CSD/5 L6; CSD-147 record_age). The model keeps the 0.5 placement and its sheet until the question is answered",
@@ -2385,12 +3479,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1663250,
+    "states": 959150,
     "parts": 0
    },
    "cases": {
-    "total": 34,
-    "tested": 10
+    "total": 31,
+    "tested": 0
    },
    "gaps": [
     {
@@ -2431,8 +3525,8 @@
     },
     {
      "id": "history-absent-drawn-as-none",
-     "card": "on a node of the earlier mesh too, the history section is error when a read failed, and says \"nothing withdrawn, superseded, or recanted yet\" only when the node answered empty",
-     "code": "on edition 1 the outcome of the events read is not drawn, a failure and a bare 404 included, and the section draws accord_history_empty for any empty history",
+     "card": "the history section says it is not available here on a node whose events this app does not read (edition 2), error when a read failed, and \"nothing withdrawn, superseded, or recanted yet\" only when the node answered empty",
+     "code": "the events read is swallowed on failure, a bare 404 included, and the section draws accord_history_empty for any empty history",
      "issue": "CIRISClient#732"
     },
     {
@@ -2443,8 +3537,8 @@
     },
     {
      "id": "events-failure-keeps-last-lists",
-     "card": "on a node of the earlier mesh too, a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it",
-     "code": "on edition 1 the failure is logged only, and the drills and announcements of the last answer stay on the screen",
+     "card": "a failed events read leaves the history section in the error state, and nothing from an earlier answer stays drawn under it",
+     "code": "the events read is caught and logged, and the drills and announcements of the last answer stay on the screen",
      "issue": "CIRISClient#732"
     },
     {
@@ -2472,8 +3566,20 @@
      "issue": "CIRISClient#732"
     },
     {
+     "id": "holder-sheet-disabled-no-reason",
+     "card": "the dialog's button, disabled until a holder is chosen from the roster and the USB folder is filled, draws a reason by cause: the roster sentence when the node listed no holders, mobile.accord_sign_as_holder_needed otherwise",
+     "code": "the button is disabled and draws no reason",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "menu-items-disabled-no-reason",
+     "card": "found_accord and confer_duty are absent unless their condition holds (L5: an act that is not the reader's is absent, a disabled one says why)",
+     "code": "both are drawn disabled in a [+ New] menu, with no reason, when family is null or non-null respectively",
+     "issue": "CIRISClient#732"
+    },
+    {
      "id": "edition1-retired-acts",
-     "card": "admit, add-canonical, bless-CI, re-mint, re-scrub and co-scrub paste are removed on v62",
+     "card": "admit, add-canonical, bless-CI, re-mint, re-scrub, co-scrub paste, found-accord and confer-duty are removed on v62",
      "code": "they are removed for edition-2 and unknown nodes (AccordEditionGate) and still offered to edition-1 (0.5.x) nodes, which serve them",
      "issue": "CIRISClient#732"
     },
@@ -2496,10 +3602,22 @@
      "issue": "CIRISClient#736"
     },
     {
-     "id": "earlier-mesh-acts-in-english",
-     "card": "every notice and every refusal of the page is a sentence in the person's language, and none names a status",
-     "code": "the acts only an edition 1 node serves (a drill's count, announce, concur, admit, the canonical servers, the CI keys, the re-mint) compose theirs in English in the view model, and most read the status out of the error's text",
-     "issue": "CIRISClient#732"
+     "id": "cosign-offered-where-it-cannot-land",
+     "card": "Co-sign is offered on an invocation only when the device can take another holder's voice for it",
+     "code": "every pending invocation offers it. Server 0.7.8 lists a resumption short of voices among them (GET /v1/accord/invocations) and has no route that takes a second voice, so the press can only fail there",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "history-read-and-not-drawn",
+     "card": "on a device that lists its accord's history (`accord:history`, from server 0.7.7) the section draws what the answer holds",
+     "code": "the app reads GET /v1/accord/events there and keeps the drills and announcements, and the section still says \"This isn't available on this device yet.\" for every node but the earlier mesh's",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "refused-invocations-say-error",
+     "card": "a refused read of the pending invocations is the section's `refused` state, and the roster's \"not judged yet\" its `unknown` one; the page's error banner is for a read that failed",
+     "code": "the state word of a refused read is `error`, as of a failed one, and the banner comes for a refused family and for a roster the device has not judged yet too",
+     "issue": "CIRISClient#699"
     },
     {
      "id": "holder-signs-only-on-the-node",
@@ -2530,6 +3648,263 @@
    }
   },
   {
+   "id": "CSD-068",
+   "title": "Provision Accord Holder (the custody floor, in three steps)",
+   "file": "FSD/CSD/CSD-068-provision-accord-holder.md",
+   "group": "more",
+   "where": "More › rules",
+   "stage": "testable",
+   "model": {
+    "kind": "checked",
+    "states": 454,
+    "parts": 0
+   },
+   "cases": {
+    "total": 5,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "custody-tier",
+     "card": "custody is hardware_class + pq_custody: removable_offline + a DER chain, inside the self-signed key:record",
+     "code": "the provisioning screen reads custody_tier (portable_2fa) from a separate custody attestation; it is offered to edition-1 nodes only (AccordEditionGate)",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "holder-registration",
+     "card": "there is no registration: a holder is seated only by a bundle that names its record",
+     "code": "the client still has POST /v1/accord/holder, used for edition-1 nodes only",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "provision-no-confirm",
+     "card": "the call signs the holder's own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet's confirm sends (§2.3; provisional while the cell's undo is gap)",
+     "code": "btn_provision_holder_submit calls viewModel.provision() at the press; no sheet stands in front of it",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "provision-outcome-by-text",
+     "card": "a refusal is drawn as the node's answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and the token is read again",
+     "code": "every exception, a timeout included, goes through plainLanguageError, which picks the sentence by matching substrings of the message (no reason id: the 0.5.x node sends `{error}` with none), into the one provision_holder_error line; nothing is read again",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "submit-disabled-no-reason",
+     "card": "a disabled Provision says which step is missing (the acknowledgement, the key id or the USB folder)",
+     "code": "the button greys out and draws no reason; the three sentences (mobile.provision_holder_err_ack, _err_key_id, _err_usb) are drawn only by provision(), which the disabled button never calls",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "token-banner-english",
+     "card": "the token banner on this screen says its state, the tries left and Re-check in the person's language, from the locale bundle",
+     "code": "YubiKeyStatusBanner (CSD-069's file, drawn here too) writes English literals: \"CHECKING YUBIKEY…\", \"NO YUBIKEY DETECTED\", \"YUBI DETECTED — FIPS COMPLIANT — …\", \"PIN tries: … PUK tries: …\", \"⚠ STALE HOST LIBRARY — UPGRADE REQUIRED\" and the \"Re-check\" label; only its two failure lines are localized",
+     "issue": "CIRISClient#721"
+    }
+   ],
+   "flows": [
+    {
+     "name": "csd_068_provision_accord_holder",
+     "path": "testing/flows/csd-068-provision-accord-holder.yaml",
+     "runs": "every leg"
+    }
+   ],
+   "proof": {
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_068_provision_accord_holder",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_068_provision_accord_holder",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_068_provision_accord_holder",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_068_provision_accord_holder",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_068_provision_accord_holder",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
+   }
+  },
+  {
+   "id": "CSD-069",
+   "title": "Accord Genesis Ceremony (six keys, three humans, one artifact)",
+   "file": "FSD/CSD/CSD-069-accord-ceremony.md",
+   "group": "more",
+   "where": "opens from Accord, More › rules",
+   "stage": "building",
+   "model": {
+    "kind": "checked",
+    "states": 5482,
+    "parts": 0
+   },
+   "cases": {
+    "total": 15,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "family-envelope-ceremony",
+     "card": "obsolete on v62: no family envelope, no co-signed family, no assembled genesis",
+     "code": "the client still calls genesis/envelope, genesis/assemble and family/cosign, for edition-1 nodes only; a v62 or unknown node gets the offline-ceremony note instead of the screen (AccordEditionGate)",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "provision-no-confirm",
+     "card": "a provision has the token sign the holder's own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet's confirm sends (section 2.4; provisional while the cell's undo is gap)",
+     "code": "btn_ceremony_provision calls viewModel.provisionCurrent() at the press; no sheet stands in front of it",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "assemble-no-confirm",
+     "card": "Assemble puts the founders' genesis at the federation, which widens, so it opens a confirm sheet and the sheet's confirm sends (section 2.4; the row's family is provisional)",
+     "code": "btn_ceremony_assemble calls viewModel.assemble() at the press; no sheet stands in front of it",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "ceremony-outcome-by-text",
+     "card": "a refusal is drawn as the node's answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and something is read again (the token after a provision or a co-sign, the accord family after an assemble); the touch instruction is not left on screen once the call has ended",
+     "code": "every exception of provision, co-sign and assemble goes through plainLanguageError, which picks an English sentence by matching substrings of the message (the 0.5.x node sends `{error}` with no id; a 403 from the owner gate is told \"must run on the node's own host\"), into the one accord_ceremony_error line, and several of those sentences say \"node\" to the person; nothing is read again; while a provision runs its \"Provisioning … TOUCH your YubiKey\" instruction is the accord_ceremony_notice line, and a failed provision leaves it drawn beside the error; Assemble does not clear the last co-sign's notice, so it stays beside a failed assemble",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "register-at-answer",
+     "card": "a write is sent at a press, with its own three outcomes drawn (CSD5.md section 4, L12 and the three outcomes); the blocks have no registration, because the screen has no press for it",
+     "code": "provisionCurrent() sends POST /v1/accord/holder from the provision's answer, swallows a refusal or no answer into the notice (\"registration deferred to verify\") and advances to the next slot either way",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "last-slot-twice",
+     "card": "one roster row per slot (L1): a slot provisioned is not provisioned again",
+     "code": "after a failed or declined envelope the last slot's form comes back; provisioning it again appends a second ProvisionedKey for the same slot, so row_ceremony_slot_<label> is drawn twice and the holder touches the token again",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "spinner-tag-twice",
+     "card": "one progress line, drawn once (L1)",
+     "code": "the spinner is drawn inside whichever button is busy; while the last co-sign runs with Assemble already offered, both the co-sign and the assemble buttons draw it (only the co-sign one is tagged then)",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "disabled-no-reason",
+     "card": "a disabled Provision, Co-sign or Assemble says why beside it (the keys named in section 2.4 acts: what is missing, or that a call is running)",
+     "code": "each button greys out and draws no reason of its own; the insert note above the Provision button is drawn whatever the state, and Assemble, disabled only while a call runs, says nothing",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "ceremony-messages-english",
+     "card": "the step notices and the plain-language errors are localized by the screen, from a key plus the node's detail (the shape ProvisionAccordHolderViewModel uses, CSD-068 section 2.2)",
+     "code": "AccordCeremonyViewModel composes its notices and errors as English literals (\"Provisioning A1… TOUCH your YubiKey…\", the plainLanguageError sentences, \"Couldn't build the genesis envelope: …\")",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "screen-english",
+     "card": "the touch prompt and the token banner say what they say in the person's language, from the locale bundle",
+     "code": "TouchYubiKeyPrompt draws \"👆 Touch your YubiKey now\" and its sentence as English literals; the token banner's state, tries and Re-check are literals too (CSD-068 token-banner-english, the same composable)",
+     "issue": "CIRISClient#732"
+    }
+   ],
+   "flows": [
+    {
+     "name": "csd_069_accord_ceremony",
+     "path": "testing/flows/drafts/csd-069-accord-ceremony.yaml",
+     "runs": "draft"
+    }
+   ],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
    "id": "CSD-070",
    "title": "Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes)",
    "file": "FSD/CSD/CSD-070-commons.md",
@@ -2545,7 +3920,14 @@
     "total": 13,
     "tested": 0
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "id": "offered-where-the-device-has-none",
+     "card": "the page is offered only where the device serves the commons routes (section 3)",
+     "code": "the page is in the app's navigation whatever the device serves, so on a server from 0.6 on it opens on a form that can only answer that it isn't available",
+     "issue": "CIRISClient#722"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
@@ -2597,12 +3979,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1262,
+    "states": 398,
     "parts": 0
    },
    "cases": {
-    "total": 20,
-    "tested": 20
+    "total": 18,
+    "tested": 18
    },
    "gaps": [
     {
@@ -2615,12 +3997,6 @@
      "id": "iphone-own-start-page-english",
      "card": "the reason under the title is in the language of the person and the words of the runtime are in the log (section 1); where CIRIS has ended on an iPhone the person is told to close it and open it again (section 2.3)",
      "code": "until CIRIS first answers, an iPhone shows a page written in Swift, and only its waiting line comes from the bundle. Its steps, title, reasons and buttons are English, the reason is what the runtime said (`runtime.error`) where it said something, and after the runtime has ended its Retry starts nothing (`PythonBridge.startRuntime`) and nothing says to open the app again",
-     "issue": "CIRISClient#723"
-    },
-    {
-     "id": "lines-garbled-in-eleven-languages",
-     "card": "every line of this page and of Login is in the language of the person, and a sentence that names Retry calls it what the button does (section 1)",
-     "code": "in eleven languages some are not. Half English (most in mr, my, ta, te and th, some in am and vi): the title of a start that failed (`mobile.startup_engine_failed`; in am the engine could not start to a pumpkin), the labels of the lights (`startup_services`, `startup_services_count`, `startup_attestation_complete`, `startup_environment_ready`), the status line (`startup_starting_server`, `status_connecting_ciris`, `status_loading_services`, `status_refreshing_token`, `status_starting_python`) and on Login `login_back`, `login_local` and `login_username`. Garbled (am): `status_authenticating`, `login_error_google_config`. Arabic (fa): `startup_services`, `startup_starting_server`, `status_connecting_ciris`. With a Bengali ending (pa): `setup.welcome_title`. `startup_fatal_disk_space_hint` calls Retry something else than the button does (bn, hi, my, pa, te)",
      "issue": "CIRISClient#723"
     }
    ],
@@ -2642,7 +4018,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 23952,
+    "states": 22768,
     "parts": 0
    },
    "cases": {
@@ -2687,7 +4063,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2575464,
+    "states": 2598000,
     "parts": 0
    },
    "cases": {
@@ -2712,12 +4088,6 @@
      "card": "after a Start over the name is filled in and a line under it says what the name means for the CIRIS ID; the model has no setup before this one, so its name starts blank and it asks the person to type it",
      "code": "loadPreviousName fills the name and YouStep draws previousNameLine under it",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "owner-steps-not-modelled",
-     "card": "every way into the wizard is one the model follows",
-     "code": "a signed-in owner opens it on Your agent, for the assistant alone (`IdentityPath.OWNER`, section 2.6); the model starts at step 1 and knows two paths. A third would come on top of 2,575,464 states of a bound of 3,000,000, and on top of CSD-147; what it takes was not measured. Your agent as a card of its own, which CIRISClient#615 names, would hold both ways in",
-     "issue": "CIRISClient#615"
     },
     {
      "id": "named-provider-rows-not-modelled",
@@ -2746,11 +4116,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -2767,7 +4232,7 @@
    },
    "cases": {
     "total": 22,
-    "tested": 18
+    "tested": 17
    },
    "gaps": [
     {
@@ -2780,12 +4245,6 @@
      "id": "phone-node-not-ended",
      "card": "Stop ends the node this app runs on this device, and Restart ends it and starts it again: on a phone as on a desktop",
      "code": "on Android and iOS the node runs inside the app's own process, and the runtime's shutdown() only forgets it there, so neither press ends it. The app asks the address whether something still answers, and says that CIRIS is still running and that the app couldn't stop it. Android's own start can end a running node, through its local shutdown route (PythonRuntime.android.kt, shutdownExistingServer); neither press uses that",
-     "issue": "CIRISClient#714"
-    },
-    {
-     "id": "parts-stay-with-the-first-device",
-     "card": "this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do",
-     "code": "Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after \"Connected to ...\" the app's requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)",
      "issue": "CIRISClient#714"
     }
    ],
@@ -2819,12 +4278,6 @@
      "id": "wider-scopes-offered-and-not-sent",
      "card": "the picker offers the scopes a claim may name: this node's own `data.cohort_scopes`",
      "code": "claimAdmin checks the choice against three of its own, so the four widest (affiliations, species, biosphere, federation), offered under More options at a node that declares them, end in an English sentence that names the three, and nothing is sent. At those scopes others can see who owns the device, so sending them needs the question first",
-     "issue": "CIRISClient#715"
-    },
-    {
-     "id": "group-scopes-offered-and-never-signed",
-     "card": "the picker offers the scopes a claim may name; a group scope is for an unannounced node joining that group",
-     "code": "the node lists family, community and affiliations among its scopes and signs an owner binding only at self, federation, species and biosphere (CIRISServer 0.7.8, src/auth/ownership.rs:648-665). So of the three scopes that are sent only self can land: a claim for the family or a community ends in \"The owner binding couldn't be signed, so the other device wasn't claimed.\", with no word that the choice was the reason, and every further try ends the same way. Sending affiliations too would add a third such choice",
      "issue": "CIRISClient#715"
     }
    ],
@@ -2890,7 +4343,7 @@
    },
    "cases": {
     "total": 6,
-    "tested": 5
+    "tested": 0
    },
    "gaps": [
     {
@@ -2900,10 +4353,58 @@
      "issue": "CIRISServer#669"
     },
     {
+     "id": "unanswered-drawn-as-unreachable",
+     "card": "until the declaration is answered the notice says it is being asked (CSD/5 L3), and a re-ask (Check again, or the backoff) drops the last answer while it is out",
+     "code": "the app's probe starts as NodeCapabilities.UNREACHABLE, so before the first answer the notice says this device did not answer (mobile.verify_unreachable_*) and offers Check again; and every re-ask leaves the last answer drawn until the next one lands",
+     "issue": "CIRISClient#722"
+    },
+    {
      "id": "probe-answer-is-the-apps",
      "card": "as modelled, the declaration is asked when the screen opens (`caps = idle`, then the probe)",
      "code": "the declaration is the app's: asked at launch, on a node switch and until answered, and kept per node URL, so the screen opens on the last answer for this device. That is right for one question about one device; CSD/5 has no way to write a read the shell holds before a screen opens",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "not-served-drawn-as-no-answer",
+     "card": "a 404 from the lookup is the node saying it does not serve it (`not_on_this_node`), drawn with the notice's words for that fact (mobile.verify_absent_title); a 429 from the AI assistant's rate limiter is its no (`refused`, keyed on error: rate_limit_exceeded), drawn as wait and check again (a sentence the bundle does not hold yet); only no answer is drawn as a check that could not be made",
+     "code": "lookupAgentHash turns every non-2xx into Unavailable(\"the node answered HTTP 404\", or 429) without reading the body, and the card draws it as \"Could not check\" and \"the registry did not answer\" (mobile.verify_unavailable_*), with that English reason appended",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "resubmit-keeps-old-answer",
+     "card": "pressing Check drops the last answer while the new check is out (CSD/5 L3)",
+     "code": "submit sets inFlight and launches without clearing `result`, so pressing Check again on the same hash leaves the last verdict drawn until the new one lands",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "edit-while-checking-waits",
+     "card": "editing the hash while a check is out lets that check go: its answer is dropped and Check is enabled for the new hash",
+     "code": "the edit clears the result, but inFlight stays set until the old check returns (up to its 10 s timeout), so Check stays disabled for the new hash; the old answer is then discarded",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "submit-reason-not-drawn",
+     "card": "Check, disabled, says why: a build hash is needed, or a check is out (mobile.common_required stands in; the bundle has no sentence for either)",
+     "code": "the button is disabled with no words",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "words-built-in-code",
+     "card": "every word the screen draws is in the person's language, from the bundle, and says \"this device\", not \"node\" (the registry's raw status token excepted: it is the registry's, drawn as sent)",
+     "code": "a record's date is drawn as the English \"registered <date>\", and Unavailable's reasons are English sentences built in CIRISApiClient (\"the node answered HTTP 404\", \"the node answered about a different build than the one asked about\", \"the node returned a record without the hash it verified\", or an exception's own message), appended to the bundle's sentence",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "back-ignores-entry",
+     "card": "Back returns to the screen that opened this one: Manage nodes (CSD-035), or AI assistants you own (CSD-132)",
+     "code": "Back, and the shell's back, always go to Manage nodes, so a person who pressed Check its build on My devices lands on a screen under More they did not come from",
+     "issue": "CIRISClient#722"
+    },
+    {
+     "id": "absent-names-another-node",
+     "card": "the notice of a device without the registry says that it can't check builds, and names another device only once a server serves the lookup (`registry-lookup-not-served`)",
+     "code": "mobile.verify_absent_body ends with Another node can, in every language, and no released server serves GET /v1/registry/lookup",
+     "issue": "CIRISClient#722"
     }
    ],
    "flows": [
@@ -2948,6 +4449,105 @@
    }
   },
   {
+   "id": "CSD-090",
+   "title": "Duty Conferral (two holders hand someone the authority to moderate)",
+   "file": "FSD/CSD/CSD-090-duty-conferral.md",
+   "group": "more",
+   "where": "opens from Accord, More › rules",
+   "stage": "building",
+   "model": {
+    "kind": "checked",
+    "states": 19618,
+    "parts": 5
+   },
+   "cases": {
+    "total": 19,
+    "tested": 0
+   },
+   "gaps": [
+    {
+     "id": "duty-from-accord",
+     "card": "duties come from the trust root (trust:confers:v1), not the accord",
+     "code": "the client confers duties through accord duty/propose and duty/cosign on edition-1 nodes; on v62 and unknown nodes the card is not offered and the screen shows the edition note (AccordEditionGate), and no trust-root conferral is built",
+     "issue": "CIRISClient#441"
+    },
+    {
+     "id": "checks-at-press",
+     "card": "Propose is offered once a subject, at least one duty, a holder and a USB folder are given and no call is out; Cosign once a partial is held and not yet adopted, a holder and a USB folder are given and no call is out; a disabled one says why beside it (section 2.1)",
+     "code": "Propose is enabled whenever no call is out and Cosign whenever a partial is held and no call is out; each checks the form at the press and writes an English sentence into the duty_error line (\"Enter the fed-ID (key_id) of the self ...\", \"Pick at least one duty ...\", \"Enter the accord holder's key_id and the ML-DSA USB folder ...\"); neither draws a reason, and the keys section 2.1 names are the closest ones the bundle has",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "cosign-after-adopted",
+     "card": "once the grant is adopted there is nothing left to co-sign: Cosign is disabled",
+     "code": "applyResult keeps the partial the adopting answer returns (the 0.5.x node always sends one, src/accord_duty.rs:582-591), so Cosign stays enabled after adoption and a further holder's press sends the adopted partial again",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "cosign-no-confirm",
+     "card": "the co-signature that can adopt the grant puts the duty edge down at the federation, which CC's cell confirms (trust:{job}:{version} authorize, provisional), so Cosign opens a confirm sheet that states the grant (subject, duties, depth), the holder and the USB folder, and the sheet's confirm sends (section 2.1)",
+     "code": "btn_duty_cosign calls viewModel.cosign() at the press; no sheet stands in front of it",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "partial-outlives-form",
+     "card": "the held partial was signed over the subject, duties and depth of its propose; editing any of them lets go of it, so a co-signature never signs values the form no longer shows (CSD5.md L12)",
+     "code": "setSubjectKeyId, toggleDuty and setDelegationDepth change the form and keep the partial; Cosign then signs the partial's subject, duties and depth while the form shows the new ones",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "duty-outcome-by-text",
+     "card": "a refusal is drawn by its reason id (the 0.5.x node answers `{error, reason_id}`, src/accord_duty.rs:160-166); a call that got no answer (a timeout, no connection, a 5xx) is drawn apart from a refusal as not known, and the token is asked again",
+     "code": "propose and cosign throw on any non-2xx with the status and up to 200 characters of the raw body; friendly() picks an English sentence by matching \"401\", \"403\", \"404\" or \"timed out\" in that text and otherwise draws \"<prefix>: <message>\", raw body included, in the one duty_error line; two of its sentences say \"node\" to the person, and the 403 one tells them to sign in as the owner, where the 0.5.x route's 403 is its loopback guard (src/compose.rs:1959-1961); nothing is read again",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "outcome-out-of-view",
+     "card": "what a proposal or a co-signature came to is said where the person who pressed looks",
+     "code": "duty_error is drawn at the top of the page, above the token's banner, and Propose and Cosign stand at its end: in a window of 1200 by 800 a refused press changes nothing in view (seen in the app on 2026-12-24)",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "roster-failure-as-none",
+     "card": "a holder roster not answered yet is said to be read, and one that could not be read is said as such, each apart from a roster the node answered empty",
+     "code": "the screen provides no LocalAccordRosterRead, so HolderSignInputs reads ANSWERED and draws \"No accord holders on this device yet.\" while the roster is still being read and for a failed read too; the view model logs the failure and leaves the list empty",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "menu-source-unsaid-while-asking",
+     "card": "the duty menu says it is this app's own copy whenever it is not the node's set, which includes before the node has answered",
+     "code": "DutySourceLine draws nothing for CatalogueSource.NotLoaded, so until GET /v1/vocabulary answers the compiled list is drawn as if it were the node's",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "ladder-source-unsaid",
+     "card": "the \"what this unlocks\" read-out says when it is this app's compiled ladder (GET /v1/operations not answered, or failed)",
+     "code": "the read-out is drawn from LadderRung.fallback() until the node answers and after a failed read, under duty.ladder_note, which says the rungs are this device's own; the view model's ladderSource is read by no screen",
+     "issue": "CIRISClient#732"
+    },
+    {
+     "id": "source-stale-on-return",
+     "card": "each visit asks who is conferring afresh and draws the loading line until it is answered",
+     "code": "the view model lives as long as the app (CIRISApp.kt:1694); load() asks the family again without clearing the last answer, so on a later visit the family (or the last error) is drawn while the new read is out",
+     "issue": "CIRISClient#732"
+    }
+   ],
+   "flows": [
+    {
+     "name": "csd_090_duty_conferral",
+     "path": "testing/flows/drafts/csd-090-duty-conferral.yaml",
+     "runs": "draft"
+    }
+   ],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
    "id": "CSD-091",
    "title": "User chat (one room, two people, every message an attestation)",
    "file": "FSD/CSD/CSD-091-user-chat.md",
@@ -2960,8 +4560,8 @@
     "parts": 0
    },
    "cases": {
-    "total": 26,
-    "tested": 26
+    "total": 23,
+    "tested": 23
    },
    "gaps": [
     {
@@ -3035,11 +4635,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_092_share_contact_code",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_092_share_contact_code",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_092_share_contact_code",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_092_share_contact_code",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_092_share_contact_code",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -3477,7 +5172,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 7777,
+    "states": 5185,
     "parts": 0
    },
    "cases": {
@@ -3522,12 +5217,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1471736,
+    "states": 881336,
     "parts": 0
    },
    "cases": {
-    "total": 23,
-    "tested": 15
+    "total": 18,
+    "tested": 0
    },
    "gaps": [
     {
@@ -3549,9 +5244,69 @@
      "issue": "CIRISClient#736"
     },
     {
+     "id": "lineage-head-unread",
+     "card": "the lineage head is read before attaching (CC 3.2 T4a / T6); GET /v1/trust-root/lineage-head serves the head chain since 0.7.0",
+     "code": "no client method reads GET /v1/trust-root/lineage-head; the import attaches with no head",
+     "issue": "CIRISClient#734"
+    },
+    {
+     "id": "listing-wire-shape",
+     "card": "the listing is read in the shape CIRISServer v0.7.5 sends: {owner, roots[{root, bundle, owner_accepts}], entrenched, banner, held, valid, has_head, forks, other_roots, statements} (src/trust_root_api.rs:63-101); a root is named by `root` and its acceptance is `owner_accepts`",
+     "code": "TrustRootListingDto reads posture and roots[{root_key_id, root_kind, accepted, verdict}] (the 0.5 shape), so on v0.7.5 the posture reads as a state this app does not know, every root is drawn with a blank id and every line of it as not said, Un-trust is offered on every root, and it sends DELETE /v1/trust-root/ with an empty id, which no route of the node matches: the node passes it to the AI assistant or answers a bare 404 (src/compose.rs:1612-1626), drawn as trust_root_untrust_not_on_this_node, and nothing is withdrawn",
+     "issue": "CIRISClient#629"
+    },
+    {
+     "id": "loopback-refusal-unread",
+     "card": "off this device the answer is the loopback sentence (trust_root_loopback_only), a fact about place, never the generic refusal block; v0.7.5 answers 403 {reason_id: auth.loopback_only} (src/auth/loopback.rs require_loopback, src/auth/refusal.rs:67-71)",
+     "code": "trustRootFailure maps a 403 to LoopbackOnly only when reason_id is absent or trust_root.loopback_required, so the v0.7.5 refusal is drawn as an unnamed refusal under trust_root_error and the loopback block is never drawn",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "import-wire-shape",
+     "card": "adopting sends what the v0.7.5 door reads, {statements: [hex]} or {statements_base64: [...]} (src/trust_root_api.rs:114-152), and reads {placed, entrenched, banner} (:154-161); fact 2 of the confirm names the root the statements found",
+     "code": "importTrustRoot sends {bundle, allegiance_from?}, which v0.7.5 reads as no statements and refuses 400 trust_root.malformed_body (:150-151) every time; TrustRootImportResult reads installed/accepted, which v0.7.5 does not send; seedCharterRoot looks for a genesis-charter attestation a v62 seed does not carry",
+     "issue": "CIRISClient#629"
+    },
+    {
+     "id": "served-bundle-frozen",
+     "card": "the seed card shows the genesis this device runs on, for the out-of-band compare of its object id (section 1.1): on v0.7.5 GET /v1/trust-root/lineage-head answers that id as `genesis`, with the head and the lineage's family_key_id (src/trust_root_api.rs:265-322, :371), and GET /v1/trust-root/statements serves the statements themselves (serve_bundle :234-247, :369)",
+     "code": "getTrustRootBundle reads GET /v1/trust-root/bundle, which v0.7.5 answers with the frozen v4 registry body for old Verify releases, the same bytes on every node (:325-334, :375). Its served_by is an object ({node_key_id, accepts_this_root}) where TrustRootBundleDto reads a string, so the decode throws and servedBundleRead(e) draws no seed card at all (TrustRoot.kt:126-128); were it read, its fingerprint would be the v4 registry's, not this device's genesis",
+     "issue": "CIRISClient#721"
+    },
+    {
      "id": "untrust-behind-confirm",
      "card": "withdrawing this device's acceptance takes one step: the row is trust:{job}:{version} withdraw, whose pinned confirm cell is false (a way out, L6)",
      "code": "Un-trust opens a destructive ConfirmSheet (sheet_trust_root_untrust) and sends only from its confirm",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "refusal-ids-unread",
+     "card": "each refusal v0.7.5 sends has its own sentence: trust_root.genesis_unreadable, trust_root.malformed_body, trust_root.import_refused, trust_root.withdraw_failed, trust_root.no_root, auth.loopback_only",
+     "code": "trustRootRefusalKey knows only the 0.5 ids, so genesis_unreadable, malformed_body and import_refused are drawn as This device refused ({id})",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "untrust-copy-way-back",
+     "card": "no copy promises a way back this screen does not offer: on v0.7.5 an import writes no acceptance (src/trust_root_api.rs:153-161) and no other route this screen reaches writes one (section 2.2)",
+     "code": "mobile.trust_root_untrust_signs tells the person that adopting the seed again restores trust",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "adopt-copy-acceptance",
+     "card": "the adopt confirm says who signs what the import writes: on v0.7.5 the import places the holders' signed genesis statements and this device signs nothing (src/trust_root_api.rs:153-161)",
+     "code": "mobile.trust_root_import_signs says this device writes its own acceptance, and the owner's too",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "adopt-copy-trusts",
+     "card": "fact 2 of the adopt confirm says what the import changes: on v0.7.5 it places a bundle of a lineage this device already holds (a later bundle, or the one in force again) and makes no root trusted; a first bundle of any other lineage is refused, since the route passes the door no anchor (src/trust_root_api.rs:123-128, :153)",
+     "code": "mobile.trust_root_import_what says \"It will trust {root}, and every trace:* row it serves will rest on that root\", and mobile.trust_root_import_what_unknown says it will trust the root the charter names",
+     "issue": "CIRISClient#721"
+    },
+    {
+     "id": "untrust-way-back-not-offered",
+     "card": "on a device whose server serves it (0.7.7 and later), a root this device holds and no longer trusts offers to be trusted again (section 2.2)",
+     "code": "no client method calls POST /v1/trust-root/{root_key_id}/accept (CIRISServer#1079, src/trust_root_api.rs:225-277 at 0.7.8), so from this app an un-trust cannot be taken back",
      "issue": "CIRISClient#721"
     }
    ],
@@ -3579,7 +5334,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 43760,
+    "states": 24382,
     "parts": 0
    },
    "cases": {
@@ -3598,6 +5353,24 @@
      "card": "an invitation to a household is drawn where the person invited can reach it, as a community's is: in Waiting for you at the top of Chats and at its permanent home, People, on that group's page (CSD-149 section 2.5)",
      "code": "only HouseholdPanel draws the inbox's family rows (InvitationsInbox(..., KIND_FAMILY)); only the LayerFamily arm of CIRISApp.kt composes HouseholdPanel, and no press of the shell reaches that arm (LayerFamily and HouseholdMembers open only each other; CSD-100 gap hub-not-reached). The other inboxes (Chats, ChatsScreen.kt, which a person reaches; the community hubs, CommunitiesScreens.kt) pass KIND_COMMUNITY, and inboxFor keeps only that kind, so a household invitation is drawn nowhere reachable",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "inviter-not-named",
+     "card": "the person invited sees who sent each invitation, by the name this device has for them (section 1), from 0.6 on too",
+     "code": "in a private group (every group this app founds) the inbox row's proposer_key_id is a key the inviter has in that group alone, so the row says \"You're invited to a group\" and \"This device can't tell who invited you.\", also where the inviter is a contact. The sealed invitation carries the person (inviter_person, src/rooms.rs:1623 at 0.7.8, sent from 0.7.7); GET /v1/self/invites doesn't pass it on (src/membership_invites.rs:143-175)",
+     "issue": "CIRISClient#742"
+    },
+    {
+     "id": "declined-inviter-stays-silent",
+     "card": "a declined invitation is final for that invitation, and asking again is a new proposal (CC 3.1.3.2), which the person invited sees and answers",
+     "code": "a node from 0.6 on shows no later proposal by somebody who was declined in that room (invitation_held, src/rooms/leave.rs:222-250 at 0.7.8, whose note says to look at it again once a person can block somebody, CIRISServer#1035); the inbox can only say so before a Decline is pressed",
+     "issue": "CIRISClient#742"
+    },
+    {
+     "id": "sent-invitations-not-listed",
+     "card": "the person who invited sees the invitation waiting until it is answered or expires (section 1)",
+     "code": "from 0.6 on GET /v1/communities/{id}/invites is always empty (src/communities.rs:740-751 at 0.7.8), and a decline is kept on the inviter's device without a route that shows it, so the group's page says that sent invitations aren't listed there",
+     "issue": "CIRISClient#742"
     },
     {
      "id": "withdraw-confirmed",
@@ -3782,11 +5555,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_110_two_person_chat",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_110_two_person_chat",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_110_two_person_chat",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_110_two_person_chat",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_110_two_person_chat",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -4078,11 +5946,106 @@
     }
    ],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_133_my_devices",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_133_my_devices",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "csd_133_my_devices",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "csd_133_my_devices",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "csd_133_my_devices",
+       "kind": "flow",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -4094,12 +6057,12 @@
    "stage": "sketched",
    "model": {
     "kind": "checked",
-    "states": 2467322,
+    "states": 2490960,
     "parts": 0
    },
    "cases": {
     "total": 27,
-    "tested": 26
+    "tested": 2
    },
    "gaps": [
     {
@@ -4115,9 +6078,147 @@
      "issue": "CIRISClient#531"
     },
     {
+     "id": "rejoin-alert-undrawn",
+     "card": "L12: a Rejoin sends the kind and the alert of the first join again, and states both at the press",
+     "code": "both Rejoin buttons say only Rejoin; the kind is on screen as call_ready, and the alert chosen before the first join is sent again (wantsAlert) and drawn nowhere",
+     "issue": "CIRISClient#720"
+    },
+    {
      "id": "media-no-disclosure",
      "card": "L10: each picture (media_call_self, media_call_video_<stream>) is drawn with alt text and an AI-generation disclosure (CC 3.4.14): a camera or a screen, never generated",
      "code": "the pictures carry a contentDescription and no disclosure",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "save-dead-control",
+     "card": "L9: until CIRISPersist#1067 there is no save control, only the line saying saving is not ready",
+     "code": "opt_call_save_mine is a Save button drawn with enabled = false that nothing can enable",
+     "issue": "CIRISPersist#1067"
+    },
+    {
+     "id": "leave-no-answer-no-reread",
+     "card": "L3: a leave with no answer, or refused, says the node did not confirm it and reads the call again (reach)",
+     "code": "CallSession.leave sets leaveUnconfirmed and draws txt_call_left_unconfirmed under the Left line, but does not re-read reach",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "bar-leave-unconfirmed-unseen",
+     "card": "L3: a Leave pressed on the call bar that the node did not answer says \"left, not confirmed\" (txt_call_left_unconfirmed) where the person can see it, as Leave on the call screen does",
+     "code": "ActiveCalls.leave leaves, then closes the view model and the bar goes; the screen the person is on shows nothing of an unanswered leave",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "call-error-drawn-as-refusal",
+     "card": "L3: a join with no readable answer is the join block's error state",
+     "code": "a frames socket that does not open is drawn as state_call_refused with call.plumbing, the words of a node refusal; the only cannot-connect line, call_not_connecting, is drawn when there is no call view model, which the Call action never allows",
+     "issue": "CIRISClient#699"
+    },
+    {
+     "id": "public-room-call-shown",
+     "card": "0.6: a public room has no call (409 call_room_has_no_key, pending CIRISConstitution#245), so the room offers no Call action",
+     "code": "ChatScreen shows btn_chat_call for every room on a node that declares chat:call",
+     "issue": "CIRISClient#740"
+    },
+    {
+     "id": "state-blocks-untagged",
+     "card": "the state blocks `access`, `h264` and `join` each say which state they are in by a state tag (state_call_access__idle, state_call_h264__idle, state_call_join__populated)",
+     "code": "the choice of voice or video is drawn with no tag for `access` idle, the H.264 card says its state as a value of card_call_h264, and a call with people in it has no tag for `join` populated",
+     "issue": "CIRISClient#702"
+    },
+    {
+     "id": "tile-tag-joined-in-code",
+     "card": "a tile is tagged per member (row_call_tile.<member>)",
+     "code": "the tag is put together in the code from row_call_tile_ and the member key, so a run that reads the card's tag for it finds none",
+     "issue": "CIRISClient#702"
+    },
+    {
+     "id": "connecting-only-until-ready",
+     "card": "`connecting` is present for the whole of a call (the model holds no ready event, and says so)",
+     "code": "txt_call_connecting and txt_call_not_reached are drawn until the node says ready, and not after",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "relay-row-only-while-relaying",
+     "card": "`relay` is present for the whole of a call",
+     "code": "row_call_relay.self is drawn only while this device carries the call for somebody",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "stage-not-built",
+     "card": "2.8: the people fill the page: everyone, focus or a shared screen; a picked tile; pages; tiles that keep their place",
+     "code": "pictures and names stand one under the other in a scrolling column, with no arrangement to choose and no pages",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "panel-more-people-not-built",
+     "card": "2.8: one panel at a time, with People and More; relaying, the codec, saving and details are in More",
+     "code": "there is no People and no More: the relay switch, the H.264 card and the saving lines are in the call itself, and before it",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "notice-not-ranked",
+     "card": "2.8: one notice at a time in a fixed order, the rest counted",
+     "code": "every line that is true is drawn, one under the other",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "status-line-and-time",
+     "card": "2.8: one line under the name, ending in the running time",
+     "code": "the lines stand in the column, and no time is shown",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "alert-choices-always-open",
+     "card": "2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there",
+     "code": "the three choices are always open, the H.264 card and the saving lines are under them, and that the call ends with the app, on a phone, is not said",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "ended-page-not-built",
+     "card": "2.8: after a call the page says how long it was and offers the way back to the chat, on a phone too",
+     "code": "the page says why it ended and offers Rejoin; a phone has only the system's back",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "left-unnamed",
+     "card": "2.8: {who} left the call, with the name",
+     "code": "the line says Someone left the call for everybody",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "contact-added-later-unnamed",
+     "card": "2.8: a contact who is not named yet makes the app read the contacts again",
+     "code": "the call names people from the contacts read when the app or People opened, so somebody added later is a piece of their key",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "decodes-what-is-hidden",
+     "card": "2.8: only what is drawn is decoded",
+     "code": "every stream is decoded whether or not its picture is on screen",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "ring-banner-old-look",
+     "card": "2.8: a ring shows the name, the kind of call and two round buttons",
+     "code": "the banner has one sentence and two text buttons",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "sharing-unseen-elsewhere",
+     "card": "2.8: while a share lives, the top line and the call bar say so, with Stop beside it",
+     "code": "only the call screen says it, under the call's content, and the bar says nothing of a share",
+     "issue": "CIRISClient#697"
+    },
+    {
+     "id": "unread-in-call",
+     "card": "2.8: the Chat control carries the number of new messages while the chat is closed",
+     "code": "it reads Chat or Hide chat and counts nothing",
+     "issue": "CIRISClient#720"
+    },
+    {
+     "id": "muted-speech-unsaid",
+     "card": "2.8: speaking while muted says so, with Unmute",
+     "code": "nothing listens while muted: the sound is dropped before anything looks at it",
      "issue": "CIRISClient#720"
     }
    ],
@@ -4282,17 +6383,10 @@
    "where": "no screen of its own yet",
    "stage": "envisioned",
    "model": {
-    "kind": "draft"
+    "kind": "none"
    },
    "cases": null,
-   "gaps": [
-    {
-     "id": "dictionary-lookup-not-served",
-     "card": "a lookup of a word in one language: the entries this device holds for it, each with its language and its source, or that it holds none, that it has no dictionary to search, its refusal in its own words, or that it could not be searched (the draft's read `entries`)",
-     "code": "no screen draws this card, no client call makes the lookup and no server serves one: python/ciris_server/routes.tsv of CIRISServer v0.7.5 and v0.7.8 has no article, content or lookup route, neither version links NodeCore (Cargo.toml:123), CIRISAgent 3.0.13 has no such route, and no NodeCore compose answers the question (section 3). So the read `entries` is `via: none` and carries `answer = not_served`",
-     "issue": "CIRISClient#737"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -4610,34 +6704,129 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1661510,
+    "states": 1667354,
     "parts": 0
    },
    "cases": {
     "total": 226,
-    "tested": 174
+    "tested": 183
    },
    "gaps": [
     {
      "id": "link-no-reread",
      "card": "a link that got no answer is read back before the line says it did not land",
-     "code": "OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing: the node (0.7.8) has no route that lists an owner's linked sign-ins (CIRISServer#1064). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)",
+     "code": "OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner's linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)",
      "issue": "CIRISClient#739"
     },
     {
      "id": "options-no-reread",
      "card": "privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land",
-     "code": "SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing: the node (0.7.8, src/setup_options.rs) answers that read with what can be chosen and its defaults, before a choice and after one, and never with what it keeps. Sending the same options again is harmless: they take the place of the ones before",
+     "code": "SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing",
      "issue": "CIRISClient#739"
     }
    ],
    "flows": [],
    "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
+    "linux": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "windows": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "macos": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "CI runner",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "CI runner"
+      }
+     ],
+     "not_run": []
+    },
+    "android": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "Android emulator",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "Android emulator"
+      }
+     ],
+     "not_run": []
+    },
+    "ios": {
+     "verdict": "pass",
+     "run": 50812987883,
+     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+     "date": "2026-12-21T13:38:09Z",
+     "host": "iOS simulator",
+     "checks": [
+      {
+       "check": "first run",
+       "kind": "first run",
+       "verdict": "pass",
+       "run": 50812987883,
+       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
+       "date": "2026-12-21T13:38:09Z",
+       "client": "0.6.18",
+       "host": "iOS simulator"
+      }
+     ],
+     "not_run": []
+    }
    }
   },
   {
@@ -4672,7 +6861,7 @@
     {
      "id": "shell-moderation-everyone",
      "card": "Moderation's Everyone form is under More, rules (section 2.7); its group form is on the group's page",
-     "code": "More's rules row holds Accord and Constitutional only, so Moderation is reached from a group's page and from a message in a chat, never in its Everyone form; the node does not serve that form yet",
+     "code": "More's rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group's page and from a message in a chat, never in its Everyone form; the node does not serve that form yet",
      "issue": "CIRISServer#1035"
     }
    ],
@@ -4709,86 +6898,6 @@
      "issue": "CIRISClient#735"
     }
    ],
-   "flows": [],
-   "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
-   }
-  },
-  {
-   "id": "CSD-151",
-   "title": "Modules (what this device runs beyond being a device, and the switch for each)",
-   "file": "FSD/CSD/CSD-151-modules.md",
-   "group": "unplaced",
-   "where": "no screen of its own yet",
-   "stage": "sketched",
-   "model": {
-    "kind": "draft"
-   },
-   "cases": null,
-   "gaps": [
-    {
-     "id": "modules-list-not-built",
-     "card": "the list of the modules this device's build carries, each with its manifest, its switch and its state (the draft's read `modules`), and a switch for each (the draft's writes `turn_on` and `turn_off`)",
-     "code": "no screen draws this card and the client makes no call for it (nothing under client/ names a /v1/modules path). No node serves one: CIRISServer next/0.7.8 (7d7fee6) has no module set and no /v1/modules in routes.tsv, and a node runs at most one adapter, chosen by which program was installed (src/compose.rs:152). A node with no AI assistant answers the path with a 404 and no body; one with an AI assistant hands it on (src/compose.rs:1694-1701), the AI assistant hands it back (it is none of its prefixes, CIRISAgent ciris_engine/logic/runtime/brain_adapter.py:75-90), and the node answers the plain-text 404 of src/proxy.rs:127-128. So the read `modules` is `via: none` and carries `kind = not_served`, and the two writes name no route",
-     "issue": "CIRISClient#745"
-    }
-   ],
-   "flows": [],
-   "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
-   }
-  },
-  {
-   "id": "CSD-152",
-   "title": "Block a person (one panel, from wherever you meet them)",
-   "file": "FSD/CSD/CSD-152-block-a-person.md",
-   "group": "unplaced",
-   "where": "its entry names no placed screen",
-   "stage": "building",
-   "model": {
-    "kind": "checked",
-    "states": 25,
-    "parts": 0
-   },
-   "cases": {
-    "total": 12,
-    "tested": 12
-   },
-   "gaps": [],
-   "flows": [],
-   "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
-   }
-  },
-  {
-   "id": "CSD-153",
-   "title": "Flagged in a chat (a moderator's flag, and the list of what is flagged)",
-   "file": "FSD/CSD/CSD-153-flagged-in-a-chat.md",
-   "group": "chats",
-   "where": "Chats › a row of the list",
-   "stage": "building",
-   "model": {
-    "kind": "checked",
-    "states": 22,
-    "parts": 0
-   },
-   "cases": {
-    "total": 8,
-    "tested": 8
-   },
-   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,

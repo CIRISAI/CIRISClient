@@ -174,8 +174,6 @@ fun main() {
         val server = TestAutomationServer.getInstance(port)
         // The A/B arm's UX variants (CIRIS_VARIANT_*), read here and only here: test mode is on.
         ai.ciris.mobile.shared.testing.UxVariants.load(System.getenv(), testMode = true)
-        // The pretend call to look at the call's page with (CIRIS_TEST_PRETEND_CALL), read here and only here too.
-        ai.ciris.mobile.shared.ui.screens.PretendCall.load(System.getenv(), testMode = true)
 
         // Configure shared module TestAutomation to delegate to our server
         TestAutomation.configure(

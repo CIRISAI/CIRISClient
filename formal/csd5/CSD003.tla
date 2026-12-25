@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 4401 distinct states with this model; TLC
+   The Python explorer reaches 1401 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,7 +16,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_kind = "-"]
 Ask_family(s) == [s EXCEPT !.r_family = "pending", !.c_family_kind = "-"]
-Ask_halt(s) == [s EXCEPT !.r_halt = "pending", !.c_halt_standing = "-", !.c_halt_armed = "-"]
+Ask_halt(s) == [s EXCEPT !.r_halt = "pending", !.c_halt_standing = "-"]
 Ask_holders(s) == [s EXCEPT !.r_holders = "pending", !.c_holders_kind = "-", !.c_holders_any = "-", !.c_holders_m = "-"]
 Match_edition(s) == TRUE
 Match_family(s) == TRUE
@@ -38,7 +38,6 @@ Init == st =
          c_holders_m |-> "-",
          r_halt |-> "idle",
          c_halt_standing |-> "-",
-         c_halt_armed |-> "-",
          sheet |-> "none"]
 
 Answers_edition == {a \in [kind : {"one", "two", "other"}] : TRUE}
@@ -62,12 +61,12 @@ Answer_holders ==
     /\ \/ st' = Norm([st EXCEPT !.r_holders = "failed"])
        \/ \E a \in Answers_holders : st' = Norm([st EXCEPT !.r_holders = "ok", !.c_holders_kind = a.kind, !.c_holders_any = a.any, !.c_holders_m = a.m])
 
-Answers_halt == {a \in [standing : {"clear", "lone", "confirmed", "lapsed", "unreadable"}, armed : {"armed", "not_armed", "unread", "unsaid"}] : TRUE}
+Answers_halt == {a \in [standing : {"clear", "lone", "confirmed", "lapsed", "unreadable"}] : TRUE}
 
 Answer_halt ==
     /\ st.r_halt = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_halt = "failed"])
-       \/ \E a \in Answers_halt : st' = Norm([st EXCEPT !.r_halt = "ok", !.c_halt_standing = a.standing, !.c_halt_armed = a.armed])
+       \/ \E a \in Answers_halt : st' = Norm([st EXCEPT !.r_halt = "ok", !.c_halt_standing = a.standing])
 
 Press_refresh ==
     /\ st.sheet = "none"
@@ -75,12 +74,26 @@ Press_refresh ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_halt(Ask_holders(Ask_family(Ask_edition(st))))}}
 
+Press_open_ceremony ==
+    /\ st.sheet = "none"
+    /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "one"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_open_provision ==
+    /\ st.sheet = "none"
+    /\ ((st.r_edition = "ok") /\ (st.c_edition_kind = "one"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Next ==
     \/ Answer_edition
     \/ Answer_family
     \/ Answer_holders
     \/ Answer_halt
     \/ Press_refresh
+    \/ Press_open_ceremony
+    \/ Press_open_provision
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
@@ -190,10 +203,5 @@ Inv_L3_roster_honest_zero ==
 Inv_L4_threshold_honest_number ==
     (TRUE /\ ((((st.r_holders = "ok") /\ (st.c_holders_kind = "listed")) /\ (st.c_holders_any = "true")) /\ (st.c_holders_m = "true"))) => (st.r_holders = "ok" /\ st.c_holders_m = "true")
 Inv_L3_drawn_only_when_answered ==
-    (((st.r_halt = "ok") /\ (st.c_halt_armed = "armed")) => st.r_halt = "ok")
-    /\ (((st.r_halt = "ok") /\ (st.c_halt_armed = "armed")) => st.r_halt = "ok")
-    /\ (((st.r_halt = "ok") /\ (st.c_halt_armed = "not_armed")) => st.r_halt = "ok")
-    /\ (((st.r_halt = "ok") /\ (st.c_halt_armed = "unread")) => st.r_halt = "ok")
-    /\ (((st.r_halt = "ok") /\ (st.c_halt_armed = "unread")) => st.r_halt = "ok")
-    /\ (((((st.r_holders = "ok") /\ (st.c_holders_kind = "listed")) /\ (st.c_holders_any = "true")) /\ (~(st.c_holders_m = "true"))) => st.r_holders = "ok")
+    (((((st.r_holders = "ok") /\ (st.c_holders_kind = "listed")) /\ (st.c_holders_any = "true")) /\ (~(st.c_holders_m = "true"))) => st.r_holders = "ok")
 ================================================================

@@ -135,7 +135,7 @@ so once rather than letting a person infer weight it does not have.
 populated: {tag: logs_list, renders: "the one stream: every origin's lines, oldest first, the newest at the bottom, at most one page of them"}
 empty:     {tag: logs_empty, renders: "a read that was ANSWERED and matched nothing: 'No logs matching current filters'. Never under a failed read"}
 loading:   {tag: logs_loading, renders: "a progress affordance while the first read is in flight, no sentence"}
-error:     {tag: logs_error, renders: "no origin's route was listed, and at least one did not answer. The failure is said in the reader's language, never as a status; lines read before it, over the same question, stay under it, and `logs_empty` is not drawn"}
+error:     {tag: logs_error, renders: "no origin answered. The failure is said in the reader's language, the host's own words small under it; lines read before it, over the same question, stay under it, and `logs_empty` is not drawn"}
 ```
 
 **Part of the stream missing is not one of the four states, and is said.** When
@@ -146,14 +146,6 @@ line above it says whose are missing: `txt_logs_unread_agent`
 `txt_logs_unread_device`. It is never drawn as an empty list or as the whole
 answer: where all that was read is nothing, and an origin did not answer, that
 line stands and `logs_empty` does not.
-
-**An origin that says no is not one that failed.** It answered, and its reason is
-what is drawn (`state_logs_agent__refused`, `state_logs_device__refused`): the
-owner's stop, too many requests, or an account that may not see this device's
-log. Where this install has both origins a line above the reason says whose lines
-are not shown (`txt_logs_missing_agent`, `txt_logs_missing_device`). The other's
-lines stay. Where one says no and the other does not answer, each has its line and
-its reason, and that second one is `logs_error`.
 
 ### 2.1 One stream, and what narrows it
 
@@ -213,10 +205,10 @@ what the screen says (`logs_download_result`):
 | an agent; 200 | the agent's zip: the tail of every agent log and every node log under `<CIRIS_HOME>/logs`, redacted, with a MANIFEST | `mobile.logs_download_saved` (how many files, where) |
 | **no agent** (the agent's route is not asked) | this device's own file | `mobile.logs_download_device_saved`, "Saved this device's logs to {where}" |
 | an agent; the node answers 502 for it (#374), or nothing answers | this device's own file | `mobile.logs_download_agent_silent` |
-| an agent; any other failure | this device's own file | `mobile.logs_download_local_only`, with the reason's own sentence (the owner's stop, too many requests, an ended session, the id a node or an agent names), or the agent's words where the app has none for it |
+| an agent; any other failure | this device's own file | `mobile.logs_download_local_only`, with the agent's words |
 | an agent before 2.17.0 (404) | this device's own file | `mobile.logs_download_too_old`, then `mobile.logs_download_device_saved` |
 | not the owner (403) | this device's own file | `mobile.logs_download_not_owner`, then `mobile.logs_download_device_saved` |
-| nothing can be written here (the web) | nothing | `mobile.logs_download_not_written`, or the failure alone, in words: `mobile.logs_download_failed` with the reason as above, and `proxy.agent_not_answering` for an agent that isn't answering |
+| nothing can be written here (the web) | nothing | `mobile.logs_download_not_written`, or the failure alone |
 
 **This device's own file** is one text file (`DebugBundle`): the reason at the
 top, the app's facts (versions, platform), the app's own recent log buffer, on
@@ -254,11 +246,6 @@ bounded and stated.
   loop is parked: no timer, no request, no new list drawn. During a call the
   screen says so (`txt_logs_paused`, "Paused during a call. Tap refresh to load
   now."). Refresh is the person asking and reads once, in any state.
-* **After a no.** An origin that is stopped or had too many requests is asked again
-  with the rest: the answer can change by itself. One that says no for another
-  reason (the account, an ended session) isn't asked by the timer; its reason stays
-  until Refresh, a changed filter or the next visit asks again. Where nothing is left
-  to ask, `txt_logs_auto_refresh` is not drawn.
 * **How much.** One refresh is one request per origin when the newest page
   holds nothing below the level, or is not full: the usual case, and all there
   is to ask at ALL. When lines below the level crowd a full page, that origin
@@ -349,9 +336,6 @@ defs:
   # What the filter asks for was asked and answered.
   device_done:  "origin = agent or (device = ok and device.answer = listed)"
   agent_done:   "mode = node or origin = device or (agent = ok and agent.answer = listed)"
-  # It answered, and the answer is no.
-  device_no:    "device = ok and device.answer = declined"
-  agent_no:     "agent = ok and (agent.answer = refused or agent.answer = limited)"
 ```
 
 ```yaml csd:view
@@ -371,13 +355,10 @@ instances:
   - {id: service, primitive: Choice, var: service, present: filters, on_change: [{drop: [device, agent]}], was: [chip_logs_service_all, "chip_logs_service_$service"]}
   - {id: page, primitive: Choice, var: page, present: filters, on_change: [{drop: [device, agent]}], was: "chip_logs_limit_$limit"}
   - {id: follow, primitive: Choice, var: follow, present: filters, was: switch_logs_auto_scroll}
-  # ── whose lines are missing. Nothing is said of the device's where the AI assistant's answer brought them along (§2.1) ──
-  # It did not answer, and the other's lines are shown.
-  - {id: unread_agent, primitive: FieldRow, present: "origin = all and agent = failed and device = ok and device.answer = listed"}
-  - {id: unread_device, primitive: FieldRow, present: "mode = agent and origin = all and device = failed and agent = ok and agent.answer = listed"}
-  # It said no, or it did not answer while the other said no: the line names whose lines, and the block under it why.
-  - {id: missing_agent, primitive: FieldRow, present: "mode = agent and origin != device and (agent_no or (agent = failed and device_no))"}
-  - {id: missing_device, primitive: FieldRow, present: "mode = agent and origin != agent and (device_no or (device = failed and agent_no))"}
+  # ── whose lines are missing, while the other's are shown ──
+  - {id: unread_agent, primitive: FieldRow, present: "origin = all and agent = failed and device = ok"}
+  # Not said where the AI assistant's answer brought the device's lines along (§2.1).
+  - {id: unread_device, primitive: FieldRow, present: "mode = agent and origin = all and device = failed and agent = ok"}
   # ── what the list is: how many lines, from which level, and whether it follows ──
   # An em dash until something was read (L4).
   - {id: count, primitive: FieldRow}
@@ -392,12 +373,10 @@ instances:
       idle:      "device = idle"
       loading:   "device = pending"
       error:     "device = failed"
-      # The account that asks may not see this device's log (auth.not_the_owner).
-      refused:   device_no
+      refused:   "device = ok and device.answer = declined"
       empty:     "device = ok and device.answer = listed and not device.any"
       populated: device_lines
-    was: {loading: logs_loading, error: [logs_error, logs_not_on_this_node], populated: logs_list}
-    was_why: "ReadFailureBlock draws a failed read as logs_error. The other tag it makes, logs_not_on_this_node, is never drawn here: the routes asked are ones this device's edition serves, so the view model has a 404 as a failure too (servedEverywhere)"
+    was: {loading: logs_loading, error: logs_error, populated: logs_list}
   - id: agent
     primitive: StateBlock
     of: agent
@@ -407,11 +386,10 @@ instances:
       loading:   "agent = pending"
       error:     "agent = failed"
       # The owner's stop (notice.stop.text), or too many requests.
-      refused:   agent_no
+      refused:   "agent = ok and (agent.answer = refused or agent.answer = limited)"
       empty:     "agent = ok and agent.answer = listed and not agent.any"
       populated: agent_lines
-    was: {loading: logs_loading, error: [logs_error, logs_not_on_this_node], populated: logs_list}
-    was_why: "As for `device`: logs_not_on_this_node is never drawn"
+    was: {loading: logs_loading, error: logs_error, populated: logs_list}
   # One line of the stream, whoever wrote it: its time, how severe, whose, which part of the program, and its words.
   - {id: line, primitive: ItemRow, per: line, present: lines, was: "row_logs_line.${log.rowKey}"}
   - {id: line_time, primitive: FieldRow, per: line, present: lines, was: "logs_row_ts_${log.rowKey}"}
@@ -424,9 +402,7 @@ instances:
   # The one sentence for nothing: every read asked for answered, and with no line; or the search leaves none of them.
   - {id: nothing_found, primitive: FieldRow, present: "(device_done and agent_done and not lines) or (lines and search != blank)", was: logs_empty}
   # ── what the list does by itself ──
-  # Not where the device's no is all there is: nothing is asked again by itself. (Narrowed to Device beside an AI
-  # assistant, that second place is still asked, §2.1.)
-  - {id: auto_refresh, primitive: FieldRow, present: "not paused and not (mode = node and device_no)"}
+  - {id: auto_refresh, primitive: FieldRow, present: "not paused"}
   - {id: paused, primitive: FieldRow, present: paused}
 ```
 
@@ -436,9 +412,7 @@ acts:
   - {id: ask_device, present: "origin != agent and device = idle", effect: [{ask: device}]}
   - {id: ask_agent, present: "mode = agent and origin != device and agent = idle", effect: [{ask: agent}]}
   # Not a press: every 10 s while the screen is drawn, the app is in front and no call is live (§2.5).
-  # The device's no stands until the person asks again (§2.5); the AI assistant's can pass by itself.
-  - {id: poll, present: "not paused and device != pending and agent != pending and not device_no", effect: [{drop: [device, agent]}]}
-  - {id: poll_agent, present: "not paused and device_no and agent != idle and agent != pending", effect: [{drop: [agent]}]}
+  - {id: poll, present: "not paused and device != pending and agent != pending", effect: [{drop: [device, agent]}]}
   # Not a press: a call or a ring begins, and ends.
   - {id: call, effect: [{toggle: paused}]}
   - id: download
@@ -562,7 +536,7 @@ expect:
   absent: [logs_error]
 ```
 
-Point the app at a node that answers no log read.
+Point the app at a node that refuses every log read.
 
 ```yaml
 expect:
@@ -571,23 +545,12 @@ expect:
   absent: [logs_empty]
 ```
 
-Stop the AI assistant, and open Logs.
-
-```yaml
-expect:
-  state: populated
-  visible: [txt_logs_missing_agent, state_logs_agent__refused, btn_logs_download]
-  absent: [logs_error, logs_empty, txt_logs_unread_agent]
-```
-
 ## 5. QA plan
 
 **Unit, on every platform's test run** (`LogsOneStreamTest`, common): the merged
 list is ordered and each line keeps its origin; the origin filter shows only
 that origin and asks only its route; a silent agent leaves the device's lines
-and is said; nothing answering is an error and never an empty list; an origin
-that says no keeps its reason, hides nothing of the other's, and is asked again by
-the timer only where the answer can change; the level
+and is said; nothing answering is an error and never an empty list; the level
 is a minimum and INFO by default; the requests per refresh, counted against a
 fake of both routes, in the usual case and under a DEBUG flood; no request
 while the app is in the background past the grace or while a call is live, and
@@ -604,12 +567,10 @@ tree for every install and every download state; no `dropdown_logs_source` or
 `menu_logs_source_*` tag exists; each row carries its origin; Share follows a
 saved download where the app can share, the folder on a desktop. Each of the two
 reads has its own state on the tree, the count is "—" until something was read,
-and each end of a download has its own tag. A no draws whose lines are not shown
-and its reason, and no status.
+and each end of a download has its own tag.
 
-**Over a real socket** (`LogsDownloadWireTest`, `AnsweredNoWireTest`, desktop): both
-routes, the ends of a download, what a line's writer sent with it, and the sentence
-each no comes out as.
+**Over a real socket** (`LogsDownloadWireTest`, desktop): both routes, the ends of
+a download, and what a line's writer sent with it.
 
 **The cases of §2.6** run against a real node, and on a device with the AI
 assistant, by `testing/realnode/card_cases.py`; what they need beside this card is
@@ -646,6 +607,12 @@ the last row is visible after a refresh, not that the animation ran.
   issue: 'CIRISClient#713'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/platform/DebugBundleExport.kt
   open_while: 'if \(!listed\) return'
+- id: refusals-drawn-as-failed
+  card: 'a no is the block''s refused state, with its own sentence: the owner''s stop (423, detail.kind stopped_by_owner), the AI assistant''s 429, and the device route''s 403 to a caller on another computer without the owner''s session'
+  code: 'getSystemLogs and getNodeOwnLogs throw on every status but 2xx, and the view model keeps the message alone, so each is drawn as a read that failed: whose lines are missing, or "Couldn''t read this" with the status under it'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LogsViewModel.kt
+  open_while: 'failed\[ask\.origin\] = e\b'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the lines go and the blocks are loading on every timed read'
   code: 'load(isAutoRefresh = true) keeps the lines, or the last failure, drawn while the read is out, and the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-020 have it)'

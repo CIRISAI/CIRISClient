@@ -886,8 +886,7 @@ internal fun RuntimeNotes(
     standing?.let { RuntimeNote(if (it.inEffect) "txt_interact_halt" else "txt_interact_halt_unread", haltText(it), color) }
     when {
         hold == RuntimeHold.PAUSED -> {
-            // A pause sets the agent's first step, whatever it was doing: that one says nothing of what is held.
-            val step = pausedAtStep?.takeIf { it != "start_round" }?.let { "mobile.step_$it" }?.let { key -> localizedString(key).takeIf { it != key } }
+            val step = pausedAtStep?.let { "mobile.step_$it" }?.let { key -> localizedString(key).takeIf { it != key } }
             RuntimeNote(
                 "state_interact_runtime__populated",
                 listOfNotNull(
@@ -1124,8 +1123,6 @@ private fun NodeSwitcherBadge(
     val activeId by viewModel.activeProfileId.collectAsState()
     val isSwitching by viewModel.isSwitching.collectAsState()
     var expanded by remember { mutableStateOf(false) }
-    // Why a switch pressed here did not go through is said here; what the Devices page was told is not.
-    var pressedHere by remember { mutableStateOf(false) }
 
     val active = profiles.firstOrNull { it.id == activeId }
     // The chip names the device itself ("This device" for the local one, the
@@ -1198,10 +1195,7 @@ private fun NodeSwitcherBadge(
                         },
                         onClick = {
                             expanded = false
-                            if (profile.id != activeId) {
-                                pressedHere = true
-                                viewModel.switchTo(profile)
-                            }
+                            if (profile.id != activeId) viewModel.switchTo(profile)
                         },
                     )
                 }
@@ -1233,7 +1227,6 @@ private fun NodeSwitcherBadge(
             }
         }
     }
-    if (pressedHere) NodesWrongLine(viewModel)
 }
 
 /**
@@ -1425,8 +1418,7 @@ private fun LlmHealthIndicator(
         val displayName = when {
             health.provider == "unknown" -> "..."
             isMockLlm -> "[!]MOCK"
-            health.isCirisProxy || health.provider == "ciris" -> "CIRIS"
-            health.provider == "none" -> localizedString("mobile.settings_not_set")
+            health.isCirisProxy -> "CIRIS"
             health.provider == "openai" -> "OpenAI"
             health.provider == "anthropic" -> "Anthr"
             health.provider == "google" || health.provider == "google_ai" -> "Google"

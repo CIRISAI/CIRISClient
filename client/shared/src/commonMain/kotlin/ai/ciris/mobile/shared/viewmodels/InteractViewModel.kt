@@ -18,7 +18,6 @@ import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.ui.screens.CapacityReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.capacityReading
-import ai.ciris.mobile.shared.ui.screens.countWord
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.AdapterOrbit
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
@@ -359,20 +358,6 @@ class InteractViewModel(
         isFirstLoad = true
         pollingJob?.cancel()
         pollingJob = null
-        // These went on asking with nobody signed in, and the next sign-in started a second status and health poll
-        // beside them.
-        statusJob?.cancel()
-        statusJob = null
-        healthJob?.cancel()
-        healthJob = null
-        trustPollJob?.cancel()
-        trustPollJob = null
-        // The detail that was open was asked for again and again as well. Dropped here and not by setSelection, which also
-        // starts such reads: a page that only signs a person out calls none of their routes.
-        selectionPollJob?.cancel()
-        selectionPollJob = null
-        _selectionKind.value = null
-        _selectionDetail.value = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
@@ -969,16 +954,14 @@ class InteractViewModel(
 
     /**
      * An AI assistant is known to be here and no answer of its is held: ask now rather than in 15 minutes (CSD-004's
-     * `entry`, and the person's `retry`). The round that ran before the mode was known may have asked a device with none,
-     * or one still starting; and after a switch what is held is the last device's.
+     * `entry`). The round that ran before the mode was known may have asked a device with none, or one still starting;
+     * and after a switch what is held is the last device's.
      */
     fun askCapacityUnlessHeld() {
         if (capacityAskedOf != apiClient.baseUrl) _capacity.value = CapacityReading.Idle
         if (!pollingStarted || _capacity.value is CapacityReading.Answered) return
         capacityRefreshJob?.cancel()
         capacityRefreshJob = null
-        // Why the last read gave none is not this one's answer: while it is out the page says that it is out.
-        _capacity.value = CapacityReading.Idle
         startCapacityRefresh()
     }
 
@@ -1565,7 +1548,6 @@ class InteractViewModel(
                         logDebug(method, "Status poll #$pollCount: connected=${_isConnected.value}, state=${_agentStatus.value}")
                     }
                 } catch (e: Exception) {
-                    if (!isActive) break  // A sign-out cut this read off: it says nothing about the AI assistant.
                     if (_isConnected.value) {
                         logError(method, "Status poll failed: ${e::class.simpleName}: ${e.message}")
                     }
@@ -2883,8 +2865,8 @@ class InteractViewModel(
                 }
                 SelectionDetail.BusArc(
                     summaryLine = if (status != null) {
-                        "LLM -${countWord(status.providersAvailable)}/${countWord(status.providersTotal)} providers -" +
-                            "${countWord(status.totalRequests)} req -${status.circuitBreakersSummary}"
+                        "LLM -${status.providersAvailable}/${status.providersTotal} providers -" +
+                            "${status.totalRequests} req -${status.circuitBreakersSummary}"
                     } else "LLM bus",
                     bus = kind.bus,
                     messagesSent = status?.totalRequests?.toLong(),

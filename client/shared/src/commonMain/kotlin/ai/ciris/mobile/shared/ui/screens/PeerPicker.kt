@@ -31,7 +31,7 @@ internal fun LazyListScope.peerPickerItems(peers: List<LocalPeerState>, onPick: 
 @Composable
 internal fun PeerRow(peer: LocalPeerState, onPick: () -> Unit) {
     val t = CirisTheme.tokens
-    val (glyph, tone) = peer.shownTrust.reading()
+    val (glyph, tone) = peer.trust.reading()
     ItemRow(
         glyph = glyph,
         glyphTint = t.tone(tone),
@@ -39,7 +39,7 @@ internal fun PeerRow(peer: LocalPeerState, onPick: () -> Unit) {
         meta = shortKey(peer.keyId, head = 16, tail = 0),
         secondary = localizedString("mobile.contacts_pubkey", "short", peer.pubkeyEd25519Base64.take(10) + "…") +
             " · " + localizedString("mobile.contacts_first_seen", "when", formatDate(peer.firstSeen)),
-        chips = trustChips(peer.canonical, peer.shownTrust.takeIf { peer.keepsAWord || peer.refused }),
+        chips = trustChips(peer.canonical, peer.trust),
         trailing = {
             Chip(ChipSpec(
                 label = localizedString("mobile.contacts_choose"),

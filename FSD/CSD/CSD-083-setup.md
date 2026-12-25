@@ -217,12 +217,6 @@ Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
   open_while: 's\.previousNameLine'
-- id: owner-steps-not-modelled
-  card: 'every way into the wizard is one the model follows'
-  code: 'a signed-in owner opens it on Your agent, for the assistant alone (`IdentityPath.OWNER`, section 2.6); the model starts at step 1 and knows two paths. A third would come on top of 2,575,464 states of a bound of 3,000,000, and on top of CSD-147; what it takes was not measured. Your agent as a card of its own, which CIRISClient#615 names, would hold both ways in'
-  issue: 'CIRISClient#615'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'fun beginForOwner'
 - id: named-provider-rows-not-modelled
   card: 'a provider with a key is "Another provider" (`other_provider`, the agent''s `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled "Another provider"; 3,498,000 with "Another provider" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000'
   code: 'the provider question draws four named rows beside "Another provider" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider''s own address'
@@ -331,8 +325,8 @@ local:
   # The address of "Another provider" (`other_provider`). The agent sends the key to the address it is given, and with none
   # to OpenAI's, so Next waits for it (`agent_ready`). It is asked once the key is typed, and the model once the address is
   # (one field at a time, in screen order); emptying the key lets the address go in the model, where the code keeps it
-  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). Ollama's usual address
-  # is filled in, so the model keeps none for `local`; emptied, it is a missing answer too (section 2.3).
+  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). A server the person
+  # runs has its address prefilled, so the model keeps none for it.
   base_url:  {type: text, lives_while: "step = agent and provider = other_provider and api_key != blank"}
   # The model the assistant will use: the model field of a server the person runs and of a provider with a key. The agent
   # checks that exact model, refuses a blank one without a call and guesses none (CIRISClient#600), so Next waits for it
@@ -472,7 +466,7 @@ instances:
   - {id: private_location, primitive: Choice, var: location, present: "step = private and private_open", was: opt_setup_private_location}
   - {id: private_relay, primitive: Choice, var: relay, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_relay}
   - {id: private_traces, primitive: Choice, var: traces, present: "mode = node and step = private and private_open and trace_asked", was: opt_setup_private_traces}
-  # "Have them scored too?" is not asked here: scoring is the assistant's, and a device without one refuses the consent (CSD-147).
+  - {id: private_scored, primitive: Choice, var: scored, present: "mode = node and step = private and private_open and trace_asked and traces = yes", was: opt_setup_private_scored}
 
   # ── Your agent
   - {id: agent_want, primitive: Choice, var: want, present: "mode = agent and step = agent", was: opt_setup_agent_want}
@@ -513,9 +507,6 @@ instances:
   - {id: agent_scored, primitive: Choice, var: scored, present: "mode = agent and step = agent and trace_asked and traces = yes", was: opt_setup_agent_scored}
   - {id: agent_adapters, primitive: Chip, per: adapter, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
      was: [chip_setup_agent_adapters, "${SetupTags.ADAPTERS}.${a.id}"]}
-  # Which of the chosen ones have questions of their own (`requires_config`): "<names>: Configure after setup". Which are chosen is not
-  # followed, so the line is drawn here wherever the chips are (section 2.3).
-  - {id: agent_adapters_later, primitive: FieldRow, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any"}
 ```
 
 ```yaml csd:acts
@@ -677,9 +668,7 @@ destinations check passes with no entry for any of them in `other_ends`.
   without a call and guesses none, so `model` is a missing answer of Your agent (`agent_ready`), marked
   under the field like the key. As soon as a key is typed, or for a server the person runs at its
   address, the step reads the provider's list (`POST /v1/setup/list-models`, no tokens, once, bounded
-  at 30 s; the field stays editable). Where the person types both a key and an address ("Another
-  provider"), the list comes with Test and not by itself: an address that is half typed is somebody
-  else's, and the key would go there. A list from the provider fills an empty field with its
+  at 30 s; the field stays editable). A list from the provider fills an empty field with its
   recommended model, else its first, where the person sees it before Next; a saved list
   (`source: static`, which a wrong key gets too) says so with the provider's words, fills nothing and
   is never taken as proof of the key: only the check is. A list that cannot be read says so, and the
@@ -687,20 +676,6 @@ destinations check passes with no entry for any of them in `other_ends`.
   model; the field is. A missing key and a missing model are answered `key_rejected` and
   `model_not_found` with no call, and the step then asks for the field rather than saying the
   provider refused it (`lineKey`).
-* **A key goes to the provider it was given for, and to no other** (CIRISClient#744). A provider with an
-  address of its own is asked there (`CLOUD_PROVIDERS`, the table the AI settings page uses too), for the
-  check, the list of models and the finished setup alike (`providerAddress`), and the step draws no
-  address field for it. Every other one (`needsBaseUrl`: "Another provider", Azure OpenAI, OpenAI
-  Compatible, and a server the person runs) is asked where the person says: without an address nothing is
-  sent, Next and Test mark the field ("Add the provider's address to continue."), and the client's own calls
-  refuse too. The agent takes a key without an address to api.openai.com, whoever it is for
-  (`llm_validation.py`). Picking another provider starts with an empty key, address and model (Ollama with
-  its usual address and model); going back to the one before brings nothing back. With no assistant wanted,
-  a key that was typed before is not handed over.
-* **An adapter's own questions are asked after setup.** Setup turns adapters on and asks nothing for them: a sign-in, an
-  address or a consent of an adapter belongs to the Adapters page (CSD-020), which has the wizard for it. A chosen adapter
-  that has such questions (`requires_config`) is named under the chips with "Configure after setup"
-  (`agent_adapters_later`); the code draws that line only while one is chosen.
 * The check's last points: A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 
@@ -780,14 +755,13 @@ session). Two checks stand on it:
 * the person's other device reads it before it sends the approval, and under 18 sends none and says
   why (CSD-094): this device is not bound;
 * an older app on that device approves all the same, so this device reads the band as soon as it has
-  the person's session, and again each second for at most 20 s while it has none on record: the row
-  comes over the mesh a moment after the join. Under 18, Apply keeps no session, writes nothing more and sets up no AI
+  the person's session. Under 18, Apply keeps no session, writes nothing more and sets up no AI
   assistant, and says that the person responsible for a device has to be an adult and that this one
   is to be removed in My devices on the other (CSD-147 §2.2).
 
-No age on record in that time, and a read that got no answer, say nothing against the person (CC 3.2:
-an owner with no band on record counts). A device that gets no session at the join cannot ask, and one
-that the row reaches later doesn't ask again, so there the first check is the only one. The server holds no such rule itself: 0.7.8 reads no age at the join
+No age on record, and a read that got no answer, say nothing against the person (CC 3.2: an owner
+with no band on record counts). A device that gets no session at the join cannot ask, so there the
+first check is the only one. The server holds no such rule itself: 0.7.8 reads no age at the join
 or at the claim.
 
 **What the refusal is.** `ownership_result = adult_required`, set by the app as the answer is given
@@ -839,25 +813,6 @@ so nothing has to be migrated.
 |---|---|
 | The refusal's name, and which act carries it | the CIRISConstitution owner (CIRISConstitution#249) |
 | What happens to an existing binding when its owner's band later changes | the CIRISConstitution owner. This card draws nothing for it |
-
-### 2.6 The owner sets up the assistant alone (CIRISClient#743)
-
-A device can have an owner and no assistant: it was set up without one, or its settings were cleared to set it up
-again (CSD-022). Its signed-in owner then gets this wizard with two steps, Your agent and Review:
-
-* Your agent asks which AI it uses, about traces, and what it can use. "Set up an AI assistant now" isn't drawn: that is
-  what the person pressed. CIRIS hosted AI isn't offered there, because it is paid with a sign-in with Apple or Google made
-  on this step, and none is made; the line that says so is drawn.
-* Back on the first step leads to where the person came from, with nothing sent.
-* Review lists the assistant's lines, and one sentence says that the CIRIS ID, the sign-in and the privacy choices stay as
-  they are.
-* Apply sends the assistant's setup (`POST /v1/setup/complete`), after scoring and the capture switch where the person said
-  yes to them. No CIRIS ID, no claim, no question about the owner, no age and no sign-in.
-* After no answer the assistant is asked whether it still waits for its setup (`cognitive_state` in
-  `GET /v1/system/health`): `GET /v1/setup/status` is about the device there, which is set up.
-
-The base link's approval is not part of it: a later owner session looks for it once (CSD-147). The model does not follow
-this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 
 ## 3. Contracts (who)
 

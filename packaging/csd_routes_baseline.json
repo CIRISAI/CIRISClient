@@ -5,11 +5,11 @@
     "DELETE /v1/files/{} :: Call, Files, UserChat",
     "DELETE /v1/self/add-device :: IdentityManagement, MyDevices",
     "DELETE /v1/system/adapters/{} :: Adapters, LLMSettings",
+    "POST /v1/accord/provision-holder :: AccordCeremony, ProvisionAccordHolder",
     "POST /v1/chat :: AffiliationsChats, Call, CommunityChats, Contacts, UserChat",
     "POST /v1/chat/{}/files :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/clear :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/flag :: Call, Files, UserChat",
-    "POST /v1/chat/{}/items/{}/hide :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/reconsider :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/reveal :: Call, Files, UserChat",
     "POST /v1/chat/{}/items/{}/rule :: Call, Files, UserChat",
@@ -43,12 +43,7 @@
   ],
   "uncited": {
     "Call": [
-      "GET /v1/chat/{}/flags",
-      "POST /v1/chat/{}/items/{}/hide",
       "POST /v1/self/invites/{}/accept"
-    ],
-    "Files": [
-      "POST /v1/chat/{}/items/{}/hide"
     ],
     "Interact": [
       "GET /v1/federation/self-key-record",

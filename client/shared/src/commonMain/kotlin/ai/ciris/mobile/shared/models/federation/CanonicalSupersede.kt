@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.models.federation
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -43,4 +44,31 @@ fun prepareSupersede(text: String): SupersedeDraft? {
     val record = obj["record"] as? JsonObject
     val id = (record?.get("key_id") as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
     return SupersedeDraft(element, id)
+}
+
+/**
+ * Pure. The first STRING under [key] anywhere in [element], depth-first, or null.
+ * For display-only reads of a signed envelope whose nesting this app does not
+ * own (the provision response's `custody_attestation`, the ceremony's assembled
+ * genesis): the value is shown as the node's, never interpreted.
+ */
+fun firstStringField(element: JsonElement?, key: String): String? {
+    when (element) {
+        null -> return null
+        is JsonObject -> {
+            val direct = element[key]
+            if (direct is JsonPrimitive && direct.isString && direct.content.isNotBlank()) return direct.content
+            for (child in element.values) {
+                firstStringField(child, key)?.let { return it }
+            }
+            return null
+        }
+        is JsonArray -> {
+            for (child in element) {
+                firstStringField(child, key)?.let { return it }
+            }
+            return null
+        }
+        else -> return null
+    }
 }

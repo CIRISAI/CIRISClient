@@ -46,10 +46,6 @@ interface ChatApi {
     suspend fun reveal(nodeUrl: String, communityId: String, itemId: String): Unit =
         throw UnsupportedOperationException("reveal")
 
-    /** `POST …/items/{itemId}/hide`: the choice to see it taken back, for this viewer alone (0.7.7). */
-    suspend fun hide(nodeUrl: String, communityId: String, itemId: String): Unit =
-        throw UnsupportedOperationException("hide")
-
     /**
      * A room moderator's decision on one item (0.5.246): `…/items/{itemId}/flag`
      * with [contentClass] `reported` or `infohazard`, or `…/clear` when it is null.
@@ -105,9 +101,6 @@ class ClientChatApi(private val client: CIRISApiClient) : ChatApi {
         client.sendChatMessage(communityId, body, attachmentId = attachmentId, nodeUrl = nodeUrl)
     override suspend fun reveal(nodeUrl: String, communityId: String, itemId: String) =
         client.revealRoomItem(communityId, itemId, nodeUrl = nodeUrl)
-
-    override suspend fun hide(nodeUrl: String, communityId: String, itemId: String) =
-        client.hideRoomItem(communityId, itemId, nodeUrl = nodeUrl)
 
     override suspend fun moderateItem(nodeUrl: String, communityId: String, itemId: String, contentClass: String?) =
         client.moderateRoomItem(communityId, itemId, contentClass, nodeUrl = nodeUrl)

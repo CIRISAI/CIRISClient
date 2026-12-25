@@ -1,4 +1,4 @@
-# CSD-023 — Config (what this node is running)
+# CSD-023 — Config (what this node is running, and what a root asks of it)
 
 **CSD**: CSD-023 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, "This node"
 **Flow**: unwritten — the tags below are the contract the flow will drive
@@ -10,12 +10,17 @@ owner: CIRISClient
 
 ## 1. Mission (why)
 
-**A person can read every setting their node is running, and change one.**
+**A person can read every setting their node is running, change one, and see
+separately what a trust root is asking of it — and the two planes never look
+like one list.**
 
 CC 3.1.9 makes a node's configuration "an auditable record rather than
 inferred from behaviour", and CC 3.4.5 makes `config:{scope}` **self-or-owner**:
 "a third-party assertion of what you are running is a rumour." This screen is
-where the owner half of that rule is exercised.
+where the owner half of that rule is exercised. The mesh-config plane is the
+opposite direction — a subscribed trust root's `mesh_config:{key}` rows
+(CC 3.1.9.2, relieve-never-expand, most-restrictive-across-roots) — and the
+screen reads it without being able to author it.
 
 ## 2. Surface (what)
 
@@ -27,7 +32,7 @@ screen: Config
 `nav_map` derives `destination_more -> nav_more_device ->
 nav_epistemic_config`. Not agent-only (`ShellEntry.MORE_DEVICE`), and that is **correct**: `/v1/config`
 is served by the node, so a bare node has real config to
-show.
+show. `ConfigScreen`'s own header comment already states the two-plane rule.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -58,6 +63,25 @@ fields:
     renders: "Who can see this setting — 'Just you' for an admission or transport leaf, 'the peers that route to you' for a load leaf. NOT SENT: `GET /v1/config` returns key/value/version/updated_by and no envelope, so the screen cannot tell a self-scoped secret from a federated one. CC 3.4.5.1 note 1 makes this a per-row fact and REQUIRES `admission` and `transport` to be emitted at `self`."
     tag: "proposed:row_config_scope"
     blocked_by: CIRISServer#660
+  - ceg: "mesh_config:{key}"
+    bind: {key: baseline.moderation}
+    use: display-only
+    type: string
+    example: "mesh_config:baseline.moderation"
+    renders: "What the root asks — one mesh-config row, its value, the root that signed it, and whether it is durable or emergency (chip_mesh_config_durable / chip_mesh_config_emergency; emergency TTL ≤ 72 h per CC 3.1.9.2)"
+    tag: item_mesh_config_header
+  - ceg: x_private:mesh_config_root
+    use: read
+    type: string
+    example: "wa-root-9f3e11"
+    renders: "Asked by — the trust root this row came from; the field the owner types when submitting"
+    tag: input_mesh_config_root
+  - ceg: x_private:mesh_config_delegation_id
+    use: read
+    type: string
+    example: "del-7c2a"
+    renders: "Under which delegation — the delegation a mesh-config write rides"
+    tag: input_mesh_config_delegation
 ```
 
 **`config_cohort_scope` is the `unconfirmed` that matters.** CC 3.4.5.1
@@ -66,23 +90,20 @@ leaf's content decides: `admission` (admin key ids) and `transport` (bootstrap
 peers) **MUST** be `self`; `load` may go wider. A screen that lets an owner
 edit a config key without showing which of those it is cannot warn them.
 
-**`mesh_config:{key}` is not bound here.** What a subscribed trust root asks of
-a node (CC 3.1.9.2) has no route on CIRISServer 0.7.8, so no screen reads it.
-The plane is CIRISServer's (CIRISServer#346, CIRISServer#365).
-
 ```yaml csd:states
 populated: {tag: state_config_settings__populated}
-empty:     {tag: config_empty, renders: "'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
-loading:   {tag: config_loading, renders: "a progress affordance in place of the whole body while the list is read, or a change or a delete is out; no sentence"}
-error:     {tag: config_error, renders: "`ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
+empty:     {tag: state_config_settings__empty, renders: "'No configurations found': an answered list with no setting, or a search or category that matches none of the settings answered (the narrowing is this device's own; §2.1)"}
+loading:   {tag: state_config_settings__loading, renders: "a progress affordance in place of the whole body while the list is read, or a change or a delete is out; no sentence"}
+error:     {tag: state_config_settings__error, renders: "`ReadFailureBlock` ('Couldn't read this'), carried in `ConfigScreenData.readFailure`. An answer that is no draws state_config_settings__refused with its own sentence, and a store the device says it could not read draws state_config_settings__unknown"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-The screen is a function of one read, the person's search, category and the
+The screen is a function of two reads, the person's search, category and the
 sections they open, the edit dialog, and the two writes. Every call goes to
 the node at `LOCAL_NODE_URL` whatever the app is attached to (`ConfigViewModel`,
-`nodeUrl`; §7, the host rule). Line numbers below
+`nodeUrl`; §7, the host rule), and the mesh plane's read goes there too
+(`CIRISApiClient.getMeshConfig`, `nodeUrl = LOCAL_NODE_URL`). Line numbers below
 are CIRISServer v0.7.5 and CIRISAgent v3.0.13, **read from source**; nothing
 here was observed on a node. The node serves the three config routes itself
 (`src/config_api.rs:405-422`, merged at `src/compose.rs:1473`), behind two
@@ -112,6 +133,11 @@ local:
   # (every config refusal but the delegation gate's 403, which puts `delegation_denied` in `error`,
   # src/auth/gate.rs:251-263). failed: no answer, or one that cannot be read; the list is read again.
   write_result:  {type: enum, values: [none, refused, failed], keyed_on: reason_id}
+  # The mesh plane's card is open (MeshConfigSection `expanded`, a remember that starts true). The section leaves the
+  # composition while the list is read again, and comes back open.
+  mesh_open:     {type: bool, init: true, lives_while: "list != pending"}
+  # One key of the mesh plane is unfolded (SettingRow `open`, a remember).
+  mesh_key_open: {type: bool, lives_while: "mesh_answered and mesh.keys"}
   # Show was pressed on a masked setting's row (ConfigItemRow `revealed`, remember(item.key)): its
   # value is drawn in clear until Hide. The row leaves the composition when its section closes, and the flag with it;
   # every read of the list drops the rows, so a value that was shown is masked again after it. The row also leaves, and
@@ -134,8 +160,7 @@ reads:
   #     config.not_owner for a session that is not the owner's (:133-136).
   #   unreadable: 503 config.store_unavailable when the node's identity or the session store cannot be read
   #     (:138, :166-172), or 500 config.read_failed when the config plane cannot be listed (:267-270). Both are
-  #     answers with an id: the node says its own store did not read. The first id is a change's as well and its
-  #     sentence is about saving, so both are said in the second one's words, "This device couldn't read its settings."
+  #     answers with an id: the node says its own store did not read.
   #   not_served: a 404 with no reason id, from a node that does not mount /v1/config. v0.7.5 mounts it, so this is a
   #     node older than the route: "This isn't available on this device yet."
   # A 401 (config.missing_bearer, config.invalid_session) is the session layer's (SessionRetry, installed on
@@ -155,6 +180,26 @@ reads:
     where:
       - "list.kind = listed or not list.rows"
       - "list.rows or not list.masked"
+  # GET /v1/mesh-config at the node (CIRISApiClient.getMeshConfig), asked when the section is drawn
+  # and on its Refresh. The route is a 0.5.x node's (CIRISServer#346, #365); 0.6: pending
+  # (CIRISServer). v0.7.5 mounts no mesh-config route: src/compose.rs:1440-1449 is a comment, routes.tsv names no
+  # such path, and docs/handoff/server-routes-v0.7.5-2026-12-21.txt lists the call as unserved on edition 2.
+  #   answered: a 0.5.x node's plane (MeshConfigRead). Its shapes (standing, refusal, settings or none) are the
+  #     draft's below, not re-read here at a pinned source.
+  #   not_served: edition 2. A bare node answers axum's 404 with an empty body; a node with an AI assistant folded
+  #     passes the request to it (src/compose.rs:1612-1625, src/proxy.rs:120-129), and CIRISAgent answers FastAPI's
+  #     default 404 {"detail": "Not Found"}: nothing under ciris_engine/logic/adapters/api names a mesh-config path
+  #     (its 404s are only logged, app.py:302-316).
+  #     `served_by: node@1`: on a 0.6 node the 404 is the right answer, and the screen says so.
+  mesh:
+    via: {verb: GET, path: /v1/mesh-config}
+    of: []
+    carries:
+      kind: {type: enum, values: [answered, not_served], served_by: node@1}
+      # The plane answers with at least one key.
+      keys: {type: bool, facet: data}
+    where:
+      - "mesh.kind = answered or not mesh.keys"
 writes:
   # PUT /v1/config/{key} {value, reason: "Updated via mobile app"} at the node (ConfigViewModel.updateConfig; the
   # value is sent with the JSON type it was read with, configEdit; text that is not of that type is not sent, and the
@@ -196,14 +241,17 @@ defs:
   listed_rows:   "list = ok and list.kind = listed and list.rows"
   setting_rows:  "list = ok and list.kind = listed and list.rows and section_open"
   masked_row:    "list = ok and list.kind = listed and list.rows and section_open and list.masked"
+  mesh_answered: "mesh = ok and mesh.kind = answered"
+  mesh_drawn:    "list != pending and mesh_open"
 ```
 
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
 instances:
-  # The node's own settings. While the list is out the whole body is the progress affordance; the app draws it for a
-  # change or a delete that is out, too.
+  # The node's own settings. While the list is out the whole body is the progress affordance, mesh plane included; the
+  # app draws it for a change or a delete that is out, too.
   - id: settings
     primitive: StateBlock
     of: list
@@ -219,7 +267,7 @@ instances:
       empty:            "listed and not list.rows"
       populated:        listed_rows
     was: {loading: config_loading, error: config_error, not_on_this_node: config_not_on_this_node, empty: config_empty, populated: "item_config_section_$section"}
-  # The list under the top bar (search, chips, the settings), drawn whenever the list is not out.
+  # The list under the top bar (search, chips, the mesh plane, the self plane), drawn whenever the list is not out.
   - {id: body, primitive: CardShell, present: "list != pending", was: config_sections}
   - {id: search, primitive: Field, var: query, present: "list != pending and not editing", was: input_config_search}
   - {id: category, primitive: Choice, var: category, present: "list != pending and not editing", was: [chip_config_category_all, "chip_config_category_${category.id}"]}
@@ -264,6 +312,25 @@ instances:
   # What a change or delete came to, over the list: refused, with the sentence for its reason id, or not known.
   - {id: write_refused, primitive: FieldRow, present: "write_result = refused"}
   - {id: write_not_known, primitive: FieldRow, present: "write_result = failed"}
+  # The mesh plane, at the head of the list and walled off from the self plane below it.
+  - id: mesh
+    primitive: StateBlock
+    of: mesh
+    present: mesh_drawn
+    states:
+      idle:             "mesh = idle"
+      loading:          "mesh = pending"
+      error:            "mesh = failed"
+      # A 0.6 node: the plane is not served here (gap `mesh-asked-ungated`).
+      not_on_this_node: "mesh = ok and mesh.kind = not_served"
+      populated:        mesh_answered
+    was: {populated: "item_mesh_config_key_${setting.key}"}
+  # One key the plane answers, its effective value beside its consumption label; unfolded, its provenance, its roots
+  # and their TTLs. The rest of the plane's body is the draft below.
+  - {id: mesh_key, primitive: ItemRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys", was: "row_config_mesh_key.${setting.key}"}
+  - {id: mesh_key_provenance, primitive: FieldRow, of: mesh, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open", was: "txt_config_mesh_key_provenance.${setting.key}"}
+  # "Below: this device's own configuration, set by its owner." (surfaces.mesh_config.self_plane_below).
+  - {id: self_plane_below, primitive: FieldRow, present: "list != pending"}
 ```
 
 ```yaml csd:acts
@@ -271,6 +338,10 @@ acts:
   # Not a press: the screen asks the list each time it opens (CIRISApp.kt, Screen.Config -> startPolling ->
   # loadConfigs; stopPolling on leaving lets the next opening ask again).
   - {id: entry, present: "list = idle", effect: [{ask: list}]}
+  # Not a press: the mesh section asks the plane when it is drawn (a LaunchedEffect), and it is drawn only once the
+  # list is no longer out, so the plane is asked after the list answers, not beside it. The section asks again each time
+  # it comes back into the composition; the model asks once, and the plane's own Refresh is the way to ask again.
+  - {id: entry_mesh, present: "list != idle and list != pending and mesh = idle", effect: [{ask: mesh}]}
   # Off while the list is out, and says why. The app turns it off for a save or a delete that is out, too.
   - {id: refresh, present: "not editing", enabled: "list != pending", reason: mobile.state_loading, slots: [reason], effect: [{set: {write_result: none}}, {ask: list}]}
   - {id: section_toggle, per: section, present: "listed_rows and not editing", effect: [{toggle: section_open}], was: "item_config_section_$section"}
@@ -290,10 +361,15 @@ acts:
     was: {root: btn_config_dialog_save, reason: btn_config_dialog_save__reason}
   - {id: edit_cancel, present: editing, effect: [{set: {editing: false}}], was: btn_config_dialog_cancel}
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
+  # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
+  - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
+  - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 
 **Reading the blocks.** The screen asks the node for its settings each time it
-opens. While the list is out the
+opens, and the mesh plane once its section is drawn, after the list has
+answered. While the list is out the
 whole body is one progress affordance; Refresh is off then and says why
 ("Loading", `mobile.state_loading`). An answer is one of five things, each
 its own state: the settings, none, a refusal by its id (not the owner's
@@ -326,6 +402,57 @@ says so, and that this device will treat the setting as not set. Whether this
 screen should offer setting an unlisted key, or putting back the value it just
 deleted, is open (decides: CIRISClient, the owner of this card).
 
+The mesh plane is a 0.5.x node's. On a v0.7.5 node (edition 2) its read is a
+bare 404, and the section says the plane is not on this device. On a 0.5.x node
+it answers, and each key is drawn with its value and its consumption label; a
+press unfolds the key's provenance. What else the answered plane draws, and its
+two write paths, are the draft below.
+
+*The mesh plane's body and its writes are a draft* (whose: CIRISServer, which
+rebuilds the plane for 0.6; what moves it: the 0.6 routes, read at a pinned
+source). The gated read above stops at "answered". What the Kotlin draws of an
+answered plane (MeshConfigSection.kt:395-490: the standing and its sentence, the
+roots and the unreadable ones, the registry with no values when `settings` is
+null, the history, the result of a write) and the two write paths
+(`MeshConfigWriteDialog`, :809-989) follow a 0.5.x shape that no v0.7.5 or
+v3.0.13 source holds, so their `where:`, rows and branches cannot be cited here.
+What is already known from the Kotlin and CC's table, recorded so that it is not
+lost: both writes put down a `mesh_config:{key}` row, whose CC cell confirms an
+attest when it widens; the row's scope is not read here, so `confirm:` is
+provisional. The Kotlin sends either write straight from the dialog, with no
+sheet, and the durable write's Submit is enabled before its dry run is taken and
+sends values the dry run did not cover when they were edited after it (L7, L11).
+
+```yaml csd5-draft
+reads:
+  mesh_history: {via: {verb: GET, path: /v1/mesh-config/history}, of: [], carries: {kind: {type: enum, values: [answered, not_served], served_by: node@1}}}
+previews:
+  dry_run: {covers: [mesh_key_pick, mesh_value, mesh_root, mesh_delegation, mesh_grounds, mesh_ratifies]}
+writes:
+  # provisional: the row's scope is not read at a pinned source. `federation` is ConfigScreen.kt:57's word for the
+  # plane ("the federation-scoped mesh-config plane"), not a route's; the sheet in front of each is the card's, and
+  # the Kotlin has none.
+  durable: {via: {verb: POST, path: /v1/mesh-config/durable}, sends: [mesh_key_pick, mesh_value, mesh_root, mesh_delegation, mesh_grounds, mesh_ratifies], previewed_by: dry_run, row: {family: "mesh_config:{key}", verb: attest, scope: federation}, confirm: true}
+  relief:  {via: {verb: POST, path: /v1/mesh-config/relief}, sends: [mesh_key_pick, mesh_value, mesh_root, mesh_delegation, mesh_grounds, mesh_ttl], row: {family: "mesh_config:{key}", verb: attest, scope: federation}, confirm: true}
+instances:
+  - {id: key_picker, primitive: Choice}
+  - {id: value, primitive: Field}
+  - {id: root, primitive: Field}
+  - {id: delegation, primitive: Field}
+  - {id: grounds, primitive: Field}
+  - {id: ratifies, primitive: Field}
+  - {id: ttl, primitive: Field}
+  - {id: durable, primitive: Choice}
+  - {id: emergency, primitive: Choice}
+acts:
+  - {id: write, effect: [{set: {mesh_writing: true}}]}
+  - {id: write_cancel, effect: [{set: {mesh_writing: false}}]}
+  - {id: dry_run, effect: [{call: dry_run}]}
+  - {id: submit, effect: [{open: durable_sheet}]}
+  - {id: clear_result, effect: [{set: {mesh_result: none}}]}
+  - {id: history, effect: [{ask: mesh_history}]}
+```
+
 **Where the code differs.** Each entry below is a reading of the client's
 source today, not observed on a node.
 
@@ -337,6 +464,19 @@ source today, not observed on a node.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ConfigScreen.kt
   open_until: 'sheet_config_edit'
   decides: 'CIRISConstitution (the gate reading by_scope_change, after the cut)'
+- id: mesh-asked-ungated
+  card: 'the mesh plane is asked of a 0.5.x node; a node that reports "edition": 2 has no mesh-config route, and the section says the plane is not on this device'
+  code: 'MeshConfigViewModel asks GET /v1/mesh-config of every node, edition 2 included (docs/handoff/server-routes-v0.7.5-2026-12-21.txt lists the call as unserved)'
+  issue: 'CIRISClient#711'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/MeshConfigViewModel.kt
+  open_while: '_read\.value = apiClient\.getMeshConfig\(\)'
+  blocked_on: 'CIRISServer (the 0.6 mesh-config routes: 0.6 pending)'
+- id: mesh-reread-keeps-plane
+  card: 'a read of the mesh plane in flight draws loading and nothing of the previous answer (L3)'
+  code: 'the progress affordance is drawn only while no plane is held; a re-read keeps the previous plane, and a failed re-read keeps it drawn under the read-failed words'
+  issue: 'CIRISClient#732'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MeshConfigSection.kt
+  open_while: 'if \(loading && read == null\)'
 ```
 
 ## 3. Contracts (who)
@@ -348,6 +488,10 @@ source today, not observed on a node.
 | delete one | `DELETE /v1/config/{key}` | **this device** | live |
 | whether a value is secret | `is_sensitive` on each row of `GET /v1/config` | CIRISServer | 0.6: pending (CIRISServer): the node's `ConfigEntry` has no such member (`src/graph_config.rs`). Meanwhile the client masks by the key's name (`configMasked`); a value the AI assistant flags keeps its flag |
 | the AI assistant's own settings (no screen) | `GET /v1/agent/config`, `GET` / `PUT /v1/agent/config/{key}` | CIRISAgent | pending (CIRISAgent 3.1): the alias the node passes on. No screen reads them: the AI assistant's settings are reached through their own cards (LLM, adapters, interface). The client's one door is `CIRISApiClient.configPath` (`getConfig`, `listAssistantConfigs`, `updateAssistantConfig`); until the alias is served the AI assistant answers 404 and those calls read and write `/v1/config`, this device's settings, not the AI assistant's |
+| the mesh plane | `GET /v1/mesh-config` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer): 0.7.5 mounts no `/v1/mesh-config` (only a comment, `src/compose.rs:1440-1449`), and CIRISAgent 3.0.13 serves none, so a with-AI node 404s too |
+| its history | `GET /v1/mesh-config/history` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
+| durable form | `/v1/mesh-config/durable` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
+| relief form | `/v1/mesh-config/relief` | CIRISServer | 0.5.x live. 0.6: pending (CIRISServer) |
 | a row's `cohort_scope` | `GET /v1/config` — **not sent per row** | CIRISServer | v0.7.5 places every config row at `self` by rule (`src/graph_config.rs:133-153`), so the scope is known and not drawn; a per-row envelope is still the ask (CIRISServer#660) and still blocks `row_config_scope` |
 
 Both hosts serve `/v1/config`, but since 0.6.16 the app sends every route to
@@ -390,6 +534,20 @@ expect:
   visible: [sheet_config_delete, config_delete_fact_1, config_delete_fact_2, config_delete_fact_3, btn_config_delete_confirm, btn_config_delete_cancel]
 ```
 
+The mesh plane.
+
+```yaml
+expect:
+  visible: [btn_mesh_config_refresh, btn_mesh_config_history]
+```
+
+Submit a mesh-config row with a dry run first.
+
+```yaml
+expect:
+  visible: [btn_mesh_config_dry_run, btn_mesh_config_write, btn_mesh_config_write_cancel]
+```
+
 ## 5. QA plan
 
 **Platforms.** All five.
@@ -398,11 +556,18 @@ expect:
 each row) is **read from source** at CIRISServer v0.7.5 and CIRISAgent
 v3.0.13; none of it was observed on a node.
 
+**Not tested here.** A real trust-root signature: the mesh plane is driven
+against a node with one seeded root, and the "most-restrictive-across-roots"
+fold (CC 3.1.9.2) needs two, which the gate does not stand up.
+
 ## 6. Card vs API vs CC — the delta
 
-1. **Placement is right**, and the list's sections and settings carry their
-   own tags (`row_config_section`, `row_config_setting`).
-2. **The list's error state, its refusals and its writes' outcomes are
+1. **Placement is right and the two-plane split is already documented in
+   code** (`ConfigScreen.kt:52`–`60`). The mesh plane has genuinely good tags
+   (twenty of them, including the dry-run and the confirm). The self plane had
+   five and no row tag; its sections and settings now carry their own
+   (`row_config_section`, `row_config_setting`).
+2. **The self plane's error state, its refusals and its writes' outcomes are
    drawn.** A failed list read is `ReadFailureBlock` (`config_error`), a
    refusal is drawn by its id, and a change or delete that was refused, or that
    nobody answered, leaves its line over the list (§2.1). The node's list marks no

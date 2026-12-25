@@ -6,9 +6,7 @@ import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.platform.DisabledControls
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.viewmodels.ConsentWriteOutcome
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -29,7 +27,7 @@ class ConsentScreenDrawnTest {
     private val partnered = ConsentStreamInfo("partnered", "Partnered", "Mutual growth", learningEnabled = true, requiresApproval = true)
     private val anonymous = ConsentStreamInfo("anonymous", "Anonymous", "Statistics only", learningEnabled = true, identityRemoved = true)
     private val record = ConsentScreenData(
-        hasConsent = true, currentStream = "anonymous",
+        hasConsent = true, currentStream = "anonymous", grantedAt = "2026-12-20T07:00:00Z",
         availableStreams = listOf(temporary, partnered, anonymous),
     )
     private val named = AgentRead.Ok(PartnershipOptionsDto(requiredCategories = listOf("interaction", "preference", "improvement"), revocation = "Can be revoked at any time"))
@@ -41,15 +39,14 @@ class ConsentScreenDrawnTest {
     private val changed = mutableListOf<String>()
     private var requested = 0
 
-    @Composable
-    private fun Page() = FirstRunKit.Themed {
-        ConsentScreen(
-            consentData = data.value, isLoading = loading.value, onStreamSelect = { changed += it }, onRequestPartnership = { requested++ },
-            onRefresh = {}, onNavigateBack = {}, writeOutcome = outcome.value, partnershipQueue = PartnershipQueue.AdminOnly, partnershipOptions = options.value,
-        )
-    }
-
-    private fun draw(look: (FirstRunKit.Scene) -> Unit) = FirstRunKit.Scene(900, 6000, 1f) { Page() }.use { scene ->
+    private fun draw(look: (FirstRunKit.Scene) -> Unit) = FirstRunKit.Scene(900, 6000, 1f) {
+        FirstRunKit.Themed {
+            ConsentScreen(
+                consentData = data.value, isLoading = loading.value, onStreamSelect = { changed += it }, onRequestPartnership = { requested++ },
+                onRefresh = {}, onNavigateBack = {}, writeOutcome = outcome.value, partnershipQueue = PartnershipQueue.AdminOnly, partnershipOptions = options.value,
+            )
+        }
+    }.use { scene ->
         scene.frames(3)
         look(scene)
     }
@@ -79,22 +76,12 @@ class ConsentScreenDrawnTest {
     // csd-case: CSD-054 record.answer=answered
     @Test
     fun withNoRecordThePageClaimsNoStream() {
-        data.value = record.copy(hasConsent = false, currentStream = null)
+        data.value = record.copy(hasConsent = false, currentStream = null, grantedAt = null)
         draw {
             assertEquals("empty", text("state_consent_record"))
             assertTrue(drawn("consent_none"))
             assertFalse(drawn("card_consent_status"), "a status card says a stream, and there is none")
         }
-    }
-
-    /** The day the AI assistant sends is the first consent's and stays through every change, so no stream is said to be so since then. */
-    @Test
-    fun theCurrentStreamIsNamedWithItsEndAndWithNoDayItIsSoSince() = draw { scene ->
-        assertEquals("Anonymous", text("card_consent_status"))
-        val end = "2027-01-07T07:00:00Z"
-        data.value = record.copy(currentStream = "temporary", expiresAt = end)
-        scene.frames(3)
-        assertEquals("Temporary\nExpires: ${ai.ciris.mobile.shared.ceg.messageTime(end)}", text("card_consent_status"))
     }
 
     // csd-case: CSD-054 options=failed
@@ -183,14 +170,6 @@ class ConsentScreenDrawnTest {
             assertTrue(drawn("txt_consent_audit_unread"))
             assertFalse(FirstRunKit.registered.values.any { "HTTP" in it.text.orEmpty() || "mobile." in it.text.orEmpty() })
         }
-    }
-
-    /** It promised "You will be notified", and nothing sends a notice: the answer is said on this page ([theAnswerToARequestIsSaidAndAnUnreadOneIsNotNone]). */
-    @Test
-    fun aWaitingRequestSaysWhereItsAnswerIsSeen() {
-        data.value = record.copy(partnership = PartnershipAnswer.PENDING)
-        val said = WordScene(900, 6000) { Page() }.use { it.frames(); it.words("txt_consent_pending") }
-        assertEquals(listOf("Partnership Request Pending", "The AI assistant hasn't decided yet. You'll see its answer on this page."), said)
     }
 
     @Test

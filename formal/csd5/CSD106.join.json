@@ -7,7 +7,7 @@
  "card": "CSD-106",
  "surface": "layer_family",
  "registry_draft": 7,
- "distinct_states": 43760,
+ "distinct_states": 24382,
  "context": [
   "circle"
  ],
@@ -58,15 +58,11 @@
     },
     "expires": {
      "type": "bool"
-    },
-    "proven": {
-     "type": "bool",
-     "facet": "data"
     }
    },
    "where": [
-    "inbox.kind = listed or (inbox.place = none and not inbox.affil and not inbox.expires and not inbox.proven)",
-    "inbox.place != none or (not inbox.affil and not inbox.expires and not inbox.proven)",
+    "inbox.kind = listed or (inbox.place = none and not inbox.affil and not inbox.expires)",
+    "inbox.place != none or (not inbox.affil and not inbox.expires)",
     "not inbox.affil or inbox.place = affiliations"
    ],
    "via": {
@@ -93,8 +89,7 @@
       "accepted",
       "accepted_quorum",
       "declined",
-      "expired",
-      "joined"
+      "expired"
      ]
     },
     "withdraw": {
@@ -456,18 +451,6 @@
    }
   },
   {
-   "id": "not_from_them",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "inbox"
-   },
-   "per": "invite",
-   "present": "here",
-   "tags": {
-    "root": "txt_layer_family_not_from_them.<invite>"
-   }
-  },
-  {
    "id": "invite_until",
    "primitive": "FieldRow",
    "bound_to": {
@@ -547,18 +530,6 @@
    "present": "rows",
    "tags": {
     "root": "row_layer_family_pending.<invite>"
-   }
-  },
-  {
-   "id": "pending_status",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "roster"
-   },
-   "per": "invite",
-   "present": "rows",
-   "tags": {
-    "root": "txt_layer_family_pending_status.<invite>"
    }
   },
   {

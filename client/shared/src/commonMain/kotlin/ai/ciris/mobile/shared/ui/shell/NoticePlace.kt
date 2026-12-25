@@ -101,8 +101,8 @@ suspend fun pressResume(agent: String, resume: suspend (String) -> Unit): Resume
     }
 
 /**
- * The sentence for a resume that was refused or got no answer (CSD-145 §3.2): the refusal's own, by its id. Two of the
- * owner gate's (`node_unowned`, `no_self_identity`) speak of contacts and chats: those say that it was not resumed.
+ * The sentence for a resume that was refused or got no answer (CSD-145 §3.2): the refusal's own, by its id. The
+ * device's sentences for its owner gate speak of contacts and chats, so two of those cases have the plain ones here.
  */
 internal fun notResumedKey(e: Throwable, known: (String) -> Boolean = ::bundleHas): String {
     val refused = e as? OwnerResumeRefused ?: return Notice.NOT_RESUMED_KEY

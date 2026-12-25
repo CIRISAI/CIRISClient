@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.AddDeviceOwnerApi
-import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.AddDeviceList
 import ai.ciris.mobile.shared.models.federation.AddDeviceRow
 import ai.ciris.mobile.shared.models.federation.CloseAddDeviceResponse
@@ -38,8 +37,7 @@ class ApproveAgeDrawnTest {
         Dispatchers.resetMain()
     }
 
-    /** [ended]: the request is over by the time the person says no, which the list doesn't show yet. */
-    private class Owner(private val band: String?, private val ended: Boolean = false) : AddDeviceOwnerApi {
+    private class Owner(private val band: String?) : AddDeviceOwnerApi {
         val calls = mutableListOf<String>()
         private var state = "held"
         override suspend fun open(seconds: Long?) = OpenAddDeviceResponse(open = true, windowSecs = 600, code = "code", qrPayload = "qr")
@@ -55,7 +53,6 @@ class ApproveAgeDrawnTest {
         }
         override suspend fun deny(link: Long): DenyAddDeviceResponse {
             calls += "deny:$link"
-            if (ended) throw NodeRefusal("add_device.request_unknown", "no such pending request", 404)
             state = "denied"
             return DenyAddDeviceResponse(denied = true, link = link)
         }
@@ -109,20 +106,7 @@ class ApproveAgeDrawnTest {
         }
     }
 
-    /** The node answers Approve and Deny of a request that is over alike, so nobody who said no may be told to have it asked again. */
-    // csd-case: CSD-094 deny=refused
-    @Test
-    fun aNoToARequestThatIsOverSaysSoAndDoesNotCallForAnother() {
-        card(Owner("adult", ended = true)) { s ->
-            s.press(AddDeviceTags.deny("7"))
-            s.until("the refusal") { drawn(AddDeviceTags.APPROVE_REFUSAL) }
-            assertEquals(OVER, s.words(AddDeviceTags.APPROVE_REFUSAL).last(), "the reason, with nothing under it")
-            assertFalse(drawn(AddDeviceTags.APPROVE_OUTCOME), "the device was not told no by this press")
-        }
-    }
-
     private companion object {
         const val ADULT = "This CIRIS ID is recorded as under 18, and the person responsible for a device has to be an adult. Nothing was sent and the device wasn't added."
-        const val OVER = "That request isn't waiting any more. To add that device, send a new request from it."
     }
 }

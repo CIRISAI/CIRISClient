@@ -64,7 +64,7 @@ fields:
     use: read
     type: int
     example: 1
-    renders: "Critical / Primary / Standard / Backup / Last resort — the priority the AI assistant keeps for a provider, a menu per provider under Advanced (`PUT /v1/system/llm/providers/{name}/priority`). Its bus doesn't follow it (gap `priority-not-followed`), so a line above the menus says so and no provider's row carries it"
+    renders: "Critical / Primary / Standard / Backup / Last resort — the order the bus tries providers in, a menu per provider under Advanced (`PUT /v1/system/llm/providers/{name}/priority`)"
     tag: "btn_llm_settings_priority_menu.${provider.name}"
   - ceg: x_private:llm_circuit_breaker_state
     use: display-only
@@ -133,8 +133,7 @@ local:
   # A provider's priority menu is open (ProviderCircuitBreakerRow `priorityExpanded`, remembered by the row).
   priority_open: {type: bool, lives_while: "open_advanced and providers = ok and providers.rows"}
   # The cloud form (viewmodels/CloudProviderForm.kt): open, the provider picked, the key typed, the model chosen.
-  # Remembered by the card, so closing the Add section lets them go; the key is cleared at the press of Add, and when
-  # another provider is picked: it was typed for the one before (CIRISClient#744).
+  # Remembered by the card, so closing the Add section lets them go; the key is cleared at the press of Add.
   cloud_open:  {type: bool, lives_while: open_add}
   cloud_type:  {type: enum, values: [openai, other], lives_while: open_add}
   cloud_key:   {type: text, lives_while: open_add}
@@ -154,12 +153,10 @@ reads:
   #   this card draws a read it refuses as one that could not be read, for this read and every read below.
   # `proxy`: the client's own reading, "CIRIS proxy" when the status says hosted is allowed and the base URL names
   # ciris.ai or ciris-services, as the assistant itself tells its own (CIRISApiClient.kt `urlIsCirisProxy`; a person's own
-  # proxy is not CIRIS's). It is what the AI assistant is set to, not whether hosted is allowed, and not who answers: the
-  # bus picks among every provider it holds (`providers.own`).
-  # It is false whenever the status asked here said barred, so the Providers section's hosted card (and its Turn
+  # proxy is not CIRIS's). It is who serves the requests, not whether hosted is allowed;
+  # but it is false whenever the status asked here said barred, so the Providers section's hosted card (and its Turn
   # back on) is drawn while hosted is barred only between a Disable on this visit and the next configuration read
-  # (the next visit, or Refresh). The model keeps `proxy` and `hosted` apart, which allows that window; what is said of
-  # who serves the requests follows `hosted` and the list in it, not `proxy` alone (`mode_line`, `proxy_line`).
+  # (the next visit, or Refresh). The model keeps `proxy` and `hosted` apart, which allows that window.
   config:
     via: {verb: GET, path: /v1/setup/config}
     of: []
@@ -200,18 +197,14 @@ reads:
   # GET /v1/system/llm/providers (llm_routes.py:399-475; setup-or-ADMIN; 503 as for the bus). 200 {data: {providers:
   # [{name, healthy, enabled, priority, metrics, circuit_breaker}], total_count}}, read from the service registry.
   # `rows`: at least one provider. `tripped`, of the modelled row: its breaker is open or half open (:443-451).
-  # `own`: at least one that isn't CIRIS's, by the AI assistant's own rule for them, "ciris" in the name (:1066). Beside a
-  # person's own provider it registers hosted AI too (`ciris_proxy_fallback`), and the bus picks among both.
   providers:
     via: {verb: GET, path: /v1/system/llm/providers}
     of: []
     carries:
       rows:    {type: bool, facet: data}
       tripped: {type: bool, facet: data}
-      own:     {type: bool, facet: data}
     where:
       - "providers.rows or not providers.tripped"
-      - "providers.rows or not providers.own"
   # This device's own probe of whether it could run a model (probeLocalInferenceCapability, asked once as the screen
   # opens). No route. `capable`: isReady.
   capability:
@@ -263,16 +256,13 @@ writes:
     confirm: true
     observed_by: adapters
   # DELETE /v1/system/llm/providers/{name} (llm_routes.py:752-811; setup-or-ADMIN; 404 "Provider '<name>' not found"
-  # :776, 500 :781, sentences). Unregisters the provider and deletes its saved configuration in the graph
-  # (persist_delete_provider). The key it was added with is not kept by this
-  # device, so putting it back is typing the key again: no
+  # :776, 500 :781, sentences). Unregisters the provider and deletes its saved configuration, graph and .env
+  # (persist_delete_provider; for a boot primary, any `<provider>_primary`, it comments out the .env lines that
+  # rebuild it at start, persistence/llm_providers.py:385-420). The key it was added with is not kept by this
+  # device, so putting it back is typing the key again, and a boot primary comes back only by running setup again: no
   # way back, so it is confirmed, by the same reading CSD-020 gives an adapter's removal. One that the AI assistant
   # makes itself at every start (`ciris_secondary`, `ciris_proxy_fallback`, a replica, an adapter's own) is not in the
   # saved configuration and is back after its next start; its name alone doesn't tell, so the sheet says both.
-  # The one that setup made (`<provider>_primary`) isn't in it either: it is built from the .env at every start, and the
-  # removal should take the lines it is built from (persistence/llm_providers.py:80-125, :393-401). `local_primary` loses
-  # its model, a localhost address and the stand-in for a key, and keeps a key that a person typed; any other loses no
-  # line. With its key it is back after the next start, and the sheet says that (gap `setup-provider-comes-back`).
   remove_provider:
     via: {verb: DELETE, path: "/v1/system/llm/providers/{name}"}
     sends: []
@@ -384,9 +374,8 @@ instances:
       loading:   "config = pending"
       error:     "config = failed"
       populated: "config = ok"
-  # Mode: CIRIS Proxy, where the AI assistant is set to it and hosted AI is allowed; else BYOK. Where it is set to it and
-  # the status was not read, which of the two isn't known, and nothing is said.
-  - {id: mode_line, primitive: FieldRow, of: config, present: "config = ok and (not config.proxy or hosted = ok)"}
+  # Mode: CIRIS Proxy or BYOK, the configuration's `proxy`.
+  - {id: mode_line, primitive: FieldRow, of: config, present: "config = ok"}
   - {id: overview, primitive: CardShell}
   # The bus's figures: distribution, providers healthy, latency, uptime, error rate, and the paused-providers chip.
   # Drawn only from an answer.
@@ -426,9 +415,8 @@ instances:
 
   # ── Providers (`RegisteredProvidersContent`): the bus's providers, and the hosted card when CIRIS serves the requests.
   - {id: providers_section, primitive: CardShell}
-  # That the requests go through CIRIS, with the sign-in provider's name: only while the bus holds CIRIS's own providers
-  # and no other, because any provider it holds can get them.
-  - {id: proxy_line, primitive: FieldRow, of: providers, present: "open_providers and proxy_on and providers = ok and providers.rows and not providers.own"}
+  # "Using CIRIS proxy", with the sign-in provider's name.
+  - {id: proxy_line, primitive: FieldRow, of: config, present: "open_providers and proxy_on"}
   - id: providers_state
     primitive: StateBlock
     of: providers
@@ -439,7 +427,7 @@ instances:
       error:     "providers = failed"
       empty:     "providers = ok and not providers.rows"
       populated: "providers = ok and providers.rows"
-  # A provider: its name, health, status and request count. Not its priority, which nothing follows (§2.2).
+  # A provider: its name, health, priority badge, status and request count.
   - {id: provider, primitive: ItemRow, of: providers, per: provider, present: provider_rows, was: "row_llm_settings_provider.${provider.name}"}
   - id: remove_provider_sheet
     primitive: ConfirmSheet
@@ -451,9 +439,8 @@ instances:
         on_ok:      [{set: {said: none}}, {ask: providers}, {ask: adapters}, {ask: hosted}, {ask: owner}]
         on_refused: [{set: {said: declined}}, {ask: providers}]
         on_fail:    [{set: {said: unknown}}, {ask: providers}]
-  # `HostedAiCard`: drawn while the AI assistant is set to CIRIS's proxy.
+  # `HostedAiCard`: drawn while CIRIS serves the requests.
   - {id: hosted_card, primitive: CardShell, present: "open_providers and proxy_on"}
-  # As `switch_state` in Advanced.
   - {id: hosted_card_state, primitive: FieldRow, of: hosted, present: "open_providers and proxy_on and hosted = ok"}
   # Hosted is off and the owner signs in locally: the wizard's sentence, and no button (CIRISClient#389).
   - {id: needs_provider_card, primitive: FieldRow, of: owner, present: "open_providers and proxy_on and barred and owner = ok and not owner.offered"}
@@ -482,7 +469,7 @@ instances:
   - {id: server_picker, primitive: CardShell, of: discovery, present: "server_pick and servers and discovery.many"}
   - {id: server_model, primitive: Choice, var: server_model, present: "server_pick and servers and discovery.many", was: "opt_llm_settings_server_model.$key"}
   - {id: cloud_card, primitive: CardShell, present: open_add}
-  - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}, {set: {cloud_key: blank}}], was: [opt_llm_settings_cloud_type, "opt_llm_settings_cloud_type.$id"]}
+  - {id: cloud_type, primitive: Choice, var: cloud_type, present: cloud_form, on_change: [{drop: [check]}], was: [opt_llm_settings_cloud_type, "opt_llm_settings_cloud_type.$id"]}
   - {id: cloud_key, primitive: Field, var: cloud_key, present: cloud_form, on_change: [{drop: [check]}]}
   # Fetching models..., the check's verdict (key, models, chosen model), and its failure.
   - {id: check_wait, primitive: FieldRow, present: "cloud_form and check = pending"}
@@ -497,12 +484,8 @@ instances:
   - {id: strategy_now, primitive: FieldRow, of: bus, present: "open_advanced and bus = ok"}
   # A provider's breaker: Healthy, Paused after errors, or Testing Recovery.
   - {id: breaker, primitive: FieldRow, of: providers, per: provider, present: breaker_rows, was: "txt_llm_settings_breaker.${provider.name}"}
-  # That a priority is saved and not followed: any of these providers can get the messages (gap `priority-not-followed`).
-  - {id: order_line, primitive: FieldRow, of: providers, present: breaker_rows}
   - {id: switch_card, primitive: CardShell, present: open_advanced}
-  # Disabled; Using CIRIS AI Proxy, where the AI assistant is set to it and the bus holds one of CIRIS's providers; allowed
-  # but not in use, where it isn't set to it, the list was read and holds none of CIRIS's; and where neither is known to be
-  # so, only that it is allowed (`hostedStateKey`).
+  # Disabled, Using CIRIS AI Proxy, or allowed but not in use (the status and the configuration's `proxy`).
   - {id: switch_state, primitive: FieldRow, of: hosted, present: "open_advanced and hosted = ok"}
   # Off, for an owner who may turn it on: it applies after the AI assistant restarts.
   - {id: restart_line, primitive: FieldRow, of: owner, present: "open_advanced and barred and offered"}
@@ -722,7 +705,7 @@ parts:
   advanced:
     inputs: [owner, hosted, bus, providers, open_advanced, priority_open, adv_said, set_strategy, reset_breaker,
       set_priority, hosted_off, hosted_on]
-    instances: [advanced_section, strategy_now, breaker, order_line, switch_card, switch_state, restart_line, adv_said_line,
+    instances: [advanced_section, strategy_now, breaker, switch_card, switch_state, restart_line, adv_said_line,
       toggle_advanced, pick_strategy, reset, priority_menu, set_priority, switch_off, switch_on, adv_said_gone]
 ```
 
@@ -730,8 +713,7 @@ parts:
 
 The model above is the screen as it should be drawn, under the names it derives (a `was:` holds what the Kotlin
 writes for a keyed one). Where the code does something else, the difference is one entry below, and
-`packaging/check_csd_code_gaps.py` proves each entry against the tree. Three are left: one waits for an answer (§7.1), and
-two for the AI assistant, whose own work the page can only describe.
+`packaging/check_csd_code_gaps.py` proves each entry against the tree. One is left, and it waits for an answer (§7.1).
 
 ```yaml csd:code_gaps
 - id: hosted-off-confirmed
@@ -741,20 +723,6 @@ two for the AI assistant, whose own work the page can only describe.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
   open_while: 'showDisableDialog = true'
   decides: 'Eric (the screen), CIRISConstitution (whether a way back that waits for a restart, or that this screen offers only to some owners, is a way back under L6): §7.1'
-- id: priority-not-followed
-  card: 'a provider''s priority is the order the AI assistant asks its providers in: the next one only where the one before it fails'
-  code: 'the AI assistant (3.1.1, 3.1.2) saves the priority and its bus never finds it: it looks a provider up by `id(service)` (logic/buses/llm_bus.py:1643) and the registry keeps it under its `service_name` (logic/registries/base.py:136), so all count the same and the strategy picks among all of them. Hosted AI beside a person''s own provider (`ciris_proxy_fallback`), or one meant as a spare, gets messages whenever it is picked. The page says so above the menus (txt_llm_settings_order_line) and draws no priority on a row; both go back once a version follows it'
-  issue: 'CIRISClient#706'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
-  open_while: 'mobile\.llm_order_not_followed'
-  blocked_on: 'CIRISAgent: its bus has to look a priority up under the name the provider is kept by'
-- id: setup-provider-comes-back
-  card: 'a provider that is removed is gone, with its key'
-  code: 'the AI assistant (3.1.1, 3.1.2) keeps the lines that setup wrote for its provider (`<provider>_primary`), the key among them, and has it again after its next start; for `local_primary` only where it has a key that a person typed. The question before the removal says that it comes back and that its key stays saved'
-  issue: 'CIRISClient#706'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt
-  open_while: 'mobile\.llm_remove_provider_effect_kept'
-  blocked_on: 'CIRISAgent: removing such a provider has to clear its key, address and model lines (persistence/llm_providers.py `clear_primary_provider_env_vars`)'
 ```
 
 The code's confirm in front of the Advanced switch, as the model would hold it were it ruled for. It is not gated:
@@ -823,8 +791,8 @@ CIRISAgent v3.0.13 (`ciris_engine/logic/adapters/api/routes/system/llm_routes.py
 | bus status | `GET /v1/system/llm/status` | CIRISAgent | live (`routes/system/llm_routes.py:327-396`, setup-or-ADMIN) |
 | providers | `GET /v1/system/llm/providers` | CIRISAgent | live (`llm_routes.py:399-475`); names no model and no base URL |
 | add one | `POST /v1/system/llm/providers` | CIRISAgent | live (`llm_routes.py:816-1027`); 400 with no model (`:920-934`), 409 for a name in use (`:890-898`) |
-| remove one | `DELETE /v1/system/llm/providers/{name}` | CIRISAgent | live (`llm_routes.py:752-811`); a `<provider>_primary` keeps the `.env` lines that rebuild it at the next start, its key among them (§2.2 `setup-provider-comes-back`) |
-| reorder | `PUT /v1/system/llm/providers/{name}/priority` | CIRISAgent | live (`llm_routes.py:665-745`): saved, and not followed (§2.2 `priority-not-followed`) |
+| remove one | `DELETE /v1/system/llm/providers/{name}` | CIRISAgent | live (`llm_routes.py:752-811`); a `<provider>_primary` also loses the `.env` lines that rebuild it (`persistence/llm_providers.py:385-420`) |
+| reorder | `PUT /v1/system/llm/providers/{name}/priority` | CIRISAgent | live (`llm_routes.py:665-745`) |
 | distribution strategy | `PUT /v1/system/llm/distribution` | CIRISAgent | live (`llm_routes.py:483-519`), in memory only |
 | reset a breaker | `POST /v1/system/llm/providers/{name}/circuit-breaker/reset` | CIRISAgent | live (`llm_routes.py:527-589`) |
 | breaker config | `PUT /v1/system/llm/providers/{name}/circuit-breaker/config` | CIRISAgent | live (`llm_routes.py:592-660`), **not called**: `LLMSettingsViewModel.updateCircuitBreakerConfig` has no caller |
@@ -962,8 +930,7 @@ A flow that drives §4 on a real node is what moves them from read to seen.
 3. **The breaker is drawn, one section away.** Advanced draws each provider's
    breaker (Healthy / Paused after errors / Testing Recovery, with Reset), the
    Providers list says the same on the provider's row, and the overview counts
-   the paused ones. A bus that was not answered has no figures and no chip, and a
-   figure its answer left out is drawn as "—", never as a 0.
+   the paused ones. A bus that was not answered has no figures and no chip.
    Neither the list nor anything else here says which model a provider is asked
    for (§2, `llm_model_id`).
 4. **`enable` is reachable — closed.** `enableCirisServices` calls the route

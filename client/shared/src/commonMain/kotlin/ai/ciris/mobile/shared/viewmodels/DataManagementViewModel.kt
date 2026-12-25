@@ -447,11 +447,13 @@ class DataManagementViewModel(
                 // The lens read failed BEFORE the accord route was asked, so
                 // this card has no accord answer at all. Recorded as a failed
                 // read for the card — never left null, which drew "Enable"
-                // over a read nobody made (Codex, PR #126). The page's own reason,
-                // and a failure on a 404 too: that 404 is the lens route's, not the
+                // over a read nobody made (Codex, PR #126). Always Failed, even
+                // on a 404 here: that 404 is the lens route's, not the
                 // affirmative adapter-not-loaded answer Enable requires.
                 _accordSettings.value = null
-                _accordFailure.value = _pageFailure.value
+                _accordFailure.value = ReadFailure.Failed(
+                    e.message ?: e::class.simpleName,
+                )
             }
             // Not in a `finally`: a read that was ended by a newer one must not say that the newer one is done.
             _isLoading.value = false

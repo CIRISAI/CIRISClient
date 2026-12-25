@@ -122,12 +122,6 @@ Press_request_ignore ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_ignore_failed(st))} \cup {Ask_requests(Set_result_ignored(st))} \cup {Ask_requests(Set_result_ignore_refused(st))})}
 
-Press_request_block ==
-    /\ st.sheet = "none"
-    /\ (((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_requests_ignored_toggle ==
     /\ st.sheet = "none"
     /\ (((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true"))
@@ -159,7 +153,6 @@ Next ==
     \/ Press_unproven_decline_open
     \/ Press_request_accept_open
     \/ Press_request_ignore
-    \/ Press_request_block
     \/ Press_requests_ignored_toggle
     \/ Press_request_unignore
     \/ Press_request_result_close

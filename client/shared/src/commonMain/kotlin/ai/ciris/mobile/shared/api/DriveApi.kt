@@ -74,10 +74,6 @@ interface DriveApi {
     suspend fun revealItem(roomId: String, itemId: String): Unit =
         throw UnsupportedOperationException("revealItem")
 
-    /** `POST /v1/chat/{room}/items/{id}/hide`: that choice taken back, for this viewer alone (0.7.7). */
-    suspend fun hideItem(roomId: String, itemId: String): Unit =
-        throw UnsupportedOperationException("hideItem")
-
     /** `POST /v1/chat/{room}/items/{id}/flag` with the class, or `…/clear` when [contentClass] is null (0.5.246). */
     suspend fun moderateItem(roomId: String, itemId: String, contentClass: String?): Unit =
         throw UnsupportedOperationException("moderateItem")
@@ -130,14 +126,12 @@ class ClientDrive(
             return DriveListing(
                 rooms = listOf(DriveRoom(c, room.communityId.ifBlank { roomId })),
                 entries = room.files.filter { it.status == "live" }.map { it.toEntry(c) },
-                withdrawEffect = room.withdrawEffect,
             )
         }
         val drive = client.readDriveV62(nodeUrl())
         return DriveListing(
             rooms = drive.selfRooms.map { DriveRoom("self", it) },
             entries = drive.files.map { it.toEntry("self") },
-            withdrawEffect = drive.withdrawEffect,
         )
     }
 
@@ -212,9 +206,6 @@ class ClientDrive(
         client.withdrawFile(attestationId, cohort, roomId, nodeUrl())
     override suspend fun revealItem(roomId: String, itemId: String) =
         client.revealRoomItem(roomId, itemId, nodeUrl = nodeUrl())
-
-    override suspend fun hideItem(roomId: String, itemId: String) =
-        client.hideRoomItem(roomId, itemId, nodeUrl = nodeUrl())
 
     override suspend fun moderateItem(roomId: String, itemId: String, contentClass: String?) =
         client.moderateRoomItem(roomId, itemId, contentClass, nodeUrl = nodeUrl())

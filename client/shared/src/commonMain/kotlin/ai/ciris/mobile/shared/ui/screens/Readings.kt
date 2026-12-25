@@ -6,9 +6,8 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /*
- * How a figure the AI assistant sent is written on Telemetry and on System, and one the device sent of itself on System:
- * in the person's language, with its unit from the bundle, and as an em dash where it was not sent. Never a 0 nobody
- * measured (CSD/5 L4).
+ * How a figure the AI assistant sent is written on Telemetry and on System: in the person's language, with its unit from
+ * the bundle, and as an em dash where it was not sent. Never a 0 nobody measured (CSD/5 L4).
  */
 
 /** The bundle's word for a cognitive state, or null for one this app has no word for. */
@@ -53,17 +52,6 @@ internal fun megabytesWord(mb: Double?): String =
 internal fun diskWord(mb: Double?): String =
     if (mb == null || mb < 1024.0) megabytesWord(mb)
     else localizedString("mobile.setup_privacy_unit_gb", mapOf("n" to decimalWord(mb / 1024.0, 1)))
-
-/**
- * What a file or a disk holds, from the bytes the device counted: megabytes, from a thousand on gigabytes with one decimal.
- * By thousands, as the device counts: a limit somebody set to 5 GB is 5 GB here too. A little is not written as 0 MB.
- */
-@Composable
-internal fun storedWord(bytes: Long): String = when {
-    bytes in 1 until 1_000_000 -> localizedString("operator_ui.under_one_mb")
-    bytes < 1_000_000_000 -> megabytesWord(bytes / 1_000_000.0)
-    else -> localizedString("mobile.setup_privacy_unit_gb", mapOf("n" to decimalWord(bytes / 1_000_000_000.0, 1)))
-}
 
 /** [n], as it is to be read, with the unit of the bundle's [key]. */
 @Composable

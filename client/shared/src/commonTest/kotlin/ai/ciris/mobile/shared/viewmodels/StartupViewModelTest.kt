@@ -516,7 +516,7 @@ class FakeCIRISApiClient : CIRISApiClientProtocol {
             ),
         )
 
-    override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
+    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> = emptyList()
 
     override suspend fun createEnvironmentItem(
         name: String,

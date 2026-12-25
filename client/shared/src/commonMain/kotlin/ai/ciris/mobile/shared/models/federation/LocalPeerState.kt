@@ -100,23 +100,7 @@ data class LocalPeerState(
     val notes: String? = null,
     @SerialName("last_seen")
     val lastSeen: Instant? = null,
-    /** This device refuses them: a block that stops something (server 0.7.7). The word `blocked` alone refuses nothing. */
-    val refused: Boolean = false,
-) {
-    /**
-     * A word this person chose for the peer can be kept. For an id with a colon in it, as every person's is, the
-     * server keeps none and answers `trusted` though nobody chose it: it is never offered
-     * there, and never drawn as this person's judgment.
-     */
-    val keepsAWord: Boolean get() = ':' !in keyId
-
-    /** What to draw: the word where one is kept, `blocked` while the device refuses them, else that nothing was decided. */
-    val shownTrust: PeerTrustState get() = when {
-        refused -> PeerTrustState.BLOCKED
-        keepsAWord -> trust
-        else -> PeerTrustState.UNKNOWN
-    }
-}
+)
 
 /** What a trust change was answered with. */
 data class PeerTrustAnswer(
@@ -124,6 +108,4 @@ data class PeerTrustAnswer(
     val peer: LocalPeerState,
     /** Whether the word that was chosen is kept (`block.label_kept`, server 0.7.8). A device that doesn't say so kept it. */
     val labelKept: Boolean = true,
-    /** What the block came to (server 0.7.9); null where the device says nothing of one. */
-    val block: BlockAnswer? = null,
 )

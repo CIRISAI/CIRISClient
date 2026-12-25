@@ -159,6 +159,38 @@ class LookSettingsDrawnTest {
         assertTrue(wrong.isEmpty(), "${wrong.size} are wrong: ${wrong.take(40)}")
     }
 
+    /** Beside a longer "Yes, I'm interested" the second answer, "Not now", had room for a letter a line. */
+    @Test
+    fun bothAnswersAboutACommunityAreWholeOnAPhoneInEachLanguage() {
+        val words = words(every)
+        var textSize by mutableStateOf(1f)
+        val settings = start()
+        val wrong = mutableListOf<String>()
+        WordScene(360, 9_000) {
+            FirstRunKit.Themed {
+                CompositionLocalProvider(LocalLocalization provides words, LocalDensity provides Density(1f, textSize)) {
+                    SettingsScreen(settings, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = {}, hasAgent = false)
+                }
+            }
+        }.use { page ->
+            for (language in every) for (size in listOf(1f, 1.3f, 1.6f, 2f)) {
+                words.setTemporaryLanguage(language)
+                textSize = size
+                page.frames(4)
+                for (answer in listOf("yes", "no")) {
+                    val said = page.laid("opt_settings_local_communities.$answer").single()
+                    assertEquals(words.getString("mobile.setup_place_$answer"), said.text.layoutInput.text.text)
+                    // As wide as it needs, or as the page is: a language without spaces has no word that could be broken.
+                    val narrow = said.text.lineCount > 1 && said.place.width < 200
+                    if (said.cut || narrow || said.place.right > 360 || (language !in NO_SPACES && said.broken().isNotEmpty())) {
+                        wrong += "$language, text at $size: $said, ${said.text.lineCount} lines ${said.broken()}"
+                    }
+                }
+            }
+        }
+        assertTrue(wrong.isEmpty(), "${wrong.size} are wrong: ${wrong.take(40)}")
+    }
+
     /** The name of the palette that is chosen had that palette's own colour: white on white with "Contrast", yellow on yellow with "Gold". */
     @Test
     fun theNameOfTheChosenPaletteCanBeRead() {

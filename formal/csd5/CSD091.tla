@@ -195,36 +195,6 @@ Press_reveal_close ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_revealing_false(st)}}
 
-Press_hide_again ==
-    /\ st.sheet = "none"
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_room(Set_revise_note_true(st))} \cup {Ask_room(Set_write_refused_false(st))} \cup {Ask_room(Set_write_refused_true(st))})}
-
-Press_blocked_show ==
-    /\ st.sheet = "none"
-    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
-Press_more ==
-    /\ st.sheet = "none"
-    /\ (st.r_room = "ok")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
-Press_flagged ==
-    /\ st.sheet = "none"
-    /\ (st.r_room = "ok")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
-Press_block ==
-    /\ st.sheet = "none"
-    /\ (st.r_room = "ok")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_attach ==
     /\ st.sheet = "none"
     /\ ((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_attach = "true"))
@@ -278,11 +248,6 @@ Next ==
     \/ Press_leave
     \/ Press_reveal
     \/ Press_reveal_close
-    \/ Press_hide_again
-    \/ Press_blocked_show
-    \/ Press_more
-    \/ Press_flagged
-    \/ Press_block
     \/ Press_attach
     \/ Press_pick_file
     \/ Press_attachment_remove
@@ -336,7 +301,6 @@ Inv_L3_invite_not_sent_honest_zero ==
     /\ (((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")) => st.r_room = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
-    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")

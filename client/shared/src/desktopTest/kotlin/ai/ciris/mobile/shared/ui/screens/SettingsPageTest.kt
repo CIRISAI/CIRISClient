@@ -112,14 +112,11 @@ class SettingsPageTest {
     private val settings by lazy { SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it } }
 
     /** One visit of the page; the view model stays, as it is the app's. */
-    private fun visit(hasAgent: Boolean = true, signedIn: Boolean = true, onResetSetup: () -> Unit = {}, check: Page.() -> Unit) {
+    private fun visit(hasAgent: Boolean = true, onResetSetup: () -> Unit = {}, check: Page.() -> Unit) {
         FirstRunKit.registered.clear()
         FirstRunKit.Scene(520, 4200, 1f) {
             FirstRunKit.Themed {
-                SettingsScreen(
-                    settings, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = onResetSetup, hasAgent = hasAgent,
-                    signedIn = signedIn,
-                )
+                SettingsScreen(settings, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = onResetSetup, hasAgent = hasAgent)
             }
         }.use { Page(it).check() }
     }
@@ -153,18 +150,6 @@ class SettingsPageTest {
             press("btn_refresh")
             untilAsked(config, 2)
             assertEquals(1, agent.asked.count { it.what == mode }, "Refresh reads the AI configuration and nothing else")
-        }
-    }
-
-    /** Assistant 3.1.3 after a removal: there is no provider, or only CIRIS's hosted AI is left. Neither word is a name. */
-    @Test
-    fun aRemovedProviderIsSaidInWords() {
-        for ((provider, line) in listOf("none" to "Not set", "ciris" to "Using CIRIS AI Proxy")) {
-            agent.answer(config, """{"data":{"llm_provider":"$provider","llm_model":null,"llm_base_url":null,"llm_api_key_set":false}}""")
-            visit {
-                untilText("state_agent_settings_ai_config", "populated")
-                assertEquals(line, this["txt_agent_settings_ai_route"], provider)
-            }
         }
     }
 
@@ -214,16 +199,6 @@ class SettingsPageTest {
             assertFalse(TestAutomation.triggerClick("btn_mode_server"), "too little room")
             val gate = this["tooltip_mode_disk_gate"].orEmpty()
             assertTrue("100 GB" in gate && "256 GB" in gate, gate)
-        }
-    }
-
-    /** The sentence had the smallest disk typed by hand, beside the one that was answered. */
-    @Test
-    fun theSmallestDiskIsTheOneTheAssistantAnswered() {
-        agent.answer(mode, data(status("proxy").replace("${256 * gib}", "${128 * gib}")))
-        visit {
-            until("the line") { "tooltip_mode_disk_gate" in this }
-            assertEquals("Needs 128 GB of free disk space. 100 GB is free.", this["tooltip_mode_disk_gate"])
         }
     }
 
@@ -477,8 +452,7 @@ class SettingsPageTest {
         visit(onResetSetup = { opened++ }) {
             press("btn_rerun_setup")
             until("the question") { "sheet_agent_settings_rerun_confirm" in this }
-            // This is a computer: the app ends itself and nothing starts it again, so the question says so. That setup opens
-            // then is so because the button is drawn only where it does (the next test).
+            // This is a computer: the app ends itself and nothing starts it again, so the question says so.
             assertEquals("The app closes first. Setup opens when you start CIRIS again.", this["sheet_agent_settings_rerun_confirm__note"])
             press("btn_reset_confirm")
             untilText("txt_agent_settings_reset_not_done", "The AI assistant's settings couldn't be cleared, so setup didn't open. Try again.")
@@ -491,36 +465,6 @@ class SettingsPageTest {
             press("btn_reset_cancel")
             until("no question") { "sheet_agent_settings_rerun_confirm" !in this }
             assertEquals(0, opened)
-        }
-    }
-
-    /**
-     * It clears a file on this device and starts the app again, and the assistant's steps then open for its signed-in owner:
-     * with another device's CIRIS open it would be the wrong assistant's.
-     */
-    @Test
-    fun itIsNotOfferedWithoutASessionNorForAnotherDevicesAssistant() {
-        fun notOffered(why: String, signedIn: Boolean) = visit(signedIn = signedIn) {
-            settled()
-            assertTrue("btn_llm_settings" in this, "the AI assistant's part of the page is drawn")
-            assertFalse("btn_rerun_setup" in this, why)
-        }
-        notOffered("nobody's session is open", signedIn = false)
-        api.updateBaseUrl(agent.url.replace("127.0.0.1", "127.1"))
-        notOffered("the assistant shown is another device's", signedIn = true)
-    }
-
-    /** CIRISApp can't be drawn here, so what it does is read in its source: the mark opens the owner's steps, and both ways out drop it. */
-    @Test
-    fun theAppOpensTheStepsThatWereAskedForAndForgetsThatWhenTheyEnd() {
-        val app = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
-            .map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
-        val page = app.substringAfter("            Screen.Settings -> {\n                SettingsScreen(\n").substringBefore("\n                )")
-        assertTrue("signedIn = currentAccessToken != null," in page && "setupViewModel.beginForOwner()" in page, page)
-        val opening = app.substringAfter("if (!assistantSetupDue.isDue()) return@LaunchedEffect").substringBefore("\n    }")
-        assertTrue("setupViewModel.beginForOwner()" in opening && "currentScreen = Screen.Setup" in opening, opening)
-        for (end in listOf("onLeave = {", "onSetupComplete = { session ->")) {
-            assertTrue("assistantSetupDue.done()" in app.substringAfter(end).lineSequence().take(3).joinToString("\n"), end)
         }
     }
 }

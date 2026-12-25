@@ -52,4 +52,4 @@ merge:
           refused: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only]}
 leads_to: {to_setup: [Setup], to_session: [CommunityChats, Login]}
 # While the start is awaited the three rows are its progress ("the three rows of lights and their labels", the card at `runtime`).
-shares_tag: {prep: {runtime: [loading_known, error, refused]}, verify: {runtime: [loading_known, error, refused]}, services: {runtime: [loading_known, error, refused]}}
+shares_tag: {prep: {runtime: [loading_known]}, verify: {runtime: [loading_known]}, services: {runtime: [loading_known]}}

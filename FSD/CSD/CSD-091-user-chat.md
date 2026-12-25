@@ -138,7 +138,7 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["moderate"]
-    renders: "the '(moderator)' badge beside the author, its own tagged element, in a room of more than two only: a two-person chat has no one to moderate, so it is not drawn there (CIRISClient#406). RESERVED — the client reads the duties the node resolved from the live `delegates_to` chain (`author_duties`). Moderation is a duty, not a role: a plain member holding a scoped delegation moderates, and a roster founder with no live chain does not"
+    renders: "the '(moderator)' badge beside the author, its own tagged element, in a room of more than two only: a two-person chat has no one to moderate, so it is not drawn there (CIRISClient#406). RESERVED — the client reads the duties the node resolved from the live `delegates_to` chain (`author_duties`), which is the same edge CSD-090 confers. Moderation is a duty, not a role: a plain member holding a scoped delegation moderates, and a roster founder with no live chain does not"
     tag: "chat_msg_duty_badge_*"
   - ceg: x_private:message_status
     use: display-only
@@ -221,7 +221,7 @@ registry family.
 populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scrolled to the newest row — that is what a reader entering a conversation wants under their thumb"}
 empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY from an answered read, so an unstarted conversation and a refused read are two observations"}
 loading:   {tag: chat_loading, renders: "a bare progress affordance, on every read the person asks for (opening the chat, Refresh, Try again), and without the last answer's rows; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
-error:     {tag: chat_refusal, renders: "the bundle's sentence for the node's typed `reason_id`, alone, in an error container above the transcript (the node's own words only where the bundle has no sentence for it), and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
+error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
 waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer: every waiting phase clears when the OTHER side's row arrives, and the screen looks again 15 s after the last answer (`recheck`, §2.3.1); the top bar's refresh looks now. What §2.3.1 offers in it is offered there and nowhere else. An invitation that did not reach them is not waited for: that is `refused`, and nothing of this is drawn (§2.4)"}
 ```
 
@@ -238,11 +238,7 @@ original, then each replacement, withdrawal or recantation, with who signed it
 and when (`GET …/history`; on a node without the route, the row's own record,
 marked incomplete, never a one-row history). On 0.6 (edition 2) the route is
 retired, so the item is not drawn at all. Replace puts the text back in the
-composer (`chat_editing_banner`) and Send writes a supersede. One that was refused, or
-got no answer, while the person was in another chat, or was writing something else in
-this one, is no message and so no "Not sent" row: its words wait, and go back into this
-chat's box, with the message they change and what became of them, when the chat is next
-opened or refreshed with that box empty. Withdraw and
+composer (`chat_editing_banner`) and Send writes a supersede; Withdraw and
 Recant take one step, with no question first: the screen sends the act and then
 says, in a note the person dismisses (`txt_chat_revise_note`,
 `btn_chat_revise_note_dismiss`), what it did (the transcript's `withdraw_effect`,
@@ -325,8 +321,7 @@ are what the gate reads, and §5 has its lines):
 4. **Send and Refresh draw their reasons** (`txt_chat_send_reason`,
    `txt_chat_refresh_reason`). Send is on only in an open room whose read was answered, with
    something to send. Its reason says which of these it is: the room is being read
-   (`mobile.state_loading` on the first read of a visit, and `mobile.chat_refresh_reason_loading`, which says
-   "again", on a later one; Refresh says the same); its read was refused, by that refusal's own sentence, or the
+   (`mobile.chat_refresh_reason_loading`); its read was refused, by that refusal's own sentence, or the
    room isn't open (`mobile.chat_send_reason_room_not_open`); there is nothing to send
    (`mobile.chat_send_reason_empty`); the message is too long. A held message's Try again is off in the first
    two cases, and says the same. The edit's Send reason
@@ -585,8 +580,6 @@ writes:
   # menu item and so its own press; a 0.6 node reads none, and the screen sends none.
   withdraw: {via: {verb: POST, path: "/v1/chat/{community_id}/messages/{attestation_id}/{op}"}, sends: [], row: {family: "chat:*", verb: withdraw, scope: community}, confirm: false}
   recant:   {via: {verb: POST, path: "/v1/chat/{community_id}/messages/{attestation_id}/{op}"}, sends: [], row: {family: "chat:*", verb: recant, scope: community}, confirm: false}
-  # POST /v1/chat/{id}/items/{item}/hide (0.7.7): this viewer's own choice to see a held message is withdrawn. For them alone.
-  hide:     {via: {verb: POST, path: "/v1/chat/{community_id}/items/{attestation_id}/hide"}, sends: [], row: {family: "view_consent:{class}", verb: withdraw, scope: community}, confirm: false}
   # POST /v1/communities/{id}/leave: this person's own resignation, membership:{stage} attest at stage
   # resignation. The pinned cell is confirm false there (CC 4.5.13: a way out), as CSD-102's leave.
   # Every room the app lists, a two-person chat included: a person can always leave a room (the owner's
@@ -646,8 +639,6 @@ instances:
   - {id: duty_badge, primitive: Chip, of: room, per: message, present: "populated and room.extras", was: "chat_msg_duty_badge_${message.attestationId}"}
   - {id: unopened, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_msg_unopened_${message.attestationId}"}
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_${message.attestationId}"}
-  # In the place of what somebody wrote whom this device refuses (CSD-152): one line, with Show and Hide.
-  - {id: blocked, primitive: FieldRow, of: room, per: row, present: "populated and room.extras", was: "txt_chat_blocked.$key"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
   # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
   - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
@@ -669,8 +660,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # 0.6: a public room has no call, and its header has no Call (`chatCallOffered`, CSD-134 §3). Which rooms are public
-  # is on the room's own row, not in this card's `room` read, so the model does not hold it.
+  # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
   - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
@@ -679,7 +669,6 @@ acts:
   # offered once, while the room has not been asked (as CSD-093's `probe`). A run does not press it: the journeys'
   # overlays list it under `auto:`.
   - {id: load, present: "room = idle", effect: [{ask: room}]}
-  # On the first read of a visit the reason reads `mobile.state_loading` (§2.3, point 4).
   - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
   # Try again, in the line that says the request did not leave or may not have, or that the room's read failed (CIRISClient#646).
   - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused or room.phase != open))", effect: [{ask: room}]}
@@ -779,23 +768,6 @@ acts:
   # node says this viewer may see it (`moderation.may_reveal`, absent on an older node).
   - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
-  # Take that choice back, one step: only on a message this viewer chose to see, on a device that names `room:moderation`.
-  - id: hide_again
-    per: message
-    was: "btn_chat_hide_again.${message.attestationId}"
-    present: "populated and room.extras"
-    effect:
-      - issue: hide
-        on_ok: [{set: {write_refused: false}}, {ask: room}]
-        on_refused: [{set: {write_refused: true}}, {ask: room}]
-        on_fail: [{set: {revise_note: true}}, {ask: room}]
-  # Show or hide one message of a blocked person, on this device. It asks and sends nothing.
-  - {id: blocked_show, per: row, present: "populated and room.extras", effect: [], was: "btn_chat_blocked_show.$key"}
-  # The chat's ⋮ (`ChatMoreMenu`), drawn only where it holds something: Block… in a chat of two (CSD-152), and Flagged in this
-  # chat for a moderator in a larger one (CSD-153). The model says neither which kind of room it is nor who moderates.
-  - {id: more, present: "room = ok", effect: []}
-  - {id: flagged, present: "room = ok", effect: [{leave: true}]}
-  - {id: block, present: "room = ok", effect: [{leave: true}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
   - {id: pick_file, present: "files_open and room = ok", effect: [{set: {attached: true, files_open: false}}]}
   - {id: attachment_remove, present: "attached and not joining", effect: [{set: {attached: false}}]}
@@ -925,10 +897,8 @@ below.
     `attachment_attestation_id` (a file in a message is `{file: {name, mime,
     data_base64}}` or a `file:v1` row through the files routes; CSD-007).
   * **No `viewer_duties`.** The moderator's items fall back to `author_duties` on the
-    viewer's own messages, which 0.6 fills from the room's duty holders. Since 0.7.9 the room's own row
-    says it (`duty_holders` with `my_key_id`), also before the viewer has written anything. Flag and clear are drawn on
-    edition 2 only where the device names `room:moderation` in `features`, in a room of more than two (CSD-153); appeal,
-    ruling, a report and "Moderate the author" are not, and nothing of them is called (§3.1).
+    viewer's own messages, which 0.6 fills from the room's duty holders. The flag,
+    clear, appeal and rule items are not drawn on edition 2 and nothing of them is called (§3.1).
     **Reveal is** (since server 0.7.7), on a held message and on a held file's line, only where
     `moderation.may_reveal` is not false. What a held row says is CSD-065 §2.4's; a held file's line names
     no file (the person's own reads "You" and why it is held), and a held message's own file or attachment
@@ -982,19 +952,12 @@ below.
   person seated. Since 0.7.7 a chat read or write of the second is 403 `chat.not_a_member`
   (`src/communities.rs:189-204, 244`); a room it does not hold, and the room's own row
   (`GET /v1/communities/{id}`), stay 404 `community.not_found`. Someone who left or was
-  removed is told that instead (`gone`). Both sentences are in the bundle, so the node's
-  own words (`refusalDetail`) are not drawn.
+  removed is told that instead (`gone`). Both sentences are in the bundle, with the node's
+  own detail (`refusalDetail`) under them.
 * **There is no contact test on 0.6.** `POST /v1/chat` does not refuse
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
   removal must not ask it (§2.3, 5), and no opening does (§2.3.1).
-
-**Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks who is blocked when it opens
-(`refused` on `GET /v1/federation/peers`). What such a person wrote in a room both are still in stands behind one line, "A
-message from someone you blocked, hidden on this device.", with Show and Hide for each; a file they added stands behind the
-same line. Their words are not quoted above somebody's answer, and copying the chat leaves out what is not open. Whose a
-message is goes by the person the device names for it (`author_person`, else the room's own row): one whose author it can't
-name is drawn, since nobody can say that it is theirs. Without the word nothing is asked and nothing is hidden.
 
 **Open questions, with who decides.**
 
@@ -1156,7 +1119,7 @@ on a read and `community.delegate_may_not_author` on a write.
 | leave | `POST /v1/communities/{id}/leave` | **served** (CSD-102 §3): 200 `{community_id, op: "leave", attestation_id}`. No last-founder and no pair-room check: a person can always leave a room (the owner's ruling, CIRISServer#1071), and the client keys no `community.last_founder`. After it, the room's reads answer 404 `community.left` |
 | replace, withdraw, recant | `POST …/messages/{id}/{supersede\|withdraw\|recant}` with `{body}` or `{reason}` | **served, a different shape.** `{body}` for `supersede` (a non-empty body, else 400 `community.malformed`; no 16 KiB check on this route; 400 `community.malformed` too when the id is not a row id); `withdraw` and `recant` read no member: **a `reason` is dropped.** Answer `{attestation_id, community_id, op, supersedes \| withdraws \| recants: <the row id sent>}`. Refusals: 404 `chat.message_not_found`, 403 `chat.not_the_author`, 404 `chat.unknown_revision_op`, 404 `community.not_found`. There is no `chat.message_not_live`, `chat.not_author`, `chat.reason_invalid` or `chat.message_too_large` on this route. |
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |
-| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal, hide, flag and clear: served since 0.7.7, and drawn by the word `room:moderation` (0.7.9), but for Reveal, which goes by `may_reveal`** (`src/room_moderation.rs:473-475`). Reveal is drawn where a row says so (§2.4); flag and clear are not drawn on edition 2 (CIRISClient#512). Reconsider and rule: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04; open question 5): a control for a route that is not mounted is hidden, not shown greyed |
+| a moderator's flag, clear, appeal, ruling, a viewer's reveal | `POST /v1/chat/{room}/items/{id}/{flag\|clear\|reconsider\|rule\|reveal}` | **Reveal, flag and clear: served since 0.7.7** (`src/room_moderation.rs:473-475`). Reveal is drawn where a row says so (§2.4); flag and clear are not drawn on edition 2 (CIRISClient#512). Reconsider and rule: **0.6: pending (CIRISServer).** Not mounted, "not day one" (the server owner, 2026-12-04; open question 5): a control for a route that is not mounted is hidden, not shown greyed |
 | withdraw my invitation | `DELETE /v1/communities/{id}/invites/{proposal_id}` | **0.6: not in 0.6.0** (CIRISServer, 2026-12-05): no withdraw verb; a sent invitation lapses or is declined; the next wheel answers 501 `community.invite_withdraw_not_in_0_6`.
 | the room's row, for who is in it | `GET /v1/chat/{room}/messages` carries no roster | `GET /v1/communities/{id}` (`UserChatViewModel.loadRoster`, edition 2 only): the room row, the node's word for who is in a pair room; a failed read is `RoomRosterRead.Failed`, never a roster (open question 10 asks whether the messages read could carry it) |
 | a room's files: list, add, open | `GET /v1/drive?cohort=community&room_id=`, `POST /v1/files {cohort, room_id}`, `GET /v1/files/{id}` | **served, a different shape,** and CSD-007's: `GET /v1/chat/{id}/files` → `{community_id, files: [{attestation_id, author, name, format, size, sha256, digest, status, unopened_reason, asserted_at}]}`; `POST /v1/chat/{id}/files {name, format?, data_base64}` → 201 `{attestation_id, community_id, size, inline: false}`; `POST /v1/files {community_id?, …}` is the same write with the room in the body; `GET /v1/chat/{id}/files/{row}` and `GET /v1/files/{row}` answer `{attestation_id, community_id, name, format, size, sha256, data_base64}` (404 `files.not_found`, 409 `files.bytes_not_held`, 410 `files.withdrawn`). The client calls the first three through `ClientDrive` on edition 2; **it does not call `GET /v1/chat/{id}/files/{row}`**, it reads `GET /v1/files/{row}` |
@@ -1322,7 +1285,7 @@ and `UserChat` appears, both without an edit.
 
 **Pinned without a node** (`ChatVisitTest`, `ChatScreenDrawnTest`): a chat opened again is a new
 visit; which reads drop the rows and which keep them; an act that ends after the person went to another
-chat, or back, says nothing there and loses no words, those of a Replace included; Send and a held message's Try again say why they are off; a refused
+chat, or back, says nothing there and loses no words; Send and a held message's Try again say why they are off; a refused
 invitation is not waited for; a file, a reply and a reaction in the conversation.
 
 **Not tested here.** Delivery to the other member (two nodes); the MLS handshake

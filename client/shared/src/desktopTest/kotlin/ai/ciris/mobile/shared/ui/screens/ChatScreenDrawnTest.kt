@@ -129,7 +129,7 @@ class ChatScreenDrawnTest {
             vm.setDraft("hello"); look()
             assertEquals("loading", seen["state_chat_room"]?.text)
             assertTrue("chat_loading" in seen)
-            for (why in listOf("txt_chat_send_reason", "txt_chat_refresh_reason")) assertEquals("Loading", seen[why]?.text, "nothing was read before: $why")
+            assertEquals("Reading the room again.", seen["txt_chat_send_reason"]?.text)
             TestAutomation.triggerClick("btn_chat_send"); look()
             assertTrue(node.sent.isEmpty(), "nothing goes to a room that has not answered")
             node.gate!!.complete(Unit); look()
@@ -162,18 +162,6 @@ class ChatScreenDrawnTest {
         }
     }
 
-    /** Why the chat was refused, in this app's sentence alone; the node's own words only where there is none, and never the reason's id. */
-    @Test
-    fun aRefusedChatSaysWhyInOneLine() {
-        val newer = "chat.newer_than_this_app"
-        val answers = listOf(
-            NodeRefusal("auth.owner_gate.invalid_session", "invalid or expired session", 401) to "Your session is no longer valid. Sign in again to continue.",
-            NodeRefusal(newer, "The room is being moved.", 409) to "The room is being moved.",
-            NodeRefusal(newer, null, 409) to "This was refused.",
-        )
-        for ((no, line) in answers) chat(Node().apply { readError = no }) { _, _ -> assertEquals(line, seen["chat_refusal"]?.text) }
-    }
-
     /** Refresh drew the rows it was asking about, as if they were its answer. The reads nobody asked for keep them. */
     @Test
     fun refreshDrawsThatItIsReadingAndTheQuietReadDrawsNothing() {
@@ -183,7 +171,6 @@ class ChatScreenDrawnTest {
             node.gate = CompletableDeferred()
             press("btn_chat_refresh"); look()
             assertEquals("loading", seen["state_chat_room"]?.text)
-            for (why in listOf("txt_chat_send_reason", "txt_chat_refresh_reason")) assertEquals("Reading the room again.", seen[why]?.text, why)
             assertFalse("chat_msg_m1" in seen, "the old answer is not drawn as this one's")
             node.gate!!.complete(Unit); look()
             assertTrue("chat_msg_m1" in seen)

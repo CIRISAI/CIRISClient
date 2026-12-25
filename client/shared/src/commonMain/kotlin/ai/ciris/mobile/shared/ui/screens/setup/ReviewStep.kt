@@ -55,10 +55,6 @@ private fun Review(s: SetupUiState, env: SetupEnv) {
         onNext = { env.vm.apply(env.claimPin, env.nodeCode) },
     ) {
         Column { ReviewLines(s, env) }
-        if (s.changes.path == IdentityPath.OWNER) {
-            val line = localizedString("mobile.setup_review_owner_unchanged")
-            StepNote(line, Modifier.testable(SetupTags.UNCHANGED, line))
-        }
         if (s.hardwareControlsShown) HardwareControls(s, env)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(localizedString("mobile.setup_review_what_happens"), style = CirisTheme.type.title, color = CirisTheme.tokens.ink)
@@ -82,16 +78,14 @@ private fun ReviewLines(s: SetupUiState, env: SetupEnv) {
     val c = s.changes
     val go = { step: WizardStep -> { env.vm.goTo(step) } }
     val lines = buildList<Triple<String, Pair<String, String>, WizardStep>> {
-        if (c.path == IdentityPath.OWNER) {
-            // Only the assistant's own lines, below.
-        } else if (c.path == IdentityPath.EXISTING) {
+        if (c.path == IdentityPath.EXISTING) {
             add(Triple("join", localizedString("mobile.setup_review_join") to localizedString("mobile.setup_review_join_value"), WizardStep.YOU))
         } else {
             add(Triple("name", localizedString("mobile.setup_you_name") to c.name.trim(), WizardStep.YOU))
             add(Triple("sign_in", localizedString("mobile.setup_review_sign_in") to signInValue(c.signIn), WizardStep.YOU))
             add(Triple("age", localizedString("mobile.setup_review_age") to ageValue(c.age), WizardStep.YOU))
         }
-        if (c.path != IdentityPath.OWNER) add(
+        add(
             Triple(
                 "require_sign_in",
                 localizedString("mobile.signin_lock_title") to localizedString(if (s.requireSignInEveryTime) "mobile.setup_review_every_time" else "mobile.setup_review_once"),
@@ -100,7 +94,7 @@ private fun ReviewLines(s: SetupUiState, env: SetupEnv) {
         )
         if (c.deviceName.isNotBlank()) add(Triple("device_name", localizedString("mobile.setup_secure_device_name") to c.deviceName.trim(), WizardStep.SECURE))
         if (c.useHardwareOrStoredIdentity) add(Triple("hardware", localizedString("mobile.setup_review_hardware") to localizedString("mobile.setup_review_hardware_value"), WizardStep.SECURE))
-        if (c.path != IdentityPath.OWNER) add(
+        add(
             Triple(
                 "visibility",
                 localizedString("mobile.setup_review_visibility") to localizedString(
@@ -182,8 +176,7 @@ private fun AnchorFacts(a: ApplyState) {
 
 /**
  * Apply in flight, stopped, or done. The bar keeps no Back while the node is being written to, nor after, but for a
- * CIRIS ID that was refused ([ApplyState.identityRefused]), where it leads to the name, and for a request to the other
- * device that ended ([ApplyState.joinEnded]), where it leads to the code.
+ * CIRIS ID that was refused ([ApplyState.identityRefused]): there it leads to the name.
  */
 @Composable
 private fun Applying(s: SetupUiState, env: SetupEnv) {
@@ -217,7 +210,7 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
         nextLabel = localizedString("mobile.setup_apply_open"),
         showNext = finished,
         onNext = { env.onFinished(env.vm.takeOwnerSession()) },
-        backEnabled = a.identityRefused || a.joinEnded,
+        backEnabled = a.identityRefused,
     ) {
         Column {
             a.items.forEach { item ->

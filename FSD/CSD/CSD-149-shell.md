@@ -385,6 +385,7 @@ lists them.
 | Moderation | CSD-065 | Safety: Local community, Communities, Everyone | **People**, the group's page; its Everyone form under **More**, rules | moderating a group is an act on that group, and one page owns it (#383); Everyone has no group page |
 | ChildSafety | CSD-066 | Safety: every circle | **Me**, age and safety; its watchlist opt-in on the group's page (**People**) | the posture is about the person; the watchlist is turned on for one group, so the opt-in is on that group's page |
 | Accord | CSD-067 | Safety: Everyone | **More**, rules | the halt authority is the system's |
+| ProvisionAccordHolder | CSD-068 | Safety: Everyone | **More**, rules | stays beside Accord |
 | Constitutional | CSD-003 | Safety: Everyone | **More**, rules | stays beside Accord |
 | LayerAgent | CSD-050 | Rules: Just me, agent only | no row | it reads nothing (CSD-050 §1), and a row that opens onto nothing breaks L9 in spirit |
 | LayerFamily | CSD-100 (CSD-050, CSD-106) | Rules: Family | **People**, the household's page | the group's one page (#383) |
@@ -400,7 +401,7 @@ lists them.
 | Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
 | HealthReputation | CSD-004, CSD-044 | Decisions: Local community, Communities, Everyone | **More**, decisions | |
 | EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, decisions | |
-| Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5). A row only on a device that serves its routes, the 0.5 line (CSD-070 §3) |
+| Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5) |
 | Audit | CSD-071 | Record: every circle | **More**, the record | one list with the circle filter |
 | HouseholdMembers | CSD-101 | People: Family | **People**, the household's page | |
 | CommunityRoster | CSD-103 | People: Communities | **People**, the community's page | |
@@ -665,8 +666,7 @@ were deleted in phase 2 of CIRISClient#547.
    row on People (below);
 3. on Me and More, the entry or row that holds the card. An entry or row that
    holds one card opens it; one that holds several lists them, and the card's
-   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent,
-   and Commons only on a device that serves its routes (§2.7).
+   row there is tagged `nav_epistemic_<surface id>` (`NavTags.navTag`). An agent-only card is not listed without an agent.
 
 The same on `compact` and `wide` (§2.1, 3).
 
@@ -865,9 +865,9 @@ each list reads (the cards in §2.7).
   open_while: 'ai\.ciris\.mobile\.shared\.ui\.screens\.files\.FilesCohortSwitch\('
 - id: shell-moderation-everyone
   card: 'Moderation''s Everyone form is under More, rules (section 2.7); its group form is on the group''s page'
-  code: 'More''s rules row holds Accord and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
+  code: 'More''s rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group''s page and from a message in a chat, never in its Everyone form; the node does not serve that form yet'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
-  open_while: 'listOf\(NavSurface\.Accord, NavSurface\.Constitutional\)'
+  open_while: 'listOf\(NavSurface\.Accord, NavSurface\.ProvisionAccordHolder, NavSurface\.Constitutional\)'
   blocked_on: 'CIRISServer#1035'
 ```
 

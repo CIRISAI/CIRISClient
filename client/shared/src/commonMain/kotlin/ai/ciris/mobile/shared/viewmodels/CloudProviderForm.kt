@@ -26,8 +26,7 @@ data class CloudProviderToAdd(val provider: CloudProvider, val key: String, val 
  *
  * What a check says is about one provider and one key, and is let go with either of them (CSD/5 L11, CIRISClient#80): its
  * verdict on the key, its models, the one picked, its failure, and the check itself while it is still out. The key is
- * held only here, for as long as the form needs it: it goes with the provider it was typed for, and [take] is the last
- * that is seen of it.
+ * held only here, for as long as the form needs it, and [take] is the last that is seen of it.
  */
 class CloudProviderForm(
     private val scope: CoroutineScope,
@@ -60,8 +59,6 @@ class CloudProviderForm(
         val picked = CLOUD_PROVIDERS.firstOrNull { it.id == id } ?: return
         if (picked == provider) return
         provider = picked
-        // The key was typed for the provider before (CIRISClient#744).
-        key = ""
         letCheckGo()
     }
 

@@ -102,7 +102,7 @@ enum class SetupAnswer(val step: WizardStep) {
     LLM_MODE(WizardStep.AGENT),
     LLM_PROVIDER(WizardStep.AGENT),
     LLM_API_KEY(WizardStep.AGENT),
-    /** The address of a provider that has none of its own ([LlmAnswers.needsBaseUrl]): without it the key would go to OpenAI. */
+    /** The address of an endpoint the person names ([LlmAnswers.needsBaseUrl]): without it the key would go to OpenAI. */
     LLM_BASE_URL(WizardStep.AGENT),
     /**
      * The model the assistant will use, wherever the step draws the model field (every provider but the model on this
@@ -121,8 +121,6 @@ enum class SetupAnswer(val step: WizardStep) {
 
 /** The steps present for this build and these answers, in order. */
 fun presentSteps(build: SetupBuild, changes: SetupChanges): List<WizardStep> = buildList {
-    // Who the person is, how they sign in and who sees them was settled at the first setup.
-    if (changes.path == IdentityPath.OWNER) { add(WizardStep.AGENT); add(WizardStep.REVIEW); return@buildList }
     add(WizardStep.YOU)
     add(WizardStep.SECURE)
     add(WizardStep.PRIVATE)
@@ -153,7 +151,6 @@ fun missing(
 ): List<SetupAnswer> = buildList {
     when (step) {
         WizardStep.YOU -> when (changes.path) {
-            IdentityPath.OWNER -> Unit
             IdentityPath.EXISTING ->
                 if (changes.addDeviceContactMissing(addDevice)) add(SetupAnswer.ADD_DEVICE_CONTACT)
             IdentityPath.NEW -> {

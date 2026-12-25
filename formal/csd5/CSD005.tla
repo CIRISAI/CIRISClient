@@ -299,12 +299,6 @@ Press_receipt_rename ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_receipt_open_false(st)}}
 
-Press_receipt_block ==
-    /\ st.sheet = "none"
-    /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_receipt_open_false(st)}}
-
 Press_remove ==
     /\ st.sheet = "none"
     /\ ((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true"))
@@ -349,7 +343,6 @@ Next ==
     \/ Press_receipt_close
     \/ Press_receipt_chat
     \/ Press_receipt_rename
-    \/ Press_receipt_block
     \/ Press_remove
 Spec == Init /\ [][Next]_st
 
@@ -422,7 +415,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_keys_missing = "true")) => st.r_contacts = "ok")
-    /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.c_contacts_flagged = "true")) => st.r_contacts = "ok")
     /\ ((((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true")) => st.r_invites = "ok")
     /\ ((((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.r_invites = "ok")) /\ (st.c_invites_waiting = "true")) => st.r_invites = "ok")
     /\ (((((st.r_contacts = "ok") /\ (~(st.c_contacts_refused = "true"))) /\ (st.c_contacts_rows = "true")) /\ (st.l_receipt_open = "true")) => st.r_contacts = "ok")

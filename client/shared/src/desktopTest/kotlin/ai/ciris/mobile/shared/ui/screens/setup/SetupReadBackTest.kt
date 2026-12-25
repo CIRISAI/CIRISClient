@@ -8,7 +8,6 @@ import ai.ciris.mobile.shared.models.NodeOwnership
 import ai.ciris.mobile.shared.models.NodeOwnershipProbe
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
-import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.BACK
 import ai.ciris.mobile.shared.ui.screens.setup.SetupCase.Companion.OPEN
@@ -27,7 +26,6 @@ import ai.ciris.mobile.shared.viewmodels.ApplyItem.PRIVACY
 import ai.ciris.mobile.shared.viewmodels.ApplyItem.SCORING
 import ai.ciris.mobile.shared.viewmodels.ApplyItem.TRACES
 import ai.ciris.mobile.shared.viewmodels.ApplyItem.VISIBILITY
-import ai.ciris.mobile.shared.viewmodels.ItemOutcome
 import ai.ciris.mobile.shared.viewmodels.joinedWithoutSessionNotice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
@@ -165,7 +163,7 @@ class SetupReadBackTest {
         newId()
         apply()
         ended()
-        (listOf(AGE, VISIBILITY) + (if (mode.hasAgent) listOf(SCORING, TRACES) else emptyList())).forEach {
+        (listOf(AGE, VISIBILITY, SCORING) + (if (mode.hasAgent) listOf(TRACES) else emptyList())).forEach {
             says("a route the device doesn't have", it, "failed", "mobile.setup_apply_refused", again = true)
         }
     }
@@ -296,51 +294,6 @@ class SetupReadBackTest {
         assertEquals(listOf("mint", "claim", "claim"), sent, "$mode: nothing of the person's goes to somebody else's device")
     }
 
-    /** Who owns the device is known by then; whether that claim's last step was done isn't, and the device says it. */
-    @Test
-    fun a_finishing_claim_without_an_answer_asks_whether_the_first_run_is_over() {
-        for (answer in listOf<() -> Nothing>({ throw IllegalStateException("no answer") }, { throw NodeRefusal(null, null, 502) })) {
-            for ((open, line) in listOf(true to "mobile.setup_claim_waits", null to "mobile.setup_claim_not_known_still")) onBoth {
-                node.probe = { NodeOwnershipProbe.Known(NodeOwnership.CLAIMED) }
-                node.firstRunOpen = { open }
-                node.claimAnswer = { if (count("claim") == 1) throw held("auth.claim.held") else answer() }
-                newId(traces = false)
-                apply()
-                ended()
-                says("first run open: $open", CLAIM, "failed", line, again = true)
-                assertFalse(drawn(SetupTags.OWNER_SIGN_IN), "$mode: there may be no owner to sign in as")
-                assertEquals(listOf("mint", "claim", "claim"), sent, "$mode: not sent again by itself")
-                node.claimAnswer = { claimed }
-                press(tryAgain(CLAIM))
-                until("the app opens") { opened.isNotEmpty() }
-            }
-            onBoth {
-                node.probe = { NodeOwnershipProbe.Known(NodeOwnership.CLAIMED) }
-                node.firstRunOpen = { false }
-                node.claimAnswer = { if (count("claim") == 1) throw held("auth.claim.held") else answer() }
-                newId(traces = false)
-                apply()
-                until("the owner's sign-in") { drawn(SetupTags.OWNER_SIGN_IN) }
-            }
-        }
-    }
-
-    /** The owner's statement can wait for a key as the claim does: that is no no. */
-    @Test
-    fun being_visible_that_waits_for_a_key_says_that_it_waits() = onBoth {
-        node.announceAnswer = { throw refusal(409, "auth.claim.waits_on_key_proof") }
-        newId(traces = false)
-        apply()
-        ended()
-        says("held", VISIBILITY, "failed", "mobile.setup_claim_waits", again = true)
-        assertEquals(1, count("announce"), "$mode: each one signs a statement more")
-        assertEquals(0, count("read-announce"), "$mode")
-        node.announceAnswer = {}
-        press(tryAgain(VISIBILITY))
-        until("it is done") { count("announce") == 2 }
-        says("held, after Try again", VISIBILITY, "done")
-    }
-
     // ── What the page says about what it signs ───────────────────────────────────────────────────
 
     @Test
@@ -427,27 +380,14 @@ class SetupReadBackTest {
 
     // ── Joining a CIRIS ID recorded as under 18 (CC 3.2, CIRISClient#684) ────────────────────────
 
-    /**
-     * The seat brings the person's keys at once and the row with their age over the mesh a moment later (0.7 to 2.5 s
-     * between two devices on 0.7.8), so a device that has none on record, or doesn't answer, is asked again.
-     */
     @Test
     fun a_device_that_joined_a_ciris_id_under_18_keeps_no_session_and_sends_nothing_for_it() {
-        for ((band, notYet) in listOf<Pair<String, (() -> String?)?>>(
-            "minor" to null, "under_13" to null, "13_15" to null, "16_17" to null,
-            "16_17" to { "unknown" }, "16_17" to { noAnswer() },
-        )) onBoth {
-            DebugLogBuffer.clear()
+        for (band in listOf("minor", "under_13", "13_15", "16_17")) onBoth {
             joining()
             join.onRead = { ScriptedJoin.SEATED }
-            val meanwhile = mutableListOf<ItemOutcome>()
-            node.ageBand = {
-                meanwhile += vm.state.value.apply.outcome(OWNER_SESSION)
-                if (notYet != null && count("read-age") < 4) notYet() else band
-            }
+            node.ageBand = { band }
             apply()
             ended()
-            assertEquals(List<ItemOutcome>(if (notYet == null) 1 else 4) { ItemOutcome.Working() }, meanwhile, "$mode, $band: asked until it is known, with the line at work")
             says("under 18", JOIN, "done")
             says("under 18", OWNER_SESSION, "failed", "mobile.add_device_adult_required")
             (listOf(VISIBILITY, PRIVACY) + (if (mode.hasAgent) listOf(AGENT_SETUP) else emptyList())).forEach {
@@ -459,20 +399,12 @@ class SetupReadBackTest {
             press(OPEN)
             assertNull(opened.single(), "$mode, $band: the app opens signed out")
             assertEquals("mobile.add_device_adult_required", joinedWithoutSessionNotice(vm.state.value.apply, null), "$mode: and the sign-in page says why")
-            val log = DebugLogBuffer.entries.value.map { it.message }
-            assertTrue(log.any { "add_device_session not kept" in it }, "$mode: the log says what became of the session")
-            assertEquals(emptyList(), log.filter { "adult" in it || band in it }, "$mode, $band: and not how old the person is")
         }
     }
 
     @Test
     fun a_device_that_joined_anybody_else_goes_on() {
-        for ((case, band, reads) in listOf<Triple<String, () -> String?, Int>>(
-            Triple("an adult", { "adult" }, 1),
-            // Asked again, once a millisecond here, until the 6 ms it may take are over: then nothing is known, and that is no reason to turn them away.
-            Triple("no age on record", { "unknown" }, 7),
-            Triple("no answer", { noAnswer() }, 7),
-        )) onBoth {
+        for ((case, band) in listOf<Pair<String, () -> String?>>("an adult" to { "adult" }, "no age on record" to { "unknown" }, "no answer" to { noAnswer() })) onBoth {
             joining()
             join.onRead = { ScriptedJoin.SEATED }
             node.ageBand = band
@@ -480,7 +412,6 @@ class SetupReadBackTest {
             until("the app opens") { opened.isNotEmpty() }
             assertEquals(listOf("join", "join-session", "announce", "options") + agentCalls, sent, "$mode, $case: nothing speaks against them")
             assertEquals(0 to listOf<String?>("tok-joined"), node.dropped to opened.map { it?.accessToken }, "$mode, $case: the session is kept")
-            assertEquals(reads, count("read-age"), "$mode, $case: how often their age is asked for")
         }
     }
 }

@@ -358,7 +358,7 @@ private fun PreviewAsCards(
         SimpleField(localizedString("mobile.skill_field_name"), preview.name)
         SimpleField(localizedString("mobile.skill_field_desc"), preview.description)
         SimpleField(localizedString("mobile.skill_field_version"), "v${preview.version}")
-        SimpleField(localizedString("mobile.adapter_remove_fact_adapter"), preview.moduleName)
+        SimpleField(localizedString("mobile.skill_field_name_hint"), preview.moduleName)
     }
 
     // Card 2: Tools (always visible)

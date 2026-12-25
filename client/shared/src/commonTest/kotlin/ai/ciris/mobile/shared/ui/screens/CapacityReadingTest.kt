@@ -11,8 +11,8 @@ import kotlin.test.assertIs
  */
 class CapacityReadingTest {
 
-    private fun answer(scope: String?, s: Double = 0.75, fragility: Double? = 0.4, category: String? = "healthy", template: String = "Ally") = CapacityData(
-        agentName = template, compositeScore = 0.72, fragilityIndex = fragility, category = category,
+    private fun answer(scope: String?, s: Double = 0.75, fragility: Double? = 0.4, category: String? = "healthy") = CapacityData(
+        agentName = "a", compositeScore = 0.72, fragilityIndex = fragility, category = category,
         c = 0.8, iInt = 0.9, r = 0.7, iInc = 0.6, s = s,
         windowStart = null, windowEnd = null, cached = false, localScore = 0.18, localCategory = "high_fragility", scope = scope,
     )
@@ -59,18 +59,11 @@ class CapacityReadingTest {
         assertEquals(listOf("0.00", "0.00", "1.00", "-1.00", "1.13", "-0.05", "0.01"), listOf(0.0, -0.001, 1.0, -1.0, 1.1346, -0.05, 0.0051).map(::scoreWord))
     }
 
-    /** What the answer left out stays out: no 0.0 for a missing index, no "moderate" for a missing category, no template of this app's. */
+    /** What the answer left out stays out: no 0.0 for a missing index and no "moderate" for a missing category. */
     @Test
     fun what_was_not_sent_has_no_stand_in() {
-        val read = assertIs<CapacityReading.Scored>(capacityReading(answer("both", fragility = null, category = null, template = "")))
+        val read = assertIs<CapacityReading.Scored>(capacityReading(answer("both", fragility = null, category = null)))
         assertEquals(null, read.fragilityIndex)
         assertEquals(null, read.category)
-        assertEquals(null, read.template)
-    }
-
-    /** The score is that of the template the answer names, whatever this AI assistant was made from. */
-    @Test
-    fun the_reading_says_which_template_it_is_of() {
-        assertEquals("Ally", assertIs<CapacityReading.Scored>(capacityReading(answer("both"))).template)
     }
 }

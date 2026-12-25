@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.platform.Platform
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -29,17 +28,5 @@ class SettingsPlanesTest {
     fun anAgentBuildKeepsBoth() {
         assertTrue(SettingsPlanes.showsAgentPlane(hasAgent = true))
         assertTrue(SettingsPlanes.showsGroundSearch(hasAgent = true))
-    }
-
-    /** The assistant's settings are a file in this device's own home, and its steps open for the signed-in owner. */
-    @Test
-    fun settingUpTheAssistantIsOfferedToTheOwnerOnTheirOwnDevice() {
-        fun offered(device: String = "http://127.0.0.1:4243", signedIn: Boolean = true, on: Platform = Platform.DESKTOP) =
-            SettingsPlanes.offersSetUp(device, signedIn, on)
-
-        for (on in listOf(Platform.ANDROID, Platform.IOS, Platform.DESKTOP)) assertTrue(offered(on = on), "$on")
-        assertFalse(offered(on = Platform.WEB), "a browser has no such file: nothing would be cleared")
-        assertFalse(offered(device = "http://192.168.1.5:4243"), "this device's would be set up, not the one shown")
-        assertFalse(offered(signedIn = false), "nobody's steps would open")
     }
 }

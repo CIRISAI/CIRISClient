@@ -20,37 +20,25 @@ import kotlinx.serialization.json.intOrNull
 // conformant consumer MUST have (part_3 "Default trust, not forced root"; T3 "the
 // un-trust lever is one row"): adopt a portable seed, and withdraw an acceptance.
 //
-// The routes are LOOPBACK-ONLY (`trust_root_api.rs:422-424`,
+// The three routes are LOOPBACK-ONLY (`trust_root_api.rs:422-424`,
 // CIRISServer#652): a device on the node's own machine reaches them, a phone never
 // does. That refusal is a fact about WHERE the caller is, and it is rendered as
 // such — never as "this node trusts nothing".
-//
-// Since the 0.6 server the listing is another one (0.7.8 `trust_root_api.rs:63-101`):
-// `{roots: [{root, bundle, owner_accepts}], entrenched, banner, held, valid, …}`, with
-// no posture and no verdict. Which members came says which one it is.
 
-/** `GET /v1/trust-root`: the 0.5 shape (`trust_root_api.rs:55-66`) and the one since 0.6. */
+/** `GET /v1/trust-root` (`trust_root_api.rs:55-66`). */
 @Serializable
 data class TrustRootListingDto(
-    /** persist's `GenesisPosture`, `{"state": …, "leg"?, "detail"?}` (serde tag = `state`). 0.5 only. */
+    /** persist's `GenesisPosture`, `{"state": …, "leg"?, "detail"?}` (serde tag = `state`). */
     val posture: JsonElement? = null,
     /** The node's operator sentence; null once entrenched. */
     val banner: String? = null,
     val entrenched: Boolean = false,
     val roots: List<TrustRootEntryDto> = emptyList(),
-    /** How many genesis bundles the device holds, and how many of them still read as valid. Since 0.6. */
-    val held: Int? = null,
-    val valid: Int? = null,
 )
 
-/** One root (`trust_root_api.rs:68-80`). [verdict] is persist's `TrustRootVerdict`, verbatim, and is 0.5's alone. */
+/** One root (`trust_root_api.rs:68-80`). [verdict] is persist's `TrustRootVerdict`, verbatim. */
 @Serializable
 data class TrustRootEntryDto(
-    /** Since 0.6: the root's name, which [rootKeyId] was before. */
-    val root: String = "",
-    /** Since 0.6: whether the device's owner holds a live acceptance of the root; null when that could not be read. */
-    @SerialName("owner_accepts")
-    val ownerAccepts: Boolean? = null,
     @SerialName("root_key_id")
     val rootKeyId: String = "",
     @SerialName("root_kind")
@@ -66,18 +54,13 @@ data class TrustRootEntryDto(
     val verdict: JsonElement? = null,
 )
 
-/**
- * `POST /v1/trust-root/import`. Since 0.6 it places a seed of a root the device already runs on, and signs nothing
- * (0.7.8 `trust_root_api.rs:154-161`): [placed]. Before, two acts, reported apart (`:215-226`): [installed], [accepted].
- */
+/** `POST /v1/trust-root/import` (`trust_root_api.rs:215-226`). Two acts, reported apart. */
 @Serializable
 data class TrustRootImportResult(
-    /** How many versions of the root's genesis the device holds from this seed. 0: kept, and short of its holders' count. */
-    val placed: Int? = null,
     /** The root's records were installed — it became KNOWN. */
-    val installed: Boolean? = null,
+    val installed: Boolean = false,
     /** This node's `trust:accepts` edge was written — it became TRUSTED. */
-    val accepted: Boolean? = null,
+    val accepted: Boolean = false,
     val posture: JsonElement? = null,
     val entrenched: Boolean = false,
     val banner: String? = null,
@@ -89,7 +72,7 @@ data class TrustRootImportResult(
  * does not hold the root's genesis head yet; persist retries at the next boot
  * or import) — before, that case read `accepted: true`. Never a success.
  */
-fun importNotYetAccepted(r: TrustRootImportResult): Boolean = r.installed == true && r.accepted == false
+fun importNotYetAccepted(r: TrustRootImportResult): Boolean = r.installed && !r.accepted
 
 /**
  * `GET /v1/trust-root/bundle` (ciris-server 0.5.220, CIRISServer#726, PUBLIC):
@@ -109,45 +92,8 @@ data class TrustRootBundleDto(
     val community: JsonElement? = null,
 )
 
-/**
- * `GET /v1/trust-root/lineage-head` (0.7.0, public; `trust_root_api.rs:265-322`): the genesis this device runs on by its
- * object id, which is what people compare, and the seeds that follow it. [head] is the newest of them, and null when two
- * of them stand against each other.
- */
-@Serializable
-data class TrustRootLineageDto(
-    val genesis: String? = null,
-    val head: String? = null,
-    val heads: List<TrustRootLineageEntryDto> = emptyList(),
-)
-
-@Serializable
-data class TrustRootLineageEntryDto(
-    @SerialName("family_key_id")
-    val familyKeyId: String? = null,
-)
-
-/** The newest seed of the lineage: its object id, or null for a lineage that forked. */
-data class LineageHeadView(val objectId: String?)
-
 /** What the card shows of the served bundle; null when the node sent nothing comparable. */
-data class ServedBundleView(
-    val fingerprint: String,
-    val charterRootKeyId: String?,
-    val carriesCommunity: Boolean,
-    /** Null where the answer has no such member (a server from before 0.7). */
-    val head: LineageHeadView? = null,
-)
-
-fun servedBundleView(dto: TrustRootLineageDto): ServedBundleView? {
-    val genesis = dto.genesis?.takeIf { it.isNotBlank() } ?: return null
-    return ServedBundleView(
-        fingerprint = genesis,
-        charterRootKeyId = dto.heads.firstNotNullOfOrNull { h -> h.familyKeyId?.takeIf { it.isNotBlank() } },
-        carriesCommunity = false,
-        head = LineageHeadView(dto.head?.takeIf { it.isNotBlank() }),
-    )
-}
+data class ServedBundleView(val fingerprint: String, val charterRootKeyId: String?, val carriesCommunity: Boolean)
 
 fun servedBundleView(dto: TrustRootBundleDto): ServedBundleView? {
     val fp = dto.bundleFingerprint?.takeIf { it.isNotBlank() } ?: return null
@@ -177,9 +123,6 @@ sealed interface ServedBundleRead {
 fun servedBundleRead(dto: TrustRootBundleDto): ServedBundleRead =
     servedBundleView(dto)?.let { ServedBundleRead.Shown(it) } ?: ServedBundleRead.Absent
 
-fun servedBundleRead(dto: TrustRootLineageDto): ServedBundleRead =
-    servedBundleView(dto)?.let { ServedBundleRead.Shown(it) } ?: ServedBundleRead.Absent
-
 fun servedBundleRead(e: Throwable): ServedBundleRead =
     if (e is NodeRefusal && e.reasonId == TRUST_ROOT_BUNDLE_NOT_IN_FORCE) ServedBundleRead.NotInForce(e.detail)
     else ServedBundleRead.Absent
@@ -196,15 +139,6 @@ data class TrustRootUntrustResult(
     val recordsRetained: Boolean = true,
     val entrenched: Boolean = false,
     val banner: String? = null,
-)
-
-/** `POST /v1/trust-root/{root_key_id}/accept` (0.7.7, `trust_root_api.rs:225-277`): the owner trusts a root again. */
-@Serializable
-data class TrustRootAcceptResult(
-    @SerialName("root_key_id")
-    val rootKeyId: String = "",
-    /** False when the owner already held a live acceptance: nothing was signed, and nothing had to be. */
-    val accepted: Boolean = false,
 )
 
 /** `GET /v1/accord/family/history` (`src/accord.rs:2355`) — persist `GroupVersion`s (`cohort.rs:706`). */
@@ -303,20 +237,7 @@ fun trustPosture(posture: JsonElement?, banner: String?, entrenched: Boolean): T
     )
 }
 
-/**
- * A listing without a posture (since 0.6) counts instead: persist calls a node whose held bundles don't all read as
- * valid altered (`genesis/posture.rs` `roster_leg`), and one with no sound root before its genesis. No leg is named.
- */
-fun TrustRootListingDto.trustPosture(): TrustPosture =
-    if (posture != null || held == null) trustPosture(posture, banner, entrenched)
-    else TrustPosture(
-        state = when {
-            entrenched -> GenesisState.ENTRENCHED
-            valid != null && held > valid -> GenesisState.DIVERGENT
-            else -> GenesisState.PRE_GENESIS
-        },
-        token = "", leg = null, detail = null, banner = banner?.takeIf { it.isNotBlank() }, entrenched = entrenched,
-    )
+fun TrustRootListingDto.trustPosture(): TrustPosture = trustPosture(posture, banner, entrenched)
 
 /** CC 3.2 T4's bands (0–90 green · 90–180 yellow · 180+ or never red) — a signal, never a gate. */
 enum class DrillBand { GREEN, YELLOW, RED }
@@ -362,10 +283,6 @@ data class TrustRootView(
     val boundedUntil: String?,
     /** The node could not evaluate this root (`root_kind: "unreadable"`, `verdict.error`). */
     val evaluationError: String?,
-    /** The node sent a verdict on this root. Without one it said nothing of the root's soundness, its halt or its end. */
-    val evaluated: Boolean = true,
-    /** The owner holds no live acceptance of a root this node holds, and may sign one again (0.7.7). */
-    val canTrustAgain: Boolean = false,
 )
 
 /**
@@ -423,15 +340,14 @@ fun trustRootView(
         else -> null
     }
     return TrustRootView(
-        rootKeyId = entry.root.ifBlank { entry.rootKeyId },
+        rootKeyId = entry.rootKeyId,
         kind = kind,
         kindToken = kindToken,
         // CIRISServer#681: `entry.accepted` is always false (it reads a verdict field
         // that does not exist). The acceptance fact is persist's `edge_exists` — a
         // live `delegates_to(node → root)` — read straight from the verdict the
         // server passes through. No verdict (an unreadable root) = unknown, not "no".
-        // Since 0.6 the server answers it itself, for the owner: `owner_accepts`.
-        acceptedByThisNode = if (evaluationError != null) null else entry.ownerAccepts ?: v.bool("edge_exists"),
+        acceptedByThisNode = if (evaluationError != null) null else v.bool("edge_exists"),
         valid = if (evaluationError != null) null else v.bool("valid"),
         rootSelfDeclares = if (evaluationError != null) null else v.bool("root_self_declares"),
         charterHasRecovery = if (evaluationError != null) null else v.bool("charter_has_recovery"),
@@ -443,8 +359,6 @@ fun trustRootView(
         haltLatched = v.bool("halt_latched"),
         boundedUntil = v.str("bounded_until"),
         evaluationError = evaluationError,
-        evaluated = v != null,
-        canTrustAgain = entry.ownerAccepts == false,
     )
 }
 
@@ -495,18 +409,18 @@ sealed interface TrustRootFailure {
     data class Failed(val detail: String?) : TrustRootFailure
 }
 
-/** The device's loopback guard, by each name it has had: none on 0.5, the one CIRISServer#652 asked for, and today's. */
-private val LOOPBACK_IDS = setOf(null, "trust_root.loopback_required", "auth.loopback_only")
-
 /**
- * Pure. The loopback guard's `403` is a fact about where this app runs, whatever it is called ([LOOPBACK_IDS];
- * `src/auth/loopback.rs`). A 404 with no id is a node that predates the routes. A no without an id names nothing a
- * person could read, so it is no clear answer.
+ * Pure. The loopback guard answers a bare `403` with a text body and no
+ * `reason_id` (`src/auth/loopback.rs:52-55`); #652 asks for
+ * `trust_root.loopback_required`, and either reads as the same fact here. A 404
+ * with no id is a node that predates the routes.
  */
 fun trustRootFailure(e: Throwable): TrustRootFailure = when {
-    e is NodeRefusal && e.statusCode == 403 && e.reasonId in LOOPBACK_IDS -> TrustRootFailure.LoopbackOnly(e.reasonId)
+    e is NodeRefusal && e.statusCode == 403 &&
+        (e.reasonId == null || e.reasonId == "trust_root.loopback_required") ->
+        TrustRootFailure.LoopbackOnly(e.reasonId)
     e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> TrustRootFailure.NotOnThisNode
-    e is NodeRefusal && e.reasonId != null -> TrustRootFailure.Refused(e.reasonId, e.detail)
+    e is NodeRefusal -> TrustRootFailure.Refused(e.reasonId, e.detail)
     else -> TrustRootFailure.Failed(e.message ?: e::class.simpleName)
 }
 
@@ -519,17 +433,6 @@ fun trustRootRefusalKey(reasonId: String?): String? = when (reasonId) {
     "trust_root.no_root" -> "mobile.trust_root_refused_no_root"
     "trust_root.withdraw_failed" -> "mobile.trust_root_refused_withdraw_failed"
     TRUST_ROOT_BUNDLE_UNLABELLED -> "mobile.trust_root_refused_bundle_unlabelled"
-    // Since 0.6 (0.7.8 `trust_root_api.rs`): the import reads a list of signed statements and nothing else, and its
-    // door takes a seed of a root this device already runs on, signed by that root's holders.
-    "trust_root.malformed_body" -> "mobile.trust_root_refused_bad_bundle"
-    "trust_root.import_refused" -> "mobile.trust_root_refused_import"
-    "trust_root.genesis_unreadable" -> "mobile.trust_root_refused_genesis_unreadable"
-    // Trusting a root again (0.7.7).
-    "trust_root.not_held" -> "mobile.trust_root_refused_not_held"
-    "trust_root.not_in_force" -> "mobile.trust_root_refused_not_in_force"
-    "trust_root.no_owner" -> "mobile.trust_root_refused_no_owner"
-    "trust_root.owner_pen_unavailable" -> "mobile.trust_root_refused_owner_pen"
-    "trust_root.accept_failed" -> "mobile.trust_root_refused_accept_failed"
     else -> null
 }
 

@@ -253,16 +253,10 @@ private fun StatRow(label: String, value: String, testTag: String, mono: Boolean
     }
 }
 
-/** A size in the largest unit that leaves a whole number to read. Nothing free, or an empty file, is a reading; a missing one is not. */
 internal fun formatBytes(bytes: Long?): String {
-    if (bytes == null || bytes < 0) return NOT_READ
-    if (bytes < 1024) return "$bytes B"
-    var size = bytes / 1024.0
-    var unit = "KB"
-    for (next in listOf("MB", "GB")) {
-        if (size < 1024) break
-        size /= 1024
-        unit = next
-    }
-    return "${(size * 10).toLong() / 10.0} $unit"
+    if (bytes == null || bytes <= 0) return "—"
+    val gb = bytes.toDouble() / (1024 * 1024 * 1024)
+    if (gb >= 1.0) return "${(gb * 10).toLong() / 10.0} GB"
+    val mb = bytes.toDouble() / (1024 * 1024)
+    return "${(mb * 10).toLong() / 10.0} MB"
 }
