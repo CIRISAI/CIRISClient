@@ -90,4 +90,23 @@ class NodePlanesTest {
             .forEach { assertNull(parseNodePlanes(it), it) }
         assertFails("an answer that broke off") { parseNodePlanes("""{"node":{"version":"0.7.8""") }
     }
+
+    /** Server 0.7.9 on a device with an AI assistant (2026-12-25): claimed, and `owned: false`, because it asked about the assistant's key. */
+    @Test
+    fun aNoOwnerAboutAnotherKeyIsNotSaidOfThisDevice() {
+        fun says(asked: String, own: String, owner: String, rooms: String) = parseNodePlanes(
+            """{"node":{"key_id":"$asked","version":"0.7.9","identity":{"key_id":"$own"}},"owner":$owner,"rooms":$rooms}""",
+        )!!
+        val no = """{"owned":false}"""; val none = """{"count":0,"why":"no owner: rooms are a person's"}"""
+        val withAssistant = says("assistant", "device", no, none)
+        assertNull(withAssistant.owner); assertNull(withAssistant.rooms, "nobody was counted for")
+        assertEquals("0.7.9", (withAssistant.node as NodePlane.Read).facts.version, "the rest of the answer stands")
+        val alone = says("device", "device", no, none)
+        assertEquals(NodePlane.Read(OwnerFacts(owned = false)), alone.owner)
+        assertEquals(NodePlane.Read(RoomsFacts(null)), alone.rooms)
+        // A server that asks about the right owner is believed, whatever its keys are called.
+        val mended = says("assistant", "device", """{"owned":true,"owner":"somebody"}""", """{"count":3}""")
+        assertEquals(NodePlane.Read(OwnerFacts(owned = true)), mended.owner)
+        assertEquals(NodePlane.Read(RoomsFacts(3)), mended.rooms)
+    }
 }

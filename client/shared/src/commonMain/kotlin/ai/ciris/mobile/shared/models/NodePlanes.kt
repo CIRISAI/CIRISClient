@@ -76,7 +76,11 @@ fun parseNodePlanes(raw: String): NodePlanes? {
     val body = Json.parseToJsonElement(raw) as? JsonObject ?: return null
     val answer = body["data"] as? JsonObject ?: body
     if ("band" in answer) return null
-    val owner = answer.plane("owner") { block -> block.flag("owned")?.let(::OwnerFacts) }
+    // With an AI assistant in the home a server up to 0.7.9 looks for the owner of the assistant's key, not of the device's,
+    // and says "no owner" of a device that has one. That "no" is about something else: neither it nor the rooms are drawn.
+    val said = answer.plane("owner") { block -> block.flag("owned")?.let(::OwnerFacts) }
+    val ofAnotherKey = said == NodePlane.Read(OwnerFacts(owned = false)) && answer.keysDiffer()
+    val owner = said.takeUnless { ofAnotherKey }
     return NodePlanes(
         node = answer.plane("node") { block ->
             NodeFacts(block.text("version"), (block["identity"] as? JsonObject)?.text("started_at")).takeIf { it != NodeFacts() }
@@ -88,7 +92,7 @@ fun parseNodePlanes(raw: String): NodePlanes? {
             if (running == false) MeshFacts(running = false)
             else MeshFacts(running, block.count("links"), block.count("attributed_peers")).takeIf { it != MeshFacts() }
         },
-        rooms = answer.rooms(owner),
+        rooms = if (ofAnotherKey) null else answer.rooms(owner),
         disk = answer.plane("disk") { block ->
             val kept = block["footprint"] as? JsonObject
             // All three at 0: the device has not gone through its files yet. A home is never empty, so that is no count.
@@ -104,6 +108,14 @@ fun parseNodePlanes(raw: String): NodePlanes? {
                 .takeIf { it != LifecycleFacts() }
         },
     ).takeIf { it != NodePlanes() }
+}
+
+/** The key the answer was made for (`node.key_id`) is another than the device's own (`node.identity.key_id`). */
+private fun JsonObject.keysDiffer(): Boolean {
+    val node = this["node"] as? JsonObject ?: return false
+    val asked = node.text("key_id") ?: return false
+    val own = (node["identity"] as? JsonObject)?.text("key_id") ?: return false
+    return asked != own
 }
 
 /** The block [name], or null where it was not sent. One without a fact this app knows was sent and could not be read. */
