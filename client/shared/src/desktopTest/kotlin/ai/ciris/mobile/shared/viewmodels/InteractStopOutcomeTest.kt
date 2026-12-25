@@ -60,8 +60,7 @@ class InteractStopOutcomeTest {
     private suspend fun InteractViewModel.outcome(): StopOutcome =
         withContext(Dispatchers.Default) { withTimeout(15_000) { stopOutcome.first { it != null && it != StopOutcome.SENDING && it != StopOutcome.SENT }!! } }
 
-    /** Time for two reads and more on a busy computer, where one took 1.8 s. */
-    private fun InteractViewModel.fast() = also { stopRereadMs = 6_000; stopRereadEveryMs = 100 }
+    private fun InteractViewModel.fast() = also { stopRereadMs = 1_500; stopRereadEveryMs = 100 }
 
     // csd-case: CSD-145 health=failed
     @Test
