@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.launch
@@ -291,7 +292,9 @@ fun ChatScreen(
     }
     // Somebody is blocked, and a member here isn't known yet: it could be them, and nothing they write would be hidden.
     // The same where the device never answered for somebody here: not read is not "not blocked".
-    val somebodyUnknown = isRoom && (ai.ciris.mobile.shared.ui.components.blockNotKnown(personsHere) || blocking?.blocked?.collectAsState()?.value?.isNotEmpty() == true &&
+    val anyBlocked = blocking?.blocked.readOr(emptySet()).isNotEmpty()
+    val notKnown = ai.ciris.mobile.shared.ui.components.blockNotKnown(personsHere)
+    val somebodyUnknown = isRoom && (notKnown || anyBlocked &&
         (rosterRead as? RoomRosterRead.Known)?.room?.members?.any { !it.isMe && it.keyId !in peopleHere } == true)
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
@@ -358,7 +361,7 @@ fun ChatScreen(
     val replying by viewModel.replying.collectAsState()
     val toQuoted = androidx.compose.runtime.rememberCoroutineScope()
     val pics = remember(community?.communityId, pictures == null) { community?.communityId?.let { pictures?.invoke(it) } }
-    val stands = pics?.stands?.collectAsState()?.value.orEmpty()
+    val stands = pics?.stands.readOr(emptyMap())
     var wholePicture by remember { mutableStateOf<CegChatMessage?>(null) }
     val reviseNote by viewModel.reviseNote.collectAsState()
     // 0.6 (edition 2) takes no withdraw reason, and a flag only where it holds something ([UserChatViewModel.flagsHold]).

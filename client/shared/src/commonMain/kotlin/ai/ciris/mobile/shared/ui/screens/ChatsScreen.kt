@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
@@ -145,7 +146,7 @@ fun ChatsScreen(
     val foundRefusal by founding.refusal.collectAsState()
     val foundApplied by founding.applied.collectAsState()
     val foundContacts by founding.contacts.collectAsState()
-    val foundSupport = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
+    val foundSupport = invitations?.support.readOr(InviteSupport.UNKNOWN)
     var foundOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {

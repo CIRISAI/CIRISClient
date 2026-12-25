@@ -1,4 +1,5 @@
 package ai.ciris.mobile.shared
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.errorForLog
@@ -2873,7 +2874,7 @@ private fun CIRISAppSession(
                 onDispose { appSession.endings -= leave }
             }
             val activeCall by activeCalls.active.collectAsState()
-            val activeCallState = activeCall?.call?.state?.collectAsState()?.value
+            val activeCallState = activeCall?.call?.state.readOr(null)
             val onActiveCallScreen = activeCall != null &&
                 (currentScreen as? Screen.Call)?.room?.communityId == activeCall?.room
             LaunchedEffect(activeCall, activeCallState, onActiveCallScreen) { activeCalls.endedAway(onActiveCallScreen) }
