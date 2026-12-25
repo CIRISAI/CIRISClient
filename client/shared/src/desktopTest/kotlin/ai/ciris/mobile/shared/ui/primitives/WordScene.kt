@@ -105,8 +105,13 @@ internal class WordScene(width: Int = 390, height: Int = 844, inFull: Boolean = 
     class Laid(val text: TextLayoutResult, val place: Rect) {
         override fun toString() = "'${text.layoutInput.text}' at $place"
 
-        /** It lost its end, or stands in less height than it has. (`hasVisualOverflow` is also true of a whole text that is narrower than its room.) */
-        val cut: Boolean get() = text.didOverflowHeight
+        /**
+         * It lost its end, or its place has less height than it needs. (`hasVisualOverflow` is also true of a whole text that is
+         * narrower than its room.) A text that left height unused got all it asked for: it is laid out anew for this question, and
+         * at one width in a hundred an Urdu one then comes out a few pixels higher than the one that is drawn.
+         */
+        val cut: Boolean get() = text.didOverflowHeight &&
+            (text.multiParagraph.didExceedMaxLines || text.size.height >= text.layoutInput.constraints.maxHeight)
 
         /** The words a line ends inside of, each with a bar where it is broken. For a language that has spaces between its words. */
         fun broken(): List<String> {

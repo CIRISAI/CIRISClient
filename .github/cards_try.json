@@ -1,4 +1,10 @@
 {
- "state": "CIRISClient",
- "tests": []
+ "state": "pf",
+ "tests": [
+  "*Call*",
+  "*Contact*",
+  "*Ring*",
+  "*LaunchWiringTest",
+  "*SecondCall*"
+ ]
 }

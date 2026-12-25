@@ -2901,9 +2901,14 @@ private fun CIRISAppSession(
                 if (activeCalls.needsConfirm(target.room.communityId)) secondCall = target
                 else currentScreen = target
             }
+            fun titleNow(room: Screen.UserChat, contacts: List<ai.ciris.mobile.shared.models.federation.Contact>) =
+                ai.ciris.mobile.shared.models.federation.callTitle(room.contactLabel, room.contactKeyId, room.communityId, contacts)
             secondCall?.let { target ->
+                val contacts by contactsViewModel.contacts.collectAsState()
                 ai.ciris.mobile.shared.ui.screens.SecondCallConfirm(
-                    currentRoom = activeCall?.label ?: "",
+                    currentRoom = activeCall?.let { held ->
+                        activeCallRoute?.takeIf { it.communityId == held.room }?.let { titleNow(it, contacts) } ?: held.label
+                    } ?: "",
                     onLeaveAndJoin = { activeCalls.leave(); secondCall = null; currentScreen = target },
                     onStay = { secondCall = null },
                 )
@@ -3257,11 +3262,12 @@ private fun CIRISAppSession(
                 }
                 DisposableEffect(callVm) { onDispose { callVm?.let { activeCalls.screenLeft(it) } } }
                 val contacts by contactsViewModel.contacts.collectAsState()
+                val title = titleNow(call.room, contacts)
                 CallScreen(
                     answer = call.answer,
                     roomPeople = call.room.memberCount,
                     alertOffered = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING),
-                    roomLabel = call.room.contactLabel,
+                    roomLabel = title,
                     onBack = { currentScreen = call.room },
                     onLeave = { activeCalls.leave(); currentScreen = call.room },
                     call = callVm,
@@ -3277,7 +3283,7 @@ private fun CIRISAppSession(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
                             communityId = call.room.communityId,
-                            contactLabel = call.room.contactLabel,
+                            contactLabel = title,
                             memberCount = call.room.memberCount,
                             contactEnded = chatGoesOnWithout(call.room.contactKeyId),
                             custody = fileCustodyViewModel,
@@ -3300,15 +3306,13 @@ private fun CIRISAppSession(
                 if (held != null && !onActiveCallScreen && activeCallState != null &&
                     ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState)
                 ) {
+                    val contacts by contactsViewModel.contacts.collectAsState()
+                    val room = activeCallRoute?.takeIf { it.communityId == held.room }
+                        ?: Screen.UserChat(contactKeyId = null, communityId = held.room, contactLabel = held.label)
                     ai.ciris.mobile.shared.ui.screens.CallBar(
-                        roomLabel = held.label,
+                        roomLabel = titleNow(room, contacts),
                         call = held.call,
-                        onReturn = {
-                            currentScreen = Screen.Call(
-                                room = activeCallRoute?.takeIf { it.communityId == held.room }
-                                    ?: Screen.UserChat(contactKeyId = null, communityId = held.room, contactLabel = held.label),
-                            )
-                        },
+                        onReturn = { currentScreen = Screen.Call(room = room) },
                         onLeave = { activeCalls.leave() },
                     )
                     ai.ciris.mobile.shared.ui.screens.SeenInTheChat(held.call, held.room, (currentScreen as? Screen.UserChat)?.communityId, userChatViewModel)
