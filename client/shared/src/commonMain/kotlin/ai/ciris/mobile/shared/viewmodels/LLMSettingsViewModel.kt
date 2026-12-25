@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.DistributionStrategy
 import ai.ciris.mobile.shared.models.LlmBusStatus
 import ai.ciris.mobile.shared.models.LlmProviderStatus
 import ai.ciris.mobile.shared.models.ProviderPriority
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
@@ -205,7 +206,7 @@ class LLMSettingsViewModel(
             } catch (e: CancellationException) {
                 failedUnlessLetGo(e)
             } catch (e: Exception) {
-                logWarn("ask", "$what was not answered: ${e::class.simpleName}: ${e.message}")
+                logWarn("ask", "$what was not answered: ${errorForLog(e)}")
                 LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
             }
         }

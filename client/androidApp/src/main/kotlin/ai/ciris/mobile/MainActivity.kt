@@ -17,6 +17,7 @@ import ai.ciris.mobile.shared.backend.Ownership
 import ai.ciris.mobile.shared.backend.ownershipOf
 import androidx.lifecycle.lifecycleScope
 import ai.ciris.mobile.shared.config.CIRISConfig
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.initDebugBundleExport
 import ai.ciris.mobile.shared.platform.initLocalDataWipe
 import ai.ciris.mobile.shared.platform.AppRestarter
@@ -181,7 +182,7 @@ class MainActivity : ComponentActivity() {
                         NetworkDiagnosticsAndroid.runAllDiagnostics()
                         Log.i(TAG, "Network diagnostics completed")
                     } catch (e: Exception) {
-                        Log.e(TAG, "Network diagnostics failed", e)
+                        Log.e(TAG, "Network diagnostics failed: ${errorForLog(e)}")
                     }
                 }
 
@@ -356,7 +357,7 @@ class MainActivity : ComponentActivity() {
                         result.error != null -> DeviceAttestationResult.Error(result.error)
                         else -> DeviceAttestationResult.Error("Unknown error")
                     }
-                    Log.i(TAG, "Device attestation result: $attestationResult")
+                    Log.i(TAG, "Device attestation result: verified=${result.verified}, verdict=${result.verdict}")
                     onResult(attestationResult)
                 }
             }
@@ -460,7 +461,7 @@ class MainActivity : ComponentActivity() {
                 }
                 .addOnFailureListener { e ->
                     val errorCode = if (e is ApiException) e.statusCode else -1
-                    Log.w(TAG, "Silent Sign-In failed: code=$errorCode, message=${e.message}")
+                    Log.w(TAG, "Silent Sign-In failed: code=$errorCode: ${errorForLog(e)}")
 
                     // Error code 4 = SIGN_IN_REQUIRED - user needs to interactively sign in
                     if (errorCode == 4) {
@@ -497,7 +498,7 @@ class MainActivity : ComponentActivity() {
                 callback?.invoke(result)
 
             } catch (e: ApiException) {
-                Log.e(TAG, "Google Sign-In failed: ${e.statusCode} - ${e.message}")
+                Log.e(TAG, "Google Sign-In failed: ${e.statusCode} - ${errorForLog(e)}")
 
                 val result = when (e.statusCode) {
                     12501 -> NativeSignInResult.Cancelled // SIGN_IN_CANCELLED
@@ -596,7 +597,7 @@ class MainActivity : ComponentActivity() {
                             val stepNum = match.groupValues[1].toIntOrNull() ?: 0
                             val total = match.groupValues[2].toIntOrNull() ?: 8
                             PythonRuntime.updatePrepCount(stepNum, total)
-                            Log.d(TAG, "Prep step $stepNum/$total: $line")
+                            Log.d(TAG, "Prep step $stepNum/$total")
                             return@let
                         }
                     }
@@ -604,12 +605,12 @@ class MainActivity : ComponentActivity() {
                     // Forward VERIFY messages for attestation tracking
                     if (verifyPattern.containsMatchIn(line)) {
                         PythonRuntime.onVerifyMessage(line)
-                        Log.d(TAG, "Verify: $line")
+                        Log.d(TAG, "Verify: ${line.length} characters")
                     }
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Logcat reader error: ${e.message}")
+            Log.e(TAG, "Logcat reader error: ${errorForLog(e)}")
         }
     }
 

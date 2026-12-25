@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.bundleHas
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -128,7 +129,7 @@ private class OwnerRead<T>(private val route: String, val value: T?, val failure
         refusal?.takeIf { it.statusCode in 400..499 }?.reasonId?.takeIf(known)
             ?.let { OwnerAnswer.Refused(it, "$route: ${refusal.statusCode} $it") }
 
-    val said: String? = failure?.let { "$route: ${it.message ?: it::class.simpleName}" }
+    val said: String? = failure?.let { "$route: ${errorForLog(it)}" }
 }
 
 private suspend fun <T> read(route: String, ask: suspend () -> T): OwnerRead<T> = try {

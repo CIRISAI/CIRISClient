@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.api.SchedulerStatsData
 import ai.ciris.mobile.shared.ceg.messageTime
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import androidx.lifecycle.ViewModel
@@ -329,7 +330,7 @@ class SchedulerViewModel(
                     ScheduledTaskNotifications.cancelNotification(taskId)
                     ScheduledTaskNotifications.cancelBackgroundWork(taskId)
                 } catch (e: Exception) {
-                    logWarn(method, "This device's reminder was not taken back: ${e.message}")
+                    logWarn(method, "This device's reminder was not taken back: ${errorForLog(e)}")
                 }
             } else {
                 logWarn(method, "Not confirmed: $notDone")

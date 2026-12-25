@@ -189,7 +189,7 @@ class ChatPreviewTest {
             draw("states-$name", 390, 1060, 2f, "5", ground) { Page("The plot", who, "") { States() } }
         }
         draw("arabic", 390, 844, 2f, "6", Ground.PAPER, "ar") { Page("الحديقة", listOf("3 أعضاء · ${inARow(listOf("ليلى حداد", "سامي"), "ar")}", "3 أعضاء"), "") { Arabic() } }
-        draw("large-text", 390, 1720, 2f, "7", Ground.PAPER, font = 2f) { Page("The plot", who, "") { Group() } }
+        draw("large-text", 390, 1840, 2f, "7", Ground.PAPER, font = 2f) { Page("The plot", who, "") { Group() } }
     }
 
     /** The names go before the line is cut, and the numbers stay. */
@@ -203,15 +203,19 @@ class ChatPreviewTest {
     }
 
     @Test
-    fun aLongFileNameIsCutInTheMiddleAndKeepsItsEnding() {
-        fun cut(name: String, most: Int) = cutInTheMiddle(name) { it.length <= most }
-        assertEquals("beds-2027.pdf", cut("beds-2027.pdf", 13))
-        assertEquals("beds…027.pdf", cut("beds-2027.pdf", 12))
-        assertEquals("minutes of…day.docx", cut("minutes of the meeting on Saturday.docx", 19))
-        assertEquals("a name with no…ing", cut("a name with no ending", 18))
-        // Never half of a character that takes two units.
-        val plants = cut("🌱🌱🌱🌱🌱🌱🌱🌱🌱.png", 12)
-        assertEquals(plants, plants.encodeToByteArray().decodeToString())
+    fun aFilesNameBreaksBeforeItsEndingAndIsCutBeforeThat() {
+        fun on(name: String, most: Int) = nameOnTwoLines(name) { it.length <= most }
+        assertEquals("beds-2027.pdf", on("beds-2027.pdf", 13))
+        assertEquals("beds-2027\n.pdf", on("beds-2027.pdf", 12))
+        assertEquals("beds-\n2027.pdf", on("beds-2027.pdf", 8))
+        assertEquals("bedsofth\nemay.pdf", on("bedsofthemay.pdf", 8), "no place to break: anywhere but in the ending")
+        assertEquals("minutes of the meet\n…g on Saturday.docx", on("minutes of the meeting on Saturday.docx", 19))
+        assertEquals("a name with\nno ending".replace("with\n", "with \n"), on("a name with no ending", 14))
+        for (most in 5..30) for (name in listOf("beds-2027.pdf", "🌱🌱🌱🌱🌱🌱🌱🌱🌱.png", "a_b-c d.jpeg", "nothing")) {
+            val lines = on(name, most).split("\n")
+            assertTrue(lines.size <= 2 && lines.last().endsWith(name.substringAfterLast('.', "g")), "$name at $most: $lines")
+            for (l in lines) assertEquals(l, l.encodeToByteArray().decodeToString(), "never half of a character that takes two units")
+        }
     }
 
     /** A file's ending says what it is: it is there at any text size, on a small phone too. */

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.graph
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.ui.theme.getScopeColor
@@ -364,7 +365,7 @@ fun CellVisualization(
         } catch (e: Exception) {
             PlatformLogger.w(
                 "CellVisualization",
-                "getGraphData failed: ${e.message}; cytoplasm will render empty",
+                "getGraphData failed: ${errorForLog(e)}; cytoplasm will render empty",
             )
         }
     }

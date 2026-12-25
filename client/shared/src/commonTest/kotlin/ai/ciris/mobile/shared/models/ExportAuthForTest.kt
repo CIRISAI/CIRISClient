@@ -28,7 +28,14 @@ class ExportAuthForTest {
     @Test
     fun theHeadersNameIsSentAsItIsShown() {
         assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, "k", " X-API-Key "))
-        assertEquals(" k " to "X-API-Key", exportAuthFor(AuthType.HEADER, " k ", "X-API-Key"), "the credential, which is drawn masked, goes as it was typed")
+    }
+
+    /** A line break came with a pasted token: the AI assistant could not send it, and said the whole token in its answer. */
+    @Test
+    fun aPastedTokenLosesWhatStandsAroundItAndAPasswordKeepsIt() {
+        assertEquals("tok" to null, exportAuthFor(AuthType.BEARER, " tok\n", ""))
+        assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, " k ", "X-API-Key"))
+        assertEquals("user:pass " to null, exportAuthFor(AuthType.BASIC, "user:pass ", ""))
     }
 
     @Test

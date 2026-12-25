@@ -29,6 +29,7 @@ import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
 import ai.ciris.mobile.shared.models.ChatMessage
 import ai.ciris.mobile.shared.models.MessageType
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.PickedFile
@@ -459,7 +460,7 @@ class InteractViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWarn("readRuntimeState", "runtime state not read: ${e::class.simpleName}: ${e.message}")
+                logWarn("readRuntimeState", "runtime state not read: ${errorForLog(e)}")
                 // Only a refusal of the READ moves the state. A read that merely
                 // failed leaves the last answer standing: a brake must not
                 // vanish because one request timed out.
@@ -491,7 +492,7 @@ class InteractViewModel(
             throw e
         } catch (e: Exception) {
             // Not read is not "no halt": what was last answered stands, as it does for the pause.
-            logWarn("readAccordHalt", "accord halt not read: ${e::class.simpleName}: ${e.message}")
+            logWarn("readAccordHalt", "accord halt not read: ${errorForLog(e)}")
         }
     }
 
@@ -533,7 +534,7 @@ class InteractViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWarn("runtimeAct", "pause=$pause declined: ${e::class.simpleName}: ${e.message}")
+                logWarn("runtimeAct", "pause=$pause declined: ${errorForLog(e)}")
                 if (RuntimeHold.forbidden(e)) _runtimeHold.value = RuntimeHold.UNREADABLE
                 else if (classifySendFailure(e) == SendFailure.UNKNOWN) {
                     // No answer: not "the agent refused". The sentence says we cannot tell.
@@ -968,13 +969,13 @@ class InteractViewModel(
                 iInc = data.iInc.toFloat(),
                 s = data.s.toFloat(),
             ).sanitized()
-            logInfo(method, "Capacity OK: ${data.agentName} ${data.category} scope=${data.scope} " +
+            logInfo(method, "Capacity OK: ${data.category} scope=${data.scope} " +
                     "composite=${data.compositeScore} local=${data.localScore} cached=${data.cached}")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             // Log at INFO so we can see failures in logcat
-            logInfo(method, "Capacity fetch failed: ${e::class.simpleName}: ${e.message}")
+            logInfo(method, "Capacity fetch failed: ${errorForLog(e)}")
             // No answer is no score: nothing is worked out here in its place (CSD-004). The AI assistant serves the route,
             // so a 404 with one loaded is a failed read and not a fact about the device.
             _capacity.value = CapacityReading.NotRead(ReadFailure.of(e).servedEverywhere())
@@ -1002,7 +1003,7 @@ class InteractViewModel(
                 }
                 logInfo(method, "Loaded ${_adapterOrbits.value.size} adapter orbits")
             } catch (e: Exception) {
-                logError(method, "Failed to fetch adapters for orbits: ${e.message}")
+                logError(method, "Failed to fetch adapters for orbits: ${errorForLog(e)}")
                 // Leave list empty — LiveGraphBackground will just not draw satellites.
             }
         }
@@ -1310,7 +1311,7 @@ class InteractViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to send message: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to send message: ${errorForLog(e)}")
                 // Something holds the agent: which of its holds it is, the page asks at once.
                 if (e is ai.ciris.mobile.shared.api.AgentHeldException) readWhatHolds()
 
@@ -1417,6 +1418,9 @@ class InteractViewModel(
     /** The stops that were accepted while this app runs. */
     private var stopsTaken = 0
 
+    /** The presses whose answer may still be out. */
+    private var stopPresses: List<kotlinx.coroutines.Job> = emptyList()
+
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
      * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: nobody is found by any
@@ -1458,8 +1462,9 @@ class InteractViewModel(
         logInfo(method, "Initiating shutdown: emergency=$emergency")
         val press = if (emergency) ++stopPress else stopPress
         if (emergency) _stopOutcome.value = StopOutcome.SENDING
+        val earlier = stopPresses.filter { it.isActive }
 
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 if (emergency) {
                     logWarn(method, "Emergency shutdown triggered")
@@ -1479,10 +1484,13 @@ class InteractViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Shutdown failed: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Shutdown failed: ${errorForLog(e)}")
                 if (!emergency || press != stopPress) return@launch
                 // Pressed again with no answer to it, after a stop that was accepted: that one may have ended the assistant
-                // meanwhile, so it is asked. Where it hasn't, this press is what isn't confirmed.
+                // meanwhile, so it is asked. Where it hasn't, this press is what isn't confirmed. The answer to a press just
+                // before can still be out when this one is dropped: it is waited for, because it may say that the stop was taken.
+                if (stopsTaken == 0) earlier.forEach { it.join() }
+                if (press != stopPress) return@launch
                 if (stopsTaken > 0 && e !is ai.ciris.mobile.shared.api.NodeRefusal && e !is AnsweredError) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
@@ -1492,6 +1500,7 @@ class InteractViewModel(
                 }
             }
         }
+        if (emergency) stopPresses = earlier + job
     }
 
     /**
@@ -1550,7 +1559,7 @@ class InteractViewModel(
                 } catch (e: Exception) {
                     if (!isActive) break  // A sign-out cut this read off: it says nothing about the AI assistant.
                     if (_isConnected.value) {
-                        logError(method, "Status poll failed: ${e::class.simpleName}: ${e.message}")
+                        logError(method, "Status poll failed: ${errorForLog(e)}")
                     }
                     _isConnected.value = false
                     _agentStatus.value = "Disconnected"
@@ -1655,7 +1664,7 @@ class InteractViewModel(
         if (!attestationAsk.dueOnPending()) return
         logInfo(method, "Level pending=true, asking the host for the device attestation...")
         callback.onDeviceAttestationRequested { result ->
-            logInfo(method, "Device attestation completed: $result")
+            logInfo(method, "Device attestation completed: ${result::class.simpleName}")
             // The backend re-attests with the device attestation included; read it once it has had time to.
             viewModelScope.launch {
                 delay(2000)
@@ -1676,7 +1685,7 @@ class InteractViewModel(
             throw e
         } catch (e: Exception) {
             if ((e as? AnsweredError)?.status in 400..499) saysWhoAnswers = false
-            logDebug("hostedAnswers", "who answers was not read: ${e::class.simpleName}")
+            logDebug("hostedAnswers", "who answers was not read: ${errorForLog(e)}")
             null
         }
     }
@@ -1717,11 +1726,11 @@ class InteractViewModel(
                         logDebug(method, "Credits: paid=${credits.creditsRemaining}, free=${credits.freeUsesRemaining}, daily=${credits.dailyFreeUsesRemaining}")
                     } catch (e: Exception) {
                         creditsAsk.refused(e)
-                        logWarn(method, "Failed to fetch credits: ${e.message}")
+                        logWarn(method, "Failed to fetch credits: ${errorForLog(e)}")
                     }
                 }
             } catch (e: Exception) {
-                logWarn(method, "Failed to fetch LLM config from API: ${e.message}")
+                logWarn(method, "Failed to fetch LLM config from API: ${errorForLog(e)}")
             }
 
             // Fallback: Read from local .env file if API failed
@@ -1738,7 +1747,7 @@ class InteractViewModel(
                         logInfo(method, "LLM health from .env fallback: provider=${envConfig.provider}, isCirisProxy=${envConfig.isCirisProxy}")
                     }
                 } catch (e: Exception) {
-                    logWarn(method, "Failed to read LLM config from .env: ${e.message}")
+                    logWarn(method, "Failed to read LLM config from .env: ${errorForLog(e)}")
                 }
             }
             if (llmOnly) return
@@ -1755,7 +1764,7 @@ class InteractViewModel(
                     logInfo(method, "Pending deferrals: $pending")
                 }
             } catch (e: Exception) {
-                logDebug(method, "Failed to fetch the deferrals: ${e.message}")
+                logDebug(method, "Failed to fetch the deferrals: ${errorForLog(e)}")
             }
 
             // Fetch system warnings (e.g., no LLM provider)
@@ -1766,10 +1775,10 @@ class InteractViewModel(
                     logInfo(method, "System warnings: ${systemHealth.warnings.map { it.code }}")
                 }
             } catch (e: Exception) {
-                logDebug(method, "Failed to fetch system health: ${e.message}")
+                logDebug(method, "Failed to fetch system health: ${errorForLog(e)}")
             }
         } catch (e: Exception) {
-            logWarn(method, "Health polling error: ${e.message}")
+            logWarn(method, "Health polling error: ${errorForLog(e)}")
         }
     }
 
@@ -1806,7 +1815,7 @@ class InteractViewModel(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logError(method, "Message polling failed: ${e::class.simpleName}: ${e.message}")
+                    logError(method, "Message polling failed: ${errorForLog(e)}")
                 } finally {
                     // The chat's spinner is the history's, and ends with it: it used to wait for the
                     // audit read below too, 8 s more on a phone (CIRISClient#494).
@@ -1824,7 +1833,7 @@ class InteractViewModel(
                         fetchAuditActions()
                     }
                 } catch (e: Exception) {
-                    logError(method, "Audit backstop failed: ${e::class.simpleName}: ${e.message}")
+                    logError(method, "Audit backstop failed: ${errorForLog(e)}")
                 }
                 val interval = pace.pause(if (replyWaitLeftMs > 0) REPLY_POLL_INTERVAL_MS else POLL_INTERVAL_MS)
                 sinceAuditMs += interval
@@ -1937,10 +1946,9 @@ class InteractViewModel(
             // Until one has answered there is nothing to draw, and that is said; afterwards the rows stay as they are.
             if (!historyAnswered) _historyFailure.value = ReadFailure.of(e).servedEverywhere()
 
-            val errorMessage = e.message ?: ""
             if ((e as? AnsweredError)?.status == 401) {
                 authErrorCount++
-                logWarn(method, "Auth error #$authErrorCount: $errorMessage")
+                logWarn(method, "Auth error #$authErrorCount: ${errorForLog(e)}")
                 // On first auth error, trigger automatic token refresh via TokenManager
                 if (authErrorCount == 1) {
                     logInfo(method, "Triggering automatic token refresh via TokenManager")
@@ -1952,12 +1960,12 @@ class InteractViewModel(
                     _authError.value = "Session expired. Please sign in again."
                 }
             } else {
-                logWarn(method, "Non-auth error: ${e::class.simpleName}: $errorMessage")
+                logWarn(method, "Non-auth error: ${errorForLog(e)}")
             }
 
             // Log on first load
             if (isFirstLoad) {
-                logWarn(method, "Failed to fetch history on first load: ${e.message}")
+                logWarn(method, "Failed to fetch history on first load: ${errorForLog(e)}")
             }
         }
     }
@@ -2060,7 +2068,7 @@ class InteractViewModel(
         } catch (e: Exception) {
             // Don't log errors on every poll, only on first failure
             if (isFirstLoad) {
-                logWarn(method, "Failed to fetch audit actions: ${e.message}")
+                logWarn(method, "Failed to fetch audit actions: ${errorForLog(e)}")
             }
         }
     }
@@ -2289,7 +2297,7 @@ class InteractViewModel(
                 }
             }
         } catch (e: Exception) {
-            logInfo("parsePonderQuestionsDirect", "Failed to parse: ${e.message}")
+            logInfo("parsePonderQuestionsDirect", "Failed to parse: ${errorForLog(e)}")
         }
         return emptyList()
     }
@@ -2328,7 +2336,7 @@ class InteractViewModel(
                 }
             }
         } catch (e: Exception) {
-            logDebug("parsePonderQuestions", "Failed to parse: ${e.message}")
+            logDebug("parsePonderQuestions", "Failed to parse: ${errorForLog(e)}")
             return emptyList()
         }
     }
@@ -2506,7 +2514,7 @@ class InteractViewModel(
                         }
                     }
                 } catch (e: Exception) {
-                    logError(method, "SSE error: ${e.message}")
+                    logError(method, "SSE error: ${errorForLog(e)}")
                     _sseConnected.value = false
                 }
 

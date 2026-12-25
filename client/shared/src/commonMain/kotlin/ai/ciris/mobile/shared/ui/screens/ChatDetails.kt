@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ceg.formatDate
-import ai.ciris.mobile.shared.ceg.momentTime
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.RoomNames
@@ -45,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.datetime.Instant
 
 /** What proves a message, and everything of it that nobody needs to read it (CSD-091 section 2.5). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +65,7 @@ fun ChatDetails(message: CegChatMessage, names: RoomNames, onClose: () -> Unit) 
             ) {
                 val signer = names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName)
                 val who = if (message.mine) localizedString("mobile.chat_you") else signer.name ?: localizedString("mobile.chat_sender_unnamed", "key", signer.shortKey)
-                val at = runCatching { Instant.parse(message.assertedAt.trim()) }.getOrNull()?.let { "${formatDate(it)} ${momentTime(it)}" } ?: message.assertedAt
+                val at = messageTime(message.assertedAt)
                 val locked = unopenedText(message)
                 val lockedSays = locked?.sentence { k, p -> localizedString(k, p) }
                 val broken = locked?.key == SEAL_BROKEN

@@ -84,7 +84,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
@@ -400,7 +399,7 @@ private fun Carried(f: FileLook, id: String, onOpen: () -> Unit) {
     }
 }
 
-/** A file's name on two lines at most. One that is longer is cut in the middle: its ending says what it is. */
+/** A file's name on two lines at most ([nameOnTwoLines]). */
 @Composable
 private fun FileName(name: String, id: String) {
     val style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, color = CirisTheme.tokens.ink)
@@ -408,28 +407,25 @@ private fun FileName(name: String, id: String) {
     val density = LocalDensity.current
     BoxWithConstraints {
         val room = constraints.maxWidth
-        val shown = remember(name, room, density) {
-            cutInTheMiddle(name) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = room)).hasVisualOverflow }
-        }
-        Text(shown, style = style, maxLines = 2, modifier = Modifier.testable("txt_chat_file_name.$id", shown))
+        val shown = remember(name, room, density) { nameOnTwoLines(name) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room } }
+        Text(shown, style = style, maxLines = 2, modifier = Modifier.testable("txt_chat_file_name.$id", shown.replace("\n", "")))
     }
 }
 
-/** [name] itself where it [fits], else as much of its beginning as does, a "…", and its ending with a few letters before it. */
-internal fun cutInTheMiddle(name: String, fits: (String) -> Boolean): String {
+/**
+ * [name] on one line where it [fits] one, else on two: broken before its ending, or before that at a hyphen, a low line or a
+ * space, and never within the ending, which says what it is. One too long for two is cut between them.
+ */
+internal fun nameOnTwoLines(name: String, fits: (String) -> Boolean): String {
     if (fits(name)) return name
     val dot = name.lastIndexOf('.').takeIf { it > 0 && name.length - it <= 9 } ?: name.length
-    val from = (dot - 3).coerceAtLeast(0)
-    // Never through the middle of a character that takes two units, here and below.
-    val tail = name.substring(if (name[from].isLowSurrogate()) from + 1 else from)
-    var most = 0
-    var over = (name.length - tail.length).coerceAtLeast(0)
-    while (most < over) {
-        val n = (most + over + 1) / 2
-        if (fits(name.take(n) + "…" + tail)) most = n else over = n - 1
-    }
-    if (most > 0 && name[most - 1].isHighSurrogate()) most--
-    return name.take(most) + "…" + tail
+    fun whole(at: Int) = at in 1 until name.length && !name[at].isLowSurrogate()
+    fun works(at: Int) = whole(at) && fits(name.take(at)) && fits(name.substring(at))
+    ((dot downTo 1).firstOrNull { (it == dot || name[it - 1] in "-_ ") && works(it) } ?: (dot downTo 1).firstOrNull(::works))
+        ?.let { return name.take(it) + "\n" + name.substring(it) }
+    val head = (dot downTo 1).firstOrNull { whole(it) && fits(name.take(it)) } ?: 0
+    val tail = (head + 1 until name.length).firstOrNull { whole(it) && fits("…" + name.substring(it)) } ?: dot.coerceAtMost(name.length - 1)
+    return name.take(head) + "\n…" + name.substring(tail)
 }
 
 /** The room it takes is the picture's from the first moment; until it is there, a calm ground and one word. */
