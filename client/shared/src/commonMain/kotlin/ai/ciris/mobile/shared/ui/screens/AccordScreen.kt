@@ -2358,17 +2358,18 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             Spacer(Modifier.height(8.dp))
+            val stands = when (standing) {
+                is HaltStanding.Lone -> standing.lapsesAt?.let {
+                    localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
+                } ?: localizedString("mobile.constitutional_halt_lone")
+                else -> localizedString("mobile.constitutional_halt_confirmed")
+            }
             Text(
-                when (standing) {
-                    is HaltStanding.Lone -> standing.lapsesAt?.let {
-                        localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
-                    } ?: localizedString("mobile.constitutional_halt_lone")
-                    else -> localizedString("mobile.constitutional_halt_confirmed")
-                },
+                stands,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.testable("txt_accord_halt_standing"),
+                modifier = Modifier.testable("txt_accord_halt_standing", stands),
             )
             text("invocation_id")?.let { id ->
                 Spacer(Modifier.height(8.dp))

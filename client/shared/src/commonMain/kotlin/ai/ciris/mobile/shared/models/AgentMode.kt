@@ -43,13 +43,13 @@ enum class AgentMode {
  * Snapshot of agent-mode status from /v1/system/agent-mode.
  *
  * Mirrors backend `AgentModeStatus`. The disk fields drive the SERVER button's
- * eligibility gate.
+ * eligibility gate. A member the answer didn't carry is null, never a zero or a "no" (CSD-036).
  */
 data class AgentModeStatus(
     val mode: AgentMode,
-    val availableDiskBytes: Long,
-    val serverMinimumDiskBytes: Long,
-    val serverEligible: Boolean,
+    val availableDiskBytes: Long?,
+    val serverMinimumDiskBytes: Long?,
+    val serverEligible: Boolean?,
     val dataDir: String,
 )
 

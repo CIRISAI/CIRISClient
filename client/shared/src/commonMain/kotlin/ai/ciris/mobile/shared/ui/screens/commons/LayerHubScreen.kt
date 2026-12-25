@@ -40,25 +40,29 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.CohortScope
+import ai.ciris.mobile.shared.ui.primitives.circleName
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 
 /**
- * The Rules hub of four circles (CSD-050): Just me, Family, Neighbours and
- * Communities and Businesses. Everyone's Rules tab is NOT this screen — it
- * renders the transport hub (CSD-051).
+ * The hub of four circles (CSD-050): Just me, Family, Local community and
+ * Communities and affiliations. Everyone's is NOT this screen — it is the
+ * transport hub (CSD-051).
  *
- * What each circle's hub reads is that circle's own group, and only that:
+ * The page asks nothing itself. What a circle's hub reads is that circle's own
+ * group, and only that:
  *
  * - **Family** — the household (CSD-100, [familyContent]): `GET /v1/families`
  *   and the acts that change it, at the node URL.
- * - **Neighbours / Communities and Businesses** — the community section
- *   (CSD-102, [communities]): `GET /v1/communities` at that tier and the acts
- *   that change a room, at the node URL.
+ * - **Communities and affiliations** — the community section (CSD-102,
+ *   [communities]): `GET /v1/communities` at that tier and the acts that change
+ *   a room, at the node URL.
+ * - **Local community** — nothing: it says what the circle is and that it is
+ *   not available yet (CSD-102 section 1).
  * - **Just me** — nothing. No route lists identities at a cohort scope
  *   (CIRISServer#662) and no registry family names a trust policy
- *   (CIRISConstitution#109), so its three sections are sentences describing
- *   rows nobody asked for. They are drawn ONLY where the circle has no group
- *   of its own to show; a hub with real rows never sits them under its data.
+ *   (CIRISConstitution#109), so each of its three sections says that it isn't
+ *   available yet. They are drawn ONLY where the circle has no group of its own
+ *   to show; a hub with real rows never sits them under its data.
  */
 @Composable
 fun LayerHubScreen(
@@ -70,13 +74,13 @@ fun LayerHubScreen(
     /**
      * Households (CSD-100): the Family hub's own content — the household you
      * are in, how it decides, and the acts that change it. When present it
-     * comes first and replaces the three description-only sections for the
-     * Family scope, which describe data this hub never fetched (CSD-050 §1).
+     * comes first and replaces the three sections that hold no rows, which
+     * name data this hub never fetched (CSD-050 §1).
      */
     familyContent: (@Composable () -> Unit)? = null,
     // Communities and affiliations (CSD-102): the circle's own rooms, their
-    // rules, roles and pending changes. Neighbours and Communities and
-    // Businesses pass their tier's view model; every other circle passes null.
+    // rules, roles and pending changes. Its two arms pass their tier's view
+    // model; every other circle passes null.
     communities: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
     onOpenModeration: ((communityId: String) -> Unit)? = null,
     /** The invitee's inbox (CSD-106), drawn with the circle's communities. */
@@ -87,7 +91,7 @@ fun LayerHubScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .testable("layer_hub_${scope.id.replace('-', '_')}"),
+            .testable("card_layer_hub_page"),
     ) {
         Column(
             modifier = Modifier
@@ -120,8 +124,8 @@ fun LayerHubScreen(
 
             // ── Communities and affiliations (CSD-102) — the community itself,
             // on the hub that already stands for this circle, not a card beside it.
-            // Like the household, it replaces the description-only sections: they
-            // describe rows this hub never fetched (CSD-050 §1), and under the
+            // Like the household, it replaces the three sections that hold no rows:
+            // they name rows this hub never fetched (CSD-050 §1), and under the
             // real roster they read as a second, empty list.
             if (communities != null) {
                 ai.ciris.mobile.shared.ui.screens.CommunityGovernanceSection(
@@ -133,26 +137,26 @@ fun LayerHubScreen(
             }
 
             LayerSection(
-                testTag = "layer_section_identities_${scope.id.replace('-', '_')}",
+                testTag = "card_layer_hub_identities",
                 icon = CIRISIcons.person,
                 titleKey = "commons.layer.section.identities",
-                descriptionKey = identitiesDescriptionKey(scope),
+                descriptionKey = NOT_ON_THIS_DEVICE,
                 onIssueClick = onIssueClick,
             )
 
             LayerSection(
-                testTag = "layer_section_trust_${scope.id.replace('-', '_')}",
+                testTag = "card_layer_hub_trust",
                 icon = CIRISIcons.shield,
                 titleKey = "commons.layer.section.trust",
-                descriptionKey = trustDescriptionKey(scope),
+                descriptionKey = NOT_ON_THIS_DEVICE,
                 onIssueClick = onIssueClick,
             )
 
             LayerSection(
-                testTag = "layer_section_policies_${scope.id.replace('-', '_')}",
+                testTag = "card_layer_hub_policies",
                 icon = CIRISIcons.lock,
                 titleKey = "commons.layer.section.policies",
-                descriptionKey = policiesDescriptionKey(scope),
+                descriptionKey = NOT_ON_THIS_DEVICE,
                 onIssueClick = onIssueClick,
             )
         }
@@ -183,18 +187,22 @@ private fun LayerHeader(scope: CohortScope, icon: ImageVector) {
             )
         }
         Column(modifier = Modifier.weight(1f)) {
+            val name = circleName(scope)
             Text(
-                text = localizedString(scopeTitleKey(scope)),
+                text = name,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.testable("txt_layer_hub_scope", name),
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = localizedString(scopeSubtitleKey(scope)),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            )
+            scopeSubtitleKey(scope)?.let { subtitleKey ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = localizedString(subtitleKey),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                )
+            }
         }
     }
 }
@@ -230,8 +238,15 @@ private fun LocalCommunityEnvironmentCard(onOpenEnvironment: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
+            // The five kinds the items on that page are sorted into (CSD-002).
             Text(
-                text = localizedString("commons.federation.environment_graph.description"),
+                text = listOf(
+                    localizedString("mobile.env_cat_want"),
+                    localizedString("mobile.env_cat_need"),
+                    localizedString("mobile.env_cat_have"),
+                    localizedString("mobile.env_cat_can_borrow"),
+                    localizedString("mobile.env_cat_can_barter"),
+                ).joinToString(" · "),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
             )
@@ -264,7 +279,7 @@ private fun FamilyDelegationsCard(onOpenDelegations: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testable("card_family_delegations"),
+            .testable("card_layer_hub_delegations"),
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
         tonalElevation = 2.dp,
@@ -291,7 +306,7 @@ private fun FamilyDelegationsCard(onOpenDelegations: () -> Unit) {
                 )
             }
             Text(
-                text = localizedString("commons.federation.delegation.description"),
+                text = localizedString("mobile.delegations_subtitle"),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
             )
@@ -299,7 +314,7 @@ private fun FamilyDelegationsCard(onOpenDelegations: () -> Unit) {
                 onClick = onOpenDelegations,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableWithHandler("btn_open_delegations") { onOpenDelegations() },
+                    .testableWithHandler("btn_layer_hub_open_delegations") { onOpenDelegations() },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                 ),
@@ -380,18 +395,17 @@ private fun scopeIcon(scope: CohortScope): ImageVector = when (scope) {
 }
 
 
-private fun scopeTitleKey(scope: CohortScope): String = "commons.layer.${scope.id.replace('-', '_')}.title"
+/**
+ * What the circle is, in a line under its name. Null for Just me and Family: their lines tell of an AI assistant and its
+ * copies, and the two circles are the person's own and the household's.
+ */
+private fun scopeSubtitleKey(scope: CohortScope): String? = when (scope) {
+    CohortScope.AGENT, CohortScope.FAMILY -> null
+    else -> "commons.layer.${scope.id.replace('-', '_')}.subtitle"
+}
 
-private fun scopeSubtitleKey(scope: CohortScope): String = "commons.layer.${scope.id.replace('-', '_')}.subtitle"
-
-private fun identitiesDescriptionKey(scope: CohortScope): String =
-    "commons.layer.${scope.id.replace('-', '_')}.identities_description"
-
-private fun trustDescriptionKey(scope: CohortScope): String =
-    "commons.layer.${scope.id.replace('-', '_')}.trust_description"
-
-private fun policiesDescriptionKey(scope: CohortScope): String =
-    "commons.layer.${scope.id.replace('-', '_')}.policies_description"
+/** "This isn't available on this device yet.": the app's sentence for what no route of the device answers. */
+private const val NOT_ON_THIS_DEVICE = "mobile.chat_moderation_not_on_this_node"
 
 /**
  * What Local community is, that it is not available yet, and where chat is. The
@@ -403,18 +417,18 @@ private fun policiesDescriptionKey(scope: CohortScope): String =
 @Composable
 private fun LocalCommunityExplainer() {
     Column(
-        modifier = Modifier.testable("local_community_explainer"),
+        modifier = Modifier.testable("card_layer_hub_local_community"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(localizedString("mobile.local_community_body"), style = MaterialTheme.typography.bodyMedium)
-        // One line, one tag: "coming soon" and where chat is (the unowned-prefix ratchet counts tags, CSD/5 L1).
+        // One line, one tag: "coming soon" and where chat is.
         val notYet = localizedString("mobile.local_community_not_available") + " " +
             localizedString("mobile.local_community_chats_in_communities")
         Text(
             notYet,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("local_community_not_available", notYet),
+            modifier = Modifier.testable("txt_layer_hub_not_available", notYet),
         )
     }
 }

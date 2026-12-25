@@ -49,9 +49,9 @@ import ai.ciris.mobile.shared.platform.testableVerticalScroll
  *      The mode itself (`PUT /v1/system/agent-mode`, CIRISAgent-only) is set in
  *      Settings, its one door (CSD-022 §2.0.1, CSD-051 §3): this hub is on every
  *      build and a bare node 404s that route, so it no longer reads or writes it.
- *   3. 10 navigation tiles — Identity / Map / Trust Graph / Peers /
+ *   3. Live stats strip — 4 inline metrics (placeholders until Edge 1.0).
+ *   4. 10 navigation tiles — Identity / Map / Trust Graph / Peers /
  *      Interfaces / Paths / Announces / Queue / Diagnostics / Content.
- * It draws no figure (CSD-051): the hub reads none, and each tile's page draws its own.
  *
  * All ten sub-screens are live (T-E / T-E-D) — tiles navigate directly.
  * capability is *visible* to operators today, not deferred to "Edge 1.0 ships."
@@ -82,13 +82,13 @@ fun NetworkScreen(
     LaunchedEffect(vm) { vm.readKey() }
     LaunchedEffect(vm, hasAgent) { if (hasAgent) vm.readFederationId() }
 
-    // Bounded hub content (identity cards + mode link + ~10
+    // Bounded hub content (identity cards + mode link + stats strip + ~10
     // tiles) — uses `Column.verticalScroll` instead of `LazyColumn` so every
     // section composes eagerly regardless of viewport width. T-T2 / T-T3
     // wrapped the rows in a single `LazyColumn item { … }` for desktop, but
     // T-Q5 surfaced that the wrapper itself falls below the fold on Android's
     // narrower viewport (1080×2400 with sidebar consuming the left half), so
-    // the LazyColumn skips composing the tiles grid and its
+    // the LazyColumn skips composing the stats strip + tiles grid and 14
     // testTags don't appear in the test-automation tree. A bounded Column +
     // verticalScroll has the same UX (scrollable, padded, spaced) but
     // composes everything eagerly — testTags reach `/tree` on Android and
@@ -116,6 +116,9 @@ fun NetworkScreen(
 
         // ── Network mode: set in Settings (CSD-051 §3) ───────────────────────
         if (hasAgent) onOpenModeSettings?.let { ModeSettingsLink(onOpen = it) }
+
+        // ── Live stats strip ─────────────────────────────────────────────────
+        StatsStrip()
 
         // ── 10 navigation tiles in a 2-column grid ───────────────────────────
         tilesGrid(onTileClick)
@@ -307,6 +310,67 @@ private fun ModeSettingsLink(onOpen: () -> Unit) {
             ) { Text(localizedString("network.mode_card.open_settings")) }
         }
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Live stats strip (placeholders until Edge 1.0)
+// ═══════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun StatsStrip() {
+    val cells = listOf(
+        "text_stat_peers" to localizedString("network.stats_strip.peers"),
+        "text_stat_transports" to localizedString("network.stats_strip.transports"),
+        "text_stat_queue" to localizedString("network.stats_strip.queue"),
+        "text_stat_errors" to localizedString("network.stats_strip.errors"),
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+        ) {
+            cells.forEachIndexed { idx, (tag, label) ->
+                StatCell(tag = tag, label = label, modifier = Modifier.weight(1f))
+                if (idx != cells.lastIndex) StatDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCell(tag: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(horizontal = 8.dp).testable(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "—",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 10.sp,
+        )
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(48.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+    )
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

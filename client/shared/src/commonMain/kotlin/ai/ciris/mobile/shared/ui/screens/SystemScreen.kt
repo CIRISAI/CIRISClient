@@ -56,14 +56,13 @@ import kotlin.math.roundToInt
  * - System health overview
  * - Resource usage (CPU, Memory, Disk)
  * - Environmental impact metrics
+ * - Services health grid
  * - The agent's processor state, READ-ONLY, with a way to Runtime. Pause and
  *   resume used to be here too — a second door onto
  *   `POST /v1/system/runtime/{action}` (CSD-024 / CSD-025 dedup). Runtime owns
  *   that act; this screen says the state and links there.
  * - Active channels display
- * - **What the node says of itself (`GET /v1/node/state`)** — a card for each
- *   block of an edition-2 answer (CIRISServer#912, [NodePlaneCards]); 0.5's
- *   operator surface for a 0.5 answer (CIRISServer#356/#369/#370)
+ * - **The operator surface (`GET /v1/node/state`)** — CIRISServer#356/#369/#370
  *
  * The node-state band is the FIRST thing on this screen, above the telemetry,
  * and it is never replaced by the telemetry spinner. That placement is the
@@ -243,6 +242,21 @@ fun SystemScreen(
                     )
                 }
 
+                // Services Health
+                if (systemData.services.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = localizedString("mobile.system_services_health", mapOf("count" to systemData.services.size.toString())),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    item {
+                        ServicesHealthGrid(services = systemData.services)
+                    }
+                }
+
                 // Active Channels — a failed read is said, not drawn as "none".
                 if (systemData.channelsLoading) {
                     item {
@@ -283,7 +297,6 @@ fun SystemScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SystemOverviewCard(
     health: String?,
@@ -302,17 +315,14 @@ private fun SystemOverviewCard(
                 inline = true,
             )
         }
-        // What has no room beside the other stands under it.
-        FlowRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             // Health status
             if (healthState == "populated") Column(
-                modifier = Modifier.padding(horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val healthColor = getHealthColor(health)
@@ -350,7 +360,7 @@ private fun SystemOverviewCard(
 
             // Uptime
             Column(
-                modifier = Modifier.padding(horizontal = 4.dp).testable("stat_system_uptime", uptime),
+                modifier = Modifier.testable("stat_system_uptime", uptime),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -449,7 +459,6 @@ private fun ResourceBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnvironmentalImpactCard(
     carbonGrams: Double?,
@@ -466,11 +475,10 @@ private fun EnvironmentalImpactCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Impact metrics row. A tile that finds no room beside the others goes under them; in a plain row the last one, the cost, was left without any.
-            FlowRow(
+            // Impact metrics row
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 // CO2
                 ImpactCard(
@@ -509,10 +517,9 @@ private fun EnvironmentalImpactCard(
                 fontWeight = FontWeight.Medium
             )
 
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 TokenMetric(label = localizedString("mobile.telemetry_tokens_24h"), value = countWord(tokens24h), tag = "stat_system_tokens_24h")
                 TokenMetric(label = localizedString("mobile.telemetry_tokens_hour"), value = countWord(tokensLastHour), tag = "stat_system_tokens_hour")
@@ -531,7 +538,7 @@ private fun ImpactCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.padding(horizontal = 4.dp).testable(tag, value),
+        modifier = modifier.testable(tag, value),
         color = color.copy(alpha = 0.1f),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -568,7 +575,7 @@ private fun TokenMetric(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.padding(horizontal = 4.dp).testable(tag, value),
+        modifier = modifier.testable(tag, value),
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -646,6 +653,128 @@ private fun ProcessorReadCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = SemanticColors.Default.onInfo
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServicesHealthGrid(
+    services: List<SystemServiceInfo>,
+    modifier: Modifier = Modifier
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Status legend
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                StatusLegendItem(color = SemanticColors.Default.success, label = localizedString("mobile.services_healthy"))
+                StatusLegendItem(color = SemanticColors.Default.warning, label = localizedString("mobile.services_degraded"))
+                StatusLegendItem(color = SemanticColors.Default.error, label = localizedString("mobile.services_unhealthy"))
+            }
+
+            HorizontalDivider()
+
+            // Services grid (2 columns)
+            val chunkedServices = services.chunked(2)
+            chunkedServices.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    row.forEach { service ->
+                        ServiceChip(
+                            service = service,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    // Fill empty space if odd number
+                    if (row.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusLegendItem(
+    color: Color,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ServiceChip(
+    service: SystemServiceInfo,
+    modifier: Modifier = Modifier
+) {
+    val semantic = SemanticColors.Default
+    val color = when {
+        service.healthy -> semantic.success
+        service.available -> semantic.warning
+        else -> semantic.error
+    }
+
+    Surface(
+        modifier = modifier,
+        color = color.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = service.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+                service.serviceType?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -838,12 +967,11 @@ private fun OperatorFactRow(
 }
 
 /**
- * What the node says of itself, top of the System screen.
+ * The whole operator surface, top of the System screen.
  *
- * Only a 0.5 node's answer ([NodeStateReadout.Present]) is drawn as a band: an
- * edition-2 node names none and has a card for each block it sent, and an
- * unreachable node has no reading at all, so dressing it as red would be a
- * fabricated one. A read that failed is one state whatever
+ * Six arms, and the five non-[NodeStateReadout.Present] ones are deliberately
+ * NOT drawn as bands: an unreachable node has no band, and dressing it as red
+ * would be a fabricated reading. A read that failed is one state whatever
  * failed, and says what did: no answer, an answer that is not the reading, or a
  * body nobody understood. What the answer or the error said in English is in
  * the log.
@@ -885,7 +1013,6 @@ private fun NodeStateSection(readout: NodeStateReadout, modifier: Modifier = Mod
                 body = localizedString("operator_ui.malformed_body"),
                 testTagName = "state_system_node_state__error"
             )
-            is NodeStateReadout.Planes -> NodePlaneCards(readout.planes)
             is NodeStateReadout.Present -> NodeStatePresent(readout.state)
         }
     }
@@ -937,7 +1064,7 @@ private fun NotABandCard(title: String, body: String, testTagName: String) {
     }
 }
 
-/** A 0.5 node's reading, from a reachable node. Only here does a band mean anything. */
+/** A real reading from a reachable node. Only here does a band mean anything. */
 @Composable
 private fun NodeStatePresent(state: NodeOperatorState) {
     // The roll-up headline. persist's band, carried; the sentence is the
@@ -1582,6 +1709,7 @@ data class SystemScreenData(
     val agentReadFailure: ReadFailure? = null,
     /** Null when no reading carried one — never a defaulted "WORK". */
     val cognitiveState: String? = null,
+    val services: List<SystemServiceInfo> = emptyList(),
     val channels: List<SystemChannelInfo> = emptyList(),
     /** The channels read failed — distinct from "no channels". */
     val channelsFailure: ReadFailure? = null,
@@ -1600,6 +1728,14 @@ data class SystemScreenData(
 fun knownCognitiveState(raw: String?): String? =
     raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("UNKNOWN", ignoreCase = true) }?.uppercase()
 
+data class SystemServiceInfo(
+    val name: String,
+    val healthy: Boolean,
+    val available: Boolean,
+    val serviceType: String? = null,
+    val capabilities: List<String> = emptyList()
+)
+
 data class SystemChannelInfo(
     val channelId: String,
     val displayName: String,
@@ -1616,7 +1752,7 @@ data class SystemChannelInfo(
 private fun systemStateTags(data: SystemScreenData, nodeState: NodeStateReadout): Modifier {
     val node = when (nodeState) {
         is NodeStateReadout.Loading -> "loading"
-        is NodeStateReadout.Planes, is NodeStateReadout.Present -> "populated"
+        is NodeStateReadout.Present -> "populated"
         is NodeStateReadout.Refused -> "refused"
         is NodeStateReadout.Unreachable, is NodeStateReadout.Failed, is NodeStateReadout.Malformed -> "error"
     }

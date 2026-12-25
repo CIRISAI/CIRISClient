@@ -1,20 +1,12 @@
 {
- "state": "x8",
+ "state": "cH",
  "tests": [
-  "*NodePlanesTest*",
-  "*HonestEmptyVsErrorTest*",
-  "*LogsDownload*",
-  "*LogsOneStreamTest*",
-  "*LogsScreenDrawnTest*",
-  "*LogsShareTest*",
-  "*NetworkOpsModeReadTest*",
-  "*SlowNodeReadsTest*",
-  "*TelemetryHonestStateTest*",
-  "*TelemetryPageTest*",
-  "*NetworkScreensHonestyTest*",
-  "*NetworkHubPageTest*",
-  "*AnsweredNoWireTest*",
-  "*SystemPageTest*",
-  "*RuntimeGroupReviewTest*"
+  "*ZzAgainTest*",
+  "*NewGroupDrawnTest*",
+  "*InvitationsInboxDrawnTest*",
+  "*GroupPageDrawnTest*",
+  "*CommunitiesHubDrawnTest*",
+  "*PeopleScreenDrawnTest*",
+  "*ChatsScreenDrawnTest*"
  ]
 }

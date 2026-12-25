@@ -3,9 +3,7 @@ package ai.ciris.mobile.shared.ui.primitives
 import ai.ciris.mobile.shared.ceg.Dim
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull

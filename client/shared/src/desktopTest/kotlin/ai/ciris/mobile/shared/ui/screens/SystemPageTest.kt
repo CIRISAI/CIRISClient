@@ -2,17 +2,8 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.RefusedText
-import ai.ciris.mobile.shared.models.DiskFacts
-import ai.ciris.mobile.shared.models.LifecycleFacts
-import ai.ciris.mobile.shared.models.MeshFacts
-import ai.ciris.mobile.shared.models.NodeFacts
-import ai.ciris.mobile.shared.models.NodePlane
-import ai.ciris.mobile.shared.models.NodePlanes
 import ai.ciris.mobile.shared.models.NodeStateReadout
-import ai.ciris.mobile.shared.models.OwnerFacts
-import ai.ciris.mobile.shared.models.RoomsFacts
 import ai.ciris.mobile.shared.models.TelemetryOverview
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.SystemViewModel
 import ai.ciris.mobile.shared.viewmodels.awaitThat
@@ -202,36 +193,6 @@ class SystemPageTest {
         assertIs<NodeStateReadout.Unreachable>(runBlocking { CIRISApiClient(device.url).getNodeOperatorState() })
     }
 
-    /** The device answers in six blocks since 0.6. Read as 0.5's answer they were a band, "UNKNOWN", that no device had sent. */
-    // csd-case: CSD-025 node_state=ok
-    @Test
-    fun an_answer_in_blocks_is_read_as_blocks_and_never_as_an_empty_older_one() {
-        val blocks = """{"node":{"key_id":"dev-key","version":"0.7.8","identity":{"started_at":"2026-12-20T08:15:30.125Z"}},"owner":{"owned":false},
-            "rooms":{"count":0,"why":"no owner: rooms are a person's"},"disk":{"unreadable":"the free disk space could not be read"}}"""
-        val band = """{"data":{"band":"green"}}"""
-        val device = PageDevice(well)
-        var edition = NodeEdition.UNKNOWN
-        device.use {
-            val vm = SystemViewModel(CIRISApiClient(device.url), edition = { edition }).also { made += it }
-            fun answerTo(body: String): NodeStateReadout {
-                device.routes["/v1/node/state"] = 200 to body
-                runBlocking { vm.loadNodeState().join() }
-                return vm.nodeState.value
-            }
-            val planes = assertIs<NodeStateReadout.Planes>(answerTo(blocks)).planes
-            assertEquals(NodePlane.Read(NodeFacts("0.7.8", "2026-12-20T08:15:30.125Z")), planes.node)
-            assertEquals(NodePlane.Read(RoomsFacts(null)), planes.rooms)
-            assertEquals(NodePlane.Unread("the free disk space could not be read"), planes.disk)
-            assertNull(planes.mesh, "it was not sent")
-            edition = NodeEdition.EDITION_2
-            assertIs<NodeStateReadout.Planes>(answerTo(blocks))
-            assertIs<NodeStateReadout.Malformed>(answerTo(band), "nothing of an edition-2 device is drawn as an older one's")
-            edition = NodeEdition.EDITION_1
-            assertIs<NodeStateReadout.Present>(answerTo(band))
-            assertIs<NodeStateReadout.Malformed>(answerTo("""{"data":{"status":"ok"}}"""), "neither a band nor a block is no reading")
-        }
-    }
-
     // ── The page, drawn ─────────────────────────────────────────────────────
 
     private fun drawn(content: @Composable () -> Unit, until: String? = null, look: () -> Unit) {
@@ -289,22 +250,6 @@ class SystemPageTest {
         )
     }
 
-    /** Where the words of a row were long, or large, its last figure got what the others had left: no room at all for what the AI assistant cost. */
-    @Test
-    fun a_figure_has_the_same_room_on_a_narrow_phone_with_large_text_as_on_a_wide_screen() {
-        val figures = listOf("uptime", "carbon", "energy", "cost", "tokens_24h", "tokens_hour").map { "stat_system_$it" }
-        fun boxes(width: Int): List<FirstRunKit.Box> {
-            on.clear()
-            return FirstRunKit.Scene(width, 3000, 1f, fontScale = 1.3f, content = { FirstRunKit.Themed { Page(read) } }).use { scene ->
-                scene.frames(40)
-                figures.map(on::getValue)
-            }
-        }
-        val narrow = boxes(320)
-        assertEquals(boxes(900).map { it.w }, narrow.map { it.w })
-        assertTrue(narrow.all { it.x >= 0 && it.x + it.w <= 320 }, "$narrow")
-    }
-
     @Test
     fun a_small_figure_is_rounded_and_not_cut_off_or_written_with_an_exponent() {
         assertEquals(listOf("0.02", "0.0002", "0.001", "12.0", "-0.4"),
@@ -358,75 +303,6 @@ class SystemPageTest {
         page(NodeStateReadout.Malformed("bad json")) {
             assertEquals("operator_ui.malformed_title\noperator_ui.malformed_body", text("state_system_node_state__error"))
             assertEquals("error", text("state_system_node_state"))
-        }
-    }
-
-    // ── What an edition-2 device says of itself ─────────────────────────────
-
-    private val planes = NodePlanes(
-        node = NodePlane.Read(NodeFacts("0.7.8", "2026-12-20T08:15:30.125Z")),
-        owner = NodePlane.Read(OwnerFacts(owned = true)),
-        mesh = NodePlane.Read(MeshFacts(running = true, connections = 3, identified = 2)),
-        rooms = NodePlane.Read(RoomsFacts(5)),
-        disk = NodePlane.Read(DiskFacts(level = "low", free = 40_867_368_960, left = 3_400_000_000, limit = 5_000_000_000,
-            used = 6_420_430, database = 4_349_952, journal = 564_472, logs = 0, other = 1_336_360)),
-        lifecycle = NodePlane.Read(LifecycleFacts(phase = "background", jobs = 0, load = "normal", cpu = "critical")),
-    )
-    private fun facts(block: String): String? = text("txt_system_plane_facts.$block")
-
-    @Test
-    fun each_block_the_device_sent_is_a_card_with_its_facts_in_the_persons_words() = drawn({
-        FirstRunKit.Themed { Page(read, node = NodeStateReadout.Planes(planes)) }
-    }) {
-        assertEquals(
-            listOf("This device", "Owner", "Network", "Rooms", "Storage", "Activity"),
-            listOf("node", "owner", "mesh", "rooms", "disk", "lifecycle").map { text("card_system_plane.$it") },
-        )
-        assertEquals("Version: 0.7.8\nRunning since: ${rosterTimeText("2026-12-20T08:15:30.125Z")}", facts("node"))
-        assertEquals("Has an owner: Yes", facts("owner"))
-        assertEquals("State: Running\nOpen connections: 3\nOf these, to identified devices: 2", facts("mesh"))
-        assertEquals("Rooms the owner is in: 5", facts("rooms"))
-        assertEquals(
-            "Storage space: Low\nFree space: 40.9 GB\nLimit set for CIRIS: 5.0 GB\nCIRIS can still use: 3.4 GB\nUsed by CIRIS: 6 MB\n" +
-                "Database: 4 MB\nDatabase journal: Under 1 MB\nLogs: 0 MB\nOther files: 1 MB",
-            facts("disk"),
-        )
-        assertEquals("State: In the background\nRegular jobs running now: 0\nLoad: Normal\nCPU Usage: Very high", facts("lifecycle"))
-        assertEquals("populated", text("state_system_node_state"))
-        assertEquals(emptyList(), on.keys.filter { it.startsWith("node_state_") || it.startsWith("txt_system_plane_unreadable") }, "a band, or a gap, nobody sent")
-    }
-
-    @Test
-    fun a_block_that_could_not_be_read_says_so_and_what_was_not_sent_is_not_drawn() = drawn({
-        FirstRunKit.Themed {
-            Page(read, node = NodeStateReadout.Planes(NodePlanes(
-                owner = NodePlane.Unread("store: closed"), mesh = NodePlane.Read(MeshFacts(running = false)), rooms = NodePlane.Read(RoomsFacts(null)),
-                disk = NodePlane.Read(DiskFacts(free = 900_000, left = 800_000)), lifecycle = NodePlane.Unread(),
-            )))
-        }
-    }) {
-        assertEquals("This part couldn't be read.\nThis device says: store: closed", text("txt_system_plane_unreadable.owner"))
-        assertEquals("This part couldn't be read.", text("txt_system_plane_unreadable.lifecycle"))
-        assertEquals("State: Stopped", facts("mesh"), "a network that does not run counts no connections")
-        assertEquals("This device has no owner yet.", facts("rooms"), "and no rooms: that is not 0 of them")
-        assertEquals("Free space: Under 1 MB", facts("disk"), "without a limit, what is left is the free space again")
-        assertNull(facts("owner"))
-        assertFalse("card_system_plane.node" in on, "it was not sent")
-    }
-
-    /** Without a bundle every word is its key, so a word of the wire that this screen drew itself would show. */
-    @Test
-    fun the_devices_words_are_the_bundles_and_one_nobody_knows_is_as_it_was_sent() {
-        fun page(planes: NodePlanes, look: () -> Unit) = drawn({ Page(read, node = NodeStateReadout.Planes(planes)) }, look = look)
-        listOf("normal", "low", "very_low", "full").forEach { level ->
-            page(NodePlanes(disk = NodePlane.Read(DiskFacts(level = level)))) { assertEquals("operator_ui.space: operator_ui.space_$level", facts("disk")) }
-        }
-        page(NodePlanes(lifecycle = NodePlane.Read(LifecycleFacts(phase = "foreground", load = "warning", cpu = "critical")))) {
-            assertEquals("mobile.telemetry_state: network.interfaces.status.active\noperator_ui.load: operator_ui.load_high\nmobile.telemetry_cpu_usage: operator_ui.load_very_high", facts("lifecycle"))
-        }
-        page(NodePlanes(owner = NodePlane.Read(OwnerFacts(owned = false)), lifecycle = NodePlane.Read(LifecycleFacts(phase = "hibernating")))) {
-            assertEquals("mobile.telemetry_state: hibernating", facts("lifecycle"))
-            assertEquals("operator_ui.has_owner: mobile.files_custody_no", facts("owner"))
         }
     }
 }
