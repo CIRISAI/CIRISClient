@@ -1,6 +1,15 @@
 {
   "_note": "Ratchet for packaging/check_server_routes.py: client routes the server's route list does not serve, per edition. A NEW missing route fails; so does an entry now served. `note` is hand-written: say which look like real day-one gaps. Re-record with --baseline.",
   "edition2": {
+    "? /v1/chat/{}/files/{}/rendition": {
+      "category": "unclassified",
+      "methods": [
+        "<object@2266>.copy",
+        "<object@2266>.info",
+        "<object@2266>.rendition"
+      ],
+      "note": "No server serves it yet, 0.7.9 included. The app asks for it only where the node's own `GET /v1/media/policy` says `renditions: true` (ChatPictures, `served()`), and every node says false (CIRISServer#614). 0.6: pending (CIRISServer). CSD-007, CSD-091."
+    },
     "DELETE /v1/communities/{}": {
       "category": "unclassified",
       "methods": [
@@ -86,6 +95,15 @@
       "methods": [
         "CIRISApiClient.getSelfStanding"
       ]
+    },
+    "GET /v1/chat/{}/files/{}/rendition": {
+      "category": "unclassified",
+      "methods": [
+        "<object@2266>.copy",
+        "<object@2266>.info",
+        "CIRISApiClient.pictureSource"
+      ],
+      "note": "No server serves it yet, 0.7.9 included. The app asks for it only where the node's own `GET /v1/media/policy` says `renditions: true` (ChatPictures, `served()`), and every node says false (CIRISServer#614). 0.6: pending (CIRISServer). CSD-007, CSD-091."
     },
     "GET /v1/chat/{}/messages/{}/history": {
       "category": "unclassified",

@@ -179,26 +179,26 @@
 179  e: CSD-093  observe  which path a and e ended on (relayed or direct): an observation
 180  a: CSD-007  navigate open Files in {'circle': 'self'} on a
 181  a: CSD-007  you  press refresh  [btn_files_refresh]
-182  a: CSD-007  node drive answered (refused=false, rows=false, withheld=false, limited=false)
+182  a: CSD-007  node drive answered (refused=false, rows=false, withheld=false, limited=false, unread=false)
 183  a: CSD-007  you  press add  [btn_files_add]
 184  a: CSD-007  node add is done
-185  a: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+185  a: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false, unread=false)
 186  a: CSD-007  read     the key of file_row on a -> file_replicates.a.file_row
 187  b: CSD-007  navigate open Files in {'circle': 'self'} on b
 188  b: CSD-007  you  press refresh  [btn_files_refresh]
-189  b: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+189  b: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false, unread=false)
 190  b: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on b (within 600s)
 191  c: CSD-007  navigate open Files in {'circle': 'self'} on c
 192  c: CSD-007  you  press refresh  [btn_files_refresh]
-193  c: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+193  c: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false, unread=false)
 194  c: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on c (within 600s)
 195  d: CSD-007  navigate open Files in {'circle': 'self'} on d
 196  d: CSD-007  you  press refresh  [btn_files_refresh]
-197  d: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+197  d: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false, unread=false)
 198  d: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on d (within 600s)
 199  e: CSD-007  navigate open Files in {'circle': 'self'} on e
 200  e: CSD-007  you  press refresh  [btn_files_refresh]
-201  e: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false)
+201  e: CSD-007  node drive answered (refused=false, rows=true, withheld=false, limited=false, unread=false)
 202  e: CSD-007  wait     file_row keyed file_replicates.a.file_row is drawn on e (within 600s)
 203  a: -  signout  sign a out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py
 204  b: -  signout  sign b out (POST /v1/auth/logout); what stays on the network is listed in card_reach.py

@@ -83,7 +83,7 @@ try:
         if case == "session": kept("drop", "remember_token")
         if case == "away":
             # By this computer's address in its network: another CIRIS under 127.0.0.1 would count as this device. B listens on 127.0.0.1 alone, so nothing answers there.
-            lan = next((x for i in ("en0", "en1") if (x := subprocess.run(["ipconfig", "getifaddr", i], capture_output=True, text=True).stdout.strip())), "10.255.255.1")
+            lan = next((x for i in ("en0", "en1") if (x := subprocess.run(["ipconfig", "getifaddr", i], capture_output=True, text=True).stdout.strip())), "nobody.local")
             kept("put", "current_server_url", f"http://{lan}:{b.port + 1}"); page = opened(NEW, "away-there"); a.say(f"RESULT away: connected to another device at its start, it opens on {page}"); close_all(a); kept("drop", "current_server_url")
         page = opened(NEW, f"{case}-new"); want = "CommunityChats" if case in ("stay", "away") else "Login"
         if page != want: bad.append(f"{case}: opened on {page}, not {want}"); a.say(f"RESULT {case}: opened on {page}, NOT {want}")

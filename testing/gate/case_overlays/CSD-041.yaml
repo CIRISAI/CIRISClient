@@ -81,7 +81,6 @@ merge:
       # The assistant puts the id at detail.error.details.reason_id; the app reads it there and at the top (agentRefusal).
       approve: {only_with: agent, refused: {status: 403, keyed_on: reason_id, reasons: [deferral.resolver_has_no_key]}}
       reject: {only_with: agent, refused: {status: 403, keyed_on: reason_id, reasons: [deferral.resolver_has_no_key]}}
-      modify: {only_with: agent, refused: {status: 403, keyed_on: reason_id, reasons: [deferral.resolver_has_no_key]}}
       identity_approve: {only_with: agent}
       identity_reject: {only_with: agent}
       grant: {only_with: agent}
