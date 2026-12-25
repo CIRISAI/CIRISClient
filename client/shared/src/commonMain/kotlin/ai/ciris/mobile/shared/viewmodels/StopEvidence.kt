@@ -1,49 +1,47 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AgentShedException
 import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.NodeHealth
-import ai.ciris.mobile.shared.backend.Ownership
-import ai.ciris.mobile.shared.backend.ownershipOf
-import kotlinx.serialization.SerializationException
 
-/** What one health read says of an AI assistant that was asked to stop (CSD-145 section 2.1). */
+/**
+ * What one read says of an AI assistant that was asked to stop (CSD-145 section 2.1, where each answer has its place in
+ * the server's and the assistant's source). Only [NOBODY] leads to "stopped", and only two in a row.
+ */
 internal enum class StopEvidence {
-    /** It says itself that it has shut down. */
-    SHUT_DOWN,
-
-    /** It answers, so it runs. */
+    /** It answers, so it runs. Shutting down is running too: it still works through that, and may take minutes. */
     ANSWERS,
 
-    /** Nobody is there: the port refuses or hangs, or a device that still runs says that its assistant doesn't answer. */
+    /** Nobody is there: the connection was refused, or the device says that it can't reach its assistant. */
     NOBODY,
 
-    /** Nothing can be told from it: the read failed on this side, or was refused to this person. Never a sign of a stop. */
+    /** Nothing can be told from it. Never a sign of a stop, nor that it runs. */
     NOTHING,
 }
 
-internal fun evidenceOf(h: NodeHealth): StopEvidence = when {
-    h.cognitiveState.equals("SHUTDOWN", ignoreCase = true) -> StopEvidence.SHUT_DOWN
-    h.agentFolded && !h.agentReachable -> StopEvidence.NOBODY
-    else -> StopEvidence.ANSWERS
-}
-
-/** [address] is where the read went: only of this device can a silence be nobody's but the assistant's. */
-internal fun evidenceOf(e: Throwable, address: String): StopEvidence = when {
-    // Refused to this sign-in, or told to wait: somebody is there who says nothing of the assistant.
-    e is AnsweredError -> if (e.status in SAYS_NOTHING) StopEvidence.NOTHING else StopEvidence.NOBODY
-    // This app holds its own requests back for a while.
-    e is AgentShedException -> StopEvidence.NOTHING
-    // An answer that can't be read.
-    e is SerializationException || e is IllegalArgumentException -> StopEvidence.NOTHING
-    ownershipOf(address) == Ownership.OURS -> StopEvidence.NOBODY
-    // To another device the network lies between: without it, or without its name, nothing is known of the other end.
-    e.refusedByTheOtherEnd() -> StopEvidence.NOBODY
+/**
+ * What the device's health says. Null: it couldn't read its assistant's, which it also says of one that answers with an
+ * error or takes over three seconds, so the assistant itself has to be asked through it.
+ */
+internal fun evidenceOf(h: NodeHealth): StopEvidence? = when {
+    h.agentFolded && !h.agentReachable -> null
+    h.agentReachable || h.cognitiveState != null || h.role == "agent" -> StopEvidence.ANSWERS
+    // A device that says nothing of an assistant.
     else -> StopEvidence.NOTHING
 }
 
-/** 401 and 403: this sign-in. 423: held. 429: too many questions of ours. */
-private val SAYS_NOTHING = setOf(401, 403, 423, 429)
+/** A read that failed. Of the answers only the device's own word for a missing assistant counts; a status alone never does. */
+internal fun evidenceOf(e: Throwable): StopEvidence = when {
+    e is AnsweredError -> if (e.status == 502 && e.refusal.reasonId == AGENT_NOT_ANSWERING) StopEvidence.NOBODY else StopEvidence.NOTHING
+    e.isRefusedConnection() -> StopEvidence.NOBODY
+    else -> StopEvidence.NOTHING
+}
 
-private fun Throwable.refusedByTheOtherEnd(): Boolean =
-    generateSequence(this) { it.cause }.take(5).any { it.message?.contains("connection refused", ignoreCase = true) == true }
+private const val AGENT_NOT_ANSWERING = "proxy.agent_not_answering"
+
+/** Nothing listens there. In words, because each platform has its own exception for it; on iOS it is NSURLError -1004. */
+private fun Throwable.isRefusedConnection(): Boolean = generateSequence(this) { it.cause }.take(6).any { t ->
+    val said = t.message ?: return@any false
+    REFUSED.any { said.contains(it, ignoreCase = true) }
+}
+
+private val REFUSED = listOf("connection refused", "ECONNREFUSED", "Code=-1004")
