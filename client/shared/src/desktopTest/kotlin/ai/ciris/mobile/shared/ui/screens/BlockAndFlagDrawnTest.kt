@@ -30,6 +30,12 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -115,7 +121,13 @@ class BlockAndFlagDrawnTest {
     private val talk = listOf(message("m1", Recorded079.ANNS_KEY, "from Ann"), message("m2", Recorded079.BOBS_KEY, "answering", replyTo = "m1"), message("m3", Recorded079.MY_KEY, "mine", mine = true))
 
     @Test
-    fun whatABlockedPersonWroteInAGroupStandsBehindALineAndEachMessageOpens() = page(Chat(talk), RecordedServer079(annIsRefused = true).also { servers += it }) { s ->
+    fun whatABlockedPersonWroteInAGroupStandsBehindALineAndEachMessageOpens() = hiddenBehindALine(hasList = true)
+
+    /** The same on a server without the list of the blocked, which says it of each person. */
+    @Test
+    fun whatABlockedPersonWroteIsHiddenOnAServerWithoutTheList() = hiddenBehindALine(hasList = false)
+
+    private fun hiddenBehindALine(hasList: Boolean) = page(Chat(talk), RecordedServer079(annIsRefused = true, hasList = hasList).also { servers += it }) { s ->
         val key = drawn.keys.first { it.startsWith("txt_chat_blocked.") }.removePrefix("txt_chat_blocked.")
         assertEquals("A message from someone you blocked, hidden on this device.", drawn["txt_chat_blocked.$key"]?.text)
         assertFalse("chat_msg_m1" in drawn)
@@ -164,7 +176,7 @@ class BlockAndFlagDrawnTest {
         val unknown = room.copy(members = room.members.map { if (it.keyId == Recorded079.ANNS_KEY) it.copy(person = null, servedName = null) else it })
         var says: () -> CommunityRoom = { unknown }
         val hidden = { drawn.keys.any { it.startsWith("txt_chat_blocked.") } && "chat_msg_m1" !in drawn }
-        page(Chat(talk), RecordedServer079(annIsRefused = true, hasList = true).also { servers += it }, row = { says() }) { s ->
+        page(Chat(talk), RecordedServer079(annIsRefused = true).also { servers += it }, row = { says() }) { s ->
             s.until("it says so") { "txt_chat_members_unknown" in drawn }
             assertEquals(
                 "This device doesn't know yet who everyone here is. Messages from someone you blocked may show until it does.",
@@ -184,8 +196,72 @@ class BlockAndFlagDrawnTest {
             }
         }
         says = { unknown }
-        page(Chat(talk), RecordedServer079(hasList = true).also { servers += it }, row = { says() }) { s -> s.frames(20); assertFalse("txt_chat_members_unknown" in drawn, "nobody is blocked: no line") }
-        page(Chat(talk), RecordedServer079(hasList = true).also { servers += it; it.readsFail = true }) { s -> s.until("it can't tell, and says so") { "txt_chat_members_unknown" in drawn } }
+        page(Chat(talk), RecordedServer079().also { servers += it }, row = { says() }) { s -> s.frames(20); assertFalse("txt_chat_members_unknown" in drawn, "nobody is blocked: no line") }
+        page(Chat(talk), RecordedServer079().also { servers += it; it.readsFail = true }) { s -> s.until("it can't tell, and says so") { "txt_chat_members_unknown" in drawn } }
+    }
+
+    // ── Everybody who is blocked ──
+
+    private var blockVm: BlockPersonViewModel? = null
+    private fun blockedCard(server: RecordedServer079, use: (FirstRunKit.Scene) -> Unit) {
+        val vm = BlockPersonViewModel(ClientBlockPerson(server.client) { server.url }, { true }).also { made += it; blockVm = it }
+        FirstRunKit.registered.clear()
+        FirstRunKit.Scene(420, 1400, 1f) {
+            FirstRunKit.Themed {
+                CompositionLocalProvider(LocalBlockPerson provides vm) {
+                    BlockPersonHost(vm)
+                    ai.ciris.mobile.shared.ui.components.BlockedPeopleCard()
+                }
+            }
+        }.use(use)
+    }
+
+    @Test
+    fun whoIsBlockedIsListedAndUnblockedThere() {
+        val server = RecordedServer079(annIsRefused = true).also { servers += it }
+        blockedCard(server) { s ->
+            s.until("the list") { drawn["state_block_person_list"]?.text == "populated" }
+            assertEquals("Someone you haven't named yet", drawn["row_blocked_person.$ANN"]?.text)
+            assertEquals("This is for this device only. On your other devices, block them there too.", drawn["txt_blocked_people_elsewhere"]?.text)
+            s.press("btn_blocked_person_unblock.$ANN")
+            s.press("btn_block_person_unblock")
+            s.until("what came of it") { drawn["state_block_person_panel"]?.text == "populated" }
+            s.press("btn_block_person_close")
+            s.until("and the list is empty") { drawn["state_block_person_list"]?.text == "empty" && "row_blocked_person.$ANN" !in drawn }
+        }
+    }
+
+    /** A block that an old version kept without a time: the row stands as it is, in the server's order, and says nothing of a time. */
+    @Test
+    fun aBlockWithoutATimeIsDrawnWithoutOne() {
+        val server = RecordedServer079(annIsRefused = true).also { servers += it }
+        val ann = Recorded079["blocked-one"].getValue("blocked").jsonArray.single().jsonObject
+        val bob = JsonObject(ann + mapOf("key_id" to JsonPrimitive(Recorded079.BOB), "display_name" to JsonPrimitive("Bob"), "since" to JsonNull))
+        server.listSays = JsonObject(mapOf("blocked" to JsonArray(listOf(bob, ann)), "total" to JsonPrimitive(2)))
+        blockedCard(server) { s ->
+            s.until("both rows") { "row_blocked_person.$ANN" in drawn && "row_blocked_person.${Recorded079.BOB}" in drawn }
+            assertEquals("Bob", drawn["row_blocked_person.${Recorded079.BOB}"]?.text)
+            assertTrue("btn_blocked_person_unblock.${Recorded079.BOB}" in drawn)
+            assertTrue(drawn["row_blocked_person.${Recorded079.BOB}"]!!.y < drawn["row_blocked_person.$ANN"]!!.y, "in the server's order")
+            val rows = (blockVm!!.everybody.value as ai.ciris.mobile.shared.viewmodels.BlockedList.Loaded).people
+            assertEquals(listOf(null, "2026-12-25T04:11:16.054Z"), rows.map { it.sinceWhen()?.toString() })
+        }
+    }
+
+    /** A server without the list draws no list, and one that can't read it never says that nobody is blocked. */
+    @Test
+    fun noListAndAListThatFailedAreNotAnEmptyOne() {
+        val older = RecordedServer079(annIsRefused = true, hasList = false).also { servers += it }
+        blockedCard(older) { s ->
+            s.until("it was asked") { older.calls.any { "self/blocked" in it } }
+            s.frames(20)
+            assertFalse("card_blocked_people" in drawn && drawn["state_block_person_list"]?.text != "loading")
+        }
+        val broken = RecordedServer079(annIsRefused = true).also { servers += it; it.readsFail = true }
+        blockedCard(broken) { s ->
+            s.until("it says that it failed") { drawn["state_block_person_list"]?.text == "error" }
+            assertFalse("state_block_person_list__empty" in drawn)
+        }
     }
 
     // ── A moderator's flag ──

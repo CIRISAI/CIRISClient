@@ -1,13 +1,4 @@
 {
  "state": "CIRISClient",
- "tests": [
-  "*LogSecretsScan*",
-  "*ContactOpensWire*",
-  "*SettingsPageTest",
-  "*NodeTooOld*",
-  "*TurnedAway*",
-  "*ServerConnection*",
-  "*Transport*",
-  "*InteractStop*"
- ]
+ "tests": []
 }

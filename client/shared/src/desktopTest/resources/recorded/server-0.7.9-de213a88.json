@@ -1,12 +1,12 @@
 {
- "recorded": "ciris-server 0.7.9, wheel of b3f05819, 2026-12-24, testing/realnode/block_and_flag.py; ids, keys and names replaced",
+ "recorded": "ciris-server 0.7.9, wheel of de213a88, 2026-12-24, testing/realnode/block_and_flag.py; ids, keys and names replaced",
  "answers": {
   "peer-before": {
    "peer": {
     "alias_override": null,
     "appearance": null,
     "canonical": false,
-    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "first_seen": "2026-12-25T04:09:40.851+00:00",
     "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
     "last_seen": null,
     "notes": null,
@@ -22,7 +22,7 @@
     "alias_override": null,
     "appearance": null,
     "canonical": false,
-    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "first_seen": "2026-12-25T04:09:40.851+00:00",
     "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
     "last_seen": null,
     "notes": null,
@@ -39,7 +39,7 @@
      "alias_override": null,
      "appearance": null,
      "canonical": false,
-     "first_seen": "2026-12-25T02:09:31.446+00:00",
+     "first_seen": "2026-12-25T04:09:36.851+00:00",
      "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-1",
      "last_seen": null,
      "notes": null,
@@ -52,7 +52,7 @@
      "alias_override": null,
      "appearance": null,
      "canonical": false,
-     "first_seen": "2026-12-25T02:09:28.520+00:00",
+     "first_seen": "2026-12-25T04:09:41.508+00:00",
      "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-2",
      "last_seen": null,
      "notes": null,
@@ -65,7 +65,7 @@
      "alias_override": null,
      "appearance": null,
      "canonical": false,
-     "first_seen": "2026-12-25T02:09:29.996+00:00",
+     "first_seen": "2026-12-25T04:09:43.041+00:00",
      "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-3",
      "last_seen": null,
      "notes": null,
@@ -78,7 +78,7 @@
      "alias_override": null,
      "appearance": null,
      "canonical": false,
-     "first_seen": "2026-12-25T02:09:24.763+00:00",
+     "first_seen": "2026-12-25T04:09:40.032+00:00",
      "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-4",
      "last_seen": null,
      "notes": null,
@@ -97,7 +97,7 @@
    "kind": "room",
    "messages": [
     {
-     "asserted_at": "2026-12-25T02:11:00.302+00:00",
+     "asserted_at": "2026-12-25T04:11:11.466+00:00",
      "attestation_id": "row-5",
      "attestation_type": "scores",
      "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
@@ -126,7 +126,7 @@
      "viewer_ops": []
     },
     {
-     "asserted_at": "2026-12-25T02:11:12.049+00:00",
+     "asserted_at": "2026-12-25T04:11:24.413+00:00",
      "attestation_id": "row-6",
      "attestation_type": "scores",
      "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
@@ -187,7 +187,7 @@
     "alias_override": null,
     "appearance": null,
     "canonical": false,
-    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "first_seen": "2026-12-25T04:09:40.851+00:00",
     "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
     "last_seen": null,
     "notes": null,
@@ -210,7 +210,7 @@
      "urn:ietf:params:oauth:ckt:sha-256:garden-me"
     ]
    },
-   "founded_at": "2026-12-25T02:09:43.216+00:00",
+   "founded_at": "2026-12-25T04:09:55.888+00:00",
    "is_notes_room": false,
    "is_pair_room": false,
    "kind": "room",
@@ -218,6 +218,14 @@
    "max_people": null,
    "member_count": 3,
    "members": [
+    {
+     "display_name": null,
+     "is_me": false,
+     "joined_at": null,
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
+     "person": "urn:ietf:params:oauth:ckt:sha-256:bob",
+     "role": "member"
+    },
     {
      "display_name": null,
      "is_me": true,
@@ -232,14 +240,6 @@
      "joined_at": null,
      "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
      "person": "urn:ietf:params:oauth:ckt:sha-256:ann",
-     "role": "member"
-    },
-    {
-     "display_name": null,
-     "is_me": false,
-     "joined_at": null,
-     "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
-     "person": "urn:ietf:params:oauth:ckt:sha-256:bob",
      "role": "member"
     }
    ],
@@ -257,8 +257,8 @@
      "urn:ietf:params:oauth:ckt:sha-256:garden-me"
     ],
     "member": [
-     "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
-     "urn:ietf:params:oauth:ckt:sha-256:garden-bob"
+     "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
+     "urn:ietf:params:oauth:ckt:sha-256:garden-ann"
     ]
    },
    "state": null,
@@ -282,7 +282,7 @@
        "urn:ietf:params:oauth:ckt:sha-256:key-8"
       ]
      },
-     "founded_at": "2026-12-25T02:09:38.824+00:00",
+     "founded_at": "2026-12-25T04:09:50.542+00:00",
      "is_notes_room": false,
      "is_pair_room": true,
      "kind": "room",
@@ -341,7 +341,7 @@
        "urn:ietf:params:oauth:ckt:sha-256:garden-me"
       ]
      },
-     "founded_at": "2026-12-25T02:09:43.216+00:00",
+     "founded_at": "2026-12-25T04:09:55.888+00:00",
      "is_notes_room": false,
      "is_pair_room": false,
      "kind": "room",
@@ -349,6 +349,14 @@
      "max_people": null,
      "member_count": 3,
      "members": [
+      {
+       "display_name": null,
+       "is_me": false,
+       "joined_at": null,
+       "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
+       "person": "urn:ietf:params:oauth:ckt:sha-256:bob",
+       "role": "member"
+      },
       {
        "display_name": null,
        "is_me": true,
@@ -363,14 +371,6 @@
        "joined_at": null,
        "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
        "person": "urn:ietf:params:oauth:ckt:sha-256:ann",
-       "role": "member"
-      },
-      {
-       "display_name": null,
-       "is_me": false,
-       "joined_at": null,
-       "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
-       "person": "urn:ietf:params:oauth:ckt:sha-256:bob",
        "role": "member"
       }
      ],
@@ -388,8 +388,8 @@
        "urn:ietf:params:oauth:ckt:sha-256:garden-me"
       ],
       "member": [
-       "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
-       "urn:ietf:params:oauth:ckt:sha-256:garden-bob"
+       "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
+       "urn:ietf:params:oauth:ckt:sha-256:garden-ann"
       ]
      },
      "state": null,
@@ -408,7 +408,7 @@
      "community_id": "group-garden",
      "flags": [
       {
-       "asserted_at_ms": 1798164661423,
+       "asserted_at_ms": 1798171872643,
        "by_moderator": true,
        "class": "infohazard",
        "cleared": false,
@@ -426,10 +426,10 @@
    "community_id": "group-11",
    "invites": [
     {
-     "expires_at": "2027-01-01T02:09:53.517+00:00",
+     "expires_at": "2027-01-01T04:10:04.915+00:00",
      "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:bob",
      "proposal_id": "row-12",
-     "proposed_at": "2026-12-25T02:09:53.552+00:00",
+     "proposed_at": "2026-12-25T04:10:04.959+00:00",
      "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:me",
      "role": null,
      "state": "declined"
@@ -440,19 +440,19 @@
    "community_id": "group-garden",
    "invites": [
     {
-     "expires_at": "2027-01-01T02:09:48.409+00:00",
+     "expires_at": "2027-01-01T04:10:01.189+00:00",
      "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:bob",
      "proposal_id": "row-13",
-     "proposed_at": "2026-12-25T02:09:48.463+00:00",
+     "proposed_at": "2026-12-25T04:10:01.228+00:00",
      "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:me",
      "role": null,
      "state": "joined"
     },
     {
-     "expires_at": "2027-01-01T02:09:43.389+00:00",
+     "expires_at": "2027-01-01T04:09:56.111+00:00",
      "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
      "proposal_id": "row-14",
-     "proposed_at": "2026-12-25T02:09:43.422+00:00",
+     "proposed_at": "2026-12-25T04:09:56.156+00:00",
      "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:me",
      "role": null,
      "state": "joined"
@@ -464,7 +464,7 @@
    "error": null,
    "halt": null,
    "halted": false,
-   "held_read_age_ms": 462,
+   "held_read_age_ms": 77,
    "holders": 3,
    "lapsed": false,
    "latch_path": "/home/HALT",
@@ -506,6 +506,27 @@
    ],
    "edition": 2
   },
+  "blocked-none": {
+   "blocked": [],
+   "total": 0
+  },
+  "blocked-one": {
+   "blocked": [
+    {
+     "display_name": null,
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "refusal_rows": [
+      "row-7"
+     ],
+     "since": "2026-12-25T04:11:16.054+00:00"
+    }
+   ],
+   "total": 1
+  },
+  "blocked-after": {
+   "blocked": [],
+   "total": 0
+  },
   "self-invites": {
    "contact_requests": [],
    "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
@@ -513,7 +534,7 @@
     {
      "chat_with": null,
      "claims_to_be": "urn:ietf:params:oauth:ckt:sha-256:me",
-     "expires_at": "2027-01-01T02:09:43.389+00:00",
+     "expires_at": "2027-01-01T04:09:56.111+00:00",
      "group_id": "group-garden",
      "group_kind": "community",
      "group_name": "Garden",
@@ -522,7 +543,7 @@
      "is_pair_room": false,
      "private": true,
      "proposal_id": "group-garden",
-     "proposed_at": "2026-12-25T02:09:43.474+00:00",
+     "proposed_at": "2026-12-25T04:09:56.215+00:00",
      "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
      "role": null,
      "superseded": false
@@ -536,7 +557,7 @@
    "kind": "room",
    "messages": [
     {
-     "asserted_at": "2026-12-25T02:11:00.302+00:00",
+     "asserted_at": "2026-12-25T04:11:11.466+00:00",
      "attestation_id": "row-5",
      "attestation_type": "scores",
      "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
@@ -561,13 +582,13 @@
       ],
       "flag": "infohazard",
       "flag_attestation_id": "row-10",
-      "flagged_at_ms": 1798164661423,
+      "flagged_at_ms": 1798171872643,
       "flagged_by": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
       "flags": [
        {
         "class": "infohazard",
         "flag_attestation_id": "row-10",
-        "flagged_at_ms": 1798164661423,
+        "flagged_at_ms": 1798171872643,
         "flagged_by": "urn:ietf:params:oauth:ckt:sha-256:garden-me"
        }
       ],
@@ -601,7 +622,7 @@
    "kind": "room",
    "messages": [
     {
-     "asserted_at": "2026-12-25T02:11:00.302+00:00",
+     "asserted_at": "2026-12-25T04:11:11.466+00:00",
      "attestation_id": "row-5",
      "attestation_type": "scores",
      "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
@@ -664,7 +685,7 @@
     "alias_override": null,
     "appearance": null,
     "canonical": false,
-    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "first_seen": "2026-12-25T04:09:40.851+00:00",
     "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
     "last_seen": null,
     "notes": null,
