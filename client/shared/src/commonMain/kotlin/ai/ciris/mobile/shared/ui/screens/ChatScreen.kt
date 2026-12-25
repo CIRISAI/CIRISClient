@@ -1327,7 +1327,7 @@ private fun MessageRow(
             }
     }
     val shown = presentationOf(message)
-    val ai = shown == Presentation.OwnAgentMessage || shown == Presentation.OtherAgentMessage
+    val byAi = shown == Presentation.OwnAgentMessage || shown == Presentation.OtherAgentMessage
     val own = shown == Presentation.OwnMessage
     val group = names.showsDuties
     // What may be done with it goes by the same table as any other signed entry's.
@@ -1360,13 +1360,13 @@ private fun MessageRow(
         id = message.attestationId,
         own = own,
         words = words,
-        who = sender.takeIf { !own && (ai || group) },
-        circle = message.nameKeyId.takeIf { !own && group && !ai },
+        who = sender.takeIf { !own && (byAi || group) },
+        circle = message.nameKeyId.takeIf { !own && group && !byAi },
         circleName = name,
         // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never off author_role, and in a
         // room of more than two only: a two-person chat has no one to moderate (CIRISClient#406).
         moderates = if (message.moderates && group) localizedString("mobile.chat_moderator_badge") else null,
-        ai = ai,
+        ai = byAi,
         first = place.first,
         last = place.last,
         time = message.assertedAt.takeIf { it.isNotBlank() }?.let { clockOf(it) },
