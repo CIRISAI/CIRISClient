@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -219,7 +220,7 @@ class NetworkPeersViewModel(
                 refresh()
             } catch (e: Exception) {
                 ensureActive() // the app let the page go: nobody is left to tell
-                PlatformLogger.e(tag, "addPeerFromNodeCode failed: ${e.message ?: e::class.simpleName}", e)
+                PlatformLogger.e(tag, "addPeerFromNodeCode failed: ${errorForLog(e)}")
                 val problem = addPeerProblemOf(e)
                 if (_addPeerSheet.value == from) _addPeerProblem.value = problem
                 if (problem == AddPeerProblem.NotKnown) refresh()

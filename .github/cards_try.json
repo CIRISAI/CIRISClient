@@ -1,4 +1,17 @@
 {
  "state": "CIRISClient",
- "tests": []
+ "tests": [
+  "*LogSecretsScan*",
+  "*ForLog*",
+  "*ExportAuthFor*",
+  "*Startup*",
+  "*Settings*",
+  "*NetworkIdentity*",
+  "*Transport*",
+  "*TrustRoot*",
+  "*Accord*",
+  "*InteractStop*",
+  "*NodeSwitcher*",
+  "*AddDevice*"
+ ]
 }

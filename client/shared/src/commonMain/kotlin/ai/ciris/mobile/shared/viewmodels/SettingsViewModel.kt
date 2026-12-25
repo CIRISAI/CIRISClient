@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeChangeResult
 import ai.ciris.mobile.shared.models.AgentModeStatus
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.api.LlmConfigData
 import ai.ciris.mobile.shared.platform.AppRestarter
@@ -316,7 +317,7 @@ class SettingsViewModel(
                     lookKeeper.found(LookChoice.LIVE_BACKGROUND, newValue.toString())
                     logInfo("loadDisplaySettings", ">>> Live background state set to: ${_liveBackgroundEnabled.value}")
                 }.onFailure { error ->
-                    logWarn("loadDisplaySettings", ">>> Storage get failed: ${error.message}, defaulting to true")
+                    logWarn("loadDisplaySettings", ">>> Storage get failed: ${errorForLog(error)}, defaulting to true")
                     _liveBackgroundEnabled.value = true
                 }
 
@@ -360,11 +361,11 @@ class SettingsViewModel(
                     _cellVizConfig.value = loaded
                     logInfo("loadDisplaySettings", ">>> Cell viz config loaded (rotationDegPerSec=${loaded.rotationDegPerSec}, maxMemoryMotes=${loaded.maxMemoryMotes})")
                 } catch (e: Exception) {
-                    logWarn("loadDisplaySettings", ">>> Cell viz config load failed: ${e.message}, using DEFAULT")
+                    logWarn("loadDisplaySettings", ">>> Cell viz config load failed: ${errorForLog(e)}, using DEFAULT")
                     _cellVizConfig.value = CellVizConfig.DEFAULT
                 }
             } catch (e: Exception) {
-                logWarn("loadDisplaySettings", ">>> Exception loading display settings: ${e.message}, defaulting to true")
+                logWarn("loadDisplaySettings", ">>> Exception loading display settings: ${errorForLog(e)}, defaulting to true")
                 _liveBackgroundEnabled.value = true
             }
         }
@@ -404,7 +405,7 @@ class SettingsViewModel(
                 if (!currentCoroutineContext().isActive) throw e
                 ReadFailure.Failed(null)
             } catch (e: Exception) {
-                logWarn(method, "The configuration was not answered: ${e::class.simpleName}: ${e.message}")
+                logWarn(method, "The configuration was not answered: ${errorForLog(e)}")
                 ReadFailure.of(e)
             }
             _isLoading.value = false
@@ -633,7 +634,7 @@ class SettingsViewModel(
      */
     fun selectServer(server: DiscoveredLlmServer) {
         val method = "selectServer"
-        logInfo(method, "Selected server: ${server.label} (${server.url})")
+        logInfo(method, "Selected a found server: type=${server.serverType}, models=${server.models.size}")
 
         _selectedServer.value = server
 
@@ -643,13 +644,13 @@ class SettingsViewModel(
             else -> "${server.url}/v1"      // Most servers use /v1
         }
         _llmBaseUrl.value = baseUrl
-        logInfo(method, "Set base URL to: $baseUrl")
+        logInfo(method, "Set the base URL to the found server")
 
         // If server reported models, use them directly
         if (server.models.isNotEmpty()) {
             _availableModels.value = server.models
             _llmModel.value = server.models.first()
-            logInfo(method, "Using ${server.models.size} models from discovery: ${server.models}")
+            logInfo(method, "Using ${server.models.size} models from discovery")
         } else {
             // Otherwise fetch from the server's API
             changingProvider?.cancel()
@@ -728,7 +729,7 @@ class SettingsViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logError(method, "Failed to fetch models: ${e::class.simpleName}")
+            logError(method, "Failed to fetch models: ${errorForLog(e)}")
             // Keep static fallback
         }
     }
@@ -840,7 +841,7 @@ class SettingsViewModel(
 
                 // Fail the save if backend update fails - the agent reads from .env, not local storage
                 result.onFailure { e ->
-                    logError(method, "API update failed: ${e.message}")
+                    logError(method, "API update failed: ${errorForLog(e)}")
                     throw Exception("Failed to update agent configuration: ${e.message}")
                 }
 
@@ -859,7 +860,7 @@ class SettingsViewModel(
                 logInfo(method, "Settings saved successfully")
 
             } catch (e: Exception) {
-                logError(method, "Failed to save settings: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to save settings: ${errorForLog(e)}")
                 _errorMessage.value = "Failed to save settings: ${e.message}"
             } finally {
                 _isSaving.value = false
@@ -894,7 +895,7 @@ class SettingsViewModel(
                     apiClient.logout()
                     logInfo(method, "API logout successful")
                 } catch (e: Exception) {
-                    logWarn(method, "API logout failed (may already be logged out): ${e.message}")
+                    logWarn(method, "API logout failed (may already be logged out): ${errorForLog(e)}")
                 }
 
                 // Clear in-memory token to stop background polling with revoked token
@@ -905,7 +906,7 @@ class SettingsViewModel(
                 onComplete()
 
             } catch (e: Exception) {
-                logError(method, "Logout failed: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Logout failed: ${errorForLog(e)}")
                 _errorMessage.value = "Logout failed: ${e.message}"
             }
         }
@@ -953,7 +954,7 @@ class SettingsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to re-run setup: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to re-run setup: ${errorForLog(e)}")
                 runCatching { setupDue.done() }
                 _resetFailed.value = true
                 _isResetting.value = false
@@ -1008,7 +1009,7 @@ class SettingsViewModel(
                 AppRestarter.restartApp()
 
             } catch (e: Exception) {
-                logError(method, "Failed to factory reset: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to factory reset: ${errorForLog(e)}")
                 _errorMessage.value = "Failed to factory reset: ${e.message}"
                 _isResetting.value = false
             }

@@ -44,6 +44,16 @@ class FfmpegLogLimiterTest {
         assertEquals(1, limiter.admit("a line never seen").size)
     }
 
+    /** A window is called after what is open in it, and a camera after its owner's phone. */
+    @Test fun aLineNamesNoWindowAndNoCamera() {
+        assertEquals("[gdigrab @ 0x1] Can't find window '...', aborting.", ffmpegLineForLog("[gdigrab @ 0x1] Can't find window 'Anna's letter - Word', aborting."))
+        assertEquals(
+            "[dshow @ 0x1] Could not find video device with name [...] among source devices of type video.",
+            ffmpegLineForLog("[dshow @ 0x1] Could not find video device with name [Anna's phone] among source devices of type video."),
+        )
+        assertEquals(mjpeg("0000015a1bf74600"), ffmpegLineForLog(mjpeg("0000015a1bf74600")))
+    }
+
     @Test fun theHookInstallsWhereTheNativesLoad() {
         if (!Ffmpeg.loaded) { println("[ffmpeg log] skipped: no FFmpeg natives here"); return }
         assertTrue(FfmpegLog.install(), "the natives loaded but the log hook did not install")
