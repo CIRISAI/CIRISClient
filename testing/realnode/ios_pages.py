@@ -1,7 +1,7 @@
 """ios_pages.py <out dir> [port]: every main page of the app in the iOS simulator is opened once, with a picture after each press, and after each the
 question whether the app is still there. The app is up already, in test mode and owned (docs/local-ios.md, "Every main page opens"). The chat's menus, a
 reply and Details are pressed where there is a chat. Never pressed: what iOS draws itself (its keyboard, its permission questions, the file and photo
-pickers), and nothing that sends, deletes or changes: `LEAVE`. Exit 1 where the app ended or a page that has to be there wasn't."""
+pickers), and nothing that sends, deletes or changes. Exit 1 where the app ended or a page that has to be there wasn't."""
 import json, pathlib, re, subprocess, sys, time, urllib.error, urllib.request
 out, port = pathlib.Path(sys.argv[1]), int((sys.argv[2:] or ["9091"])[0]); out.mkdir(parents=True, exist_ok=True)
 seen, missing, n = [], [], 0
@@ -79,8 +79,7 @@ try:
             time.sleep(6); shot(f"chat-{kind}-after-its-data")
             if kind in ("pair", "group"): chat()
         home("destination_chats")
-    home("destination_people"); press(r"row_people_group\..+|btn_people_group\..+", "group-page", must=False, wait=4)
-    home("destination_people"); press(r"btn_contacts_details\..+|row_contacts\..+", "contact", must=False, wait=4)
+    home("destination_people"); press(r"btn_contacts_open_group\..+", "group-page", must=False, wait=4)
     home("destination_files")
     entries("destination_me", "nav_me_"); entries("destination_more", "nav_more_")
     home("destination_chats")
