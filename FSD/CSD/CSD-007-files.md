@@ -65,10 +65,40 @@ The tab shows which (`files_household`) and keeps three zeroes apart:
 
 | the person has… | state | tag | says |
 |---|---|---|---|
-| no household at all | `NoRoom` | `files_no_household` | "You're not in a household yet. Form one in Family › Rules…" |
-| households, none picked | `NoRoom` | `files_no_household` | "No household is picked. Choose one in Family › Rules…" |
+| no household at all | `NoRoom` | `files_no_household` | "You're not in a household yet." |
+| households, none picked | `NoRoom` | `files_no_household` | "No household is picked." |
 | a household with no files | `Empty` | `files_empty` | "This household has no files yet…" |
 | a household read that failed | (the households' failure) | `files_households_error` / `files_households_not_on_this_node` | the node's refusal, or that this node has no household routes |
+
+A sentence here names no page the app doesn't have: a household is formed on no
+page a person can reach today (CSD-103 gap `households-on-this-page`), so none
+says where. The page has one title, the shell's (CSD-149 §2.1, 1).
+
+**Communities lists the groups by their names.** Which groups there are comes from
+`GET /v1/communities` (People's groups, CSD-005: every room that is no two-person
+chat and not the notes), and each is asked for its own files (`GET
+/v1/chat/{room}/files`): since 0.6 `GET /v1/drive` holds the person's own rooms and
+no group's, so the page that read it said "No files" whatever the groups held. A
+group that did not answer is named in one line (`txt_files_groups_unread`) and never
+counted as one without files; where none answered, the read failed. Four are asked at
+a time, from the top of the page down, and what has come is listed as far as no group
+above it is still out, so no row moves; below stands that more is coming
+(`txt_files_groups_more`). None is asked again before the last has answered: a press on
+Refresh, or a file added meanwhile, is read right after.
+
+- A group is called by its name (`groupName`). Without one it is "A group whose name
+  isn't known here", and only behind that stands a piece of its key.
+- Two of one name are told apart by the day each was founded, and by that piece where
+  the day is the same too or was not sent (`groupLabel`).
+- **"Add it to which group?" is always asked, for one group too**, with the file's
+  name and, for each group, how many people are in it. What is added there reaches
+  them at once and can't be taken back for certain. Groups without a file are offered
+  as well.
+
+**A row says when and who**: the time as a chat writes it (today the hour, else the
+date with it), and "You", a name this device knows, or "Someone you haven't named
+yet" (`fileAuthor`). In a private room the author is a room key, so "You" is the key
+the room's own answer calls the reader's. The key itself is in the details.
 
 With no room nothing is asked of the node (`FilesViewModel.refresh(null)`);
 "no files" is only ever said about a room that was read.
@@ -80,13 +110,13 @@ fields:
     use: display-only
     type: string
     example: "file:v1"
-    renders: "What it is: on a 0.6 node, 'file:v1' with 'Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent.' under it: the routes that list files serve only file:v1 rows, and the row carries no dimension member (§3.3). On a 0.5 listing nothing fixes it, and the row says 'This was not provided.'"
+    renders: "What it is: File, and on a 0.6 node 'file:v1' under For support with 'Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent.': the routes that list files serve only file:v1 rows, and the row carries no dimension member (§3.3). On a 0.5 listing nothing fixes it, and it is named as not provided"
     tag: receipt_dimension
   - ceg: x_private:attesting_key_id
     use: display-only
     type: string
     example: "b3-scratch-node-o5u6o24243"
-    renders: "Who sent it — b3-scrat…4243"
+    renders: "Who sent it: You, a name this device knows, or Someone you haven't named yet; the key is under For support"
     tag: receipt_attester
   - ceg: x_private:cohort_scope
     use: display-only
@@ -128,7 +158,7 @@ row in the self room is a note, and Files leaves it out
 
 ```yaml csd:states
 populated: {tag: files_list}
-empty:     {tag: files_empty, renders: "Nothing here yet — files you add to Just me stay on your own devices (family: This household has no files yet; community: nothing has been shared in these rooms yet)"}
+empty:     {tag: files_empty, renders: "Nothing here yet. What you add stays on your own devices. To share a file, attach it in a chat. (family: This household has no files yet; community: No files in your groups yet.)"}
 loading:   {tag: files_loading, renders: "the frame with a progress affordance and NO sentence"}
 error:     {tag: files_error, renders: "a refusal: 'Files could not be listed' with the node's reason by its id. A read that failed (no answer, a 5xx, or a 404 with no reason id): 'This node didn't answer for these files' with Retry (`btn_files_list_retry`). Never the empty sentence, and no version of any server"}
 ```
@@ -309,8 +339,9 @@ make one visible sooner is open question 13.
 
 **The receipt's acts.** Every file row's receipt offers Open and *Where is this
 file* (CSD-107), its details (§2.1), then the author's act: **Withdraw**
-(`dialog_file_withdraw`). The node allows it to the author only and refuses anyone
-else by id; the outcome is a named line (`dialog_file_act_result`), never a silent
+(`dialog_file_withdraw`), or **Remove** on a file of the person's own (below). The node allows it to the author only and refuses anyone
+else by id, so it is not offered on a file that the page can tell is somebody else's
+(`addedByMe`: in a group whose answer names the reader's own key); the outcome is a named line (`dialog_file_act_result`), never a silent
 success. Rename, move and replace are not offered: the node refuses all three for now
 (§3.2), and the receipt says so in one line (`txt_files_revision_unavailable.<id>`).
 The client has no call to any of the three. In a room (the files panel
@@ -325,6 +356,23 @@ moderator only) and two acts drawn
 unavailable with their blockers: *Take down (legal basis)* (CIRISPersist#1160)
 and *Report to the room's moderators* (CIRISServer#665). An unavailable act is a
 dim chip that says why when tapped (`receipt_act_unavailable`); it never acts.
+
+**A file of one's own is removed, and that is not deleting.** Nobody else has it, so
+"withdrawn" and "the others here" would be untrue. "Delete" would be too: the act is
+the same signed withdrawal, and by persist's rule the author's copy stays on every
+device that holds a key of the author's device list, shown to nobody and served to
+nobody (persist 63.4 `ask/own_copy.rs` `decide`; the server's `withdraw_effect.file`
+is `bytes_removed_except_signer`). A computer of theirs that holds no such key drops
+it. So the sheet says before the press: it goes from the list on all their devices
+and can't be put back, and the devices keep its contents and show them to no one.
+There is no act that deletes the contents here: persist has the answer for it
+(`own_copy_answer`), and the server serves no route to it yet (`rooms.rs`, "No route
+yet"). **pending (CIRISServer).** In a group nothing changed: Withdraw, and what the
+others may have already stays with them. The sheet says whose devices keep a copy: all
+of the author's, and not only the one it was shared from, which it said until 0.8.
+
+**The details say where a file is shared**: "Only on your devices", "Shared with
+{group}", or "Shared" where the group has no name here.
 
 **One room's files.** The same card, in room mode, is the files panel of a chat
 room: it lists exactly that room (`cohort=community&room_id`) and adds into it.
@@ -386,8 +434,7 @@ circle and draws it only in Family.
 
 **Where the bytes are is read too, as its own read.** The same opening asks
 `GET /v1/files/{id}/custody` (the route CSD-107's card reads) for the receipt's
-"Where the bytes are" row. It used to say "This was not provided." for an answer
-nobody had asked for. The row has one state at a time: loading; "Couldn't find out
+"Where it is kept" row. The row has one state at a time: loading; "Couldn't find out
 where this file is." with a retry for a read that failed; the same sentence with the
 node's reason for a refusal by id; and, for an answer, the count the node sent and
 nothing it did not (§3.3). It is a second read and not a member of the first, so a
@@ -528,8 +575,8 @@ local:
   # How the screen was opened: to choose a file for a chat message (`onPick`). The opener sets it, not a control
   # on this screen; the model starts it from `picker_open` only so the gate reaches the hint (see the card text).
   picker:          {type: bool}
-  # The room chooser an add opens when the person is in more than one room (FilesScreen `choosingRoomFor`).
-  choosing:        {type: bool, lives_while: has_rows}
+  # The group chooser an add opens on Communities (FilesScreen `choosingRoomFor`).
+  choosing:        {type: bool, lives_while: can_add_room}
 reads:
   # GET /v1/federation/conformance: `"edition": 2` is a 0.6 node, no member is 0.5.x (NodeEdition.kt).
   edition:
@@ -559,7 +606,10 @@ reads:
       # A row says `bytes_in_row: false` while the policy names `files_cross_devices_max_bytes`
       # (§3.2). Either member absent, or the limit null, and this is false.
       limited:  {type: bool, facet: data}
+      # Communities asks each group for its files; one or more of them haven't answered: not yet (`groups_more`), or not at all (`groups_unread`).
+      unread:   {type: bool, facet: data}
     where:
+      - "not drive.unread or drive.rows"
       - "not drive.refused or not drive.rows"
       - "not drive.withheld or drive.rows"
       - "not drive.limited or drive.rows"
@@ -629,7 +679,7 @@ defs:
   listed:    "drive = ok and not drive.refused"
   has_rows:  "on_screen and has_room and listed and drive.rows"
   can_add_household: "circle = family and (households = ok and not households.refused) and households.picked"
-  can_add_room:      "circle in [community, affiliations] and has_rows"
+  can_add_room:      "circle in [community, affiliations] and listed"
   opened:    "file = ok and file.outcome = opened"
   # The add was stopped after its last byte. `idle` is also an add never started, where `whole_sent` is false.
   stopped_late: "add = idle and whole_sent"
@@ -637,7 +687,8 @@ defs:
 
 `picked` stands for "a household was chosen in the hub, or there is one to fall back
 to"; with none, the tab says so and asks the node nothing (`FilesViewModel.refresh(null)`).
-A community tab adds only where it lists a room to add to.
+A community tab adds where the person is in a group, with files in it or without:
+the choice of that circle is drawn only then.
 
 ```yaml csd:view
 kotlin:
@@ -670,6 +721,8 @@ instances:
   # The three rows below are the PICKER and the community groups; see "what the model covers".
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
+  - {id: groups_more, primitive: FieldRow, of: drive, present: "has_rows and circle in [community, affiliations] and drive.unread"}
+  - {id: groups_unread, primitive: FieldRow, of: drive, present: "has_rows and circle in [community, affiliations] and drive.unread"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
   # In a room's panel, in the place of a file from somebody this device refuses (CSD-152), with Show and Hide.
   - {id: blocked, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_blocked.$attestationId"}
@@ -690,6 +743,8 @@ instances:
       error:     "meta = failed"
       refused:   "meta = ok and meta.refused"
       populated: "meta = ok and not meta.refused"
+  # Whom it is shared with: "Only on your devices", "Shared with {group}", "Shared", or that it is withdrawn.
+  - {id: details_status, primitive: FieldRow, of: meta, present: "has_rows and receipt_open and meta = ok and not meta.refused"}
   # The receipt's "Where the bytes are" row, from the custody read: the count the node sent
   # (0.6 `copies_here`; "No device has said it holds this file yet." only for a `devices` list
   # sent empty), never a count made here. A failed read has its retry; a refusal is drawn by its id.
@@ -762,22 +817,13 @@ acts:
         on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
         on_refused: [{set: {add_result: refused}}]
         on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
-  - id: add_room
-    present: can_add_room
-    was: btn_files_add
-    effect:
-      - set: {add_result: none, whole_sent: false}
-      - issue: add
-        on_ok: [{ask: drive}, {drop: [meta, holders]}]   # the screen re-reads the list after an add (FilesViewModel.addStream: refresh)
-        on_refused: [{set: {add_result: refused}}]
-        on_fail: [{set: {add_result: failed}}, {ask: drive}, {drop: [meta, holders]}]
   # Stands for the chat's Attach opening this panel in picker mode (CSD-091). No such control is drawn here.
   - {id: picker_open, present: "on_screen and not picker", effect: [{set: {picker: true}}]}
-  # More than one room: the chooser opens first (FilesScreen `choosingRoomFor`); exactly one room is `add_room`.
+  # The chooser always opens first (FilesScreen `choosingRoomFor`), for one group too.
   - {id: add_room_choose, present: can_add_room, effect: [{set: {choosing: true}}], was: btn_files_add}
   - id: pick_room
     per: room
-    present: "has_rows and choosing"
+    present: "can_add_room and choosing"
     was: "btn_files_room_$roomId"
     effect:
       - set: {choosing: false}
@@ -877,7 +923,7 @@ version. Rows marked "not called" are live on the node and not wired here.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the listing: self; ONE family room; or the whole drive, which the community tab reads | `GET /v1/drive?cohort&room_id&limit&after` | CIRISServer `src/drive.rs:3006` (handler `:1656`) on v0.5.217, `:3912` (handler `:2155`) on v0.5.218 — the same contract: no `cohort` = the whole drive (every room persist admits the caller to, CIRISServer#628); `family`/`community` REQUIRE `room_id` (`room_for`, 400 `drive.family_id_required` / `drive.community_id_required`, `:379`/`:388` and `:433`/`:440`); `limit` is one budget across all rooms, self first, continued by `resume` → `after`; owner session only | called — `viewmodels/FilesViewModel.kt:134` (self: `cohort=self`), `:135` (family: `cohort=family&room_id=<household>`), `:164` (community: no cohort, every page — `cohort=community` without a room is the 400 above). A `room_id` without `family`/`community` would be dropped by the node silently, so `CIRISApiClient.readDrive` refuses it before sending |
+| the listing: self; ONE family room (the community page asks each group for its own since client 0.8, §2) | `GET /v1/drive?cohort&room_id&limit&after` | CIRISServer `src/drive.rs:3006` (handler `:1656`) on v0.5.217, `:3912` (handler `:2155`) on v0.5.218 — the same contract: no `cohort` = the whole drive (every room persist admits the caller to, CIRISServer#628); `family`/`community` REQUIRE `room_id` (`room_for`, 400 `drive.family_id_required` / `drive.community_id_required`, `:379`/`:388` and `:433`/`:440`); `limit` is one budget across all rooms, self first, continued by `resume` → `after`; owner session only | called — `viewmodels/FilesViewModel.kt:134` (self: `cohort=self`), `:135` (family: `cohort=family&room_id=<household>`), `:164` (community: no cohort, every page — `cohort=community` without a room is the 400 above). A `room_id` without `family`/`community` would be dropped by the node silently, so `CIRISApiClient.readDrive` refuses it before sending |
 | one file's bytes, with the plaintext digest | `GET /v1/files/{id}?cohort&room_id` | CIRISServer `src/drive.rs:3011` (handler `:2052`; `content_digest` `:2088-2089`; `Repr-Digest` on a raw read `:2136`) on v0.5.217, `:3916` (handler `:2814`) on v0.5.218. `FileQuery` (`room_from_query`): `cohort` defaults to `self` (`Cohort::parse`, `None \| Some("self")`), `room_id` is the family id or community room and is required for those; a row asked in the wrong room is 404 `drive.not_in_room`. 409 `drive.not_fetched`, 403 `drive.not_granted` are answers, not failures | called — `viewmodels/FilesViewModel.kt:205` with the ROW's own `cohort` and `room_id` as the listing named them (`CIRISApiClient.fileQuery`: `cohort` always, `room_id` unless `self`). `?room_id=` alone is asked in the self room and answered `404 drive.not_in_room`; `DriveWireTest` pins the query per cohort on both versions. The digest is checked before render |
 | add a file | `POST /v1/files` | CIRISServer `src/drive.rs:3005` (handler `:1551`); refuses over `WHOLE_READ_CAP` as `drive.too_large` (`:728`); since 0.5.217 the write gate requires an RFC 6838 type whose leading bytes agree (`drive.bad_media_type` 400, `drive.format_mismatch` 415) and a filename cleaned per RFC 6266 §4.3 (`drive.bad_filename`), CIRISServer#642 | called — `viewmodels/FilesViewModel.kt:204`; the size gate runs here first, with the node's cap, and the type declared is the SNIFFED one (`FilesViewModel.typeToDeclare`): a picker that reports no type never makes the node refuse a real PNG as `octet-stream` |
 | the node's render policy | `GET /v1/media/policy` | CIRISServer `src/drive.rs:3009` (handler `:2978`, body `src/media_gate.rs:294`; `inline_max_bytes` `:323`, `whole_read_max_bytes` `:324`, `renditions: false` `:325`); public, CIRISServer#643 | called — `viewmodels/FilesViewModel.kt:156`, once per model; narrows `MediaPolicy.RECOMMENDED` |
@@ -975,17 +1021,17 @@ what `file_json` writes, on all three reads that serve one (`GET /v1/drive`,
 `community_id`, `author`, `name`, `format`, `size`, `sha256`, `digest`, `status`,
 `unopened_reason`, `asserted_at`, and `bytes_in_row` where the row is held. The
 receipt's template is CSD-006's: a fact is sent, fixed by the rule, or said to be not
-provided, and never blank.
+provided, and never blank: in words above, as it came under "For support" (CSD-006 §2).
 
 | receipt row | where it comes from | 0.7.1 | the receipt draws |
 |---|---|---|---|
-| Who it is about (`receipt_subject`) | `subject_key_ids` on the file row | not sent. `message_json` sends it for a message; `file_json` has no such member | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-subject-not-served`) |
-| Who sent it (`receipt_attester`) | `author` on the file row | sent. In a private room it is the author's room key, not the person: `author_person` and `author_name` are on messages only | the key, short. A row with no `author` says "This was not provided.", never an empty value |
+| Who it is about (`receipt_subject`) | `subject_key_ids` on the file row | not sent. `message_json` sends it for a message; `file_json` has no such member | nothing; named as not provided. Waits on CIRISServer#1026 (gap `receipt-subject-not-served`) |
+| Who sent it (`receipt_attester`) | `author` on the file row | sent. In a private room it is the author's room key, not the person: `author_person` and `author_name` are on messages only | "You", the name this device knows, or "Someone you haven't named yet"; the key under "For support". A row with no `author` says that it is missing and has to be there |
 | Who can see it (`receipt_scope`) | `cohort_scope` on the file row | not sent | the cohort of the read the row was listed from (`self` from `GET /v1/drive`, the room's from `GET /v1/chat/{room}/files`), drawn as if sent (gap `receipt-scope-from-route`, CIRISServer#1026) |
-| What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: "This was not provided." |
-| The rule it follows (`receipt_rule`) | the consent scope the row was placed under | not sent on any row, a message's included | "This was not provided." Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
-| Where the bytes are (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "No device has said it holds this file yet." only for a `devices` list the node sent empty; otherwise "Devices that said they hold it: N" (N is `copies_here` as sent); and with no count, "This was not provided.". A `devices` left out, or sent as something that is not a list of report rows, says nothing about reports and is never read as an empty list. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
-| Size, Fingerprint (the details) | `size`, `sha256` on the row | null for a file in a private room: CIRISServer#1014 | "This was not provided." for each |
+| What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | "File"; under "For support" `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: named as not provided |
+| The rule it follows | the consent scope the row was placed under | not sent on any row, a message's included | nothing; named as not provided. Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
+| Where it is kept (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "No device has said it holds this file yet." only for a `devices` list the node sent empty; otherwise "Devices that said they hold it: N" (N is `copies_here` as sent); and with no count, "This was not provided.". A `devices` left out, or sent as something that is not a list of report rows, says nothing about reports and is never read as an empty list. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
+| Size, Fingerprint (the details) | `size`, `sha256` on the row | null for a file in a private room: CIRISServer#1014 | the size among the details, the fingerprint (`sha256`) under "For support"; one that was not sent is named there |
 
 ## 4. Flow (how)
 
@@ -1011,8 +1057,8 @@ Open its receipt with `btn_receipt_<id>`:
 
 ```yaml
 expect:
-  visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
-  text: {receipt_dimension: "file:v1", receipt_subject: "was not provided", receipt_rule: "was not provided"}
+  visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_scope, receipt_dimension, txt_receipt_support, btn_receipt_close]
+  text: {txt_receipt_support: "file:v1", txt_receipt_not_provided: "subject_key_ids, consent:scope"}
 ```
 
 On a 0.6 node. The receipt then reads the file's details: `state_files_details__loading`, then
@@ -1137,13 +1183,13 @@ commit that closes it.
   decides: 'Eric and CIRISConstitution (open question 13); CIRISServer (the rendition route)'
 - id: receipt-subject-not-served
   card: 'the receipt says who a file is about, from the row''s subject_key_ids (CSD-006; section 3.3)'
-  code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt draws "This was not provided." and guesses nobody. 0.6: pending (CIRISServer)'
+  code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt names it as not provided and guesses nobody. 0.6: pending (CIRISServer)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
   open_while: 'subject = Fact\.NotSent,'
   blocked_on: 'CIRISServer#1026'
 - id: receipt-rule-not-served
   card: 'the receipt says the rule a file follows, from the consent scope its row was placed under (CSD-006; section 3.3)'
-  code: 'no node sends a consent scope on a file row, so fileReceipt draws "This was not provided.". 0.6: pending (CIRISServer)'
+  code: 'no node sends a consent scope on a file row, so fileReceipt names it as not provided. 0.6: pending (CIRISServer)'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/files/FilesScreen.kt
   open_while: 'rule = Fact\.NotSent,'
   blocked_on: 'CIRISServer#1026'

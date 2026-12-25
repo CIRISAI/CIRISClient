@@ -366,7 +366,8 @@ private fun ContactsScreenBody(
                         CirisTextButton(
                             label = localizedString("mobile.contact_code_open"),
                             tag = PeopleTags.CODE_OPEN,
-                            glyph = GlyphName.SHARE_OUT,
+                            // The sign of a code to be read by a camera: it shows one.
+                            glyph = GlyphName.FEDCODE,
                             onClick = toggleCode,
                         )
                         // Labelled, not a bare glyph: the one add entry point
@@ -376,7 +377,8 @@ private fun ContactsScreenBody(
                         CirisTextButton(
                             label = localizedString("mobile.contacts_add_open"),
                             tag = PeopleTags.ADD_OPEN,
-                            glyph = GlyphName.INVITE,
+                            // A person with a plus. The drawing is named for the group it was made for.
+                            glyph = GlyphName.NEW_GROUP,
                             onClick = { addExpanded = !addExpanded },
                         )
                     }
@@ -678,7 +680,16 @@ private fun ContactsScreenBody(
 
     receiptFor?.takeIf { populated }?.let { r ->
         val offersRemove = r.acts.any { it.tag == PeopleTags.receiptActRemove(r.id) }
-        ReceiptSheet(receipt = r, onDismiss = { receiptFor = null }, extra = if (offersRemove) ({ RemoveMeans(viewModel) }) else null)
+        val of = contacts.firstOrNull { it.keyId == r.id }
+        ReceiptSheet(
+            receipt = r, title = of?.displayName() ?: ai.ciris.mobile.shared.ceg.unnamedPersonTitle(), onDismiss = { receiptFor = null },
+            aboutActs = if (offersRemove) ({ RemoveMeans(viewModel) }) else null,
+            // How this device stands to their key, in words: the row shows who it is, and here is where to check it.
+            extra = of?.trust?.let { trust ->
+                { FieldRow(localizedString("mobile.contacts_key_state"), tag = PeopleTags.KEY_STATE, value = trustLabel(trust), tone = trust.reading().second) }
+            },
+            support = listOf("trust" to of?.trust?.wire),
+        )
     }
     // This visit's contact requests: read while the screen is open, with their own sheets (CSD-109).
     if (!pickerMode) requests?.let { ContactRequestsVisit(it) }
@@ -798,7 +809,6 @@ private fun RemoveMeans(viewModel: ContactsViewModel) {
             else -> localizedString("mobile.contacts_remove_fact_local_value")
         },
         tag = PeopleTags.REMOVE_MEANS,
-        divider = false,
     )
 }
 
@@ -1165,8 +1175,8 @@ internal fun ContactRow(
      * shell only a row that needs it does ([rowsThatShowTheirKey]): the key is in the row's receipt.
      */
     keyShown: Boolean = true,
-    /** The words for an open conversation: "Chat open" under the destinations shell, to match Chats. */
-    chatOpenKey: String = "mobile.contacts_chat_started",
+    /** The words for an open conversation. Null on People, whose "Open chat" beside it says as much. */
+    chatOpenKey: String? = "mobile.contacts_chat_started",
     /** Where the request to this person stands; null when nothing was asked since the app opened. */
     request: ai.ciris.mobile.shared.viewmodels.ChatRequestState? = null,
     /** The last Cancel or Try now on that request, where it did not go through. */
@@ -1177,7 +1187,7 @@ internal fun ContactRow(
     onRequestCancel: () -> Unit = {},
 ) {
     val t = CirisTheme.tokens
-    val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
+    val name = contact.knownName()
     val isBlocked = !contact.deviceOnly && contact.keyId in ai.ciris.mobile.shared.ui.components.blockedPeople(remember(contact.keyId) { setOf(contact.keyId) })
     // Their own invitation is the row's news while it waits. And a row that says they added this person back
     // is newer than "waiting for them to accept".
@@ -1227,7 +1237,7 @@ internal fun ContactRow(
         sourceSaid?.let { add(it) }
         // What the node said about the conversation this row opens; nothing where it did not say (#372).
         when (contact.chatLine()) {
-            ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> add(localizedString(chatOpenKey))
+            ai.ciris.mobile.shared.models.federation.ContactChatLine.OPEN -> chatOpenKey?.let { add(localizedString(it)) }
             ai.ciris.mobile.shared.models.federation.ContactChatLine.NONE -> add(localizedString("mobile.contacts_chat_not_started"))
             null -> Unit
         }
@@ -1238,10 +1248,14 @@ internal fun ContactRow(
         if (contact.occurrenceKeyIds.isNotEmpty()) {
             add(localizedString("mobile.contacts_occurrences", "count", contact.occurrenceKeyIds.size.toString()))
         }
-    }.joinToString(" · ")
+    }.joinToString(" · ").ifEmpty { null }
     ItemRow(
-        glyph = glyph,
-        glyphTint = t.tone(tone),
+        // Who it is: their letters, in the colour they have everywhere. What stands about their key is in the details, in words.
+        glyph = if (contact.deviceOnly) GlyphName.DEVICES else GlyphName.PERSON,
+        glyphTint = if (name != null && !contact.deviceOnly) t.raised else t.dim,
+        leading = if (name == null || contact.deviceOnly) null else ({
+            ai.ciris.mobile.shared.ui.primitives.InitialsCircle(contact.keyId, name, 36.dp)
+        }),
         title = contact.displayName(),
         meta = if (keyShown) shortKey(contact.keyId, head = 16, tail = 0) else null,
         secondary = secondary,
@@ -1323,7 +1337,7 @@ internal fun trustChips(canonical: Boolean, trust: PeerTrustState?, tag: String?
  * 2026-11-27). The network screens keep their transport words.
  */
 @Composable
-private fun trustLabel(trust: PeerTrustState): String = when (trust) {
+internal fun trustLabel(trust: PeerTrustState): String = when (trust) {
     PeerTrustState.TRUSTED -> localizedString("mobile.contacts_key_accepted")
     PeerTrustState.UNTRUSTED -> localizedString("mobile.contacts_key_not_accepted")
     PeerTrustState.BLOCKED -> localizedString("mobile.contacts_key_blocked")

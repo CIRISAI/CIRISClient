@@ -94,6 +94,8 @@ object PeopleTags {
 
     fun row(keyId: String) = "contacts_row_$keyId"
     /** The trust chip on the row — Trusted / Untrusted / Blocked / Unknown (CSD-005 `x_private:trust_state`). */
+    /** What stands about the open contact's key, in its details. */
+    const val KEY_STATE = "txt_contacts_key_state"
     fun rowTrust(keyId: String) = "contacts_row_trust_$keyId"
     fun chat(keyId: String) = "btn_contacts_chat_$keyId"
     /** Where the request to this person stands, and its Try again (CIRISClient#646). */
@@ -378,7 +380,11 @@ fun contactReceipt(
         id = contact.keyId,
         subject = if (g == null) Fact.Wire(contact.keyId)
         else wire(g.subjectKeyIds.filter { it.isNotBlank() }.joinToString(", ")),
-        attester = if (g == null) Fact.NotSent else wire(g.attestingKeyId, attesterGloss),
+        attester = when {
+            g == null || g == ai.ciris.mobile.shared.models.federation.ContactGrant() -> Fact.NotSent
+            // A consent somebody gave is signed by them: one that names nobody is not in order.
+            else -> wire(g.attestingKeyId, attesterGloss).takeIf { it != Fact.NotSent } ?: Fact.Missing
+        },
         scope = if (g == null) Fact.NotSent else wire(g.cohortScope),
         dimension = Dim.consentKind,
         dimensionValue = if (g != null) wire(g.dimension)
@@ -386,7 +392,6 @@ fun contactReceipt(
         else if (localDimension.isNotBlank()) Fact.InOurWords(localDimension) else Fact.NotSent,
         rule = if (g == null) Fact.NotSent else wire(g.consentPrefixes.filter { it.isNotBlank() }.joinToString(", ")),
         forAgent = if (g == null) null else wire(g.forKeyId),
-        holders = null,
         acts = buildList {
             // A device's row has no one to chat with ([contactPress]), so its receipt offers no chat either.
             if (!contact.deviceOnly) add(ReceiptAct(openChatLabel, PeopleTags.receiptActChat(contact.keyId), onAct = onOpenChat))

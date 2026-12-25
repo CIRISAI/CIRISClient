@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 1370111 distinct states with this model; TLC
+   The Python explorer reaches 2688519 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,7 +15,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_drive(s) == [s EXCEPT !.r_drive = "pending", !.c_drive_refused = "-", !.c_drive_rows = "-", !.c_drive_withheld = "-", !.c_drive_limited = "-"]
+Ask_drive(s) == [s EXCEPT !.r_drive = "pending", !.c_drive_refused = "-", !.c_drive_rows = "-", !.c_drive_withheld = "-", !.c_drive_limited = "-", !.c_drive_unread = "-"]
 Ask_edition(s) == [s EXCEPT !.r_edition = "pending", !.c_edition_two = "-"]
 Ask_file(s) == [s EXCEPT !.r_file = "pending", !.c_file_outcome = "-", !.c_file_digest = "-", !.c_file_builtin = "-", !.c_file_extra = "-"]
 Ask_holders(s) == [s EXCEPT !.r_holders = "pending", !.c_holders_refused = "-", !.q_holders_receipt_open = s.l_receipt_open]
@@ -51,7 +51,7 @@ Match_holders(s) == (s.q_holders_receipt_open = s.l_receipt_open)
 Norm(s) ==
     LET n1 == IF (s.w_add \in {"idle", "pending"}) THEN s ELSE Drop_whole_sent(s)
         n2 == IF ((((n1.x_circle # "federation") /\ ((n1.x_circle \in {"self", "community", "affiliations"}) \/ (((n1.r_households = "ok") /\ (~(n1.c_households_refused = "true"))) /\ (n1.c_households_picked = "true")))) /\ ((n1.r_drive = "ok") /\ (~(n1.c_drive_refused = "true")))) /\ (n1.c_drive_rows = "true")) THEN n1 ELSE Drop_receipt_open(n1)
-        n3 == IF ((((n2.x_circle # "federation") /\ ((n2.x_circle \in {"self", "community", "affiliations"}) \/ (((n2.r_households = "ok") /\ (~(n2.c_households_refused = "true"))) /\ (n2.c_households_picked = "true")))) /\ ((n2.r_drive = "ok") /\ (~(n2.c_drive_refused = "true")))) /\ (n2.c_drive_rows = "true")) THEN n2 ELSE Drop_choosing(n2)
+        n3 == IF ((n2.x_circle \in {"community", "affiliations"}) /\ ((n2.r_drive = "ok") /\ (~(n2.c_drive_refused = "true")))) THEN n2 ELSE Drop_choosing(n2)
     IN  n3
 
 Init == st \in {
@@ -71,6 +71,7 @@ Init == st \in {
          c_drive_rows |-> "-",
          c_drive_withheld |-> "-",
          c_drive_limited |-> "-",
+         c_drive_unread |-> "-",
          r_file |-> "idle",
          c_file_outcome |-> "-",
          c_file_digest |-> "-",
@@ -100,12 +101,12 @@ Answer_households ==
     /\ \/ st' = Norm([st EXCEPT !.r_households = "failed"])
        \/ \E a \in Answers_households : st' = Norm([st EXCEPT !.r_households = "ok", !.c_households_refused = a.refused, !.c_households_picked = a.picked])
 
-Answers_drive == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, withheld : {"false", "true"}, limited : {"false", "true"}] : ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((~(a.withheld = "true")) \/ (a.rows = "true")) /\ ((~(a.limited = "true")) \/ (a.rows = "true"))}
+Answers_drive == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, withheld : {"false", "true"}, limited : {"false", "true"}, unread : {"false", "true"}] : ((~(a.unread = "true")) \/ (a.rows = "true")) /\ ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((~(a.withheld = "true")) \/ (a.rows = "true")) /\ ((~(a.limited = "true")) \/ (a.rows = "true"))}
 
 Answer_drive ==
     /\ st.r_drive = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_drive = "failed"])
-       \/ \E a \in Answers_drive : st' = Norm([st EXCEPT !.r_drive = "ok", !.c_drive_refused = a.refused, !.c_drive_rows = a.rows, !.c_drive_withheld = a.withheld, !.c_drive_limited = a.limited])
+       \/ \E a \in Answers_drive : st' = Norm([st EXCEPT !.r_drive = "ok", !.c_drive_refused = a.refused, !.c_drive_rows = a.rows, !.c_drive_withheld = a.withheld, !.c_drive_limited = a.limited, !.c_drive_unread = a.unread])
 
 Answers_file == {a \in [outcome : {"opened", "waiting", "refused"}, digest : {"verified", "not_sent"}, builtin : {"false", "true"}, extra : {"false", "true"}] : ((a.outcome = "opened") \/ (a.digest = "not_sent")) /\ ((a.outcome = "opened") \/ (~(a.builtin = "true"))) /\ ((a.outcome = "opened") \/ (~(a.extra = "true")))}
 
@@ -156,12 +157,6 @@ Press_add_household ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(st)))}}
 
-Press_add_room ==
-    /\ st.sheet = "none"
-    /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(st)))}}
-
 Press_picker_open ==
     /\ st.sheet = "none"
     /\ ((st.x_circle # "federation") /\ (~(st.l_picker = "true")))
@@ -170,13 +165,13 @@ Press_picker_open ==
 
 Press_add_room_choose ==
     /\ st.sheet = "none"
-    /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")))
+    /\ ((st.x_circle \in {"community", "affiliations"}) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_choosing_true(st)}}
 
 Press_pick_room ==
     /\ st.sheet = "none"
-    /\ (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.l_choosing = "true"))
+    /\ (((st.x_circle \in {"community", "affiliations"}) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.l_choosing = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_add(Set_whole_sent_false(Set_add_result_none(Set_choosing_false(st))))}}
 
@@ -258,7 +253,6 @@ Next ==
     \/ Press_list_retry
     \/ Press_add
     \/ Press_add_household
-    \/ Press_add_room
     \/ Press_picker_open
     \/ Press_add_room_choose
     \/ Press_pick_room
@@ -387,10 +381,13 @@ Inv_L3_file_honest_zero ==
 Inv_L3_sent_sent_count_only_while_pending ==
     (((st.x_circle # "federation") /\ (st.w_add = "pending")) /\ ((st.x_circle # "federation") /\ (st.w_add = "pending"))) => (st.w_add = "pending")
 Inv_L3_drawn_only_when_answered ==
-    (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
+    (((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.x_circle \in {"community", "affiliations"})) /\ (st.c_drive_unread = "true")) => st.r_drive = "ok")
+    /\ (((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.x_circle \in {"community", "affiliations"})) /\ (st.c_drive_unread = "true")) => st.r_drive = "ok")
+    /\ (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
     /\ ((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.c_drive_withheld = "true")) => st.r_drive = "ok")
     /\ (((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) => st.r_drive = "ok")
     /\ ((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.c_drive_limited = "true")) => st.r_drive = "ok")
+    /\ ((((((((st.x_circle # "federation") /\ ((st.x_circle \in {"self", "community", "affiliations"}) \/ (((st.r_households = "ok") /\ (~(st.c_households_refused = "true"))) /\ (st.c_households_picked = "true")))) /\ ((st.r_drive = "ok") /\ (~(st.c_drive_refused = "true")))) /\ (st.c_drive_rows = "true")) /\ (st.l_receipt_open = "true")) /\ (st.r_meta = "ok")) /\ (~(st.c_meta_refused = "true"))) => st.r_meta = "ok")
     /\ (((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) => st.r_file = "ok")
     /\ ((((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) /\ (st.c_file_builtin = "true")) => st.r_file = "ok")
     /\ ((((st.r_file = "ok") /\ (st.c_file_outcome = "opened")) /\ (st.c_file_extra = "true")) => st.r_file = "ok")

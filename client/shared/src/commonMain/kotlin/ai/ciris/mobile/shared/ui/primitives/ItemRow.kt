@@ -134,7 +134,7 @@ fun ItemRow(
                     )
                     for (chip in chips) Box(Modifier.align(Alignment.CenterVertically)) { Chip(chip) }
                 }
-                if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (meta != null) Text(meta, style = if (metaMono) type.signed else type.body, color = t.mute, maxLines = if (metaMono) 1 else 2, overflow = TextOverflow.Ellipsis)
                 if (secondary != null) {
                     val m = if (secondaryTag != null) Modifier.testable(secondaryTag, secondary) else Modifier
                     Text(secondary, style = type.body, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
@@ -152,7 +152,7 @@ fun ItemRow(
                 onClick = openReceipt,
                 modifier = Modifier.size(36.dp).testableWithHandler("btn_receipt_${receipt!!.id}") { openReceipt() },
             ) {
-                Glyph(GlyphName.RECEIPT, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.receipt_open"))
+                Glyph(GlyphName.INFO, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.call_path_details"))
             }
         }) else null,
     )

@@ -234,7 +234,6 @@ fun householdReceipt(family: FamilyDto): Receipt {
         dimension = Dim.hardCaseKind,
         dimensionValue = wire(env?.dimension),
         rule = Fact.NotSent,
-        holders = null,
     )
 }
 

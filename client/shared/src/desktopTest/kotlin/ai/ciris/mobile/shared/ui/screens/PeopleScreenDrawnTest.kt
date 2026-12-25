@@ -34,6 +34,7 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import ai.ciris.mobile.shared.ui.primitives.ReceiptTags
 import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
@@ -97,7 +98,8 @@ class PeopleScreenDrawnTest {
             listError?.let { throw it }
             return ContactListResponse(contacts = rows, total = rows.size)
         }
-        override suspend fun listRooms(nodeUrl: String): List<CommunityRoom> { groupsError?.let { throw it }; return emptyList() }
+        var groups = emptyList<CommunityRoom>()
+        override suspend fun listRooms(nodeUrl: String): List<CommunityRoom> { groupsError?.let { throw it }; return groups }
         override suspend fun listPeers() = FederationPeerListResponse()
         override suspend fun addContact(nodeUrl: String, keyId: String): AddContactResponse { added += keyId; return addAnswer(keyId) }
         override suspend fun contactCode(nodeUrl: String, nodes: String?) = throw NodeRefusal(null, null, 0)
@@ -376,14 +378,43 @@ class PeopleScreenDrawnTest {
     /** One sheet said "kept on this device only. Nothing was signed." above "taken off your contacts on all your devices". */
     @Test
     fun aReceiptDoesNotSayNothingWasSignedWhereARemovalReachesEveryDevice() {
-        val notSent = "This was not provided."
-        for ((ends, said) in listOf(true to notSent, false to "$notSent A contact kept on this device only. Nothing was signed.")) {
+        for ((ends, said) in listOf(true to null, false to "A contact kept on this device only. Nothing was signed.")) {
             val (vm, _) = model(Node(), ends = ends)
             people(vm) {
                 press(PeopleTags.receipt(ANN))
                 assertEquals(ends, "on all your devices" in drawn[PeopleTags.REMOVE_MEANS].orEmpty())
                 assertEquals(said, drawn["receipt_dimension"])
             }
+        }
+    }
+
+    // ── What a row says of a person (CSD-005 section 2) ──────────────────────
+
+    /** Beside "Open chat" there is no "Chat open", nobody has a question mark for a face, and their key's state is in the details. */
+    @Test
+    fun aRowShowsWhoItIsAndWhatIsNewAndTheKeysStateIsInTheDetails() {
+        val node = Node().apply {
+            rows = listOf(rows[0].copy(chatStarted = true), rows[1].copy(chatStarted = false, trust = ai.ciris.mobile.shared.models.federation.PeerTrustState.TRUSTED))
+        }
+        val (vm, _) = model(node)
+        people(vm) {
+            press("btn_receipt_$ANN")
+            assertEquals("Ann", drawn[ReceiptTags.TITLE])
+            assertFalse(PeopleTags.KEY_STATE in drawn)
+            assertEquals("Not provided: attesting_key_id, cohort_scope, dimension, consent:scope, trust", drawn[ReceiptTags.NOT_PROVIDED])
+            press("btn_receipt_close"); press("btn_receipt_$BEN")
+            assertEquals("Key accepted", drawn[PeopleTags.KEY_STATE])
+        }
+    }
+
+    /** The circle's name took the whole of a phone's row, and "Open" beside it was as wide as nothing. */
+    @Test
+    fun aGroupsOpenIsWholeOnAPhone() {
+        val node = Node().apply { groups = listOf(CommunityRoom(communityId = "g1", name = "Hill walkers", memberCount = 5, cohortScope = "community", isNotesRoom = false)) }
+        people(model(node).first, width = 720, density = Density(2f)) {
+            val (w, h) = sizes.getValue(PeopleTags.groupOpen("g1"))
+            assertTrue(w >= 60 && h >= 30, "Open is $w x $h: $sizes")
+            assertTrue(PeopleTags.groupScope("g1") in drawn)
         }
     }
 

@@ -61,6 +61,13 @@ private const val ROOM_FILE_PAGES = 20
 /** The open room's own row is read once per this many polls of 5 s, where the room was entered by its id. */
 internal const val ROOM_ROW_EVERY = 6
 
+/**
+ * The same where a chat stands open with somebody who has no name yet: on a device that was just added the chat is there
+ * at once and the name follows about a minute later (server 0.7.9). Sooner in the first two minutes, then as every room.
+ */
+internal const val UNNAMED_ROW_EVERY = 2
+internal const val UNNAMED_SOON_POLLS = 24
+
 /** The line drawn when a chat read or act got no readable answer. Not a node reason id. */
 const val CHAT_NO_ANSWER: String = "mobile.chat_no_answer"
 
@@ -124,6 +131,12 @@ class UserChatViewModel(
      */
     val roster: StateFlow<RoomRosterRead> = _roster.asStateFlow()
     private var rosterJob: Job? = null
+
+    /** Nothing read so far names the other person of this chat of two. */
+    private fun otherIsUnnamed(): Boolean {
+        val read = _roster.value as? RoomRosterRead.Known ?: return true
+        return listOfNotNull(read.room.chatWith, roomContactKeyId).none { !read.aliases[it].isNullOrBlank() }
+    }
 
     private fun loadRoster(node: String, communityId: String, epoch: Long, quiet: Boolean = false) {
         if (!readsRoomRow) return
@@ -881,6 +894,7 @@ class UserChatViewModel(
             _readFailed.value = false
             rosterJob?.cancel()
             _roster.value = RoomRosterRead.NotAsked
+            rowTicks = 0
             // Until the node says otherwise, a new room is not known to be
             // waiting on anyone — and must not inherit the last room's wait.
             _pairPhase.value = PairPhase.OPEN
@@ -1417,10 +1431,14 @@ class UserChatViewModel(
         val id = _community.value?.communityId ?: return null
         val node = roomNodeUrl ?: return null
         val epoch = entryEpoch
-        // A room entered by its id can become a contact's chat while it is open, once who invited is proven. It is the
-        // same room: its own row is read again now and then, and only its title follows. Never beside a read of it
-        // that is out, and part of this quiet read, so the next one waits for it too (CIRISClient#647).
-        val row = if (roomContactKeyId == null && ++rowTicks % ROOM_ROW_EVERY == 0 && rosterJob?.isActive != true) {
+        // A room entered by its id can become a contact's chat while it is open, once who invited is proven; and a
+        // contact's chat can be open before the contact has a name. It is the same room: its own row is read again now
+        // and then, and only its title follows. Never beside a read of it that is out, and part of this quiet read, so
+        // the next one waits for it too (CIRISClient#647).
+        val unnamed = roomContactKeyId != null && otherIsUnnamed()
+        if (roomContactKeyId == null || unnamed) rowTicks++
+        val every = if (unnamed && rowTicks <= UNNAMED_SOON_POLLS) UNNAMED_ROW_EVERY else ROOM_ROW_EVERY
+        val row = if ((roomContactKeyId == null || unnamed) && rowTicks % every == 0 && rosterJob?.isActive != true) {
             loadRoster(node, id, epoch, quiet = true)
             rosterJob
         } else null

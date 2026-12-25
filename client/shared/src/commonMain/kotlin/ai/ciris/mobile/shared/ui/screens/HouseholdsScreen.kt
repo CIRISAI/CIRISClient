@@ -176,7 +176,10 @@ fun HouseholdPanel(
     confirming?.let { act ->
         if (family != null) HouseholdConfirm(act, family, viewModel.governance(family), viewModel::confirmHouseholdAct, viewModel::cancelConfirm)
     }
-    receiptFor?.let { ReceiptSheet(receipt = it, onDismiss = { receiptFor = null }) }
+    receiptFor?.let { r ->
+        val of = (viewModel.load.value as? HouseholdsLoad.Loaded)?.families?.firstOrNull { HouseholdTags.slug(it.familyId) == r.id }
+        ReceiptSheet(receipt = r, title = of?.name?.takeIf { it.isNotBlank() } ?: localizedString("households.field_name"), onDismiss = { receiptFor = null })
+    }
 }
 
 /**
@@ -233,7 +236,7 @@ fun HouseholdMembersScreen(
                         ListState.Empty(localizedString("households.no_household"), glyph = GlyphName.HOME),
                         tag = HouseholdTags.MEMBERS_NO_HOUSEHOLD,
                         action = {
-                            CirisTextButton(localizedString("households.go_rules"), tag = HouseholdTags.MEMBERS_GO_RULES, onClick = onOpenHousehold)
+                            CirisTextButton(localizedString("households.create_title"), tag = HouseholdTags.MEMBERS_GO_RULES, onClick = onOpenHousehold)
                         },
                     )
                     return@Column

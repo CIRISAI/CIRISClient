@@ -157,8 +157,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "bd659f9262b3419a465bdc20ca7db6c61838bcbf",
-  "date": "2026-12-24",
+  "commit": "dc021f5007f3462ec337c916fabf3cc8dcc834ba",
+  "date": "2026-12-25",
   "client_version": "0.7.2"
  },
  "schema": "ciris-client-status/1",
@@ -616,7 +616,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "testable",
    "model": {
     "kind": "checked",
-    "states": 5,
+    "states": 6,
     "parts": 0
    },
    "cases": {
@@ -655,7 +655,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1370111,
+    "states": 2688519,
     "parts": 0
    },
    "cases": {
@@ -672,13 +672,13 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "receipt-subject-not-served",
      "card": "the receipt says who a file is about, from the row's subject_key_ids (CSD-006; section 3.3)",
-     "code": "no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt draws \"This was not provided.\" and guesses nobody. 0.6: pending (CIRISServer)",
+     "code": "no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt names it as not provided and guesses nobody. 0.6: pending (CIRISServer)",
      "issue": "CIRISServer#1026"
     },
     {
      "id": "receipt-rule-not-served",
      "card": "the receipt says the rule a file follows, from the consent scope its row was placed under (CSD-006; section 3.3)",
-     "code": "no node sends a consent scope on a file row, so fileReceipt draws \"This was not provided.\". 0.6: pending (CIRISServer)",
+     "code": "no node sends a consent scope on a file row, so fileReceipt names it as not provided. 0.6: pending (CIRISServer)",
      "issue": "CIRISServer#1026"
     },
     {
@@ -2320,7 +2320,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "write-no-answer-as-refusal",
      "card": "a write with no answer (nothing back, a 5xx) is drawn as not known, never as the node's no, and the list is read again, since the grant may have been signed (CSD/5 section 5.1, three outcomes)",
-     "code": "act() turns every exception into one error line, delegations_error, \"Couldn't <act>: <message>\" for anything but 401, 403 and a code's 404; nothing is read again after a write that failed, so a grant signed before a later error (v0.5.255 delegate emits the edge, then can still answer 500) is not shown",
+     "code": "act() turns every exception into one error line, delegations_error. A no is said in the person's words and a silence as \"it isn't known\", under the one tag; nothing is read again after a write that failed, so a grant signed before a later error (v0.5.255 delegate emits the edge, then can still answer 500) is not shown",
      "issue": "CIRISClient#732"
     },
     {
@@ -2372,9 +2372,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "issue": "CIRISClient#732"
     },
     {
-     "id": "words-built-in-code",
+     "id": "scope-id-drawn",
      "card": "every word the screen draws is in the person's language, from the bundle, and names no wire id",
-     "code": "English literals in code: the pane titles (\"Offer a code\", \"Approve a code\", \"Manage\"), \"Generate an offer code\", \"New fed-ID\", \"Existing fed-ID\", \"Choose from Contacts\", \"Change identity (...)\", \"Or paste a key_id manually\", \"Existing fed-ID key_id\", the Copy buttons' \"Copy <label>\", \"Generate offer code\", \"Host\", \"PIN\", \"Claim URL\", \"Client\", \"Hand this URL + PIN over; it expires in N minutes.\", \"Done\", \"Copied\", the arrow's \"Back\", and the view model's \"Sign in as the owner first.\", \"Enter the existing fed-ID key_id, or switch to creating a new one.\", \"Enter the code you want to refuse (e.g. ABCD-1234).\", \"Couldn't <act>: ...\", \"Refused — the code ... can no longer be used to act for you.\" (untrue on 0.5.x, where a refused code can still be approved, section 3) and \"Revoked <id>.\"; each row draws its raw scope id (owner:act-on-behalf)",
+     "code": "each row of Manage draws its raw scope id (owner:act-on-behalf)",
      "issue": "CIRISClient#732"
     }
    ],
