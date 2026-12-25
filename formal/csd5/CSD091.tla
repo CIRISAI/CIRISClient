@@ -400,4 +400,5 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
 ================================================================

@@ -214,6 +214,23 @@ class ChatPreviewTest {
         assertEquals(plants, plants.encodeToByteArray().decodeToString())
     }
 
+    /** A file's ending says what it is: it is there at any text size, on a small phone too. */
+    @Test
+    fun aFilesEndingIsThereAtAnyTextSize() {
+        for (font in listOf(1f, 1.3f, 2f)) for (name in listOf("beds-2027.pdf", "minutes of the meeting on the last Saturday of October, corrected.docx")) {
+            FirstRunKit.Scene(360, 640, 2f, font) {
+                CirisTheme(Ground.PAPER, ColorTheme.DEFAULT) {
+                    MessageBubble(MessageLook("1", false, null, who = "Sam", circle = "sam", circleName = "Sam", file = FileLook(name, "340 KB", GlyphName.FILE, "Open")))
+                }
+            }.use { s ->
+                s.frames(4)
+                val shown = FirstRunKit.registered["txt_chat_file_name.1"]?.text.orEmpty()
+                assertTrue(shown.endsWith(name.takeLast(5)) && shown.first() == name.first(), "at $font: $shown")
+                if (name.length < 20) assertEquals(name, shown, "at $font")
+            }
+        }
+    }
+
     @Test
     fun namesStandInARowAsTheLanguageWritesThem() {
         val two = listOf("A", "B")

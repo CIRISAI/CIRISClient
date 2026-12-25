@@ -511,6 +511,18 @@
    }
   },
   {
+   "id": "file_name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_file_name.<message>"
+   }
+  },
+  {
    "id": "time",
    "primitive": "FieldRow",
    "bound_to": {

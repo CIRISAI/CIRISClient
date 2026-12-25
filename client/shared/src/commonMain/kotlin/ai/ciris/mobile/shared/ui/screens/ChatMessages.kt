@@ -375,26 +375,34 @@ private fun Answered(words: String, says: String, id: String, onOpen: (() -> Uni
 private fun Carried(f: FileLook, id: String, onOpen: () -> Unit) {
     val t = CirisTheme.tokens
     val says = listOf(f.name, f.size).filter { it.isNotBlank() }.joinToString(" · ")
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.sizeIn(minHeight = 44.dp).testable("txt_chat_inline_file.$id", says)) {
-        Box(Modifier.size(grown(36.dp)).clip(RoundedCornerShape(8.dp)).background(t.sunken), contentAlignment = Alignment.Center) {
-            Glyph(f.glyph, size = grown(20.dp), tint = t.dim)
-        }
-        Column(Modifier.padding(horizontal = 10.dp).weight(1f, fill = false)) {
-            if (f.name.isNotEmpty()) FileName(f.name)
-            // A number and its unit stay in their order in a line that runs the other way.
-            if (f.size.isNotEmpty()) Text("\u2066${f.size}\u2069", fontSize = 12.sp, lineHeight = 16.sp, color = t.mute)
-        }
+    // Beside large text Open would leave the name no room: it stands under it then.
+    val under = LocalDensity.current.fontScale > 1.3f
+    val open: @Composable () -> Unit = {
         f.open?.let {
-            Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 44.dp).testableClickable("btn_chat_attachment_$id", it) { onOpen() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testableClickable("btn_chat_attachment_$id", it) { onOpen() }, contentAlignment = Alignment.Center) {
                 Text(it, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
             }
         }
+    }
+    Column(Modifier.testable("txt_chat_inline_file.$id", says)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.sizeIn(minHeight = 44.dp)) {
+            Box(Modifier.size(grown(36.dp)).clip(RoundedCornerShape(8.dp)).background(t.sunken), contentAlignment = Alignment.Center) {
+                Glyph(f.glyph, size = grown(20.dp), tint = t.dim)
+            }
+            Column(Modifier.padding(horizontal = 10.dp).weight(1f, fill = false)) {
+                if (f.name.isNotEmpty()) FileName(f.name, id)
+                // A number and its unit stay in their order in a line that runs the other way.
+                if (f.size.isNotEmpty()) Text("\u2066${f.size}\u2069", fontSize = 12.sp, lineHeight = 16.sp, color = t.mute)
+            }
+            if (!under) open()
+        }
+        if (under) open()
     }
 }
 
 /** A file's name on two lines at most. One that is longer is cut in the middle: its ending says what it is. */
 @Composable
-private fun FileName(name: String) {
+private fun FileName(name: String, id: String) {
     val style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, color = CirisTheme.tokens.ink)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -403,7 +411,7 @@ private fun FileName(name: String) {
         val shown = remember(name, room, density) {
             cutInTheMiddle(name) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = room)).hasVisualOverflow }
         }
-        Text(shown, style = style, maxLines = 2)
+        Text(shown, style = style, maxLines = 2, modifier = Modifier.testable("txt_chat_file_name.$id", shown))
     }
 }
 

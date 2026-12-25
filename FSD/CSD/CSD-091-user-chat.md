@@ -653,6 +653,8 @@ instances:
   # In the place of what somebody wrote whom this device refuses (CSD-152): one line, with Show and Hide.
   # The day's own line, over its first message.
   - {id: day, primitive: FieldRow, of: room, per: day, present: "populated and room.extras", was: "txt_chat_day.$it"}
+  # A long name is cut in the middle and keeps its ending.
+  - {id: file_name, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_file_name.$id"}
   - {id: time, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_time.${m.id}"}
   - {id: blocked, primitive: FieldRow, of: room, per: row, present: "populated and room.extras", was: "txt_chat_blocked.$key"}
   # Somebody is blocked and a member here isn't known yet (CSD-152). The model says neither, as for `blocked`.
