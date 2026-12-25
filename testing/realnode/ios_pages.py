@@ -37,7 +37,9 @@ def press(pattern, name, must=True, wait=12):
     if not t:
         if must: missing.append(f"{name} ({pattern})"); print(f"   NOT THERE: {name} ({pattern})", flush=True)
         return None
-    a = ask("/click", {"testTag": t[0]}); shot(name)
+    a = ask("/click", {"testTag": t[0]})
+    if not a.get("success"): ask("/scroll", {"testTag": t[0]}); time.sleep(1); a = ask("/click", {"testTag": t[0]})       # below the fold
+    shot(name)
     if not a.get("success"): missing.append(f"{name}: {a.get('error')}")
     seen.append(name); return t[0]
 
