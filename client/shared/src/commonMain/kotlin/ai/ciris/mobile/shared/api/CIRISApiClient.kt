@@ -12316,7 +12316,11 @@ class CIRISApiClient internal constructor(
                 requestedAt = null,
                 decidedAt = null,
                 reason = body.message,
-                lastRequest = body.lastRequest.takeIf { it != ai.ciris.api.models.PartnershipStatusResponse.NOT_SENT },
+                lastRequest = when (val last = body.lastRequest) {
+                    ai.ciris.api.models.PartnershipStatusResponse.NOT_SENT -> null
+                    null -> kotlinx.serialization.json.JsonNull // Sent, and none was asked.
+                    else -> last
+                },
             )
         } catch (e: Exception) {
             logException(method, e)

@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.ui.theme.Ground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -93,11 +94,11 @@ class ChatPreviewTest {
         val out = System.getenv("CIRIS_CHAT_PREVIEW")?.let { File(it) }
         for (ground in Ground.entries) {
             val name = if (ground == Ground.PAPER) "light" else "dark"
-            FirstRunKit.Scene(390, 844, 2f) { FirstRunKit.Themed(ground) { Page("The plot", "4 people: Ada, Sam, Ada's AI assistant and you", "") { Group() } } }.use { s ->
+            FirstRunKit.Scene(390, 844, 2f) { CirisTheme(ground, ColorTheme.DEFAULT) { Page("The plot", "4 people: Ada, Sam, Ada's AI assistant and you", "") { Group() } } }.use { s ->
                 s.frames(3); assertTrue("card_message_7" in FirstRunKit.registered)
                 out?.let { FirstRunKit.writePng(s.last!!, File(it, "phone-$name.png")) }
             }
-            FirstRunKit.Scene(900, 640, 1.5f) { FirstRunKit.Themed(ground) { Page("Ada Berg", "You and Ada Berg", "On its way") { Pair() } } }.use { s ->
+            FirstRunKit.Scene(900, 640, 1.5f) { CirisTheme(ground, ColorTheme.DEFAULT) { Page("Ada Berg", "You and Ada Berg", "On its way") { Pair() } } }.use { s ->
                 s.frames(3); assertTrue("card_message_6" in FirstRunKit.registered)
                 out?.let { FirstRunKit.writePng(s.last!!, File(it, "window-$name.png")) }
             }

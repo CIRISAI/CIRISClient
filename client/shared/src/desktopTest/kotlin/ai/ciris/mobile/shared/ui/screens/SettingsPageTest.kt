@@ -520,7 +520,8 @@ class SettingsPageTest {
         val opening = app.substringAfter("if (!assistantSetupDue.isDue()) return@LaunchedEffect").substringBefore("\n    }")
         assertTrue("setupViewModel.beginForOwner()" in opening && "currentScreen = Screen.Setup" in opening, opening)
         for (end in listOf("onLeave = {", "onSetupComplete = { session ->")) {
-            assertTrue("assistantSetupDue.done()" in app.substringAfter(end).lineSequence().take(3).joinToString("\n"), end)
+            // A call has an `onLeave` too.
+            assertTrue(app.split(end).drop(1).any { "assistantSetupDue.done()" in it.lineSequence().take(3).joinToString("\n") }, end)
         }
     }
 }
