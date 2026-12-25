@@ -214,7 +214,7 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit
             )
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
-        StopEverything(onStop, compact)
+        StopEverything(onStop, compact, Modifier.alignBy { it.measuredHeight / 2 })
     }
 }
 
@@ -225,19 +225,18 @@ internal val LocalShellStage = androidx.compose.runtime.staticCompositionLocalOf
 
 /** CSD-145's stop, the same control wherever the top line is drawn: at its end, in the person's own ground or on the dark one. Nothing for a session that can't stop the AI assistant. */
 @Composable
-internal fun StopEverything(onStop: (() -> Unit)?, compact: Boolean) {
+internal fun StopEverything(onStop: (() -> Unit)?, compact: Boolean, modifier: Modifier = Modifier) {
     if (onStop == null) return
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     // The place to press is larger than what is drawn: 48 dp on a phone, 40 dp where there is a pointer.
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.sizeIn(minWidth = if (compact) 48.dp else 40.dp, minHeight = if (compact) 48.dp else 40.dp).clip(CirisShape.chip)
+        modifier = modifier.sizeIn(minWidth = if (compact) 48.dp else 40.dp, minHeight = if (compact) 48.dp else 40.dp).clip(CirisShape.chip)
             .testableClickable(NavTags.STOP_TAG, localizedString("nav.stop_everything")) { onStop() },
     ) {
         Row(
             modifier = Modifier
-                .alignBy { it.measuredHeight / 2 }
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
                 .border(CirisShape.hairlineWidth, t.danger.copy(alpha = 0.45f).compositeOver(t.ground), CirisShape.chip)
