@@ -673,17 +673,18 @@ instances:
   - {id: revise_note, primitive: FieldRow, present: revise_note}
   # CSD-065's RevealConfirm, over a withheld row.
   - {id: reveal_confirm, primitive: CardShell, present: revealing}
-  # What proves a message, from its menu, and a picture's safe copy, whole. The model holds neither as open.
-  - {id: details, primitive: CardShell, was: sheet_chat_details}
-  - {id: picture, primitive: CardShell, was: sheet_chat_picture}
+  # What proves a message, from its menu, and a picture's safe copy, whole. The model holds neither as open: they stand
+  # with the rest that only some messages bring (`room.extras`), so that no plan waits for a sheet nobody opened.
+  - {id: details, primitive: CardShell, of: room, present: "populated and room.extras", was: sheet_chat_details}
+  - {id: picture, primitive: CardShell, of: room, present: "populated and room.extras", was: sheet_chat_picture}
   # The menu of one message, and under an entry that can't be pressed now, why.
   - {id: message_menu, primitive: CardShell, of: room, per: message, present: "populated and room.extras", was: "card_menu_${m.id}"}
   - {id: message_menu_why, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "${a.tag}_why"}
   - {id: details_signed_by, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_provenance_message_${message.attestationId}"}
-  - {id: details_time, primitive: FieldRow}
-  - {id: details_encrypted, primitive: FieldRow}
-  - {id: details_type, primitive: FieldRow}
-  - {id: details_status, primitive: FieldRow}
+  - {id: details_time, primitive: FieldRow, of: room, present: "populated and room.extras"}
+  - {id: details_encrypted, primitive: FieldRow, of: room, present: "populated and room.extras"}
+  - {id: details_type, primitive: FieldRow, of: room, present: "populated and room.extras"}
+  - {id: details_status, primitive: FieldRow, of: room, present: "populated and room.extras"}
   - {id: length_counter, primitive: FieldRow, present: "draft != blank and not joining", was: chat_length_counter}
   - {id: body, primitive: Field, var: draft, present: "not joining"}
   - {id: room_files, primitive: CardShell, present: "files_open and room = ok", was: chat_room_files_panel}
