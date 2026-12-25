@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Asked
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Companion.BROKEN
@@ -29,15 +31,13 @@ class SchedulerWireTest {
     private val assistant = AssistantStub()
     private lateinit var vm: SchedulerViewModel
 
+    private val savedWords = LocalizationHelper.getManager()
+
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         // A reason counts as known by the sentence the app has for it.
-        val words = ai.ciris.mobile.shared.localization.LocalizationManager(
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Default), ai.ciris.mobile.shared.platform.SecureStorage(),
-            ai.ciris.mobile.shared.localization.LocalizationResourceLoader(),
-        )
-        runBlocking { words.initialize() }
+        LocalizationHelper.setManager(FirstRunKit.english)
         assistant.says = ::served
         vm = SchedulerViewModel(assistant.client)
     }
@@ -46,6 +46,7 @@ class SchedulerWireTest {
     fun tearDown() {
         stopViewModels(listOf(vm))
         assistant.close()
+        LocalizationHelper.setManager(savedWords)
         Dispatchers.resetMain()
     }
 
