@@ -88,6 +88,7 @@ RULES: tuple = (
     Rule("files the Gradle build reads from outside client/", DESKTOP | IOS, (
         "packaging/aom/**", "THIRD_PARTY_NOTICES.txt")),
     Rule("the virtual microphone of the gradle job's call tests", DESKTOP, ("packaging/virtual_audio.sh",)),
+    Rule("how the gradle job cuts its desktop tests into JVMs", DESKTOP, (".github/desktop_tests.init.gradle",)),
     # The gradle job runs it over the classes it has just compiled (CIRISClient#535); wheels follows gradle in plan().
     Rule("the method-size budget the gradle job holds :shared to", frozenset({"gradle"}), (
         "packaging/check_method_size.py",)),
