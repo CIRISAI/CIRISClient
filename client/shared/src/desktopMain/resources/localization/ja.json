@@ -5070,7 +5070,7 @@
     "moderation_appeal_reversed": "異議申し立てにより、フラグは取り消されました。",
     "local_community_body": "ローカルコミュニティは、近くにいる人たちのためのものです。あなたの現在地に紐付いているため、おおよその位置情報を共有しており、かつ現在も共有している場合にのみ機能します。",
     "server_local_desc": "このデバイスで稼働しているCIRISを管理します。",
-    "server_closes_android": "CIRISは、アプリを離れて数分後に自動的に停止します。動いている間は、スマートフォンに通知が表示されます。",
+    "server_closes_android": "CIRISを離れると、約30秒後にスリープします。完全に閉じるには、スマートフォンの設定を開き、「アプリ」、「CIRIS」の順に進んで「強制停止」を押してください。",
     "server_closes_iphone": "CIRISを閉じるには、アプリをスワイプして終了してください。",
     "server_remote_desc": "別の場所で稼働しているノードに接続します。",
     "server_url_label": "ノードアドレス",

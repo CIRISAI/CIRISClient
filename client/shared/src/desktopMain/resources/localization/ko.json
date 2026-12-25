@@ -2026,7 +2026,7 @@
     "moderation_appeal_reversed": "이의 제기에서 플래그가 취소되었습니다.",
     "local_community_body": "로컬 커뮤니티는 주변 사람들을 위한 것입니다. 현재 위치와 연결되어 있으므로, 대략적인 위치를 공유하고 있고 지금 공유 중일 때만 작동합니다.",
     "server_local_desc": "이 기기에서 실행 중인 CIRIS를 관리합니다.",
-    "server_closes_android": "앱을 나가고 몇 분이 지나면 CIRIS가 스스로 멈춥니다. 실행 중에는 휴대전화에 알림이 표시됩니다.",
+    "server_closes_android": "CIRIS에서 나가면 약 30초 후에 잠자기 상태가 됩니다. 완전히 닫으려면 휴대전화의 설정을 열고 앱, CIRIS로 들어가 강제 종료를 누르세요.",
     "server_closes_iphone": "CIRIS를 닫으려면 앱을 쓸어 넘겨 종료하세요.",
     "server_remote_desc": "다른 곳에서 실행 중인 노드에 연결합니다.",
     "server_url_label": "노드 주소",

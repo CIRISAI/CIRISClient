@@ -1711,7 +1711,7 @@
     "moderation_appeal_reversed": "La segnalazione è stata ribaltata in appello.",
     "local_community_body": "La Comunità Locale è per le persone vicine a te. È legata a dove ti trovi, quindi funziona solo se condividi la tua posizione approssimativa e la stai condividendo in questo momento.",
     "server_local_desc": "Gestisci CIRIS in esecuzione su questo dispositivo.",
-    "server_closes_android": "CIRIS si ferma da solo qualche minuto dopo che hai lasciato l'app. Finché è in funzione, il telefono mostra una notifica.",
+    "server_closes_android": "Quando esci da CIRIS, dopo circa mezzo minuto si addormenta. Per chiuderlo del tutto, apri le impostazioni del telefono, poi App, CIRIS, e premi Forza interruzione.",
     "server_closes_iphone": "Per chiudere CIRIS, fai scorrere via l'app.",
     "server_remote_desc": "Connettiti a un nodo in esecuzione altrove.",
     "server_url_label": "Indirizzo del nodo",

@@ -537,7 +537,7 @@ class ServerConnectionScreenDrawnTest {
         page(model(client(here.url), runtime)) {
             isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
             until("the sentence") { drawn("txt_server_closes") }
-            assertEquals("CIRIS stops by itself a few minutes after you leave the app. While it runs, your phone shows a notification.", text("txt_server_closes"))
+            assertEquals("When you leave CIRIS, it goes to sleep after about half a minute. To close it completely, open your phone's settings, then Apps, CIRIS, and press Force stop.", text("txt_server_closes"))
             assertFalse(drawn("btn_restart_server") || drawn("btn_stop_server"))
             here.close()
             isIn("error", ConnectionStatus.ERROR)

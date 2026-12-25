@@ -4753,7 +4753,7 @@
     "moderation_appeal_reversed": "The flag was reversed on appeal.",
     "local_community_body": "Local community is for the people near you. It is tied to where you are, so it works only if you share your rough location and are sharing it right now.",
     "server_local_desc": "Manage CIRIS running on this device.",
-    "server_closes_android": "CIRIS stops by itself a few minutes after you leave the app. While it runs, your phone shows a notification.",
+    "server_closes_android": "When you leave CIRIS, it goes to sleep after about half a minute. To close it completely, open your phone's settings, then Apps, CIRIS, and press Force stop.",
     "server_closes_iphone": "To close CIRIS, swipe the app away.",
     "server_remote_desc": "Connect to a node running somewhere else.",
     "server_url_label": "Node address",

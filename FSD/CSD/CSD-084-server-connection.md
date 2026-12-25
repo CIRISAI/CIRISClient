@@ -332,10 +332,13 @@ watched as ever meanwhile.
 can call ends both and lets them start again: the node's own stop route (`:4243`, CIRISServer `src/local_shutdown.rs`) ends
 the node alone, the assistant's `main()` goes on, and nothing could start the node before the app is closed; the
 assistant's route is at `:8080`, where the app sends nothing. A button that says afterwards that it couldn't is worse than
-none. In their place one sentence says how CIRIS is closed (`txt_server_closes`). On Android: it stops by itself a few
-minutes after the person leaves the app (`PythonRuntimeService`, 3 minutes), and the notification shows that it runs;
-swiping the app away does not end it sooner, because the service goes on. On an iPhone: swiping the app away ends it. Read
-from source, not tried on a phone. *Asked of CIRISAgent (CIRISClient#714):* one stop at the node's address that ends both,
+none. In their place the page says how CIRIS is closed (`txt_server_closes`). Read in CIRISAgent's apps at v3.1.2-stable,
+which are what people install, and not tried on a phone. On Android (`apps/android`, `NodeLifecycle.kt`): 30 s after the
+person leaves, the node sleeps; the service stays on purpose and its notification says "CIRIS is asleep"; swiping the app
+away does not end it (no `onTaskRemoved`), only Android's own limit for such a service does. So the sentence names the
+phone's own way, Apps, CIRIS, Force stop, in the words Android's settings have in each language (AOSP; there are none in
+Hausa and Yoruba, which describe it). On an iPhone (`apps/ios`): swiping the app away ends it. This repository's
+`client/androidApp` and `client/iosApp` are its own hosts and do otherwise. *Asked of CIRISAgent (CIRISClient#714):* one stop at the node's address that ends both,
 and a `main()` that can be called again.
 
 **Where the code differs.** In one place: the model can't say that a timed read

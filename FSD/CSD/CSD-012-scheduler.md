@@ -788,9 +788,8 @@ against CIRISAgent v3.0.13 and CIRISServer v0.7.5 for §2.1 and §3. Tests:
    `confirm: false`; the sheet goes, the row's act sends the DELETE, and gap
    `cancel-sent-without-confirm` is deleted.
 2. *Does a task created here ever run, and does it survive a restart?* From 3.1.3
-   on it does (§1). Up to 3.1.2, by the reading in §3, it does neither (CIRISAgent#1477, CIRISAgent#1478). **CIRISAgent
-   decides** what is true and what the route should do; until then this screen
-   offers a Create whose task is quarantined when it falls due.
+   on it does (§1). Up to 3.1.2, by the reading in §3, it does neither (CIRISAgent#1477, CIRISAgent#1478). Answered
+   by CIRISAgent, 2026-12-24.
 3. *Should a quarantined row offer a way to clear it?* The DELETE clears one, and
    the screen draws Cancel only on PENDING and ACTIVE rows. **The owner decides.**
 4. *Should this device remind a person of a task it created, and offer the

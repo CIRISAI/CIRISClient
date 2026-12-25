@@ -4625,7 +4625,7 @@
     "moderation_appeal_reversed": "该标记在申诉中被撤销。",
     "local_community_body": "本地社区面向您附近的人。它与您所在的位置相关联，因此只有在您共享大致位置且当前正在共享时才能使用。",
     "server_local_desc": "管理在此设备上运行的 CIRIS。",
-    "server_closes_android": "您离开应用几分钟后，CIRIS 会自行停止。运行期间，您的手机会显示一条通知。",
+    "server_closes_android": "您离开CIRIS后，它大约半分钟后会进入睡眠。要完全关闭它，请打开手机的设置，依次进入“应用”、“CIRIS”，然后点按“强行停止”。",
     "server_closes_iphone": "要关闭 CIRIS，请将应用划掉。",
     "server_remote_desc": "连接到在其他地方运行的节点。",
     "server_url_label": "节点地址",

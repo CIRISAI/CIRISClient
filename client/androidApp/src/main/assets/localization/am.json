@@ -5088,7 +5088,7 @@
     "moderation_appeal_reversed": "ምልክቱ በይግባኝ ተሽሯል።",
     "local_community_body": "የአካባቢ ማህበረሰብ በአቅራቢያዎ ላሉ ሰዎች ነው። ከእርስዎ ቦታ ጋር የተሳሰረ ነው፤ ስለዚህ የሚሰራው ግምታዊ ቦታዎን ካጋሩ እና አሁንም እያጋሩት ከሆነ ብቻ ነው።",
     "server_local_desc": "በዚህ መሣሪያ ላይ የሚሰራውን CIRIS አስተዳድር።",
-    "server_closes_android": "ከመተግበሪያው ከወጡ ከጥቂት ደቂቃዎች በኋላ CIRIS በራሱ ይቆማል። እየሰራ ባለበት ጊዜ ስልክዎ ማሳወቂያ ያሳያል።",
+    "server_closes_android": "ከCIRIS ሲወጡ ከግማሽ ደቂቃ ገደማ በኋላ ይተኛል። ሙሉ በሙሉ ለመዝጋት የስልክዎን ቅንብሮች ይክፈቱ፣ ከዚያ መተግበሪያዎች፣ CIRIS፣ እና በኃይል ማቆም የሚለውን ይጫኑ።",
     "server_closes_iphone": "CIRISን ለመዝጋት መተግበሪያውን በማንሸራተት ያስወግዱት።",
     "server_remote_desc": "በሌላ ቦታ የሚሰራ ኖድ ጋር ተገናኝ።",
     "server_url_label": "የኖድ አድራሻ",

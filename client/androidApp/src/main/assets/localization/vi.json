@@ -4722,7 +4722,7 @@
     "moderation_appeal_reversed": "Cờ đã bị bác bỏ sau kháng nghị.",
     "local_community_body": "Cộng đồng địa phương dành cho những người gần bạn. Nó gắn liền với nơi bạn đang ở, nên chỉ hoạt động nếu bạn chia sẻ vị trí ước lượng của mình và đang chia sẻ ngay bây giờ.",
     "server_local_desc": "Quản lý CIRIS đang chạy trên thiết bị này.",
-    "server_closes_android": "CIRIS tự dừng vài phút sau khi bạn rời khỏi ứng dụng. Trong khi CIRIS đang chạy, điện thoại của bạn hiển thị một thông báo.",
+    "server_closes_android": "Khi bạn rời khỏi CIRIS, nó sẽ ngủ sau khoảng nửa phút. Để đóng hoàn toàn, hãy mở phần cài đặt của điện thoại, rồi vào Ứng dụng, CIRIS và nhấn Buộc dừng.",
     "server_closes_iphone": "Để đóng CIRIS, hãy vuốt ứng dụng ra khỏi màn hình.",
     "server_remote_desc": "Kết nối tới một nút đang chạy ở nơi khác.",
     "server_url_label": "Địa chỉ nút",

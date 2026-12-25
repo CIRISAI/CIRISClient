@@ -1966,7 +1966,7 @@
     "moderation_appeal_reversed": "Le signalement a été annulé en appel.",
     "local_community_body": "La Communauté Locale est destinée aux personnes près de vous. Elle est liée à l'endroit où vous vous trouvez ; elle ne fonctionne donc que si vous partagez votre position approximative et que vous la partagez en ce moment même.",
     "server_local_desc": "Gérez CIRIS en cours d'exécution sur cet appareil.",
-    "server_closes_android": "CIRIS s'arrête de lui-même quelques minutes après que vous avez quitté l'application. Tant qu'il fonctionne, votre téléphone affiche une notification.",
+    "server_closes_android": "Quand vous quittez CIRIS, il se met en veille au bout d'une demi-minute environ. Pour le fermer complètement, ouvrez les paramètres de votre téléphone, puis Applications, CIRIS, et appuyez sur Forcer l'arrêt.",
     "server_closes_iphone": "Pour fermer CIRIS, balayez l'application hors de l'écran.",
     "server_remote_desc": "Connectez-vous à un nœud en cours d'exécution ailleurs.",
     "server_url_label": "Adresse du nœud",
