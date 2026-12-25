@@ -675,6 +675,16 @@
    }
   },
   {
+   "id": "delete_not_sent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = refused",
+   "tags": {
+    "root": "txt_data_delete_not_sent"
+   }
+  },
+  {
    "id": "erase_section",
    "primitive": "CardShell",
    "bound_to": null,

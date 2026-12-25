@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Asked
 import ai.ciris.mobile.shared.viewmodels.AssistantStub.Companion.BROKEN
@@ -29,9 +31,13 @@ class SchedulerWireTest {
     private val assistant = AssistantStub()
     private lateinit var vm: SchedulerViewModel
 
+    private val savedWords = LocalizationHelper.getManager()
+
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
+        // A reason counts as known by the sentence the app has for it.
+        LocalizationHelper.setManager(FirstRunKit.english)
         assistant.says = ::served
         vm = SchedulerViewModel(assistant.client)
     }
@@ -40,6 +46,7 @@ class SchedulerWireTest {
     fun tearDown() {
         stopViewModels(listOf(vm))
         assistant.close()
+        LocalizationHelper.setManager(savedWords)
         Dispatchers.resetMain()
     }
 
@@ -61,6 +68,8 @@ class SchedulerWireTest {
         "DELETE /v1/scheduler/tasks/t-1", "DELETE /v1/scheduler/tasks/t-2" -> 200 to """{"data":{"success":true}}"""
         else -> 404 to ""
     }
+
+    private fun why(id: String, english: String) = """{"detail":{"reason_id":"$id","message":"$english"}}"""
 
     private fun state() = vm.state.value
     private fun reads() = listOf(state().agent, state().counts, state().list)
@@ -263,6 +272,11 @@ class SchedulerWireTest {
         for ((answer, result) in listOf<Pair<Pair<Int, String>?, NotDone>>(
             STOPPED to NotDone.Declined("notice.stop.text"),
             (404 to """{"detail":"Task not found: t-1"}""") to NotDone.Declined(null),
+            // Assistant 3.1.3 says why by an id (routes/scheduler.py, `_REFUSALS`).
+            (404 to why("scheduler.task_not_found", "Task not found")) to NotDone.Declined("scheduler.task_not_found"),
+            (409 to why("scheduler.dream_not_cancellable", "A dream")) to NotDone.Declined("scheduler.dream_not_cancellable"),
+            (503 to why("scheduler.unavailable", "Not available")) to NotDone.Declined("scheduler.unavailable"),
+            (500 to why("scheduler.failed", "The agent's log says why")) to NotDone.NotKnown, // it may have failed half way
             (404 to "") to NotDone.NotKnown, // no AI assistant behind this device now: nobody has declined anything
             BROKEN to NotDone.NotKnown,
             null to NotDone.NotKnown,
