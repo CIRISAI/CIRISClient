@@ -50,10 +50,10 @@ class NewGroupDrawnTest {
         Dispatchers.resetMain()
     }
 
-    /** Where it is offered: the button that opens the card, the page's Refresh, and the row a group has there. */
-    private enum class Place(val open: String, val refresh: String, val row: (String) -> String) {
-        PEOPLE(PeopleTags.GROUP_NEW, PeopleTags.REFRESH, PeopleTags::group),
-        CHATS(ChatsOnNode.NEW_GROUP, ChatsOnNode.REFRESH, ChatsOnNode.Companion::room),
+    /** Where it is offered: the button that opens the card, the state of the page's list, and the row a group has there. */
+    private enum class Place(val open: String, val list: String, val row: (String) -> String) {
+        PEOPLE(PeopleTags.GROUP_NEW, PeopleTags.LIST_STATE, PeopleTags::group),
+        CHATS(ChatsOnNode.NEW_GROUP, ChatsOnNode.ROOMS_STATE, ChatsOnNode.Companion::room),
     }
 
     private val choir = GroupNode.group(GroupNode.ME, id = "e5f6", name = "Choir", needs = null)
@@ -64,7 +64,7 @@ class NewGroupDrawnTest {
         this["GET /v1/communities/e5f6"] = Says(body = choir)
     }
 
-    /** [place] over [node], once the group that is there has its row and the page asks nothing more. */
+    /** [place] over [node], once its list and the group that is there are drawn and the page asks nothing more. */
     private fun on(place: Place, node: GroupNode = GroupNode(), height: Int = 6000, test: PageOnNode.(GroupNode) -> Unit) = node.use {
         val chats = ChatsOnNode(node).also { made += it.models }
         val people = ContactsViewModel(CIRISApiClient(node.url), { node.url }, edition = { NodeEdition.EDITION_2 }).also { made += it }
@@ -76,7 +76,8 @@ class NewGroupDrawnTest {
                 ))
             }
         }.use { page ->
-            page.until("the groups there are") { page.drawn(place.row(ID)) }
+            page.state(place.list, "populated")
+            page.until("the group that is there") { page.drawn(place.row(ID)) }
             page.settled(node)
             page.test(node)
         }
@@ -149,7 +150,7 @@ class NewGroupDrawnTest {
     }
 
     // csd-case: CSD-102 found_node=failed
-    /** No answer is neither a yes nor a no. The page says so and that the list wants reading again; Refresh does, and there it is. */
+    /** No answer is neither a yes nor a no. The page says so and reads its list again: a group that was founded all the same is there. */
     @Test
     fun aFoundingWithNoAnswerIsNotKnownUntilTheListIsReadAgain() = onEach { place, node ->
         node[GroupNode.FOUND] = Says(cut = true, then = { node.hasTheChoir() })
@@ -157,7 +158,8 @@ class NewGroupDrawnTest {
         confirm("community_found")
         says(CommunityTags.WRITE_UNKNOWN, "mobile.community_write_unknown")
         assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.REFUSAL), "$place: ${tags()}")
-        press(place.refresh)
+        // Chats reads its list again every ten seconds, whatever happened; nobody has to wait for that here.
+        if (place == Place.CHATS) press(ChatsOnNode.REFRESH)
         until("$place: the group is in the list") { "Choir" in words(place.row("e5f6")) }
         assertEquals(1, node.sent(GroupNode.FOUND).size, "$place: asked once")
     }
@@ -166,7 +168,7 @@ class NewGroupDrawnTest {
     @Test
     fun theCardOnPeopleKeepsItsNameWhileItIsOutOfView() {
         val node = GroupNode()
-        node[GroupNode.CONTACTS] = Says(body = GroupNode.contacts(*Array(40) { "person-$it" to "Person $it" }))
+        node[GroupNode.CONTACTS] = Says(body = GroupNode.contacts(*Array(40) { "person-${it + 10}" to "Person ${it + 10}" }))
         fun PageOnNode.scroll(direction: String) {
             TestAutomationState.requestScroll("", direction, 100_000, "people")
             until("the list is scrolled") { TestAutomationState.scrollRequests.value == null }
@@ -175,7 +177,7 @@ class NewGroupDrawnTest {
             press(PeopleTags.GROUP_NEW)
             type(CommunityTags.CREATE_NAME, "Choir")
             scroll("down")
-            until("it is out of view") { !drawn(CommunityTags.CREATE_CARD) }
+            until("the last of them is in view, and the card is not") { drawn(PeopleTags.row("person-49")) && !drawn(CommunityTags.CREATE_CARD) }
             scroll("up")
             until("it is back") { drawn(CommunityTags.CREATE_CARD) }
             assertEquals("Choir", text(CommunityTags.CREATE_NAME))

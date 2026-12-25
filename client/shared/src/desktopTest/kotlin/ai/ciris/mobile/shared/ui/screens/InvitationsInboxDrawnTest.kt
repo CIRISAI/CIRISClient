@@ -125,7 +125,7 @@ class InvitationsInboxDrawnTest {
             Triple("one nobody proved", GroupNode.invitation("f607", "Choir", private = false, proven = false), unknown to cantTell),
             Triple("one that claims to be Bo's", GroupNode.invitation("f607", "Choir", private = false, proven = null, claims = "bo"), claimed to english("mobile.invite_unproven_cannot_tell")),
         )
-        // Whom somebody claims to be is named as the app has learnt it, which it does where People reads the contacts.
+        // Whom somebody claims to be is named as the app has learnt it: from the contacts, which it reads as soon as somebody is signed in.
         PersonNames.learn(mapOf("bo" to "Bo"))
         for ((case, row, says) in rows) onChats(invited(row)) {
             state(InviteTags.INBOX_STATE, "populated")
@@ -301,6 +301,7 @@ class InvitationsInboxDrawnTest {
             Says(cut = true) to "mobile.invites_no_answer",
             Says(503) to "mobile.invites_no_answer",
         )) onChats(invited()) { node ->
+            state(InviteTags.INBOX_STATE, "populated")
             val before = node.asked(GroupNode.INBOX)
             node["POST /v1/self/invites/f607/$act"] = says
             press(if (act == "accept") InviteTags.accept("f607") else InviteTags.decline("f607"))
