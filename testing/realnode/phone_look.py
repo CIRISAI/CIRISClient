@@ -39,7 +39,7 @@ try:
     for x in (b, c): add(a, x); add(x, a)
     room = a.api("POST", "/v1/communities", {"name": "Garden"})[1]["community_id"]
     for i, x in enumerate((b, c)): until("invited", lambda: a.api("POST", f"/v1/communities/{room}/invites", {"key_id": x.c["person"]}, timeout=60)[0] in OK, 120, 3); join(x, room); seats(room, i + 2)
-    write(b, room, "The tomatoes are ripe. Who comes on Saturday?"); write(c, room, "I do, with two baskets."); write(b, room, "And bring the long ladder.")
+    write(b, room, "The tomatoes are ripe. Who comes on Saturday?"); write(c, room, "I do, with two baskets."); write(b, room, "And bring the long ladder."); write(b, room, "And gloves, if you have some.")
     # ── the group, its messages and their menus ──
     press(a, "destination_chats", "chats"); press(a, rf"btn_community_chats_open_room\..*", "group"); time.sleep(4); look(a, "group-with-messages")
     mine = lambda words: next((e.test_tag.removeprefix("chat_msg_") for e in a.d.tree() if e.test_tag.startswith("chat_msg_") and (e.text or "") == words), None)
