@@ -32,6 +32,12 @@ class SchedulerWireTest {
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
+        // A reason counts as known by the sentence the app has for it.
+        val words = ai.ciris.mobile.shared.localization.LocalizationManager(
+            kotlinx.coroutines.CoroutineScope(Dispatchers.Default), ai.ciris.mobile.shared.platform.SecureStorage(),
+            ai.ciris.mobile.shared.localization.LocalizationResourceLoader(),
+        )
+        runBlocking { words.initialize() }
         assistant.says = ::served
         vm = SchedulerViewModel(assistant.client)
     }
