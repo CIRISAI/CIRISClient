@@ -23,7 +23,12 @@ def look(name):
 def press(p, name, wait=25):
     f = until(p, lambda: has(p), wait, .4, soft=True)
     if not f: bad.append(f"{name}: {p}"); b.say(f"NOT THERE: {p} for {name}; {[e.test_tag for e in app.tree()][:40]}"); look(f"{name}-missing"); return False
-    app.click(f[0].test_tag); look(name); return True
+    for i in range(8):
+        try: app.click(f[0].test_tag); break
+        except DriverError as e:                                          # below the fold
+            if i == 7 or "off screen" not in str(e): raise
+            app._call("POST", "/scroll", {"testTag": f[0].test_tag, "amount": 600}); time.sleep(1)
+    look(name); return True
 
 
 def home(tag):
@@ -78,13 +83,14 @@ try:
     both = bool(until("both in the call", together, 45, 1, soft=True)); time.sleep(6); look("call-3-in-the-call"); b.say(f"RESULT call-3: rang {bool(rung)}, both in the call {both}"); press("btn_call_leave", "call-3-hung-up", 8); off(); time.sleep(3); look("the-end")
     # ── a group of hers, joined in the app and opened ──
     group = b.api("POST", "/v1/communities", {"name": "Garden"})[1]["community_id"]
-    until("the app's person is invited", lambda: b.api("POST", f"/v1/communities/{group}/invites", {"key_id": them}, timeout=60)[0] in OK, 120, 3)
-    home("destination_chats")
-    if press(r"btn_invitation_accept_.*", "group-invited", 90):
+    home("destination_chats"); time.sleep(3); stood = {e.test_tag for e in has(r"btn_invitation_accept_.*")}          # those of earlier rounds: nobody is behind them any more
+    until("the app's person is invited", lambda: b.api("POST", f"/v1/communities/{group}/invites", {"key_id": them}, timeout=60)[0] in OK, 120, 3); t = time.monotonic()
+    new = until("the invitation, on the open page", lambda: next((e.test_tag for e in has(r"btn_invitation_accept_.*") if e.test_tag not in stood), None), 180, 1, soft=True); b.say(f"RESULT the group's invitation stands on the open page after {time.monotonic() - t:.0f} s: {bool(new)}")
+    if press(re.escape(new or "no invitation"), "group-invited", 3):
         for e in has(r"btn_\w*accept\w*_confirm")[:1]: press(e.test_tag, "group-accepted", 3)
         for p in until("somebody to be voiced for", lambda: (b.api("GET", f"/v1/chat/{group}/pending")[1] or {}).get("pending"), 60, 2, soft=True) or []: b.api("POST", f"/v1/chat/{group}/pending/{p.get('row')}/voice", {})
         until("both in the group", lambda: (2, group) in members(b), 180, 2, soft=True); until("a message goes", lambda: b.api("POST", f"/v1/chat/{group}/messages", {"body": "The tomatoes are ripe."}, timeout=60)[0] in OK, 90, 2, soft=True)
-        home("destination_chats"); press(r"btn_community_chats_open_room\..*", "group", 90); time.sleep(6); look("group-later"); home("destination_chats")
+        home("destination_chats"); press(re.escape(f"btn_community_chats_open_room.{group}"), "group", 90); time.sleep(6); look("group-later"); home("destination_chats")
     b.say(f"RESULT the app is there after {n} pictures in {out}; not possible: {bad or 'nothing'}")
 except AssertionError as e: bad.append(str(e)); b.say(f"RESULT {e}")
 finally: b.node_down()
