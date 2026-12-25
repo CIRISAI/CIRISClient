@@ -3846,11 +3846,7 @@ private fun CIRISAppSession(
                     onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
                     writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
-                    // The partnership queue (CSD-054 §7).
-                    partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
-                    partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = consentViewModel::togglePartnershipHistory,
                 )
             }
 

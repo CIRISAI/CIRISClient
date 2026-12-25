@@ -17678,7 +17678,7 @@ class CIRISApiClient internal constructor(
     }
     // ─── end Communities and affiliations ────────────────────────────────────
 
-    // ── Partnership queue (CSD-054 §7) + connectors (CSD-020 §7) ────────────
+    // ── What a partnership covers (CSD-054 §7) + connectors (CSD-020 §7) ────────────
     // Agent-owned, admin-gated routes, so they go to $baseUrl and answer in
     // three ways — read, "administrators only", failed — never collapsed to an
     // empty list (AgentRead). On a bare node none of them exist; the call is
@@ -17687,17 +17687,6 @@ class CIRISApiClient internal constructor(
     suspend fun partnershipOptions(): AgentRead<PartnershipOptionsDto> =
         agentRead("partnershipOptions", HttpMethod.Get, "/v1/partnership/options", PartnershipOptionsDto.serializer())
 
-    suspend fun partnershipPending(): AgentRead<PartnershipPendingDto> =
-        agentRead("partnershipPending", HttpMethod.Get, "/v1/partnership/pending", PartnershipPendingDto.serializer())
-
-    suspend fun partnershipMetrics(): AgentRead<PartnershipMetricsDto> =
-        agentRead("partnershipMetrics", HttpMethod.Get, "/v1/partnership/metrics", PartnershipMetricsDto.serializer())
-
-    suspend fun partnershipHistory(userId: String): AgentRead<PartnershipHistoryDto> =
-        agentRead(
-            "partnershipHistory", HttpMethod.Get,
-            "/v1/partnership/history/${userId.encodeURLPathPart()}", PartnershipHistoryDto.serializer(),
-        )
 
     suspend fun listConnectors(): AgentRead<ConnectorListDto> =
         agentRead("listConnectors", HttpMethod.Get, "/v1/connectors", ConnectorListDto.serializer())

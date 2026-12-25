@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
-import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.platform.DisabledControls
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
@@ -45,7 +44,7 @@ class ConsentScreenDrawnTest {
     private fun Page() = FirstRunKit.Themed {
         ConsentScreen(
             consentData = data.value, isLoading = loading.value, onStreamSelect = { changed += it }, onRequestPartnership = { requested++ },
-            onRefresh = {}, onNavigateBack = {}, writeOutcome = outcome.value, partnershipQueue = PartnershipQueue.AdminOnly, partnershipOptions = options.value,
+            onRefresh = {}, onNavigateBack = {}, writeOutcome = outcome.value, partnershipOptions = options.value,
         )
     }
 
@@ -190,7 +189,17 @@ class ConsentScreenDrawnTest {
     fun aWaitingRequestSaysWhereItsAnswerIsSeen() {
         data.value = record.copy(partnership = PartnershipAnswer.PENDING)
         val said = WordScene(900, 6000) { Page() }.use { it.frames(); it.words("txt_consent_pending") }
-        assertEquals(listOf("Partnership Request Pending", "The AI assistant hasn't decided yet. You'll see its answer on this page."), said)
+        assertEquals(listOf("Partnership Request Pending", "It hasn't been answered yet. Once it is accepted, this page shows you as partnered."), said)
+    }
+
+    /** Who else asked, and who answers, is nobody's to read here: being a partner is the person's own choice. */
+    @Test
+    fun theSectionSaysWhatAPartnershipCoversAndNamesNobodyWhoAsked() = draw {
+        assertEquals("populated", text("state_consent_options"))
+        assertEquals("interaction · preference · improvement", text("txt_consent_covers").substringAfterLast("\n"))
+        assertTrue(drawn("partnership_unsigned"))
+        assertEquals(emptyList(), FirstRunKit.registered.keys.filter { "queue" in it || "request" in it || "history" in it || "decide" in it })
+        assertFalse(FirstRunKit.registered.values.any { "has to accept" in it.text.orEmpty() })
     }
 
     @Test

@@ -116,12 +116,8 @@ def assistants_things(a):
         a.say(f"{what}: {n}")
     one_by_one("deferral", [f"$defer {q}" for q in ASKS], "/v1/wa/deferrals", "deferrals")
     one_by_one("proposal", [f"$tool create_ticket {json.dumps({'goal_description': w})}" for w in WORK], "/v1/tickets?status_filter=blocked", "tickets")
-    # another account of this assistant, which asks to partner
-    word = secrets.token_urlsafe(18); post("the other account", "/v1/users", {"username": "second.account", "password": word, "api_role": "OBSERVER"})
-    st, r = http("POST", a.url + "/v1/auth/login", body={"username": "second.account", "password": word}); own = r.get("access_token") or (r.get("data") or {}).get("access_token")
-    if not own: raise SystemExit(f"the other account: signing in answered {st}")
-    st, r = http("POST", a.url + "/v1/consent/grant", own, {"user_id": "second.account", "stream": "partnered", "categories": ["interaction", "preference", "improvement"], "reason": "I would like us to learn from each other."})
-    if st != 200 or not count("/v1/partnership/pending", "requests"): raise SystemExit(f"partnership_request: {st} {json.dumps(r)[:300]}")
+    # another account of this assistant
+    post("the other account", "/v1/users", {"username": "second.account", "password": secrets.token_urlsafe(18), "api_role": "OBSERVER"})
     # more than one page (100) of the assistant's own record: each of the two writes an entry of its own. (Its count is of what a read of this size finds.)
     def entries(): b = a.api("GET", "/v1/audit/entries?limit=1000")[1]; return (b.get("data") or b).get("total") or 0
     n = entries()

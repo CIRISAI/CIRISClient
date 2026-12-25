@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
-import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.ui.screens.PartnershipAnswer
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -72,7 +71,6 @@ class ConsentOutcomesTest {
             options to {
                 200 to """{"success":true,"data":{"required_categories":["interaction","preference","improvement"],"optional_categories":["research","sharing"],"revocation":"Can be revoked at any time"}}"""
             },
-            "GET /v1/partnership/pending" to { 403 to """{"detail":"Only administrators can view pending partnerships"}""" },
             grant to { 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T07:00:00Z","expires_at":null,"last_modified":"2026-12-24T07:00:00Z","impact_score":0.0,"attribution_count":0}""" },
         )
     )
@@ -145,7 +143,7 @@ class ConsentOutcomesTest {
         answers[grant] = {
             // The answer of CIRISAgent 3.1.1 to a request that names none (services/governance/consent/service.py).
             if (granted.last()["categories"]!!.jsonArray.isEmpty()) 400 to """{"detail":"PARTNERED requires at least one category"}"""
-            else 200 to """{"user_id":"u","stream":"anonymous","categories":[],"granted_at":"2026-12-24T07:00:00Z","expires_at":null,"last_modified":"2026-12-24T07:00:00Z","impact_score":0.0,"attribution_count":0}"""
+            else { answers[waiting] = { 200 to request("pending") }; 200 to """{"user_id":"u","stream":"anonymous","categories":[],"granted_at":"2026-12-24T07:00:00Z","expires_at":null,"last_modified":"2026-12-24T07:00:00Z","impact_score":0.0,"attribution_count":0}""" }
         }
         val vm = opened()
         vm.requestPartnership()
@@ -156,6 +154,45 @@ class ConsentOutcomesTest {
         assertFalse("reason" in sent, "the person gave no reason, so none is sent in their name")
         assertNull(vm.writeOutcome.value)
         assertEquals(PartnershipAnswer.PENDING, vm.consentData.value.partnership)
+    }
+
+    /** Assistant 3.1.3: being a partner is the person's own choice. For the owner nobody has to answer, and the record says it. */
+    @Test
+    fun anOwnersRequestIsAPartnershipAtOnceAndIsNoNewsOnTheNextVisit() {
+        answers[grant] = {
+            answers[status] = { 200 to record("partnered") }
+            answers[waiting] = { 200 to request("partnered") }
+            200 to "{}"
+        }
+        val vm = opened()
+        vm.requestPartnership()
+        awaitThat("the record after it") { !vm.isLoading.value && vm.consentData.value.currentStream == "partnered" }
+        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership, "the stream says it; there is no request and no answer to one")
+        vm.startPolling()
+        awaitThat("the next visit") { !vm.isLoading.value }
+        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership)
+    }
+
+    /** Somebody who isn't the owner waits for the owner, and the page changes by itself when the answer is yes. */
+    @Test
+    fun aRequestThatTheOwnerAcceptsBecomesThePartneredStream() {
+        answers[waiting] = { 200 to request("pending") }
+        val vm = opened()
+        assertEquals(PartnershipAnswer.PENDING, vm.consentData.value.partnership)
+        answers[status] = { 200 to record("partnered") }
+        answers[waiting] = { 200 to request("partnered") }
+        main.scheduler.advanceTimeBy(60_000)
+        awaitThat("the partnered record") { !vm.isLoading.value && vm.consentData.value.currentStream == "partnered" }
+        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership)
+    }
+
+    /** 3.1.3 has none of these routes; on an older assistant they would list who else asked. */
+    @Test
+    fun nobodyElsesRequestIsAskedFor() {
+        val vm = opened()
+        vm.refresh()
+        awaitThat("a refresh") { !vm.isLoading.value && vm.partnershipOptions.value != null }
+        assertEquals(setOf(options), asked.filter { "/v1/partnership/" in it }.toSet())
     }
 
     // csd-case: CSD-054 options=failed
@@ -470,7 +507,6 @@ class ConsentOutcomesTest {
             awaitThat("the new ask") { !vm.isLoading.value && times(options) == n + 2 }
             repeat(10) { pump() }
             assertNull(vm.partnershipOptions.value, step.first)
-            assertEquals(PartnershipQueue.Loading, vm.partnershipQueue.value, step.first)
         }
         out.countDown()
         awaitThat("the answer") { vm.partnershipOptions.value is AgentRead.Ok }
