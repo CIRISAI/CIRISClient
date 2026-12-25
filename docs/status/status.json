@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "8b08c4e345606db6345e41f0fb446aa544ed16ee",
+  "commit": "ce3f80cd88603da613d24d4371a25d1b2d33ca6c",
   "date": "2026-12-25",
   "client_version": "0.7.2"
  },
@@ -459,7 +459,7 @@
    "stage": "testable",
    "model": {
     "kind": "checked",
-    "states": 5,
+    "states": 6,
     "parts": 0
    },
    "cases": {
@@ -515,13 +515,13 @@
     {
      "id": "receipt-subject-not-served",
      "card": "the receipt says who a file is about, from the row's subject_key_ids (CSD-006; section 3.3)",
-     "code": "no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt draws \"This was not provided.\" and guesses nobody. 0.6: pending (CIRISServer)",
+     "code": "no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt names it as not provided and guesses nobody. 0.6: pending (CIRISServer)",
      "issue": "CIRISServer#1026"
     },
     {
      "id": "receipt-rule-not-served",
      "card": "the receipt says the rule a file follows, from the consent scope its row was placed under (CSD-006; section 3.3)",
-     "code": "no node sends a consent scope on a file row, so fileReceipt draws \"This was not provided.\". 0.6: pending (CIRISServer)",
+     "code": "no node sends a consent scope on a file row, so fileReceipt names it as not provided. 0.6: pending (CIRISServer)",
      "issue": "CIRISServer#1026"
     },
     {

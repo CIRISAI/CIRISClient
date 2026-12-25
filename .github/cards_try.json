@@ -1,11 +1,4 @@
 {
- "state": "pf",
- "tests": [
-  "File*",
-  "People*",
-  "Receipt*",
-  "SheetClose*",
-  "Household*",
-  "Held*"
- ]
+ "state": "CIRISClient",
+ "tests": []
 }
