@@ -5985,6 +5985,7 @@
       "fact_keeps_desktop": "Tus archivos, tus círculos y cada registro permanecen. Este dispositivo se queda fuera de línea con tu asistente de IA hasta que abras la aplicación de nuevo.",
       "stopped": "Tu asistente de IA se ha detenido. Abre la aplicación de nuevo para iniciarlo.",
       "still_running": "Se le pidió a tu asistente de IA que se detuviera y todavía está respondiendo. Pulsa de nuevo si sigue funcionando.",
+      "still_ending": "Tu asistente de IA todavía se está apagando.",
       "unclear": "La detención fue aceptada, pero este dispositivo no puede saber si tu asistente de IA ha terminado."
     },
     "back": "Atrás",

@@ -5985,6 +5985,7 @@
       "fact_keeps_desktop": "Faili zako, duara zako na kila rekodi hubaki. Kifaa hiki huenda nje ya mtandao pamoja na msaidizi wako wa AI hadi utakapofungua programu tena.",
       "stopped": "Msaidizi wako wa AI amesimama. Fungua programu tena ili kumwanzisha.",
       "still_running": "Msaidizi wako wa AI aliombwa asimame na bado anajibu. Bonyeza tena ikiwa bado anaendelea kufanya kazi.",
+      "still_ending": "Msaidizi wako wa AI bado anaendelea kuzimika.",
       "unclear": "Ombi la kusimamisha limekubaliwa, lakini kifaa hiki hakiwezi kujua kama msaidizi wako wa AI amezimika."
     },
     "back": "Rudi",

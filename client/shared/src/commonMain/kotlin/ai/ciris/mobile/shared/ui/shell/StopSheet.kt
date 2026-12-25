@@ -77,6 +77,8 @@ fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, o
                         }
                         StopOutcome.UNCLEAR ->
                             Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.danger, modifier = Modifier.testable("state_stop_unclear"))
+                        StopOutcome.STILL_ENDING ->
+                            Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable("state_stop_still_ending"))
                         StopOutcome.STOPPED ->
                             Text(localizedString(stopOutcomeKey(outcome)), style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable("state_stop_stopped"))
                         StopOutcome.STILL_RUNNING ->
@@ -86,7 +88,7 @@ fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, o
                     }
                     if (outcome != StopOutcome.SENDING) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            if (outcome == StopOutcome.UNCLEAR) {
+                            if (outcome.mayLookAgain) {
                                 CirisTextButton(localizedString("mobile.common_look_again"), tag = "btn_stop_check_again", onClick = onCheckAgain)
                             }
                             CirisTextButton(localizedString("common_close"), tag = "btn_stop_close", onClick = onDismiss)
@@ -125,6 +127,7 @@ fun stopOutcomeKey(o: StopOutcome): String = when (o) {
     StopOutcome.SENDING, StopOutcome.SENT -> "nav.stop.sent"
     StopOutcome.STOPPED -> "nav.stop.stopped"
     StopOutcome.STILL_RUNNING -> "nav.stop.still_running"
+    StopOutcome.STILL_ENDING -> "nav.stop.still_ending"
     StopOutcome.UNCLEAR -> "nav.stop.unclear"
     StopOutcome.NOT_CONFIRMED -> "nav.stop.not_confirmed"
 }

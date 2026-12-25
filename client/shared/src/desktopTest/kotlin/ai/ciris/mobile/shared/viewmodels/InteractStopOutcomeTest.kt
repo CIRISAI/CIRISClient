@@ -32,11 +32,13 @@ class InteractStopOutcomeTest {
      */
     private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null, private val healthBody: String? = null, @Volatile var healthStatus: Int = 404, private val ends: Boolean = false, @Volatile var conditions: Pair<Int, String> = 404 to "") {
         val calls = AtomicInteger()
+        @Volatile var asked: String? = null
         val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
-                ex.requestBody.use { it.readBytes() }
+                val body = ex.requestBody.use { it.readBytes() }.decodeToString()
                 if (delayMs > 0) Thread.sleep(delayMs)
                 val path = ex.requestURI.path
+                if (path == "/v1/system/shutdown") asked = body
                 val (status, out) = when {
                     path == "/v1/system/health" && healthBody != null -> 200 to healthBody
                     path == "/v1/system/health" && health != null -> 200 to """{"data":{"status":"healthy","cognitive_state":"$health"}}"""
@@ -183,7 +185,7 @@ class InteractStopOutcomeTest {
         } finally { node.goes() }
     }
 
-    /** SHUTDOWN is the state in which it still works through its shutdown, up to five minutes, and may object to it. */
+    /** SHUTDOWN says that it is ending, not that it has ended. */
     // csd-case: CSD-145 health=ok
     @Test
     fun anAssistantThatIsShuttingDownHasNotStoppedYet() = runBlocking {
@@ -191,8 +193,37 @@ class InteractStopOutcomeTest {
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
-            assertEquals(StopOutcome.STILL_RUNNING, vm.outcome())
+            assertEquals(StopOutcome.STILL_ENDING, vm.outcome())
+            node.goes()
+            vm.checkStopAgain()
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
+            assertEquals(1, node.calls.get(), "the stop itself is sent once")
         } finally { node.goes() }
+    }
+
+    /** The stop for everything is the one that leaves nothing to discuss. */
+    @Test
+    fun theStopForEverythingIsForced() = runBlocking {
+        val node = Node(fails = 0, failStatus = 500, ends = true)
+        try {
+            val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
+            val sent = kotlinx.serialization.json.Json.parseToJsonElement(node.asked!!) as kotlinx.serialization.json.JsonObject
+            assertEquals("true", sent["force"].toString())
+            assertEquals("true", sent["confirm"].toString())
+        } finally { node.goes() }
+    }
+
+    /** No control anywhere asks for a shutdown without force: a person who presses one means a stop. */
+    @Test
+    fun nothingInTheAppAsksForAShutdownWithoutForce() {
+        val root = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin").map { java.io.File(it) }.first { it.exists() }
+        val sources = root.walkTopDown().filter { it.extension == "kt" }.associate { it.name to it.readText() }
+        assertEquals(setOf("CIRISApiClient.kt", "CIRISApiClientProtocol.kt", "InteractViewModel.kt"), sources.filterValues { "initiateShutdown(" in it }.keys)
+        val call = Regex("""\b[iI]nteractViewModel\.shutdown\(([^)]*)\)|\bviewModel\.shutdown\(([^)]*)\)""")
+        val calls = sources.flatMap { (f, s) -> call.findAll(s).map { f to it.groupValues.drop(1).joinToString("") } }
+        assertEquals(listOf("CIRISApp.kt" to "emergency = true"), calls)
     }
 
     // A separate node process outlives its assistant (CIRISServer 0.7.4): the node answers and says its

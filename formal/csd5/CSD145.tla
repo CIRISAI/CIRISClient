@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 21 distinct states with this model; TLC
+   The Python explorer reaches 24 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,14 +15,14 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_health(s) == [s EXCEPT !.r_health = "pending", !.c_health_shut_down = "-", !.c_health_unclear = "-"]
+Ask_health(s) == [s EXCEPT !.r_health = "pending", !.c_health_shut_down = "-", !.c_health_unclear = "-", !.c_health_ending = "-"]
 Open_confirm(s) == [s EXCEPT !.sheet = "confirm"]
 Set_opened_false(s) == [s EXCEPT !.l_opened = "false"]
 Set_opened_true(s) == [s EXCEPT !.l_opened = "true"]
 Set_refused_false(s) == [s EXCEPT !.l_refused = "false"]
 Set_refused_true(s) == [s EXCEPT !.l_refused = "true"]
 Start_stop(s) == [s EXCEPT !.w_stop = "pending"]
-Drop_health(s) == [s EXCEPT !.r_health = "idle", !.c_health_shut_down = "-", !.c_health_unclear = "-"]
+Drop_health(s) == [s EXCEPT !.r_health = "idle", !.c_health_shut_down = "-", !.c_health_unclear = "-", !.c_health_ending = "-"]
 Drop_refused(s) == [s EXCEPT !.l_refused = "false"]
 Drop_stop(s) == [s EXCEPT !.w_stop = "idle"]
 Match_health(s) == TRUE
@@ -41,16 +41,17 @@ Init == st \in {
          r_health |-> "idle",
          c_health_shut_down |-> "-",
          c_health_unclear |-> "-",
+         c_health_ending |-> "-",
          w_stop |-> "idle",
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
 
-Answers_health == {a \in [shut_down : {"false", "true"}, unclear : {"false", "true"}] : (~((a.shut_down = "true") /\ (a.unclear = "true")))}
+Answers_health == {a \in [shut_down : {"false", "true"}, unclear : {"false", "true"}, ending : {"false", "true"}] : (~((a.shut_down = "true") /\ (a.unclear = "true"))) /\ (~((a.ending = "true") /\ ((a.shut_down = "true") \/ (a.unclear = "true"))))}
 
 Answer_health ==
     /\ st.r_health = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_health = "failed"])
-       \/ \E a \in Answers_health : st' = Norm([st EXCEPT !.r_health = "ok", !.c_health_shut_down = a.shut_down, !.c_health_unclear = a.unclear])
+       \/ \E a \in Answers_health : st' = Norm([st EXCEPT !.r_health = "ok", !.c_health_shut_down = a.shut_down, !.c_health_unclear = a.unclear, !.c_health_ending = a.ending])
 
 Outcome_stop ==
     /\ st.w_stop = "pending"
@@ -78,7 +79,7 @@ Press_close ==
 
 Press_check_again ==
     /\ st.sheet = "none"
-    /\ ((((((st.l_opened = "true") /\ (st.x_mode = "agent")) /\ (st.w_stop = "done")) /\ (~(st.l_refused = "true"))) /\ (st.r_health = "ok")) /\ (st.c_health_unclear = "true"))
+    /\ ((((((st.l_opened = "true") /\ (st.x_mode = "agent")) /\ (st.w_stop = "done")) /\ (~(st.l_refused = "true"))) /\ (st.r_health = "ok")) /\ ((st.c_health_unclear = "true") \/ (st.c_health_ending = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_health(st)}}
 
@@ -102,6 +103,7 @@ Spec == Init /\ [][Next]_st
 Inv_L11_answer_is_about_its_question ==
     (st.r_health # "idle" => Match_health(st))
 Inv_L3_drawn_only_when_answered ==
-    ((((((((st.l_opened = "true") /\ (st.x_mode = "agent")) /\ (st.w_stop = "done")) /\ (~(st.l_refused = "true"))) /\ (st.r_health = "ok")) /\ (~(st.c_health_shut_down = "true"))) /\ (~(st.c_health_unclear = "true"))) => st.r_health = "ok")
+    (((((((((st.l_opened = "true") /\ (st.x_mode = "agent")) /\ (st.w_stop = "done")) /\ (~(st.l_refused = "true"))) /\ (st.r_health = "ok")) /\ (~(st.c_health_shut_down = "true"))) /\ (~(st.c_health_unclear = "true"))) /\ (~(st.c_health_ending = "true"))) => st.r_health = "ok")
+    /\ (((((((st.l_opened = "true") /\ (st.x_mode = "agent")) /\ (st.w_stop = "done")) /\ (~(st.l_refused = "true"))) /\ (st.r_health = "ok")) /\ (st.c_health_ending = "true")) => st.r_health = "ok")
     /\ (((((((st.l_opened = "true") /\ (st.x_mode = "agent")) /\ (st.w_stop = "done")) /\ (~(st.l_refused = "true"))) /\ (st.r_health = "ok")) /\ (st.c_health_unclear = "true")) => st.r_health = "ok")
 ================================================================

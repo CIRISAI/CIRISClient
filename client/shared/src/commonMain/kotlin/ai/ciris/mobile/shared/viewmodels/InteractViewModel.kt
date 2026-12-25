@@ -1431,7 +1431,11 @@ class InteractViewModel(
             nobody = if (found == StopEvidence.NOBODY) nobody + 1 else 0
             if (nobody >= 2) return StopOutcome.STOPPED
             if (nobody == 0 && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) {
-                return if (found == StopEvidence.ANSWERS) StopOutcome.STILL_RUNNING else StopOutcome.UNCLEAR
+                return when (found) {
+                    StopEvidence.ANSWERS -> StopOutcome.STILL_RUNNING
+                    StopEvidence.ENDING -> StopOutcome.STILL_ENDING
+                    else -> StopOutcome.UNCLEAR
+                }
             }
             kotlinx.coroutines.delay(stopRereadEveryMs)
         }
@@ -1441,9 +1445,9 @@ class InteractViewModel(
     private suspend fun askTheAssistantItself(): StopEvidence =
         kotlinx.coroutines.withTimeoutOrNull(5_000) { apiClient.getAgentConditions(); StopEvidence.ANSWERS } ?: StopEvidence.NOTHING
 
-    /** "Look again" where it was unclear: only the health is asked, nothing is sent a second time. */
+    /** "Look again" where it wasn't over or couldn't be told: only the health is asked, nothing is sent a second time. */
     fun checkStopAgain() {
-        if (_stopOutcome.value != StopOutcome.UNCLEAR) return
+        if (_stopOutcome.value?.mayLookAgain != true) return
         val press = stopPress
         _stopOutcome.value = StopOutcome.SENT
         viewModelScope.launch {
@@ -2731,4 +2735,9 @@ internal fun classifySendFailure(e: Throwable): SendFailure {
  * Stop everything's sheet (CSD-145 §2.1). SENT is the transient "asked, checking" line while the health
  * read is asked again; STOPPED and STILL_RUNNING are what that read said. Never STOPPED from the press alone.
  */
-enum class StopOutcome { SENDING, SENT, STOPPED, STILL_RUNNING, UNCLEAR, NOT_CONFIRMED }
+enum class StopOutcome {
+    SENDING, SENT, STOPPED, STILL_RUNNING, STILL_ENDING, UNCLEAR, NOT_CONFIRMED;
+
+    /** Asking again may say more, and sends nothing. */
+    val mayLookAgain: Boolean get() = this == STILL_ENDING || this == UNCLEAR
+}

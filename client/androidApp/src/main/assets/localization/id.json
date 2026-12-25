@@ -5985,6 +5985,7 @@
       "fact_keeps_desktop": "Berkas, lingkaran, dan setiap catatan Anda tetap ada. Perangkat ini akan offline bersama asisten AI Anda hingga Anda membuka aplikasi ini lagi.",
       "stopped": "Asisten AI Anda telah berhenti. Buka aplikasi ini lagi untuk memulainya.",
       "still_running": "Asisten AI Anda telah diminta untuk berhenti dan masih menjawab. Tekan lagi jika asisten AI tetap berjalan.",
+      "still_ending": "Asisten AI Anda masih dalam proses berhenti.",
       "unclear": "Permintaan berhenti diterima, tetapi perangkat ini tidak dapat memastikan apakah asisten AI Anda sudah berhenti."
     },
     "back": "Kembali",

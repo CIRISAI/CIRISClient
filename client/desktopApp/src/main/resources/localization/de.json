@@ -5985,6 +5985,7 @@
       "fact_keeps_desktop": "Ihre Dateien, Ihre Kreise und jeder Datensatz bleiben erhalten. Dieses Gerät geht zusammen mit Ihrem KI-Assistenten offline, bis Sie die App erneut öffnen.",
       "stopped": "Ihr KI-Assistent wurde angehalten. Öffnen Sie die App erneut, um ihn zu starten.",
       "still_running": "Ihr KI-Assistent wurde gebeten zu stoppen und antwortet noch. Drücken Sie erneut, falls er weiterläuft.",
+      "still_ending": "Ihr KI-Assistent wird noch heruntergefahren.",
       "unclear": "Der Stopp wurde angenommen, aber dieses Gerät kann nicht feststellen, ob Ihr KI-Assistent beendet ist."
     },
     "back": "Zurück",

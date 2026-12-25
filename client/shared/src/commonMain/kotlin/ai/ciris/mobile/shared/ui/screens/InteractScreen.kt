@@ -408,7 +408,6 @@ fun InteractScreen(
                 llmHealth = llmHealth,
                 creditStatus = creditStatus,
                 trustStatus = trustStatus,
-                onShutdown = { viewModel.shutdown(emergency = false) },
                 runtimeHold = runtimeHold,
                 // Under the accord's halt nobody here can resume the agent (CSD-010 §2.3.2). Pausing it stays possible.
                 halted = accordHalt?.halted == true,
@@ -877,7 +876,6 @@ private fun EnhancedStatusBar(
     llmHealth: LlmHealthStatus,
     creditStatus: CreditStatus,
     trustStatus: TrustStatus,
-    onShutdown: () -> Unit,
     runtimeHold: RuntimeHold?,
     halted: Boolean,
     onPause: () -> Unit,
@@ -1456,79 +1454,6 @@ private fun TrustShield(
                 color = shieldColor,
                 maxLines = 1
             )
-        }
-    }
-}
-
-/**
- * Legacy connection status bar with shutdown controls
- * From fragment_interact.xml:10-63
- */
-@Composable
-private fun ConnectionStatusBar(
-    isConnected: Boolean,
-    status: String,
-    onShutdown: () -> Unit,
-    onEmergencyStop: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        color = Color.White,
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(8.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Status dot (from fragment_interact.xml:21-25)
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(
-                        color = if (isConnected) Color(0xFF10B981) else Color(0xFFEF4444),
-                        shape = CircleShape
-                    )
-            )
-
-            // Status text (from fragment_interact.xml:27-35)
-            Text(
-                text = if (isConnected) localizedString("mobile.interact_connected") else localizedString("mobile.interact_disconnected"),
-                modifier = Modifier.weight(1f),
-                fontSize = 14.sp,
-                color = if (isConnected) Color(0xFF10B981) else Color(0xFFEF4444)
-            )
-
-            // Shutdown button (from fragment_interact.xml:37-48)
-            OutlinedButton(
-                onClick = onShutdown,
-                modifier = Modifier
-                    .height(32.dp)
-                    .testableClickable("btn_shutdown_legacy") { onShutdown() },
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color(0xFFEF4444)
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) {
-                Text("Shutdown", fontSize = 11.sp)
-            }
-
-            // Emergency stop button (from fragment_interact.xml:50-61)
-            Button(
-                onClick = onEmergencyStop,
-                modifier = Modifier
-                    .height(32.dp)
-                    .testableClickable("btn_emergency_stop_legacy") { onEmergencyStop() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFEF4444)
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) {
-                Text("STOP", fontSize = 11.sp, color = Color.White)
-            }
         }
     }
 }

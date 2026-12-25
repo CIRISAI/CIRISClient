@@ -8,8 +8,11 @@ import ai.ciris.mobile.shared.api.NodeHealth
  * the server's and the assistant's source). Only [NOBODY] leads to "stopped", and only two in a row.
  */
 internal enum class StopEvidence {
-    /** It answers, so it runs. Shutting down is running too: it still works through that, and may take minutes. */
+    /** It answers, so it runs. */
     ANSWERS,
+
+    /** It says that it is shutting down: it is ending, and hasn't ended. */
+    ENDING,
 
     /** Nobody is there: the connection was refused, or the device says that it can't reach its assistant. */
     NOBODY,
@@ -24,6 +27,7 @@ internal enum class StopEvidence {
  */
 internal fun evidenceOf(h: NodeHealth): StopEvidence? = when {
     h.agentFolded && !h.agentReachable -> null
+    h.cognitiveState.equals("SHUTDOWN", ignoreCase = true) -> StopEvidence.ENDING
     h.agentReachable || h.cognitiveState != null || h.role == "agent" -> StopEvidence.ANSWERS
     // A device that says nothing of an assistant.
     else -> StopEvidence.NOTHING
