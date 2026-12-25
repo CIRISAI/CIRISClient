@@ -506,7 +506,8 @@ device's own copy is deleted unless another file here has the same contents. It 
 a copy of the file outside this app stays where it is. It says nothing about destruction that
 the node did not say.
 
-The file routes do not carry `withdraw_effect`; the transcript of the file's own room does
+From server 0.7.9 on the lists of files carry `withdraw_effect` themselves (`GET /v1/drive`, `GET /v1/chat/{room}/files`),
+and the sheet says it at once. Before, the file routes do not; the transcript of the file's own room does
 (`GET /v1/chat/{room}/messages`), and it answers for a room of one and for a household as
 well. So the sheet asks for it as it opens. Until the answer is there the press is off and
 says why; after ten seconds without one, on a refusal and on a word this app doesn't know,
@@ -670,6 +671,8 @@ instances:
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
+  # In a room's panel, in the place of a file from somebody this device refuses (CSD-152), with Show and Hide.
+  - {id: blocked, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_blocked.$attestationId"}
   # The row is held behind a moderator's notice, and says why (CSD-065 §2.4): 0.5.243, and on 0.6 since 0.7.7.
   - {id: withheld, primitive: FieldRow, of: drive, per: file, present: "has_rows and drive.withheld", was: "files_withheld_$attestationId"}
   - {id: bytes, primitive: FieldRow, of: drive, per: file, present: has_rows, was: "txt_files_bytes.$attestationId"}
@@ -789,6 +792,7 @@ acts:
   # (FilesViewModel.cancelAdd: refresh).
   - {id: add_cancel, present: "on_screen and add = pending", effect: [{drop: [add]}, {ask: drive}, {drop: [meta, holders]}]}
   - {id: add_status_close, present: "on_screen and (add_result != none or add in [done, failed] or stopped_late)", effect: [{drop: [add]}, {set: {add_result: none, whole_sent: false}}]}
+  - {id: blocked_show, per: file, present: has_rows, effect: [], was: "btn_files_blocked_show.$attestationId"}
   - {id: open, per: file, present: has_rows, effect: [{ask: file}], was: "files_row_$attestationId"}
   - {id: check_again, present: "file = ok and file.outcome = waiting", effect: [{ask: file}], was: btn_file_check_again}
   - {id: close, present: "file != idle", effect: [{drop: [file]}], was: btn_file_close}

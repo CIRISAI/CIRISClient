@@ -1935,6 +1935,8 @@ class CIRISApiClient internal constructor(
     suspend fun setFederationPeerTrust(
         keyId: String,
         trust: PeerTrustState,
+        /** With `blocked`: refuse the person, and leave the chat with them. Only where the device names `peer:block`. */
+        refuse: Boolean = false,
     ): PeerTrustAnswer {
         val method = "setFederationPeerTrust"
         logInfo(method, "PUT $LOCAL_NODE_URL/v1/federation/peers/$keyId/trust → ${trust.wire}")
@@ -1945,7 +1947,7 @@ class CIRISApiClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(jsonConfig.encodeToString(
                     FederationPeerTrustUpdateRequest.serializer(),
-                    FederationPeerTrustUpdateRequest(trust = trust),
+                    FederationPeerTrustUpdateRequest(trust = trust, refuse = true.takeIf { refuse }),
                 ))
             }
             if (!response.status.isSuccess()) {
@@ -1959,6 +1961,7 @@ class CIRISApiClient internal constructor(
             PeerTrustAnswer(
                 peer = decodeFederationEnvelope(body, LocalPeerState.serializer()),
                 labelKept = (block?.get("label_kept") as? JsonPrimitive)?.booleanOrNull != false,
+                block = block?.let { jsonConfig.decodeFromJsonElement(ai.ciris.mobile.shared.models.federation.BlockAnswer.serializer(), it) },
             )
         } catch (e: Exception) {
             logException(method, e, "keyId=$keyId, trust=${trust.wire}")
@@ -3562,6 +3565,44 @@ class CIRISApiClient internal constructor(
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject { put("outcome", JsonPrimitive(outcome!!)) }.toString())
                 }
+            }
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, response.bodyAsText())
+        } catch (e: Exception) {
+            logException(method, e, "url=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Every flagged item of a room, each with its flags (server 0.7.9). Hits ``GET /v1/chat/{communityId}/flags``. */
+    suspend fun listRoomFlags(communityId: String, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.chat.RoomFlags {
+        val method = "listRoomFlags"
+        val room = communityId.encodeURLPathPart()
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/chat/$room/flags") {
+                authHeader()?.let { header("Authorization", it) }
+            }
+            if (!response.status.isSuccess()) throw answered(response, "Room flags failed: ${response.status}")
+            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.chat.RoomFlags.serializer(), response.bodyAsText())
+        } catch (e: Exception) {
+            logException(method, e, "url=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Take back this viewer's choice to see one held item: held again, for them alone. Hits ``POST …/items/{itemId}/hide``. */
+    suspend fun hideRoomItem(communityId: String, itemId: String, nodeUrl: String = LOCAL_NODE_URL) {
+        val method = "hideRoomItem"
+        val room = communityId.encodeURLPathPart()
+        val item = itemId.encodeURLPathPart()
+        val client = federationHttpClient()
+        try {
+            val response = client.post("$nodeUrl/v1/chat/$room/items/$item/hide") {
+                authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, response.bodyAsText())
         } catch (e: Exception) {

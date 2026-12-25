@@ -21,6 +21,8 @@ data class V62Drive(
     @SerialName("self_rooms") val selfRooms: List<String> = emptyList(),
     val files: List<V62FileRow> = emptyList(),
     val total: Int = 0,
+    /** What a withdraw does here (server 0.7.9), as beside the messages of a chat. */
+    @SerialName("withdraw_effect") val withdrawEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null,
 )
 
 /** `GET /v1/chat/{room}/files`. */
@@ -28,6 +30,8 @@ data class V62Drive(
 data class V62RoomFiles(
     @SerialName("community_id") val communityId: String = "",
     val files: List<V62FileRow> = emptyList(),
+    /** What a withdraw does here (server 0.7.9), as beside the messages of a chat. */
+    @SerialName("withdraw_effect") val withdrawEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null,
 )
 
 /**

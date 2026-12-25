@@ -141,6 +141,8 @@ object FilesTags {
     const val AWAITING_KEY = "file_awaiting_key"
     const val CHECK_AGAIN = "btn_file_check_again"
     fun row(attestationId: String) = "files_row_$attestationId"
+    fun blocked(attestationId: String) = "txt_files_blocked.$attestationId"
+    fun blockedShow(attestationId: String) = "btn_files_blocked_show.$attestationId"
     /** Where a file's bytes are, the second line of its row. */
     fun bytes(attestationId: String) = "txt_files_bytes.$attestationId"
 
@@ -250,6 +252,8 @@ fun FilesScreen(
      * false leaves the acts visible and unavailable, with the reason.
      */
     moderation: FileModeration? = null,
+    /** This device refuses whoever added the file (CSD-152): a line stands in its place, and each can be shown. */
+    fromBlocked: (DriveEntry) -> Boolean = { false },
     /** Set while choosing a file for a chat message: a row then picks instead of opening. */
     onPick: ((DriveEntry) -> Unit)? = null,
     /**
@@ -277,6 +281,8 @@ fun FilesScreen(
     val openReceipt: (Receipt) -> Unit = { receiptFor = it; viewModel.openDetails(it.id) }
     val closeReceipt: () -> Unit = { receiptFor = null; viewModel.closeDetails() }
     var revealing by remember { mutableStateOf<DriveEntry?>(null) }
+    // The files of blocked people that were shown on this page.
+    var shownAnyway by remember { mutableStateOf(setOf<String>()) }
     // A flag awaiting its confirm: (file, class); an appeal: (file, grounds); a ruling: (file, outcome).
     var flagging by remember { mutableStateOf<Pair<DriveEntry, String>?>(null) }
     var appealing by remember { mutableStateOf<Pair<DriveEntry, String>?>(null) }
@@ -472,6 +478,13 @@ fun FilesScreen(
                                 }
                             }
                             items(group.entries, key = { it.attestationId }) { entry ->
+                                if (fromBlocked(entry)) {
+                                    val id = entry.attestationId
+                                    ai.ciris.mobile.shared.ui.components.BlockedLine(
+                                        file = true, tag = FilesTags.blocked(id), showTag = FilesTags.blockedShow(id), open = id in shownAnyway,
+                                    ) { shownAnyway = if (id in shownAnyway) shownAnyway - id else shownAnyway + id }
+                                    if (id !in shownAnyway) return@items
+                                }
                                 val openLabel = localizedString("mobile.files_open")
                                 val whereLabel = localizedString("mobile.files_custody_where")
                                 val held = heldFileText(entry)
@@ -513,6 +526,7 @@ fun FilesScreen(
                                             onAppeal = { g -> closeReceipt(); appealing = entry to g },
                                             onRule = { o -> closeReceipt(); ruling = entry to o },
                                             onReveal = { closeReceipt(); revealing = entry },
+                                            onHide = { closeReceipt(); viewModel.hideFile(entry) },
                                         ),
                                     ),
                                     onClick = if (!fileOpens(entry)) null else ({
@@ -1076,6 +1090,10 @@ data class FileModeration(
     val onModerateAuthor: (DriveEntry) -> Unit,
     /** The viewer holds `review` in this room: they rule on a filed appeal. */
     val isReviewer: Boolean = false,
+    /** The device holds a flagged file back for its room (`room:moderation`): flag, clear and "hide again" on a 0.6 row. */
+    val served: Boolean = false,
+    /** The viewer's own key in this room: a flag is cleared by whoever set it. */
+    val myKey: String? = null,
 )
 
 /**
@@ -1095,10 +1113,14 @@ internal fun fileActs(
     onReveal: () -> Unit,
     onAppeal: (String) -> Unit = {},
     onRule: (String) -> Unit = {},
+    onHide: () -> Unit = {},
 ): List<ReceiptAct> = buildList {
     val id = entry.attestationId
     if (canReveal(entry.unopenedReason, entry.moderation)) {
         add(ReceiptAct(localizedString("mobile.moderation_reveal"), "btn_file_act_reveal_$id", onAct = onReveal))
+    }
+    if (moderation?.served == true && entry.moderation?.shownByChoice == true) {
+        add(ReceiptAct(localizedString("mobile.moderation_hide_again"), "btn_file_act_hide_again_$id", onAct = onHide))
     }
     // No Rename, Move or Replace: the node answers 501 `files.revision_awaits_persist` to all
     // three, so the receipt says so in one line instead ([FilesTags.revisionUnavailable]).
@@ -1106,8 +1128,18 @@ internal fun fileActs(
     if (moderation != null) {
         val notModerator = if (moderation.isModerator) null else localizedString("mobile.files_act_only_moderator")
         add(ReceiptAct(localizedString("mobile.files_act_moderate_author"), "btn_file_act_moderate_$id", unavailable = notModerator, onAct = onModerate))
-        // On an edition-2 node the item acts stay off here as they do on a message (chatModerationOps; CIRISClient#512).
+        // On an edition-2 node flag and clear go by the word that says a flag holds something, as on a message
+        // (chatModerationOps; CIRISClient#512). It has no appeal, and a report is not one of its flags.
         val itemActs = entry.rowDimension == null
+        if (!itemActs && moderation.served && moderation.isModerator && entry.cohort != FilesCohort.SELF.wire) {
+            val infohazard = ai.ciris.mobile.shared.ui.screens.FLAG_INFOHAZARD
+            if (entry.moderation?.flag == null) {
+                add(ReceiptAct(ai.ciris.mobile.shared.ui.screens.flagAsLabel(infohazard), "btn_file_act_flag_${infohazard}_$id") { onFlag(infohazard) })
+            }
+            if (entry.moderation?.heldBy(moderation.myKey) == true) {
+                add(ReceiptAct(localizedString("mobile.moderation_clear_flag"), "btn_file_act_clear_flag_$id", onAct = onClearFlag))
+            }
+        }
         // Flag and clear are the moderator's alone and are drawn for nobody else, and
         // a class is offered only where flagging it changes what readers see.
         if (itemActs && moderation.isModerator && entry.cohort != FilesCohort.SELF.wire) {
@@ -1181,6 +1213,7 @@ private fun FileActDialogs(viewModel: FilesViewModel, state: FileActState, withd
         is FileActState.Done -> localizedString(when (state.kind) {
             FileActState.Kind.WITHDRAW -> (state.contents ?: ContentsAfterWithdraw.NOT_KNOWN).afterKey
             FileActState.Kind.REVEAL -> "mobile.files_act_revealed"
+            FileActState.Kind.HIDE -> "mobile.files_act_hidden_again"
             FileActState.Kind.FLAG -> "mobile.files_act_flagged"
             FileActState.Kind.CLEAR_FLAG -> "mobile.files_act_flag_cleared"
             FileActState.Kind.APPEAL -> "mobile.files_act_appealed"

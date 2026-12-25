@@ -59,6 +59,8 @@ data class DriveListing(
     @SerialName("viewer_duties") val viewerDuties: List<String>? = null,
     /** `null` when the drive is exhausted; otherwise passed back as `after` for the next page. */
     val resume: String? = null,
+    /** What a withdraw does on this device, where the list says it (server 0.7.9). Null: the chat's own answer is asked. */
+    @SerialName("withdraw_effect") val withdrawEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null,
 )
 
 @Serializable
