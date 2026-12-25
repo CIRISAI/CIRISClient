@@ -16,7 +16,7 @@ import kotlinx.serialization.Serializable
  * dotted key. `ai.ciris.mobile.shared.ui.components.surfaceText` is the one
  * resolver, so neither mistake can be made twice.
  *
- * Source: `src/commons_surface.rs::m()`.
+ * Sources: `src/commons_surface.rs::m()` and `src/mesh_config_surface.rs::m()`.
  */
 @Serializable
 data class SurfaceMessage(

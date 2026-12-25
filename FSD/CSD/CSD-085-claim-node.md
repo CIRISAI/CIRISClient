@@ -110,9 +110,10 @@ route taken to it. The thing that should eventually go is
 `Screen.ClaimNode -> Screen.Interact` in the legacy back map (`:4921`), which
 sends a claim back to the agent home; not the highlight.
 
-`Screen.VerifyAgent` has the same shape: it is entered from ManageNodes and from
-AI assistants you own (CSD-087 §2), goes back to whichever it was, and is
-`NavSurface.Nodes` too, for the same reason. `AddFederationId` is the third of three different right answers and
+`Screen.VerifyAgent` has the same shape — its only entry and its exit are both
+ManageNodes (CSD-087 §2) — and is currently `-> null` at `:5964`, so the Nodes
+row goes dark during a verify; it should be `NavSurface.Nodes` for the same
+reason. `AddFederationId` is the third of three different right answers and
 should stay `null`: it returns to wherever it was called from and can be pushed
 automatically over the landing screen, so it has no single parent. Three screens
 needing three answers is why the branch collapsed them into one in the first

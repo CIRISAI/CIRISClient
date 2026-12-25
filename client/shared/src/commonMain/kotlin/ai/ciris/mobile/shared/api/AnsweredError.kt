@@ -54,6 +54,7 @@ private val SAID_PLAINLY = mapOf(
     "auth.owner_gate.not_owner" to RefusedText.NOT_THE_OWNER,
     "admin.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
     "commons_surface.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
+    "mesh_config.refusal.not_owner" to RefusedText.NOT_THE_OWNER,
     "auth.owner_gate.invalid_session" to RefusedText.SESSION_ENDED,
     "auth.owner_gate.missing_bearer" to RefusedText.NOT_SIGNED_IN,
 )

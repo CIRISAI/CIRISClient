@@ -117,7 +117,7 @@ class ServicesPageTest {
         on.clear()
         FirstRunKit.Scene(500, 2400, 1f) {
             FirstRunKit.Themed {
-                ServicesScreen(data, isLoading = loading, expandedServiceIds = open, onRefresh = {}, onDiagnose = {}, onResetCircuitBreakers = {}, onNavigateBack = {})
+                ServicesScreen(data, isLoading = loading, expandedServiceIds = open, onRefresh = {}, onDiagnose = {}, onResetCircuitBreakers = {})
             }
         }.use { scene ->
             scene.frames(60)
@@ -156,6 +156,9 @@ class ServicesPageTest {
     fun an_open_row_says_what_is_not_reported() = drawn(listed, open = setOf("graph_GraphConfigService_1")) {
         assertTrue("services_details_not_reported" in on, "${on.keys}")
     }
+
+    @Test
+    fun there_is_no_arrow_back() = drawn(listed) { assertFalse("btn_services_back" in on, "the shell's own arrow leaves the page") }
 
     @Test
     fun a_read_that_is_out_draws_a_spinner_and_says_why_refresh_is_off() = drawn(ServicesData(), loading = true) {

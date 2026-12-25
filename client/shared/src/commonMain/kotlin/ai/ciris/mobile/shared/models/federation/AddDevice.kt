@@ -63,9 +63,8 @@ data class AddDeviceProgress(
     /** Only in the 202 of the start. A credential: held in memory by the view model, never logged or saved. */
     @SerialName("session_pickup") val sessionPickup: String? = null,
     @SerialName("reason_id") val reasonId: String? = null,
-    /** The node's English for an end: said where the bundle has no line for [reasonId]. */
+    /** The node's English for an end; used only when [detail] is absent. */
     val error: String? = null,
-    /** The diagnostic beside it (`Dial(Unreachable)`), sent with every end: never drawn while there is an [error]. */
     val detail: String? = null,
 ) {
     /** Never prints the pickup. */

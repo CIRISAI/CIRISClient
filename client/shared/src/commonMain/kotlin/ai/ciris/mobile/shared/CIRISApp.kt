@@ -1884,6 +1884,11 @@ private fun CIRISAppSession(
     val configViewModel: ConfigViewModel = viewModel {
         ConfigViewModel(apiClient)
     }
+    // CIRISServer #346/#365 — the mesh-config plane, rendered at the head of
+    // the Config screen and kept walled off from the node's own config plane.
+    val meshConfigViewModel: ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel(apiClient)
+    }
     // CIRISServer #367 — the commons (reverse quorum).
     val commonsViewModel: ai.ciris.mobile.shared.viewmodels.CommonsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.CommonsViewModel(apiClient)
@@ -2020,9 +2025,8 @@ private fun CIRISAppSession(
     /**
      * One attempt at the gate probe: read the node's `/v1/system/health`, derive
      * the three-state probe and COMMIT it. Throws when there is nothing to commit,
-     * and the message names what failed, for the log. An AI assistant that stays
-     * silent is [ai.ciris.mobile.shared.viewmodels.AssistantSilent]: the splash's
-     * error says that in the person's words (CSD-080 section 2.2).
+     * and the message names what failed. That message is what the splash's
+     * error shows (CIRISClient#149).
      */
     suspend fun probeGateOnce() {
         val nh = apiClient.getNodeHealth(CIRISApiClient.LOCAL_NODE_URL)
@@ -2050,7 +2054,7 @@ private fun CIRISAppSession(
             role = nh.role,
         )
         if (p.undetermined) {
-            throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(
+            throw IllegalStateException(
                 "the agent is folded into this node but not answering yet " +
                     "(folded=${nh.agentFolded}, reachable=${nh.agentReachable})",
             )
@@ -2067,7 +2071,7 @@ private fun CIRISAppSession(
      * one was retried for 60 s and then dropped. Both now go through
      * [StartupViewModel.awaitBrainProbe]. It uses the node bind's backoff and
      * deadline, puts a waiting line on the splash, and past the deadline shows
-     * an error with Retry.
+     * an error naming the failure, with Retry.
      *
      * It stays off the startup path, because nothing in routing needs the
      * answer (CIRISClient#48: 62 s of nothing to touch when it was inline). It
@@ -2766,6 +2770,9 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
                 return@CirisTheme
             }
+            ai.ciris.mobile.shared.ui.screens.FedIdResultSheet(
+                nodeSwitcherViewModel, onItsPage = currentScreen is Screen.AddFederationId, onManageNodes = currentScreen is Screen.ManageNodes,
+            )
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
             // shell and fill the window. After login the destinations shell
@@ -3734,7 +3741,6 @@ private fun CIRISAppSession(
                     brainUnconfigured = brainUnconfigured,
                     // CSD-022 §6.1: the agent's plane follows the probed mode.
                     hasAgent = clientMode?.isAgent ?: false,
-                    setupOpensAtStart = isFirstRun == true,
                     onSetUpAgent = {
                         platformLog(TAG, "[INFO] user chose to set up the agent from node mode → Screen.Setup")
                         currentScreen = Screen.Setup
@@ -4241,10 +4247,6 @@ private fun CIRISAppSession(
                     onResetCircuitBreakers = { serviceType ->
                         PlatformLogger.i("CIRISApp", "[Screen.Services] Reset circuit breakers: $serviceType")
                         servicesViewModel.resetCircuitBreakers(serviceType)
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Navigating back to Interact")
-                        currentScreen = Screen.Interact
                     }
                 )
             }
@@ -4343,6 +4345,12 @@ private fun CIRISAppSession(
                     onDispose {
                         PlatformLogger.i(TAG, "[Screen.Transport] Disposing")
                         transportViewModel.stopPolling()
+                    }
+                }
+
+                LaunchedEffect(transportState.error) {
+                    transportState.error?.let { error ->
+                        PlatformLogger.e(TAG, "[Screen.Transport] error: $error")
                     }
                 }
 
@@ -4511,6 +4519,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
+                    meshConfigViewModel = meshConfigViewModel,
                 )
             }
 
@@ -4627,11 +4636,12 @@ private fun CIRISAppSession(
                         addFederationIdReturnScreen = Screen.ManageNodes
                         currentScreen = Screen.AddFederationId
                     },
-                    // Graph-view data sources: delegations (you → agent) and
-                    // consent:replication (node ↔ node), as far as their own
-                    // pages have read them; this page asks for neither.
+                    // Graph-view data sources: delegations (you → agent),
+                    // consent:replication (node ↔ node), plus the shared API
+                    // client that powers the live neural background.
                     delegationsViewModel = delegationsViewModel,
                     consentObjectsViewModel = consentObjectsViewModel,
+                    apiClient = apiClient,
                 )
             }
 
@@ -5431,7 +5441,6 @@ private fun CIRISAppSession(
                         // AuthAdminDep-gated and unreachable here: having no token is WHY
                         // this screen is showing. So the wipe is client-side.
                         platformLog(TAG, "[INFO][onResetSetup] User initiated device reset — wiping local data")
-                        loginSignIn.outcome = null
                         interactViewModel.resetState()
 
                         // OFF THE UI THREAD. Every actual does synchronous filesystem work —
@@ -5439,8 +5448,8 @@ private fun CIRISAppSession(
                         // this callback runs on Compose's main thread. On a populated install
                         // that freezes the reset screen for seconds and can trip an Android
                         // ANR before any feedback appears, which reads as the reset hanging
-                        // rather than working.
-                        coroutineScope.launch {
+                        // rather than working. While it runs the screen says so and draws nothing to press.
+                        loginSignIn.erase {
                             // STOP THE NODE BEFORE DELETING ITS LIVE FILES (Codex, PR #9).
                             // This used to run after the wipe. On Windows an open SQLite or
                             // log handle makes deletion fail outright; on Unix it succeeds
@@ -5581,14 +5590,14 @@ private fun CIRISAppSession(
                                 // action look like nothing happened at all. The user is
                                 // told, on the screen that tells them, and the session is
                                 // dropped so a half-wiped node cannot be signed back into.
-                                loginSignIn.outcome = LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
                                 settingsViewModel.logout {
                                     currentAccessToken = null
                                     platformLog(TAG, "[WARN][onResetSetup] wipe failed — logged out, staying on Login")
-                                }
+                                }.join()
                                 currentScreen = Screen.Login
                                 // Nothing starts CIRIS here: the supervisor may again.
                                 ai.ciris.mobile.shared.backend.BackendHold.release()
+                                LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
                             } else {
                                 settingsViewModel.logout {
                                     currentAccessToken = null
@@ -5629,7 +5638,8 @@ private fun CIRISAppSession(
                                     } else {
                                         ai.ciris.mobile.shared.platform.AppRestarter.restartApp()
                                     }
-                                }
+                                }.join()
+                                null
                             }
                         }
                     },
@@ -5901,9 +5911,6 @@ private fun CIRISAppSession(
                             // Hold a STABLE reconfiguring state while the runtime
                             // reloads and :4243 rebinds — no Setup↔Startup↔Interact↔Login cycle.
                             reconfiguring = true
-                            // This run of setup is over, and so are its answers. A device it left without an owner opens
-                            // setup again after the hold: on the first step, not on this run's finished page.
-                            setupViewModel.resetState()
                             currentScreen = Screen.Startup
                         }
                     },
@@ -6060,9 +6067,11 @@ private fun CIRISAppSession(
                 if (legacy != null) return@run legacy
                 destinationsBack(currentScreen, hasAgentNow)
             }
+            // Help opens over the pages without a shell, where there is no More to find it under yet (CSD-042). One door around
+            // both, so a start that ends while Help is read doesn't close it.
+            ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion, offered = !showSidebar) {
             if (!showSidebar) {
-                // Help opens over these pages: there is no More to find it under yet (CSD-042).
-                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize()) }
+                mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
             } else {
                 // ─── The destinations shell (CSD-149, CIRISClient#543): the app's one shell (CIRISClient#547) ───
                 // Five destinations, the stop in the top bar, today's screens placed by §2.7 (destinationOf).
@@ -6093,6 +6102,7 @@ private fun CIRISAppSession(
                         mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
                     }
                 }
+            }
             }
             ai.ciris.mobile.shared.ui.shell.SignOutConfirm(signOut)
 
@@ -7009,7 +7019,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     // 1. Pre-shell: no sidebar (the same four `showSidebar` drops), so no surface.
     Screen.Startup, Screen.Login, Screen.Setup, Screen.ServerConnection -> null
     is Screen.MeshUpgraded -> null
-    // 2. In-shell leaves of Nodes, wherever they were opened from, keep the
+    // 2. In-shell leaves of Nodes — both of ClaimNode's entries and
+    //    VerifyAgent's entry and exit are Manage Nodes / the shell — keep the
     //    Nodes card lit, the convention UserChat -> Contacts states above.
     Screen.ClaimNode, Screen.VerifyAgent -> ai.ciris.mobile.shared.ui.nav.NavSurface.Nodes
     // 3. No single parent: AddFederationId returns to whoever called it and can

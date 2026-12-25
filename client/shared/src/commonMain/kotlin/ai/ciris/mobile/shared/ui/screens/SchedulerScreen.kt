@@ -151,7 +151,11 @@ fun SchedulerScreen(
                     )
                     val listed = state.list.answer()?.size
                     Text(
-                        text = listed?.let { localizedString("mobile.scheduler_task_count", "count", it.toString()) } ?: NOT_READ,
+                        text = when (listed) {
+                            null -> NOT_READ
+                            1 -> localizedString("mobile.scheduler_task_count_one")
+                            else -> localizedString("mobile.scheduler_task_count", "count", listed.toString())
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testable("stat_scheduler_listed", listed?.toString() ?: NOT_READ)
@@ -163,10 +167,8 @@ fun SchedulerScreen(
             state.cancelResult?.let { cancel ->
                 item { CancelNotDoneLine(cancel) }
             }
-            if (!state.showCreateDialog) {
-                state.createResult?.let { result ->
-                    item { CreateNotDoneLine(result) }
-                }
+            state.createResultOnPage?.let { result ->
+                item { CreateNotDoneLine(result) }
             }
 
             // Task list. A read that is out or failed says so and draws no row; the

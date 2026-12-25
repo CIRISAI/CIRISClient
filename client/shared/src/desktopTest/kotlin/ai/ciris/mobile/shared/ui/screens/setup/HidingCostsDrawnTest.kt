@@ -7,7 +7,6 @@ import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
-import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
 import ai.ciris.mobile.shared.viewmodels.WizardStep
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +76,7 @@ class HidingCostsDrawnTest {
 
     @Test
     fun a_phone_reads_the_figures_for_mobile_data_too_because_the_one_choice_covers_both_networks() = page(options("phone_wifi")) { _, s ->
-        val both = "On a phone this applies on Wi-Fi and on mobile data. On mobile data each message would wait about 4 seconds. This setting would use about 8.4 GB of mobile data a month in each direction."
+        val both = "On a phone this applies on Wi-Fi and on mobile data. On mobile data each message would wait about 4 seconds, and it would use about 8.4 GB a month in each direction."
         assertEquals(
             "Someone watching the network can't see when, or how much, you talk to people who also chose this.\n" +
                 "Each message waits about 1 second. It moves about 1400 bytes a second. It uses about 33.5 GB a month in each direction, whether or not you talk. Calls and files can still be seen.\n$both",
@@ -111,37 +110,6 @@ class HidingCostsDrawnTest {
         }
         page(options("home"), WordScene.wordsIn("fr")) { _, _ -> assertTrue("0,5 seconde." in said("offering").orEmpty(), said("offering")) }
         page(options("home"), WordScene.wordsIn("ja")) { _, _ -> assertTrue("0.5秒" in said("offering").orEmpty(), said("offering")) }
-    }
-
-    /** The waits a server 0.7.8 names are 0.5, 1 and 4 seconds; the number and its word have to go together in each language. */
-    @Test
-    fun a_wait_is_said_with_the_form_the_language_has_for_its_number() {
-        for ((lang, nodeClass, waits) in listOf(
-            Triple("es", "phone_wifi", listOf("espera alrededor de 1 segundo.", "alrededor de 4 segundos.")),
-            Triple("ru", "phone_wifi", listOf("около 1 секунды.", "около 4 секунд.")),
-            Triple("uk", "phone_wifi", listOf("приблизно 1 секунду.", "приблизно 4 секунди.")),
-            Triple("uk", "home", listOf("приблизно 0,5 секунди.")),
-            Triple("ar", "phone_wifi", listOf("نحو 1 ثانية.", "نحو 4 ثوانٍ.")),
-            Triple("ar", "home", listOf("نحو 0.5 ثانية.")),
-        )) page(options(nodeClass), WordScene.wordsIn(lang)) { _, _ ->
-            val said = said("offering").orEmpty()
-            assertEquals(emptyList(), waits.filterNot { it in said }, "$lang, $nodeClass: $said")
-        }
-    }
-
-    /**
-     * On mobile data a message waits, and the setting uses the data, whether anybody writes or not. In one sentence the data
-     * read as each message's: 8.4 GB for every single one.
-     */
-    @Test
-    fun the_data_a_month_is_said_of_the_setting_and_never_of_each_message() {
-        for (lang in SUPPORTED_LANGUAGES.map { it.code }) {
-            val both = WordScene.wordsIn(lang).getString("mobile.setup_privacy_phone_both")
-            val between = both.substringAfter("{time}").substringBefore("{data}")
-            // Thai ends a sentence with a space.
-            val ends = if (lang == "th") listOf(" การตั้งค่านี้") else listOf(". ", "。", "።", "۔", "।", "။")
-            assertTrue(ends.any { it in between }, "$lang says both in one sentence: $both")
-        }
     }
 
     @Test

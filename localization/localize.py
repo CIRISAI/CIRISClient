@@ -3,7 +3,7 @@
 
     python3 localization/localize.py --check                     # what is missing
     python3 localization/localize.py --lane translate            # missing keys -> 28 locales
-    python3 localization/localize.py --lane translate --keys 'consent.*'
+    python3 localization/localize.py --lane translate --keys 'mesh_config.*'
     python3 localization/localize.py --lane evaluate --keys 'commons_surface.*'
     python3 localization/localize.py --lane repair   --keys 'nav.*' --lang yo
     python3 localization/localize.py --lane evaluate --only-untranslated   # values still in English
@@ -546,7 +546,7 @@ def select(patterns: Sequence[str], langs: Sequence[str], *, only_missing: bool,
     """Resolve --keys/--lang into {lang: [keys]}.
 
     `--keys` is fnmatch over FLAT dotted keys, repeatable, so
-    `--keys 'consent.*' --keys 'nav.home'` is one selection. With no
+    `--keys 'mesh_config.*' --keys 'nav.home'` is one selection. With no
     `--keys` the selection is whatever is missing, which is the diff-driven
     default that keeps a no-op run free.
 

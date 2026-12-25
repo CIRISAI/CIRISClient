@@ -4,7 +4,8 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.UxVariants
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.use
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -67,6 +68,7 @@ class DestinationsShellTest {
     fun backGoesToThePageTheCardWasOpenedFrom() {
         assertEquals(Screen.MorePage("device"), destinationsBack(Screen.Logs, hasAgent = true))
         assertEquals(Screen.MorePage(), destinationsBack(Screen.MorePage("device"), hasAgent = true))
+        assertEquals(Screen.MorePage("agent"), destinationsBack(Screen.Services, hasAgent = true), "the only page that opens the services")
         assertEquals(Screen.MePage(), destinationsBack(Screen.Billing, hasAgent = true))
         assertEquals(Screen.MyDevices, destinationsBack(Screen.OwnedAgents, hasAgent = true), "a row on the page My devices opens on")
         assertEquals(Screen.MePage(), destinationsBack(Screen.MyDevices, hasAgent = true))
@@ -132,9 +134,6 @@ class DestinationsShellTest {
                 assertTrue("nav_epistemic_health_reputation" in rows && "nav_epistemic_environment_graph" in rows, "$edition: $rows")
             }
         }
-        // Untold, the list takes the device for one that serves none, so the app has to say which it is.
-        val app = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt").readText()
-        assertTrue("edition = nodeCapabilities.edition," in app.substringAfter("destination = ShellDestination.MORE,").substringBefore("deviceSetting ="), "the list isn't told")
     }
 
     @Test

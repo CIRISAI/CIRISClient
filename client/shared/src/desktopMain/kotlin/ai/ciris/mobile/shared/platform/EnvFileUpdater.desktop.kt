@@ -103,7 +103,7 @@ actual class EnvFileUpdater(home: File? = null) {
         val model = envVars["OPENAI_MODEL"]
 
         // CIRIS's own address, told as on a phone: not any address with "proxy" or "ciris" in it (CSD-010 section 3).
-        val isCirisProxy = baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl)
+        val isCirisProxy = usesCirisHostedAi(envVars, baseUrl)
 
         // Determine provider: mock > explicit > detected from key > detected from URL
         val provider = when {
@@ -114,6 +114,7 @@ actual class EnvFileUpdater(home: File? = null) {
             baseUrl?.contains("openai") == true -> "openai"
             baseUrl?.contains("localhost") == true -> "local"
             isCirisProxy -> "ciris"
+            baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl) -> "other" // turned off, and still not OpenAI's; as on a phone
             else -> "openai" // default
         }
 
