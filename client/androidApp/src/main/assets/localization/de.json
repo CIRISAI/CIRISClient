@@ -7471,7 +7471,7 @@
     "owner_route_pending": "Die Adresse Ihres anderen Geräts hat dieses Gerät noch nicht erreicht — versuchen Sie es in einem Moment erneut. Wenn Ihr anderes Gerät nicht angekündigt ist, kann es auf diesem Weg nicht erreicht werden: verwenden Sie den Kopplungs-QR-Code oder dasselbe lokale Netzwerk",
     "roster_change_held": "Das Hinzufügen eines dritten Geräts wird als Vorschlag zurückgestellt: Ihre Geräte müssen zustimmen, bevor es hinzugefügt wird",
     "approval_held": "dieses Gerät hält bereits die Genehmigung Ihres anderen Geräts — schließen Sie die Einrichtung dieses Geräts ab, oder brechen Sie ab und fragen Sie Ihr anderes Gerät erneut an",
-    "request_unknown": "Diese Anfrage wartet nicht mehr. Senden Sie vom neuen Gerät aus eine neue.",
+    "request_unknown": "Diese Anfrage wartet nicht mehr. Um das Gerät hinzuzufügen, senden Sie von dort aus eine neue Anfrage.",
     "rng": "Keine Zufallswerte für die Challenge verfügbar",
     "unexpected": "Dieses Gerät konnte die Antwort Ihres anderen Geräts nicht lesen. Aktualisieren Sie CIRIS auf beiden Geräten und versuchen Sie es dann erneut.",
     "unknown_identity": "Diese Identität konnte nicht gefunden werden",

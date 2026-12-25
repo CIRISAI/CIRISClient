@@ -7471,7 +7471,7 @@
     "owner_route_pending": "alamat perangkat Anda yang lain belum sampai ke perangkat ini — coba lagi sesaat lagi. Jika perangkat Anda yang lain belum diumumkan, perangkat itu tidak dapat dijangkau dengan cara ini: gunakan QR pemasangan atau jaringan lokal yang sama",
     "roster_change_held": "menambahkan perangkat ketiga ditahan sebagai usulan: perangkat Anda harus menyetujui sebelum perangkat itu ditambahkan",
     "approval_held": "perangkat ini sudah memegang persetujuan dari perangkat lain Anda — selesaikan penyiapannya, atau batalkan dan minta lagi",
-    "request_unknown": "Permintaan itu tidak lagi menunggu. Kirim permintaan baru dari perangkat baru.",
+    "request_unknown": "Permintaan itu tidak lagi menunggu. Untuk menambahkan perangkat itu, kirim permintaan baru dari perangkat tersebut.",
     "rng": "tidak ada data acak untuk tantangan kriptografis",
     "unexpected": "Perangkat ini tidak dapat membaca jawaban dari perangkat Anda yang lain. Perbarui CIRIS di kedua perangkat, lalu coba lagi.",
     "unknown_identity": "tidak dapat menemukan identitas tersebut",

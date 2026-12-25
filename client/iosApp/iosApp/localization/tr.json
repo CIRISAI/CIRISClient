@@ -7471,7 +7471,7 @@
     "owner_route_pending": "diğer cihazınızın adresi henüz bu cihaza ulaşmadı — birazdan tekrar deneyin. Diğer cihazınız duyurulmadıysa bu yolla ulaşılamaz: eşleştirme QR kodunu veya aynı yerel ağı kullanın",
     "roster_change_held": "üçüncü bir cihazın eklenmesi bir teklif olarak bekletiliyor: eklenmeden önce cihazlarınızın anlaşması gerekir",
     "approval_held": "bu cihaz diğer cihazınızın onayını zaten tutuyor — kurulumu tamamlayın ya da iptal edip yeniden istekte bulunun",
-    "request_unknown": "Bu istek artık beklemiyor. Yeni cihazdan yeni bir istek gönderin.",
+    "request_unknown": "Bu istek artık beklemiyor. O cihazı eklemek için o cihazdan yeni bir istek gönderin.",
     "rng": "sınama için rastgelelik yok",
     "unexpected": "Bu cihaz diğer cihazınızın yanıtını okuyamadı. Her iki cihazda da CIRIS'i güncelleyin, ardından tekrar deneyin.",
     "unknown_identity": "bu kimlik bulunamadı",

@@ -221,7 +221,7 @@ registry family.
 populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scrolled to the newest row — that is what a reader entering a conversation wants under their thumb"}
 empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY from an answered read, so an unstarted conversation and a refused read are two observations"}
 loading:   {tag: chat_loading, renders: "a bare progress affordance, on every read the person asks for (opening the chat, Refresh, Try again), and without the last answer's rows; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
-error:     {tag: chat_refusal, renders: "the node's typed `reason_id`, localized, in an error container above the transcript, with the node's English detail beneath it, and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
+error:     {tag: chat_refusal, renders: "the bundle's sentence for the node's typed `reason_id`, alone, in an error container above the transcript (the node's own words only where the bundle has no sentence for it), and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
 waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer: every waiting phase clears when the OTHER side's row arrives, and the screen looks again 15 s after the last answer (`recheck`, §2.3.1); the top bar's refresh looks now. What §2.3.1 offers in it is offered there and nowhere else. An invitation that did not reach them is not waited for: that is `refused`, and nothing of this is drawn (§2.4)"}
 ```
 
@@ -952,8 +952,8 @@ below.
   person seated. Since 0.7.7 a chat read or write of the second is 403 `chat.not_a_member`
   (`src/communities.rs:189-204, 244`); a room it does not hold, and the room's own row
   (`GET /v1/communities/{id}`), stay 404 `community.not_found`. Someone who left or was
-  removed is told that instead (`gone`). Both sentences are in the bundle, with the node's
-  own detail (`refusalDetail`) under them.
+  removed is told that instead (`gone`). Both sentences are in the bundle, so the node's
+  own words (`refusalDetail`) are not drawn.
 * **There is no contact test on 0.6.** `POST /v1/chat` does not refuse
   `chat.not_a_contact`; the room is founded and the invitation sent. §1's "the node
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a

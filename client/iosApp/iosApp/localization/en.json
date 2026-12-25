@@ -158,7 +158,7 @@
     "no_transport": "This device isn't connected to the CIRIS network right now, so it can't reach your other device. Try again in a moment.",
     "not_accepting": "your other device is not accepting new devices — open Add a device on it, then try again",
     "not_approved": "your other device has not approved this one yet",
-    "request_unknown": "That request isn't waiting any more. Send a new one from the new device.",
+    "request_unknown": "That request isn't waiting any more. To add that device, send a new request from it.",
     "rng": "no randomness for the challenge",
     "unexpected": "This device couldn't read your other device's answer. Update CIRIS on both devices, then try again.",
     "unknown_identity": "could not find that identity",
