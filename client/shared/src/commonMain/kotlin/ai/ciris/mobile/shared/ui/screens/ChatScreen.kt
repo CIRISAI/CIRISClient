@@ -465,7 +465,7 @@ fun ChatScreen(
                         ) {
                             ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.ANSWER, size = 18.dp, tint = CirisTheme.tokens.brand)
                             Spacer(Modifier.width(6.dp))
-                            Text(localizedString("mobile.chat_call"), color = CirisTheme.tokens.brand)
+                            Text(localizedString("mobile.chat_call"), lineHeight = 18.sp, color = CirisTheme.tokens.brand)
                         }
                     }
                     // What this person calls the room: only where the room's own row carries `label` (#380).

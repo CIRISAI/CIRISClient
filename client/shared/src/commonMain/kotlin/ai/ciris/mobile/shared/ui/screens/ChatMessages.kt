@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -65,7 +66,9 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -76,11 +79,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,7 +141,7 @@ private val TIGHT = 5.dp
 @Composable
 fun DayLine(day: String, tag: String) {
     Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
-        Text(day, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CirisTheme.tokens.mute, modifier = Modifier.testable(tag, day))
+        Text(day, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = CirisTheme.tokens.mute, modifier = Modifier.testable(tag, day))
     }
 }
 
@@ -149,7 +152,7 @@ fun NoteLine(text: String, tag: String, act: (@Composable () -> Unit)? = null, w
         Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 24.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 12.sp, textAlign = TextAlign.Center, color = if (wrong) CirisTheme.tokens.danger else CirisTheme.tokens.dim, modifier = Modifier.weight(1f, fill = false).testable(tag, text))
+        Text(text, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, color = if (wrong) CirisTheme.tokens.danger else CirisTheme.tokens.dim, modifier = Modifier.weight(1f, fill = false).testable(tag, text))
         act?.invoke()
     }
 }
@@ -193,9 +196,9 @@ fun MessageBubble(
             Column(horizontalAlignment = if (m.own) Alignment.End else Alignment.Start) {
                 if (m.first && m.who != null) {
                     Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 3.dp)) {
-                        Text(m.who, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = t.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline())
+                        Text(m.who, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = t.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline())
                         m.moderates?.let {
-                            Text(" $it", fontSize = 12.sp, color = t.dim, maxLines = 1, modifier = Modifier.alignByBaseline().testable("chat_msg_duty_badge_${m.id}", it))
+                            Text(" $it", fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, maxLines = 1, modifier = Modifier.alignByBaseline().testable("chat_msg_duty_badge_${m.id}", it))
                         }
                     }
                 }
@@ -223,7 +226,7 @@ fun MessageBubble(
                 under?.invoke()
                 val stamp = listOfNotNull(m.time.takeIf { m.last }, m.also).joinToString(" · ")
                 if (stamp.isNotEmpty()) {
-                    Text(stamp, fontSize = 11.sp, color = t.mute, modifier = Modifier.padding(horizontal = 12.dp).padding(top = 3.dp).testable("txt_chat_time.${m.id}", stamp))
+                    Text(stamp, fontSize = 11.sp, lineHeight = 15.sp, color = t.mute, modifier = Modifier.padding(horizontal = 12.dp).padding(top = 3.dp).testable("txt_chat_time.${m.id}", stamp))
                 }
             }
         }
@@ -240,7 +243,7 @@ private fun MessageMenu(open: Boolean, close: () -> Unit, acts: List<MessageAct>
                 text = {
                     Column {
                         Text(a.says, color = if (a.danger && a.why == null) t.danger else Color.Unspecified)
-                        a.why?.let { Text(it, fontSize = 11.sp, color = t.dim, modifier = Modifier.testable("${a.tag}_why", it)) }
+                        a.why?.let { Text(it, fontSize = 11.sp, lineHeight = 15.sp, color = t.dim, modifier = Modifier.testable("${a.tag}_why", it)) }
                     }
                 },
                 onClick = { close(); a.act() },
@@ -356,7 +359,7 @@ private fun Answered(words: String, says: String, id: String, onOpen: (() -> Uni
     val press = if (onOpen == null) Modifier.testable(tag, says) else Modifier.testableClickable(tag, says) { onOpen() }
     Row(press.semantics { contentDescription = says }.height(IntrinsicSize.Min).padding(bottom = 2.dp)) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(t.hairlineStrong))
-        Text(words, fontSize = 13.sp, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+        Text(words, fontSize = 13.sp, lineHeight = 17.sp, color = t.dim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -369,12 +372,13 @@ private fun Carried(f: FileLook, id: String, onOpen: () -> Unit) {
             Glyph(f.glyph, size = 20.dp, tint = t.dim)
         }
         Column(Modifier.padding(horizontal = 10.dp).weight(1f, fill = false)) {
-            if (f.name.isNotEmpty()) Text(f.name, fontSize = 14.sp, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (f.size.isNotEmpty()) Text(f.size, fontSize = 12.sp, color = t.mute)
+            if (f.name.isNotEmpty()) Text(f.name, fontSize = 14.sp, lineHeight = 19.sp, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A number and its unit stay in their order in a line that runs the other way.
+            if (f.size.isNotEmpty()) Text("\u2066${f.size}\u2069", fontSize = 12.sp, lineHeight = 16.sp, color = t.mute)
         }
         f.open?.let {
             Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 44.dp).testableClickable("btn_chat_attachment_$id", it) { onOpen() }, contentAlignment = Alignment.Center) {
-                Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
+                Text(it, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
             }
         }
     }
@@ -388,7 +392,7 @@ private fun Picture(p: PictureLook, tag: String, most: Dp, onOpen: () -> Unit) {
     val wide = minOf(most, 340.dp, 380.dp * ratio)
     Box(Modifier.width(wide).aspectRatio(ratio).background(t.sunken).testableClickable(tag, p.name) { onOpen() }, contentAlignment = Alignment.Center) {
         if (p.image != null) Image(p.image, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.width(wide).aspectRatio(ratio))
-        else p.waiting?.let { Text(it, fontSize = 13.sp, color = t.dim) }
+        else p.waiting?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = t.dim) }
     }
 }
 
@@ -426,9 +430,9 @@ fun ChatField(
                     .semantics { stateDescription = if (canSend) "" else off ?: hint }
                     .testableClickable("btn_chat_send", sendSays, enabled = canSend) { onSend() },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(GlyphName.SEND, tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
+            ) { Glyph(GlyphName.SEND, Modifier.scale(if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, 1f), tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
         }
-        if (off != null) Text(off, fontSize = 12.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).testable(offTag, off))
+        if (off != null) Text(off, fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).testable(offTag, off))
     }
 }
 
@@ -438,11 +442,15 @@ fun ChatField(
  */
 @Composable
 fun WhoLine(lines: List<String>, tag: String) {
-    val style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = CirisTheme.tokens.dim)
-    val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val room = constraints.maxWidth
-        val line = lines.firstOrNull { measurer.measure(it, style, maxLines = 1).size.width <= room } ?: lines.last()
-        Text(line, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testable(tag, line))
+    // Not measured beforehand: the bar it stands in asks for its intrinsic width.
+    var room by remember { mutableStateOf(0) }
+    var at by remember(lines, room) { mutableStateOf(0) }
+    val line = lines[at]
+    Box(Modifier.fillMaxWidth().onSizeChanged { room = it.width }) {
+        Text(
+            line, fontSize = 12.sp, lineHeight = 16.sp, color = CirisTheme.tokens.dim, maxLines = if (at == lines.lastIndex) 2 else 1, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow && at < lines.lastIndex) at++ },
+            modifier = Modifier.testable(tag, line),
+        )
     }
 }

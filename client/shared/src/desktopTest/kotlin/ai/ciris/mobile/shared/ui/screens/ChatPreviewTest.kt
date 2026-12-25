@@ -73,7 +73,7 @@ class ChatPreviewTest {
                 Spacer(Modifier.width(12.dp))
                 Glyph(GlyphName.ANSWER, size = 18.dp, tint = t.brand)
                 Spacer(Modifier.width(6.dp))
-                Text(said("mobile.chat_call"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
+                Text(said("mobile.chat_call"), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
                 Spacer(Modifier.width(20.dp))
                 Glyph(GlyphName.MORE, tint = t.dim)
             }
@@ -171,7 +171,7 @@ class ChatPreviewTest {
                 CirisTheme(ground, ColorTheme.DEFAULT, content = page)
             }
         }.use { s ->
-            s.frames(3)
+            s.frames(8)
             assertTrue("card_menu_$last" in FirstRunKit.registered, "$name: ${FirstRunKit.registered.keys}")
             out?.let { FirstRunKit.writePng(s.last!!, File(it, "$name.png")) }
         }
@@ -183,12 +183,12 @@ class ChatPreviewTest {
     fun aPhoneAndAWindowOnBothGrounds() {
         for (ground in Ground.entries) {
             val name = if (ground == Ground.PAPER) "light" else "dark"
-            draw("phone-$name", 390, 844, 2f, "7", ground) { Page("The plot", who, "") { Group() } }
+            draw("phone-$name", 390, 860, 2f, "7", ground) { Page("The plot", who, "") { Group() } }
             draw("window-$name", 900, 640, 1.5f, "6", ground) { Page("Ada Berg", listOf("You and Ada Berg"), "On its way") { Two() } }
-            draw("states-$name", 390, 1000, 2f, "5", ground) { Page("The plot", who, "") { States() } }
+            draw("states-$name", 390, 1060, 2f, "5", ground) { Page("The plot", who, "") { States() } }
         }
         draw("arabic", 390, 844, 2f, "6", Ground.PAPER, "ar") { Page("الحديقة", listOf("3 أعضاء · ليلى حداد, سامي", "3 أعضاء"), "") { Arabic() } }
-        draw("large-text", 390, 1500, 2f, "7", Ground.PAPER, font = 2f) { Page("The plot", who, "") { Group() } }
+        draw("large-text", 390, 1720, 2f, "7", Ground.PAPER, font = 2f) { Page("The plot", who, "") { Group() } }
     }
 
     /** The names go before the line is cut, and the numbers stay. */
@@ -196,7 +196,7 @@ class ChatPreviewTest {
     fun aLineThatDoesNotFitLosesTheNamesAndNotItsEnd() {
         for ((w, line) in listOf(600 to who[0], 220 to who[1], 90 to who[2])) {
             FirstRunKit.Scene(w, 60, 1f) { CirisTheme(Ground.PAPER, ColorTheme.DEFAULT) { WhoLine(who, "txt_chat_roster") } }.use { s ->
-                s.frames(2); assertEquals(line, FirstRunKit.registered["txt_chat_roster"]?.text, "at $w")
+                s.frames(6); assertEquals(line, FirstRunKit.registered["txt_chat_roster"]?.text, "at $w")
             }
         }
     }
