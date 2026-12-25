@@ -298,19 +298,22 @@ private fun Bubble(
         if (m.alarm != null || m.answers != null || m.words != null || m.instead != null || m.file != null) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 m.alarm?.let {
-                    Row(Modifier.testable("chat_msg_unopened_${m.id}", it)) {
+                    Row(Modifier.unopened(m, it)) {
                         LineMark(GlyphName.WARNING, 19.sp, t.danger)
                         Text(it, style = lined(14.sp, 19.sp), fontWeight = FontWeight.SemiBold, color = t.danger)
                     }
                 }
                 m.answers?.let { Answered(it, m.answersSays ?: it, m.id, onOpenAnswered) }
                 m.words?.let { if (selecting) SelectedWords(it, onSelected) else Text(it, fontSize = 15.sp, lineHeight = 21.sp, color = t.ink) }
-                m.instead?.let { Text(it, fontSize = 14.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, color = t.dim, modifier = Modifier.testable("chat_msg_unopened_${m.id}", it)) }
+                m.instead?.let { Text(it, fontSize = 14.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, color = t.dim, modifier = Modifier.unopened(m, it)) }
                 m.file?.let { Carried(it, m.id, onOpenFile) }
             }
         }
     }
 }
+
+/** Why there are no words, as the runner reads it. */
+private fun Modifier.unopened(m: MessageLook, says: String): Modifier = testable("chat_msg_unopened_${m.id}", says)
 
 /** A long press of a finger, or a right click. The press goes no further, so nothing else answers it. */
 private fun Modifier.opensMenu(onMenu: () -> Unit): Modifier = this
