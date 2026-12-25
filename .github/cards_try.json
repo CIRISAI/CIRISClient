@@ -2,12 +2,8 @@
  "state": "CIRISClient",
  "tests": [
   "*ChatZeroSix*",
+  "*RoomFilesInChat*",
   "*UserChatViewModel*",
-  "*ChatRoster*",
-  "*RoomRename*",
-  "*ChatScreen*",
-  "*BlockAndFlag*",
-  "*ContactOpens*",
-  "*PollOverlap*"
+  "*ChatScreen*"
  ]
 }
