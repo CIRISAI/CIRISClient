@@ -2,7 +2,7 @@
 sign in with the name and the password, "stay signed in" asked for; then a second device joins in its app. Then the same routes once more by hand: with the Host an app
 uses (127.0.0.1, localhost, a name without a dot) and with one a page on the internet would bring (a name with a dot). The sign-in through a browser is only asked where it
 would lead; nothing is opened and nobody signs in there. The app's folder is private (0700), so that it keeps a sign-in."""
-import http.client
+from http.client import HTTPConnection
 from legs import *
 leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); hub = [f"127.0.0.1:{base}"]; bad = []
 s = Dev(leg, "s", base, ver=ver); a, d = Dev(leg, "a", base + 4, tp, ver=ver, dial=hub), Dev(leg, "d", base + 8, tp + 1, ver=ver, dial=hub)
@@ -11,7 +11,7 @@ for x in (a, d): (x.dir / "jhome").mkdir(exist_ok=True); (x.dir / "jhome").chmod
 
 def ask(host, method, path, body=None, token=None):
     """One request to A's own port with this Host. (status, reason or where it leads)."""
-    c = http.client.HTTPConnection("127.0.0.1", a.port + 1, timeout=15); h = {"Host": f"{host}:{a.port + 1}", "Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    c = HTTPConnection("127.0.0.1", a.port + 1, timeout=15); h = {"Host": f"{host}:{a.port + 1}", "Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
     c.request(method, path, json.dumps(body) if body is not None else None, h); r = c.getresponse(); t = r.read().decode("utf-8", "replace")
     try: j = json.loads(t)
     except ValueError: j = {}
@@ -37,7 +37,7 @@ try:
     # ── by hand, with the Host an app brings and with others ──
     for host in ("127.0.0.1", "localhost", "my-mac", "my-mac.example.org"):
         got = {"remember": ask(host, "POST", "/v1/auth/remember", {}, a.token), "add a device": ask(host, "GET", "/v1/self/add-device", None, a.token), "sign in": ask(host, "POST", "/v1/auth/login", {"username": a.user, "password": PASSWORD}),
-               "setup status": ask(host, "GET", "/v1/setup/status"), "providers": ask(host, "GET", "/v1/auth/oauth/providers"), "through the browser": ask(host, "GET", "/v1/auth/oauth/google/login")}
+               "join": ask(host, "GET", "/v1/setup/add-device"), "health": ask(host, "GET", "/health"), "contacts, with the session": ask(host, "GET", "/v1/contacts", None, a.token), "setup status": ask(host, "GET", "/v1/setup/status"), "providers": ask(host, "GET", "/v1/auth/oauth/providers"), "through the browser": ask(host, "GET", "/v1/auth/oauth/google/login")}
         a.say(f"RESULT Host {host}: {got}")
         if "." not in host.replace("127.0.0.1", "") and any(got[k][0] >= 400 for k in ("remember", "add a device", "sign in", "setup status")): bad.append(f"Host {host}")
     a.say(f"RESULT not as it should be: {bad or 'nothing'}")
