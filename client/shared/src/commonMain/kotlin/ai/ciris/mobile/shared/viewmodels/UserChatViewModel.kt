@@ -144,7 +144,7 @@ class UserChatViewModel(
             }
             if (epoch != entryEpoch) return@launch
             // A quiet read that failed changes nothing: who is in the room is what was last read of it.
-            if (room == null && !quiet && _roster.value is RoomRosterRead.Known) return@launch
+            if (room == null && quiet && _roster.value is RoomRosterRead.Known) return@launch
             if (room != null) adopt(room.communityId)
             // The contacts' names win; a member the owner has not saved is named by the room's own entry (0.6.7).
             _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, room.memberNames() + aliases)
