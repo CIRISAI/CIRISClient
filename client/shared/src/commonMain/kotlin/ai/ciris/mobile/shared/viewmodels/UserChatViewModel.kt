@@ -1434,8 +1434,8 @@ class UserChatViewModel(
      * (`membership:{stage}` attest at stage `resignation`). One step, no sheet: CC's cell is
      * `confirm: false` there, a way out (CSD-091, CSD-102). Offered on every room the app lists,
      * a two-person chat included: a person can always leave a room (the owner's ruling,
-     * CIRISServer#1071), so no refusal id is keyed here. A refusal is drawn by its id with the
-     * node's detail; no answer is not a refusal: the room is read again and the note says it is
+     * CIRISServer#1071), so no refusal id is keyed here. A refusal is drawn by its id, with the
+     * node's words where it has no sentence; no answer is not a refusal: the room is read again and the note says it is
      * not known whether the leave went through.
      */
     fun leaveRoom() {

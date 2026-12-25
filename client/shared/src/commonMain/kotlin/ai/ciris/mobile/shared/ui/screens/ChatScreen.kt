@@ -17,6 +17,7 @@ import ai.ciris.mobile.shared.models.chat.subtitleKey
 import ai.ciris.mobile.shared.models.chat.pairRoster
 import ai.ciris.mobile.shared.ui.components.AttestationHistoryDialog
 import ai.ciris.mobile.shared.ui.components.reasonSentence
+import ai.ciris.mobile.shared.ui.components.refusalSentence
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.CegChatMessage
 import ai.ciris.mobile.shared.models.chat.answeredWords
@@ -512,32 +513,18 @@ fun ChatScreen(
             // A pair that never opened: the refusal, or the silence, is about the request, so that is what is said.
             val requestFailed = asked?.takeIf { it.canRetry && community == null && refusalReasonId != null }
             if (refusalReasonId != null || refusalDetail != null) {
-                val said = refusalWords(refusalReasonId, refusalDetail)
+                val said = refusalSentence(refusalReasonId, refusalDetail)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testable("chat_refusal", said.joinToString(" ")),
+                        .testable("chat_refusal", said),
                 ) {
                     if (requestFailed != null) RequestNotice(requestFailed.line, requestFailed.reason, onRetry = viewModel::requestAgain)
                     else Column(modifier = Modifier.padding(10.dp)) {
-                        said.firstOrNull()?.let { line ->
-                            Text(
-                                line,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-                        said.getOrNull(1)?.let { detail ->
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                detail,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
-                            )
-                        }
+                        Text(said, fontSize = 12.sp, color = MaterialTheme.colorScheme.onErrorContainer)
                         // The read itself failed. Not once the node said the person is out of the room: that is final.
                         if ((readFailed || community == null) && roomGone == null) TryAgain(viewModel::readAgain)
                     }
@@ -1023,15 +1010,6 @@ fun pairWaitingKeys(phase: PairPhase): Pair<String, String>? = when (phase) {
  * `membership.not_the_proposer`). The body says the invitation stays open
  * until they answer or it lapses, which is what is true.
  */
-/**
- * What the node said no with: the bundle's sentence for its reason, and its own words beside it. Never the id itself:
- * where there is neither, that it was refused is what is known.
- */
-@Composable
-private fun refusalWords(reasonId: String?, detail: String?): List<String> =
-    listOfNotNull(reasonSentence(reasonId), detail?.takeIf { it.isNotBlank() })
-        .ifEmpty { listOfNotNull(reasonId?.let { localizedString("mobile.setup_apply_refused") }) }
-
 /** The request did not leave, or may not have: what is known, why when the node said, and Try again. */
 @Composable
 private fun RequestNotice(line: String?, reason: String?, onRetry: () -> Unit) {

@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.components.reasonSentence
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.CardShell
 import ai.ciris.mobile.shared.ui.primitives.Chip
@@ -299,7 +300,7 @@ internal fun groupReadFailure(
     val said = failure as? CommunityReadFailure.Refused ?: return ReadFailure.Failed(null)
     val refusal = NodeRefusal(said.reasonId, said.detail, said.statusCode)
     refusedBecause(refusal, known = known)?.let { return ReadFailure.Refused(it, said.detail) }
-    // The bundle's sentence for this id blames a key record; what broke is the device's store of chats.
+    // The bundle's sentence for this id is about opening the chats; what broke is the store they are in.
     val because = if (said.reasonId == "chat.store_unavailable") "mobile.community_list_store_unavailable" else brokeBecause(refusal, known)
     return ReadFailure.Failed(said.detail, because)
 }
@@ -330,7 +331,7 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
             ListState.Error(
                 title = when (val id = failure.reasonId) {
                     null -> s("community_read_failed")
-                    // The generic sentence blames a key record; this read is the room list.
+                    // The id's own sentence is about opening the chats; this read is the room list.
                     "chat.store_unavailable" -> s("community_list_store_unavailable")
                     // An id newer than this app has no sentence here: what is known is that the read failed.
                     else -> if (bundleHas(id)) localizedString(id) else s("community_read_failed")
@@ -360,8 +361,8 @@ internal fun isOwnRow(room: CommunityRoom, member: CommunityRoomMember, ownerKey
     else ownerKeyId != null && member.keyId == ownerKeyId
 
 /**
- * The refusal's title. An id with no English is never drawn raw: the id's own sentence, then the generic
- * line (`mobile.community_act_failed`), with the node's detail beneath it either way. That fallback is
+ * The refusal's title. An id with no English is never drawn raw: the id's own sentence, else the generic
+ * line (`mobile.community_act_failed`), with the node's detail beneath it ([RefusalLine]). That fallback is
  * what the add refusal of a node before CIRISServer 0.7.7 draws, which sends neither
  * `community.not_a_contact` nor `community.already_member` (CSD-103 §3, CSD-106 R3).
  */
@@ -370,7 +371,14 @@ internal fun refusalTitle(refusal: CommunityActRefusal, idText: String?, notServ
         // A bare 404 on a write: this node does not serve that change (not "the node refused").
         ?: if (refusal.statusCode == 404) notServed else actFailed
 
-/** The node's refusal of an act, by its id, with the node's English under it. */
+/**
+ * The key of the sentence for [refusal]. `community.not_a_member` is said of the person a removal names; to an approval the
+ * node says it of the reader, who is out of the group.
+ */
+private fun sentenceIdOf(refusal: CommunityActRefusal): String? =
+    if (refusal.op == "approve_seat" && refusal.reasonId == "community.not_a_member") "drive.not_a_member" else refusal.reasonId
+
+/** The node's refusal of an act: the bundle's sentence for its id, alone. The node's own words stand only where there is none. */
 @Composable
 internal fun RefusalLine(refusal: CommunityActRefusal?) {
     refusal ?: return
@@ -382,15 +390,16 @@ internal fun RefusalLine(refusal: CommunityActRefusal?) {
         )
         return
     }
+    val sentence = reasonSentence(sentenceIdOf(refusal))
     StateBlock(
         ListState.Error(
             title = refusalTitle(
                 refusal,
-                idText = refusal.reasonId?.let { localizedString(it) },
+                idText = sentence,
                 notServed = s("community_write_not_served"),
                 actFailed = s("community_act_failed"),
             ),
-            detail = refusal.detail?.takeIf { it.isNotBlank() },
+            detail = refusal.detail?.takeIf { sentence == null && it.isNotBlank() },
         ),
         tag = CommunityTags.REFUSAL,
         inline = true,
@@ -692,7 +701,8 @@ internal fun CreateCommunityCard(
         FieldRow(
             label = s("community_create_name"),
             divider = false,
-            input = { CirisTextField(tag = CommunityTags.CREATE_NAME, value = name, onValueChange = { name = it }, enabled = !busy) },
+            // At most the 200 characters the node takes: a longer name is refused as if there were none (CSD-102 §3.1).
+            input = { CirisTextField(tag = CommunityTags.CREATE_NAME, value = name, onValueChange = { name = it.take(200) }, enabled = !busy) },
         )
         Text(s("community_create_members"), style = type.label, color = t.mute)
         if (edition == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) {
