@@ -60,18 +60,6 @@ class BillingWireTest {
     }
 
     @Test
-    fun whetherAnythingIsCountedIsTheAssistantsWordAndElseThePlans() {
-        fun counted(more: String): Boolean {
-            body = """{"has_credit":true,"credits_remaining":999,"free_uses_remaining":999,"total_uses":0,"purchase_required":false,$more}"""
-            return runBlocking { client().getCredits() }.counted
-        }
-        assertFalse(counted(""""plan_name":"unlimited""""))
-        assertFalse(counted(""""plan_name":"free","metered":false"""))
-        assertTrue(counted(""""plan_name":"unlimited","metered":true"""))
-        assertTrue(counted(""""plan_name":"free""""))
-    }
-
-    @Test
     fun onlyTheNamed401IsTheBillingCredential() {
         val lapsed = refusedRead(401, """{"detail":{"error":"billing_auth_expired","message":"Your sign-in expired","reason":"token_expired"}}""")
         assertTrue(lapsed.expired)

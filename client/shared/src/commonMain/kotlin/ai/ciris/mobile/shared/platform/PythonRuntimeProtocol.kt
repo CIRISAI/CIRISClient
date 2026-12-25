@@ -96,11 +96,10 @@ interface PythonRuntimeProtocol {
     val runsNode: Boolean get() = true
 
     /**
-     * Null where [shutdown] ends that node, so that the app offers Stop and Restart: a computer. On a phone the node lives
-     * in the app's own process and nothing here ends it, so neither is offered, and this is the bundle key of the sentence
-     * that says how CIRIS is closed instead (CSD-084).
+     * Does [shutdown] end that node? Not on a phone: its node lives in the app's own process, and the call there only
+     * forgets that it was started. Whoever says "stopped" asks this first (CSD-084).
      */
-    val closesBy: String? get() = null
+    val shutdownEndsNode: Boolean get() = true
 
     /**
      * Whether the backend is one this runtime launched, or one it attached to.

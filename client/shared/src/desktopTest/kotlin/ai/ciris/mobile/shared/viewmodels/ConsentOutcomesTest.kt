@@ -4,7 +4,7 @@ import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
-import ai.ciris.mobile.shared.models.PartnershipRequestsInMemory
+import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.ui.screens.PartnershipAnswer
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -51,9 +51,6 @@ class ConsentOutcomesTest {
     private val made = mutableListOf<ViewModel>()
     private val threads = Executors.newCachedThreadPool()
 
-    @Volatile private var person = "u"
-    private val kept = PartnershipRequestsInMemory()
-
     private val status = "GET /v1/consent/status"
     private val waiting = "GET /v1/consent/partnership/status"
     private val options = "GET /v1/partnership/options"
@@ -72,10 +69,10 @@ class ConsentOutcomesTest {
             waiting to { 200 to request("none") },
             "GET /v1/consent/impact" to { 404 to """{"detail":"No consent data found"}""" },
             "GET /v1/consent/audit" to { 200 to "[]" },
-            "GET /v1/auth/me" to { 200 to """{"user_id":"$person"}""" },
             options to {
                 200 to """{"success":true,"data":{"required_categories":["interaction","preference","improvement"],"optional_categories":["research","sharing"],"revocation":"Can be revoked at any time"}}"""
             },
+            "GET /v1/partnership/pending" to { 403 to """{"detail":"Only administrators can view pending partnerships"}""" },
             grant to { 200 to """{"user_id":"u","stream":"temporary","categories":[],"granted_at":"2026-12-24T07:00:00Z","expires_at":null,"last_modified":"2026-12-24T07:00:00Z","impact_score":0.0,"attribution_count":0}""" },
         )
     )
@@ -117,7 +114,7 @@ class ConsentOutcomesTest {
     /** After a 429 the client pauses for this host, process-wide, and on this test's clock that pause has no end. */
     private fun noPause() = runBlocking { AgentRateGovernor.resetForTests() }
 
-    private fun page() = ConsentViewModel(CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok"), requestsOut = kept).also { made += it }
+    private fun page() = ConsentViewModel(CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok")).also { made += it }
 
     private fun awaitThat(what: String, met: () -> Boolean) {
         val end = System.nanoTime() + 15_000_000_000L
@@ -148,7 +145,7 @@ class ConsentOutcomesTest {
         answers[grant] = {
             // The answer of CIRISAgent 3.1.1 to a request that names none (services/governance/consent/service.py).
             if (granted.last()["categories"]!!.jsonArray.isEmpty()) 400 to """{"detail":"PARTNERED requires at least one category"}"""
-            else { answers[waiting] = { 200 to request("pending") }; 200 to """{"user_id":"u","stream":"anonymous","categories":[],"granted_at":"2026-12-24T07:00:00Z","expires_at":null,"last_modified":"2026-12-24T07:00:00Z","impact_score":0.0,"attribution_count":0}""" }
+            else 200 to """{"user_id":"u","stream":"anonymous","categories":[],"granted_at":"2026-12-24T07:00:00Z","expires_at":null,"last_modified":"2026-12-24T07:00:00Z","impact_score":0.0,"attribution_count":0}"""
         }
         val vm = opened()
         vm.requestPartnership()
@@ -159,115 +156,6 @@ class ConsentOutcomesTest {
         assertFalse("reason" in sent, "the person gave no reason, so none is sent in their name")
         assertNull(vm.writeOutcome.value)
         assertEquals(PartnershipAnswer.PENDING, vm.consentData.value.partnership)
-    }
-
-    /** Assistant 3.1.3: being a partner is the person's own choice. For the owner nobody has to answer, and the record says it. */
-    @Test
-    fun anOwnersRequestIsAPartnershipAtOnceAndIsNoNewsOnTheNextVisit() {
-        answers[grant] = {
-            answers[status] = { 200 to record("partnered") }
-            answers[waiting] = { 200 to request("partnered") }
-            200 to "{}"
-        }
-        val vm = opened()
-        vm.requestPartnership()
-        awaitThat("the record after it") { !vm.isLoading.value && vm.consentData.value.currentStream == "partnered" }
-        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership, "the stream says it; there is no request and no answer to one")
-        vm.startPolling()
-        awaitThat("the next visit") { !vm.isLoading.value }
-        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership)
-    }
-
-    /** Somebody who isn't the owner waits for the owner, and the page changes by itself when the answer is yes. */
-    @Test
-    fun aRequestThatTheOwnerAcceptsBecomesThePartneredStream() {
-        answers[waiting] = { 200 to request("pending") }
-        val vm = opened()
-        assertEquals(PartnershipAnswer.PENDING, vm.consentData.value.partnership)
-        answers[status] = { 200 to record("partnered") }
-        answers[waiting] = { 200 to request("partnered") }
-        main.scheduler.advanceTimeBy(60_000)
-        awaitThat("the partnered record") { !vm.isLoading.value && vm.consentData.value.currentStream == "partnered" }
-        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership)
-    }
-
-    private fun saysOn(vm: ConsentViewModel, what: String): PartnershipAnswer {
-        vm.startPolling()
-        awaitThat(what) { !vm.isLoading.value }
-        return vm.consentData.value.partnership
-    }
-
-    /** After an owner's no the AI assistant says `none`, as if nobody had asked. The app was closed in between. */
-    @Test
-    fun aRequestThatIsGoneWithNoYesIsSaidOnceAndOnlyToWhoeverAsked() {
-        answers[waiting] = { 200 to request("pending") }
-        assertEquals(PartnershipAnswer.PENDING, opened().consentData.value.partnership)
-
-        answers[waiting] = { 200 to request("none") }
-        person = "somebody else"
-        assertEquals(PartnershipAnswer.NONE, opened().consentData.value.partnership, "they asked for nothing")
-        person = "u"
-        val vm = opened()
-        assertEquals(PartnershipAnswer.NOT_ACCEPTED, vm.consentData.value.partnership)
-        assertEquals("anonymous", vm.consentData.value.currentStream)
-        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "the next visit"), "once")
-    }
-
-    @Test
-    fun aRequestThatGoesWhileThePageIsOpenIsSaidThere() {
-        answers[waiting] = { 200 to request("pending") }
-        val vm = opened()
-        answers[waiting] = { 200 to request("none") }
-        main.scheduler.advanceTimeBy(60_000)
-        awaitThat("the no") { !vm.isLoading.value && vm.consentData.value.partnership == PartnershipAnswer.NOT_ACCEPTED }
-    }
-
-    /** Whoever chooses another stream meanwhile has no no to hear, and neither has whoever became a partner. */
-    @Test
-    fun aRequestThatEndedOtherwiseIsNoNo() {
-        answers[waiting] = { 200 to request("pending") }
-        val vm = opened()
-        answers[grant] = { answers[waiting] = { 200 to request("none") }; 200 to "{}" }
-        vm.changeStream("temporary")
-        awaitThat("the change") { !vm.isLoading.value }
-        assertEquals(PartnershipAnswer.NONE, vm.consentData.value.partnership)
-
-        answers[waiting] = { 200 to request("pending") }
-        saysOn(vm, "asked again")
-        answers[waiting] = { 200 to request("partnered") }
-        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "accepted"))
-        answers[waiting] = { 200 to request("none") }
-        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "ended later by the person"))
-    }
-
-    /** An assistant that says itself how the request ended is believed, on a device that never saw it wait too. Once. */
-    @Test
-    fun theAssistantsOwnWordForTheEndIsTaken() {
-        fun ended(state: String, at: Int) = """{"current_stream":"anonymous","partnership_status":"none","message":"-","last_request":{"state":"$state","at":"$at"}}"""
-        answers[waiting] = { 200 to ended("declined", 1) }
-        val vm = opened()
-        assertEquals(PartnershipAnswer.NOT_ACCEPTED, vm.consentData.value.partnership)
-        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "the next visit"))
-        answers[waiting] = { 200 to ended("declined", 2) }
-        assertEquals(PartnershipAnswer.NOT_ACCEPTED, saysOn(vm, "another request"))
-        answers[waiting] = { 200 to request("pending") }
-        saysOn(vm, "a third one")
-        answers[waiting] = { 200 to ended("withdrawn", 3) }
-        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "taken back"))
-        // It says that there was none: its word, and not the device's memory.
-        answers[waiting] = { 200 to request("pending") }
-        saysOn(vm, "a fourth one")
-        answers[waiting] = { 200 to """{"current_stream":"anonymous","partnership_status":"none","message":"-","last_request":null}""" }
-        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "none was asked"))
-    }
-
-    /** 3.1.3 has none of these routes; on an older assistant they would list who else asked. */
-    @Test
-    fun nobodyElsesRequestIsAskedFor() {
-        val vm = opened()
-        vm.refresh()
-        awaitThat("a refresh") { !vm.isLoading.value && vm.partnershipOptions.value != null }
-        assertEquals(setOf(options), asked.filter { "/v1/partnership/" in it }.toSet())
     }
 
     // csd-case: CSD-054 options=failed
@@ -582,6 +470,7 @@ class ConsentOutcomesTest {
             awaitThat("the new ask") { !vm.isLoading.value && times(options) == n + 2 }
             repeat(10) { pump() }
             assertNull(vm.partnershipOptions.value, step.first)
+            assertEquals(PartnershipQueue.Loading, vm.partnershipQueue.value, step.first)
         }
         out.countDown()
         awaitThat("the answer") { vm.partnershipOptions.value is AgentRead.Ok }

@@ -3,14 +3,14 @@ flow: csd_085_claim_node
 title: Claim a remote node, and refuse when this device has no signer
 description: >-
   CSD-085 §4, driven, minus the two steps whose tags do not exist. The form is
-  three fields and Claim; with this device's own node down the screen says it has no signer
+  four controls; with this device's own node down the screen says it has no signer
   and Claim is off, because it cannot sign one. The claim itself is
   `POST {local}/v1/setup/claim-remote` (loopback-only, first-run-gated:
   CIRISServer src/claim_remote.rs:393-397) then `POST {target}/v1/setup/root`,
   which is structurally the ONE setup route reachable off-host
   (src/auth/bootstrap.rs:1478-1487).
-# Floor: input_claim_node_code/_pin/_displayname, card_claim_no_signer,
-# btn_claim_node_submit/_another/_to_consent/_back are all
+# Floor: input_claim_node_code/_pin/_displayname, radio_cohort_$value,
+# card_claim_no_signer, btn_claim_node_submit/_another/_to_consent/_back are all
 # `testable*` literals in ui/screens/ClaimNodeScreen.kt at v0.5.224.
 # NOT asserted here: txt_claim_error, txt_claim_phase, txt_claim_role — still
 # `proposed:` in CSD-085 §2 and in no merged PR, so the error and the resulting
@@ -32,6 +32,7 @@ steps:
         - input_claim_node_code
         - input_claim_node_pin
         - input_claim_node_displayname
+        - radio_cohort_self
         - btn_claim_node_submit
       absent: [card_claim_no_signer]
 
@@ -44,6 +45,13 @@ steps:
     expect:
       screen: ClaimNode
       visible: [btn_claim_node_submit]
+
+  - step_id: cohort_is_a_choice
+    title: The cohort radio is a real choice, not a label
+    do:
+      - click: radio_cohort_self
+    expect:
+      visible: [radio_cohort_self, btn_claim_node_submit]
 
   - step_id: no_signer_no_claim
     title: With this device's node down, the screen says it has no signer

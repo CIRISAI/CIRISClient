@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -17,7 +16,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -30,12 +28,7 @@ class InteractOwnProxyTest {
 
     /** Where the AI assistant says its AI is. */
     @Volatile private var aiAt = ""
-
-    /** What it says of its providers; null: an assistant before 3.1.3 for somebody who isn't its admin. */
-    @Volatile private var providers: String? = null
-    private val whoAsked = AtomicInteger()
     private val sends = AtomicInteger()
-    private val credits = AtomicInteger()
 
     /** What the chat's health round asks after the credits: once asked, the credits were read if they were going to be. */
     private val afterTheCredits = AtomicInteger()
@@ -45,8 +38,7 @@ class InteractOwnProxyTest {
             val (status, out) = when (ex.requestURI.path) {
                 "/v1/setup/config" -> 200 to """{"data":{"llm_provider":"other","llm_model":"m","llm_base_url":"$aiAt","llm_api_key_set":true}}"""
                 "/v1/system/llm/ciris-services/status" -> 200 to """{"data":{"disabled":false,"message":"m"}}"""
-                "/v1/system/llm/providers" -> whoAsked.incrementAndGet().let { providers?.let { 200 to """{"data":{"providers":$it}}""" } ?: (403 to """{"detail":"Insufficient permissions"}""") }
-                "/v1/api/billing/credits" -> credits.incrementAndGet().let { 200 } to
+                "/v1/api/billing/credits" -> 200 to
                     """{"has_credit":false,"credits_remaining":0,"free_uses_remaining":0,"total_uses":9,"plan_name":"free","purchase_required":true}"""
                 "/v1/system/health" -> 200 to """{"data":{"status":"healthy","cognitive_state":"WORK"}}"""
                 "/v1/agent/history" -> 200 to """{"data":{"messages":[],"total_count":0,"has_more":false}}"""
@@ -93,50 +85,6 @@ class InteractOwnProxyTest {
         vm.sendMessage()
         withContext(Dispatchers.Default) { withTimeout(20_000) { vm.messages.first { it.isNotEmpty() }; vm.isSending.first { !it } } }
         sends.get() == 1
-    }
-
-    /** With a provider of their own nobody has credits to ask after, and the answer was a lapsed sign-in every 30 seconds. */
-    @Test
-    fun theCreditsAreAskedOnlyWhileTheHostedAiIsInUse() {
-        goesOut("https://openrouter.ai/api/v1")
-        assertEquals(0, credits.get())
-        goesOut("https://llm01.ciris-services-1.ai/v1")
-        assertTrue(credits.get() > 0)
-    }
-
-    /** 3.1.3 says which one answers: an own provider beside the hosted address is in use, and so is the hosted one behind an own address. */
-    @Test
-    fun whoeverAnswersTheNextMessageDecidesAndNotTheAddress() {
-        providers = """[{"name":"mine","healthy":true,"in_use":true,"hosted":false},{"name":"ciris","healthy":true,"in_use":false,"hosted":true}]"""
-        assertTrue(goesOut("https://llm01.ciris-services-1.ai/v1"), "their own provider answers")
-        assertEquals(0, credits.get())
-        providers = """[{"name":"mine","healthy":false,"in_use":false,"hosted":false},{"name":"ciris","healthy":true,"in_use":true,"hosted":true}]"""
-        assertFalse(goesOut("https://openrouter.ai/api/v1"), "the hosted one answers, and needs credits")
-        // Nobody can answer, or an older assistant: the address, as before.
-        providers = """[{"name":"ciris","healthy":false,"in_use":false,"hosted":true}]"""
-        assertFalse(goesOut("https://llm01.ciris-services-1.ai/v1"))
-        providers = """[{"name":"mine","healthy":true}]"""
-        assertTrue(goesOut("https://openrouter.ai/api/v1"))
-    }
-
-    @Test
-    fun aLapsedSignInIsHeardOnceAndNotEveryHalfMinute() {
-        fun no(status: Int, detail: String) = AnsweredError.of("m", status, """{"detail":$detail}""", carriedSession = true)
-        val ask = CreditsAsk()
-        assertTrue(ask.due(hosted = true))
-        assertFalse(ask.due(hosted = false))
-        ask.refused(no(503, """{"error":"billing_unavailable"}"""))
-        assertTrue(ask.due(hosted = true), "an outage passes")
-        ask.refused(no(401, """{"error":"billing_auth_expired"}"""))
-        assertFalse(ask.due(hosted = true))
-        ask.again()
-        assertTrue(ask.due(hosted = true))
-    }
-
-    @Test
-    fun nothingIsHeldBackWhereNothingIsCounted() {
-        assertTrue(CreditStatus(counted = false, isLoaded = true).canSendMessage)
-        assertFalse(CreditStatus(isLoaded = true).canSendMessage)
     }
 
     @Test

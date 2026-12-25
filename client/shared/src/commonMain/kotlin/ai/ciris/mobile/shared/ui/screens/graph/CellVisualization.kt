@@ -4,8 +4,14 @@ import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.ui.theme.getScopeColor
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +29,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.cos
@@ -205,6 +214,35 @@ fun CellVisualization(
      * membrane as the pipeline progresses.
      */
     pipelineState: PipelineState = PipelineState(),
+    /**
+     * When true, render signal channels (leader lines + labels) from
+     * each adapter port outward past the membrane. Non-biological:
+     * these are wiring diagrams, not reaching tendrils. Only enabled
+     * in Foreground viz mode — BG/OFF keep the glanceable read.
+     *
+     * Also flips the viz into *interactive / frozen* mode: rotation,
+     * openings-drift, breathing, and mote-drift all pause so the user
+     * can actually click / zoom / drag the diagram without chasing
+     * moving targets. FG is "pause and explore", BG is "let it run".
+     */
+    showSignalChannels: Boolean = false,
+    /**
+     * Invoked in FG mode when the user taps a selectable element.
+     * The `SelectionKind?` is null when the tap lands in dead space,
+     * which the caller should treat as a deselect. `tapXFraction` is
+     * the tap's horizontal position as a 0..1 fraction of the canvas
+     * width — callers use this to anchor the detail panel on the
+     * opposite side (so the panel never covers what you just tapped).
+     * BG never calls this.
+     */
+    onSelection: (SelectionKind?, Float) -> Unit = { _, _ -> },
+    /**
+     * Current selection — drives any "selected" visual affordance
+     * (outline, fade of non-selected, etc.). Not used yet for visual
+     * indication; passed in so the Canvas has what it needs when we
+     * add the selected-element highlight.
+     */
+    selection: SelectionKind? = null,
 ) {
     // Sanitize once per composition so draw code reads in-range values.
     val cfg = remember(config) { config.sanitized() }
@@ -212,9 +250,53 @@ fun CellVisualization(
     // factors change (i.e. once per 15-min capacity refresh).
     val dials = remember(state) { derivedDials(state) }
 
+    // FG mode is a "pause and interact" mode — animation drivers check
+    // this flag each frame and skip state advancement when true. We
+    // still run the frame loop (cheaper than disposing / reattaching
+    // LaunchedEffects on every mode change) but every driver no-ops.
+    //
+    // `rememberUpdatedState` is load-bearing here: the frame loop
+    // launched once via LaunchedEffect and its closure captures by
+    // reference. Without rememberUpdatedState, toggling the mode
+    // later leaves the loop reading the STALE isFrozen from the
+    // launch-time composition. Symptom: FG selected, animation keeps
+    // running. Read `.value` every frame to pick up the current mode.
+    val frozenState = rememberUpdatedState(showSignalChannels)
+
+    // FG pan + zoom. Values apply via graphicsLayer on the Canvas so
+    // all inner drawing (ring, ports, motes, nucleus, channels) moves
+    // coherently. Pinch to zoom in [0.8, 3.0], drag to pan. Reset to
+    // 1/0/0 whenever the user leaves FG mode so returning to BG feels
+    // like a fresh glance rather than "where did I park it last time."
+    var scale by remember { mutableStateOf(1f) }
+    var panX by remember { mutableStateOf(0f) }
+    var panY by remember { mutableStateOf(0f) }
+    LaunchedEffect(showSignalChannels) {
+        if (!showSignalChannels) {
+            scale = 1f; panX = 0f; panY = 0f
+        }
+    }
+
+    // Step 10: BG↔FG mode-change morph. A short scale animation
+    // applied in draw at the outer uniform-scale block so the whole
+    // cell (not just its visual layer) nudges between a subtle 0.95×
+    // ambient size in BG and 1.00× inspect size in FG. 400ms tween
+    // per FSD/CELL_VIZ_REDESIGN.md §18 Step 10 — the one "sexy"
+    // animation the user triggers. This is independent of the user's
+    // own pan/zoom (which lives on graphicsLayer); the modeScale
+    // composes multiplicatively inside the draw scope so both the
+    // breath and this morph play nicely with it.
+    val modeScale by animateFloatAsState(
+        targetValue = if (showSignalChannels) 1.00f else 0.95f,
+        animationSpec = tween(durationMillis = 400),
+        label = "cellModeScale",
+    )
+
     // Rotation driver: withFrameNanos accumulates delta-time. Single
     // source of truth for current angle; the membrane, ports, and any
-    // future rotating element all derive from it.
+    // future rotating element all derive from it. Frozen in FG so the
+    // user's pointer target (a port, a label) doesn't move out from
+    // under their finger mid-tap.
     var autoRotationDeg by remember { mutableStateOf(0f) }
     // Read the ripple timestamp every frame so the 800ms rotation-slowdown
     // that precedes the ripple (§2.5.3) tracks state without restarting
@@ -225,7 +307,7 @@ fun CellVisualization(
         var lastFrameNs = 0L
         while (isActive) {
             withFrameNanos { frameTimeNs ->
-                if (lastFrameNs != 0L) {
+                if (lastFrameNs != 0L && !frozenState.value) {
                     val dSec = (frameTimeNs - lastFrameNs) / 1_000_000_000f
                     // §2.5.3 Pause: baseline rotation slows to ~20% for
                     // the first 800 ms of a deferral ripple — reads as
@@ -298,6 +380,13 @@ fun CellVisualization(
             .coerceIn(cfg.minOpenings, cfg.maxOpenings)
         while (isActive) {
             withFrameNanos { frameTimeNs ->
+                // Time keeps flowing even in FG — breathing, opening
+                // morph, mote drift, bus shimmer, gratitude motes, and
+                // nucleus shell glow all read `nowMs.value` and would
+                // visibly freeze if we gated it on isFrozen. Only the
+                // ring *rotation* freezes in FG (below, and in the
+                // cylinderRotation momentum loop in InteractScreen) —
+                // everything else continues to live.
                 if (lastFrameNs != 0L) {
                     val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
                     nowMs.value = now
@@ -370,8 +459,219 @@ fun CellVisualization(
         }
     }
 
+    // Apply pan + zoom via graphicsLayer when in FG so the entire diagram
+    // (frozen) can be explored. Gestures are only wired in FG so BG stays
+    // a passive glance surface — no accidental zooms while scrolling chat.
+    //
+    // Two handlers stack here because Compose's detectTransformGestures
+    // is touch-oriented (pinch, multi-touch pan) and doesn't fire on
+    // mouse-wheel scroll. Desktop users zoom by wheel, so we handle
+    // PointerEventType.Scroll directly; pinch + single-pointer drag
+    // stay on detectTransformGestures for touch parity.
+    // Canvas size — needed by the tap hit tester. Updated from the
+    // Canvas' Modifier.onSizeChanged.
+    val canvasSize = remember { mutableStateOf(IntSize.Zero) }
+
+    // Snapshots the tap handler needs to read at tap time. Wrapping in
+    // rememberUpdatedState so the pointerInput (Unit-keyed to avoid
+    // frame-restart) reads the current values without restarting.
+    val rotationSnap = rememberUpdatedState(rotationDeg)
+    val adaptersSnap = rememberUpdatedState(adaptersByBus)
+    val cfgSnap = rememberUpdatedState(cfg)
+    val onSelectionSnap = rememberUpdatedState(onSelection)
+
+    val canvasModifier = if (showSignalChannels) {
+        modifier
+            // Pan + pinch (touch) + scroll-wheel (desktop). graphicsLayer
+            // must come BEFORE the tap pointerInput so that Compose
+            // automatically inverse-transforms tap coordinates into the
+            // Canvas' local draw-coordinate space. Otherwise a pan/zoom
+            // moves the drawn cell on screen but leaves tap.x/y in the
+            // untransformed layout space, causing clicks to land on
+            // where the cell USED to be. Order matters.
+            .graphicsLayer(
+                scaleX = scale,
+                scaleY = scale,
+                translationX = panX,
+                translationY = panY,
+            )
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scale = (scale * zoom).coerceIn(0.8f, 3.0f)
+                    panX += pan.x
+                    panY += pan.y
+                }
+            }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Scroll) {
+                            val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                            if (delta != 0f) {
+                                scale = (scale * (1f - delta * 0.08f))
+                                    .coerceIn(0.8f, 3.0f)
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                }
+            }
+            // Tap → hit-test → onSelection. Runs AFTER graphicsLayer so
+            // tap.x / tap.y arrive in the Canvas' local draw-coordinate
+            // space (inverse-transformed for us by Compose). The hit
+            // test uses size.width / size.height for cx, cy, mr, nr —
+            // which are ALSO in untransformed layout space — so the two
+            // now match regardless of current pan/zoom.
+            // Key is Unit — rotationDeg / adaptersByBus / cfg would cause
+            // the pointerInput to cancel+restart every frame (rotationDeg
+            // changes 60×/s in BG), which kills in-progress tap detection.
+            // Read the latest values via rememberUpdatedState inside.
+            .pointerInput(Unit) {
+                detectTapGestures { tap ->
+                    PlatformLogger.i(
+                        "CellVisualization",
+                        "[FG tap] received at (${tap.x.toInt()}, ${tap.y.toInt()})",
+                    )
+                    val size = canvasSize.value
+                    if (size.width == 0 || size.height == 0) {
+                        PlatformLogger.w(
+                            "CellVisualization",
+                            "[FG tap] canvasSize is zero — skipping",
+                        )
+                        return@detectTapGestures
+                    }
+                    // Read current values via the rememberUpdatedState snaps.
+                    val curCfg = cfgSnap.value
+                    val curRotation = rotationSnap.value
+                    val curAdapters = adaptersSnap.value
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val mr = minOf(size.width, size.height).toFloat() *
+                        curCfg.membraneRadiusFraction
+                    val nr = mr * curCfg.nucleusRadiusFraction
+
+                    // Re-derive port positions using the same formulas as
+                    // drawAdapterPorts so hit coordinates align exactly.
+                    val ports = buildList<SelectionPort> {
+                        BUS_SEGMENTS.forEach { seg ->
+                            val adapters = curAdapters[seg.bus] ?: return@forEach
+                            adapters.forEachIndexed { idx, adapter ->
+                                val angleDeg = spreadAngle(
+                                    segmentStartDeg = seg.startDeg,
+                                    segmentEndDeg = seg.endDeg,
+                                    index = idx,
+                                    total = adapters.size,
+                                    marginDeg = curCfg.portSegmentMarginDeg,
+                                )
+                                val effective = (angleDeg + curRotation) % 360f
+                                val pos = polar(cx, cy, mr, effective)
+                                add(
+                                    SelectionPort(
+                                        adapterId = adapter.id,
+                                        adapterType = adapter.type,
+                                        bus = seg.bus,
+                                        x = pos.x,
+                                        y = pos.y,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    // Re-derive mote positions — same golden-angle +
+                    // per-index drift formula as drawCytoplasmMotes.
+                    val liveMotes = motes.value
+                    val total = liveMotes.size.coerceAtLeast(1)
+                    val innerRadial = nr * 1.10f
+                    val outerRadial = mr * 0.92f
+                    val nowSec = nowMs.value / 1000f
+                    val driftOmega = if (curCfg.moteDriftPeriodSec > 0f)
+                        (2f * PI.toFloat()) / curCfg.moteDriftPeriodSec else 0f
+                    val selMotes = if (outerRadial <= innerRadial) emptyList()
+                    else liveMotes.map { m ->
+                        val idx = m.stableIndex
+                        val angleDeg = ((idx.toFloat() * GOLDEN_ANGLE_DEG) % 360f + 360f) % 360f
+                        val radialFrac = kotlin.math.sqrt(
+                            (idx + 0.5f) / total.toFloat()
+                        ).coerceIn(0f, 1f)
+                        val r = innerRadial + (outerRadial - innerRadial) * radialFrac
+                        val rad = angleDeg.toDouble() * PI / 180.0
+                        val bx = cx + r * cos(rad).toFloat()
+                        val by = cy + r * sin(rad).toFloat()
+                        val pX = (idx * 0.7531f) % (2f * PI.toFloat())
+                        val pY = (idx * 1.2847f) % (2f * PI.toFloat())
+                        val wX = driftOmega * (0.85f + 0.30f * ((idx * 31) % 17) / 17f)
+                        val wY = driftOmega * (0.80f + 0.40f * ((idx * 53) % 19) / 19f)
+                        val dx = sin(nowSec * wX + pX) * curCfg.moteDriftAmpPx
+                        val dy = cos(nowSec * wY + pY) * curCfg.moteDriftAmpPx
+                        SelectionMote(
+                            nodeId = m.id,
+                            scope = m.scope.toString(),
+                            x = bx + dx,
+                            y = by + dy,
+                        )
+                    }
+
+                    // SSE event types in shell order (must stay in sync
+                    // with NUCLEUS_SHELL_COLORS and PipelineStage.STAGE_DEFINITIONS).
+                    val shellEventTypes = listOf(
+                        "thought_start",
+                        "snapshot_and_context",
+                        "dma_results",
+                        "idma_result",
+                        "aspdma_result",
+                        "conscience_result",
+                        "action_result",
+                    )
+
+                    val hit = hitTestSelection(
+                        tapX = tap.x,
+                        tapY = tap.y,
+                        layout = SelectionLayout(
+                            centerX = cx, centerY = cy,
+                            membraneRadius = mr, nucleusRadius = nr,
+                            rotationDeg = curRotation,
+                        ),
+                        ports = ports,
+                        motes = selMotes,
+                        shellEventTypes = shellEventTypes,
+                    )
+                    PlatformLogger.i(
+                        "CellVisualization",
+                        "[FG tap] hit = ${hit?.let { it::class.simpleName + "(" + when (it) {
+                            is SelectionKind.AdapterPort -> "${it.adapterType}:${it.adapterId}"
+                            is SelectionKind.BusArc -> it.bus.name
+                            is SelectionKind.NucleusShell -> "${it.stageIndex}:${it.eventType}"
+                            is SelectionKind.NucleusCore -> "core"
+                            is SelectionKind.CytoplasmMote -> it.nodeId.take(12)
+                            is SelectionKind.SignalChannel -> it.adapterId
+                            is SelectionKind.GratitudeMote -> "gratitude"
+                        } + ")"} ?: "null(miss)"} " +
+                            "cx=${cx.toInt()} cy=${cy.toInt()} mr=${mr.toInt()} nr=${nr.toInt()} " +
+                            "ports=${ports.size} motes=${selMotes.size}",
+                    )
+                    // tap.x here is in POST-inverse-transform (canvas-local)
+                    // coordinates — correct for hit-testing against draw
+                    // coords above, but wrong for the panel anchor hint,
+                    // which needs to reflect where the user *visually*
+                    // tapped on screen so the panel can open on the
+                    // opposite side. Forward-transform back to screen
+                    // coords using the current scale + pan.
+                    val cxL = size.width / 2f
+                    val screenX = (tap.x - cxL) * scale + cxL + panX
+                    val xFrac = if (size.width > 0)
+                        (screenX / size.width).coerceIn(0f, 1f)
+                    else 0.5f
+                    onSelectionSnap.value(hit, xFrac)
+                }
+            }
+    } else {
+        modifier
+    }
+
     Canvas(
-        modifier = modifier,
+        modifier = canvasModifier.onSizeChanged { canvasSize.value = it },
     ) {
         val centerX = size.width / 2f
         val centerY = size.height / 2f
@@ -396,7 +696,10 @@ fun CellVisualization(
         drawMedium(isDarkMode, centerX, centerY)
 
         // Everything inside the cell scales uniformly; medium does not.
-        val bodyScale = breatheScale * CELL_SCALE
+        // breatheScale (continuous) × modeScale (400ms BG↔FG morph, §18
+        // Step 10) compose multiplicatively so the breath keeps going
+        // during the mode transition rather than snapping.
+        val bodyScale = breatheScale * modeScale
         scale(
             scaleX = bodyScale, scaleY = bodyScale,
             pivot = Offset(centerX, centerY),
@@ -515,11 +818,23 @@ fun CellVisualization(
             // dense mote cloud. Rhythmic signalling is now carried by
             // breathing + the per-event pulses landing in step 6.
         }
+
+        // Signal channels extend *past* the membrane — render outside
+        // the breath scale so they feel like fixed external wiring
+        // rather than part of the cell's own pulsing anatomy.
+        if (showSignalChannels && adapterOrbits.isNotEmpty()) {
+            drawSignalChannels(
+                adaptersByBus = adaptersByBus,
+                rotationDeg = rotationDeg,
+                cx = centerX, cy = centerY,
+                membraneRadius = membraneRadius,
+                nowMs = nowMs.value,
+                isDarkMode = isDarkMode,
+                cfg = cfg,
+            )
+        }
     }
 }
-
-/** The cell leaves a little room around itself. */
-private const val CELL_SCALE = 0.95f
 
 // =============================================================================
 // Drawing — one concern per function, no cross-function state
@@ -814,6 +1129,157 @@ private fun DrawScope.drawNucleus(
         radius = coreRadius,
         center = center,
     )
+}
+
+/**
+ * Draw signal channels — thin radial leader lines from each adapter
+ * port outward to a label anchor just past the membrane, then fading
+ * exponentially past the label to suggest the connection continues
+ * beyond the frame.
+ *
+ * Deliberately non-biological: straight lines, no curves, no pulsing
+ * bulges. The travelling packet (a small bright dot riding the line)
+ * is a signal metaphor, not a flowing one — constant velocity, discrete
+ * bell-curve alpha.
+ *
+ * In screen coordinates (outside the cell's breath scale) so the
+ * wiring feels like external infrastructure rather than tissue.
+ */
+private fun DrawScope.drawSignalChannels(
+    adaptersByBus: Map<CellBus, List<AdapterOrbit>>,
+    rotationDeg: Float,
+    cx: Float,
+    cy: Float,
+    membraneRadius: Float,
+    nowMs: Long,
+    isDarkMode: Boolean,
+    cfg: CellVizConfig,
+) {
+    val labelRadius = membraneRadius * (1f + CHANNEL_LABEL_OFFSET_FRACTION)
+    val fadeTailPx = CHANNEL_FADE_PAST_LABEL_PX
+
+    BUS_SEGMENTS.forEach { seg ->
+        val adapters = adaptersByBus[seg.bus] ?: return@forEach
+        if (adapters.isEmpty()) return@forEach
+
+        adapters.forEachIndexed { index, adapter ->
+            val angleDeg = spreadAngle(
+                segmentStartDeg = seg.startDeg,
+                segmentEndDeg = seg.endDeg,
+                index = index,
+                total = adapters.size,
+                marginDeg = cfg.portSegmentMarginDeg,
+            )
+            val effectiveDeg = (angleDeg + rotationDeg) % 360f
+            val portPos = polar(cx, cy, membraneRadius, effectiveDeg)
+            val labelPos = polar(cx, cy, labelRadius, effectiveDeg)
+            val angleRad = effectiveDeg.toDouble() * PI / 180.0
+            val tailEnd = Offset(
+                x = labelPos.x + fadeTailPx * cos(angleRad).toFloat(),
+                y = labelPos.y + fadeTailPx * sin(angleRad).toFloat(),
+            )
+
+            val baseAlpha = if (adapter.isActive) 1f else cfg.portInactiveAlpha
+
+            // Channel-open progress (§8). Inactive adapters start short,
+            // activate-on-online will animate outward. For now — without
+            // a per-adapter activatedAtMs source — we bind progress to
+            // isActive (1 when active, 0.40 when inactive) so the
+            // primitive is ready to drive from future ViewModel wiring.
+            val openProgress = if (adapter.isActive) 1f else 0.40f
+            val liveLabelPos = Offset(
+                x = portPos.x + (labelPos.x - portPos.x) * openProgress,
+                y = portPos.y + (labelPos.y - portPos.y) * openProgress,
+            )
+
+            // 1. Main leader line: port → label. Two-stroke stack (halo +
+            //    bright core) so the line reads against the dark medium
+            //    at a distance — earlier single-stroke draft looked like
+            //    a tiny hair trailing off the port.
+            if (isDarkMode) {
+                drawLine(
+                    color = seg.color.copy(alpha = 0.25f * baseAlpha),
+                    start = portPos,
+                    end = liveLabelPos,
+                    strokeWidth = 5.0f,
+                )
+            }
+            drawLine(
+                color = seg.color.copy(alpha = 0.85f * baseAlpha),
+                start = portPos,
+                end = liveLabelPos,
+                strokeWidth = 2.4f,
+            )
+
+            // 2. Fade tail: label → past the edge, exponentially fading.
+            //    Rendered as 6 short segments with decreasing alpha so
+            //    the "dissolves into medium" curve reads without needing
+            //    a gradient brush (cheap on 32-bit ARM).
+            val tailSegments = 6
+            val tailStartAlpha = 0.55f * baseAlpha
+            for (i in 0 until tailSegments) {
+                val t0 = i.toFloat() / tailSegments
+                val t1 = (i + 1).toFloat() / tailSegments
+                val segStart = Offset(
+                    x = labelPos.x + (tailEnd.x - labelPos.x) * t0,
+                    y = labelPos.y + (tailEnd.y - labelPos.y) * t0,
+                )
+                val segEnd = Offset(
+                    x = labelPos.x + (tailEnd.x - labelPos.x) * t1,
+                    y = labelPos.y + (tailEnd.y - labelPos.y) * t1,
+                )
+                // Exponential fade: alpha at segment midpoint.
+                val tMid = (t0 + t1) * 0.5f
+                val fadeMul = kotlin.math.exp(-2.2f * tMid)
+                drawLine(
+                    color = seg.color.copy(alpha = tailStartAlpha * fadeMul),
+                    start = segStart,
+                    end = segEnd,
+                    strokeWidth = 2.0f,
+                )
+            }
+
+            // 3. Travelling signal packet — bright dot sliding from port
+            //    to label over the active phase of the cycle. Uses the
+            //    adapter id's hash as a phase offset so packets on
+            //    different channels don't lockstep.
+            val phaseOffset = (adapter.id.hashCode().toLong() and 0xFFFFL)
+            val packet = channelPacketAt(
+                startMs = -phaseOffset,
+                nowMs = nowMs,
+            )
+            if (packet != null && baseAlpha > 0.5f) {
+                val px = portPos.x + (labelPos.x - portPos.x) * packet.t
+                val py = portPos.y + (labelPos.y - portPos.y) * packet.t
+                val packetCenter = Offset(px, py)
+                if (isDarkMode) {
+                    drawCircle(
+                        color = seg.color.copy(alpha = 0.35f * packet.alpha),
+                        radius = 7.5f,
+                        center = packetCenter,
+                    )
+                    drawCircle(
+                        color = seg.color.copy(alpha = 0.55f * packet.alpha),
+                        radius = 4.5f,
+                        center = packetCenter,
+                    )
+                }
+                drawCircle(
+                    color = seg.color.copy(alpha = 0.98f * packet.alpha),
+                    radius = 3.2f,
+                    center = packetCenter,
+                )
+            }
+
+            // Text labels (adapter id → label anchor) deliberately
+            // deferred to a follow-up commit. Rendering from DrawScope
+            // needs a text measurer + paint plumbed through from the
+            // Composable layer (FG-only text uses a different font
+            // pipeline than the membrane-inline text in the rest of
+            // the viz). Landing the leader lines + packets first so
+            // the visual spine is reviewable on its own.
+        }
+    }
 }
 
 /**

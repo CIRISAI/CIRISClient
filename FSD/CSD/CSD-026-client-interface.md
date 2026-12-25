@@ -375,7 +375,7 @@ what was set there, and nothing brings it back.
 6. **The locality line is true of every value — closed**
    (`mobile.viz_settings_device_only`): it names the memory window, which is
    sent, as a question's `hours`, to the node this app is set to (§1, §3). The
-   line before it said nothing here is
+   line before it, `mobile.viz_settings_locality_note`, said nothing here is
    sent anywhere; no screen draws it any more. Whether the cell should send the
    window at all is question 3 below.
 

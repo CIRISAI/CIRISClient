@@ -151,10 +151,7 @@ class BlockAndFlagDrawnTest {
     fun aPersonIsBlockedFromTheirMessageInTwoPresses() {
         val blocks = RecordedServer079().also { servers += it }
         page(Chat(talk), blocks) { s ->
-            s.press("btn_chat_more")
-            assertFalse("btn_chat_block" in drawn, "no Block in a group's own menu")
-            s.press("btn_chat_refresh")
-            s.until("read again") { "chat_msg_m1" in drawn }
+            assertFalse("btn_chat_block" in drawn || "btn_chat_more" in drawn, "no Block in the chat's own bar")
             s.press("card_menu_m1"); s.press("mi_chat_block_m1")
             s.until("the panel opens") { drawn["state_block_person_panel"]?.text == "idle" && "txt_block_person_together" in drawn }
             assertTrue(drawn["txt_block_person_stops"]?.text.orEmpty().startsWith("What it stops:"))
@@ -298,10 +295,7 @@ class BlockAndFlagDrawnTest {
         override suspend fun flags(communityId: String) = emptyList<FlaggedItem>()
         override suspend fun clear(communityId: String, itemId: String) = Unit
     }), held = false) { s ->
-        s.press("btn_chat_more")
-        assertNull(drawn["btn_chat_flagged"])
-        s.press("btn_chat_refresh")
-        s.until("read again") { "chat_msg_m1" in drawn }
+        assertNull(drawn["btn_chat_more"])
         s.press("card_menu_m1")
         assertFalse(drawn.keys.any { it.startsWith("mi_chat_flag_") })
     }

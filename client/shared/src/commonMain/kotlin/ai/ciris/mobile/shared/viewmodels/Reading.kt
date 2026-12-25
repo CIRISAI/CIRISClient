@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.AnsweredError
+import ai.ciris.mobile.shared.api.saysNotDone
+import ai.ciris.mobile.shared.api.brokeBecause
 import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.stateWord
@@ -70,6 +72,7 @@ sealed interface NotDone {
             val answered = e as? AnsweredError ?: return NotKnown
             val refusal = answered.refusal
             val bare = refusal.statusCode == 404 && refusal.reasonId == null && refusal.detail == null
+            if (saysNotDone(refusal)) return Declined(brokeBecause(refusal))
             if (refusal.statusCode !in 400..499 || bare) return NotKnown
             return Declined(refusedBecause(refusal, answered.heldKind, answered.carriedSession))
         }

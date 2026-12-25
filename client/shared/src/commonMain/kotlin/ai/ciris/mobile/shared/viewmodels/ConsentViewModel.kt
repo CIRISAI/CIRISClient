@@ -6,10 +6,10 @@ import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.declinedBecause
 import ai.ciris.mobile.shared.models.AgentRead
+import ai.ciris.mobile.shared.models.PartnershipHistoryDto
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
-import ai.ciris.mobile.shared.models.PartnershipRequestOut
-import ai.ciris.mobile.shared.models.PartnershipRequestStore
-import ai.ciris.mobile.shared.models.PartnershipRequestsInMemory
+import ai.ciris.mobile.shared.models.PartnershipQueue
+import ai.ciris.mobile.shared.models.partnershipQueueOf
 import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
@@ -28,10 +28,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
 
 /** What a stream change or a partnership request came to when it was not done (CSD-054). */
 sealed interface ConsentWriteOutcome {
@@ -42,13 +42,7 @@ sealed interface ConsentWriteOutcome {
     data object NotKnown : ConsentWriteOutcome
 }
 
-/**
- * The status word of `GET /v1/consent/partnership/status` (CIRISAgent `partnership.py`, `check_partnership_status`).
- *
- * From 3.1.3 on it says how things stand (`pending`, `partnered`, `none`): being a partner is the person's own choice, so
- * nobody answers it but, for somebody who isn't the owner, the owner. `partnered` is no news to be told once: the record says
- * it. An older assistant answers a request itself and says that once (`accepted`, `rejected`, `deferred`, `failed`).
- */
+/** The status word of `GET /v1/consent/partnership/status` (CIRISAgent `partnership.py`, `check_partnership_status`). */
 internal fun partnershipAnswerOf(status: String): PartnershipAnswer = when (status) {
     "pending" -> PartnershipAnswer.PENDING
     "accepted" -> PartnershipAnswer.ACCEPTED
@@ -81,14 +75,22 @@ class ConsentViewModel(
     initialData: ConsentScreenData = ConsentScreenData(),
     /** The record read (status, streams, partnership, impact, audit). The API's by default; a test holds it open across a reset. */
     readRecord: (suspend () -> ConsentScreenData)? = null,
-    /** What a partnership covers. */
-    readOptions: (suspend () -> AgentRead<PartnershipOptionsDto>)? = null,
-    /** What this device remembers of a request that is out. */
-    private val requestsOut: PartnershipRequestStore = PartnershipRequestsInMemory(),
+    /** The partnership-queue read (options, pending, metrics). */
+    readQueue: (suspend () -> PartnershipQueueRead)? = null,
+    /** One person's partnership history. */
+    readHistory: (suspend (String) -> AgentRead<PartnershipHistoryDto>)? = null,
 ) : ViewModel() {
 
+    /** What [loadPartnershipQueue] publishes: the options read and the queue. */
+    data class PartnershipQueueRead(
+        val options: AgentRead<PartnershipOptionsDto>,
+        val queue: PartnershipQueue,
+    )
+
     private val recordReader: suspend () -> ConsentScreenData = readRecord ?: { readRecordFromApi() }
-    private val optionsReader: suspend () -> AgentRead<PartnershipOptionsDto> = readOptions ?: { apiClient.partnershipOptions() }
+    private val queueReader: suspend () -> PartnershipQueueRead = readQueue ?: { readQueueFromApi() }
+    private val historyReader: suspend (String) -> AgentRead<PartnershipHistoryDto> =
+        readHistory ?: { userId -> apiClient.partnershipHistory(userId) }
 
     companion object {
         private const val TAG = "ConsentViewModel"
@@ -109,7 +111,7 @@ class ConsentViewModel(
     /**
      * The session ended — every way out. This model is CIRISApp-scoped and
      * outlives the owner: without this it held the previous owner's stream,
-     * expiry and audit trail after they had signed out
+     * expiry, audit trail and partnership queue after they had signed out
      * (CSD-054 §2; the Manage Consent half of the same defect was PR #116).
      */
     fun resetSession() {
@@ -123,7 +125,6 @@ class ConsentViewModel(
         reading = false
         writing = false
         heard = null
-        who = null
         _isLoading.value = false
         forgetTheVisit()
     }
@@ -133,6 +134,8 @@ class ConsentViewModel(
         _consentData.value = ConsentScreenData()
         _writeOutcome.value = null
         _partnershipOptions.value = null
+        _partnershipQueue.value = PartnershipQueue.Loading
+        _partnershipHistory.value = emptyMap()
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -181,7 +184,7 @@ class ConsentViewModel(
     /** The record's latest ask: an older one is cancelled, and one already past its last suspension point is not drawn. */
     private var recordAsk = 0L
     private var recordJob: Job? = null
-    private var optionsJob: Job? = null
+    private var queueJob: Job? = null
     private var writeJob: Job? = null
 
     /**
@@ -189,7 +192,7 @@ class ConsentViewModel(
      * into this model captures it at LAUNCH and re-checks before publishing —
      * the reset empties the flows exactly once, and without the gate a read
      * still in flight at logout repopulated them with the previous owner's
-     * stream and audit trail (the same gate as
+     * stream, audit trail and partnership queue (the same gate as
      * ContactsViewModel / ConsentObjectsViewModel). Confined to the main
      * dispatcher by `viewModelScope`, so a plain Long suffices.
      */
@@ -229,7 +232,7 @@ class ConsentViewModel(
         stopPartnershipPolling()
         forgetTheVisit()
         loadConsentData()
-        loadPartnershipOptions()
+        loadPartnershipQueue()
     }
 
     /**
@@ -370,35 +373,19 @@ class ConsentViewModel(
     private suspend fun askPartnership(): PartnershipAnswer {
         val epoch = sessionEpoch
         val said = withContext(NonCancellable) {
-            val answer = apiClient.getPartnershipStatus()
-            val said = partnershipAnswerOf(answer.status)
-            val gone = notAccepted(answer.status, answer.lastRequest)
-            if (current(epoch)) when {
-                gone -> heard = PartnershipAnswer.NOT_ACCEPTED
-                said != PartnershipAnswer.NONE && said != PartnershipAnswer.PENDING -> heard = said
+            partnershipAnswerOf(apiClient.getPartnershipStatus().status).also {
+                if (current(epoch) && it != PartnershipAnswer.NONE && it != PartnershipAnswer.PENDING) heard = it
             }
-            said
         }
         currentCoroutineContext().ensureActive()
         return said
     }
 
-    /** Whose request it is: the AI assistant's address and the person. Null when nobody says who that is. Asked once a session. */
-    private suspend fun whose(): String? {
-        who?.takeIf { it.startsWith("${apiClient.baseUrl} ") }?.let { return it }
-        val epoch = sessionEpoch
-        val answer = apiClient.getSessionUserId()?.let { "${apiClient.baseUrl} $it" }
-        if (current(epoch)) who = answer
-        return answer
-    }
-    private var who: String? = null
-
-    /** Is the request that was out gone, with no yes? Remembers what [status] says for the next time. */
-    private suspend fun notAccepted(status: String, lastRequest: JsonElement?): Boolean {
-        val whose = whose() ?: return false
-        val step = PartnershipRequestOut.step(status, lastRequest, requestsOut.read(whose))
-        requestsOut.keep(whose, step.remember)
-        return step.notAccepted
+    private suspend fun readQueueFromApi(): PartnershipQueueRead {
+        val options = apiClient.partnershipOptions()
+        val pending = apiClient.partnershipPending()
+        val metrics = if (pending is AgentRead.Ok) apiClient.partnershipMetrics() else null
+        return PartnershipQueueRead(options, partnershipQueueOf(pending, metrics))
     }
 
     /**
@@ -437,19 +424,11 @@ class ConsentViewModel(
     fun changeStream(streamId: String) {
         val method = "changeStream"
         logInfo(method, "Changing consent stream to: $streamId")
-        write(
-            method,
-            send = {
-                apiClient.grantConsent(streamId)
-                // Another choice of their own: a request that goes with it is nobody's no.
-                whose()?.let { requestsOut.keep(it, null) }
-            },
-            taken = { loadConsentData() },
-        )
+        write(method, send = { apiClient.grantConsent(streamId) }, taken = { loadConsentData() })
     }
 
     /**
-     * Ask for a partnership, over the categories it names itself. While it has not named them nothing is
+     * Ask the AI assistant for a partnership, over the categories it names itself. While it has not named them nothing is
      * sent: the button is off and says why.
      */
     fun requestPartnership() {
@@ -459,10 +438,15 @@ class ConsentViewModel(
         write(
             method,
             send = { apiClient.grantConsent("partnered", categories) },
-            // It may be a partnership already: for the owner nobody has to answer. The record says which it is.
             taken = {
                 heard = null
-                loadConsentData()
+                if (reading) {
+                    loadConsentData() // the read that is out may have asked before the request was there
+                } else {
+                    _consentData.update { it.copy(partnership = PartnershipAnswer.PENDING, partnershipUnread = null) }
+                    publishLoading()
+                    startPartnershipPolling()
+                }
             },
         )
     }
@@ -517,21 +501,50 @@ class ConsentViewModel(
     fun refresh() {
         _writeOutcome.value = null
         loadConsentData()
-        loadPartnershipOptions()
+        loadPartnershipQueue()
     }
 
-    // ── What a partnership covers (CSD-054 §7) ─────────────────────────────
+    // ── The partnership queue (CSD-054 §7) ─────────────────────────────────
+    // Requests to partner with this agent that are waiting on its answer. Read
+    // only: the answer is the agent's (consent:partnership_accept is the
+    // producer's half, CC 3.3.1), so nothing here calls /v1/partnership/decide.
 
     private val _partnershipOptions = MutableStateFlow<AgentRead<PartnershipOptionsDto>?>(null)
-    /** `GET /v1/partnership/options`: null until read. */
+    /** `GET /v1/partnership/options` — null until read. */
     val partnershipOptions: StateFlow<AgentRead<PartnershipOptionsDto>?> = _partnershipOptions.asStateFlow()
 
-    fun loadPartnershipOptions() {
-        optionsJob?.cancel()
+    private val _partnershipQueue = MutableStateFlow<PartnershipQueue>(PartnershipQueue.Loading)
+    val partnershipQueue: StateFlow<PartnershipQueue> = _partnershipQueue.asStateFlow()
+
+    private val _partnershipHistory = MutableStateFlow<Map<String, AgentRead<PartnershipHistoryDto>?>>(emptyMap())
+    /** Opened histories by user id; a null value is a read in flight. */
+    val partnershipHistory: StateFlow<Map<String, AgentRead<PartnershipHistoryDto>?>> = _partnershipHistory.asStateFlow()
+
+    fun loadPartnershipQueue() {
+        queueJob?.cancel()
         _partnershipOptions.value = null
-        optionsJob = launchInSession { epoch ->
-            val read = optionsReader()
-            if (current(epoch)) _partnershipOptions.value = read
+        _partnershipQueue.value = PartnershipQueue.Loading
+        queueJob = launchInSession { epoch ->
+            val read = queueReader()
+            if (!current(epoch)) return@launchInSession
+            _partnershipOptions.value = read.options
+            _partnershipQueue.value = read.queue
+            logInfo("loadPartnershipQueue", "queue=${_partnershipQueue.value::class.simpleName}")
+        }
+    }
+
+    /** Open or close one person's history (`GET /v1/partnership/history/{user_id}`). */
+    fun togglePartnershipHistory(userId: String) {
+        if (userId in _partnershipHistory.value) {
+            _partnershipHistory.value = _partnershipHistory.value - userId
+            return
+        }
+        _partnershipHistory.value = _partnershipHistory.value + (userId to null)
+        launchInSession { epoch ->
+            val read = historyReader(userId)
+            if (current(epoch) && userId in _partnershipHistory.value) {
+                _partnershipHistory.value = _partnershipHistory.value + (userId to read)
+            }
         }
     }
 

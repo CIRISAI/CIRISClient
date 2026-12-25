@@ -89,10 +89,6 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
         missing = firstMissing(s, YOU_ORDER),
         hero = true,
     ) {
-        if (s.reads.released) {
-            val line = localizedString("mobile.setup_you_released")
-            StepNote(line, Modifier.testable(SetupTags.RELEASED, line))
-        }
         if (ageAsked(s.changes)) AgeQuestion(s, env)
         if (refused) MinorRefusal(env)
 

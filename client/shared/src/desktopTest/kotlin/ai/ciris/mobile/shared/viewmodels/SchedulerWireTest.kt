@@ -62,6 +62,8 @@ class SchedulerWireTest {
         else -> 404 to ""
     }
 
+    private fun why(id: String, english: String) = """{"detail":{"reason_id":"$id","message":"$english"}}"""
+
     private fun state() = vm.state.value
     private fun reads() = listOf(state().agent, state().counts, state().list)
     private fun allRead() = reads().none { it == Reading.Idle || it == Reading.Pending }
@@ -93,7 +95,6 @@ class SchedulerWireTest {
         assertEquals(listOf("t-1", "t-2"), state().list.answer()!!.map { it.taskId })
         assertEquals(listOf<Int?>(7, 1, 4, 3), state().counts.answer()!!.let { listOf(it.tasksPending, it.recurringTasks, it.tasksCompletedTotal, it.tasksDeadLettered) })
         assertEquals("WORK", state().agent.answer())
-        assertEquals(2, state().listTotal)
         assistant.says = { if (it.path == "/v1/telemetry/overview") overview("UNKNOWN") else served(it) }
         vm.refresh()
         awaitThat("its own word for not knowing") { state().agent.answer() == "UNKNOWN" }
@@ -263,6 +264,11 @@ class SchedulerWireTest {
         for ((answer, result) in listOf<Pair<Pair<Int, String>?, NotDone>>(
             STOPPED to NotDone.Declined("notice.stop.text"),
             (404 to """{"detail":"Task not found: t-1"}""") to NotDone.Declined(null),
+            // Assistant 3.1.3 says why by an id (routes/scheduler.py, `_REFUSALS`).
+            (404 to why("scheduler.task_not_found", "Task not found")) to NotDone.Declined("scheduler.task_not_found"),
+            (409 to why("scheduler.dream_not_cancellable", "A dream")) to NotDone.Declined("scheduler.dream_not_cancellable"),
+            (503 to why("scheduler.unavailable", "Not available")) to NotDone.Declined("scheduler.unavailable"),
+            (500 to why("scheduler.failed", "The agent's log says why")) to NotDone.NotKnown, // it may have failed half way
             (404 to "") to NotDone.NotKnown, // no AI assistant behind this device now: nobody has declined anything
             BROKEN to NotDone.NotKnown,
             null to NotDone.NotKnown,

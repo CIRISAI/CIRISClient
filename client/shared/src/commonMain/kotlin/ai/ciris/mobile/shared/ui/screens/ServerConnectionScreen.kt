@@ -120,20 +120,8 @@ fun ServerConnectionScreen(
 
             item { ConnectionStatusCard(state) }
 
-            if (state.controls) {
+            if (state.localNode) {
                 item { LocalNodeCard(state, onRestart = viewModel::restart, onStop = viewModel::stop) }
-            } else if (state.localNode) {
-                state.closesBy?.let { key ->
-                    item {
-                        val says = localizedString(key)
-                        Text(
-                            says,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().testable("txt_server_closes", says),
-                        )
-                    }
-                }
             }
 
             item {

@@ -641,12 +641,6 @@ private fun CIRISAppSession(
 
     // Where Verify a build was opened from: Manage nodes, or a row of AI assistants you own. Every back returns there.
     var verifyAgentReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
-    /** Which page opened Claim a node: its Back returns there (CSD-085). */
-    var claimReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
-    fun openClaim() {
-        claimReturnScreen = currentScreen
-        currentScreen = Screen.ClaimNode
-    }
 
     // `/screen` is reported from INSIDE the screen host (ReportComposedScreen in
     // mainScreenContent), not from here. A LaunchedEffect on `currentScreen`
@@ -688,8 +682,6 @@ private fun CIRISAppSession(
             is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null, home = homeTarget())
 
             is Screen.VerifyAgent -> verifyAgentReturnScreen
-
-            is Screen.ClaimNode -> claimReturnScreen
 
             // Federation sub-screens (reached from Global Commons hub tiles) go
             // back to the Global Commons layer hub. Phase B (2026-05-31): retarget
@@ -1918,7 +1910,7 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.viewmodels.CommonsViewModel(apiClient)
     }
     val consentViewModel: ConsentViewModel = viewModel {
-        ConsentViewModel(apiClient, requestsOut = ai.ciris.mobile.shared.models.PartnershipRequestsOnDevice(secureStorage))
+        ConsentViewModel(apiClient)
     }
     // The person's own consent record (CSD-054) is app-scoped: without this it
     // held the previous owner's stream after they had signed out. Same
@@ -3496,7 +3488,7 @@ private fun CIRISAppSession(
                         },
                         onClaimNode = {
                             platformLog(TAG, "[INFO] Opening ClaimNode to claim a node by NodeCode + PIN")
-                            openClaim()
+                            currentScreen = Screen.ClaimNode
                         },
                         consentObjectsViewModel = consentObjectsViewModel,
                         apiClient = apiClient,
@@ -3532,7 +3524,6 @@ private fun CIRISAppSession(
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
                     onLeft = { currentScreen = route.from ?: Screen.Contacts },
                     flagged = flaggedItemsViewModel,
-                    pictures = { room -> ai.ciris.mobile.shared.viewmodels.chatPicturesOf(room, apiClient, contactsNodeUrl.value) },
                     // "Where is this file" on a row that is a file (CSD-107).
                     custody = fileCustodyViewModel,
                     // The room's files panel (CSD-091, CSD-110): this room's drive only.
@@ -3906,7 +3897,11 @@ private fun CIRISAppSession(
                     onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
                     writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
+                    // The partnership queue (CSD-054 §7).
+                    partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
+                    partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
+                    onTogglePartnershipHistory = consentViewModel::togglePartnershipHistory,
                 )
             }
 
@@ -3949,7 +3944,7 @@ private fun CIRISAppSession(
             Screen.OwnedAgents -> {
                 ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
                     viewModel = identityManagementViewModel,
-                    onClaim = ::openClaim,
+                    onClaim = { currentScreen = Screen.ClaimNode },
                     onVerify = {
                         verifyAgentReturnScreen = Screen.OwnedAgents
                         currentScreen = Screen.VerifyAgent
@@ -3960,7 +3955,7 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.MyDevicesScreen(
                     viewModel = identityManagementViewModel,
                     onAddDevice = { currentScreen = Screen.IdentityManagement },
-                    onClaim = ::openClaim,
+                    onClaim = { currentScreen = Screen.ClaimNode },
                     // CSD-149 §2.11, CIRISClient#544: My devices opens on this page, and CSD-094's card and
                     // CSD-095's held changes are drawn on it.
                     approveDevice = approveDeviceViewModel,
@@ -4663,7 +4658,7 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ClaimNode] Rendering claim-ownership screen")
                 ClaimNodeScreen(
                     viewModel = nodeSwitcherViewModel,
-                    onBack = { currentScreen = claimReturnScreen },
+                    onBack = { currentScreen = Screen.Interact },
                     // Claim a second node (A then B): clear bootstrap is handled
                     // inside the screen; staying on ClaimNode re-renders fresh.
                     onClaimedAnother = { currentScreen = Screen.ClaimNode },
@@ -4680,7 +4675,7 @@ private fun CIRISAppSession(
                 ManageNodesScreen(
                     viewModel = nodeSwitcherViewModel,
                     onBack = { currentScreen = Screen.Interact },
-                    onClaimNode = ::openClaim,
+                    onClaimNode = { currentScreen = Screen.ClaimNode },
                     onVerifyAgent = {
                         verifyAgentReturnScreen = Screen.ManageNodes
                         currentScreen = Screen.VerifyAgent
@@ -6063,8 +6058,7 @@ private fun CIRISAppSession(
                     Screen.GraphMemory -> Screen.Memory
                     Screen.SkillStudio -> Screen.Adapters
                     Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgentNow)
-                    Screen.ServerConnection -> Screen.Interact
-                    Screen.ClaimNode -> claimReturnScreen
+                    Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
                     Screen.VerifyAgent -> verifyAgentReturnScreen
                     else -> null
                 }

@@ -235,8 +235,6 @@ Inv_L3_drawn_only_when_answered ==
     ((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) => st.r_roster = "ok")
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) => st.r_roster = "ok")
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) => st.r_roster = "ok")
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) => st.r_roster = "ok")
-    /\ ((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) => st.r_roster = "ok")
     /\ (((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) /\ (st.c_roster_granted = "true")) => st.r_roster = "ok")
     /\ (((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) /\ (st.c_roster_wa = "true")) => st.r_roster = "ok")
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_answer = "listed")) /\ (st.c_roster_rows = "true")) => st.r_roster = "ok")

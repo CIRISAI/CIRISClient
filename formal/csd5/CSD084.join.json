@@ -7,7 +7,7 @@
  "card": "CSD-084",
  "surface": "server",
  "registry_draft": 7,
- "distinct_states": 1046,
+ "distinct_states": 734,
  "context": [],
  "locals": {
   "address": {
@@ -61,10 +61,6 @@
      "type": "bool",
      "facet": "data"
     },
-    "ends_node": {
-     "type": "bool",
-     "facet": "data"
-    },
     "any": {
      "type": "bool",
      "facet": "data"
@@ -75,8 +71,7 @@
     }
    },
    "where": [
-    "setting.any or not setting.row_current",
-    "setting.runs_node or not setting.ends_node"
+    "setting.any or not setting.row_current"
    ],
    "via": "local"
   }
@@ -218,7 +213,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "local_node and setting.ends_node",
+     "present": "local_node",
      "enabled": "not waiting",
      "per": null
     }
@@ -245,7 +240,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "local_node and setting.ends_node and health in [pending, ok]",
+     "present": "local_node and health in [pending, ok]",
      "enabled": "not waiting",
      "per": null
     }
@@ -342,18 +337,6 @@
    "present": "known",
    "tags": {
     "root": "chip_server_place"
-   }
-  },
-  {
-   "id": "closes",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "setting"
-   },
-   "per": null,
-   "present": "local_node and not setting.ends_node",
-   "tags": {
-    "root": "txt_server_closes"
    }
   },
   {

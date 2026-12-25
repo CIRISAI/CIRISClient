@@ -99,5 +99,7 @@ class RefreshActionDrawnTest {
         return text.substring(start, at - 1)
     }
 
-    private val greyWithoutAWord = sortedSetOf<String>()
+    private val greyWithoutAWord = sortedSetOf(
+        "btn_chat_refresh", // says it under the room's name, txt_chat_refresh_reason
+    )
 }

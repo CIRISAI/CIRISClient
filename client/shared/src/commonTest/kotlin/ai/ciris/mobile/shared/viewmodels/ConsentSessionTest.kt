@@ -1,10 +1,12 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.ui.screens.ConsentAuditEntryData
 import ai.ciris.mobile.shared.ui.screens.ConsentScreenData
 import ai.ciris.mobile.shared.ui.screens.PartnershipAnswer
 import ai.ciris.mobile.shared.models.AgentRead
+import ai.ciris.mobile.shared.models.PartnershipHistoryDto
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -53,7 +55,9 @@ class ConsentSessionTest {
         assertNull(s.currentStream)
         assertFalse(s.partnershipPending)
         assertTrue(s.auditEntries.isEmpty())
+        assertEquals(PartnershipQueue.Loading, vm.partnershipQueue.value)
         assertNull(vm.partnershipOptions.value)
+        assertTrue(vm.partnershipHistory.value.isEmpty())
     }
 
     @Test
@@ -70,24 +74,35 @@ class ConsentSessionTest {
     @Test
     fun aLoadSuspendedAcrossAResetPublishesNothing() {
         val record = CompletableDeferred<ConsentScreenData>()
-        val options = CompletableDeferred<AgentRead<PartnershipOptionsDto>>()
+        val queue = CompletableDeferred<ConsentViewModel.PartnershipQueueRead>()
+        val history = CompletableDeferred<AgentRead<PartnershipHistoryDto>>()
         val vm = ConsentViewModel(
             CIRISApiClient(baseUrl = "http://127.0.0.1:9"),
             readRecord = { record.await() },
-            readOptions = { options.await() },
+            readQueue = { queue.await() },
+            readHistory = { history.await() },
         ).also { made += it }
         vm.startPolling()
+        vm.togglePartnershipHistory("alice")
         vm.sessionChanged(authenticated = false)
 
         // The previous owner's reads land AFTER the session ended.
         record.complete(previousOwner)
-        options.complete(AgentRead.Ok(PartnershipOptionsDto()))
+        queue.complete(
+            ConsentViewModel.PartnershipQueueRead(
+                AgentRead.Ok(PartnershipOptionsDto()),
+                PartnershipQueue.AdminOnly,
+            )
+        )
+        history.complete(AgentRead.AdminOnly)
 
         val s = vm.consentData.value
         assertFalse(s.hasConsent, "a record read for the previous owner must not repopulate the reset card")
         assertTrue(s.auditEntries.isEmpty())
         assertNull(s.readFailure)
+        assertEquals(PartnershipQueue.Loading, vm.partnershipQueue.value)
         assertNull(vm.partnershipOptions.value)
+        assertTrue(vm.partnershipHistory.value.isEmpty())
         assertFalse(vm.isLoading.value)
     }
 
@@ -97,7 +112,9 @@ class ConsentSessionTest {
         val vm = ConsentViewModel(
             CIRISApiClient(baseUrl = "http://127.0.0.1:9"),
             readRecord = { record.await() },
-            readOptions = { AgentRead.Failed(ReadFailure.Failed("x")) },
+            readQueue = {
+                ConsentViewModel.PartnershipQueueRead(AgentRead.Failed(ReadFailure.Failed("x")), PartnershipQueue.AdminOnly)
+            },
         ).also { made += it }
         vm.startPolling()
         vm.resetSession()

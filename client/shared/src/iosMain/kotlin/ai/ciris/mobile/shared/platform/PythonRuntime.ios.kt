@@ -342,7 +342,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         _initialized = false
     }
 
-    override val closesBy: String get() = "mobile.server_closes_iphone"
+    override val shutdownEndsNode: Boolean get() = false
 
     actual override fun isInitialized(): Boolean = _initialized
 

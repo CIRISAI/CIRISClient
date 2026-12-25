@@ -26,10 +26,12 @@ answer stays drawn while a read is out or after it failed, a number is drawn onl
 from the answer that carried it, and a 200 with no `data` is a failed read, not a
 list of none.
 
-**A task created here runs, from CIRISAgent 3.1.3 on** (its makers' word, not run here). At its hour it becomes a request
-in the chat of whoever planned it, and the answer comes there. One that fell due while the AI assistant was off runs late,
-and says so. Up to 3.1.2 each one failed at its hour (§3): such a row reads "Failed", and the Quarantined tile counts it.
-The page doesn't promise a run and names no place for the answer, because it can't tell which assistant it is on.
+A second claim this card cannot make, and says so: **a task created here
+runs.** Read in CIRISAgent v3.0.13's source and not run, a task made through
+`POST /v1/scheduler/tasks` is quarantined at its first due time and never runs
+(§3, "What the agent does with a created task"). The screen offers Create, and
+the only sign of that outcome it can draw is a row whose chip reads "Failed" and
+a number on the Quarantined tile.
 
 ## 2. Surface (what)
 
@@ -83,7 +85,7 @@ fields:
     use: display-only
     type: int
     example: 4
-    renders: "'4 tasks' beside the list's heading (mobile.scheduler_task_count): how many there are: the answer's own `total` where that is more than the rows it listed (at most 50). From 3.1.3 on `total` counts all; before, only the listed ones. An em dash while the list was not read"
+    renders: "'4 tasks' beside the list's heading (mobile.scheduler_task_count): this device's count of the rows the answer listed, at most 50. An em dash while the list was not read"
     tag: stat_scheduler_listed
   - ceg: x_private:tasks_pending
     use: display-only
@@ -224,8 +226,11 @@ sentence and no id: 404 `Task not found: <id>` (`routes/scheduler.py:391`) and
 `refused`. Its line says that the agent did not cancel the task, and after that
 why, where the app has a sentence for it: the owner's stop and too many requests
 by their ids, and for a 403 that this act needs the owner's account
-(`auth.not_the_owner`). A 404 is said without a reason (§3 carries the ask for
-ids). The list is read again after a decline too: a 404 means the list that
+(`auth.not_the_owner`). Since assistant 3.1.3 its refusals have ids
+(`detail.reason_id`, `routes/scheduler.py`, `_REFUSALS`), each with a sentence of the app's: `scheduler.unavailable`,
+`.time_both_given`, `.time_missing`, `.cron_invalid`, `.defer_until_invalid`, `.task_not_found`, `.dream_not_cancellable`,
+`.failed`. An older one's 404 is said without a reason. `scheduler.unavailable` is a 503 and still a no: the scheduler was
+never asked. `scheduler.failed` stays *not known*, because it may have failed half way. The list is read again after a decline too: a 404 means the list that
 offered the task is old. Both lines name the task, because its row may be gone
 from the list that is read then.
 
@@ -624,7 +629,7 @@ tell "not allowed" from "no such task" from "bad time" except by status, and has
 a sentence in the person's language for the first of them only. CIRISAgent#1479
 asks for a stable id on each, as the node's refusals carry.
 
-**What the agent did with a created task up to 3.1.2** (from 3.1.3 on it runs it, §1). Read in v3.0.13's source and not
+**What the agent does with a created task.** Read in v3.0.13's source and not
 run. `POST /v1/scheduler/tasks` calls `schedule_task` (`routes/scheduler.py:325-332`),
 which makes an id from the clock, keeps the task in memory and writes no task
 row (`service.py:619-683`). At the task's first due time `_trigger_task` takes
@@ -731,7 +736,7 @@ this device").
 
 **Not tested here.** Whether a created task runs at its time: the suite cannot
 wait a day, nothing on the wire reports a past run (the `commitment_fulfillment`
-row), and an assistant before 3.1.3 would not run it (§3).
+row), and by the reading in §3 it would not run.
 
 **Upstream asks** (each with its evidence in §3):
 
@@ -789,9 +794,10 @@ against CIRISAgent v3.0.13 and CIRISServer v0.7.5 for §2.1 and §3. Tests:
    `check_csd5.py` does not read yet: neither is among its write keys) and takes
    `confirm: false`; the sheet goes, the row's act sends the DELETE, and gap
    `cancel-sent-without-confirm` is deleted.
-2. *Does a task created here ever run, and does it survive a restart?* From 3.1.3
-   on it does (§1). Up to 3.1.2, by the reading in §3, it does neither (CIRISAgent#1477, CIRISAgent#1478). Answered
-   by CIRISAgent, 2026-12-24.
+2. *Does a task created here ever run, and does it survive a restart?* By the
+   reading in §3 it does neither (CIRISAgent#1477, CIRISAgent#1478). **CIRISAgent
+   decides** what is true and what the route should do; until then this screen
+   offers a Create whose task is quarantined when it falls due.
 3. *Should a quarantined row offer a way to clear it?* The DELETE clears one, and
    the screen draws Cancel only on PENDING and ACTIVE rows. **The owner decides.**
 4. *Should this device remind a person of a task it created, and offer the

@@ -1,6 +1,16 @@
 {
- "state": "chat-break",
+ "state": "w313",
  "tests": [
-  "*ChatScreenDrawnTest"
+  "*HealthWarningWordsTest",
+  "*SchedulerWireTest",
+  "*SchedulerScreenDrawnTest",
+  "*Environment*",
+  "*DataScreenDrawnTest",
+  "*DataNoAnswerTest",
+  "*DataPageVisitTest",
+  "*DataManagement*",
+  "*Interact*",
+  "*LogSecretsScanTest",
+  "*AnsweredError*"
  ]
 }
