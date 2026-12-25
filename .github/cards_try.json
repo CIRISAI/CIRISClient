@@ -1,4 +1,13 @@
 {
- "state": "CIRISClient",
- "tests": []
+ "state": "pf",
+ "tests": [
+  "Approval*",
+  "Drivable*",
+  "Greyed*",
+  "Identity*",
+  "Wise*",
+  "Pending*",
+  "DestinationsShell*",
+  "FirstRunParts*"
+ ]
 }

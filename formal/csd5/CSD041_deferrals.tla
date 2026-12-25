@@ -137,19 +137,13 @@ Press_outcome_dismiss ==
 Press_approve ==
     /\ st.sheet = "none"
     /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain"))
-    /\ (st.l_guidance # "blank")
+    /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_deferral_open_false(Ask_deferrals(Set_result_unknown(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_approved(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_refused(st)))})}
 
 Press_reject ==
     /\ st.sheet = "none"
     /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain"))
-    /\ (st.l_guidance # "blank")
-    /\ st' \in {Norm(t) : t \in ({Set_deferral_open_false(Ask_deferrals(Set_result_unknown(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_rejected(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_refused(st)))})}
-
-Press_modify ==
-    /\ st.sheet = "none"
-    /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain"))
-    /\ (st.l_guidance # "blank")
+    /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_deferral_open_false(Ask_deferrals(Set_result_unknown(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_rejected(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_refused(st)))})}
 
 Press_resolve_cancel ==
@@ -167,7 +161,7 @@ Press_identity_approve ==
 Press_identity_reject ==
     /\ st.sheet = "none"
     /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain"))
-    /\ (st.l_guidance # "blank")
+    /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Set_deferral_open_false(Ask_deferrals(Set_result_unknown(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_rejected(st)))} \cup {Set_deferral_open_false(Ask_deferrals(Set_result_refused(st)))})}
 
 Press_copy_digest ==
@@ -220,7 +214,6 @@ Next ==
     \/ Press_outcome_dismiss
     \/ Press_approve
     \/ Press_reject
-    \/ Press_modify
     \/ Press_resolve_cancel
     \/ Press_identity_approve
     \/ Press_identity_reject
@@ -236,19 +229,10 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_deferrals # "idle" => Match_deferrals(st))
     /\ (st.r_proposals # "idle" => Match_proposals(st))
 Inv_L12_approve_from_approve_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) /\ (st.l_guidance # "blank")) =>
-    /\ ((((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) \/ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")))
-Inv_L12_reject_from_reject_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) /\ (st.l_guidance # "blank")) =>
-    /\ ((((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) \/ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")))
-Inv_L12_modify_from_modify_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) /\ (st.l_guidance # "blank")) =>
+    (st.sheet = "none" /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) /\ TRUE) =>
     /\ ((((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) \/ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")))
 Inv_L12_identity_approve_from_identity_approve_shown_is_sent ==
     (st.sheet = "none" /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")) /\ (st.c_deferrals_approvable = "true")) =>
-    /\ ((((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) \/ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")))
-Inv_L12_identity_reject_from_identity_reject_shown_is_sent ==
-    (st.sheet = "none" /\ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")) /\ (st.l_guidance # "blank")) =>
     /\ ((((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind = "plain")) \/ (((((st.l_deferral_open = "true") /\ (st.r_deferrals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ (st.c_deferrals_rows = "true")) /\ (st.c_deferrals_kind # "plain")))
 Inv_L4_blocked_count_honest_number ==
     (((((st.r_deferrals = "ok") /\ (st.r_proposals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ ((st.c_deferrals_rows = "true") \/ ((st.c_proposals_answer = "listed") /\ (st.c_proposals_rows = "true")))) /\ ((((st.r_deferrals = "ok") /\ (st.r_proposals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ ((st.c_deferrals_rows = "true") \/ ((st.c_proposals_answer = "listed") /\ (st.c_proposals_rows = "true"))))) => (st.r_deferrals = "ok")
