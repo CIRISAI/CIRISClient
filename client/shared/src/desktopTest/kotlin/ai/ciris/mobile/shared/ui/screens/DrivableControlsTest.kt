@@ -190,17 +190,16 @@ class DrivableControlsTest {
                 frames(3)
                 return press()
             }
-            // The words go with the yes; a no has none.
-            val decisions = mapOf("approve" to "It is safe", "reject" to "")
-            for ((decision, words) in decisions) {
+            val decisions = listOf("approve", "reject", "modify")
+            for (decision in decisions) {
                 val tag = "btn_resolution_$decision"
                 for ((way, press) in listOf("a mouse on the rim" to { onRim(tag) }, "a test's press" to { byTest(tag) })) {
-                    assertEquals(listOf("d1 $decision: $words"), sent(onItsWay = false, press), "$way of $tag")
+                    assertEquals(listOf("d1 $decision: It is safe"), sent(onItsWay = false, press), "$way of $tag")
                     assertEquals(emptyList(), sent(onItsWay = true, press), "$way of $tag, while one is on its way")
                 }
             }
             fun byKeyboard(onItsWay: Boolean) = (1..10).flatMap { stops -> sent(onItsWay) { byKeyboardBack(stops) } }.toSet()
-            assertEquals(decisions.map { (it, words) -> "d1 $it: $words" }.toSet(), byKeyboard(onItsWay = false), "Tab and Enter")
+            assertEquals(decisions.map { "d1 $it: It is safe" }.toSet(), byKeyboard(onItsWay = false), "Tab and Enter")
             assertEquals(emptySet(), byKeyboard(onItsWay = true), "Tab and Enter, while one is on its way")
         }
     }

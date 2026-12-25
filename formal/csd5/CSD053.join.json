@@ -7,9 +7,10 @@
  "card": "CSD-053",
  "surface": "manage_consent",
  "registry_draft": 7,
- "distinct_states": 1462,
+ "distinct_states": 2924,
  "context": [
-  "window"
+  "window",
+  "mode"
  ],
  "locals": {
   "grant_named": {

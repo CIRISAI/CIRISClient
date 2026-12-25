@@ -80,7 +80,6 @@ fun ClaimNodeScreen(
     openBrowser: (String) -> Unit = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
 ) {
     val bootstrap by viewModel.bootstrap.collectAsState()
-    val profiles by viewModel.profiles.collectAsState()
     // The person's own age band, read on entry BEFORE anything is typed or sent (CIRISClient#357). A minor band
     // on record draws the refusal in place of the form; until the read has answered, the form is not drawn.
     val claimAge by viewModel.claimAge.collectAsState()
@@ -232,13 +231,7 @@ fun ClaimNodeScreen(
                 viewModel.connectByNodeCode(codeInput.trim())
                 presses++
             }
-            // Said before the press: it goes there.
-            val leads = remember(codeInput, profiles) { viewModel.leadsTo(codeInput) }
-            if (leads != null && !claimed) {
-                ai.ciris.mobile.shared.ui.components.CodeLeadsLine(leads, "txt_claim_node_code_leads")
-                Spacer(Modifier.height(8.dp))
-            }
-            if (leads?.refused != true) Button(
+            Button(
                 onClick = submit,
                 enabled = canSubmit,
                 modifier = Modifier
@@ -265,8 +258,8 @@ fun ClaimNodeScreen(
 
             // Why Claim is off, where nothing else on the page says it: the card above speaks for a node that isn't
             // running, the button for a claim that is out.
-            ai.ciris.mobile.shared.ui.primitives.OffReason("btn_claim_node_submit", off = signerReady == null && leads?.refused != true)
-            if (leads?.refused != true && signerReady == true && !filledIn && !inFlight && !claimed) {
+            ai.ciris.mobile.shared.ui.primitives.OffReason("btn_claim_node_submit", off = signerReady == null)
+            if (signerReady == true && !filledIn && !inFlight && !claimed) {
                 val needs = localizedString("mobile.claim_node_needs_code_and_pin")
                 Spacer(Modifier.height(4.dp))
                 Text(

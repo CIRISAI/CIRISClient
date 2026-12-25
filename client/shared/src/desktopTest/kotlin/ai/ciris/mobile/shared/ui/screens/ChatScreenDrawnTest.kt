@@ -107,6 +107,7 @@ class ChatScreenDrawnTest {
         opens: ContactOpens? = null,
         row: (() -> CommunityRoom)? = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2) },
         roomFiles: ((String) -> FilesViewModel)? = null,
+        pictures: ((String) -> ai.ciris.mobile.shared.viewmodels.ChatPictures)? = null,
         /** With `CIRIS_CHAT_PREVIEW=<dir>`, what the page shows at its end is written there under this name. */
         picture: String? = null,
         steps: (vm: UserChatViewModel, look: () -> Unit) -> Unit,
@@ -116,7 +117,7 @@ class ChatScreenDrawnTest {
             roomRow = { _, _ -> row?.invoke() ?: throw RuntimeException("timeout") }, contactNames = { emptyMap() },
         ).also { made += it }
         FirstRunKit.Scene(420, 900, 1f) {
-            FirstRunKit.Themed { ChatScreen(viewModel = vm, contactKeyId = BO, communityId = "", contactLabel = "Bo", onLeft = {}, roomFiles = roomFiles) }
+            FirstRunKit.Themed { ChatScreen(viewModel = vm, contactKeyId = BO, communityId = "", contactLabel = "Bo", onLeft = {}, roomFiles = roomFiles, pictures = pictures) }
         }.use { s ->
             s.frames(8)
             steps(vm) { s.frames(8) }
@@ -125,6 +126,28 @@ class ChatScreenDrawnTest {
     }
 
     private fun press(tag: String) = assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${seen.keys.sorted()}")
+
+    /** A node without safe copies, as every released one is. */
+    private fun noCopies(room: String) = ai.ciris.mobile.shared.viewmodels.ChatPictures(room, object : ai.ciris.mobile.shared.viewmodels.PictureSource {
+        override suspend fun served() = false
+        override suspend fun info(room: String, id: String) = throw IllegalStateException("not served")
+        override suspend fun copy(room: String, id: String, size: String) = throw IllegalStateException("not served")
+    }, decode = { throw IllegalStateException("nothing to decode") })
+
+    /**
+     * The room is known a moment after the page is there, and its pictures with it. What the page reads after them must
+     * stay its own: on an iPhone the line over the field was handed the pictures' empty map, and the app ended.
+     */
+    @Test
+    fun aRoomThatIsKnownLateLeavesEveryValueInItsPlace() {
+        val node = Node().apply { gate = CompletableDeferred() }
+        chat(node, pictures = ::noCopies) { _, look ->
+            node.gate!!.complete(Unit)
+            repeat(6) { look(); Thread.sleep(30) }
+            assertTrue("chat_msg_m1" in seen, "${seen.keys}")
+            assertFalse("txt_chat_revise_note" in seen, "nothing was withdrawn: ${seen["txt_chat_revise_note"]}")
+        }
+    }
 
     @Test
     fun sendIsOffAndSaysWhyUntilTheRoomHasAnswered() {

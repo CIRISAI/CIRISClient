@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **84 cards, 235 gaps** today.
+ahead of, or behind, its code: **84 cards, 234 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**87 of 107 cards are modelled**, with **1936 cases, 1382 covered**.
+**87 of 107 cards are modelled**, with **1939 cases, 1382 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -75,7 +75,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-037](CSD-037-identity-management.md) | My keys (Me › ID) | `sketched` | yes | 630 | 9 | 4 | **1** | `testing/flows/csd-037-devices-and-keys.yaml` |
 | [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 713,435 | 36 | 11 | **5** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (More › this device › Storage) | `building` | yes | 64 | 12 | 12 | — | `testing/flows/drafts/csd-040-storage.yaml` |
-| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 62 | 27 | **4** | none yet |
+| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 65 | 27 | **3** | none yet |
 | [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | yes | 3 | 0 | 0 | **2** | none yet |
 | [CSD-043](CSD-043-users.md) | Users (More › this device) | `building` | yes | 88,896 | 14 | 14 | **1** | none yet |
 | [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | yes | 7 | 2 | 2 | **1** | none yet |
@@ -87,7 +87,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-050](CSD-050-layer-hub.md) | The layer hub (one card, four scopes) | `building` | yes | 8 | 0 | 0 | **1** | `testing/flows/drafts/` |
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 9 | — | none yet |
 | [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 64,546 | 9 | 2 | **3** | none yet |
-| [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 1,462 | 16 | 16 | — | `testing/flows/drafts/csd-053-manage-consent.yaml` |
+| [CSD-053](CSD-053-manage-consent.md) | Sharing between your devices (a grant, and the way back) | `building` | yes | 2,924 | 16 | 16 | — | `testing/flows/drafts/csd-053-manage-consent.yaml` |
 | [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 3,151 | 22 | 7 | **1** | `testing/flows/drafts/csd-054-partnership.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | yes | 628,997 | 21 | 0 | **15** | none yet |
 | [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, under Me) | `building` | yes | 12,361 | 25 | 22 | — | none yet |

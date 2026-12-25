@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.ceg.PersonNames
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.messageTime
@@ -305,8 +306,8 @@ fun FilesScreen(
 
     // Which household, for a family tab: the one the hub's switcher picked.
     val family = viewModel.cohort == FilesCohort.FAMILY
-    val householdsLoad: HouseholdsLoad? = if (family) households?.load?.collectAsState()?.value else null
-    val selectedHouseholdId: String? = if (family) households?.selectedId?.collectAsState()?.value else null
+    val householdsLoad: HouseholdsLoad? = households?.load.readOr(null).takeIf { family }
+    val selectedHouseholdId: String? = households?.selectedId.readOr(null).takeIf { family }
     val household: FamilyDto? = (householdsLoad as? HouseholdsLoad.Loaded)?.families?.let { fs ->
         fs.firstOrNull { it.familyId == selectedHouseholdId } ?: fs.firstOrNull()
     }
@@ -619,22 +620,19 @@ fun FilesScreen(
     receiptFor?.takeIf { details != FileDetailsState.Closed }?.let { r ->
         val entry = (state as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == r.id } }
         val read = (details as? FileDetailsState.Shown)?.details
-        val own = entry?.cohort == FilesCohort.SELF.wire
-        val sharedWith = if (family) household?.name?.takeIf { it.isNotBlank() }
-        else groups.firstOrNull { it.communityId == entry?.roomId }?.let { groupName(it) }?.takeIf { it.isNotBlank() }
         ReceiptSheet(
             receipt = r,
             title = entry?.let { driveEntryTitle(it) } ?: localizedString("mobile.files_untitled"),
             onDismiss = closeReceipt,
-            circleLabel = localizedString("mobile.files_shared_with"),
-            circleShown = !own && sharedWith == null, // else the status says it: "Only on your devices", "Shared with {group}"
             support = listOf("attestation_id" to r.id) + if (read == null) emptyList() else listOf("sha256" to read.sha256, "size" to read.size?.toString(), "format" to read.format),
             extra = {
                 if (details != FileDetailsState.Closed) {
                     Column(Modifier.fillMaxWidth().testable(FilesTags.DETAILS_STATE, fileDetailsState(details))) {
                         FileDetailsBlock(
                             details, onRetry = { viewModel.retryDetails() },
-                            own = own, sharedWith = sharedWith,
+                            own = entry?.cohort == FilesCohort.SELF.wire,
+                            sharedWith = if (family) household?.name?.takeIf { it.isNotBlank() }
+                            else groups.firstOrNull { it.communityId == entry?.roomId }?.let { groupName(it) }?.takeIf { it.isNotBlank() },
                         )
                     }
                 }

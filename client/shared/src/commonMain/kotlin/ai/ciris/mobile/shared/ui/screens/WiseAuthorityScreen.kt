@@ -785,10 +785,9 @@ private fun ResolveDeferralDialog(
 
                 HorizontalDivider()
 
-                // THE WORDS GO WITH THE YES (CSD-041 section 2.2): the AI assistant reads them and answers whoever asked in its
-                // own. A no has no field, because nobody would read it, and it says beforehand that nobody is told.
+                // Guidance input FIRST (so buttons stay visible when keyboard opens)
                 Text(
-                    text = localizedString("mobile.wa_yes_words"),
+                    text = localizedString("wa_guidance"),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -797,43 +796,87 @@ private fun ResolveDeferralDialog(
                 OutlinedTextField(
                     value = guidance,
                     onValueChange = { guidance = it },
+                    placeholder = { Text(localizedString("wa_guidance_placeholder")) },
                     modifier = Modifier.fillMaxWidth().testable("input_wisdom_guidance", guidance),
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isResolving
                 )
-                Button(
-                    onClick = { onResolve("approve", guidance.trim()) },
-                    enabled = !isResolving,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SemanticColors.Default.success
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testableClickable("btn_resolution_approve", enabled = !isResolving) { onResolve("approve", guidance.trim()) }
-                ) {
-                    Icon(CIRISIcons.check, contentDescription = null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(localizedString("wa_approve"))
-                }
 
                 HorizontalDivider()
 
-                val untold = localizedString("mobile.wa_no_tells_nobody")
-                Text(untold, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testable("txt_wise_authority_no_untold", untold))
-                Button(
-                    onClick = { onResolve("reject", "") },
-                    enabled = !isResolving,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SemanticColors.Default.error
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testableClickable("btn_resolution_reject", enabled = !isResolving) { onResolve("reject", "") }
+                // Resolution options - NOW BELOW text field
+                Text(
+                    text = localizedString("wa_decision"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                // Use Column instead of Row for better visibility
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(CIRISIcons.close, contentDescription = null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(localizedString("wa_reject"))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = {
+                                if (guidance.isNotBlank()) {
+                                    onResolve("approve", guidance)
+                                }
+                            },
+                            enabled = guidance.isNotBlank() && !isResolving,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SemanticColors.Default.success
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testableClickable("btn_resolution_approve", enabled = guidance.isNotBlank() && !isResolving) {
+                                    onResolve("approve", guidance)
+                                }
+                        ) {
+                            Icon(CIRISIcons.check, contentDescription = null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(localizedString("wa_approve"))
+                        }
+                        Button(
+                            onClick = {
+                                if (guidance.isNotBlank()) {
+                                    onResolve("reject", guidance)
+                                }
+                            },
+                            enabled = guidance.isNotBlank() && !isResolving,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SemanticColors.Default.error
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testableClickable("btn_resolution_reject", enabled = guidance.isNotBlank() && !isResolving) {
+                                    onResolve("reject", guidance)
+                                }
+                        ) {
+                            Icon(CIRISIcons.close, contentDescription = null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(localizedString("wa_reject"))
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            if (guidance.isNotBlank()) {
+                                onResolve("modify", guidance)
+                            }
+                        },
+                        enabled = guidance.isNotBlank() && !isResolving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testableClickable("btn_resolution_modify", enabled = guidance.isNotBlank() && !isResolving) {
+                                onResolve("modify", guidance)
+                            }
+                    ) {
+                        Text(localizedString("wa_modify"))
+                    }
                 }
 
                 if (isResolving) {

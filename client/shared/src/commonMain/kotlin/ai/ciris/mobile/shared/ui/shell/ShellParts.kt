@@ -63,33 +63,46 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
             .fillMaxWidth()
             .background(t.ground)
             .padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
-            .testable("shell_card_header"),
+            .shellCardHeader(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (onBack != null) {
-            val label = localizedString("nav.back")
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).testableClickable("btn_nav_back", label) { onBack() },
-                contentAlignment = Alignment.Center,
-            ) {
-                // The label is the screen reader's only handle on this control: a test tag is not a description.
-                // The glyph points to the right, where back is in a language that runs from the right.
-                Glyph(
-                    GlyphName.ARROW_FORWARD, tint = t.dim, size = 18.dp,
-                    contentDescription = label, modifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Modifier else Modifier.mirrored(),
-                )
-            }
+            BackArrow(onBack)
         } else {
             Spacer(Modifier.width(6.dp))
         }
         if (published != null) {
-            Box(modifier = Modifier.testable(SHELL_CARD_TITLE_TAG).wholeWords()) {
-                ProvideTextStyle(CirisTheme.type.title.copy(color = t.ink)) { published() }
-            }
+            PublishedName(published)
         } else if (title != null) {
             ShellCardTitle(title)
         }
+    }
+}
+
+/** The line that has the back arrow in it, under the top bar or as the top bar of an open chat. */
+internal fun Modifier.shellCardHeader(): Modifier = testable("shell_card_header")
+
+/** A name that the page itself publishes (a chat's, with the line under it), wherever the shell draws it. */
+@Composable
+internal fun PublishedName(name: @Composable () -> Unit, modifier: Modifier = Modifier) = Box(modifier = modifier.testable(SHELL_CARD_TITLE_TAG).wholeWords()) {
+    ProvideTextStyle(CirisTheme.type.title.copy(color = CirisTheme.tokens.ink)) { name() }
+}
+
+/** The one back arrow, wherever the shell draws it. */
+@Composable
+internal fun BackArrow(onBack: () -> Unit, size: androidx.compose.ui.unit.Dp = 36.dp) {
+    val label = localizedString("nav.back")
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).testableClickable("btn_nav_back", label) { onBack() },
+        contentAlignment = Alignment.Center,
+    ) {
+        // The label is the screen reader's only handle on this control: a test tag is not a description.
+        // The glyph points to the right, where back is in a language that runs from the right.
+        Glyph(
+            GlyphName.ARROW_FORWARD, tint = CirisTheme.tokens.dim, size = 18.dp,
+            contentDescription = label, modifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Modifier else Modifier.mirrored(),
+        )
     }
 }
 
@@ -124,6 +137,8 @@ internal fun SurfaceList(
     badges: Map<NavSurface, Int> = emptyMap(),
     /** Drawn under the rows, inside the list's own scroll (this device's version, CIRISClient#547). */
     footer: (@Composable () -> Unit)? = null,
+    /** Drawn above the rows: what a person comes to this page for (Blocked people on Me, Privacy). */
+    header: (@Composable () -> Unit)? = null,
 ) {
     val t = CirisTheme.tokens
     Column(
@@ -134,6 +149,7 @@ internal fun SurfaceList(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        header?.invoke()
         for (s in surfaces) {
             ItemRow(
                 glyph = GlyphName.CIRCLE,

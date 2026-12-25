@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.backend.Ownership
@@ -1283,8 +1284,7 @@ private fun PreferencesSection() {
     val localization = LocalLocalization.current
 
     // Get current selections
-    val currentLanguage by localization?.currentLanguageInfo?.collectAsState()
-        ?: remember { mutableStateOf(SUPPORTED_LANGUAGES.first { it.code == "en" }) }
+    val currentLanguage = localization?.currentLanguageInfo.readOr(SUPPORTED_LANGUAGES.first { it.code == "en" })
 
     // Dropdown expanded state
     var languageExpanded by remember { mutableStateOf(false) }

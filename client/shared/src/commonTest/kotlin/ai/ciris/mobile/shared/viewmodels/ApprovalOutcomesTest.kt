@@ -252,6 +252,7 @@ class ApprovalOutcomesTest {
         val answers: List<Triple<String, suspend () -> Boolean, IdentityResolveOutcome>> = listOf(
             Triple("approve", { true }, IdentityResolveOutcome.PlainApproved),
             Triple("reject", { true }, IdentityResolveOutcome.PlainRejected),
+            Triple("modify", { true }, IdentityResolveOutcome.PlainRejected),
             Triple("approve", { false }, IdentityResolveOutcome.NotResolved),
             Triple("approve", { throw refusedOnce }, refused(refusedOnce)),
             Triple("reject", { throw stopped }, refused(stopped)),

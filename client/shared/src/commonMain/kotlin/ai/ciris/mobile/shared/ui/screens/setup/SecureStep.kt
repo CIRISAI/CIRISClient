@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.setup
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.auth.SignInLock
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.Platform
@@ -65,7 +66,7 @@ internal fun SecureStep(s: SetupUiState, env: SetupEnv) {
 /** The sentence that says why sign-in is fixed on here: the device's own setting when it is loaded, else the platform's. */
 @Composable
 private fun fixedReasonKey(): String {
-    val lock = SignInLock.shared?.state?.collectAsState()?.value
+    val lock = SignInLock.shared?.state.readOr(null)
     lock?.fixedReason?.let { return it.key }
     return when (getPlatform()) {
         Platform.DESKTOP -> "mobile.signin_lock_fixed_shared_computer"

@@ -290,7 +290,7 @@
      "shows": [],
      "sent_from": "action",
      "present": "plain_open",
-     "enabled": null,
+     "enabled": "guidance != blank",
      "per": null
     }
    ],
@@ -307,7 +307,9 @@
    "scope": "self",
    "confirm": false,
    "confirm_mode": "none",
-   "sends": [],
+   "sends": [
+    "guidance"
+   ],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
@@ -321,7 +323,40 @@
      "shows": [],
      "sent_from": "action",
      "present": "plain_open",
-     "enabled": null,
+     "enabled": "guidance != blank",
+     "per": null
+    }
+   ],
+   "entered_at": "self",
+   "observed_by": "deferrals",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/wa/deferrals/{}/resolve"
+   }
+  },
+  "modify": {
+   "family": "deferral:response:{outcome}",
+   "verb": "attest",
+   "scope": "self",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [
+    "guidance"
+   ],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "modify",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_wise_authority_modify"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "plain_open",
+     "enabled": "guidance != blank",
      "per": null
     }
    ],
@@ -371,7 +406,9 @@
    "scope": "self",
    "confirm": false,
    "confirm_mode": "none",
-   "sends": [],
+   "sends": [
+    "guidance"
+   ],
    "adds": [],
    "previewed_by": null,
    "preview_covers": [],
@@ -385,7 +422,7 @@
      "shows": [],
      "sent_from": "action",
      "present": "id_open",
-     "enabled": null,
+     "enabled": "guidance != blank",
      "per": null
     }
    ],
@@ -917,16 +954,6 @@
    }
   },
   {
-   "id": "no_untold",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "plain_open",
-   "tags": {
-    "root": "txt_wise_authority_no_untold"
-   }
-  },
-  {
    "id": "identity_dialog",
    "primitive": "CardShell",
    "bound_to": null,
@@ -1018,16 +1045,6 @@
    "present": "id_open",
    "tags": {
     "root": "input_wise_authority_identity_guidance"
-   }
-  },
-  {
-   "id": "identity_no_untold",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "id_open",
-   "tags": {
-    "root": "txt_wise_authority_identity_no_untold"
    }
   },
   {

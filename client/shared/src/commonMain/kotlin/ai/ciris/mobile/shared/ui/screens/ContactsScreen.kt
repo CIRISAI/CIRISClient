@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.models.federation.displayName
@@ -305,7 +306,7 @@ private fun ContactsScreenBody(
     // A press opens their chat, or says why it does not: it never starts one (CSD-110 section 2.0).
     val onOpenChat: (Contact) -> Unit = { c -> chats?.pick(c) { who, room -> openRoom(who, room, null) } }
     // Rows stand once this visit's read is back, so what is held before that is the last visit's.
-    val lookedAt = chats?.lookedAt?.collectAsState()?.value?.takeIf { visitReadBack && !pickerMode }
+    val lookedAt = chats?.lookedAt.readOr(null)?.takeIf { visitReadBack && !pickerMode }
     // The look found that they asked: that is answered with the accept sheet, not with a line.
     LaunchedEffect(lookedAt) {
         val asks = lookedAt?.takeIf { it.found == ai.ciris.mobile.shared.api.ChatWithPerson.INVITED_BY_THEM } ?: return@LaunchedEffect

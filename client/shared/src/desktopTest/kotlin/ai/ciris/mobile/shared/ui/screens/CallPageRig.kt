@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.ShellDestination
 import ai.ciris.mobile.shared.calls.ActiveCalls
@@ -428,7 +429,7 @@ internal class CallPageRig(
     @Composable
     private fun Bar() {
         val held by calls.active.collectAsState()
-        val state = held?.call?.state?.collectAsState()?.value
+        val state = held?.call?.state.readOr(null)
         LaunchedEffect(held, state, onCall) { calls.endedAway(onCall) }
         val left by calls.lastLeft.collectAsState()
         left?.let { CallLeftUnconfirmed(it, onClose = calls::leftSeen) }

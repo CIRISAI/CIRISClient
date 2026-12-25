@@ -643,29 +643,6 @@ class NodesPageTest {
         }
     }
 
-    /** Before the press the page says where it goes, and nothing has gone there yet. */
-    @Test
-    fun a_code_says_where_it_leads_before_the_press_and_has_no_button_where_the_app_would_not_go() = byCode { page ->
-        val line = "txt_nodes_code_leads"
-        assertFalse(line in page, "an empty field leads nowhere")
-        DevicePagesWire().use { cabin ->
-            page.type("input_add_node_code", code("node-new", cabin.url))
-            page.await("where it leads") { page[line] == said("mobile.code_leads_to", "address" to cabin.url) }
-            // The name it has here, and not the one the code gives itself.
-            page.type("input_add_node_code", code("node-cabin-7", cabin.url, "Somebody else's"))
-            page.await("the device this person knows") { page[line] == said("mobile.code_leads_to_named", "name" to "Cabin", "address" to cabin.url) }
-            page.type("input_add_node_code", code("node-new", "https://bank.example@far.example:8443/x?y"))
-            page.await("the host it goes to") { page[line] == said("mobile.code_leads_to", "address" to "https://far.example:8443") }
-            assertEquals(0, cabin.count(NODE_CODE), "nothing is asked to say it")
-        }
-        page.type("input_add_node_code", code("node-far", "http://far.example:4243"))
-        page.await("why not") { page[line] == said("mobile.address_not_encrypted", "address" to "http://far.example:4243", "example" to "http://192.168.1.20:4243") }
-        page.frames(3)
-        assertFalse("btn_add_node_code_connect" in page)
-        page.type("input_add_node_code", code("node-far"))
-        page.await("a code without an address says so at the press") { line !in page && "btn_add_node_code_connect" in page }
-    }
-
     // csd-case: CSD-035 pin=failed
     @Test
     fun a_device_that_gives_no_usable_answer_is_not_said_to_be_another_one() = byCode { page ->

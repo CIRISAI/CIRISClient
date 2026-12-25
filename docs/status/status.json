@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "9cc22410bdb7623c3359865dfb471e340a843933",
+  "commit": "dc021f5007f3462ec337c916fabf3cc8dcc834ba",
   "date": "2026-12-25",
   "client_version": "0.7.2"
  },
@@ -110,9 +110,9 @@
   },
   "model_checked": 87,
   "model_draft": 20,
-  "cases": 1936,
+  "cases": 1939,
   "cases_tested": 1382,
-  "gaps": 235,
+  "gaps": 234,
   "cards_with_gaps": 84,
   "flows_running": 10,
   "flows_agent": 3,
@@ -1582,16 +1582,10 @@
     "parts": 4
    },
    "cases": {
-    "total": 62,
+    "total": 65,
     "tested": 27
    },
    "gaps": [
-    {
-     "id": "no-reaches-nobody",
-     "card": "a no reaches whoever asked: the person is told that it was one, and the AI assistant reads why (CC 1.9: it awaits guidance and integrates what it receives)",
-     "code": "the AI assistant keeps a no and its words with the decision, makes no task of it and tells nobody (CIRISAgent v3.1.2 wa.py, resolve_deferral), so the dialogs take no words for a no and say beforehand that it is not passed on",
-     "issue": "CIRISAgent#1206"
-    },
     {
      "id": "poll-keeps-answer",
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list goes, and an open dialog's content with it, on every timed read",
@@ -2050,14 +2044,14 @@
   },
   {
    "id": "CSD-053",
-   "title": "Manage Consent (a grant, and the way back)",
+   "title": "Sharing between your devices (a grant, and the way back)",
    "file": "FSD/CSD/CSD-053-manage-consent.md",
    "group": "me",
    "where": "Me › privacy and consent",
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1462,
+    "states": 2924,
     "parts": 0
    },
    "cases": {

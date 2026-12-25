@@ -431,7 +431,6 @@ private fun NodesListView(
     val activeId by viewModel.activeProfileId.collectAsState()
     val isSwitching by viewModel.isSwitching.collectAsState()
     val bootstrap by viewModel.bootstrap.collectAsState()
-    val profiles by viewModel.profiles.collectAsState()
 
     // USB node-list save/restore folder pickers (private/offline sneakernet).
     var showSaveUsbPicker by remember { mutableStateOf(false) }
@@ -597,16 +596,11 @@ private fun NodesListView(
                                 overrideUrl = codeUrlOverride.trim().takeIf { asksAddress && it.isNotBlank() },
                             )
                         }
-                        // Said before the press: it goes there. An address typed for a code without one is the person's own.
-                        val leads = remember(codeInput, profiles) { viewModel.leadsTo(codeInput) }
-                        if (leads != null && bootstrap.pinnedProfile == null) {
-                            ai.ciris.mobile.shared.ui.components.CodeLeadsLine(leads, "txt_nodes_code_leads")
-                        }
                         // While a pin is out its loading stands where the button was, so the one reason the button
                         // carries is true whenever it is drawn.
                         if (bootstrap.inProgress) {
                             StateBlock(ListState.Loading, tag = "state_nodes_pin__loading", inline = true)
-                        } else if (leads?.refused != true) {
+                        } else {
                             Button(
                                 onClick = connect,
                                 enabled = codeInput.isNotBlank(),

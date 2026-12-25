@@ -122,7 +122,7 @@ fields:
     use: display-only
     type: "enum[self,family,community]"
     example: "self"
-    renders: "Shared with: the circle, only where the status has no group to name; it promises no reader. Else it stands under For support"
+    renders: "Who can see it — Just me"
     tag: receipt_scope
   - ceg: x_private:byte_state
     use: display-only
@@ -372,8 +372,7 @@ others may have already stays with them. The sheet says whose devices keep a cop
 of the author's, and not only the one it was shared from, which it said until 0.8.
 
 **The details say where a file is shared**: "Only on your devices", "Shared with
-{group}", or "Shared" where the group has no name here, and then the circle under the
-words "Shared with". Nothing says "Who can see it": who reads is more than a circle.
+{group}", or "Shared" where the group has no name here.
 
 **One room's files.** The same card, in room mode, is the files panel of a chat
 room: it lists exactly that room (`cohort=community&room_id`) and adds into it.
@@ -1028,7 +1027,7 @@ provided, and never blank: in words above, as it came under "For support" (CSD-0
 |---|---|---|---|
 | Who it is about (`receipt_subject`) | `subject_key_ids` on the file row | not sent. `message_json` sends it for a message; `file_json` has no such member | nothing; named as not provided. Waits on CIRISServer#1026 (gap `receipt-subject-not-served`) |
 | Who sent it (`receipt_attester`) | `author` on the file row | sent. In a private room it is the author's room key, not the person: `author_person` and `author_name` are on messages only | "You", the name this device knows, or "Someone you haven't named yet"; the key under "For support". A row with no `author` says that it is missing and has to be there |
-| Shared with (`receipt_scope`) | `cohort_scope` on the file row | not sent | the cohort of the read the row was listed from (`self` from `GET /v1/drive`, the room's from `GET /v1/chat/{room}/files`), drawn as if sent (gap `receipt-scope-from-route`, CIRISServer#1026) |
+| Who can see it (`receipt_scope`) | `cohort_scope` on the file row | not sent | the cohort of the read the row was listed from (`self` from `GET /v1/drive`, the room's from `GET /v1/chat/{room}/files`), drawn as if sent (gap `receipt-scope-from-route`, CIRISServer#1026) |
 | What it is (`receipt_dimension`) | the row's dimension | not sent as a member, and fixed by the route: all three reads serve only rows whose dimension is the server's `FILE_DIMENSION`, `file:v1` (`files`, `read_drive`, `find_file`) | "File"; under "For support" `file:v1`, with "Fixed by the rule for this kind of record (CC 3.1.3.4), so it was not sent." (`Fact.ByRule`, CSD-006 §3). On a 0.5 listing nothing fixes it: named as not provided |
 | The rule it follows | the consent scope the row was placed under | not sent on any row, a message's included | nothing; named as not provided. Waits on CIRISServer#1026 (gap `receipt-rule-not-served`) |
 | Where it is kept (`state_files_holders`) | `GET /v1/files/{id}/custody`: `devices[]` and `copies_here` (CSD-107 §3.1) | served. `devices` is empty for every file until something files a `custody:ack:v1` on a write (CIRISPersist#1286) | read when the receipt opens. "No device has said it holds this file yet." only for a `devices` list the node sent empty; otherwise "Devices that said they hold it: N" (N is `copies_here` as sent); and with no count, "This was not provided.". A `devices` left out, or sent as something that is not a list of report rows, says nothing about reports and is never read as an empty list. Never "no copies": a device that has not reported is unknown. On 0.5, the custody card's own summary |
@@ -1058,7 +1057,7 @@ Open its receipt with `btn_receipt_<id>`:
 
 ```yaml
 expect:
-  visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_dimension, txt_receipt_support, btn_receipt_close]
+  visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_scope, receipt_dimension, txt_receipt_support, btn_receipt_close]
   text: {txt_receipt_support: "file:v1", txt_receipt_not_provided: "subject_key_ids, consent:scope"}
 ```
 
