@@ -153,6 +153,21 @@ class InvitationsInboxDrawnTest {
         assertFalse(drawn(InviteTags.DECLINE_MEANS))
     }
 
+    /** Seen in the iOS simulator, 2026-12-25: a group's invitation came while Chats was open, and wasn't there before Refresh. */
+    @Test
+    fun anInvitationThatComesWhileChatsIsOpenAppearsWithoutAPress() {
+        val before = inboxAgainMs
+        inboxAgainMs = 1_000
+        try {
+            onChats { node ->
+                state(InviteTags.INBOX_STATE, "empty")
+                node[GroupNode.INBOX] = Says(body = GroupNode.inbox(GroupNode.invitation("f607", "Choir")))
+                until("the invitation is there") { drawn(InviteTags.row("f607")) }
+                state(InviteTags.INBOX_STATE, "populated")
+            }
+        } finally { inboxAgainMs = before }
+    }
+
     // csd-case: CSD-106 inbox=failed
     // csd-case: CSD-106 inbox.kind=refused
     // csd-case: CSD-106 inbox.kind=not_mounted
