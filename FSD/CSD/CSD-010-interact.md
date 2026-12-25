@@ -481,7 +481,7 @@ parts:
     inputs: [added, attached, billing_stale, events, history, input, legend_open, pick_refusal, send, send_failed, shed, timeline_open]
     instances: [added_row, attach, attach_refused_count, attach_refused_large, attach_refused_type, attached, attachment_policy,
       attachment_too_large, attachment_too_many, attachment_unsupported_type, billing_lapses, billing_signin, clear_timeline,
-      debug_toggle, dismiss_attachment_refusal, history, input, legend, legend_close, legend_toggle, load, open_sessions,
+      connect_elsewhere, debug_toggle, dismiss_attachment_refusal, history, input, legend, legend_close, legend_toggle, load, open_sessions,
       poll, refresh_billing_signin, reload, remove_attachment, row, send, shed, shed_dismiss, shed_retry, stream_step, system_row,
       timeline, toggle_timeline]
   runtime:

@@ -183,6 +183,12 @@ Press_open_sessions ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_connect_elsewhere ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_billing_lapses ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -217,6 +223,7 @@ Next ==
     \/ Press_legend_close
     \/ Press_debug_toggle
     \/ Press_open_sessions
+    \/ Press_connect_elsewhere
     \/ Press_billing_lapses
     \/ Press_refresh_billing_signin
 Spec == Init /\ [][Next]_st
