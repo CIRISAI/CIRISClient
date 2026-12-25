@@ -40,7 +40,7 @@
       "note": "The 0.5.x registry. AccordViewModel reads GET /v1/accord/holders (served, accord_invoke.rs:187) on edition 2 and this only in the else-branch, which the classifier cannot read as an edition-1 gate."
     },
     "GET /v1/accord/family": {
-      "category": "unclassified",
+      "category": "ungated",
       "methods": [
         "CIRISApiClient.getAccordFamily"
       ],
@@ -142,6 +142,13 @@
         "CIRISApiClient.getWatchlist"
       ],
       "note": "Not mounted on 0.6: v0.7.5 has no /v1/safety router (only the workload prefix). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-066."
+    },
+    "GET /v1/self/blocked": {
+      "category": "ungated",
+      "methods": [
+        "CIRISApiClient.listBlockedPeople"
+      ],
+      "note": "In server 0.7.9, after the pinned 0.7.8: everybody this device refuses. Without it (404) the app asks about each person by themselves (CSD-152). Goes at the re-pin."
     },
     "POST /v1/accord/announce": {
       "category": "ungated",
@@ -339,7 +346,7 @@
       "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
     },
     "POST /v1/families/{}/members": {
-      "category": "ungated",
+      "category": "unclassified",
       "methods": [
         "CIRISApiClient.addFamilyMember",
         "ClientHouseholds.addMember"

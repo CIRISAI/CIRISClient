@@ -992,13 +992,13 @@ below.
   removal must not ask it (§2.3, 5), and no opening does (§2.3.1).
 
 **Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks about each person it knows in it, when it
-opens and when it learns of another (`refused` of `GET /v1/federation/peers/{key_id}`). What such a person wrote in a room both are still in stands behind one line, "A
+opens and when it learns of another (CSD-152 says how). What such a person wrote in a room both are still in stands behind one line, "A
 message from someone you blocked, hidden on this device.", with Show and Hide for each; a file they added stands behind the
 same line. Their words are not quoted above somebody's answer, and copying the chat leaves out what is not open. Whose a
 message is goes by the person the device names for it (`author_person`, else the room's own row, read again every 30 seconds
 while the room is open): one whose author it can't name yet is drawn, and goes behind the line once the device knows, without
 the page being opened again. An answer that no longer names somebody, or a read that failed, takes nothing away. While
-somebody is blocked and a member here isn't known yet, one line says so (`txt_chat_members_unknown`): "This device doesn't
+somebody is blocked and a member here isn't known yet, or the device can't tell now who is blocked, one line says so (`txt_chat_members_unknown`): "This device doesn't
 know yet who everyone here is. Messages from someone you blocked may show until it does." Otherwise there is no such line.
 Without the word nothing is asked and nothing is hidden.
 

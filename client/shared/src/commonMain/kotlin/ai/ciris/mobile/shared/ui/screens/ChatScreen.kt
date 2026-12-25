@@ -263,15 +263,17 @@ fun ChatScreen(
     // Who is behind each key of this room, as far as any answer of this visit said it. The device learns it after somebody
     // joins (a minute, or longer), and a later answer without it, or a read that failed, takes nothing away.
     val peopleHere = remember(communityId, contactKeyId) { mutableMapOf<String, String>() }
-    (rosterRead as? RoomRosterRead.Known)?.room?.members?.forEach { m -> m.person?.takeIf { it.isNotBlank() }?.let { peopleHere[m.keyId] = it } }
-    messages.forEach { m -> m.authorPerson?.takeIf { it.isNotBlank() }?.let { peopleHere[m.speakerKeyId] = it } }
-    val blocked = ai.ciris.mobile.shared.ui.components.blockedPeople((peopleHere.values + listOfNotNull(contactKeyId)).toSet())
+    (rosterRead as? RoomRosterRead.Known)?.room?.members?.forEach { m -> m.person?.takeIf { it.isNotBlank() && !m.isMe }?.let { peopleHere[m.keyId] = it } }
+    messages.forEach { m -> m.authorPerson?.takeIf { it.isNotBlank() && !m.mine }?.let { peopleHere[m.speakerKeyId] = it } }
+    val personsHere = (peopleHere.values + listOfNotNull(contactKeyId)).toSet()
+    val blocked = ai.ciris.mobile.shared.ui.components.blockedPeople(personsHere)
     val behindBlock: (String, String?, Boolean) -> Boolean = { key, person, mine ->
         !mine && blocked.isNotEmpty() && (person?.takeIf { it.isNotBlank() } ?: peopleHere[key])?.let { it in blocked } == true
     }
     // Somebody is blocked, and a member here isn't known yet: it could be them, and nothing they write would be hidden.
-    val somebodyUnknown = isRoom && blocked.isNotEmpty() &&
-        (rosterRead as? RoomRosterRead.Known)?.room?.members?.any { !it.isMe && it.keyId !in peopleHere } == true
+    // The same where the device never answered for somebody here: not read is not "not blocked".
+    val somebodyUnknown = isRoom && (ai.ciris.mobile.shared.ui.components.blockNotKnown(personsHere) || blocking?.blocked?.collectAsState()?.value?.isNotEmpty() == true &&
+        (rosterRead as? RoomRosterRead.Known)?.room?.members?.any { !it.isMe && it.keyId !in peopleHere } == true)
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
     val following by viewModel.following.collectAsState()

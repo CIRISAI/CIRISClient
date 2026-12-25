@@ -40,6 +40,7 @@ closes only what is under its own folder. Each script's first line gives its arg
 | `filled_home.py <round> <label> <port> <app port>` | makes that home: a contact, a chat with messages, a group, a note, files, a request each way, two invitations (`testing/gate/case_overlays/given.yaml` lists them), over the nodes' own routes, and keeps it packed, so that each run starts from the same one |
 | `first_message.py`, `big_chat_make.py`, `big_chat_app.py`, `slow_lists.py`, `slow_field.py` | times after a restart, in long chats, and on a slow node |
 | `block_and_flag.py` | nodes alone, server 0.7.9: whose an invitation is and when that is proven, a no and a new invitation, a moderator's flag seen by the others, a block inside a shared group and one before it |
+| `app_blocks.py` | nodes for `BlockOnRealNodesTest`: the app's own page, view models and client block a person in a group, hide what they wrote, offer Unblock and show it again |
 | `wheel_check.py` | macOS: a server wheel, compared from outside, installed, run once |
 | `assistant.sh fresh`, `assistant.sh again` | macOS: the AI assistant's desktop start, twice, and an older home with a newer build |
 | `verify_keychain_test.sh` | macOS: CIRISVerify's own tests on the real keychain |

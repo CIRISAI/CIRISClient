@@ -1974,6 +1974,7 @@ mobile.block_held	client	client	literal	-	-	-	-
 mobile.block_hidden_file	client	client	literal	-	-	-	-
 mobile.block_hidden_message	client	client	literal	-	-	-	-
 mobile.block_left	client	client	literal	-	-	-	-
+mobile.block_members_unknown	client	client	literal	-	-	-	-
 mobile.block_menu	client	client	literal	-	-	-	-
 mobile.block_menu_unblock	client	client	literal	-	-	-	-
 mobile.block_not_left	client	client	literal	-	-	-	-

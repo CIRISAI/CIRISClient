@@ -105,9 +105,12 @@ invitation says of itself, `inviter_proven` whether that is so, and `inviter_per
 * *Not known yet* (`null`). "Someone who says they are {who} invited you", {who} from `claims_to_be` alone, with "This
   device can't tell yet whether it's really them." on the row and the sheet. The device can learn it later, so the inbox
   is read again every 15 seconds, quietly, while a row of it is not known yet.
-* *It is not from them* (`false`). The claimed name titles nothing. The title is "You're invited to a group", and under
-  it "This invitation says it's from {who}, but it isn't.", or "This invitation isn't from the person it names." where
-  this device knows no name for the claim. Accept stays, as a quiet chip after Decline.
+* *No proof that it is from them* (`false`). The server says it where its rows say otherwise and where nothing vouches for
+  the claim (`InviterProof::Unproven`), and doesn't say which. So the app says what is true of both and accuses nobody. The
+  claimed name titles nothing. The title is "You're invited to a group", and under it "This invitation says it's from
+  {who}, but this device found no proof of that.", or "This device found no proof that this invitation is from the person
+  it names." where this device knows no name for the claim. Accept stays, as a quiet chip after Decline. Where it names
+  nobody there is no claim to speak of, and the next line holds.
 * *Nobody can be named.* No claim, or a server that sends none for a private group. "You're invited to a group" and "This
   device can't tell who invited you."
 
@@ -432,7 +435,7 @@ instances:
       populated:        here
     was: {loading: invitations_loading, error: invitations_error, refused: invitations_error, not_on_this_node: invitations_not_on_this_node, empty: invitations_empty, populated: invitations_list}
   - {id: invite, primitive: ItemRow, of: inbox, per: invite, present: here, was: "invitation_row_$proposalId"}
-  # The device checked, and it is not from the person it names (`inviter_proven: false`). The model says only that a row is here.
+  # The device checked, and found no proof that it is from the person it names (`inviter_proven: false`). The model says only that a row is here.
   - {id: not_from_them, primitive: FieldRow, of: inbox, per: invite, present: here, was: "txt_layer_family_not_from_them.$proposalId"}
   - {id: invite_until, primitive: FieldRow, of: inbox, per: invite, present: "here and inbox.expires", was: "invitation_expires_$proposalId"}
   # What declining means, once above the rows, before a Decline is pressed: it is final for this invitation, it is sent to

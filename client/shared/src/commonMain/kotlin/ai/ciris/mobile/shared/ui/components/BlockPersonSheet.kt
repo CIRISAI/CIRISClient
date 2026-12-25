@@ -65,8 +65,24 @@ fun blockingOffered(): BlockPersonViewModel? = LocalBlockPerson.current?.takeIf 
 fun blockedPeople(people: Set<String>): Set<String> {
     val vm = blockingOffered() ?: return emptySet()
     LaunchedEffect(vm, people) { vm.look(people) }
+    val unread = blockNotKnown(people)
+    LaunchedEffect(vm, unread, people) {
+        val pace = ai.ciris.mobile.shared.platform.PollPace()
+        while (unread) {
+            pace.pause(UNREAD_AGAIN_MS)
+            vm.look(people)?.join()
+        }
+    }
     return vm.blocked.collectAsState().value
 }
+
+/** How soon a device that gave no answer is asked again. */
+private const val UNREAD_AGAIN_MS = 10_000L
+
+/** Whether it can't be told of one of [people], now, that they are blocked or not: the device gave no answer. */
+@Composable
+fun blockNotKnown(people: Set<String>): Boolean =
+    blockingOffered()?.unread?.collectAsState()?.value?.any { it == BlockPersonViewModel.EVERYBODY || it in people } == true
 
 /** This device refuses [person]. Read only: the page has asked with [blockedPeople]. */
 @Composable

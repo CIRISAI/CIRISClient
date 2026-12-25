@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.models.federation.InviteState
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.models.federation.sayWhichIsNotes
+import ai.ciris.mobile.shared.models.federation.sharedWith
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.rosterInvites
 import com.sun.net.httpserver.HttpServer
@@ -69,12 +70,42 @@ class Server079WireTest {
         assertTrue(said.peer.refused)
         api.unblock("k")
         assertEquals("""PUT /v1/federation/peers/k/trust {"trust":"unknown"}""", asked.last())
-        // The list of peers names no person: who is blocked is asked of each.
-        answers["GET /v1/federation/peers/k"] = 200 to """{"peer":${peer(true, "blocked")},"reachability":null}"""
-        assertTrue(api.refuses("k"))
-        assertFalse(api.refuses("unknown-here"), "somebody this device holds no key of")
         client.setFederationPeerTrust("k", PeerTrustState.BLOCKED)
         assertEquals("""PUT /v1/federation/peers/k/trust {"trust":"blocked"}""", asked.last(), "without the word it stays the mark it was")
+    }
+
+    /** With what the servers really said, before the block, during it and after it. The list of peers named nobody all along. */
+    @Test
+    fun whoIsBlockedIsReadFromWhatTheServerSaysOfThem() = runBlocking {
+        RecordedServer079().use { server ->
+            val api = ClientBlockPerson(server.client) { server.url }
+            assertNull(api.everybody(), "this wheel has no list of the blocked")
+            assertFalse(api.refuses(Recorded079.ANN))
+            val said = api.block(Recorded079.ANN)
+            assertEquals(listOf("group-pair") to listOf(Recorded079.GARDEN), said.block!!.leftRooms to said.block!!.stillTogether)
+            assertTrue(api.refuses(Recorded079.ANN))
+            assertTrue(server.client.listFederationPeers().peers.none { it.refused || it.keyId == Recorded079.ANN }, "the list of peers holds no person")
+            assertEquals(listOf("Garden"), api.rooms().sharedWith(Recorded079.ANN).map { it.name })
+            assertFalse(api.unblock(Recorded079.ANN).labelKept)
+            assertFalse(api.refuses(Recorded079.ANN))
+            assertFailsWith<ai.ciris.mobile.shared.api.AnsweredError>("no record of somebody is not \"not blocked\"") { api.refuses("urn:nobody") }
+        }
+        Unit
+    }
+
+    /** `GET /v1/self/blocked`, from the server's own code: not in the recorded wheel, and not run yet. */
+    @Test
+    fun theListOfTheBlockedIsOneReadAndNoAnswerIsNoEmptyList() = runBlocking {
+        val api = ClientBlockPerson(client) { url }
+        assertNull(api.everybody(), "404: a server without the route")
+        answers["GET /v1/self/blocked"] = 200 to """{"blocked":[{"key_id":"ann","display_name":"Ann","since":"2026-12-24T00:00:00Z","refusal_rows":["r"]}],"total":1}"""
+        assertEquals(setOf("ann"), api.everybody())
+        answers["GET /v1/self/blocked"] = 200 to """{"blocked":[],"total":0}"""
+        assertEquals(emptySet(), api.everybody())
+        for (no in listOf(503 to """{"error":"store"}""", 200 to "{}")) {
+            answers["GET /v1/self/blocked"] = no
+            assertFailsWith<Exception>("$no") { api.everybody() }
+        }
     }
 
     /** `trusted` on an id nobody could choose a word for is not this person's judgment. */
@@ -88,6 +119,19 @@ class Server079WireTest {
         assertFalse(person.keepsAWord)
         assertEquals(PeerTrustState.UNKNOWN, person.shownTrust)
         assertEquals(PeerTrustState.BLOCKED, person.copy(refused = true).shownTrust)
+    }
+
+    /** The recorded answers, whole, through what the app reads them with. */
+    @Test
+    fun theRecordedAnswersAreRead() {
+        val halt = Recorded079["halt-status"]
+        assertEquals("true" to "3", halt["armed"].toString() to halt["holders"].toString())
+        val held = Recorded079.firstOf("messages-held", "messages", ai.ciris.mobile.shared.models.chat.CegChatMessage.serializer())
+        assertTrue(held.body.isEmpty() && held.moderation!!.mayReveal == true && held.moderation!!.heldBy(Recorded079.MY_KEY))
+        val shown = Recorded079.firstOf("messages-revealed", "messages", ai.ciris.mobile.shared.models.chat.CegChatMessage.serializer())
+        assertTrue(shown.body.isNotEmpty() && shown.moderation!!.shownByChoice && !shown.moderation!!.heldBy(Recorded079.MY_KEY))
+        assertEquals(Recorded079.ANN, shown.authorPerson)
+        assertTrue(Recorded079.of("flags", ai.ciris.mobile.shared.models.chat.RoomFlags.serializer()).items.single().flags.single().let { it.byModerator && it.stands })
     }
 
     private fun invite(more: String) = """{"invitee_key_id":"me","invites":[{"proposal_id":"g","group_kind":"community","group_id":"g","group_name":"Garden",

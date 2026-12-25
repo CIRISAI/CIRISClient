@@ -46,6 +46,13 @@ class BlockPersonViewModelTest {
         var peersFail: Boolean = false,
     ) : BlockPersonApi {
         val calls = mutableListOf<String>()
+        /** Server 0.7.9 as released has the list; the ones before it do not. */
+        var hasList = false
+        override suspend fun everybody(): Set<String>? {
+            calls += "everybody"
+            if (peersFail) throw NodeRefusal(null, null, 503)
+            return refuses.takeIf { hasList }
+        }
         override suspend fun refuses(person: String): Boolean {
             calls += "refuses $person"
             if (peersFail) throw NodeRefusal(null, null, 503)
@@ -54,11 +61,15 @@ class BlockPersonViewModelTest {
         override suspend fun rooms(): List<CommunityRoom> { calls += "rooms"; return rooms }
         override suspend fun block(person: String): PeerTrustAnswer {
             calls += "block $person"
-            return PeerTrustAnswer(peer(person, true), block = answer())
+            val said = answer()
+            if (said?.refused == true) refuses = refuses + person
+            return PeerTrustAnswer(peer(person, true), block = said)
         }
         override suspend fun unblock(person: String): PeerTrustAnswer {
             calls += "unblock $person"
-            return PeerTrustAnswer(peer(person, false), labelKept = false, block = answer())
+            val said = answer()
+            if (said?.refused != true) refuses = refuses - person
+            return PeerTrustAnswer(peer(person, false), labelKept = false, block = said)
         }
     }
 
@@ -82,10 +93,38 @@ class BlockPersonViewModelTest {
         val vm = vm(d)
         vm.look(listOf(ANN, "urn:ben", ""))
         assertEquals(setOf(ANN), vm.blocked.value)
-        assertEquals(listOf("refuses $ANN", "refuses urn:ben"), d.calls)
-        d.refuses = emptySet()
-        vm.look(listOf(ANN))
-        assertTrue(vm.blocked.value.isEmpty(), "a later answer counts")
+        assertEquals(listOf("everybody", "refuses $ANN", "refuses urn:ben"), d.calls, "no list on this server, so each by themselves")
+        vm.look(listOf(ANN, "urn:ben"))
+        assertEquals(3, d.calls.size, "a row that comes up again asks nothing: its answer still stands")
+        vm.look(listOf("urn:cy"))
+        assertEquals("refuses urn:cy", d.calls.last())
+        assertEquals(1, d.calls.count { it == "everybody" }, "a list that isn't there is not asked for again")
+    }
+
+    /** One read for everybody. It says who is blocked before anybody is drawn, so a member not known yet is told apart from "nobody is blocked". */
+    @Test
+    fun theDevicesListAnswersForEverybodyAtOnce() {
+        val d = Device(refuses = setOf(ANN)).apply { hasList = true }
+        val vm = vm(d)
+        vm.look(emptyList())
+        assertEquals(setOf(ANN), vm.blocked.value)
+        vm.look(listOf(ANN, "urn:ben"))
+        assertEquals(listOf("everybody"), d.calls)
+    }
+
+    /** 503 is never "nobody is blocked": the last list stays, and of the others it can't be told now. */
+    @Test
+    fun aListThatCantBeReadBlocksAsBeforeAndSaysThatItCantTell() {
+        val d = Device(refuses = setOf(ANN), answer = { BlockAnswer(refused = true) }).apply { hasList = true }
+        val vm = vm(d)
+        d.peersFail = true; vm.look(listOf("urn:ben"))
+        assertTrue(vm.blocked.value.isEmpty() && BlockPersonViewModel.EVERYBODY in vm.unread.value && "urn:ben" in vm.unread.value)
+        d.peersFail = false; vm.look(listOf("urn:ben"))
+        assertEquals(setOf(ANN) to emptySet<String>(), vm.blocked.value to vm.unread.value)
+        d.peersFail = true
+        vm.ask("urn:cy", null); vm.act()
+        assertEquals(setOf(ANN, "urn:cy"), vm.blocked.value)
+        assertTrue(BlockPersonViewModel.EVERYBODY in vm.unread.value)
     }
 
     @Test
@@ -109,6 +148,7 @@ class BlockPersonViewModelTest {
         val vm = vm(d)
         vm.ask(ANN, "Ann"); vm.act()
         assertEquals(1, d.calls.count { it == "block $ANN" })
+        assertEquals("refuses $ANN", d.calls.last(), "and the device is asked once more after it")
         assertEquals(
             BlockStage.Blocked(leftChat = true, notLeft = false, notLeftReason = null, together = listOf("Garden", "Nameless to us"), invitationsLeft = true),
             vm.panel.value?.stage,
@@ -167,7 +207,7 @@ class BlockPersonViewModelTest {
         assertTrue(vm.blocked.value.isEmpty())
         d.answer = { BlockAnswer(refused = true) }
         d.refuses = setOf(ANN)
-        vm.look(listOf(ANN)); vm.close(); vm.ask(ANN, "Ann"); vm.act()
+        vm.close(); vm.ask(ANN, "Ann", lifting = true); vm.act()
         assertEquals(BlockStage.Refused(null), vm.panel.value?.stage)
         assertEquals(setOf(ANN), vm.blocked.value)
         d.answer = { throw NodeRefusal(null, null, 502) }
@@ -182,8 +222,12 @@ class BlockPersonViewModelTest {
     fun aReadThatFailsKeepsWhoIsBlockedAndASignOutForgetsThem() {
         val d = Device(refuses = setOf(ANN))
         val vm = vm(d)
-        vm.look(listOf(ANN)); d.peersFail = true; vm.look(listOf(ANN))
+        vm.look(listOf(ANN)); d.peersFail = true
+        vm.look(listOf(ANN, "urn:ben"))
         assertEquals(setOf(ANN), vm.blocked.value)
+        assertEquals(setOf("urn:ben"), vm.unread.value, "no answer for them: not known, and not \"not blocked\"")
+        d.peersFail = false; vm.look(listOf("urn:ben"))
+        assertTrue(vm.unread.value.isEmpty())
         vm.clearSessionState()
         assertTrue(vm.blocked.value.isEmpty())
     }
