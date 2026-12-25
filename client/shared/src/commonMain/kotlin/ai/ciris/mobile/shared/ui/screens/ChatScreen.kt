@@ -1,5 +1,23 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.itemsIndexed
+import ai.ciris.mobile.shared.ui.components.disabledReasonKey
+import ai.ciris.mobile.shared.ui.components.enabledFor
+import ai.ciris.mobile.shared.ui.components.destructive
+import ai.ciris.mobile.shared.ui.components.verb
+import ai.ciris.mobile.shared.ui.components.labelKey
+import ai.ciris.mobile.shared.platform.getPlatform
+import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.viewmodels.RoomRow
+import ai.ciris.mobile.shared.viewmodels.PictureStand
+import ai.ciris.mobile.shared.viewmodels.ChatPictures
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.models.chat.chatPlaces
+import ai.ciris.mobile.shared.models.chat.ChatPlace
+import ai.ciris.mobile.shared.models.chat.ChatItem
 import ai.ciris.mobile.shared.api.mayStart
 import androidx.compose.foundation.layout.heightIn
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
@@ -32,7 +50,6 @@ import ai.ciris.mobile.shared.models.chat.viewerDuties
 import ai.ciris.mobile.shared.models.chat.unopenedText
 import ai.ciris.mobile.shared.models.chat.presentationOf
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.AttKind
@@ -198,6 +215,8 @@ fun ChatScreen(
     onLeft: (() -> Unit)? = null,
     /** What is flagged in this chat (CSD-153), a moderator's list. Null draws no way to it. */
     flagged: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel? = null,
+    /** The safe copies of a room's pictures ([ChatPictures]). Null leaves every picture its file's row. */
+    pictures: ((roomId: String) -> ChatPictures)? = null,
 ) {
     chats?.let { StartChatSheet(it, onChat = { _, _ -> viewModel.lookAgain() }, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
     val community by viewModel.community.collectAsState()
@@ -317,9 +336,12 @@ fun ChatScreen(
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).
     val keyboardUp = imeOpen()
-    LaunchedEffect(keyboardUp) {
-        if (timeline.isNotEmpty()) listState.scrollToItem(timeline.lastIndex)
-    }
+    // What the page draws: a row with nothing to show for itself has no place in it. The messages that didn't leave stand last.
+    val rows = remember(timeline) { timeline.filterNot { it is RoomRow.Message && it.message.isWordless } }
+    val theEnd = (rows.size + unsent.size - 1).coerceAtLeast(0)
+    // Nothing to go to before there are rows: the list would wait for its first ones and go to the top of them.
+    LaunchedEffect(keyboardUp) { if (rows.isNotEmpty()) listState.scrollToItem(theEnd) }
+    LaunchedEffect(unsent.lastOrNull()?.id) { if (unsent.isNotEmpty()) listState.scrollToItem(theEnd) }
     // Only a row that is new at the BOTTOM moves the list. A late one that belongs further up (a message from an older
     // room of the same chat) is put in its place, and the rows that come back with a Refresh are not new: the person
     // goes on reading where they are.
@@ -327,10 +349,17 @@ fun ChatScreen(
     LaunchedEffect(timeline) {
         val newAtTheEnd = timeline.lastOrNull()?.let { it.key !in shown } == true
         timeline.forEach { shown += it.key }
-        if (newAtTheEnd) listState.scrollToItem(timeline.lastIndex)
+        if (newAtTheEnd) listState.scrollToItem(theEnd)
     }
 
-    var detailsFor by remember { mutableStateOf<String?>(null) }
+    var detailsFor by remember { mutableStateOf<CegChatMessage?>(null) }
+    // One message at a time has its words open to be selected in part.
+    var selecting by remember { mutableStateOf<String?>(null) }
+    val replying by viewModel.replying.collectAsState()
+    val toQuoted = androidx.compose.runtime.rememberCoroutineScope()
+    val pics = remember(community?.communityId, pictures == null) { community?.communityId?.let { pictures?.invoke(it) } }
+    val stands = pics?.stands?.collectAsState()?.value.orEmpty()
+    var wholePicture by remember { mutableStateOf<CegChatMessage?>(null) }
     val reviseNote by viewModel.reviseNote.collectAsState()
     // 0.6 (edition 2) takes no withdraw reason, and a flag only where it holds something ([UserChatViewModel.flagsHold]).
     val onEdition2 = viewModel.onEdition2
@@ -399,14 +428,7 @@ fun ChatScreen(
                             joining && phaseKey != null -> localizedString(phaseKey, "who", whoLine)
                             viewModel.readsRoomRow && (rosterRead is RoomRosterRead.Known || pair !is PairRoster.Widened) -> when (val l = rosterLineFor(rosterRead, !isRoom, pairWho.takeIf { !isRoom }, memberCount ?: roomMembers)) {
                                 is RosterLine.Pair -> localizedString("mobile.chat_roster_pair", "who", l.who)
-                                is RosterLine.Room -> when {
-                                    l.names.isEmpty() -> localizedString("mobile.chat_roster_room_none_named", "count", l.count.toString())
-                                    l.unnamed == 0 -> localizedString("mobile.chat_roster_room", mapOf("count" to l.count.toString(), "names" to l.names.joinToString(", ")))
-                                    else -> localizedString(
-                                        "mobile.chat_roster_room_unnamed",
-                                        mapOf("count" to l.count.toString(), "names" to l.names.joinToString(", "), "unnamed" to l.unnamed.toString()),
-                                    )
-                                }
+                                is RosterLine.Room -> null
                                 RosterLine.Unknown -> localizedString("mobile.chat_roster_unknown")
                             }
                             pair is PairRoster.Widened -> localizedString(
@@ -422,12 +444,7 @@ fun ChatScreen(
                                 else localizedString("mobile.chat_subtitle_members", "count", n.toString())
                             }
                         }
-                        Text(
-                            rosterLine,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_chat_roster", rosterLine),
-                        )
+                        WhoLine(if (rosterLine != null) listOf(rosterLine) else roomWho(rosterRead, messages, memberCount ?: roomMembers), "txt_chat_roster")
                         // Refresh is disabled while the room is being read; say why, only then.
                         if (loading) {
                             Text(
@@ -445,57 +462,28 @@ fun ChatScreen(
                         TextButton(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
-                        ) { Text(localizedString("mobile.chat_call")) }
-                    }
-                    // What this person calls the room: only where the room's own row carries `label` (#380).
-                    if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) {
-                        TextButton(
-                            onClick = { viewModel.startRoomRename() },
-                            modifier = Modifier.testableClickable("btn_chat_rename") { viewModel.startRoomRename() },
-                        ) { Text(localizedString("mobile.own_id_rename")) }
-                    }
-                    // Leave: one step, on every room (CSD-091). Not once the node said the person is out of it.
-                    if (chatLeaveOffered(onLeft != null, community != null, roomGone)) {
-                        TextButton(
-                            onClick = { viewModel.leaveRoom() },
-                            enabled = !leaving,
-                            modifier = Modifier.testableWithHandler("btn_chat_leave", enabled = !leaving) {
-                                if (!leaving) viewModel.leaveRoom()
-                            },
-                        ) { Text(localizedString("mobile.community_leave")) }
-                    }
-                    if (roomFiles != null && community != null) {
-                        TextButton(
-                            onClick = { filesOpen = true },
-                            modifier = Modifier.testableClickable("btn_chat_files") { filesOpen = true },
-                        ) { Text(localizedString("mobile.chat_room_files")) }
+                        ) {
+                            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.ANSWER, size = grown(18.dp), tint = CirisTheme.tokens.brand)
+                            Spacer(Modifier.width(6.dp))
+                            Text(localizedString("mobile.chat_call"), lineHeight = 18.sp, color = CirisTheme.tokens.brand)
+                        }
                     }
                     ChatMoreMenu(
+                        onFiles = if (roomFiles == null || community == null) null else ({ filesOpen = true }),
+                        // What this person calls the room: only where the room's own row carries `label` (#380).
+                        onRename = if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) ({ viewModel.startRoomRename() }) else null,
+                        // A second read on the same visit could finish first and let the older answer stand over the newer one.
+                        onRefresh = { if (!loading) viewModel.refresh() },
+                        whyNoRefresh = loadingWhy.takeIf { loading },
                         // The one other person of a two-person chat. In a group a person is blocked from their own message.
                         blockPerson = if (isRoom || blocking == null) null else contactKeyId,
                         onBlock = { key -> blocking?.ask(key, pairName?.takeIf { pairWho == it }) },
                         onFlagged = flagged?.takeIf {
                             viewModel.flagsHold && community != null && roomNames.showsDuties && isModerator(viewerDuties, messages)
                         }?.let { f -> { community?.let { f.open(it.communityId) }; Unit } },
+                        // Leave: one step, on every room (CSD-091). Not once the node said the person is out of it.
+                        onLeave = if (!chatLeaveOffered(onLeft != null, community != null, roomGone)) null else ({ if (!leaving) viewModel.leaveRoom() }),
                     )
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        // Same rule as the send button: testableClickable appends
-                        // an UNCONDITIONAL clickable, so a disabled refresh still
-                        // fired — and a second loadMessages on the same epoch can
-                        // finish first, letting the OLDER response overwrite the
-                        // newer transcript. The handler re-checks what enabled
-                        // gates.
-                        modifier = Modifier.testableWithHandler("btn_chat_refresh", enabled = !loading) {
-                            if (!loading) viewModel.refresh()
-                        },
-                    ) {
-                        Icon(
-                            CIRISIcons.refresh,
-                            contentDescription = localizedString("common_refresh"),
-                        )
-                    }
                 },
             )
         },
@@ -571,6 +559,10 @@ fun ChatScreen(
             }
 
             // ── Transcript ────────────────────────────────────────────────────
+            // The node answered for this room and it is open: only then is there somewhere to send to. Else why not, in words.
+            val openRoom = community != null && !joining && roomGone == null && transcriptLoaded && !readFailed && !loading
+            val notOpenWhy = if (loading) loadingWhy
+                else reasonSentence(roomGone ?: refusalReasonId.takeIf { readFailed }) ?: localizedString("mobile.chat_send_reason_room_not_open")
             val roomState = chatRoomState(
                 loading = loading,
                 gone = roomGone != null,
@@ -591,7 +583,8 @@ fun ChatScreen(
                 )
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth().testable("state_chat_room", roomState)) {
-                when (roomState) {
+                // A first message that didn't leave stands in a chat that has no other.
+                when (if (roomState == "empty" && unsent.isNotEmpty()) "populated" else roomState) {
                     // A pair room waiting on someone: a state, not an empty chat
                     // and not a refusal.
                     "waiting" -> Box(
@@ -650,6 +643,8 @@ fun ChatScreen(
                     "populated" -> {
                         val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
                         val copyKeys = remember { TranscriptCopyKeys() }
+                        val places = remember(rows, blocked, peopleHere.toMap()) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
+                        val today = remember(rows) { kotlinx.datetime.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
                         val copyAll: () -> Unit = {
                             val tr: (String, Map<String, String>) -> String = { k, p -> localization?.getString(k, p) ?: k }
                             val text = transcriptCopyText(
@@ -661,8 +656,10 @@ fun ChatScreen(
                             )
                             ai.ciris.mobile.shared.platform.copyToClipboard(text)
                         }
-                        androidx.compose.foundation.text.selection.SelectionContainer(
-                            modifier = Modifier.fillMaxSize()
+                        // With a pointer, words are selected by dragging over them. A finger's long press opens the
+                        // message's menu, and Select text is in there.
+                        SelectableTranscript(
+                            Modifier.fillMaxSize()
                                 .onPreviewKeyEvent { e ->
                                     if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                     val letter = when (e.key) {
@@ -690,9 +687,12 @@ fun ChatScreen(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().testable("chat_transcript"),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                // A chat that doesn't fill the page stands over the field, where the next message goes.
+                                verticalArrangement = Arrangement.Bottom,
                             ) {
-                                items(timeline, key = { it.key }) { row ->
+                                itemsIndexed(rows, key = { _, row -> row.key }) { n, row ->
+                                    val place = places[n]
+                                    place.newDay?.let { DayLine(dayWords(it, today), "txt_chat_day.$it") }
                                     if (rowBehindBlock(row, behindBlock)) {
                                         ai.ciris.mobile.shared.ui.components.BlockedLine(
                                             file = row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded,
@@ -701,7 +701,7 @@ fun ChatScreen(
                                         ) {
                                             openedAnyway = if (row.key in openedAnyway) openedAnyway - row.key else openedAnyway + row.key
                                         }
-                                        if (row.key !in openedAnyway) return@items
+                                        if (row.key !in openedAnyway) return@itemsIndexed
                                     }
                                     if (row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded) {
                                         FileAddedRow(
@@ -716,7 +716,7 @@ fun ChatScreen(
                                                 else { openingAttachment = it; filesOpen = true }
                                             }),
                                         )
-                                        return@items
+                                        return@itemsIndexed
                                     }
                                     val msg = (row as ai.ciris.mobile.shared.viewmodels.RoomRow.Message).message
                                     // TWO AXES, ONE BRANCH (CIRISClient#37). The decision
@@ -727,23 +727,36 @@ fun ChatScreen(
                                     // and a toast would lose when it happened.
                                     if (msg.isSystemEntry) {
                                         SystemNoteRow(msg)
-                                        return@items
+                                        return@itemsIndexed
                                     }
                                     // A call's opening row has no words: it is a line in the
                                     // story, saying who started a call and when.
                                     if (msg.isCallRow) {
                                         CallNoteRow(msg, roomNames)
-                                        return@items
+                                        return@itemsIndexed
                                     }
-                                    if (msg.isWordless) return@items
                                     MessageRow(
                                         message = msg,
+                                        place = place,
+                                        onOpenAnswered = {
+                                            val at = rows.indexOfFirst { o -> o is RoomRow.Message && (o.message.attestationId == msg.replyTo || o.message.edits == msg.replyTo) }
+                                            if (at >= 0) toQuoted.launch { listState.animateScrollToItem(at) }
+                                        },
+                                        picture = msg.file?.let { f ->
+                                            LaunchedEffect(msg.attestationId, pics) { pics?.bring(msg.attestationId, f.mime) }
+                                            stands[msg.attestationId]
+                                        },
+                                        onOpenPicture = { wholePicture = msg },
+                                        selecting = selecting == msg.attestationId,
+                                        onSelected = { selecting = null },
+                                        onSelect = { selecting = msg.attestationId },
+                                        // Only where the node takes `reply_to`, and a live message can be answered.
+                                        onReply = if (!onEdition2 || !msg.isLive || !openRoom) null else ({ viewModel.startReply(msg) }),
                                         answers = remember(msg, messages, blocked, openedAnyway) {
                                             msg.answeredWords(messages.filterNot { behindBlock(it.speakerKeyId, it.authorPerson, it.mine) && it.attestationId !in openedAnyway })
                                         },
                                         names = roomNames,
                                         hideHistory = onEdition2,
-                                        detailsOpen = detailsFor == msg.attestationId,
                                         // Only a room with a panel can open what a message carries.
                                         onOpenAttachment = if (roomFiles == null) null else ({ openingAttachment = it; filesOpen = true }),
                                         onReveal = { revealing = it },
@@ -782,8 +795,7 @@ fun ChatScreen(
                                             // only where the node's `viewer_ops` lists
                                             // them (the author, a live row).
                                             when (op) {
-                                                AttOp.ViewDetails -> detailsFor =
-                                                    if (detailsFor == msg.attestationId) null else msg.attestationId
+                                                AttOp.ViewDetails -> detailsFor = msg
                                                 AttOp.History -> viewModel.openHistory(msg)
                                                 AttOp.Supersede -> viewModel.startEdit(msg)
                                                 // One step each (the owner, 2026-12-02): the signer keeps their
@@ -795,6 +807,7 @@ fun ChatScreen(
                                         },
                                     )
                                 }
+                                unsentRows(unsent, openRoom, notOpenWhy, roomGone != null, viewModel)
                             }
                         }
                     }
@@ -805,10 +818,6 @@ fun ChatScreen(
             // Recomputed once per keystroke rather than once per recomposition:
             // encoding a 16 KB string on every frame of a scroll would be waste.
             val draftBytes = remember(draft) { draft.utf8Size() }
-            // The node answered for this room and it is open: only then is there somewhere to send to. Else why not, in words.
-            val openRoom = community != null && !joining && roomGone == null && transcriptLoaded && !readFailed && !loading
-            val notOpenWhy = if (loading) loadingWhy
-                else reasonSentence(roomGone ?: refusalReasonId.takeIf { readFailed }) ?: localizedString("mobile.chat_send_reason_room_not_open")
             // No composer while a pair room is joining: there is nobody seated
             // to carry a message to, and a field that types into nothing says
             // otherwise.
@@ -831,6 +840,16 @@ fun ChatScreen(
                             ) { Text(localizedString("mobile.confirm_cancel")) }
                         }
                     }
+                    replying?.let { e ->
+                        val to = quoteOf(e, messages)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(to, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testable("txt_chat_replying", to))
+                            TextButton(
+                                onClick = viewModel::cancelReply,
+                                modifier = Modifier.testableClickable("btn_chat_reply_cancel") { viewModel.cancelReply() },
+                            ) { Text(localizedString("mobile.confirm_cancel")) }
+                        }
+                    }
                     // What this message carries. The node takes the file by its id
                     // in this room, so the panel it came from is this room's drive.
                     attached?.let { file ->
@@ -849,84 +868,33 @@ fun ChatScreen(
                             ) { Text(localizedString("mobile.chat_attachment_remove")) }
                         }
                     }
-                    // What the node did not take, held at the end of the conversation (CIRISClient#371).
-                    // Bounded and scrolled: every unsent row is one more row of composer, and
-                    // enough of them pushed the field and Send off a phone (check_scroll_reach.py).
-                    if (unsent.isNotEmpty()) {
+                    // What the node did not take stands at the end of the conversation (CIRISClient#371). Where the conversation isn't
+                    // drawn, here: bounded and scrolled, so that the field and Send stay on a phone (check_scroll_reach.py).
+                    if (unsent.isNotEmpty() && roomState != "populated" && roomState != "empty") {
                         Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).testableVerticalScroll(name = "chat_unsent")) {
-                            unsent.forEach { u ->
-                                // No "Try again" once the node said this person is out of the room: the answer is final.
-                                UnsentRow(
-                                    u, canRetry = !u.final && roomGone == null, onRetry = { viewModel.retryUnsent(u.id) }, onRemove = { viewModel.removeUnsent(u.id) },
-                                    open = openRoom, notOpenWhy = notOpenWhy,
-                                )
-                            }
+                            unsent.forEach { u -> UnsentRow(u, openRoom, notOpenWhy, roomGone != null, viewModel) }
                         }
                     }
-                    rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
                     val canSend = !sending && openRoom && (draft.isNotBlank() || attached != null) &&
                         draftBytes <= MAX_MESSAGE_BYTES
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        // Gated on the transcript: an older node drops the file. A
-                        // replacement keeps the attachment it already has.
-                        if (openRoom && acceptsAttachments && roomFiles != null && editing == null) {
-                            TextButton(
-                                onClick = { attaching = true; filesOpen = true },
-                                enabled = !sending,
-                                modifier = Modifier.testableWithHandler("btn_chat_attach", enabled = !sending) {
-                                    if (!sending) { attaching = true; filesOpen = true }
-                                },
-                            ) { Text(localizedString("mobile.chat_attach")) }
-                        }
-                        OutlinedTextField(
-                            value = draft,
-                            onValueChange = viewModel::setDraft,
-                            enabled = !sending,
-                            label = { Text(localizedString("mobile.chat_input_hint")) },
-                            modifier = Modifier.weight(1f).testable("input_chat_body", draft),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        // ONE predicate for the human and the robot. The
-                        // Material `enabled` gates the real button, but
-                        // `testableClickable` appends an UNCONDITIONAL
-                        // clickable — a second tap mid-flight (or on an
-                        // oversized draft) fired send() through the automation
-                        // layer, and a message is an attestation: the duplicate
-                        // is irreversible. `testableWithHandler` registers for
-                        // automation without adding a clickable, and the
-                        // handler re-checks the SAME predicate the button uses.
-                        Button(
-                            onClick = { viewModel.send() },
-                            enabled = canSend,
-                            modifier = Modifier.testableWithHandler("btn_chat_send", enabled = canSend) {
-                                if (canSend) viewModel.send()
-                            },
-                        ) {
-                            Text(
-                                if (sending) localizedString("mobile.chat_sending")
-                                else localizedString("mobile.chat_send"),
-                            )
-                        }
+                    val off = when {
+                        sending -> localizedString("mobile.chat_sending")
+                        !openRoom -> notOpenWhy
+                        draftBytes > MAX_MESSAGE_BYTES -> localizedString("mobile.chat_send_reason_too_long")
+                        editing != null && !canSend -> localizedString("mobile.chat_replace_reason_empty")
+                        // An empty field says so itself.
+                        else -> null
                     }
-                    // A disabled Send says why, and only then. `sending` has its own word on the button.
-                    if (!canSend && !sending) {
-                        val why = when {
-                            !openRoom -> notOpenWhy
-                            draftBytes > MAX_MESSAGE_BYTES -> localizedString("mobile.chat_send_reason_too_long")
-                            editing != null -> localizedString("mobile.chat_replace_reason_empty")
-                            else -> localizedString("mobile.chat_send_reason_empty")
-                        }
-                        Text(
-                            why,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable(
-                                if (editing != null) "txt_chat_save_replace_reason" else "txt_chat_send_reason",
-                                why,
-                            ),
-                        )
-                    }
+                    ChatField(
+                        draft = draft, hint = localizedString("mobile.chat_input_hint"), canSend = canSend, off = off,
+                        onDraft = viewModel::setDraft, onSend = { if (canSend) viewModel.send() }, sendSays = localizedString("mobile.chat_send"),
+                        // Gated on the transcript: an older node drops the file. A replacement keeps the attachment it already has.
+                        attachSays = if (openRoom && acceptsAttachments && roomFiles != null && editing == null) localizedString("mobile.chat_attach") else null,
+                        onAttach = { if (!sending) { attaching = true; filesOpen = true } },
+                        enabled = !sending,
+                        replacing = editing != null,
+                    )
                     // Say the ceiling BEFORE the node refuses at it — the
                     // refusal is correct but arrives after the writing.
                     if (draftBytes > MAX_MESSAGE_BYTES / 2) {
@@ -954,6 +922,8 @@ fun ChatScreen(
             }
         }
     }
+    detailsFor?.let { m -> ChatDetails(m, roomNames, onClose = { detailsFor = null }) }
+    wholePicture?.let { m -> pics?.let { ChatWholePicture(it, m.attestationId, m.file?.name.orEmpty(), onClose = { wholePicture = null }) } }
     custody?.let { FileCustodyHost(it) }
     flagged?.let { FlaggedItemsHost(it, roomNames, messages, myRoomKey, onClosed = viewModel::refresh) }
     val room = community?.communityId
@@ -1208,28 +1178,12 @@ private fun FileAddedRow(
         localizedString("mobile.chat_file_added", mapOf("who" to author, "name" to name))
     }
     val text = listOfNotNull(added, held).joinToString(" · ")
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .testable("note_chat_file_added.${row.entry.attestationId}", text),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp),
-        )
-        if (onOpen != null) {
-            TextButton(
-                onClick = { onOpen(row.entry.attestationId) },
-                modifier = Modifier.testableClickable("btn_chat_file_added_open.${row.entry.attestationId}") {
-                    onOpen(row.entry.attestationId)
-                },
-            ) { Text(localizedString("mobile.chat_attachment_open"), fontSize = 12.sp) }
-        }
-    }
+    NoteLine(text, "note_chat_file_added.${row.entry.attestationId}", act = if (onOpen == null) null else ({
+        TextButton(
+            onClick = { onOpen(row.entry.attestationId) },
+            modifier = Modifier.testableClickable("btn_chat_file_added_open.${row.entry.attestationId}") { onOpen(row.entry.attestationId) },
+        ) { Text(localizedString("mobile.chat_attachment_open"), fontSize = 12.sp, color = CirisTheme.tokens.brand) }
+    }))
 }
 
 /** A sender's name where one is known, else "Member {short key}" so the line reads as a person (CSD-110 section 2.3). */
@@ -1244,6 +1198,11 @@ internal object ChatUnsentTags {
     fun remove(id: String) = "btn_chat_unsent_remove.$id"
 }
 
+/** The messages that did not leave, at the end of the conversation, where they were written (CSD-091 section 2.5). */
+private fun androidx.compose.foundation.lazy.LazyListScope.unsentRows(
+    all: List<ai.ciris.mobile.shared.viewmodels.UnsentMessage>, open: Boolean, notOpenWhy: String, gone: Boolean, viewModel: UserChatViewModel,
+) = items(all, key = { "unsent:" + it.id }) { u -> UnsentRow(u, open, notOpenWhy, gone, viewModel) }
+
 /**
  * A message the node did not take (CIRISClient#371): its words, "Not sent" and the node's reason, and the
  * two things a person can do. While it is being tried it reads "Sending…" and offers neither.
@@ -1251,46 +1210,39 @@ internal object ChatUnsentTags {
 @Composable
 private fun UnsentRow(
     u: ai.ciris.mobile.shared.viewmodels.UnsentMessage,
-    canRetry: Boolean,
-    onRetry: () -> Unit,
-    onRemove: () -> Unit,
     /** The room can take a message now; [notOpenWhy] says why it can't. */
     open: Boolean,
     notOpenWhy: String,
+    /** The node said this person is out of the room: the answer is final, so there is no "Try again". */
+    gone: Boolean,
+    viewModel: UserChatViewModel,
 ) {
     val state = localizedString(if (u.sending) "mobile.chat_sending" else "mobile.chat_not_sent")
-    val reason = reasonSentence(u.reasonId) ?: u.detail.orEmpty()
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (u.sending) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).testable(ChatUnsentTags.row(u.id), listOf("$state: ${u.body}", if (u.sending) "" else reason).filter { it.isNotBlank() }.joinToString(" ")),
-    ) {
-        val ink = if (u.sending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            if (u.body.isNotEmpty()) Text(u.body, fontSize = 14.sp, color = ink)
-            u.attached?.let { f ->
-                Text(localizedString("mobile.chat_attached", "name", f.name ?: localizedString("mobile.files_untitled")), fontSize = 12.sp, color = ink)
-            }
-            Text(state, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink)
-            // Why, in the node's words for its reason; not while it is still being tried.
-            if (!u.sending && reason.isNotBlank()) Text(reason, fontSize = 11.sp, color = ink.copy(alpha = 0.85f))
-            if (!u.sending) {
-                Row {
-                    if (canRetry) {
+    val reason = if (u.sending) "" else reasonSentence(u.reasonId) ?: u.detail.orEmpty()
+    val file = u.attached?.let { f -> localizedString("mobile.chat_attached", "name", f.name ?: localizedString("mobile.files_untitled")) }
+    val canRetry = !u.final && !gone
+    Box(Modifier.testable(ChatUnsentTags.row(u.id), listOf("$state: ${u.body}", reason).filter { it.isNotBlank() }.joinToString(" "))) {
+        MessageBubble(
+            MessageLook(u.id, own = true, words = listOfNotNull(u.body.takeIf { it.isNotEmpty() }, file).joinToString("\n").ifEmpty { null }, unsent = listOf(state, reason).filter { it.isNotBlank() }.joinToString(". ").trimEnd('.').let { if (reason.isBlank()) it else "$it." }, failed = !u.sending),
+            under = if (u.sending) null else ({
+                Column(horizontalAlignment = Alignment.End) {
+                    Row {
+                        if (canRetry) {
+                            TextButton(
+                                onClick = { viewModel.retryUnsent(u.id) },
+                                enabled = open,
+                                modifier = Modifier.testableWithHandler(ChatUnsentTags.retry(u.id), enabled = open) { if (open) viewModel.retryUnsent(u.id) },
+                            ) { Text(localizedString("mobile.common_try_again"), color = if (open) CirisTheme.tokens.brand else CirisTheme.tokens.mute) }
+                        }
                         TextButton(
-                            onClick = onRetry,
-                            enabled = open,
-                            modifier = Modifier.testableWithHandler(ChatUnsentTags.retry(u.id), enabled = open) { if (open) onRetry() },
-                        ) { Text(localizedString("mobile.common_try_again")) }
+                            onClick = { viewModel.removeUnsent(u.id) },
+                            modifier = Modifier.testableClickable(ChatUnsentTags.remove(u.id)) { viewModel.removeUnsent(u.id) },
+                        ) { Text(localizedString("mobile.common_remove"), color = CirisTheme.tokens.dim) }
                     }
-                    TextButton(
-                        onClick = onRemove,
-                        modifier = Modifier.testableClickable(ChatUnsentTags.remove(u.id)) { onRemove() },
-                    ) { Text(localizedString("mobile.common_remove")) }
+                    if (canRetry) OffReason(ChatUnsentTags.retry(u.id), off = !open, reason = notOpenWhy)
                 }
-                if (canRetry) OffReason(ChatUnsentTags.retry(u.id), off = !open, reason = notOpenWhy)
-            }
-        }
+            }),
+        )
     }
 }
 
@@ -1299,18 +1251,7 @@ private fun CallNoteRow(message: CegChatMessage, names: RoomNames) {
     val who = if (message.mine) localizedString("mobile.chat_you")
               else senderText(names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName))
     val text = localizedString("mobile.call_notice", "who", who)
-    Row(
-        modifier = Modifier.fillMaxWidth().testable("note_chat_call.${message.attestationId}", text),
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(0.86f).padding(vertical = 6.dp),
-        )
-    }
+    NoteLine(text, "note_chat_call.${message.attestationId}")
 }
 
 @Composable
@@ -1326,20 +1267,7 @@ private fun SystemNoteRow(message: CegChatMessage) {
     val lockedSentence = locked?.sentence { k, p -> localizedString(k, p) }
     val text = chatEntryText(message) { key -> if (key == locked?.key) lockedSentence else localized }
     val isError = message.kind == CegChatMessage.KIND_ERROR
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .testable("chat_note_${message.attestationId}", text),
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            color = if (isError) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(0.86f).padding(vertical = 6.dp),
-        )
-    }
+    NoteLine(text, "chat_note_${message.attestationId}", wrong = isError)
 }
 
 @Composable
@@ -1347,8 +1275,16 @@ private fun MessageRow(
     message: CegChatMessage,
     /** The words, or the file's name, of the message this one answers; null where it answers none, or none is known. */
     answers: String?,
-    detailsOpen: Boolean,
     onOp: (AttOp) -> Unit,
+    place: ChatPlace,
+    onOpenAnswered: () -> Unit,
+    picture: PictureStand?,
+    onOpenPicture: () -> Unit,
+    selecting: Boolean,
+    onSelected: () -> Unit,
+    onSelect: () -> Unit,
+    /** Null where a message can't be answered: the item is not drawn. */
+    onReply: (() -> Unit)?,
     extraOps: List<ExtraOp> = emptyList(),
     onOpenAttachment: ((String) -> Unit)? = null,
     onReveal: (ai.ciris.mobile.shared.models.chat.RoomModeration) -> Unit = {},
@@ -1358,9 +1294,7 @@ private fun MessageRow(
     /** 0.6 retired the history route: the control is not drawn, rather than answering with a one-row record. */
     hideHistory: Boolean = false,
 ) {
-    val badge = localizedString("mobile.chat_badge_message")
-    // WHO SAID IT is the header (CIRISClient#406): the message card's header was the 64-hex row hash, a
-    // debug id in the headline. The id is kept for tags and stays in the details the card opens.
+    // WHO SAID IT stands over the message (CIRISClient#406); its ids are in Details.
     // `mine` follows the AUTHOR (the server derives it from the same envelope field), so this stays
     // correct now that the attester is the node. AN AGENT IS NOT ITS OWNER (#37): an own-agent row can
     // carry mine=true; labelling it "You" would attribute a machine's words to a human.
@@ -1377,26 +1311,17 @@ private fun MessageRow(
                 localizedString("mobile.chat_them")
             }
     }
+    val shown = presentationOf(message)
+    val byAi = shown == Presentation.OwnAgentMessage || shown == Presentation.OtherAgentMessage
+    val own = shown == Presentation.OwnMessage
+    val group = names.showsDuties
+    // What may be done with it goes by the same table as any other signed entry's.
     val att = Attestation(
         id = message.attestationId,
         kind = AttKind.Message,
         status = message.status.toAttStatus(),
-        badge = badge,
-        // The one varying metadata line: who is speaking, and the content type
-        // when it is not the default. The BODY is not put here — it belongs in
-        // the readable slot, not the mono metadata line.
-        dimension = message.contentType.takeIf { it.isNotBlank() && it != "text/plain" },
-        // TWO AXES, both stated. The node signed it; the human wrote it. Reading
-        // the sender off `attesting_key_id` would label every message — yours and
-        // theirs — with the box that carried it.
+        badge = "",
         attesterKeyId = message.attestingKeyId.takeIf { it.isNotBlank() },
-        authorKeyId = message.author?.takeIf { it.isNotBlank() },
-        // When it was written, as a person reads a time (ceg.messageTime); the instant stays in the details.
-        timestamp = message.assertedAt.takeIf { it.isNotBlank() }?.let { ai.ciris.mobile.shared.ceg.messageTime(it) },
-        headline = sender,
-        // A message this person sent was carried by one of their own devices: "your device", never its key.
-        attesterIsOwnDevice = message.mine,
-        supersededBy = message.statusAttestationId,
         allowedOps = message.viewerOps?.mapNotNull {
             when (it) {
                 "supersede" -> AttOp.Supersede
@@ -1405,168 +1330,186 @@ private fun MessageRow(
                 else -> null
             }
         }?.toSet(),
-        hiddenOps = if (hideHistory) setOf(AttOp.History) else emptySet(),
     )
-    Row(
-        // THE TEXT, NOT JUST THE TAG (CIRISClient#27, one surface later).
-        // /tree reports a tagged element's `text`, and a bubble with a tag and
-        // no text tells automation that a message EXISTS while withholding what
-        // it says — so "did the reply arrive, and is it the right one?" is still
-        // unanswerable. InteractScreen already passes message.text for exactly
-        // this reason; the user-to-user transcript did not.
-        modifier = Modifier.fillMaxWidth()
-            .testable("chat_msg_${message.attestationId}", message.body),
-        horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start,
-    ) {
-        Box(modifier = Modifier.fillMaxWidth(0.94f)) {
-            AttestationCard(
-                att = att,
-                // `mine` IS the viewer's authority over this row — the op gate
-                // re-checks and the node 403s anyway, so this is a hint, not a
-                // permission.
-                viewer = ViewerAuthority(isHolder = message.mine),
-                onOp = onOp,
-                extraOps = extraOps,
-                // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never
-                // off author_role. Drawn BESIDE the author, on the header line (CSD-091; CIRISClient#414:
-                // it sat on a line of its own), and in a room of more than two only: a two-person chat
-                // has no one to moderate (CIRISClient#406).
-                headlineTrailing = if (message.moderates && names.showsDuties) {
-                    {
-                        // Its own element, tagged (CSD-091 `chat_msg_duty_badge_<id>`): the duty the node
-                        // resolved from the live chain, readable by the gate without parsing the author line.
-                        val duty = localizedString("mobile.chat_moderator_badge")
-                        Text(
-                            duty,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("chat_msg_duty_badge_${message.attestationId}", duty),
-                        )
-                    }
-                } else null,
-            ) {
-                Spacer(Modifier.height(2.dp))
-                // What it answers, said before what it says (0.6 `reply_to`).
-                if (message.isLive && !message.replyTo.isNullOrBlank()) {
-                    val to = if (answers != null) localizedString("mobile.chat_reply_to", "words", answers) else localizedString("mobile.chat_reply_to_missing")
-                    Text(
-                        to,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("txt_chat_reply_to.${message.attestationId}", to),
-                    )
-                }
-                // A row whose body did not open is NOT a row that says nothing
-                // (0.5.218, CIRISServer#602): the token picks the sentence, the
-                // substrate's detail sits under it, and the tag carries the
-                // sentence so the gate sees a locked row rather than a blank.
-                val locked = unopenedText(message)
-                if (locked == null) {
-                    // A message that carries only a file (0.6) has no words to draw.
-                    if (message.body.isNotEmpty() || message.file == null) Text(message.body, fontSize = 14.sp)
-                    message.file?.let { f ->
-                        val file = listOf(f.name, inlineFileSize(f.size)).filter { it.isNotBlank() }.joinToString(" · ")
-                        Text(
-                            file,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("txt_chat_inline_file.${message.attestationId}", file),
-                        )
-                    }
-                } else {
-                    val sentence = locked.sentence { k, p -> localizedString(k, p) }
-                    Column(Modifier.testable("chat_msg_unopened_${message.attestationId}", sentence)) {
-                        Text(sentence, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        locked.detail?.let {
-                            Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
-                        }
-                    }
-                }
-                val choice = canReveal(message.unopenedReason, message.moderation)
-                message.attachment?.let { file ->
-                    // What a held message carries opens only where the message does.
-                    if (onOpenAttachment != null && (choice || !isHeld(message.unopenedReason, message.moderation))) {
-                        TextButton(
-                            onClick = { onOpenAttachment(file) },
-                            modifier = Modifier.testableClickable("btn_chat_attachment_${message.attestationId}") { onOpenAttachment(file) },
-                        ) { Text(localizedString("mobile.chat_attachment_open")) }
-                    }
-                }
-                message.moderation?.let { m ->
-                    moderationNote(m, saidAbove = locked?.held != null && locked.held.key != "mobile.chat_unopened_withheld_by_moderation")?.let { note ->
-                        Text(
-                            note,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("chat_moderation_note_${message.attestationId}", note),
-                        )
-                    }
-                    if (choice) {
-                        TextButton(
-                            onClick = { onReveal(m) },
-                            modifier = Modifier.testableClickable("btn_moderation_reveal_${message.attestationId}") { onReveal(m) },
-                        ) { Text(localizedString("mobile.moderation_reveal")) }
-                    }
-                    if (onHide != null && m.shownByChoice) {
-                        TextButton(
-                            onClick = { onHide(m) },
-                            modifier = Modifier.testableClickable("btn_chat_hide_again.${message.attestationId}") { onHide(m) },
-                        ) { Text(localizedString("mobile.moderation_hide_again")) }
-                    }
-                }
-                if (detailsOpen) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        localizedString(
-                            "mobile.chat_details",
-                            mapOf(
-                                "type" to message.attestationType,
-                                "scope" to message.cohortScope,
-                                "status" to message.status,
-                            ),
-                        ),
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    // The keys themselves, for anyone verifying (CIRISClient#373):
-                    // names go in the row, the full ids live here.
-                    listOfNotNull(message.author?.takeIf { it.isNotBlank() }, message.attestingKeyId.takeIf { it.isNotBlank() })
-                        .distinct().forEach { key ->
-                            Text(
-                                key,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    message.statusAttestationId?.let { composer ->
-                        Text(
-                            localizedString("mobile.chat_details_composer", "id", composer),
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (message.subjectKeyIds.isNotEmpty()) {
-                        Text(
-                            localizedString(
-                                "mobile.chat_details_subjects",
-                                "ids",
-                                message.subjectKeyIds.joinToString(", ") { ai.ciris.mobile.shared.ceg.personName(it) },
-                            ),
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
+    val locked = unopenedText(message)
+    val lockedSays = locked?.sentence { k, p -> localizedString(k, p) }
+    val broken = locked?.key == SEAL_BROKEN
+    // Taken back, and no words came with it: a 0.6 node sends none and no reason either.
+    val takenBack = if (message.body.isNotEmpty() || message.file != null) null else when (message.status) {
+        CegChatMessage.STATUS_WITHDRAWN -> localizedString("mobile.chat_unopened_withdrawn")
+        CegChatMessage.STATUS_RECANTED -> localizedString("mobile.accord_badge_recanted")
+        CegChatMessage.STATUS_SUPERSEDED -> localizedString("mobile.accord_badge_superseded")
+        else -> null
     }
+    val words = message.body.takeIf { locked == null && it.isNotEmpty() }
+    val choice = canReveal(message.unopenedReason, message.moderation)
+    val isAnswer = message.isLive && !message.replyTo.isNullOrBlank()
+    val answerSays = if (!isAnswer) null else if (answers != null) localizedString("mobile.chat_reply_to", "words", answers) else localizedString("mobile.chat_reply_to_missing")
+    val name = names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName).name
+    val openSays = localizedString("mobile.chat_attachment_open")
+    val file = message.file
+    val look = MessageLook(
+        id = message.attestationId,
+        own = own,
+        words = words,
+        who = sender.takeIf { !own && (byAi || group) },
+        circle = message.nameKeyId.takeIf { !own && group && !byAi },
+        circleName = name,
+        // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never off author_role, and in a
+        // room of more than two only: a two-person chat has no one to moderate (CIRISClient#406).
+        moderates = if (message.moderates && group) localizedString("mobile.chat_moderator_badge") else null,
+        ai = byAi,
+        first = place.first,
+        last = place.last,
+        time = message.assertedAt.takeIf { it.isNotBlank() && !message.wasEdited }?.let { clockOf(it) },
+        also = if (words == null && file == null) null else when (message.status) {
+            CegChatMessage.STATUS_WITHDRAWN -> localizedString("mobile.accord_badge_withdrawn")
+            CegChatMessage.STATUS_SUPERSEDED -> localizedString("mobile.accord_badge_superseded")
+            CegChatMessage.STATUS_RECANTED -> localizedString("mobile.accord_badge_recanted")
+            // The time an edited message comes with is the edit's.
+            else -> if (message.wasEdited) localizedString("mobile.chat_edited") + " " + ai.ciris.mobile.shared.ceg.messageTime(message.assertedAt) else null
+        },
+        answers = if (isAnswer) answers ?: answerSays else null,
+        answersSays = answerSays,
+        instead = if (broken) null else lockedSays ?: takenBack,
+        alarm = lockedSays.takeIf { broken },
+        file = when {
+            picture != null || locked != null -> null
+            file != null -> FileLook(file.name.ifBlank { localizedString("mobile.files_untitled") }, inlineFileSize(file.size), fileGlyph(file.mime), open = null)
+            // What a held message carries opens only where the message does.
+            message.attachment != null -> FileLook("", "", GlyphName.FILE, openSays.takeIf { onOpenAttachment != null && (choice || !isHeld(message.unopenedReason, message.moderation)) })
+            else -> null
+        },
+        picture = picture?.let { PictureLook(file?.name.orEmpty(), it.ratio, (it as? PictureStand.Here)?.image, localizedString("mobile.state_loading")) },
+    )
+    val replySays = localizedString("mobile.chat_reply")
+    val copySays = localizedString("mobile.common_copy")
+    val selectSays = localizedString("mobile.chat_select_text")
+    val opSays = AttOp.entries.associateWith { localizedString(it.labelKey()) }
+    val opWhy = OWN_ACTS.associateWith { op -> if (op.enabledFor(att, ViewerAuthority(message.mine))) null else op.disabledReasonKey(att)?.let { localizedString(it) }.orEmpty() }
+    val id = message.attestationId
+    val acts = buildList {
+        onReply?.let { add(MessageAct("mi_chat_reply_$id", replySays, act = it)) }
+        if (words != null) {
+            add(MessageAct("mi_op_${AttOp.Copy.verb()}_$id", copySays) { ai.ciris.mobile.shared.platform.copyToClipboard(words) })
+            add(MessageAct("mi_chat_select_$id", selectSays, act = onSelect))
+        }
+        // Another person's message is theirs to change, and the menu doesn't offer it.
+        if (message.mine) OWN_ACTS.forEach { op -> add(MessageAct("mi_op_${op.verb()}_$id", opSays.getValue(op), why = opWhy[op], danger = op.destructive()) { onOp(op) }) }
+        if (!hideHistory) add(MessageAct("mi_op_${AttOp.History.verb()}_$id", opSays.getValue(AttOp.History)) { onOp(AttOp.History) })
+        extraOps.forEach { e -> add(MessageAct(e.tag, e.label, why = e.unavailable, act = e.onClick)) }
+        add(MessageAct("mi_op_${AttOp.ViewDetails.verb()}_$id", opSays.getValue(AttOp.ViewDetails)) { onOp(AttOp.ViewDetails) })
+    }
+    val moderation = message.moderation
+    val note = moderation?.let { moderationNote(it, saidAbove = locked?.held != null && locked.held.key != "mobile.chat_unopened_withheld_by_moderation") }
+    val hides = moderation != null && onHide != null && moderation.shownByChoice
+    // THE TEXT, NOT JUST THE TAG (CIRISClient#27): /tree says what a message says, so a reply can be told from another.
+    Box(Modifier.fillMaxWidth().testable("chat_msg_$id", message.body)) {
+        MessageBubble(
+            look, acts, selecting = selecting, onSelected = onSelected,
+            onOpenFile = { message.attachment?.let { a -> onOpenAttachment?.invoke(a) } },
+            onOpenPicture = onOpenPicture,
+            onOpenAnswered = onOpenAnswered.takeIf { answers != null },
+            under = if (note == null && !hides && !choice) null else ({
+                Column(horizontalAlignment = if (own) Alignment.End else Alignment.Start) {
+                    note?.let {
+                        Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = CirisTheme.tokens.dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp).testable("chat_moderation_note_$id", it))
+                    }
+                    if (choice && moderation != null) {
+                        TextButton(onClick = { onReveal(moderation) }, modifier = Modifier.testableClickable("btn_moderation_reveal_$id") { onReveal(moderation) }) {
+                            Text(localizedString("mobile.moderation_reveal"), color = CirisTheme.tokens.brand)
+                        }
+                    }
+                    if (hides) {
+                        TextButton(onClick = { onHide!!(moderation!!) }, modifier = Modifier.testableClickable("btn_chat_hide_again.$id") { onHide!!(moderation!!) }) {
+                            Text(localizedString("mobile.moderation_hide_again"), color = CirisTheme.tokens.brand)
+                        }
+                    }
+                }
+            }),
+        )
+    }
+}
+
+/** The only reason a message didn't open that is loud: what arrived is not what was sealed. */
+internal const val SEAL_BROKEN = "mobile.chat_unopened_seal_mismatch"
+
+/** What only its author may do with a message, in the order of the menu. */
+private val OWN_ACTS = listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant)
+
+private fun fileGlyph(mime: String?): GlyphName = when {
+    mime == null -> GlyphName.FILE
+    mime.startsWith("image/") -> GlyphName.PHOTO
+    mime.startsWith("audio/") -> GlyphName.AUDIO_FILE
+    mime.startsWith("video/") -> GlyphName.VIDEO_FILE
+    else -> GlyphName.FILE
+}
+
+/** "14:05", whatever the day: the day has its own line. What does not read as a time is shown as it was sent. */
+private fun clockOf(asserted: String): String =
+    runCatching { kotlinx.datetime.Instant.parse(asserted.trim()) }.getOrNull()?.let { ai.ciris.mobile.shared.ceg.messageTime(asserted, now = it) } ?: asserted
+
+/** A row's place among the others. [alone]: it stands behind a line of its own, and lends nobody its name or its time. */
+private fun chatItemOf(row: RoomRow, alone: Boolean): ChatItem {
+    fun at(t: String?) = t?.let { runCatching { kotlinx.datetime.Instant.parse(it.trim()) }.getOrNull() }
+    if (row !is RoomRow.Message) return ChatItem.Note(row.key, at((row as? RoomRow.FileAdded)?.entry?.assertedAt))
+    val m = row.message
+    if (alone || m.isSystemEntry || m.isCallRow) return ChatItem.Note(row.key, at(m.assertedAt))
+    val who = when (presentationOf(m)) {
+        Presentation.OwnMessage -> "self"
+        Presentation.OwnAgentMessage, Presentation.OtherAgentMessage -> "ai:" + m.nameKeyId
+        else -> m.nameKeyId
+    }
+    // An edited one has only the time of its edit: it stands in its old place, and that time would open a day there.
+    return ChatItem.Said(row.key, at(m.assertedAt).takeIf { !m.wasEdited }, who.takeIf { it.isNotBlank() && it != "ai:" })
+}
+
+@Composable
+private fun dayWords(day: kotlinx.datetime.LocalDate, today: kotlinx.datetime.LocalDate): String = when (day.toEpochDays() - today.toEpochDays()) {
+    0 -> localizedString("mobile.chat_today")
+    -1 -> localizedString("mobile.chat_yesterday")
+    else -> day.toString()
+}
+
+/**
+ * Who is in a group, from the names to the numbers alone ([WhoLine] takes the first that fits). An AI assistant is never
+ * counted as a person. A 0.6 node doesn't say which member is one, so where nothing here says it, they are members.
+ */
+@Composable
+private fun roomWho(read: RoomRosterRead, messages: List<CegChatMessage>, listed: Int?): List<String> {
+    val line = rosterLineFor(read, isPair = false, pairName = null, listedCount = listed) as? RosterLine.Room ?: return listOf(localizedString("mobile.chat_roster_unknown"))
+    val assistants = remember(read, messages) { assistantsIn(read, messages) }
+    val members = localizedString("households.members_count", "count", line.count.toString())
+    val people = (line.count - assistants.size).toString()
+    val numbers = when {
+        assistants.isEmpty() || line.count - assistants.size < 2 -> members
+        assistants.size == 1 -> localizedString(
+            "mobile.chat_people_and_assistant",
+            mapOf("people" to people, "who" to (assistants.values.single() ?: localizedString("mobile.chat_an_agent"))),
+        )
+        else -> localizedString("mobile.chat_people_and_assistants", mapOf("people" to people, "count" to assistants.size.toString()))
+    }
+    val names = line.names.filter { it !in assistants.values }
+    return listOfNotNull(if (names.isEmpty()) null else "$numbers · ${ai.ciris.mobile.shared.localization.inARow(names)}", numbers, members).distinct()
+}
+
+/** The members that wrote here as an AI: their key, and the name the node sent for them. */
+internal fun assistantsIn(read: RoomRosterRead, messages: List<CegChatMessage>): Map<String, String?> {
+    val members = (read as? RoomRosterRead.Known)?.room?.members?.map { it.keyId }?.toSet().orEmpty()
+    return messages.filter { it.authorKind == CegChatMessage.AUTHOR_KIND_AGENT && it.speakerKeyId in members }
+        .associate { it.speakerKeyId to it.authorName?.takeIf { n -> n.isNotBlank() && !n.startsWith("urn:") } }
+}
+
+/** "In reply to: …" over the field, for the message that is being answered. */
+@Composable
+private fun quoteOf(m: CegChatMessage, transcript: List<CegChatMessage>): String =
+    m.copy(replyTo = m.attestationId).answeredWords(transcript)?.let { localizedString("mobile.chat_reply_to", "words", it) } ?: localizedString("mobile.chat_reply_to_missing")
+
+/** Words that a pointer can drag over, on a computer; on a phone, the content as it is. */
+@Composable
+private fun SelectableTranscript(modifier: Modifier, content: @Composable () -> Unit) {
+    val pointer = remember { getPlatform() == Platform.DESKTOP || getPlatform() == Platform.WEB }
+    if (pointer) androidx.compose.foundation.text.selection.SelectionContainer(modifier, content) else Box(modifier) { content() }
 }
 
 /**
@@ -1764,34 +1707,52 @@ internal fun chatBlockOps(message: CegChatMessage, person: String?, label: (Stri
     if (onBlock == null || person == null || message.mine || message.isSystemEntry) emptyList()
     else listOf(ExtraOp(label(person), "mi_chat_block_${message.attestationId}") { onBlock(person) })
 
-/** What a chat offers besides its main acts. Drawn only where there is something in it. */
+/**
+ * The chat's own "…", beside Call: Files, Rename, Refresh, what a moderator and a chat of two have besides, and Leave apart
+ * from them at the end (CSD-091 section 2.5). What isn't offered here is not in it.
+ */
 @Composable
-private fun ChatMoreMenu(blockPerson: String?, onBlock: (String) -> Unit, onFlagged: (() -> Unit)?) {
-    if (blockPerson == null && onFlagged == null) return
+private fun ChatMoreMenu(
+    onFiles: (() -> Unit)?, onRename: (() -> Unit)?, onRefresh: () -> Unit, whyNoRefresh: String?,
+    blockPerson: String?, onBlock: (String) -> Unit, onFlagged: (() -> Unit)?, onLeave: (() -> Unit)?,
+) {
     var open by remember { mutableStateOf(false) }
+    val close = { open = false }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.testableClickable("btn_chat_more") { open = true }) {
-            Icon(CIRISIcons.moreVert, contentDescription = localizedString("mobile.chat_more"))
+            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.MORE, size = grown(22.dp), tint = CirisTheme.tokens.dim, contentDescription = localizedString("mobile.chat_more"))
         }
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            onFlagged?.let { act ->
-                val go = { open = false; act() }
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(localizedString("mobile.flagged_title")) },
-                    onClick = go,
-                    modifier = Modifier.testableClickable("btn_chat_flagged") { go() },
-                )
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = close) {
+            onFiles?.let { act -> MenuLine(localizedString("mobile.chat_room_files"), Modifier.testableClickable("btn_chat_files") { close(); act() }) { close(); act() } }
+            onRename?.let { act -> MenuLine(localizedString("mobile.own_id_rename"), Modifier.testableClickable("btn_chat_rename") { close(); act() }) { close(); act() } }
+            MenuLine(
+                localizedString("common_refresh"), Modifier.testableWithHandler("btn_chat_refresh", enabled = whyNoRefresh == null) { if (whyNoRefresh == null) { close(); onRefresh() } },
+                why = whyNoRefresh,
+            ) { close(); onRefresh() }
+            onFlagged?.let { act -> MenuLine(localizedString("mobile.flagged_title"), Modifier.testableClickable("btn_chat_flagged") { close(); act() }) { close(); act() } }
+            blockPerson?.let { p ->
+                MenuLine(ai.ciris.mobile.shared.ui.components.blockLabel(p), Modifier.testableClickable("btn_chat_block") { close(); onBlock(p) }) { close(); onBlock(p) }
             }
-            blockPerson?.let { person ->
-                val go = { open = false; onBlock(person) }
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(ai.ciris.mobile.shared.ui.components.blockLabel(person)) },
-                    onClick = go,
-                    modifier = Modifier.testableClickable("btn_chat_block") { go() },
-                )
+            onLeave?.let { act ->
+                // Room on both sides of the line: nobody leaves by a slip of the finger.
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = CirisTheme.tokens.hairlineStrong)
+                MenuLine(localizedString("mobile.community_leave"), Modifier.testableClickable("btn_chat_leave") { close(); act() }) { close(); act() }
             }
         }
     }
+}
+
+@Composable
+private fun MenuLine(says: String, tagged: Modifier, why: String? = null, act: () -> Unit) {
+    androidx.compose.material3.DropdownMenuItem(
+        enabled = why == null, onClick = act, modifier = tagged,
+        text = {
+            Column {
+                Text(says)
+                why?.let { Text(it, fontSize = 11.sp, color = CirisTheme.tokens.dim) }
+            }
+        },
+    )
 }
 
 /** A file's size for the line under a message: bytes, KB or MB, with no words to translate. */

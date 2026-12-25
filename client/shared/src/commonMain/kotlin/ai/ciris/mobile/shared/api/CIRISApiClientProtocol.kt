@@ -281,8 +281,13 @@ data class CreditStatusData(
     val dailyFreeUsesRemaining: Int?,
     val totalUses: Int,
     val planName: String?,
-    val purchaseRequired: Boolean
-)
+    val purchaseRequired: Boolean,
+    /** Whether credits are counted at all; null from an assistant before 3.1.3, which names the plan "unlimited" instead. */
+    val metered: Boolean? = null,
+) {
+    /** False: nothing is counted here, and the numbers beside it (999) are made up. */
+    val counted: Boolean get() = metered ?: (planName != "unlimited")
+}
 
 /**
  * Google Play purchase verification result

@@ -235,7 +235,7 @@ class CommunitiesViewModel(
 
     /** The node's edition, asked until it is known: it doesn't change while the app runs. */
     private fun readEdition(epoch: Long) {
-        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) editionRead = viewModelScope.launch {
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) viewModelScope.launch {
             val e = try { apiClient.getNodeCapabilities(nodeUrl()).edition } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
@@ -243,16 +243,6 @@ class CommunitiesViewModel(
             // Two asks can be out at once: one that failed takes away nothing the other has learnt.
             if (epoch == sessionEpoch && e != ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) _edition.value = e
         }
-    }
-
-    private var editionRead: kotlinx.coroutines.Job? = null
-
-    /**
-     * Until the edition is known, its read has failed, or a slow one has had its time. What stands under a group goes by
-     * the edition: read before it, it was asked for a second time as soon as the edition came.
-     */
-    suspend fun awaitEdition() {
-        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) kotlinx.coroutines.withTimeoutOrNull(EDITION_WAIT_MS) { editionRead?.join() }
     }
 
     /** Ask for the contacts again, from the add card's Try again. */
@@ -831,8 +821,6 @@ class CommunitiesViewModel(
     }
 
     companion object {
-        /** How long the page waits for the edition before it asks without it. */
-        private const val EDITION_WAIT_MS = 3_000L
         const val NOTICE_INVITED = "invited"
         const val NOTICE_WITHDRAWN = "withdrawn"
         /** The approval met the room's rule: the person is seated. */

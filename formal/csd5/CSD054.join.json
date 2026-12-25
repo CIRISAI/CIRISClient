@@ -7,7 +7,7 @@
  "card": "CSD-054",
  "surface": "consent",
  "registry_draft": 7,
- "distinct_states": 388741,
+ "distinct_states": 3151,
  "context": [],
  "locals": {
   "write_result": {
@@ -17,14 +17,6 @@
     "declined",
     "failed"
    ],
-   "lives_while": null
-  },
-  "requested": {
-   "type": "bool",
-   "lives_while": null
-  },
-  "history_open": {
-   "type": "bool",
    "lives_while": null
   }
  },
@@ -123,78 +115,13 @@
     "verb": "GET",
     "path": "/v1/partnership/options"
    }
-  },
-  "queue": {
-   "of": [],
-   "carries": {
-    "answer": {
-     "type": "enum",
-     "values": [
-      "answered",
-      "admin_only",
-      "refused",
-      "declined",
-      "limited",
-      "not_here"
-     ],
-     "keyed_on": "kind",
-     "served_by": "agent"
-    },
-    "rows": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "metrics": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [
-    "queue.answer = answered or (not queue.rows and not queue.metrics)"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/partnership/pending"
-   }
-  },
-  "history": {
-   "of": [],
-   "carries": {
-    "answer": {
-     "type": "enum",
-     "values": [
-      "answered",
-      "admin_only",
-      "refused",
-      "declined",
-      "limited",
-      "not_here"
-     ],
-     "keyed_on": "kind",
-     "served_by": "agent"
-    },
-    "outcomes": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [
-    "history.answer = answered or not history.outcomes"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/partnership/history/{}"
-   }
   }
  },
  "previews": {},
  "defs": {
   "answered": "record = ok and record.answer = answered",
   "has_record": "answered and record.stream != none",
-  "options_read": "options = ok and options.answer = answered",
-  "queue_read": "queue = ok and queue.answer = answered",
-  "has_requests": "answered and queue_read and queue.rows",
-  "history_read": "history = ok and history.answer = answered"
+  "options_read": "options = ok and options.answer = answered"
  },
  "writes": {
   "switch": {
@@ -319,7 +246,7 @@
     "read": "record"
    },
    "per": null,
-   "present": "answered and (requested or record.pending)",
+   "present": "answered and record.pending",
    "tags": {
     "root": "txt_consent_pending"
    }
@@ -331,7 +258,7 @@
     "read": "record"
    },
    "per": null,
-   "present": "answered and not requested and record.said != none",
+   "present": "answered and record.said != none",
    "tags": {
     "root": "txt_consent_partnership_answer"
    }
@@ -343,7 +270,7 @@
     "read": "record"
    },
    "per": null,
-   "present": "answered and not requested and record.pending_unread",
+   "present": "answered and record.pending_unread",
    "tags": {
     "root": "txt_consent_partnership_unread"
    }
@@ -565,16 +492,6 @@
    }
   },
   {
-   "id": "who_decides",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "answered",
-   "tags": {
-    "root": "txt_consent_who_decides"
-   }
-  },
-  {
    "id": "unsigned",
    "primitive": "FieldRow",
    "bound_to": null,
@@ -582,108 +499,6 @@
    "present": "answered",
    "tags": {
     "root": "txt_consent_unsigned"
-   }
-  },
-  {
-   "id": "queue",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "queue"
-   },
-   "per": null,
-   "present": "answered",
-   "tags": {
-    "root": "state_consent_queue",
-    "loading": "state_consent_queue__loading",
-    "error": "state_consent_queue__error",
-    "refused": "state_consent_queue__refused",
-    "not_on_this_node": "state_consent_queue__not_on_this_node",
-    "empty": "state_consent_queue__empty",
-    "populated": "state_consent_queue__populated"
-   },
-   "states": {
-    "loading": "queue = pending",
-    "error": "queue = failed",
-    "refused": "queue = ok and queue.answer in [admin_only, refused, declined, limited]",
-    "not_on_this_node": "queue = ok and queue.answer = not_here",
-    "empty": "queue_read and not queue.rows",
-    "populated": "queue_read and queue.rows"
-   }
-  },
-  {
-   "id": "metrics",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "queue"
-   },
-   "per": null,
-   "present": "has_requests and queue.metrics",
-   "tags": {
-    "root": "stat_consent_metrics"
-   },
-   "shown": "has_requests and queue.metrics",
-   "sent": "queue.metrics"
-  },
-  {
-   "id": "request",
-   "primitive": "ItemRow",
-   "bound_to": {
-    "read": "queue"
-   },
-   "per": "request",
-   "present": "has_requests",
-   "tags": {
-    "root": "row_consent_request.<request>"
-   }
-  },
-  {
-   "id": "age",
-   "primitive": "Chip",
-   "bound_to": {
-    "read": "queue"
-   },
-   "per": "request",
-   "present": "has_requests",
-   "tags": {
-    "root": "chip_consent_age.<request>"
-   }
-  },
-  {
-   "id": "decider",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "queue"
-   },
-   "per": "request",
-   "present": "has_requests",
-   "tags": {
-    "root": "txt_consent_decider.<request>"
-   }
-  },
-  {
-   "id": "history",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "history"
-   },
-   "per": "request",
-   "present": "has_requests and history_open",
-   "tags": {
-    "root": "state_consent_history.<request>",
-    "loading": "state_consent_history__loading.<request>",
-    "error": "state_consent_history__error.<request>",
-    "refused": "state_consent_history__refused.<request>",
-    "not_on_this_node": "state_consent_history__not_on_this_node.<request>",
-    "empty": "state_consent_history__empty.<request>",
-    "populated": "state_consent_history__populated.<request>"
-   },
-   "states": {
-    "loading": "history = pending",
-    "error": "history = failed",
-    "refused": "history = ok and history.answer in [admin_only, refused, declined, limited]",
-    "not_on_this_node": "history = ok and history.answer = not_here",
-    "empty": "history_read and not history.outcomes",
-    "populated": "history_read and history.outcomes"
    }
   }
  ]

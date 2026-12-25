@@ -1,12 +1,4 @@
 {
- "state": "CIRISClient",
- "tests": [
-  "*GroupPage*",
-  "*NewGroup*",
-  "*Communit*",
-  "*Invit*",
-  "*PeopleScreen*",
-  "*Localization*",
-  "*SkillStudio*"
- ]
+ "state": "agent-aff2ef222cb9e8037",
+ "tests": []
 }

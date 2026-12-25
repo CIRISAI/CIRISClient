@@ -304,7 +304,7 @@ class GreyedControlDrawnTest {
         }
     }
 
-    // ── the claim page: a PIN, and the rows that choose who the device is for ──
+    // ── the claim page: a PIN ──
 
     @Test
     fun aPinIsNeverReadBackNotEvenWhileItsFieldTakesNothing() {
@@ -320,16 +320,12 @@ class GreyedControlDrawnTest {
         draw({ ClaimNodeScreen(viewModel, onBack = {}) }) {
             fields.zip(listOf(code, "Mira", "1234-5678")).forEach { (tag, text) -> type(tag, text) }
             assertNull(TestAutomation.textInputRequests.value, "the field took the PIN")
-            assertTrue(server("btn_cohort_advanced"))
+            assertEquals(emptyList(), FirstRunKit.registered.keys.filter { "cohort" in it }, "a claim is for the person: there is nothing to choose")
             saysNothing("on")
 
             viewModel.connectByNodeCode(code)
             frames()
             assertTrue(viewModel.bootstrap.value.inProgress, "the device was asked and has not answered")
-            // A press that got through would take one of the two off the page.
-            val choice = listOf("radio_cohort_family", "btn_cohort_advanced")
-            assertEquals(choice, choice.filter { it in FirstRunKit.registered })
-            startNothing("radio_cohort_family", "btn_cohort_advanced") { choice.filter { it in FirstRunKit.registered } }
             for (tag in fields) assertFalse(TestAutomation.hasInputSink(tag), "the greyed $tag still takes text from a test")
             saysNothing("greyed")
         }
