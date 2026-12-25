@@ -4727,6 +4727,7 @@
     "group_founded": "{date} 생성",
     "files_details_status_own": "내 기기에만 있음",
     "files_details_status_shared_with": "{group}와(과) 공유됨",
+    "files_shared_with": "공유 대상",
     "files_remove_explain": "{name}을(를) 목록에서 제거할까요? 내 모든 기기의 목록에서 사라지며 되돌릴 수 없습니다.",
     "files_remove_contents_kept": "내용은 내 기기에 남지만, 앱은 그것을 나를 포함해 누구에게도 보여 주지 않습니다.",
     "files_act_removed": "내 파일에서 제거했습니다.",

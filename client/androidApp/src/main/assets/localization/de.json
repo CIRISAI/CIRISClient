@@ -4745,6 +4745,7 @@
     "group_founded": "gegründet {date}",
     "files_details_status_own": "Nur auf Ihren Geräten",
     "files_details_status_shared_with": "Geteilt mit {group}",
+    "files_shared_with": "Geteilt mit",
     "files_remove_explain": "{name} entfernen? Die Datei verschwindet aus der Liste auf allen Ihren Geräten und kann nicht zurückgeholt werden.",
     "files_remove_contents_kept": "Ihre Geräte behalten den Inhalt, aber die App zeigt ihn niemandem, auch Ihnen nicht.",
     "files_act_removed": "Aus Ihren Dateien entfernt.",

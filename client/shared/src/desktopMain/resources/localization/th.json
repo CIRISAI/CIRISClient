@@ -3651,6 +3651,7 @@
     "group_founded": "ก่อตั้งเมื่อ {date}",
     "files_details_status_own": "เฉพาะบนอุปกรณ์ของคุณ",
     "files_details_status_shared_with": "แชร์กับ {group}",
+    "files_shared_with": "แชร์กับ",
     "files_remove_explain": "นำ {name} ออกหรือไม่ ไฟล์จะหายไปจากรายการบนอุปกรณ์ทั้งหมดของคุณและนำกลับมาไม่ได้",
     "files_remove_contents_kept": "อุปกรณ์ของคุณยังเก็บเนื้อหาไว้ แต่แอปจะไม่แสดงให้ใครเห็น รวมถึงคุณด้วย",
     "files_act_removed": "นำออกจากไฟล์ของคุณแล้ว",

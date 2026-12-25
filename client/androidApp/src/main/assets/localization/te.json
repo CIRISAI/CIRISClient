@@ -4570,6 +4570,7 @@
     "group_founded": "{date}న ఏర్పాటైంది",
     "files_details_status_own": "మీ పరికరాలలో మాత్రమే",
     "files_details_status_shared_with": "{group}తో షేర్ చేయబడింది",
+    "files_shared_with": "ఎవరితో షేర్ చేయబడింది",
     "files_remove_explain": "{name}ను తీసివేయాలా? ఇది మీ అన్ని పరికరాల జాబితా నుండి పోతుంది, తిరిగి తీసుకురాలేరు.",
     "files_remove_contents_kept": "మీ పరికరాలు దాని విషయాన్ని ఉంచుకుంటాయి, కానీ యాప్ దాన్ని ఎవరికీ చూపదు, మీకు కూడా.",
     "files_act_removed": "మీ ఫైళ్ల నుండి తీసివేయబడింది.",

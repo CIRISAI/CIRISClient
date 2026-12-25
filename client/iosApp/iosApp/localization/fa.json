@@ -4271,6 +4271,7 @@
     "group_founded": "ایجاد در {date}",
     "files_details_status_own": "فقط روی دستگاه‌های شما",
     "files_details_status_shared_with": "با {group} به اشتراک گذاشته شده",
+    "files_shared_with": "به اشتراک گذاشته شده با",
     "files_remove_explain": "{name} برداشته شود؟ از فهرست در همهٔ دستگاه‌های شما می‌رود و قابل بازگرداندن نیست.",
     "files_remove_contents_kept": "دستگاه‌های شما محتوای آن را نگه می‌دارند، اما برنامه آن را به هیچ‌کس نشان نمی‌دهد، به شما هم نه.",
     "files_act_removed": "از فایل‌های شما برداشته شد.",

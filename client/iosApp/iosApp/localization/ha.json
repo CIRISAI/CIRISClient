@@ -4618,6 +4618,7 @@
     "group_founded": "an kafa ta {date}",
     "files_details_status_own": "A na'urorinku kaɗai",
     "files_details_status_shared_with": "An raba da {group}",
+    "files_shared_with": "An raba da",
     "files_remove_explain": "A cire {name}? Zai ɓace daga jerin a duk na'urorinku kuma ba za a iya mayar da shi ba.",
     "files_remove_contents_kept": "Na'urorinku suna riƙe abin da ke cikinsa, amma manhajar ba ta nuna wa kowa ba, ku ma haka.",
     "files_act_removed": "An cire shi daga fayilolinku.",

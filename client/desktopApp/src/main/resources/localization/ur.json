@@ -3684,6 +3684,7 @@
     "group_founded": "{date} کو بنایا گیا",
     "files_details_status_own": "صرف آپ کے آلات پر",
     "files_details_status_shared_with": "{group} کے ساتھ شیئر کی گئی",
+    "files_shared_with": "کس کے ساتھ شیئر کی گئی",
     "files_remove_explain": "{name} ہٹائیں؟ یہ آپ کے تمام آلات کی فہرست سے چلی جاتی ہے اور واپس نہیں لائی جا سکتی۔",
     "files_remove_contents_kept": "آپ کے آلات اس کا مواد رکھتے ہیں، لیکن ایپ اسے کسی کو نہیں دکھاتی، آپ کو بھی نہیں۔",
     "files_act_removed": "آپ کی فائلوں سے ہٹا دی گئی۔",

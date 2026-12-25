@@ -3860,6 +3860,7 @@
     "group_founded": "criado em {date}",
     "files_details_status_own": "Somente nos seus dispositivos",
     "files_details_status_shared_with": "Compartilhado com {group}",
+    "files_shared_with": "Compartilhado com",
     "files_remove_explain": "Remover {name}? Ele some da lista em todos os seus dispositivos e não pode ser recolocado.",
     "files_remove_contents_kept": "Seus dispositivos guardam o conteúdo, mas o aplicativo não o mostra a ninguém, nem a você.",
     "files_act_removed": "Removido dos seus arquivos.",

@@ -4462,6 +4462,7 @@
     "group_founded": "kiliundwa {date}",
     "files_details_status_own": "Kwenye vifaa vyako pekee",
     "files_details_status_shared_with": "Imeshirikiwa na {group}",
+    "files_shared_with": "Imeshirikiwa na",
     "files_remove_explain": "Ondoa {name}? Inatoweka kwenye orodha katika vifaa vyako vyote na haiwezi kurudishwa.",
     "files_remove_contents_kept": "Vifaa vyako vinabaki na yaliyomo, lakini programu haimwonyeshi mtu yeyote, hata wewe.",
     "files_act_removed": "Imeondolewa kwenye faili zako.",

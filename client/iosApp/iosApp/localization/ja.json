@@ -3366,6 +3366,7 @@
     "group_founded": "{date}に作成",
     "files_details_status_own": "あなたのデバイスのみ",
     "files_details_status_shared_with": "{group}と共有中",
+    "files_shared_with": "共有先",
     "files_remove_explain": "{name}を一覧から外しますか？あなたのすべてのデバイスの一覧から消え、元に戻せません。",
     "files_remove_contents_kept": "内容はあなたのデバイスに残りますが、アプリはそれを誰にも、あなたにも表示しません。",
     "files_act_removed": "あなたのファイルから外しました。",

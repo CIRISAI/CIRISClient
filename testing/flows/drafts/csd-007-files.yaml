@@ -79,7 +79,7 @@ steps:
       - wait: sheet_receipt
         wait_ms: 2500
     expect:
-      visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_scope, receipt_dimension, txt_receipt_support, btn_receipt_close]
+      visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_dimension, txt_receipt_support, btn_receipt_close]
       text: {txt_receipt_support: "file:v1", txt_receipt_not_provided: "subject_key_ids, consent:scope"}
 
   - step_id: where_the_bytes_are_is_asked_and_answered

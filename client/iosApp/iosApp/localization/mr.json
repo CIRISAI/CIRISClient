@@ -4343,6 +4343,7 @@
     "group_founded": "{date} रोजी तयार केला",
     "files_details_status_own": "फक्त तुमच्या डिव्हाइसेसवर",
     "files_details_status_shared_with": "{group} सोबत शेअर केले",
+    "files_shared_with": "कोणासोबत शेअर केले",
     "files_remove_explain": "{name} काढायची? ती तुमच्या सर्व डिव्हाइसेसवरील यादीतून जाते आणि परत आणता येत नाही.",
     "files_remove_contents_kept": "तुमची डिव्हाइसेस तिची सामग्री ठेवतात, पण अॅप ती कोणालाही दाखवत नाही, तुम्हालाही नाही.",
     "files_act_removed": "तुमच्या फाइलमधून काढली.",

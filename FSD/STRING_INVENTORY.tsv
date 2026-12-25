@@ -3367,6 +3367,7 @@ mobile.files_save_copy	client	client	literal	-	-	-	-
 mobile.files_save_failed	client	client	literal	-	-	-	-
 mobile.files_save_picture_only	client	client	literal	-	-	-	-
 mobile.files_saved_to	client	client	literal	-	249	differs:11	-
+mobile.files_shared_with	client	client	literal	-	-	-	-
 mobile.files_title	client	client	literal	-	186	differs:1	-
 mobile.files_too_large	client	client	literal	-	-	-	-
 mobile.files_too_large_to_open	client	client	literal	-	-	-	-
