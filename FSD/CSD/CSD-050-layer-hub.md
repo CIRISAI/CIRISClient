@@ -266,7 +266,9 @@ device yet. Family has the household and, under it, a card that opens
 Delegations. Local community says what it is and that it is coming soon; with an
 AI assistant a card under it opens the Environment page. Communities and
 affiliations has the community section and nothing of this page's own. The page
-changes nothing: each of its two presses opens another page.
+changes nothing: each of its two presses opens another page. The shell's top bar
+over it (CSD-149 §2.1, 1) says the circle's name too; over Communities and
+affiliations it names the tier, Communities or Affiliations.
 
 **What the model leaves out** (`CSD5.md` §6, and these):
 
@@ -275,9 +277,11 @@ changes nothing: each of its two presses opens another page.
 * *The rows Just me is to have.* No route serves them (§3), so they are not in
   the blocks; the three sections are.
 * *The line under the circle's name.* It is a fixed sentence. Just me and Family
-  have none: the sentences written for them tell of an AI assistant and its
-  copies (`commons.layer.agent.*`, `commons.layer.family.*`), which is not what
-  the two circles are, so they are no longer drawn.
+  have none: the subtitles written for them (`commons.layer.agent.subtitle`,
+  `commons.layer.family.subtitle`) tell of an AI assistant and its copies, which
+  is not what the two circles are, so they are no longer drawn. Nor are the
+  descriptions the three sections had (`commons.layer.*.identities_description`,
+  `.trust_description` and `.policies_description`).
 
 The tags, as CSD/5 derives them (`check_csd5.py --tags CSD-050` prints the same):
 
@@ -288,10 +292,12 @@ The tags, as CSD/5 derives them (`check_csd5.py --tags CSD-050` prints the same)
 | `card_layer_hub_local_community`, `txt_layer_hub_not_available` | the same, on Local community |
 | `card_layer_hub_environment` | `card_local_community_environment` |
 | `btn_layer_hub_open_environment` | `btn_open_environment` |
-| `card_layer_hub_delegations`, `btn_layer_hub_open_delegations` | the same, on Family |
+| `card_layer_hub_delegations`, `btn_layer_hub_open_delegations` | the same, on Family; before this card was on CSD/5, `card_family_delegations` and `btn_open_delegations` |
 
 The two of the Environment card keep their old names, which CSD-002 §4 has as what
-CIRISAgent's flow `environment_card.yaml` waits for and presses.
+CIRISAgent's flow `environment_card.yaml` waits for and presses. The two of the
+Delegations card do not, and CIRISAgent's `delegation_card.yaml` still waits for
+the old ones: CSD-055 §6 lists them with what else that flow has to change.
 
 ## 3. Contracts (who)
 
@@ -332,7 +338,8 @@ expect:
 assistant: the circle's name, exactly the tags the blocks say, every sentence on
 Just me, Family and Local community, that under the group section of Communities
 and affiliations nothing of this page's own is drawn, and that each of the two
-presses opens its page once. No marker names a case, because the card has none.
+presses opens its page once. It draws those first three under the shell's top bar
+too, and both say one name. No marker names a case, because the card has none.
 
 **Not tested here.**
 * Anything Just me's three sections are to show. There is no data.
@@ -352,7 +359,7 @@ presses opens its page once. No marker names a case, because the card has none.
 * **Open**: Just me asks nothing — CIRISServer#662 (no cohort-scoped roster)
   and CIRISConstitution#109 (no `trust_policy` family). Whether the page is
   taken out of the app, with the household pages it holds (CIRISClient#733):
-  **decides: the client lead**.
+  **decides: the owner**.
 * **Stage**: `building` (three rows `blocked_by`, `proposed:` tags, and no way
   in).
 

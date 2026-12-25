@@ -44,14 +44,12 @@ reads or writes names a circle. So the card's `context` holds no `circle`, and
 the circle is a statement of what the list is for, not of where its rows are
 placed.
 
-**The hub's words mislead.** The row under More › Decisions draws only the
+**The words on the way in.** The row under More › Decisions draws only the
 title, `commons.federation.environment_graph.title` ("Environment Graph";
 `ShellParts.kt`, `SurfaceList`). The Local community hub's card for this screen
-(`LayerHubScreen.kt`, `LocalCommunityEnvironmentCard`, CSD-050's) adds
-`commons.federation.environment_graph.description` ("Lens-derived environment
-graph — manifold conformity scores per cohort…"), which describes something
-other than this list. The hub is drawn only under the test-mode grid (§4), and
-the string is CSD-050's to fix.
+(`LayerHubScreen.kt`, `LocalCommunityEnvironmentCard`, CSD-050's) adds the five
+kinds its items are sorted into: want, need, have, can borrow and can barter. No
+press reaches that hub (CSD-050 §1).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0

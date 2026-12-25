@@ -302,10 +302,10 @@ sealed class NavSurface(
     // Phase B folds the existing Network federation hub into LayerGlobalCommons.
     // ═══════════════════════════════════════════════════════════════════════════
 
-    /** Self — the agent itself. Implicit in the user's mental model. */
+    /** Just me, the person's own circle: the top bar says the name its hub says (CSD-050). No row opens it (CSD-149 §2.8). */
     object LayerAgent : NavSurface(
-        id = "layer-agent", label = "Agent (Self)", icon = CIRISIcons.person,
-        labelKey = "commons.layer.agent.title",
+        id = "layer-agent", label = "Just me", icon = CIRISIcons.person,
+        labelKey = "nav.circle.agent",
     )
 
     // ── Surfaces folded onto scale layers below (was the standalone Federation
