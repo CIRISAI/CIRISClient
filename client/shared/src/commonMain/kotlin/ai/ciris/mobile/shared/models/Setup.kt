@@ -229,7 +229,10 @@ data class ValidateLlmRequest(
     val api_key: String,
     val base_url: String? = null,
     val model: String? = null
-)
+) {
+    /** The key stays out of every text this is turned into. */
+    override fun toString(): String = "ValidateLlmRequest($provider, key=${if (api_key.isEmpty()) "<none>" else "<set>"}, model=$model)"
+}
 
 /**
  * Response from POST /v1/setup/validate-llm

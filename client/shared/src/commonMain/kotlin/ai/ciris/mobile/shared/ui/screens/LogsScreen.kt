@@ -34,8 +34,6 @@ import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
-import ai.ciris.mobile.shared.ui.primitives.ListState
-import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -181,35 +179,16 @@ fun LogsScreen(
                 )
             }
 
-            // An origin that was asked and did not answer, while another did:
-            // the lines that are shown are not all of them, and whose are
-            // missing is said (never an empty list offered as the answer).
-            logsState.unread.forEach { origin ->
-                val text = localizedString(
-                    if (origin == LogOrigin.AGENT) "mobile.logs_unread_agent" else "mobile.logs_unread_device"
-                )
-                Text(
-                    text = text,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testable(if (origin == LogOrigin.AGENT) LogsTags.UNREAD_AGENT else LogsTags.UNREAD_DEVICE, text),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // An origin that did not answer, or said no: the lines that are shown
+            // are not all of them, and whose are missing is said, and the reason
+            // for a no (never an empty list offered as the answer).
+            logsState.unread.forEach { origin -> LogsMissing(logsState, origin) }
 
-            // Nothing answered: said in the reader's language, the host's own words small under it.
-            // "Nothing here is a reading" is left out where lines read before it are still shown.
+            // Nothing answered. "Nothing here is a reading" is left out where lines read before it are still shown.
             logsState.error?.let { why ->
-                StateBlock(
-                    state = ListState.Error(
-                        title = localizedString("mobile.state_read_failed"),
-                        body = localizedString("mobile.state_read_failed_body").takeIf { logsState.logs.isEmpty() },
-                        detail = why.ifEmpty { null },
-                    ),
-                    tag = "logs_error",
-                    inline = true,
+                ReadFailureBlock(
+                    why, tagPrefix = "logs", refusedTag = null, inline = true,
+                    failedBody = localizedString("mobile.state_read_failed_body").takeIf { logsState.logs.isEmpty() },
                 )
             }
             } // logs_header
@@ -305,6 +284,33 @@ fun LogsScreen(
         }
     }
 }
+
+/**
+ * Whose lines are missing, and why (CSD-029 §2): [origin] did not answer while the other gave its lines, or it said
+ * no ([LogsScreenState.refused]) and its reason is under the line. On an install with one origin the reason stands alone.
+ */
+@Composable
+private fun LogsMissing(state: LogsScreenState, origin: LogOrigin) {
+    val agent = origin == LogOrigin.AGENT
+    if (origin !in state.refused && state.answered.isNotEmpty()) {
+        val text = localizedString(if (agent) "mobile.logs_unread_agent" else "mobile.logs_unread_device")
+        MissingLine(if (agent) LogsTags.UNREAD_AGENT else LogsTags.UNREAD_DEVICE, text)
+    } else if (state.refused.isNotEmpty() && state.origins.size > 1) {
+        val text = localizedString(if (agent) "mobile.logs_missing_agent" else "mobile.logs_missing_device")
+        MissingLine(if (agent) LogsTags.MISSING_AGENT else LogsTags.MISSING_DEVICE, text)
+    }
+    state.refused[origin]?.let {
+        ReadFailureBlock(it, tagPrefix = "logs", refusedTag = if (agent) LogsTags.REFUSED_AGENT else LogsTags.REFUSED_DEVICE, inline = true)
+    }
+}
+
+@Composable
+private fun MissingLine(tag: String, text: String) = Text(
+    text = text,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testable(tag, text),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 /** The words for where a line came from: "Device" and "Agent". Never "Node" (CIRISClient#477). */
 @Composable
@@ -701,9 +707,15 @@ object LogsTags {
     /** A where-from chip: `chip_logs_origin_all`, `_device`, `_agent`. */
     fun origin(which: String): String = "chip_logs_origin_$which"
 
-    /** The lines saying an origin was asked and did not answer. */
+    /** The lines saying an origin was asked and did not answer, while the other's lines are shown. */
     const val UNREAD_AGENT = "txt_logs_unread_agent"
     const val UNREAD_DEVICE = "txt_logs_unread_device"
+
+    /** The lines saying whose lines are missing where an origin said no, and the block under them that says why. */
+    const val MISSING_AGENT = "txt_logs_missing_agent"
+    const val MISSING_DEVICE = "txt_logs_missing_device"
+    const val REFUSED_AGENT = "state_logs_agent__refused"
+    const val REFUSED_DEVICE = "state_logs_device__refused"
 
     /** A row's where-from label: `txt_logs_row_origin_<rowKey>`, its value `device` or `agent`. */
     fun rowOrigin(rowKey: String): String = "txt_logs_row_origin_$rowKey"
@@ -766,6 +778,7 @@ internal fun logsCount(state: LogsScreenState): Int? =
  */
 internal fun logsReadState(state: LogsScreenState, origin: LogOrigin): String? = when {
     origin !in state.origins || (state.filter.origin ?: origin) != origin -> null
+    origin in state.refused -> "refused"
     state.error != null || origin in state.silent -> "error"
     origin in state.answered -> if (state.answered[origin] == 0) "empty" else "populated"
     state.isLoading -> "loading"
@@ -781,18 +794,22 @@ data class LogsScreenState(
     /** The one stream: every origin's lines, oldest first, at most [LogsFilter.limit] of them. */
     val logs: List<LogEntryData> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null,
+    /** No origin's route was listed, and why one of them did not answer; null where each of them said no ([refused]). */
+    val error: ReadFailure? = null,
     val filter: LogsFilter = LogsFilter(),
     val searchQuery: String = "",
     val autoScroll: Boolean = true,
     val availableServices: List<String> = emptyList(),
+    /** How often the list reads itself again; 0 where nothing is left to ask by itself. */
     val refreshIntervalSeconds: Int = 10,
-    /** Origins that were asked and did not answer while another did: their lines are not in [logs]. */
+    /** Origins that were asked and did not answer, or said no, and whose lines are not in [logs] by another way; one that said no first. */
     val unread: Set<LogOrigin> = emptySet(),
     /** How many lines each origin's own route gave at the last read, before the search and the cut to one page. */
     val answered: Map<LogOrigin, Int> = emptyMap(),
     /** Origins whose own route was asked at the last read and did not answer, wherever their lines came from in the end. */
     val silent: Set<LogOrigin> = emptySet(),
+    /** Origins that answered no, and why: the owner's stop, too many requests, an account that may not. */
+    val refused: Map<LogOrigin, ReadFailure.Refused> = emptyMap(),
     /** The origins this install has. The where-from filter is drawn when there is more than one. */
     val origins: List<LogOrigin> = listOf(LogOrigin.DEVICE),
     /** The list is not re-reading itself because a call or a ring is live. */

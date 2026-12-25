@@ -297,7 +297,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable("peer_row_${peer.keyId}") { onClick() },
+            .testableWithHandler("peer_row_${peer.keyId}") { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
         ),

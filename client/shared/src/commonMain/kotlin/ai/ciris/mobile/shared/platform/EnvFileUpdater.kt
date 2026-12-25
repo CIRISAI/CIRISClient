@@ -65,7 +65,7 @@ expect class EnvFileUpdater {
      * Updates:
      * - Android: CIRIS_BILLING_GOOGLE_ID_TOKEN
      * - iOS: CIRIS_BILLING_APPLE_ID_TOKEN
-     * - OPENAI_API_KEY (only if in CIRIS proxy mode, not BYOK)
+     * - the key of each provider whose own address is CIRIS's hosted AI, and no other ([envWithSignInToken])
      *
      * Also triggers Python config reload by writing .config_reload file.
      *

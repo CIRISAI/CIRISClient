@@ -30,6 +30,14 @@ class MessageTimeTest {
         assertEquals("2026-12-20 23:15", messageTime("2026-12-21T04:15:00Z", now, TimeZone.of("America/New_York")))
     }
 
+    /** A step of the assistant's timeline: several to a minute, so with its seconds, and by the same clock as a message. */
+    @Test
+    fun aMomentIsSaidToTheSecond() {
+        val step = Instant.parse("2026-12-21T15:05:09.870Z")
+        assertEquals("15:05:09", momentTime(step, utc))
+        assertEquals("00:05:09", momentTime(step, TimeZone.of("Asia/Tokyo")))
+    }
+
     @Test
     fun aValueThatIsNotAnInstantIsShownAsSent() {
         assertEquals("2026-12-19 10:1", messageTime("2026-12-19 10:1", now, utc))

@@ -266,12 +266,10 @@ It writes the page as the three CSD/5 blocks of `FSD/CSD5.md`: what the page
 reads, what it draws in each state, and what a person can do there. Nothing in
 `client/` draws this card (the code gap `authority-delegations-screen-not-built`
 below): `CIRISApp.kt` declares no such screen, and `CIRISApiClient.kt` makes no
-call that writes or reads a `license`- or `grant`-scoped delegation. Two nearby
-screens are not this one. CSD-055's Delegations (`Screen.Delegations`) is the
+call that writes or reads a `license`- or `grant`-scoped delegation. One nearby
+screen is not this one: CSD-055's Delegations (`Screen.Delegations`) is the
 device-code flow, whose calls are `/v1/auth/device/*` (`listDelegations`,
-`createDelegation`). CSD-090's duty conferral lists `license` and `grant` when
-the node's vocabulary sends them and never lets them be ticked, because the
-accord may not confer them (`DutyConferralViewModel.ACCORD_CANNOT_CONFER`).
+`createDelegation`).
 `check_csd5.py` ties a card to its code through the tags its Kotlin draws, so
 the card cannot be gated. The blocks are under draft fences and
 `packaging/check_csd5_drafts.py` walks them: every state they allow, held to
@@ -294,8 +292,8 @@ with who decides, are in 6.7.
 **What was read, and what was not.** Everything here was read from source:
 CIRISServer v0.7.5 (`d8beb4f`), CIRISAgent 3.0.13 (its API routes),
 CIRISConstitution at this repo's pin (`6fb9daef`; the vendored registry says
-`1.0-rc24`) and this repo's `client/` (`CIRISApp.kt`, `CIRISApiClient.kt`,
-`DutyConferralViewModel.kt`). CIRISRegistry's own tree was not read; of it,
+`1.0-rc24`) and this repo's `client/` (`CIRISApp.kt`, `CIRISApiClient.kt`).
+CIRISRegistry's own tree was not read; of it,
 only the copy vendored above. CIRISPersist and CIRISEdge were not read; what
 section 3 says persist v60 and edge do is section 3's. **Nothing was observed
 on a running node**: no node serves an issuance delegation to read (6.1).

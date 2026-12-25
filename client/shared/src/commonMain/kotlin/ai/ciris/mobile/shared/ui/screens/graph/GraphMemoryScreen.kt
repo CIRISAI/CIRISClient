@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -33,6 +35,7 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import ai.ciris.mobile.shared.ui.screens.NOT_READ
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.ui.screens.memoryFailureWord
@@ -86,6 +89,8 @@ fun GraphMemoryScreen(
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var showLayoutPicker by remember { mutableStateOf(false) }
+    // The bar over the picture is as high as its words: what opens under it starts where it ends.
+    var barEnd by remember { mutableStateOf(0) }
 
     // The state of the picture, as CSD-028 names it.
     val body = graphBody(state)
@@ -137,6 +142,7 @@ fun GraphMemoryScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { barEnd = it.height }
                 .padding(8.dp),
             color = GraphColors.BackgroundLight.copy(alpha = 0.9f),
             shape = RoundedCornerShape(8.dp)
@@ -225,7 +231,7 @@ fun GraphMemoryScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 64.dp)
+                    .padding(top = with(LocalDensity.current) { barEnd.toDp() })
                     .padding(horizontal = 8.dp),
                 color = GraphColors.BackgroundLight.copy(alpha = 0.95f),
                 shape = RoundedCornerShape(8.dp)
@@ -410,6 +416,7 @@ fun GraphMemoryScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .saysChosen(state.layout == layout)
                                     .testableClickable("opt_graph_memory_layout.${layout.name.lowercase()}") {
                                         onLayoutChange(layout)
                                         showLayoutPicker = false
@@ -419,10 +426,8 @@ fun GraphMemoryScreen(
                             ) {
                                 RadioButton(
                                     selected = state.layout == layout,
-                                    onClick = {
-                                        onLayoutChange(layout)
-                                        showLayoutPicker = false
-                                    }
+                                    onClick = null, // The row is the button.
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(layout.displayName)

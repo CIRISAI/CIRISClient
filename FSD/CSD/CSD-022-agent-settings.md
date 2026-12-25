@@ -50,8 +50,14 @@ the person's data and key. It is neither of the two acts that clear this device,
 Start over and Erase everything (CSD-039 section 1.1), and its confirm says where
 those are. With no AI assistant it is not drawn. It clears a file in this device's
 own home, so it is for this device's own AI assistant only: it is not drawn while
-another device's CIRIS is open, nor in a browser, which has no such file. On a
-device that has an owner it isn't offered yet (gap `setup-again-with-an-owner`).
+another device's CIRIS is open, nor in a browser, which has no such file. The same
+holds for the first setup of one, "Set up the AI assistant" (`SettingsPlanes.offersSetUp`).
+
+**What opens is the assistant's own steps** (CIRISClient#743; CSD-083 §2.6): its AI
+provider and the review. The person has this page open as the owner, so nothing about
+their CIRIS ID, their sign-in or who sees them is asked or sent. After "again" CIRIS
+starts anew. One mark kept on this device (`AssistantSetupDue`, a yes and nothing else)
+opens the steps once the person is signed in; it goes when they finish or leave.
 
 The screen gates the agent's plane — agent mode, AI
 configuration, the Interface entry, setting up the AI assistant again — and the ground search on the probed
@@ -125,7 +131,8 @@ Read from the Kotlin, not from a run: `ui/screens/SettingsScreen.kt` (the screen
 the assistant is set to and a button for each other one), `viewmodels/SettingsViewModel.kt` (every read and
 write the screen makes; the view model is the app's, so `enter` takes the last visit's search and outcomes
 away) and the Settings arm of `CIRISApp.kt` (what the shell hands the screen). `SettingsPageTest` draws the
-page against an assistant that answers by a script and brings each of its states and outcomes about. Where the
+page against an assistant that answers by a script and brings each of its states and outcomes about;
+`LookSettingsDrawnTest` draws the palettes and brightnesses in every language, and a store that refuses a pick. Where the
 code and this model differ, section 2.2 says so, one gap at a time.
 
 ```yaml csd:inputs
@@ -137,8 +144,8 @@ local:
   # The language menu is open (PreferencesSection, `languageExpanded`).
   language_open:   {type: bool}
   # This device's preferences, kept in SecureStorage and sent nowhere (SettingsViewModel `toggleLiveBackground`,
-  # `toggleForceClassicViz`, `setColorTheme`, `setBrightnessPreference`). Each starts at one value; a pick reaches
-  # the others.
+  # `toggleForceClassicViz`, `setColorTheme`, `setBrightnessPreference`, all four through `LookKeeper`). Each starts at
+  # one value; a pick reaches the others.
   live_background: {type: bool}
   classic_viz:     {type: bool}
   theme:           {type: enum, values: [scarlet, babydoll, vapor, gold, garden, forest, arctic, lapis, eggplant, lime, grim, elite, contrast]}
@@ -158,6 +165,17 @@ local:
   # Setting up the AI assistant again could not delete its configuration.
   reset_failed:    {type: bool}
 reads:
+  # Which of the four preferences above this device kept, asked by each pick (`LookKeeper.notKept`): its store can refuse
+  # one, a locked keyring for example. No route answers it. The app writes a pick as it is made and has the answer when
+  # the write has ended; the model's `failed` and the wait before the answer draw no line.
+  kept:
+    via: local
+    of: [live_background, classic_viz, theme, brightness]
+    carries:
+      live_background: {type: bool, facet: data}
+      classic_viz:     {type: bool, facet: data}
+      theme:           {type: bool, facet: data}
+      brightness:      {type: bool, facet: data}
   # Whether this device's assistant still needs setup. The shell asks at its gate (CIRISApp.kt `brainUnconfigured`)
   # and hands the answer to this screen, which draws false for a read that failed. On a node that names
   # `node:forwards-agent-routes` (server 0.7.4 and later, with an assistant) the assistant's own `cognitive_state`
@@ -223,7 +241,7 @@ writes:
     observed_by: place
   # Set up the AI assistant again (the code: rerun setup). Neither Start over nor Erase everything (CSD-039 section 1.1): it
   # keeps all data and the key. It deletes this device's .env (EnvFileUpdater.deleteEnvFile) and restarts the app into the wizard
-  # (AppRestarter.restartApp; gaps rerun-closes-on-desktop and setup-again-with-an-owner). No route. The configuration it
+  # (AppRestarter.restartApp; gap rerun-closes-on-desktop). No route. The configuration it
   # deletes cannot be put back, so it is confirmed (L6).
   rerun_setup:
     via: local
@@ -257,6 +275,7 @@ instances:
       error:     "config = failed"
       populated: config_read
     was: {loading: settings_loading}
+  # After a removal assistant 3.1.3 answers `none` (no provider: "Not set") or `ciris` (only CIRIS's hosted AI is left: as the hosted AI).
   - {id: ai_route, primitive: FieldRow, of: config, present: config_read}
   # The assistant's mode (AgentModeSection): the read's state; the mode it is set to, as a line; a button for each
   # other mode (csd:acts); and the last switch's outcome.
@@ -303,11 +322,21 @@ instances:
   - {id: communities_card, primitive: CardShell, slots: [title], was: {title: txt_settings_local_communities_title}}
   - {id: communities, primitive: Choice, var: communities, was: "opt_settings_local_communities.${tagKey.first}"}
   - {id: communities_unanswered, primitive: FieldRow, present: "communities = unanswered", was: txt_settings_local_communities_unanswered}
-  # Display (DisplaySettingsSection). Classic visualization is offered only over the live background.
-  - {id: live_background, primitive: Choice, var: live_background, was: switch_live_background}
-  - {id: classic_viz, primitive: Choice, var: classic_viz, enabled: live_background, was: switch_force_classic_viz}
-  - {id: theme, primitive: Choice, var: theme, was: "chip_color_$theme"}
-  - {id: brightness, primitive: Choice, var: brightness, was: "chip_brightness_$pref"}
+  # Display (DisplaySettingsSection). Classic visualization is offered only over the live background. The palettes and the
+  # brightnesses are drawn by their names in the person's language (mobile.settings_palette_*, mobile.settings_brightness_*)
+  # and kept by their ids.
+  - {id: live_background, primitive: Choice, var: live_background, on_change: [{ask: kept}], was: switch_live_background}
+  - {id: classic_viz, primitive: Choice, var: classic_viz, enabled: live_background, on_change: [{ask: kept}], was: switch_force_classic_viz}
+  - {id: theme, primitive: Choice, var: theme, on_change: [{ask: kept}], was: "chip_color_$theme"}
+  - {id: brightness, primitive: Choice, var: brightness, on_change: [{ask: kept}], was: "chip_brightness_$pref"}
+  # Under a pick this device did not keep, with the setting's own name: "Some changes didn't save on this device (Color
+  # Palette). They'll go back to their previous values next time the app starts." (mobile.viz_settings_save_error, the
+  # sentence of CSD-026). A pick of the same setting that is kept takes it away. In the app the line outlives a visit: the
+  # device still holds the older value.
+  - {id: live_background_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.live_background"}
+  - {id: classic_viz_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.classic_viz"}
+  - {id: theme_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.theme"}
+  - {id: brightness_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.brightness"}
   # Its confirmation: what it clears (the AI assistant's settings), what it keeps (conversations, memory, audit logs, the
   # key), and where clearing data is, from mobile.settings_ai_setup_again_confirm and _body. Its note is for a computer
   # only, where the app closes (mobile.settings_ai_setup_again_closes; gap rerun-closes-on-desktop).
@@ -339,8 +368,8 @@ acts:
   # A failed read of the mode or of where you are is offered again, under its error.
   - {id: mode_retry, present: "mode = agent and agent_mode = failed", effect: [{ask: agent_mode}]}
   - {id: place_retry, present: "mode = agent and place = failed", effect: [{ask: place}]}
-  # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): straight to Setup (CSD-083). On a
-  # device with an owner that wizard can't end in an assistant (gap setup-again-with-an-owner).
+  # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): the assistant's own steps
+  # (CSD-083 section 2.6). Not drawn with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUp`).
   - {id: set_up_agent, present: "mode = node and setup = ok and setup.unconfigured", effect: [{leave: true}], was: btn_set_up_agent}
   # The LLM settings (CSD-021).
   - {id: llm_settings, present: "mode = agent", effect: [{leave: true}], was: btn_llm_settings}
@@ -407,7 +436,7 @@ acts:
   # Sign out hands to the shell's sign-out, as CSD-037's does (CSD-149; CSD-037 section 2.5).
   - {id: sign_out, effect: [{leave: true}], was: btn_logout}
   # Set up the AI assistant again: with none, there is no configuration to delete. It deletes this device's own, so it is
-  # drawn neither with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUpAgain`); `mode` tells no
+  # drawn neither with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUp`); `mode` tells no
   # such devices apart.
   - {id: rerun, present: "mode = agent", effect: [{set: {reset_failed: false}}, {open: rerun_confirm}], was: btn_rerun_setup}
   # Data management (CSD-039) and consent (CSD-053).
@@ -433,9 +462,10 @@ parts:
     instances: [place_needs_agent, place_state, read_place, place_retry, search, search_now, places_state, pick_place,
       clear_search, place_not_saved, place_unknown]
   device:
-    inputs: [mode, language_open, live_background, classic_viz, theme, brightness, communities]
+    inputs: [mode, language_open, live_background, classic_viz, theme, brightness, kept, communities]
     instances: [page, language, pick_language, communities_card, communities, communities_unanswered,
-      live_background, classic_viz, theme, brightness, sign_out, data_management, consent, app_info, app_version]
+      live_background, live_background_unsaved, classic_viz, classic_viz_unsaved, theme, theme_unsaved, brightness,
+      brightness_unsaved, sign_out, data_management, consent, app_info, app_version]
 ```
 
 ### 2.2 Where the code differs from the card
@@ -467,16 +497,10 @@ isn't offered there, and the door for an AI assistant that isn't set up yet lead
   decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: rerun-closes-on-desktop
   card: 'once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone'
-  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again: the act is offered only where it does (setup-again-with-an-owner)'
+  code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again and signed in'
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
   open_while: 'settings_ai_setup_again_closes'
-- id: setup-again-with-an-owner
-  card: 'with an AI assistant a person can set it up again: `rerun` clears its settings and the wizard sets it up anew; and where it isn''t set up yet, `set_up_agent` opens the wizard that does it'
-  code: 'on a device that has an owner, in practice every device whose settings a person can open, setup doesn''t open at the next start (`checkFirstRunStatus`, CIRISApp.kt), and the wizard''s Apply ends on the owner''s sign-in without sending the AI assistant''s setup (`settleOnOwnedNode`, SetupApply.kt; CSD-147 `r_agent`). `rerun` would take the AI assistant away for good, so it isn''t offered there (`SettingsPlanes.offersSetUpAgain`); `set_up_agent` is, and ends on that sign-in. The assistant would take its setup there (section 2.3)'
-  issue: 'CIRISClient#743'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
-  open_while: 'setupOpensAtStart'
 ```
 
 The code's confirm before a switch, as the model would hold it if it were ruled for. It is not gated:
@@ -515,7 +539,7 @@ This screen draws no attestation: the unused `TrustSecurityCard` was deleted fro
 
 ### 2.3 What was seen on a node, and what was read
 
-One run is behind this card, for the gap `setup-again-with-an-owner` (2026-12-24, a test device with an owner and
+One run is behind this card, for the assistant's setup on a device with an owner (2026-12-24, a test device with an owner and
 assistant 3.1.1, no network). With the assistant's .env deleted and CIRIS started again, `GET /v1/setup/status` said
 `setup_required: false`, there was no claim PIN file, and `POST /v1/self/identity`, the wizard's first step, was
 refused (409 `self_identity.alias_held` under the owner's name, `self_identity.owner_held` under another).
@@ -664,7 +688,8 @@ the verified rung is a device test.
    CIRISClient#605). `GET /v1/setup/status` is about the node itself (CIRISServer
    `src/auth/bootstrap.rs` `setup_status`) and says no once the node is claimed; it
    is asked only where that name is missing, and an app with an assistant on such a
-   node is refused before anything is drawn (`NodeTooOldForAppScreen`).
+   node is refused before anything is drawn (`NodeTooOldForAppScreen`), as a node
+   of the 0.5 line is on every install (CSD-080 §2.4).
 
 ## 7. Open questions (who decides)
 

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "c2bb344907232ff08fe6813292b24045a9efe354",
+  "commit": "7b92049b7eb6a16c3bf3d68a23134f623875ce91",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -99,75 +99,35 @@
   }
  ],
  "totals": {
-  "cards": 109,
+  "cards": 107,
   "stages": {
    "envisioned": 9,
-   "sketched": 18,
-   "building": 75,
-   "testable": 7,
+   "sketched": 19,
+   "building": 73,
+   "testable": 6,
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 90,
-  "model_draft": 19,
-  "cases": 1991,
-  "cases_tested": 1378,
-  "gaps": 271,
-  "cards_with_gaps": 89,
-  "flows_running": 11,
+  "model_checked": 87,
+  "model_draft": 20,
+  "cases": 1952,
+  "cases_tested": 1379,
+  "gaps": 240,
+  "cards_with_gaps": 86,
+  "flows_running": 10,
   "flows_agent": 3,
-  "flows_draft": 37,
-  "passed_somewhere": 11,
-  "passed_everywhere": 11,
+  "flows_draft": 35,
+  "passed_somewhere": 0,
+  "passed_everywhere": 0,
   "per_platform": {
-   "linux": 11,
-   "windows": 11,
-   "macos": 11,
-   "android": 11,
-   "ios": 11
+   "linux": 0,
+   "windows": 0,
+   "macos": 0,
+   "android": 0,
+   "ios": 0
   }
  },
- "runs": [
-  {
-   "run": 50812987883,
-   "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-   "date": "2026-12-21T13:38:09Z",
-   "event": "schedule",
-   "spec": "five_platform",
-   "legs": {
-    "android": {
-     "verdict": "pass",
-     "client": "0.6.18",
-     "server": "v0.7.5",
-     "host": "Android emulator"
-    },
-    "ios": {
-     "verdict": "pass",
-     "client": "0.6.18",
-     "server": "v0.7.5",
-     "host": "iOS simulator"
-    },
-    "linux": {
-     "verdict": "pass",
-     "client": "0.6.18",
-     "server": "v0.7.5",
-     "host": "CI runner"
-    },
-    "macos": {
-     "verdict": "pass",
-     "client": "0.6.18",
-     "server": "v0.7.5",
-     "host": "CI runner"
-    },
-    "windows": {
-     "verdict": "pass",
-     "client": "0.6.18",
-     "server": "v0.7.5",
-     "host": "CI runner"
-    }
-   }
-  }
- ],
+ "runs": [],
  "languages": {
   "count": 29,
   "list": [
@@ -483,156 +443,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_005_people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      },
-      {
-       "check": "people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_005_people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      },
-      {
-       "check": "people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_005_people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      },
-      {
-       "check": "people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_005_people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      },
-      {
-       "check": "people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_005_people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      },
-      {
-       "check": "people",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -667,106 +482,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_006_receipt",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_006_receipt",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_006_receipt",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_006_receipt",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_006_receipt",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -851,106 +571,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_008_notes_to_self",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_008_notes_to_self",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_008_notes_to_self",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_008_notes_to_self",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_008_notes_to_self",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -1285,12 +910,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2377,
+    "states": 34213,
     "parts": 3
    },
    "cases": {
-    "total": 24,
-    "tested": 20
+    "total": 26,
+    "tested": 21
    },
    "gaps": [
     {
@@ -1308,14 +933,8 @@
     {
      "id": "rerun-closes-on-desktop",
      "card": "once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone",
-     "code": "on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again: the act is offered only where it does (setup-again-with-an-owner)",
+     "code": "on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again and signed in",
      "issue": "CIRISClient#703"
-    },
-    {
-     "id": "setup-again-with-an-owner",
-     "card": "with an AI assistant a person can set it up again: `rerun` clears its settings and the wizard sets it up anew; and where it isn't set up yet, `set_up_agent` opens the wizard that does it",
-     "code": "on a device that has an owner, in practice every device whose settings a person can open, setup doesn't open at the next start (`checkFirstRunStatus`, CIRISApp.kt), and the wizard's Apply ends on the owner's sign-in without sending the AI assistant's setup (`settleOnOwnedNode`, SetupApply.kt; CSD-147 `r_agent`). `rerun` would take the AI assistant away for good, so it isn't offered there (`SettingsPlanes.offersSetUpAgain`); `set_up_agent` is, and ends on that sign-in. The assistant would take its setup there (section 2.3)",
-     "issue": "CIRISClient#743"
     }
    ],
    "flows": [],
@@ -1329,19 +948,19 @@
   },
   {
    "id": "CSD-023",
-   "title": "Config (what this node is running, and what a root asks of it)",
+   "title": "Config (what this node is running)",
    "file": "FSD/CSD/CSD-023-config.md",
    "group": "more",
    "where": "More › this device",
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2828,
+    "states": 208,
     "parts": 0
    },
    "cases": {
-    "total": 18,
-    "tested": 18
+    "total": 14,
+    "tested": 14
    },
    "gaps": [
     {
@@ -1349,18 +968,6 @@
      "card": "Save puts the change in front of the person (sheet_config_edit) and the PUT is sent only from its confirm: the gate reads a supersede by its cell's boolean (CSD5.md §4). CC's cell confirms a supersede only when it widens the row's scope, and a config row stays at self, so when the gate reads by_scope_change this sheet leaves the card and the gap closes with it",
      "code": "the dialog's Save calls onUpdateConfig at once and closes the dialog",
      "issue": "CIRISClient#734"
-    },
-    {
-     "id": "mesh-asked-ungated",
-     "card": "the mesh plane is asked of a 0.5.x node; a node that reports \"edition\": 2 has no mesh-config route, and the section says the plane is not on this device",
-     "code": "MeshConfigViewModel asks GET /v1/mesh-config of every node, edition 2 included (docs/handoff/server-routes-v0.7.5-2026-12-21.txt lists the call as unserved)",
-     "issue": "CIRISClient#711"
-    },
-    {
-     "id": "mesh-reread-keeps-plane",
-     "card": "a read of the mesh plane in flight draws loading and nothing of the previous answer (L3)",
-     "code": "the progress affordance is drawn only while no plane is held; a re-read keeps the previous plane, and a failed re-read keeps it drawn under the read-failed words",
-     "issue": "CIRISClient#732"
     }
    ],
    "flows": [],
@@ -1423,22 +1030,10 @@
    },
    "gaps": [
     {
-     "id": "planes-drawn-as-composed",
-     "card": "an edition-2 node answers the state read with six blocks (node, owner, mesh, rooms, disk, lifecycle), drawn one card per block (card_system_plane.<block>) with its facts or the reason the node could not read it; 0.5's composed cards are drawn only for a 0.5 answer, told apart by the node's edition",
-     "code": "getNodeOperatorState decodes every 200 as 0.5's NodeOperatorState (decodeFederationEnvelope, which ignores unknown keys, and every member has a default), so a v0.7.5 answer is drawn as a 0.5 reading with nothing in it: a band chip that says UNKNOWN, the client's default and not the node's word, \"Read at\" with no time, and trace plane and ingest cards that say the answer carried no such reading. The six blocks the node sent are drawn nowhere",
-     "issue": "CIRISClient#729"
-    },
-    {
      "id": "poll-keeps-answer",
      "card": "the timed reads are `ask`s, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read",
      "code": "startPolling asks the health and the AI assistant's reads every REFRESH_INTERVAL_MS (5 s) and the node's state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "services-grid-never-drawn",
-     "card": "the AI assistant's services are summed up on this screen (section 2, health:liveness:{version}, proposed:system_services_health), from what the node's health carries of them; whether this screen or Services (CSD-016) draws them is open (section 6)",
-     "code": "getUnifiedTelemetry sets services to an empty map (the overview carries none), so systemData.services is always empty and ServicesHealthGrid is never drawn; the node's health carries the AI assistant's services summary (CIRISServer src/health.rs, folded_health) and getSystemHealth does not read it",
-     "issue": "CIRISClient#729"
     }
    ],
    "flows": [
@@ -1568,7 +1163,7 @@
    },
    "cases": {
     "total": 13,
-    "tested": 11
+    "tested": 13
    },
    "gaps": [
     {
@@ -1576,12 +1171,6 @@
      "card": "the result line names a place the person can reach (§2.3)",
      "code": "on an iPhone whose app keeps UIFileSharingEnabled off (CIRISAgent's), Files does not list the app's folder, so the line names the app and the file alone and Share (§2.4) is the way out. Saving through the system's own sheet, where the person picks the folder, would name a place",
      "issue": "CIRISClient#713"
-    },
-    {
-     "id": "refusals-drawn-as-failed",
-     "card": "a no is the block's refused state, with its own sentence: the owner's stop (423, detail.kind stopped_by_owner), the AI assistant's 429, and the device route's 403 to a caller on another computer without the owner's session",
-     "code": "getSystemLogs and getNodeOwnLogs throw on every status but 2xx, and the view model keeps the message alone, so each is drawn as a read that failed: whose lines are missing, or \"Couldn't read this\" with the status under it",
-     "issue": "CIRISClient#699"
     },
     {
      "id": "poll-keeps-answer",
@@ -1891,156 +1480,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_037_devices_and_keys",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      },
-      {
-       "check": "csd_037_sign_out_from_me",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_037_devices_and_keys",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      },
-      {
-       "check": "csd_037_sign_out_from_me",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_037_devices_and_keys",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      },
-      {
-       "check": "csd_037_sign_out_from_me",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_037_devices_and_keys",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      },
-      {
-       "check": "csd_037_sign_out_from_me",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_037_devices_and_keys",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      },
-      {
-       "check": "csd_037_sign_out_from_me",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -2416,106 +1860,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_047_network_content",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_047_network_content",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_047_network_content",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_047_network_content",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_047_network_content",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -2651,14 +2000,7 @@
     "total": 9,
     "tested": 9
    },
-   "gaps": [
-    {
-     "id": "stats-strip-unread",
-     "card": "the hub draws no figure that no read stands behind (CSD/5 L4): a cell is a number this device read, or it is not drawn. Open, the client lead to decide: read the strip (the peer counts are in the identity answer, the rest in GET /v1/federation/metrics, which the Interfaces and Queue tiles already read) or take it out",
-     "code": "StatsStrip draws four cells, Peers, Transports, Queue and Errors, each a fixed not-read dash with no read behind it, on every visit",
-     "issue": "CIRISClient#717"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -3130,14 +2472,8 @@
      "issue": "CIRISClient#732"
     },
     {
-     "id": "menu-items-disabled-no-reason",
-     "card": "found_accord and confer_duty are absent unless their condition holds (L5: an act that is not the reader's is absent, a disabled one says why)",
-     "code": "both are drawn disabled in a [+ New] menu, with no reason, when family is null or non-null respectively",
-     "issue": "CIRISClient#732"
-    },
-    {
      "id": "edition1-retired-acts",
-     "card": "admit, add-canonical, bless-CI, re-mint, re-scrub, co-scrub paste, found-accord and confer-duty are removed on v62",
+     "card": "admit, add-canonical, bless-CI, re-mint, re-scrub and co-scrub paste are removed on v62",
      "code": "they are removed for edition-2 and unknown nodes (AccordEditionGate) and still offered to edition-1 (0.5.x) nodes, which serve them",
      "issue": "CIRISClient#732"
     },
@@ -3182,257 +2518,6 @@
     {
      "name": "csd_067_final_genesis",
      "path": "testing/flows/drafts/csd-067-final-genesis.yaml",
-     "runs": "draft"
-    }
-   ],
-   "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
-   }
-  },
-  {
-   "id": "CSD-068",
-   "title": "Provision Accord Holder (the custody floor, in three steps)",
-   "file": "FSD/CSD/CSD-068-provision-accord-holder.md",
-   "group": "more",
-   "where": "More › rules",
-   "stage": "testable",
-   "model": {
-    "kind": "checked",
-    "states": 454,
-    "parts": 0
-   },
-   "cases": {
-    "total": 5,
-    "tested": 1
-   },
-   "gaps": [
-    {
-     "id": "custody-tier",
-     "card": "custody is hardware_class + pq_custody: removable_offline + a DER chain, inside the self-signed key:record",
-     "code": "the provisioning screen reads custody_tier (portable_2fa) from a separate custody attestation; it is offered to edition-1 nodes only (AccordEditionGate)",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "holder-registration",
-     "card": "there is no registration: a holder is seated only by a bundle that names its record",
-     "code": "the client still has POST /v1/accord/holder, used for edition-1 nodes only",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "provision-no-confirm",
-     "card": "the call signs the holder's own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet's confirm sends (§2.3; provisional while the cell's undo is gap)",
-     "code": "btn_provision_holder_submit calls viewModel.provision() at the press; no sheet stands in front of it",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "provision-outcome-by-text",
-     "card": "a refusal is drawn as the node's answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and the token is read again",
-     "code": "every exception, a timeout included, goes through plainLanguageError, which picks the sentence by matching substrings of the message (no reason id: the 0.5.x node sends `{error}` with none), into the one provision_holder_error line; nothing is read again",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "submit-disabled-no-reason",
-     "card": "a disabled Provision says which step is missing (the acknowledgement, the key id or the USB folder)",
-     "code": "the button greys out and draws no reason; the three sentences (mobile.provision_holder_err_ack, _err_key_id, _err_usb) are drawn only by provision(), which the disabled button never calls",
-     "issue": "CIRISClient#732"
-    }
-   ],
-   "flows": [
-    {
-     "name": "csd_068_provision_accord_holder",
-     "path": "testing/flows/csd-068-provision-accord-holder.yaml",
-     "runs": "every leg"
-    }
-   ],
-   "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_068_provision_accord_holder",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_068_provision_accord_holder",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_068_provision_accord_holder",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_068_provision_accord_holder",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_068_provision_accord_holder",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
-   }
-  },
-  {
-   "id": "CSD-069",
-   "title": "Accord Genesis Ceremony (six keys, three humans, one artifact)",
-   "file": "FSD/CSD/CSD-069-accord-ceremony.md",
-   "group": "more",
-   "where": "opens from Accord, More › rules",
-   "stage": "building",
-   "model": {
-    "kind": "checked",
-    "states": 5482,
-    "parts": 0
-   },
-   "cases": {
-    "total": 15,
-    "tested": 0
-   },
-   "gaps": [
-    {
-     "id": "family-envelope-ceremony",
-     "card": "obsolete on v62: no family envelope, no co-signed family, no assembled genesis",
-     "code": "the client still calls genesis/envelope, genesis/assemble and family/cosign, for edition-1 nodes only; a v62 or unknown node gets the offline-ceremony note instead of the screen (AccordEditionGate)",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "provision-no-confirm",
-     "card": "a provision has the token sign the holder's own key record, whose CC cell (key:record attest) is confirmed, so Provision opens a confirm sheet that states the key id and the USB folder, and the sheet's confirm sends (section 2.4; provisional while the cell's undo is gap)",
-     "code": "btn_ceremony_provision calls viewModel.provisionCurrent() at the press; no sheet stands in front of it",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "assemble-no-confirm",
-     "card": "Assemble puts the founders' genesis at the federation, which widens, so it opens a confirm sheet and the sheet's confirm sends (section 2.4; the row's family is provisional)",
-     "code": "btn_ceremony_assemble calls viewModel.assemble() at the press; no sheet stands in front of it",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "ceremony-outcome-by-text",
-     "card": "a refusal is drawn as the node's answer; a call that got no answer (a timeout, a 5xx, no connection) is drawn as not known, apart from a refusal, and something is read again (the token after a provision or a co-sign, the accord family after an assemble); the touch instruction is not left on screen once the call has ended",
-     "code": "every exception of provision, co-sign and assemble goes through plainLanguageError, which picks an English sentence by matching substrings of the message (the 0.5.x node sends `{error}` with no id; a 403 from the owner gate is told \"must run on the node's own host\"), into the one accord_ceremony_error line, and several of those sentences say \"node\" to the person; nothing is read again; while a provision runs its \"Provisioning … TOUCH your YubiKey\" instruction is the accord_ceremony_notice line, and a failed provision leaves it drawn beside the error; Assemble does not clear the last co-sign's notice, so it stays beside a failed assemble",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "register-at-answer",
-     "card": "a write is sent at a press, with its own three outcomes drawn (CSD5.md section 4, L12 and the three outcomes); the blocks have no registration, because the screen has no press for it",
-     "code": "provisionCurrent() sends POST /v1/accord/holder from the provision's answer, swallows a refusal or no answer into the notice (\"registration deferred to verify\") and advances to the next slot either way",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "last-slot-twice",
-     "card": "one roster row per slot (L1): a slot provisioned is not provisioned again",
-     "code": "after a failed or declined envelope the last slot's form comes back; provisioning it again appends a second ProvisionedKey for the same slot, so row_ceremony_slot_<label> is drawn twice and the holder touches the token again",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "spinner-tag-twice",
-     "card": "one progress line, drawn once (L1)",
-     "code": "the spinner is drawn inside whichever button is busy; while the last co-sign runs with Assemble already offered, both the co-sign and the assemble buttons draw it (only the co-sign one is tagged then)",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "disabled-no-reason",
-     "card": "a disabled Provision, Co-sign or Assemble says why beside it (the keys named in section 2.4 acts: what is missing, or that a call is running)",
-     "code": "each button greys out and draws no reason of its own; the insert note above the Provision button is drawn whatever the state, and Assemble, disabled only while a call runs, says nothing",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "ceremony-messages-english",
-     "card": "the step notices and the plain-language errors are localized by the screen, from a key plus the node's detail (the shape ProvisionAccordHolderViewModel uses, CSD-068 section 2.2)",
-     "code": "AccordCeremonyViewModel composes its notices and errors as English literals (\"Provisioning A1… TOUCH your YubiKey…\", the plainLanguageError sentences, \"Couldn't build the genesis envelope: …\")",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "screen-english",
-     "card": "the touch prompt, and what a check mark is spoken as, are in the person's language, from the locale bundle, as the token banner is",
-     "code": "TouchYubiKeyPrompt draws \"👆 Touch your YubiKey now\" and its sentence as English literals, and the check mark of a finished tier is spoken as \"Done\"",
-     "issue": "CIRISClient#732"
-    }
-   ],
-   "flows": [
-    {
-     "name": "csd_069_accord_ceremony",
-     "path": "testing/flows/drafts/csd-069-accord-ceremony.yaml",
      "runs": "draft"
     }
    ],
@@ -3512,12 +2597,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 398,
+    "states": 1262,
     "parts": 0
    },
    "cases": {
-    "total": 18,
-    "tested": 18
+    "total": 20,
+    "tested": 20
    },
    "gaps": [
     {
@@ -3629,6 +2714,12 @@
      "issue": "CIRISClient#735"
     },
     {
+     "id": "owner-steps-not-modelled",
+     "card": "every way into the wizard is one the model follows",
+     "code": "a signed-in owner opens it on Your agent, for the assistant alone (`IdentityPath.OWNER`, section 2.6); the model starts at step 1 and knows two paths. A third would come on top of 2,575,464 states of a bound of 3,000,000, and on top of CSD-147; what it takes was not measured. Your agent as a card of its own, which CIRISClient#615 names, would hold both ways in",
+     "issue": "CIRISClient#615"
+    },
+    {
      "id": "named-provider-rows-not-modelled",
      "card": "a provider with a key is \"Another provider\" (`other_provider`, the agent's `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled \"Another provider\"; 3,498,000 with \"Another provider\" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000",
      "code": "the provider question draws four named rows beside \"Another provider\" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider's own address",
@@ -3655,106 +2746,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -3771,7 +2767,7 @@
    },
    "cases": {
     "total": 22,
-    "tested": 17
+    "tested": 18
    },
    "gaps": [
     {
@@ -3784,6 +2780,12 @@
      "id": "phone-node-not-ended",
      "card": "Stop ends the node this app runs on this device, and Restart ends it and starts it again: on a phone as on a desktop",
      "code": "on Android and iOS the node runs inside the app's own process, and the runtime's shutdown() only forgets it there, so neither press ends it. The app asks the address whether something still answers, and says that CIRIS is still running and that the app couldn't stop it. Android's own start can end a running node, through its local shutdown route (PythonRuntime.android.kt, shutdownExistingServer); neither press uses that",
+     "issue": "CIRISClient#714"
+    },
+    {
+     "id": "parts-stay-with-the-first-device",
+     "card": "this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do",
+     "code": "Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after \"Connected to ...\" the app's requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)",
      "issue": "CIRISClient#714"
     }
    ],
@@ -3946,105 +2948,6 @@
    }
   },
   {
-   "id": "CSD-090",
-   "title": "Duty Conferral (two holders hand someone the authority to moderate)",
-   "file": "FSD/CSD/CSD-090-duty-conferral.md",
-   "group": "more",
-   "where": "opens from Accord, More › rules",
-   "stage": "building",
-   "model": {
-    "kind": "checked",
-    "states": 19618,
-    "parts": 5
-   },
-   "cases": {
-    "total": 19,
-    "tested": 0
-   },
-   "gaps": [
-    {
-     "id": "duty-from-accord",
-     "card": "duties come from the trust root (trust:confers:v1), not the accord",
-     "code": "the client confers duties through accord duty/propose and duty/cosign on edition-1 nodes; on v62 and unknown nodes the card is not offered and the screen shows the edition note (AccordEditionGate), and no trust-root conferral is built",
-     "issue": "CIRISClient#441"
-    },
-    {
-     "id": "checks-at-press",
-     "card": "Propose is offered once a subject, at least one duty, a holder and a USB folder are given and no call is out; Cosign once a partial is held and not yet adopted, a holder and a USB folder are given and no call is out; a disabled one says why beside it (section 2.1)",
-     "code": "Propose is enabled whenever no call is out and Cosign whenever a partial is held and no call is out; each checks the form at the press and writes an English sentence into the duty_error line (\"Enter the fed-ID (key_id) of the self ...\", \"Pick at least one duty ...\", \"Enter the accord holder's key_id and the ML-DSA USB folder ...\"); neither draws a reason, and the keys section 2.1 names are the closest ones the bundle has",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "cosign-after-adopted",
-     "card": "once the grant is adopted there is nothing left to co-sign: Cosign is disabled",
-     "code": "applyResult keeps the partial the adopting answer returns (the 0.5.x node always sends one, src/accord_duty.rs:582-591), so Cosign stays enabled after adoption and a further holder's press sends the adopted partial again",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "cosign-no-confirm",
-     "card": "the co-signature that can adopt the grant puts the duty edge down at the federation, which CC's cell confirms (trust:{job}:{version} authorize, provisional), so Cosign opens a confirm sheet that states the grant (subject, duties, depth), the holder and the USB folder, and the sheet's confirm sends (section 2.1)",
-     "code": "btn_duty_cosign calls viewModel.cosign() at the press; no sheet stands in front of it",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "partial-outlives-form",
-     "card": "the held partial was signed over the subject, duties and depth of its propose; editing any of them lets go of it, so a co-signature never signs values the form no longer shows (CSD5.md L12)",
-     "code": "setSubjectKeyId, toggleDuty and setDelegationDepth change the form and keep the partial; Cosign then signs the partial's subject, duties and depth while the form shows the new ones",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "duty-outcome-by-text",
-     "card": "a refusal is drawn by its reason id (the 0.5.x node answers `{error, reason_id}`, src/accord_duty.rs:160-166); a call that got no answer (a timeout, no connection, a 5xx) is drawn apart from a refusal as not known, and the token is asked again",
-     "code": "propose and cosign throw on any non-2xx with the status and up to 200 characters of the raw body; friendly() picks an English sentence by matching \"401\", \"403\", \"404\" or \"timed out\" in that text and otherwise draws \"<prefix>: <message>\", raw body included, in the one duty_error line; two of its sentences say \"node\" to the person, and the 403 one tells them to sign in as the owner, where the 0.5.x route's 403 is its loopback guard (src/compose.rs:1959-1961); nothing is read again",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "outcome-out-of-view",
-     "card": "what a proposal or a co-signature came to is said where the person who pressed looks",
-     "code": "duty_error is drawn at the top of the page, above the token's banner, and Propose and Cosign stand at its end: in a window of 1200 by 800 a refused press changes nothing in view (seen in the app on 2026-12-24)",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "roster-failure-as-none",
-     "card": "a holder roster not answered yet is said to be read, and one that could not be read is said as such, each apart from a roster the node answered empty",
-     "code": "the screen provides no LocalAccordRosterRead, so HolderSignInputs reads ANSWERED and draws \"No accord holders on this device yet.\" while the roster is still being read and for a failed read too; the view model logs the failure and leaves the list empty",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "menu-source-unsaid-while-asking",
-     "card": "the duty menu says it is this app's own copy whenever it is not the node's set, which includes before the node has answered",
-     "code": "DutySourceLine draws nothing for CatalogueSource.NotLoaded, so until GET /v1/vocabulary answers the compiled list is drawn as if it were the node's",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "ladder-source-unsaid",
-     "card": "the \"what this unlocks\" read-out says when it is this app's compiled ladder (GET /v1/operations not answered, or failed)",
-     "code": "the read-out is drawn from LadderRung.fallback() until the node answers and after a failed read, under duty.ladder_note, which says the rungs are this device's own; the view model's ladderSource is read by no screen",
-     "issue": "CIRISClient#732"
-    },
-    {
-     "id": "source-stale-on-return",
-     "card": "each visit asks who is conferring afresh and draws the loading line until it is answered",
-     "code": "the view model lives as long as the app (CIRISApp.kt:1694); load() asks the family again without clearing the last answer, so on a later visit the family (or the last error) is drawn while the new read is out",
-     "issue": "CIRISClient#732"
-    }
-   ],
-   "flows": [
-    {
-     "name": "csd_090_duty_conferral",
-     "path": "testing/flows/drafts/csd-090-duty-conferral.yaml",
-     "runs": "draft"
-    }
-   ],
-   "proof": {
-    "linux": null,
-    "windows": null,
-    "macos": null,
-    "android": null,
-    "ios": null
-   }
-  },
-  {
    "id": "CSD-091",
    "title": "User chat (one room, two people, every message an attestation)",
    "file": "FSD/CSD/CSD-091-user-chat.md",
@@ -4132,106 +3035,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_092_share_contact_code",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_092_share_contact_code",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_092_share_contact_code",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_092_share_contact_code",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_092_share_contact_code",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -4974,106 +3782,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_110_two_person_chat",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_110_two_person_chat",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_110_two_person_chat",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_110_two_person_chat",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_110_two_person_chat",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -5365,106 +4078,11 @@
     }
    ],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_133_my_devices",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_133_my_devices",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "csd_133_my_devices",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "csd_133_my_devices",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "csd_133_my_devices",
-       "kind": "flow",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -6003,118 +4621,23 @@
     {
      "id": "link-no-reread",
      "card": "a link that got no answer is read back before the line says it did not land",
-     "code": "OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner's linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)",
+     "code": "OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing: the node (0.7.8) has no route that lists an owner's linked sign-ins (CIRISServer#1064). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)",
      "issue": "CIRISClient#739"
     },
     {
      "id": "options-no-reread",
      "card": "privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land",
-     "code": "SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing",
+     "code": "SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing: the node (0.7.8, src/setup_options.rs) answers that read with what can be chosen and its defaults, before a choice and after one, and never with what it keeps. Sending the same options again is harmless: they take the place of the ones before",
      "issue": "CIRISClient#739"
     }
    ],
    "flows": [],
    "proof": {
-    "linux": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "windows": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "macos": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "CI runner",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "CI runner"
-      }
-     ],
-     "not_run": []
-    },
-    "android": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "Android emulator",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "Android emulator"
-      }
-     ],
-     "not_run": []
-    },
-    "ios": {
-     "verdict": "pass",
-     "run": 50812987883,
-     "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-     "date": "2026-12-21T13:38:09Z",
-     "host": "iOS simulator",
-     "checks": [
-      {
-       "check": "first run",
-       "kind": "first run",
-       "verdict": "pass",
-       "run": 50812987883,
-       "url": "https://github.com/CIRISAI/CIRISClient/actions/runs/50812987883",
-       "date": "2026-12-21T13:38:09Z",
-       "client": "0.6.18",
-       "host": "iOS simulator"
-      }
-     ],
-     "not_run": []
-    }
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
    }
   },
   {
@@ -6149,7 +4672,7 @@
     {
      "id": "shell-moderation-everyone",
      "card": "Moderation's Everyone form is under More, rules (section 2.7); its group form is on the group's page",
-     "code": "More's rules row holds Accord, ProvisionAccordHolder and Constitutional only, so Moderation is reached from a group's page and from a message in a chat, never in its Everyone form; the node does not serve that form yet",
+     "code": "More's rules row holds Accord and Constitutional only, so Moderation is reached from a group's page and from a message in a chat, never in its Everyone form; the node does not serve that form yet",
      "issue": "CIRISServer#1035"
     }
    ],
@@ -6184,6 +4707,34 @@
      "card": "the 15 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the section goes on every timed read",
      "code": "the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-094 have it)",
      "issue": "CIRISClient#735"
+    }
+   ],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-151",
+   "title": "Modules (what this device runs beyond being a device, and the switch for each)",
+   "file": "FSD/CSD/CSD-151-modules.md",
+   "group": "unplaced",
+   "where": "no screen of its own yet",
+   "stage": "sketched",
+   "model": {
+    "kind": "draft"
+   },
+   "cases": null,
+   "gaps": [
+    {
+     "id": "modules-list-not-built",
+     "card": "the list of the modules this device's build carries, each with its manifest, its switch and its state (the draft's read `modules`), and a switch for each (the draft's writes `turn_on` and `turn_off`)",
+     "code": "no screen draws this card and the client makes no call for it (nothing under client/ names a /v1/modules path). No node serves one: CIRISServer next/0.7.8 (7d7fee6) has no module set and no /v1/modules in routes.tsv, and a node runs at most one adapter, chosen by which program was installed (src/compose.rs:152). A node with no AI assistant answers the path with a 404 and no body; one with an AI assistant hands it on (src/compose.rs:1694-1701), the AI assistant hands it back (it is none of its prefixes, CIRISAgent ciris_engine/logic/runtime/brain_adapter.py:75-90), and the node answers the plain-text 404 of src/proxy.rs:127-128. So the read `modules` is `via: none` and carries `kind = not_served`, and the two writes name no route",
+     "issue": "CIRISClient#745"
     }
    ],
    "flows": [],

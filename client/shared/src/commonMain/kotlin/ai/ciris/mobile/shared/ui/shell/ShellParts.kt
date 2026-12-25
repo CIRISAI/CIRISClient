@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.nav.NavTags
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +84,7 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
             Spacer(Modifier.width(6.dp))
         }
         if (published != null) {
-            Box(modifier = Modifier.testable(SHELL_CARD_TITLE_TAG)) {
+            Box(modifier = Modifier.testable(SHELL_CARD_TITLE_TAG).wholeWords()) {
                 ProvideTextStyle(CirisTheme.type.title.copy(color = t.ink)) { published() }
             }
         } else if (title != null) {
@@ -92,14 +93,18 @@ internal fun CardHeader(title: String?, onBack: (() -> Unit)?, published: (@Comp
     }
 }
 
-/** The opened thing's name, drawn once, in the top bar (CSD-149 §2.1, 1). One composable, so the tag has one place. */
+/**
+ * The opened thing's name, drawn once, in the top bar (CSD-149 §2.1, 1). One composable, so the tag has one place. The bar
+ * is as high as the name needs. Each name of the app's own has room in these six lines, with the largest text and the
+ * widest letters too; a longer one, which only a person's own name for a group can be, ends in an ellipsis.
+ */
 @Composable
 internal fun ShellCardTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
         style = CirisTheme.type.title, color = CirisTheme.tokens.ink,
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.testable(SHELL_CARD_TITLE_TAG),
+        maxLines = 6, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.testable(SHELL_CARD_TITLE_TAG).wholeWords(),
     )
 }
 

@@ -23,10 +23,13 @@ import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.saysChosen
+import ai.ciris.mobile.shared.ui.primitives.saysTicked
 import ai.ciris.mobile.shared.ui.screens.NotDone
 import ai.ciris.mobile.shared.ui.screens.NotDoneLine
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.ui.screens.stateWord
+import ai.ciris.mobile.shared.ui.shell.GrowingTopBar
 import ai.ciris.mobile.shared.viewmodels.AdaptersWizard
 import ai.ciris.mobile.shared.viewmodels.SignInWait
 import ai.ciris.mobile.shared.viewmodels.WizardAt
@@ -50,6 +53,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -119,7 +123,7 @@ internal fun AdapterWizardCard(wizard: AdaptersWizard, actions: AdapterWizardAct
             modifier = Modifier.fillMaxSize()
         ) {
             // Top bar
-            TopAppBar(
+            GrowingTopBar(
                 title = {
                     val type = session?.adapterType ?: wizard.from
                     Text(
@@ -781,6 +785,7 @@ private fun ConfigField(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .saysTicked(value == "true", Role.Switch)
                         .clickable(enabled = editable) { onValueChange(if (value == "true") "false" else "true") }
                         .padding(vertical = 8.dp)
                         .testableWithHandler("input_config_${field.name}", enabled = editable) { onValueChange(if (value == "true") "false" else "true") },
@@ -797,8 +802,9 @@ private fun ConfigField(
                     }
                     Switch(
                         checked = value == "true",
-                        onCheckedChange = { onValueChange(it.toString()) },
-                        enabled = editable
+                        onCheckedChange = null, // The row is the button.
+                        enabled = editable,
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     )
                 }
             }
@@ -824,6 +830,7 @@ private fun ConfigField(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .saysChosen(value == option.value)
                                     .clickable(enabled = editable) { onValueChange(option.value) }
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -831,8 +838,9 @@ private fun ConfigField(
                             ) {
                                 RadioButton(
                                     selected = value == option.value,
-                                    onClick = { onValueChange(option.value) },
-                                    enabled = editable
+                                    onClick = null, // The row is the button.
+                                    enabled = editable,
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -1046,15 +1054,17 @@ private fun SelectStepContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)  // Minimum touch target height
+                            .let { if (one) it.saysChosen(checked) else it.saysTicked(checked) }
                             .testableClickable("opt_adapters_option.${option.id}", checked.toString()) { toggle(option.id) }
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (one) RadioButton(selected = checked, onClick = { toggle(option.id) })
+                        if (one) RadioButton(selected = checked, onClick = null, modifier = Modifier.minimumInteractiveComponentSize())
                         else Checkbox(
                             checked = checked,
-                            onCheckedChange = { toggle(option.id) }
+                            onCheckedChange = null, // The row is the button.
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

@@ -46,7 +46,7 @@ fun refusalSentence(reasonId: String?, detail: String?): String =
 /**
  * The localized sentence for a refusal TOKEN, under a namespace whose ids are
  * derived from the substrate's own closed vocabulary
- * (`commons_surface.refusal.{token}` / `mesh_config.refusal.{token}`).
+ * (`commons_surface.refusal.{token}`).
  *
  * The server derives those ids from persist's append-only token set rather than
  * writing a variant list down, so this client does the same: no arm list here

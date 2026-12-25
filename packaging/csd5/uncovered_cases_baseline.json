@@ -95,6 +95,7 @@
   "CSD-021 set_strategy=refused"
  ],
  "CSD-022": [
+  "CSD-022 kept=failed",
   "CSD-022 rerun_setup=done",
   "CSD-022 rerun_setup=refused",
   "CSD-022 setup=failed",
@@ -104,10 +105,6 @@
   "CSD-026 drawn=failed",
   "CSD-026 reset=refused",
   "CSD-026 save=refused"
- ],
- "CSD-029": [
-  "CSD-029 agent.answer=limited",
-  "CSD-029 agent.answer=refused"
  ],
  "CSD-030": [
   "CSD-030 destinations.answer=limited",
@@ -361,29 +358,6 @@
   "CSD-067 write.halt=failed",
   "CSD-067 write.halt=refused"
  ],
- "CSD-068": [
-  "CSD-068 provision=done",
-  "CSD-068 provision=failed",
-  "CSD-068 provision=refused",
-  "CSD-068 yubikey=failed"
- ],
- "CSD-069": [
-  "CSD-069 assemble=done",
-  "CSD-069 assemble=failed",
-  "CSD-069 assemble=refused",
-  "CSD-069 cosign=done",
-  "CSD-069 cosign=failed",
-  "CSD-069 cosign=refused",
-  "CSD-069 envelope=failed",
-  "CSD-069 envelope=ok",
-  "CSD-069 family=failed",
-  "CSD-069 family=ok",
-  "CSD-069 provision=done",
-  "CSD-069 provision=failed",
-  "CSD-069 provision=refused",
-  "CSD-069 yubikey=failed",
-  "CSD-069 yubikey=ok"
- ],
  "CSD-070": [
   "CSD-070 dismiss=done",
   "CSD-070 dismiss=failed",
@@ -463,8 +437,7 @@
   "CSD-084 forget=refused",
   "CSD-084 home=failed",
   "CSD-084 home=refused",
-  "CSD-084 recall=failed",
-  "CSD-084 recall=refused"
+  "CSD-084 recall=failed"
  ],
  "CSD-085": [
   "CSD-085 anchor=failed",
@@ -486,27 +459,6 @@
  ],
  "CSD-087": [
   "CSD-087 lookup=ok"
- ],
- "CSD-090": [
-  "CSD-090 cosign=done:adopted",
-  "CSD-090 cosign=done:short",
-  "CSD-090 cosign=failed",
-  "CSD-090 cosign=refused",
-  "CSD-090 family=failed",
-  "CSD-090 family=ok",
-  "CSD-090 holders=failed",
-  "CSD-090 holders=ok",
-  "CSD-090 ladder=failed",
-  "CSD-090 ladder=ok",
-  "CSD-090 owner=failed",
-  "CSD-090 owner=ok",
-  "CSD-090 propose=done",
-  "CSD-090 propose=failed",
-  "CSD-090 propose=refused",
-  "CSD-090 vocab=failed",
-  "CSD-090 vocab=ok",
-  "CSD-090 yubikey=failed",
-  "CSD-090 yubikey=ok"
  ],
  "CSD-092": [
   "CSD-092 code.kind=ready",

@@ -6,8 +6,12 @@ import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
 import ai.ciris.mobile.shared.viewmodels.EnvironmentWrite
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -187,6 +191,34 @@ class EnvironmentInfoDrawnTest {
         assertEquals("populated", text(block))
         assertEquals("Home Assistant (1/70)", text("row_environment_graph_source.$key"))
         assertEquals("light", text("txt_environment_graph_source_report.$key"))
+    }
+
+    /** The signs of these rows were not drawn before, and a long name took the row: the arrow at its end had no width. */
+    @Test
+    fun aLongNameLeavesTheSignsOfItsRowTheirRoomOnAPhone() {
+        val source = "house:everything_that_is_switched_on_in_the_garden_house"
+        val group = "water_heater_and_everything_that_belongs_to_it"
+        val report = """{"entities":[{"entity_id":"$group.hall","friendly_name":"Hall","state":"on","domain":"$group"}]}"""
+        val state = EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(mapOf(source to report), counts(1)))
+        for (size in listOf(1f, 1.6f, 2f)) WordScene(360, 2400) {
+            FirstRunKit.Themed {
+                CompositionLocalProvider(LocalDensity provides Density(1f, size)) {
+                    EnvironmentInfoScreen(
+                        state = state, onRefresh = {}, onNavigateBack = {}, onCategorySelected = {}, onAddItem = {},
+                        onCreateItem = { _, _, _, _, _ -> }, onDeleteItem = {}, onDismissAddDialog = {}, onRemoveAsked = {},
+                    )
+                }
+            }
+        }.use { page ->
+            page.frames()
+            for ((row, sign) in listOf("enrichment_$source" to 24, "group_$group" to 18)) {
+                val (x, _, w) = drawn.getValue(row)
+                val said = page.laid(row)
+                assertTrue(said.all { it.place.left >= x + sign - 4 && it.place.right <= x + w - sign }, "$row, text at $size: $said in $x to ${x + w}")
+                assertTrue(said.all { it.broken().isEmpty() && !it.cut }, "$row, text at $size: $said")
+            }
+            assertEquals(1, page.laid("group_$group").last().text.lineCount, "how many there are, in one piece")
+        }
     }
 
     // ── Refresh, add and remove ──

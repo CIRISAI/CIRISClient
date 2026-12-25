@@ -57,9 +57,6 @@ data class SetupReads(
     val keysetDir: String? = null,
     val keysetRead: ReadStatus = ReadStatus.IDLE,
     val keyset: KeysetInspection? = null,
-    val locationQuery: String = "",
-    val locationResults: List<LocationSearchResult> = emptyList(),
-    val locationLoading: Boolean = false,
     val llmValidating: Boolean = false,
     val llmValidation: LlmValidationResult? = null,
     /** The bound the running check is drawn with, in seconds (CSD-083 `agent_check_wait`; [llmCheckBoundSeconds]). */
@@ -621,40 +618,6 @@ class SetupViewModel(
         edit { c -> c.copy(agent = c.agent.copy(enabledAdapterIds = if (enabled) c.agent.enabledAdapterIds + adapterId else c.agent.enabledAdapterIds - adapterId)) }
     }
 
-    private var locationJob: Job? = null
-
-    /** Place search for "rough location" (a read, debounced 300 ms, two characters at least). */
-    fun searchLocations(query: String) {
-        reads { it.copy(locationQuery = query) }
-        locationJob?.cancel()
-        if (query.length < 2) return reads { it.copy(locationResults = emptyList(), locationLoading = false) }
-        locationJob = viewModelScope.launch {
-            reads { it.copy(locationLoading = true) }
-            delay(300)
-            val results = try {
-                apiClient.searchLocations(query = query, limit = 10).results.map { r ->
-                    LocationSearchResult(r.city, r.region, r.country, r.countryCode, r.latitude, r.longitude, r.population, r.timezone, r.displayName)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList()
-            }
-            reads { it.copy(locationResults = results, locationLoading = false) }
-        }
-    }
-
-    fun selectLocation(location: LocationSearchResult) {
-        edit { c -> c.copy(privacy = c.privacy.copy(location = location)) }
-        reads { it.copy(locationQuery = location.displayName, locationResults = emptyList()) }
-    }
-
-    fun clearLocation() {
-        locationJob?.cancel()
-        edit { c -> c.copy(privacy = c.privacy.copy(location = null)) }
-        reads { it.copy(locationQuery = "", locationResults = emptyList(), locationLoading = false) }
-    }
-
     /**
      * Look at a keyset folder WITHOUT importing it (CIRISServer#404): "we could not look" and "we looked and it
      * is empty" are kept apart. Choosing it for Apply is [edit] of `hardware.importDir`.
@@ -714,6 +677,8 @@ class SetupViewModel(
         listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)? = null,
     ) {
         if (_state.value.reads.llmValidating) return
+        // Nobody said where the provider is: the field says so, and nothing is sent.
+        if (_state.value.changes.agent.llm.address == null) return update { it.copy(markMissing = true) }
         reads { it.copy(llmNextAsked = false) }
         startLlmCheck(validate, listModels)
     }
@@ -736,8 +701,8 @@ class SetupViewModel(
 
     private fun llmRequest(llm: LlmAnswers) = ValidateLlmRequest(
         provider = canonicalProviderId(llm.provider),
-        api_key = llm.apiKey,
-        base_url = llm.baseUrl.takeIf { it.isNotEmpty() },
+        api_key = if (llm.keyless) "" else llm.apiKey,
+        base_url = llm.address,
         model = llm.model.takeIf { it.isNotEmpty() },
     )
 
@@ -816,29 +781,16 @@ class SetupViewModel(
 
     /**
      * The provider's models, read as soon as the step can ask for them (CIRISClient#600, the client lead's ruling):
-     * a provider with a key once the key is typed, a server the person runs at its address. `POST /v1/setup/list-models`
+     * a provider with a key once the key is typed, a server the person runs at its address. A key never goes to an address
+     * by itself while that may be half typed: where both are typed, Test asks for the list too. `POST /v1/setup/list-models`
      * spends no tokens; it is bounded at [LLM_MODELS_BOUND_S], and the model field stays editable while it loads.
      */
     fun readProviderModels(listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)?) {
         val s = _state.value
         val llm = s.changes.agent.llm
         if (listModels == null || !needsLlmCheck(s) || !llm.needsModel) return
-        if (if (llm.keyless) llm.baseUrl.isBlank() else llm.apiKey.isBlank()) return
-        // An endpoint the person names is read at its address, never at OpenAI's default.
-        if (llm.needsBaseUrl && llm.baseUrl.isBlank()) return
+        if (if (llm.keyless) llm.address == null else llm.apiKey.isBlank() || llm.needsBaseUrl) return
         loadModelsOnce(llm, listModels)
-    }
-
-    /** An adapter's own setup wizard (agent step, Advanced). Its collected configuration lands in the change set. */
-    val adapterWizard = AdapterSetupWizard(viewModelScope) { type, config ->
-        edit { c ->
-            c.copy(
-                agent = c.agent.copy(
-                    configuredAdapterData = c.agent.configuredAdapterData + (type to config),
-                    enabledAdapterIds = c.agent.enabledAdapterIds + type,
-                )
-            )
-        }
     }
 
     // ═══════════════════════ Allowed before Apply: adding this device ═════════════════════════
@@ -940,7 +892,8 @@ class SetupViewModel(
         }
         val lock = requireSignInEffective(s.build, s.changes)
         applyJob = viewModelScope.launch {
-            try { signInLockChooser?.invoke(lock) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // Not asked of an owner who sets up the assistant: what they chose stands.
+            if (s.changes.path != IdentityPath.OWNER) try { signInLockChooser?.invoke(lock) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "sign-in lock not kept: ${e::class.simpleName}")
             }
             runner.start(claimPin, nodeCode)
@@ -1010,8 +963,26 @@ class SetupViewModel(
         heldJob?.cancel()
         heldJob = null
         addDeviceFlow.stop()
-        adapterWizard.close()
-        _state.value = SetupUiState(build = _state.value.build)
+        _state.value = SetupUiState(build = _state.value.build.copy(hasAgent = build0.hasAgent))
+    }
+
+    /**
+     * The signed-in owner of this device sets up its AI assistant (CIRISClient#743): the wizard opens on the assistant's own
+     * step, with nothing of an earlier run. That they want one is what opened it.
+     */
+    fun beginForOwner() {
+        val language = _state.value.changes.agent.preferredLanguage
+        resetState()
+        update {
+            it.copy(
+                build = it.build.copy(hasAgent = true),
+                step = WizardStep.AGENT,
+                changes = SetupChanges(
+                    path = IdentityPath.OWNER,
+                    agent = AgentAnswers(wantsAssistant = true, llm = LlmAnswers(mode = LlmMode.OWN), preferredLanguage = language),
+                ),
+            )
+        }
     }
 
     companion object {
