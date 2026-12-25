@@ -1,17 +1,12 @@
 {
- "state": "pf",
+ "state": "eng",
  "tests": [
-  "Files*",
-  "People*",
-  "PicturesOf*",
-  "Contact*",
-  "NewGroup*",
-  "Household*",
-  "Held*",
-  "Room*",
-  "Localiz*",
-  "ChatAttach*",
-  "*Shell*",
-  "Glyph*"
+  "Chat*",
+  "Identity*",
+  "Device*",
+  "Delegations*",
+  "Services*",
+  "RoomFiles*",
+  "HonestStates*"
  ]
 }

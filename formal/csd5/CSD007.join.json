@@ -7,7 +7,7 @@
  "card": "CSD-007",
  "surface": "files",
  "registry_draft": 7,
- "distinct_states": 2688519,
+ "distinct_states": 1370111,
  "context": [
   "circle"
  ],
@@ -35,7 +35,7 @@
   },
   "choosing": {
    "type": "bool",
-   "lives_while": "can_add_room"
+   "lives_while": "has_rows"
   }
  },
  "reads": {
@@ -81,14 +81,9 @@
     "limited": {
      "type": "bool",
      "facet": "data"
-    },
-    "unread": {
-     "type": "bool",
-     "facet": "data"
     }
    },
    "where": [
-    "not drive.unread or drive.rows",
     "not drive.refused or not drive.rows",
     "not drive.withheld or drive.rows",
     "not drive.limited or drive.rows"
@@ -171,7 +166,7 @@
   "listed": "drive = ok and not drive.refused",
   "has_rows": "on_screen and has_room and listed and drive.rows",
   "can_add_household": "circle = family and (households = ok and not households.refused) and households.picked",
-  "can_add_room": "circle in [community, affiliations] and listed",
+  "can_add_room": "circle in [community, affiliations] and has_rows",
   "opened": "file = ok and file.outcome = opened",
   "stopped_late": "add = idle and whole_sent"
  },
@@ -221,6 +216,18 @@
      "per": null
     },
     {
+     "id": "add_room",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_files_add_room"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "can_add_room",
+     "enabled": null,
+     "per": null
+    },
+    {
      "id": "pick_room",
      "primitive": "Action",
      "tags": {
@@ -228,7 +235,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "can_add_room and choosing",
+     "present": "has_rows and choosing",
      "enabled": null,
      "per": "room"
     }
@@ -329,18 +336,6 @@
    }
   },
   {
-   "id": "groups_unread",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "drive"
-   },
-   "per": null,
-   "present": "has_rows and circle in [community, affiliations] and drive.unread",
-   "tags": {
-    "root": "txt_files_groups_unread"
-   }
-  },
-  {
    "id": "file_row",
    "primitive": "ItemRow",
    "bound_to": null,
@@ -428,18 +423,6 @@
     "error": "meta = failed",
     "refused": "meta = ok and meta.refused",
     "populated": "meta = ok and not meta.refused"
-   }
-  },
-  {
-   "id": "details_status",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "meta"
-   },
-   "per": null,
-   "present": "has_rows and receipt_open and meta = ok and not meta.refused",
-   "tags": {
-    "root": "txt_files_details_status"
    }
   },
   {

@@ -801,18 +801,6 @@
    }
   },
   {
-   "id": "key_state",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "contacts"
-   },
-   "per": null,
-   "present": "has_rows and receipt_open",
-   "tags": {
-    "root": "txt_contacts_key_state"
-   }
-  },
-  {
    "id": "remove_means",
    "primitive": "FieldRow",
    "bound_to": {

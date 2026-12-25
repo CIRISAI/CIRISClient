@@ -756,7 +756,7 @@ class FileThroughTheFilesScreen(unittest.TestCase):
         armed = [s for s in steps if s.other.get("attach")]
         self.assertEqual([(s.device, s.inst, s.tags[0]) for s in armed], [("a", "add", "btn_files_add")])
         self.assertEqual(armed[0].other["attach"]["target"], "files")
-        self.assertEqual(cd.file_acts(J.graph("CSD-007")), {"add", "add_household"})
+        self.assertEqual(cd.file_acts(J.graph("CSD-007")), {"add", "add_household", "add_room"})
 
     def test_the_file_is_armed_then_the_add_pressed_and_the_row_is_waited_for_on_the_other(self) -> None:
         drivers = self.run_assertion(cd.assertion(J, "file_replicates", "a", ["b"]))

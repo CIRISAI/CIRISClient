@@ -1730,10 +1730,7 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.FAMILY)
     }
     val communityFilesViewModel: ai.ciris.mobile.shared.viewmodels.FilesViewModel = viewModel(key = "files-community") {
-        ai.ciris.mobile.shared.viewmodels.FilesViewModel(
-            drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY,
-            groupsOf = { apiClient.listCommunities(contactsNodeUrl.value).communities },
-        )
+        ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY)
     }
     val notesViewModel: ai.ciris.mobile.shared.viewmodels.NotesViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.NotesViewModel(drive)
@@ -3503,7 +3500,6 @@ private fun CIRISAppSession(
                             platformLog(TAG, "[INFO] Opening ClaimNode to claim a node by NodeCode + PIN")
                             openClaim()
                         },
-                        consentObjectsViewModel = consentObjectsViewModel,
                         apiClient = apiClient,
                         liveBackgroundEnabled = liveBackgroundEnabled,
                         forceClassicViz = forceClassicViz,
@@ -4313,10 +4309,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Services] User triggered diagnose")
                         servicesViewModel.runDiagnostics()
                     },
-                    onResetCircuitBreakers = { serviceType ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Reset circuit breakers: $serviceType")
-                        servicesViewModel.resetCircuitBreakers(serviceType)
-                    }
                 )
             }
 

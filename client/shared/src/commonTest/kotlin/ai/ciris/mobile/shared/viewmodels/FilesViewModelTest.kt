@@ -49,8 +49,6 @@ private class FakeDrive(
     var policy: MediaPolicy? = null,
     var policyError: Exception? = NodeRefusal(null, null, 404),
 ) : DriveApi {
-    /** Each group's files; a group that isn't in it doesn't answer. Null: every read gets [listing]. */
-    var rooms: Map<String, List<DriveEntry>>? = null
     val writes = mutableListOf<FileWrite>()
     /** What withdraw answers: null is success. */
     var actError: Exception? = null
@@ -125,7 +123,6 @@ private class FakeDrive(
         driveReads++
         driveAsks += cohort to roomId
         driveAfters += after
-        rooms?.let { r -> return DriveListing(entries = r[roomId] ?: throw NodeRefusal(null, null, 502)) }
         // What this ask will be answered with is fixed when it is made, so two asks in flight can differ.
         val answer = listing
         listGate?.await()
@@ -221,6 +218,19 @@ class FilesViewModelTest {
         assertEquals(ByteState.NOT_FETCHED, ByteState.of("not_fetched"))
         assertEquals(ByteState.NOT_GRANTED, ByteState.of("not_granted"))
         assertEquals(ByteState.UNOPENED, ByteState.of("something_new"))
+    }
+
+    @Test
+    fun communityFilesAreGroupedByRoomAndOnlyThisCohortIsListed() {
+        val drive = FakeDrive(listing = DriveListing(entries = listOf(
+            entry("a", "room-2"), entry("b", "room-1"), entry("c", "room-1", at = "2026-09-24T11:00:00Z"),
+            entry("mine", "self", cohort = "self"),
+        )))
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY).also { made += it }.also { it.refresh() }
+        val listed = assertIs<FilesState.Listed>(vm.state.value)
+        assertEquals(listOf("room-1", "room-2"), listed.groups.map { it.roomId })
+        assertEquals(listOf("c", "b"), listed.groups[0].entries.map { it.attestationId }, "newest first within a room")
+        assertTrue(listed.groups.none { g -> g.entries.any { it.cohort == "self" } }, "a self row leaked into a community tab")
     }
 
     @Test
@@ -1071,36 +1081,23 @@ class FilesViewModelTest {
         )
     }
 
-    private fun room(id: String, name: String, people: Int = 3, kind: String = "room", notes: Boolean? = false) =
-        ai.ciris.mobile.shared.models.federation.CommunityRoom(communityId = id, name = name, kind = kind, memberCount = people, isNotesRoom = notes)
-
-    /** `GET /v1/drive` holds a person's own rooms alone since 0.6, so the page that read it said "No files" whatever the groups held. */
     @Test
-    fun theGroupsPageAsksEachGroupForItsFilesAndOffersThoseWithoutAnyToo() {
-        val drive = FakeDrive().apply { rooms = mapOf("g-hill" to listOf(entry("a", "g-hill"), entry("b", "g-hill", at = "2026-09-24T11:00:00Z")), "g-book" to listOf(entry("c", "g-book")), "g-new" to emptyList()) }
-        val groups = listOf(room("g-hill", "Hill walkers"), room("g-book", "Book club"), room("g-new", "New"), room("p", "Ann", 2, "pair"), room("n", "self", 1, notes = true))
-        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { groups }.also { made += it }.also { it.refresh() }
-        assertEquals(setOf<Pair<String?, String?>>("community" to "g-hill", "community" to "g-book", "community" to "g-new"), drive.driveAsks.toSet(), "no chat of two and no notes")
+    fun aCommunityTabReadsTheWholeDriveAndWalksEveryPage() {
+        // `cohort=community` with no room is `400 drive.community_id_required`
+        // on 0.5.217 and 0.5.218, so the tab asks the unfiltered drive (every
+        // admitted room) and keeps the community rows, page after page.
+        val drive = FakeDrive().apply {
+            pages = mutableListOf(
+                DriveListing(entries = listOf(entry("mine", "me", cohort = "self")), resume = "cur-1"),
+                DriveListing(entries = listOf(entry("c1", "room-1"), entry("fam", "fam-1", cohort = "family")), resume = "cur-2"),
+                DriveListing(entries = listOf(entry("c2", "room-2")), resume = null),
+            )
+        }
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY).also { made += it }.also { it.refresh() }
+        assertEquals(List<Pair<String?, String?>>(3) { null to null }, drive.driveAsks, "no cohort, no room: the whole drive")
+        assertEquals(listOf(null, "cur-1", "cur-2"), drive.driveAfters)
         val listed = assertIs<FilesState.Listed>(vm.state.value)
-        assertEquals(listOf("g-book", "g-hill"), listed.groups.map { it.roomId }, "in the order of their names, as on People")
-        assertEquals(listOf("b", "a"), listed.groups[1].entries.map { it.attestationId }, "newest first within a group")
-        assertEquals(listOf("g-book", "g-hill", "g-new"), vm.groups.value.map { it.communityId })
-        assertTrue(vm.unreadGroups.value.isEmpty())
-    }
-
-    @Test
-    fun aGroupThatDidNotAnswerIsNamedAndNeverCountedAsOneWithoutFiles() {
-        val groups = listOf(room("g-hill", "Hill walkers"), room("g-book", "Book club"))
-        val drive = FakeDrive().apply { rooms = mapOf("g-hill" to listOf(entry("a", "g-hill"))) } // the other throws
-        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { groups }.also { made += it }.also { it.refresh() }
-        assertIs<FilesState.Listed>(vm.state.value)
-        assertEquals(listOf("g-book"), vm.unreadGroups.value.map { it.communityId })
-        drive.rooms = mapOf("g-hill" to emptyList()); vm.refresh()
-        assertIs<FilesState.Failed>(vm.state.value, "\"No files in your groups yet\" is not known")
-        drive.rooms = mapOf("g-hill" to emptyList(), "g-book" to emptyList()); vm.refresh()
-        assertEquals(FilesState.Empty, vm.state.value); assertTrue(vm.unreadGroups.value.isEmpty())
-        val unknown = FilesViewModel(drive, FilesCohort.COMMUNITY) { throw NodeRefusal(null, null, 502) }.also { made += it }.also { it.refresh() }
-        assertIs<FilesState.Failed>(unknown.state.value, "which groups there are is not known either")
+        assertEquals(listOf("c1", "c2"), listed.groups.flatMap { g -> g.entries.map { it.attestationId } })
     }
 
     @Test

@@ -67,7 +67,6 @@ internal class AndroidRingSound : RingSound {
 private object AndroidRingNotifier : RingNotifier {
     private const val TAG = "RingNotifier"
     private const val CHANNEL = "ciris_calls"
-    private const val CHANNEL_NAME = "Calls"
 
     private fun id(room: String) = 0x43000000 or (room.hashCode() and 0x00FFFFFF)
 
@@ -79,11 +78,11 @@ private object AndroidRingNotifier : RingNotifier {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java)
-            if (manager.getNotificationChannel(CHANNEL) == null) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
-                )
-            }
+            // One that is there takes the name alone: it follows the person's language.
+            val name = ScheduledTaskNotifications.channelWords("mobile.chat_call", "Calls")
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
+            )
         }
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP }

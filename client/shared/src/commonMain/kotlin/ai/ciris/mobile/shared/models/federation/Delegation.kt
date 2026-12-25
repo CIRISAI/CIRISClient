@@ -138,31 +138,20 @@ data class GrantCharacteristics(
 )
 
 /**
- * One owner-gated capability verb a delegate can be granted (or denied).
- * [verb] is the wire token; [label] is the human-readable name.
- */
-data class CapabilityVerb(val verb: String, val label: String)
-
-/**
  * The capability-verb catalog. [selectable] are the owner-gated ops a delegate
  * CAN be granted — the multi-select universe for allow / deny lists.
  * [neverDelegatable] are refused for any delegate by the server unconditionally;
  * they are shown only as an informational note, never as selectable chips.
  */
 object CapabilityCatalog {
-    val selectable: List<CapabilityVerb> = listOf(
-        CapabilityVerb("claim_remote", "Claim remote nodes"),
-        CapabilityVerb("announce", "Announce to federation"),
-        CapabilityVerb("peer", "Set up peering"),
-        CapabilityVerb("config_write", "Change configuration"),
-        CapabilityVerb("set_age", "Set age"),
-        CapabilityVerb("mesh_relay", "Relay to owned nodes"),
-    )
+    val selectable: List<String> = listOf("claim_remote", "announce", "peer", "config_write", "set_age", "mesh_relay")
 
     /** Verbs the server always refuses for a delegate (delegate / wipe / accord halt). */
     val neverDelegatable: List<String> = listOf("delegate", "wipe", "accord_halt")
 
-    /** Human label for a verb, falling back to the raw token for unknown verbs. */
-    fun labelFor(verb: String): String =
-        selectable.firstOrNull { it.verb == verb }?.label ?: verb
+    /** What [verb] lets somebody do, in the person's language. One the app has no words for stays as the device wrote it. */
+    fun labelFor(verb: String): String {
+        if (verb !in selectable) return verb
+        return ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_verb_$verb").takeUnless { it.startsWith("mobile.") } ?: verb
+    }
 }

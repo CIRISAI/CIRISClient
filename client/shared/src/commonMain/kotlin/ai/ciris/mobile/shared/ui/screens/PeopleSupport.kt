@@ -94,8 +94,6 @@ object PeopleTags {
 
     fun row(keyId: String) = "contacts_row_$keyId"
     /** The trust chip on the row — Trusted / Untrusted / Blocked / Unknown (CSD-005 `x_private:trust_state`). */
-    /** What stands about the open contact's key, in its details. */
-    const val KEY_STATE = "txt_contacts_key_state"
     fun rowTrust(keyId: String) = "contacts_row_trust_$keyId"
     fun chat(keyId: String) = "btn_contacts_chat_$keyId"
     /** Where the request to this person stands, and its Try again (CIRISClient#646). */
