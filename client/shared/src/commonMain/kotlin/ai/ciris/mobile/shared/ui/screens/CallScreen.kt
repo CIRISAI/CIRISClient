@@ -272,8 +272,10 @@ private fun joinWord(s: ai.ciris.mobile.shared.calls.CallState?): String = when 
 @Composable
 private fun CallPage(roomLabel: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.(low: Boolean) -> Unit) {
     val name = roomLabel.ifBlank { localizedString("mobile.call_title") }
+    // Read where the shell draws it: a name only handed over could stay the one before (ChatScreen's top line).
+    val now by androidx.compose.runtime.rememberUpdatedState(name)
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(title = { Text(name) })
+        ScreenTopBar(title = { Text(now) })
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
             // On a phone on its side the two ways to call are in sight without a scroll.
             val low = maxHeight < 360.dp

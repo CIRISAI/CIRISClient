@@ -110,9 +110,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -219,6 +221,23 @@ fun ChatScreen(
     /** The safe copies of a room's pictures ([ChatPictures]). Null leaves every picture its file's row. */
     pictures: ((roomId: String) -> ChatPictures)? = null,
 ) {
+    // Whether this page has entered a chat already: one whose contact ends while it is on screen goes on as it is, and
+    // one that is opened after that begins as any chat does.
+    var entered by remember(viewModel) { mutableStateOf(false) }
+    LaunchedEffect(communityId, contactKeyId, contactEnded) {
+        val onScreen = entered
+        entered = true
+        if (contactKeyId == null) viewModel.enterRoom(communityId, contactLabel, memberCount)
+        else if (contactEnded) viewModel.contactEnded(communityId, contactKeyId, contactLabel, memberCount, onScreen = onScreen)
+        else viewModel.enter(communityId, contactKeyId, accept)
+    }
+    // The view model is still about the chat before when this page is first drawn, and it is entered only after that. So
+    // nothing of it counts until then: no name, no message, no draft, nothing to press, only what the page was opened with.
+    val page by viewModel.page.collectAsState()
+    if (page != ai.ciris.mobile.shared.viewmodels.ChatPage(communityId, contactKeyId)) {
+        ChatNotEntered(contactLabel)
+        return
+    }
     chats?.let { StartChatSheet(it, onChat = { _, _ -> viewModel.lookAgain() }, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
     val community by viewModel.community.collectAsState()
     val servedDuties by viewModel.viewerDuties.collectAsState()
@@ -236,7 +255,8 @@ fun ChatScreen(
     val loading by viewModel.loading.collectAsState()
     // Why Refresh and Send wait for a read: "again" only where this visit has read the room before.
     val readBefore by viewModel.readBefore.collectAsState()
-    val loadingWhy = localizedString(if (readBefore) "mobile.chat_refresh_reason_loading" else "mobile.state_loading")
+    val loadingKey by remember { derivedStateOf { if (readBefore) "mobile.chat_refresh_reason_loading" else "mobile.state_loading" } }
+    val loadingWhy = localizedString(loadingKey)
     val draft by viewModel.draft.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
@@ -249,30 +269,39 @@ fun ChatScreen(
     val roomGone by viewModel.roomGone.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
     val rosterRead by viewModel.roster.collectAsState()
+    // THE TOP LINE READS, AND IS NOT TOLD. On a phone the shell draws this page's name and controls, and what is handed to it
+    // keeps a value worked out here: where the page drew again while the shell was putting the line up, the old one stayed.
+    // So everything the line says is a state it reads itself, from here to [pairWho] and [joining].
+    val opened by rememberUpdatedState(contactLabel)
+    val listed by rememberUpdatedState(memberCount)
     // On 0.6 the room's own row says who holds a duty in it, and which key there is this person's.
-    val viewerDuties = servedDuties ?: rosterRead.viewerDuties()
+    val viewerDuties by remember { derivedStateOf { servedDuties ?: rosterRead.viewerDuties() } }
     val myRoomKey = (rosterRead as? RoomRosterRead.Known)?.room?.myKeyId
     val leaving by viewModel.leaving.collectAsState()
     val left by viewModel.left.collectAsState()
-    val isRoom = contactKeyId == null || contactEnded
+    val isRoom by rememberUpdatedState(contactKeyId == null || contactEnded)
     // Who is who, from the room's own row (CSD-110 section 2.3): a pair's other person is the contact, a room's
     // members are named where this device knows the person, and a key with no name is "Member {key}".
     // The name the room's own read gives the other person (0.6.7) wins over the label the
     // screen was opened with, which is a short key when the chat was opened before a name arrived.
-    val liveName = (rosterRead as? RoomRosterRead.Known)?.let { r -> r.room.chatWith?.let { r.aliases[it] } }?.takeIf { it.isNotBlank() }
-    val pairName = if (isRoom) null else liveName ?: contactLabel.takeIf { it.isNotBlank() }
+    val liveName by remember { derivedStateOf { (rosterRead as? RoomRosterRead.Known)?.let { r -> r.room.chatWith?.let { r.aliases[it] } }?.takeIf { it.isNotBlank() } } }
+    val pairName by remember { derivedStateOf { if (isRoom) null else liveName ?: opened.takeIf { it.isNotBlank() } } }
     // A room's title follows its own row once read: this person's label for it, else its name (CIRISClient#380).
     // A room its contact's chat was opened as keeps the title it was opened with (the founding name is nobody's).
-    val liveRoomName = (rosterRead as? RoomRosterRead.Known)?.room?.takeIf { isRoom }?.let { r -> r.label?.takeIf { it.isNotBlank() }
-            // A room that has become a contact's chat while it is open (who invited was proven) is called by them.
-            ?: liveName?.takeIf { r.isPair }
-            ?: r.name.takeIf { !r.isPair && contactLabel.isBlank() } }
+    val liveRoomName by remember {
+        derivedStateOf {
+            (rosterRead as? RoomRosterRead.Known)?.room?.takeIf { isRoom }?.let { r -> r.label?.takeIf { it.isNotBlank() }
+                // A room that has become a contact's chat while it is open (who invited was proven) is called by them.
+                ?: liveName?.takeIf { r.isPair }
+                ?: r.name.takeIf { !r.isPair && opened.isBlank() } }
+        }
+    }
     val roomRename by viewModel.roomRename.collectAsState()
     // The other person inside a sentence ("You and {who}"): their name, else "someone you haven't named yet",
     // never a key fragment (CIRISClient#406). The title keeps the standing-alone form.
-    val pairWho = pairName?.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPersonTitle() } ?: ai.ciris.mobile.shared.ceg.unnamedPerson()
-    val roomNames = remember(rosterRead, pairName, isRoom) {
-        RoomNames(rosterRead, (rosterRead as? RoomRosterRead.Known)?.aliases ?: emptyMap(), pairName, !isRoom)
+    val pairWho by remember { derivedStateOf { pairName?.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPersonTitle() } ?: ai.ciris.mobile.shared.ceg.unnamedPerson() } }
+    val roomNames by remember {
+        derivedStateOf { RoomNames(rosterRead, (rosterRead as? RoomRosterRead.Known)?.aliases ?: emptyMap(), pairName, !isRoom) }
     }
     // Where the request to the other person stands, in the words their row says it in (CIRISClient#646).
     // Whom this device refuses (CSD-152): what they wrote in a room both are still in stands behind a line, and each
@@ -301,7 +330,7 @@ fun ChatScreen(
     val looked by viewModel.looked.collectAsState()
     val waitedLong by viewModel.waitedLong.collectAsState()
     val requestActFailed by viewModel.requestActFailed.collectAsState()
-    val joining = !isRoom && (pairPhase != PairPhase.OPEN || following || looked != null)
+    val joining by remember { derivedStateOf { !isRoom && (pairPhase != PairPhase.OPEN || following || looked != null) } }
     // Every phase but OPEN clears when the OTHER side's row replicates: the screen looks again on its own, the top bar's
     // refresh looks now, and after a while the wait says that it takes long and offers Look again. None of them sends.
     LaunchedEffect(joining, communityId) {
@@ -312,16 +341,6 @@ fun ChatScreen(
         }
     }
 
-    // Whether this page has entered a chat already: one whose contact ends while it is on screen goes on as it is, and
-    // one that is opened after that begins as any chat does.
-    var entered by remember(viewModel) { mutableStateOf(false) }
-    LaunchedEffect(communityId, contactKeyId, contactEnded) {
-        val onScreen = entered
-        entered = true
-        if (contactKeyId == null) viewModel.enterRoom(communityId, contactLabel, memberCount)
-        else if (contactEnded) viewModel.contactEnded(communityId, contactKeyId, contactLabel, memberCount, onScreen = onScreen)
-        else viewModel.enter(communityId, contactKeyId, accept)
-    }
     // The open room re-reads itself while it is on screen (CSD-091). The view model
     // decides whether a tick reads anything; a failed quiet read draws nothing.
     LaunchedEffect(communityId, contactKeyId) {
@@ -415,9 +434,10 @@ fun ChatScreen(
                 title = {
                     Column {
                         Text(
-                            (pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") },
+                            (pairName ?: liveRoomName ?: opened).ifBlank { localizedString("mobile.chat_title_fallback") },
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
+                        val request = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
                         val rosterCount = community?.memberKeyIds?.distinct()?.size ?: 0
                         // Who is in it is the room's own row's to say (CSD-110 section 2.3). Until that is read, a pair where
                         // two or more others have written is not called one-to-one. Only a 0.5 node, whose row this app
@@ -428,11 +448,11 @@ fun ChatScreen(
                         val whoLine = pairWho
                         val rosterLine = when {
                             // The invitation did not reach them, so nobody is waited for: what is known, as their row says it.
-                            joining && inviteNotSent != null -> asked?.takeIf { it.canRetry }?.line ?: localizedString("mobile.request_not_sent")
+                            joining && inviteNotSent != null -> request?.takeIf { it.canRetry }?.line ?: localizedString("mobile.request_not_sent")
                             // The node keeps the request and there is no room yet. Once they said no, nobody is waited for either.
-                            joining && following && asked != null -> asked.line
+                            joining && following && request != null -> request.line
                             joining && phaseKey != null -> localizedString(phaseKey, "who", whoLine)
-                            viewModel.readsRoomRow && (rosterRead is RoomRosterRead.Known || pair !is PairRoster.Widened) -> when (val l = rosterLineFor(rosterRead, !isRoom, pairWho.takeIf { !isRoom }, memberCount ?: roomMembers)) {
+                            viewModel.readsRoomRow && (rosterRead is RoomRosterRead.Known || pair !is PairRoster.Widened) -> when (val l = rosterLineFor(rosterRead, !isRoom, pairWho.takeIf { !isRoom }, listed ?: roomMembers)) {
                                 is RosterLine.Pair -> localizedString("mobile.chat_roster_pair", "who", l.who)
                                 is RosterLine.Room -> null
                                 RosterLine.Unknown -> localizedString("mobile.chat_roster_unknown")
@@ -450,14 +470,15 @@ fun ChatScreen(
                                 else localizedString("mobile.chat_subtitle_members", "count", n.toString())
                             }
                         }
-                        WhoLine(if (rosterLine != null) listOf(rosterLine) else roomWho(rosterRead, messages, memberCount ?: roomMembers), "txt_chat_roster")
+                        WhoLine(if (rosterLine != null) listOf(rosterLine) else roomWho(rosterRead, messages, listed ?: roomMembers), "txt_chat_roster")
                         // Refresh is disabled while the room is being read; say why, only then.
                         if (loading) {
+                            val why = localizedString(loadingKey)
                             Text(
-                                loadingWhy,
+                                why,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testable("txt_chat_refresh_reason", loadingWhy),
+                                modifier = Modifier.testable("txt_chat_refresh_reason", why),
                             )
                         }
                     }
@@ -483,7 +504,7 @@ fun ChatScreen(
                         onRename = if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) ({ viewModel.startRoomRename() }) else null,
                         // A second read on the same visit could finish first and let the older answer stand over the newer one.
                         onRefresh = { if (!loading) viewModel.refresh() },
-                        whyNoRefresh = loadingWhy.takeIf { loading },
+                        whyNoRefresh = if (loading) localizedString(loadingKey) else null,
                         // The one other person of a two-person chat. In a group a person is blocked from their own message.
                         blockPerson = if (isRoom || blocking == null) null else contactKeyId,
                         onBlock = { key -> blocking?.ask(key, pairName?.takeIf { pairWho == it }) },
@@ -1482,6 +1503,20 @@ private fun dayWords(day: kotlinx.datetime.LocalDate, today: kotlinx.datetime.Lo
     0 -> localizedString("mobile.chat_today")
     -1 -> localizedString("mobile.chat_yesterday")
     else -> day.toString()
+}
+
+/** A chat's page before it is entered, for one drawing: the name it was opened with, and nothing to read or to press. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatNotEntered(name: String) {
+    Scaffold(
+        topBar = {
+            ScreenTopBar(
+                oneLine = true,
+                title = { Text(name.ifBlank { localizedString("mobile.chat_title_fallback") }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            )
+        },
+    ) { inside -> Spacer(Modifier.fillMaxSize().padding(inside)) }
 }
 
 /**

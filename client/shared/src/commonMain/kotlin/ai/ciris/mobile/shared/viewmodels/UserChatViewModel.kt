@@ -480,6 +480,16 @@ class UserChatViewModel(
      */
     private var roomNodeUrl: String? = null
 
+    private val _page = MutableStateFlow<ChatPage?>(null)
+
+    /**
+     * **The page everything here is about.** One view model serves every chat, and a page is drawn once before it has
+     * entered its own: until then all of this, the names, the messages, the draft and the room a send goes to, is still
+     * the chat before. So a page takes nothing from here while this is not itself. Set in the same step as the reset of
+     * an entry, after it.
+     */
+    val page: StateFlow<ChatPage?> = _page.asStateFlow()
+
     /** Take a ticket; every later publication must still hold the current one. */
     private fun nextEpoch(): Long {
         _left.value = null
@@ -524,6 +534,7 @@ class UserChatViewModel(
         _pairKey.value = ContactOpens.Key(node, contactKeyId)
         // A pair's count is the roster POST /v1/chat returns, never a room's.
         _memberCount.value = null
+        _page.value = ChatPage(communityId, contactKeyId)
         entryJob = viewModelScope.launch {
             clearRefusal()
             if (accept != null && !sayYes(node, contactKeyId, epoch, accept, communityId)) return@launch
@@ -553,10 +564,11 @@ class UserChatViewModel(
                 refresh()
             }
             endedRooms[contactKeyId] = open.communityId
+            _page.value = ChatPage(communityId, contactKeyId)
             PlatformLogger.i(tag, "[contactEnded] the open chat goes on as a room")
         } else {
             // The room the node answered for them, where this chat was open; a contact row can name another, or none.
-            (endedRooms[contactKeyId] ?: communityId).takeIf { it.isNotBlank() }?.let { enterRoom(it, name, memberCount) }
+            (endedRooms[contactKeyId] ?: communityId).takeIf { it.isNotBlank() }?.let { enterById(theOneId(it), name, memberCount, ChatPage(communityId, contactKeyId)) }
         }
     }
 
@@ -838,9 +850,10 @@ class UserChatViewModel(
      * knew. The same epoch guard as [enter] applies — a late transcript for a
      * room the person has since left is discarded, never painted.
      */
-    fun enterRoom(communityId: String, name: String, memberCount: Int?) = enterById(theOneId(communityId), name, memberCount)
+    fun enterRoom(communityId: String, name: String, memberCount: Int?) =
+        enterById(theOneId(communityId), name, memberCount, ChatPage(communityId, contactKeyId = null))
 
-    private fun enterById(communityId: String, name: String, memberCount: Int?) {
+    private fun enterById(communityId: String, name: String, memberCount: Int?, page: ChatPage) {
         val epoch = nextEpoch()
         entryJob?.cancel()
         resetIfAnotherRoom(communityId)
@@ -854,6 +867,7 @@ class UserChatViewModel(
         _pairPhase.value = PairPhase.OPEN
         _memberCount.value = memberCount
         _community.value = ChatCommunity(communityId = communityId, communityName = name)
+        _page.value = page
         loadRoster(node, communityId, epoch)
         PlatformLogger.i(tag, "[enterRoom] community=${communityId.take(24)}… members=${memberCount ?: "?"}")
         entryJob = viewModelScope.launch {
@@ -1724,6 +1738,9 @@ fun roomTakesLabel(room: ai.ciris.mobile.shared.models.federation.CommunityRoom)
 
 /** A room file chosen for the next send. */
 data class AttachedFile(val attestationId: String, val name: String?)
+
+/** A chat's page, by what it was opened with: the room's id as the caller had it, and the contact of a chat of two ([UserChatViewModel.page]). */
+data class ChatPage(val communityId: String, val contactKeyId: String?)
 
 /**
  * A message the node did not take (CIRISClient#371), held in the conversation. [reasonId] is the node's
