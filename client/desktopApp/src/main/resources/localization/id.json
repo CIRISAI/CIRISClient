@@ -1507,6 +1507,7 @@
     "setup_you_title": "Mari siapkan CIRIS",
     "setup_you_title_local": "Ceritakan tentang diri Anda",
     "setup_you_lead": "Ini membuat CIRIS ID Anda di perangkat ini. Tidak ada yang disimpan sampai langkah terakhir.",
+    "setup_you_released": "Perangkat ini telah dilepaskan oleh pemilik sebelumnya dan isinya dihapus.",
     "setup_you_age_question": "Berapa usia Anda?",
     "setup_you_age_help": "Ini menentukan cara CIRIS melindungi Anda.",
     "setup_you_checking": "Memeriksa cara Anda dapat masuk…",

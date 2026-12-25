@@ -4521,10 +4521,19 @@ class CIRISApiClient internal constructor(
         Regex("\"setup_required\"\\s*:\\s*(true|false)").find(body)?.groupValues?.get(1)?.toBooleanStrictOrNull()
 
     /** `GET {nodeUrl}/v1/setup/status`: is the node's first run still open? Null when it doesn't say. */
-    suspend fun nodeSetupRequired(nodeUrl: String = LOCAL_NODE_URL): Boolean? {
+    suspend fun nodeSetupRequired(nodeUrl: String = LOCAL_NODE_URL): Boolean? = nodeSetupStatus(nodeUrl)?.let(::setupRequiredIn)
+
+    /**
+     * The same answer, `data.wiped_after_release_at`: an unclaimed node that its former owner released, and that erased
+     * itself for it (CSD-080 §3). Only that it happened; false when it isn't said.
+     */
+    suspend fun nodeWasReleased(nodeUrl: String = LOCAL_NODE_URL): Boolean =
+        nodeSetupStatus(nodeUrl)?.let { Regex("\"wiped_after_release_at\"\\s*:\\s*[\"0-9]").containsMatchIn(it) } ?: false
+
+    private suspend fun nodeSetupStatus(nodeUrl: String): String? {
         val client = federationHttpClient(requestTimeoutMillis = 10_000)
         return try {
-            client.get("$nodeUrl/v1/setup/status").let { if (it.status.isSuccess()) setupRequiredIn(it.bodyAsText()) else null }
+            client.get("$nodeUrl/v1/setup/status").let { if (it.status.isSuccess()) it.bodyAsText() else null }
         } finally {
             client.close()
         }

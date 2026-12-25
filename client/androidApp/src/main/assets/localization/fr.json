@@ -1480,6 +1480,7 @@
     "setup_you_title": "Configurons CIRIS",
     "setup_you_title_local": "Parlez-nous de vous",
     "setup_you_lead": "Ceci crée votre identifiant CIRIS sur cet appareil. Rien n'est enregistré avant la dernière étape.",
+    "setup_you_released": "Cet appareil a été libéré par son précédent propriétaire, puis effacé.",
     "setup_you_age_question": "Quel âge avez-vous ?",
     "setup_you_age_help": "Ceci détermine comment CIRIS vous protège.",
     "setup_you_checking": "Vérification de vos options de connexion…",

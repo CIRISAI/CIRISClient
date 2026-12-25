@@ -1498,6 +1498,7 @@
     "setup_you_title": "CIRISを設定しましょう",
     "setup_you_title_local": "あなたについて教えてください",
     "setup_you_lead": "これにより、このデバイス上にあなたのCIRIS IDが作成されます。最後のステップまで何も保存されません。",
+    "setup_you_released": "このデバイスは以前の所有者が手放し、内容が消去されています。",
     "setup_you_age_question": "年齢を教えてください",
     "setup_you_age_help": "これにより、CIRISがどのようにあなたを保護するかが決まります。",
     "setup_you_checking": "サインイン方法を確認しています…",

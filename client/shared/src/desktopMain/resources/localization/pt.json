@@ -5353,6 +5353,7 @@
     "setup_you_title": "Vamos configurar o CIRIS",
     "setup_you_title_local": "Conte-nos sobre você",
     "setup_you_lead": "Isso cria sua CIRIS ID neste dispositivo. Nada é salvo até a última etapa.",
+    "setup_you_released": "Este dispositivo foi liberado pelo proprietário anterior e apagado.",
     "setup_you_age_question": "Quantos anos você tem?",
     "setup_you_age_help": "Isso define como o CIRIS protege você.",
     "data_erase_self_label": "Apagar você",

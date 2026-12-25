@@ -1397,6 +1397,7 @@
     "setup_you_title": "CIRIS'i kuralım",
     "setup_you_title_local": "Bize kendinizden bahsedin",
     "setup_you_lead": "Bu işlem, bu cihazda CIRIS kimliğinizi oluşturur. Son adıma kadar hiçbir şey kaydedilmez.",
+    "setup_you_released": "Bu cihaz önceki sahibi tarafından bırakıldı ve silindi.",
     "setup_you_age_question": "Kaç yaşındasınız?",
     "setup_you_age_help": "Bu, CIRIS'in sizi nasıl koruyacağını belirler.",
     "setup_you_checking": "Nasıl oturum açabileceğiniz kontrol ediliyor…",

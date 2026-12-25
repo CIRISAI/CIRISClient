@@ -1686,6 +1686,7 @@
     "setup_you_title": "CIRIS를 설정해 보겠습니다",
     "setup_you_title_local": "자신에 대해 알려주세요",
     "setup_you_lead": "이 기기에서 CIRIS ID를 만듭니다. 마지막 단계까지는 아무것도 저장되지 않습니다.",
+    "setup_you_released": "이 기기는 이전 소유자가 소유를 해제했으며 내용이 지워졌습니다.",
     "setup_you_age_question": "나이가 어떻게 되시나요?",
     "setup_you_age_help": "CIRIS가 사용자를 보호하는 방식을 설정합니다.",
     "setup_you_checking": "로그인 방법을 확인하는 중…",

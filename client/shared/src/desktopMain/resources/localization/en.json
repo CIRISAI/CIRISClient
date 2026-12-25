@@ -5341,6 +5341,7 @@
     "setup_you_title": "Let's set up CIRIS",
     "setup_you_title_local": "Tell us about yourself",
     "setup_you_lead": "This makes your CIRIS ID on this device. Nothing is saved until the last step.",
+    "setup_you_released": "This device was released by its previous owner and erased.",
     "setup_you_age_question": "How old are you?",
     "setup_you_age_help": "This sets how CIRIS protects you.",
     "setup_you_checking": "Checking how you can sign in…",

@@ -1248,6 +1248,7 @@
     "setup_you_title": "Configuriamo CIRIS",
     "setup_you_title_local": "Parlaci di te",
     "setup_you_lead": "Questo crea il tuo CIRIS ID su questo dispositivo. Nulla viene salvato fino all'ultimo passaggio.",
+    "setup_you_released": "Questo dispositivo è stato rilasciato dal proprietario precedente e cancellato.",
     "setup_you_age_question": "Quanti anni hai?",
     "setup_you_age_help": "Questo determina come CIRIS ti protegge.",
     "setup_you_checking": "Verifica di come puoi accedere…",

@@ -5208,6 +5208,7 @@
     "setup_you_title": "让我们开始设置 CIRIS",
     "setup_you_title_local": "请告诉我们一些关于您的信息",
     "setup_you_lead": "这将在此设备上创建您的 CIRIS ID。在最后一步之前，不会保存任何内容。",
+    "setup_you_released": "此设备已由前任所有者释放，内容已被清除。",
     "setup_you_age_question": "您多大年纪？",
     "setup_you_age_help": "这将决定 CIRIS 如何保护您。",
     "setup_you_checking": "正在检查您的登录方式……",
