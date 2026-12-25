@@ -476,5 +476,5 @@ fun addResultOf(notKnown: Boolean, refused: Boolean, answered: Boolean): AddResu
 fun groupPeopleLine(count: Int): Pair<String, String?>? = when {
     count <= 0 -> null
     count == 1 -> "mobile.community_chat_room_one" to null
-    else -> "households.members_count" to count.toString()
+    else -> "mobile.community_chat_room" to count.toString()
 }

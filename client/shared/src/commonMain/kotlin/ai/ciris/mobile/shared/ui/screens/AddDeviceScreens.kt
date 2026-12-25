@@ -83,8 +83,6 @@ object AddDeviceTags {
     const val MATCH_CODE = "text_add_device_match_code"
     const val STATUS = "text_add_device_status"
     const val OWNER = "text_add_device_owner"
-    const val OWNER_DETAILS = "btn_add_device_owner_details"
-    const val OWNER_ID = "text_add_device_owner_id"
     const val MATCH_WORDS = "text_add_device_match_words"
     const val NODE_OWNER = "text_add_device_node_owner"
     const val FAILURE = "txt_add_device_failure"
@@ -426,16 +424,10 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
         NeedsCode(AddDeviceTags.NEW_REQUEST_REASON, state.contact)
     }
     if (phase in ownerShownPhases && state.ownerKeyId != null) {
-        // Whose it is, in words; the ID itself is for whoever wants to compare it, under Details. The server names it once
-        // the approval verifies; it is shown, never asked for.
-        val joining = localizedString("mobile.add_device_joining_other")
-        var idShown by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        // The identity is shown, never asked for: the server names it once the approval verifies.
+        val joining = localizedString("mobile.add_device_joining", "owner", state.ownerKeyId)
         Spacer(Modifier.height(4.dp))
-        Text(joining, style = type.body, color = t.ink, modifier = Modifier.testable(AddDeviceTags.OWNER, joining))
-        ai.ciris.mobile.shared.ui.primitives.CirisTextButton(
-            localizedString(if (idShown) "mobile.call_path_details_hide" else "mobile.call_path_details"), tag = AddDeviceTags.OWNER_DETAILS, onClick = { idShown = !idShown },
-        )
-        if (idShown) Text(state.ownerKeyId, style = type.signed, color = t.dim, modifier = Modifier.testable(AddDeviceTags.OWNER_ID, state.ownerKeyId))
+        Text(joining, style = type.signed, color = t.ink, modifier = Modifier.testable(AddDeviceTags.OWNER, state.ownerKeyId))
     }
     if (phase == AddDevicePhase.APPLIED && state.nodeOwner != null && state.nodeOwner != "bound" && state.nodeOwner != "already_owned") {
         // This device is seated but its own account is not the person's: said by the node's reason id, in words.

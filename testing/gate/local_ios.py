@@ -76,8 +76,7 @@ REQUIREMENTS = ROOT / "testing" / "requirements.txt"
 FFMPEG_REQUIREMENTS = ROOT / "testing" / "gate" / "ffmpeg-requirements.txt"
 RUNS_DIR = ROOT / "testing" / "gate" / "harness_runs"
 LOCK = Path("/tmp/ciris-gradle.lock")
-#: As lockf(1) on the same file, which waits in the kernel: whoever asks seldom never gets it.
-LOCK_POLL_S = 1
+LOCK_POLL_S = 30
 ANDROID_HOME_DEFAULT = "/opt/homebrew/share/android-commandlinetools"
 DEFAULT_SIMULATOR = "CIRIS-gate-iPhone"
 #: What a local leg says it ran on, where resolve planned a hosted runner.

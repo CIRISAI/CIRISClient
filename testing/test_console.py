@@ -107,8 +107,8 @@ def _text_opens_without_encoding(path: pathlib.Path) -> list[str]:
             continue
         if name == "open":
             owner = func.value if isinstance(func, ast.Attribute) else None
-            # Other modules' `open` (tarfile.open, urllib's urlopen is not named open).
-            if isinstance(owner, ast.Name) and owner.id in ("tarfile", "zipfile", "gzip"):
+            # Other modules' `open` (tarfile.open, urllib's urlopen is not named open); os.open gives a descriptor, no text.
+            if isinstance(owner, ast.Name) and owner.id in ("tarfile", "zipfile", "gzip", "os"):
                 continue
             mode_index = 1 if isinstance(func, ast.Name) else 0
             mode = kws.get("mode")

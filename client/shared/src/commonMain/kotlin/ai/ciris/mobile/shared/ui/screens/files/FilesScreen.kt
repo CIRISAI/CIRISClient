@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
@@ -291,8 +290,8 @@ fun FilesScreen(
 
     // Which household, for a family tab: the one the hub's switcher picked.
     val family = viewModel.cohort == FilesCohort.FAMILY
-    val householdsLoad: HouseholdsLoad? = households?.load.readOr(null).takeIf { family }
-    val selectedHouseholdId: String? = households?.selectedId.readOr(null).takeIf { family }
+    val householdsLoad: HouseholdsLoad? = if (family) households?.load?.collectAsState()?.value else null
+    val selectedHouseholdId: String? = if (family) households?.selectedId?.collectAsState()?.value else null
     val household: FamilyDto? = (householdsLoad as? HouseholdsLoad.Loaded)?.families?.let { fs ->
         fs.firstOrNull { it.familyId == selectedHouseholdId } ?: fs.firstOrNull()
     }

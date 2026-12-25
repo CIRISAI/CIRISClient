@@ -19,14 +19,8 @@ import androidx.compose.ui.unit.sp
  * this device, with the way to see it here and to hide it again. Nothing is asked or sent by either.
  */
 @Composable
-fun BlockedLine(
-    file: Boolean, tag: String, showTag: String, open: Boolean,
-    /** How many rows in a row this one line stands for: all by the same person. */
-    count: Int = 1,
-    onToggle: () -> Unit,
-) {
-    val said = if (count > 1) localizedString("mobile.block_hidden_messages", "count", count.toString())
-    else localizedString(if (file) "mobile.block_hidden_file" else "mobile.block_hidden_message")
+fun BlockedLine(file: Boolean, tag: String, showTag: String, open: Boolean, onToggle: () -> Unit) {
+    val said = localizedString(if (file) "mobile.block_hidden_file" else "mobile.block_hidden_message")
     Row(
         Modifier.fillMaxWidth().testable(tag, said),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,

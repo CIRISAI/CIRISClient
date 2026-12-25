@@ -323,13 +323,6 @@ jobs:
           python3 client/tools/check_poll_overlap.py --self-test
           python3 client/tools/check_poll_overlap.py
 
-      - name: A flow that may be missing is read with readOr, never through `?.`
-        # HEURISTIC (a reading of the Kotlin), with no baseline. Opening a chat ended the app on an iPhone: the facts are
-        # in ui/primitives/ReadOr.kt. --self-test plants it first.
-        run: |
-          python3 client/tools/check_safe_call_reads.py --self-test
-          python3 client/tools/check_safe_call_reads.py
-
       - name: A control that is off is off for the keyboard, the mouse and a test too
         # HEURISTIC (a reading of the Kotlin), with no baseline. CIRISClient#629: `testableClickable` adds a press of
         # its own, and 121 grey buttons did not hand it their `enabled`, so Tab and Enter started them (a decision

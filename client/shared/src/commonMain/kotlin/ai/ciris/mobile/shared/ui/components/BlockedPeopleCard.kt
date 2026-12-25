@@ -41,7 +41,7 @@ object BlockedPeopleTags {
 }
 
 /**
- * Everybody this device refuses, with Unblock on each: the first thing on Me, Privacy (CSD-152 section 2.2). Nothing at
+ * Everybody this device refuses, with Unblock on each: a part of Me, privacy and consent (CSD-152 section 2.2). Nothing at
  * all where the device blocks nobody for real, or has no such list.
  */
 @Composable

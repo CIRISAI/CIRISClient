@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.localization
 
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 
@@ -11,4 +10,4 @@ private val BETWEEN = mapOf("ar" to "، ", "fa" to "، ", "ur" to "، ", "am" to
 fun inARow(names: List<String>, language: String): String = names.joinToString(BETWEEN[language] ?: ", ")
 
 @Composable
-fun inARow(names: List<String>): String = inARow(names, LocalLocalization.current?.currentLanguage.readOr("en"))
+fun inARow(names: List<String>): String = inARow(names, LocalLocalization.current?.currentLanguage?.collectAsState()?.value ?: "en")

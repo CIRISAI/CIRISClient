@@ -166,7 +166,7 @@ fields:
     use: display-only
     type: string
     example: "eric-moore-v1"
-    renders: "'Joining the CIRIS ID on your other device' from the first answer (`person`). The ID itself is under Details (`btn_add_device_owner_details`, `text_add_device_owner_id`), to be compared by whoever wants to: nobody can read a key. It is SHOWN, never asked for. The client shows the claim; it cannot make it (CC 3.4.5)"
+    renders: "'Joining eric-moore-v1' from the first answer (`person`): the identity is SHOWN, never asked for. The client shows the claim; it cannot make it (CC 3.4.5)"
     tag: text_add_device_owner
   - ceg: x_private:refusal_reason_id
     use: display-only
@@ -438,13 +438,6 @@ acts:
   - {id: next, present: "contact != blank or locked", effect: [{leave: true}]}
   # 'Make a new CIRIS ID instead' (CSD-083 `you_new_id`), disabled while a request is live, with the line saying why.
   - {id: new_id, enabled: "not locked", reason: mobile.setup_path_locked, effect: [{leave: true}]}
-```
-
-```yaml csd5-draft
-view:
-  # The ID under Details, for whoever wants to compare it. Opening it asks and changes nothing, so the model has no state for it.
-  - {id: owner_details, primitive: FieldRow, tag: btn_add_device_owner_details}
-  - {id: owner_id, primitive: FieldRow, tag: text_add_device_owner_id}
 ```
 
 **What the model says about the person's acts.** Sending writes nothing: the

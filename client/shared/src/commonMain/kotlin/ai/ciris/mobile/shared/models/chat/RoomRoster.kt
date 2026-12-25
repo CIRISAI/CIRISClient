@@ -31,7 +31,7 @@ sealed interface RosterLine {
 /**
  * The line for a 0.6 room, from the room row read; null when the row has nothing to say about it. A pair is
  * named from [RoomRosterRead.Known.room]'s `chat_with`, [pairName] first when the screen already has the
- * contact's name. A room says `member_count` and names only the members it has a name for.
+ * contact's name. A room says `member_count` and names only the members whose `person` it knows.
  */
 fun rosterLineFor(read: RoomRosterRead, isPair: Boolean, pairName: String?, listedCount: Int?): RosterLine {
     if (read is RoomRosterRead.Known) {
@@ -42,10 +42,8 @@ fun rosterLineFor(read: RoomRosterRead, isPair: Boolean, pairName: String?, list
             return if (who != null) RosterLine.Pair(who) else RosterLine.Unknown
         }
         val others = room.members.filter { !it.isMe }
-        // By name only: this person's own for them, else the one they gave themselves. Whoever has none is in the count; a
-        // piece of their key is no name (their messages say "Member {key}").
         val named = others.filter { !it.person.isNullOrBlank() }
-            .mapNotNull { m -> read.aliases[m.contactKey] ?: m.servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } }
+            .map { m -> read.aliases[m.contactKey] ?: keyLabel(m.contactKey) }
         val count = maxOf(room.memberCount, room.members.size)
         if (count < 2) return RosterLine.Unknown
         return RosterLine.Room(count, named, (count - 1 - named.size).coerceAtLeast(0))

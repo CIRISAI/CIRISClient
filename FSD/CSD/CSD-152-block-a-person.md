@@ -40,10 +40,7 @@ Serves **Autonomy** and **Contextual Integrity**: who may reach a person is thei
 
 ```yaml csd:surface
 surface: null                     # one panel over whichever page opened it, not a place of its own
-screen: MePage                    # the list of section 2.2; the panel itself opens over Contacts, a chat and the others
-flow_only: true
-entry: "Me › Privacy, for the list; Block… or Unblock… wherever a person is met (the table below), for the panel"
-exit: "Close, which leaves the person on the page the panel stood over"
+screen: Contacts
 ```
 
 One panel, a bottom sheet drawn once by the app (`BlockPersonHost`), opened by one act wherever a person is met. It is
@@ -66,7 +63,6 @@ registry answers in one step, so no second "are you sure?" stands behind it. It 
 
 | sentence | tag |
 |---|---|
-| "Block {who}?", and once it is answered only the name | `txt_block_person_title` |
 | "What it stops: contact requests, chats and calls between you, and invitations that say they are from them. You leave the chat with them." | `txt_block_person_stops` |
 | "What it doesn't stop: what they write in a larger group you are both in, or a call they start there. This device hides their messages there where it can tell that they are from them, and you can open each one." | `txt_block_person_not_stopped` |
 | "You are both in: {groups}", where the device can name any | `txt_block_person_together` |
@@ -85,8 +81,7 @@ member is read from the groups' own rows (`sharedWith`). `rooms_not_left` is ano
 be left.
 
 **In a group both are in**, what a blocked person wrote stands behind one line, "A message from someone you blocked,
-hidden on this device.", with Show and Hide (CSD-091). Several in a row by the same person are one line, "3 messages from
-someone you blocked, hidden on this device.", and Show shows them all; another person's message, or a new day, begins anew. A file they added
+hidden on this device.", with Show and Hide (CSD-091). A file they added
 stands behind the same kind of line, in the chat and in the room's files (CSD-007). It is hidden by this app, on this
 device; the server filters nothing in a larger group, and the message is there. **It can miss:** a member of a private
 group is known by a key of that group, and the device learns whose it is only after they join.
@@ -142,9 +137,8 @@ error:     {tag: txt_block_person_outcome, renders: "refused: the device's reaso
 
 ### 2.2 Everybody who is blocked
 
-**A person finds whom they blocked, and unblocks them, without having to meet them again.** On Me › Privacy itself
-(`nav_me_privacy`, CSD-149 §2.7), above the rows that lead to the pages about consent: nobody looks for a blocked person
-under "consent" (seen on pictures of a window as large as a phone, 2026-12-24, when it stood on CSD-053's page). Read from `GET /v1/self/blocked` when the
+**A person finds whom they blocked, and unblocks them, without having to meet them again.** Under Me › privacy and consent
+(`nav_me_privacy`, CSD-149 §2.7), as the first card of the page CSD-053 draws. Read from `GET /v1/self/blocked` when the
 page opens, on Refresh, and after every block or unblock.
 
 * One row per person, the newest block first, as the server orders them: this person's own name for them, else the name
@@ -221,8 +215,6 @@ instances:
   - {id: person, primitive: ItemRow, of: peers, per: person, present: rows, was: "row_blocked_person.$key"}
   - {id: list_elsewhere, primitive: FieldRow, of: peers, present: rows, was: txt_blocked_people_elsewhere}
   - {id: sheet, primitive: CardShell, present: open, was: sheet_block_person}
-  # After the answer it is the name alone, and nothing where the person has none.
-  - {id: title, primitive: FieldRow, present: open}
   - {id: stops, primitive: FieldRow, present: "asking and not lifting"}
   - {id: not_stopped, primitive: FieldRow, present: "asking and not lifting"}
   - {id: seen, primitive: FieldRow, present: "asking and not lifting"}

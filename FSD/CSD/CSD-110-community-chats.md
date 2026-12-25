@@ -922,8 +922,7 @@ non-founder in a room of three may not be told who the third person is.
   several (`chat:one-per-person`). A 0.5 node's room row is not read
   (gap `chat-roster-from-chat-answer`).
 * **A room of more than two says how many and who it can name:** "{count} members · {names}", and where that doesn't
-  fit on one line "{count} members" alone. Only names: this person's own for somebody, else the one they gave themselves. Whoever
-  has none is in the count and is never called by a piece of their key. An AI assistant is never counted as a person: where the device knows which
+  fit on one line "{count} members" alone. An AI assistant is never counted as a person: where the device knows which
   members are, "{people} people and {who}" or "{people} people, {count} AI assistants" (CSD-091 §2.5).
 * **Nothing known is its own line:** "This room's list of people hasn't arrived on
   this device yet." (a read pending or failed), never a count of one.

@@ -86,6 +86,42 @@ class ChatZeroSixTest {
         UserChatViewModel(CIRISApiClient(baseUrl = "http://agent.invalid"), { "http://node.invalid" }, chat, { edition })
             .also { made += it; it.enter("room-1", "peer") }
 
+    /** A chat with a contact: [names] is what this device calls people now. Counts the reads of the room's own row. */
+    private class Named(var names: Map<String, String> = emptyMap(), var rows: Int = 0)
+    private fun named(at: Named) = UserChatViewModel(
+        CIRISApiClient(baseUrl = "http://agent.invalid"), { "http://node.invalid" }, ZeroSixChat(), { NodeEdition.EDITION_2 },
+        roomRow = { _, id -> at.rows++; ai.ciris.mobile.shared.models.federation.CommunityRoom(communityId = id, memberCount = 2, isPairRoom = true, chatWith = "peer") },
+        contactNames = { at.names },
+    ).also { made += it; it.enter("room-1", "peer") }
+    private fun UserChatViewModel.calls(): String? = (roster.value as? ai.ciris.mobile.shared.models.chat.RoomRosterRead.Known)?.aliases?.get("peer")
+
+    /** On a device just added the chat is there before the other person's name: the open chat takes the name on when it comes. */
+    @Test
+    fun anOpenChatWithSomebodyUnnamedTakesOnTheNameThatComesLater() {
+        val at = Named()
+        val vm = named(at)
+        assertNull(vm.calls())
+        repeat(UNNAMED_ROW_EVERY) { vm.poll() }
+        assertNull(vm.calls(), "no name yet")
+        at.names = mapOf("peer" to "Cleo")
+        repeat(UNNAMED_ROW_EVERY) { vm.poll() }
+        assertEquals("Cleo", vm.calls())
+        val read = at.rows
+        repeat(3 * ROOM_ROW_EVERY) { vm.poll() }
+        assertEquals(read, at.rows, "somebody with a name isn't asked for again")
+    }
+
+    /** Somebody who never sets a name costs no more than any open room. */
+    @Test
+    fun aNameThatNeverComesIsAskedForMoreSeldomAfterTwoMinutes() {
+        val at = Named()
+        val vm = named(at)
+        repeat(UNNAMED_SOON_POLLS) { vm.poll() }
+        val soon = at.rows
+        repeat(UNNAMED_SOON_POLLS) { vm.poll() }
+        assertEquals(UNNAMED_SOON_POLLS / ROOM_ROW_EVERY, at.rows - soon)
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test

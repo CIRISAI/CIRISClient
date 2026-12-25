@@ -176,10 +176,8 @@ and the Kotlin differ, the blocks say what the card means and `csd:code_gaps`
 (§2.2) says what the code does instead.
 
 **The screen does not read `mode`, nor the circle.** It is placed once, under
-Me › privacy (CSD-149 §2.7) as "What your AI assistant may do with your data",
-its title too, and only where an AI assistant is attached: no other device
-serves its routes. Beside it stands "Sharing between your devices" (CSD-053,
-whose instances are its own), and the code asks the same routes whatever the probed
+Me › privacy and consent (CSD-149 §2.7), beside Manage Consent (CSD-053, whose
+instances are its own), and the code asks the same routes whatever the probed
 mode is. A device with no AI assistant is in the model as the `not_here`
 answer, not as a context, as on CSD-016. The back arrow is never drawn inside
 the shell, so it is a draft (below).

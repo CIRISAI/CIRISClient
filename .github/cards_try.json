@@ -1,6 +1,13 @@
 {
- "state": "fault",
+ "state": "CIRISClient",
  "tests": [
-  "*ChatScreenDrawnTest"
+  "*ChatZeroSix*",
+  "*UserChatViewModel*",
+  "*ChatRoster*",
+  "*RoomRename*",
+  "*ChatScreen*",
+  "*BlockAndFlag*",
+  "*ContactOpens*",
+  "*PollOverlap*"
  ]
 }

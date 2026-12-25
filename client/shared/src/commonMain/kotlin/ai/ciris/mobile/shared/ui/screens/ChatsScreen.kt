@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
@@ -146,7 +145,7 @@ fun ChatsScreen(
     val foundRefusal by founding.refusal.collectAsState()
     val foundApplied by founding.applied.collectAsState()
     val foundContacts by founding.contacts.collectAsState()
-    val foundSupport = invitations?.support.readOr(InviteSupport.UNKNOWN)
+    val foundSupport = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
     var foundOpen by remember { mutableStateOf(false) }
     val left by viewModel.left.collectAsState()
     // Said once: whoever goes on to another page has seen it.
@@ -501,11 +500,11 @@ private fun RoomRow(
         ChatPeople.Two -> localizedString("mobile.community_chat_pair")
         ChatPeople.NotKnown -> localizedString("mobile.community_chat_roster_unknown")
         ChatPeople.One -> localizedString("mobile.community_chat_room_one")
-        is ChatPeople.Counted -> localizedString("households.members_count", "count", p.count.toString())
+        is ChatPeople.Counted -> localizedString("mobile.community_chat_room", "count", p.count.toString())
     }
     Box(Modifier.testable("row_community_chats_room.$key", row.title)) {
         ItemRow(
-            glyph = GlyphName.CHAT,
+            glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
             title = row.title,
             chips = listOf(ChipSpec(people, tag = if (room.isTwoPersonChat) "txt_community_chats_two_people.$key" else "txt_community_chats_room_people.$key")),
             flags = when {

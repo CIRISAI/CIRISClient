@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.ceg.cohortScopeOf
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
@@ -418,7 +417,7 @@ private fun PeopleFounding(
     val applied by founding.applied.collectAsState()
     val contacts by founding.contacts.collectAsState()
     val edition by founding.edition.collectAsState()
-    val support = invitations?.support.readOr(InviteSupport.UNKNOWN)
+    val support = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
     // The card's picker lists the person's contacts, and the card reads the edition: asked when it opens.
     LaunchedEffect(open) { if (open) founding.refresh() }
     LaunchedEffect(applied) { if (applied != null) onFounded() }

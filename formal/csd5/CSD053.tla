@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 2924 distinct states with this model; TLC
+   The Python explorer reaches 1462 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -41,7 +41,6 @@ Norm(s) ==
 
 Init == st \in {
         [x_window |-> window0,
-         x_mode |-> mode0,
          l_grant_named |-> "false",
          l_setup_result |-> "none",
          l_revoke_result |-> "none",
@@ -52,7 +51,7 @@ Init == st \in {
          w_setup |-> "idle",
          w_revoke |-> "idle",
          sheet |-> "none"] :
-        window0 \in {"compact", "wide"}, mode0 \in {"node", "agent"}}
+        window0 \in {"compact", "wide"}}
 
 Answers_nodes == {a \in [pair : {"false", "true"}] : TRUE}
 

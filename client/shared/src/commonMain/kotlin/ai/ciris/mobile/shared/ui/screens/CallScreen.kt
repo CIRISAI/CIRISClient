@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.calls.media.withSuppliedMedia
 import ai.ciris.mobile.shared.calls.personKeyOf
@@ -146,7 +145,7 @@ fun CallScreen(
                 call.join(ready.sendsVideo, if (answer != null || !alertOffered) null else alert)
             }
         }
-        val live = call?.state.readOr(null)
+        val live = call?.state?.collectAsState()?.value
         // What Call again and Rejoin send: the kind as before, and how the room hears of it where the node offers that.
         val hears = if (alertOffered) call?.rejoinAlert(roomPeople) else null
         Box(Modifier.fillMaxSize().testable("state_call_devices", devices)) {

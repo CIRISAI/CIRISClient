@@ -87,7 +87,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-050](CSD-050-layer-hub.md) | The layer hub (one card, four scopes) | `building` | yes | 8 | 0 | 0 | **1** | `testing/flows/drafts/` |
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 9 | — | none yet |
 | [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 64,546 | 9 | 2 | **3** | none yet |
-| [CSD-053](CSD-053-manage-consent.md) | Sharing between your devices (a grant, and the way back) | `building` | yes | 2,924 | 16 | 16 | — | `testing/flows/drafts/csd-053-manage-consent.yaml` |
+| [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 1,462 | 16 | 16 | — | `testing/flows/drafts/csd-053-manage-consent.yaml` |
 | [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 3,151 | 22 | 7 | **1** | `testing/flows/drafts/csd-054-partnership.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | yes | 628,997 | 21 | 0 | **15** | none yet |
 | [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, under Me) | `building` | yes | 12,361 | 25 | 22 | — | none yet |

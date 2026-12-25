@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.shortKey
@@ -109,7 +108,7 @@ fun HouseholdPanel(
     // persist seats only who signed the founding record). Read off the inbox,
     // which is the one read every hub makes, so a person with no household
     // yet still gets the right founding card.
-    val founding = invitations?.support.readOr(InviteSupport.UNKNOWN)
+    val founding = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
 
     LaunchedEffect(viewModel.edition()) { viewModel.load() }
     var creating by remember { mutableStateOf(false) }

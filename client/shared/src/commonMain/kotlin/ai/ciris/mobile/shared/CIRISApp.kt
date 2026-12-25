@@ -1,5 +1,4 @@
 package ai.ciris.mobile.shared
-import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.platform.errorForLog
@@ -2874,7 +2873,7 @@ private fun CIRISAppSession(
                 onDispose { appSession.endings -= leave }
             }
             val activeCall by activeCalls.active.collectAsState()
-            val activeCallState = activeCall?.call?.state.readOr(null)
+            val activeCallState = activeCall?.call?.state?.collectAsState()?.value
             val onActiveCallScreen = activeCall != null &&
                 (currentScreen as? Screen.Call)?.room?.communityId == activeCall?.room
             LaunchedEffect(activeCall, activeCallState, onActiveCallScreen) { activeCalls.endedAway(onActiveCallScreen) }
@@ -3923,7 +3922,6 @@ private fun CIRISAppSession(
                     viewModel = consentObjectsViewModel,
                     onBack = { currentScreen = Screen.Interact },
                     onOpenUserConsent = { currentScreen = Screen.Consent },
-                    hasAgent = clientMode?.isAgent ?: false,
                     // The reasoning-traces opt-in is the Data card's (CSD-039):
                     // one write path, one door. This screen only points at it.
                     onOpenDataSharing = { currentScreen = Screen.DataManagement },
@@ -4112,7 +4110,6 @@ private fun CIRISAppSession(
                     entry = ShellEntry.byId(ShellDestination.ME, (currentScreen as Screen.MePage).entry),
                     hasAgent = clientMode?.isAgent ?: false,
                     onOpen = { target -> currentScreen = target },
-                    blockedPeople = { ai.ciris.mobile.shared.ui.components.BlockedPeopleCard() },
                 )
             }
             // Any other screen is another destination's (destinationOf).

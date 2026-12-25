@@ -85,7 +85,7 @@ class BlockAndFlagDrawnTest {
     }
 
     private var chatVm: UserChatViewModel? = null
-    private fun page(chat: Chat, blocks: RecordedServer079?, flagged: FlaggedItemsViewModel? = null, held: Boolean = false, row: () -> CommunityRoom = { room }, last: String = "chat_msg_m3", use: (FirstRunKit.Scene) -> Unit) {
+    private fun page(chat: Chat, blocks: RecordedServer079?, flagged: FlaggedItemsViewModel? = null, held: Boolean = false, row: () -> CommunityRoom = { room }, use: (FirstRunKit.Scene) -> Unit) {
         val none = "http://127.0.0.1:1"
         val api = CIRISApiClient(none)
         val vm = UserChatViewModel(
@@ -102,7 +102,7 @@ class BlockAndFlagDrawnTest {
                 }
             }
         }.use { s ->
-            s.until("the chat is drawn") { last in drawn && (blocks == null || (ANN in block!!.blocked.value) == blocks.annIsRefused && (blocks.readsFail || block.unread.value.isEmpty())) }
+            s.until("the chat is drawn") { "chat_msg_m3" in drawn && (blocks == null || (ANN in block!!.blocked.value) == blocks.annIsRefused && (blocks.readsFail || block.unread.value.isEmpty())) }
             s.frames(6)
             use(s)
         }
@@ -122,20 +122,6 @@ class BlockAndFlagDrawnTest {
 
     @Test
     fun whatABlockedPersonWroteInAGroupStandsBehindALineAndEachMessageOpens() = hiddenBehindALine(hasList = true)
-
-    /** Several in a row by the same person are one line, and Show shows them all. Somebody else's message, or a new day, begins anew. */
-    @Test
-    fun whatTheyWroteInARowIsOneLine() {
-        val a = Recorded079.ANNS_KEY; val b = Recorded079.BOBS_KEY
-        val many = listOf(message("m1", a, "one"), message("m2", a, "two"), message("m3", a, "three"), message("m4", b, "Bob's"), message("m5", a, "four"))
-        page(Chat(many + message("m9", Recorded079.MY_KEY, "mine", mine = true)), RecordedServer079(annIsRefused = true).also { servers += it }, last = "chat_msg_m9") { s ->
-            val lines = drawn.filterKeys { it.startsWith("txt_chat_blocked.") }.values.sortedBy { it.y }.map { it.text }
-            assertEquals(listOf("3 messages from someone you blocked, hidden on this device.", "A message from someone you blocked, hidden on this device."), lines)
-            s.press(drawn.entries.filter { it.key.startsWith("btn_chat_blocked_show.") }.minBy { it.value.y }.key)
-            assertTrue(listOf("chat_msg_m1", "chat_msg_m2", "chat_msg_m3").all { it in drawn } && "chat_msg_m5" !in drawn, "${drawn.keys}")
-        }
-        assertEquals(mapOf(0 to 0..1, 1 to 0..1, 2 to 2..2, 4 to 4..4), hiddenRunsOf(listOf("a", "a", "a", null, "b"), { it == 2 }))
-    }
 
     /** The same on a server without the list of the blocked, which says it of each person. */
     @Test
@@ -171,7 +157,6 @@ class BlockAndFlagDrawnTest {
             s.until("read again") { "chat_msg_m1" in drawn }
             s.press("card_menu_m1"); s.press("mi_chat_block_m1")
             s.until("the panel opens") { drawn["state_block_person_panel"]?.text == "idle" && "txt_block_person_together" in drawn }
-            assertEquals("Block Ann?", drawn["txt_block_person_title"]?.text)
             assertTrue(drawn["txt_block_person_stops"]?.text.orEmpty().startsWith("What it stops:"))
             assertTrue(drawn["txt_block_person_not_stopped"]?.text.orEmpty().startsWith("What it doesn't stop:"))
             assertEquals("You are both in: Garden", drawn["txt_block_person_together"]?.text)
@@ -180,7 +165,6 @@ class BlockAndFlagDrawnTest {
             s.press("btn_block_person_block")
             s.until("what came of it") { drawn["state_block_person_panel"]?.text == "populated" }
             assertEquals(1, blocks.calls.count { it == "PUT /v1/federation/peers/$ANN/trust" })
-            assertEquals("Ann", drawn["txt_block_person_title"]?.text, "no question any more once it is answered")
             assertEquals("You left the chat with them.", drawn["txt_block_person_left"]?.text)
             assertEquals("You are still both in: Garden. This device hides their messages there.", drawn["txt_block_person_together"]?.text)
             assertFalse("btn_block_person_block" in drawn)
@@ -221,24 +205,6 @@ class BlockAndFlagDrawnTest {
     }
 
     // ── Everybody who is blocked ──
-
-    /** Where a person looks for them: on Me, Privacy, before the pages about consent. */
-    @Test
-    fun thePageOfPrivacyBeginsWithWhoIsBlocked() {
-        val server = RecordedServer079(annIsRefused = true).also { servers += it }
-        val vm = BlockPersonViewModel(ClientBlockPerson(server.client) { server.url }, { true }).also { made += it }
-        FirstRunKit.registered.clear()
-        FirstRunKit.Scene(420, 1400, 1f) {
-            FirstRunKit.Themed {
-                CompositionLocalProvider(LocalBlockPerson provides vm) {
-                    ai.ciris.mobile.shared.ui.shell.DestinationPage(ai.ciris.mobile.shared.ShellDestination.ME, ai.ciris.mobile.shared.ShellEntry.ME_PRIVACY, hasAgent = false, onOpen = {}, blockedPeople = { ai.ciris.mobile.shared.ui.components.BlockedPeopleCard() })
-                }
-            }
-        }.use { s ->
-            s.until("the row") { "row_blocked_person.$ANN" in drawn && "nav_epistemic_manage_consent" in drawn }
-            assertTrue(drawn["row_blocked_person.$ANN"]!!.y < drawn["nav_epistemic_manage_consent"]!!.y)
-        }
-    }
 
     private var blockVm: BlockPersonViewModel? = null
     private fun blockedCard(server: RecordedServer079, use: (FirstRunKit.Scene) -> Unit) {

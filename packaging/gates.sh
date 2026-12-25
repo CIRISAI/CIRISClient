@@ -54,8 +54,6 @@ python3 packaging/check_pins.py
 python3 client/tools/check_row_layout.py
 python3 client/tools/check_poll_overlap.py --self-test
 python3 client/tools/check_poll_overlap.py
-python3 client/tools/check_safe_call_reads.py --self-test
-python3 client/tools/check_safe_call_reads.py
 python3 client/tools/check_disabled_press.py --self-test
 python3 client/tools/check_disabled_press.py
 python3 client/tools/check_string_values.py --self-test
