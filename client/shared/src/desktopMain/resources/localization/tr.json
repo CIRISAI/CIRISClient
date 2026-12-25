@@ -5510,6 +5510,7 @@
     "own_id_rename_no_answer": "Yanıt gelmedi, bu yüzden adınız değişmemiş olabilir. Tekrar deneyin.",
     "own_id_nameless": "Bir ad belirlemediniz, bu yüzden diğerleri sizi şöyle görüyor: {member}",
     "own_id_add_name": "Adınızı ekleyin",
+    "chats_calls_soon": "Aramalar yaklaşık bir dakika içinde burada çalmaya başlar.",
     "own_id_rename_needs_name": "Önce yeni bir ad yazın.",
     "person_unnamed": "henüz ad vermediğiniz biri",
     "person_unnamed_title": "Henüz ad vermediğiniz biri",

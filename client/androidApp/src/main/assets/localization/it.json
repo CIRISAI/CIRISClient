@@ -5513,6 +5513,7 @@
     "own_id_rename_no_answer": "Non è arrivata nessuna risposta, quindi il tuo nome potrebbe non essere cambiato. Riprova.",
     "own_id_nameless": "Non hai impostato un nome, quindi gli altri ti vedono come: {member}",
     "own_id_add_name": "Aggiungi il tuo nome",
+    "chats_calls_soon": "Le chiamate inizieranno a squillare qui tra circa un minuto.",
     "own_id_rename_needs_name": "Scrivi prima un nuovo nome.",
     "person_unnamed": "qualcuno a cui non hai ancora dato un nome",
     "person_unnamed_title": "Qualcuno a cui non hai ancora dato un nome",

@@ -5552,6 +5552,7 @@
     "own_id_rename_no_answer": "لم يصل أي رد، لذا ربما لم يتغيّر اسمك. حاول مجددًا.",
     "own_id_nameless": "لم تحدد اسمًا، لذا يراك الآخرون هكذا: {member}",
     "own_id_add_name": "أضف اسمك",
+    "chats_calls_soon": "ستبدأ المكالمات بالرنين هنا خلال دقيقة تقريباً.",
     "own_id_rename_needs_name": "اكتب اسمًا جديدًا أولًا.",
     "person_unnamed": "شخص لم تُسمِّه بعد",
     "person_unnamed_title": "شخص لم تُسمِّه بعد",

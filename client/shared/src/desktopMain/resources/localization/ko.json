@@ -5526,6 +5526,7 @@
     "own_id_rename_no_answer": "응답이 없어 이름이 바뀌지 않았을 수 있습니다. 다시 시도하세요.",
     "own_id_nameless": "이름을 설정하지 않아 다른 사람들에게 이렇게 보입니다: {member}",
     "own_id_add_name": "이름 추가",
+    "chats_calls_soon": "약 1분 후부터 여기에서 통화 벨이 울립니다.",
     "own_id_rename_needs_name": "먼저 새 이름을 입력하세요.",
     "person_unnamed": "아직 이름을 붙이지 않은 사람",
     "person_unnamed_title": "아직 이름을 붙이지 않은 사람",

@@ -5507,6 +5507,7 @@
     "own_id_rename_no_answer": "Không có phản hồi, nên tên của bạn có thể chưa đổi. Hãy thử lại.",
     "own_id_nameless": "Bạn chưa đặt tên, nên những người khác thấy bạn là: {member}",
     "own_id_add_name": "Thêm tên của bạn",
+    "chats_calls_soon": "Cuộc gọi sẽ bắt đầu đổ chuông tại đây sau khoảng một phút.",
     "own_id_rename_needs_name": "Trước tiên hãy nhập tên mới.",
     "person_unnamed": "một người bạn chưa đặt tên",
     "person_unnamed_title": "Một người bạn chưa đặt tên",

@@ -5548,6 +5548,7 @@
     "own_id_rename_no_answer": "Hakuna jibu lililorudi, kwa hivyo huenda jina lako halijabadilika. Jaribu tena.",
     "own_id_nameless": "Hujaweka jina, kwa hivyo wengine wanakuona kama: {member}",
     "own_id_add_name": "Ongeza jina lako",
+    "chats_calls_soon": "Simu zitaanza kulia hapa baada ya takriban dakika moja.",
     "own_id_rename_needs_name": "Kwanza andika jina jipya.",
     "person_unnamed": "mtu ambaye bado hujampa jina",
     "person_unnamed_title": "Mtu ambaye bado hujampa jina",

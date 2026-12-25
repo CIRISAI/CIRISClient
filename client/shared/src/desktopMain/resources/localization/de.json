@@ -5536,6 +5536,7 @@
     "own_id_rename_no_answer": "Es kam keine Antwort, daher hat sich Ihr Name möglicherweise nicht geändert. Versuchen Sie es erneut.",
     "own_id_nameless": "Sie haben keinen Namen angegeben, daher sehen die anderen Sie als: {member}",
     "own_id_add_name": "Ihren Namen hinzufügen",
+    "chats_calls_soon": "Anrufe klingeln hier in etwa einer Minute.",
     "own_id_rename_needs_name": "Geben Sie zuerst einen neuen Namen ein.",
     "person_unnamed": "jemand, dem Sie noch keinen Namen gegeben haben",
     "person_unnamed_title": "Jemand, dem Sie noch keinen Namen gegeben haben",
