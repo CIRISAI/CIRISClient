@@ -5019,7 +5019,6 @@
     "interact_send_needs_content": "Hãy nhập tin nhắn hoặc đính kèm tệp để gửi.",
     "interact_attach_full": "Tin nhắn này đã mang số tệp tối đa có thể.",
     "interact_history_unread": "Không thể đọc cuộc trò chuyện này. Ứng dụng vẫn tiếp tục thử.",
-    "interact_selection_gone": "Mục bạn đã chọn không còn nữa.",
     "interact_send_held": "Trợ lý AI đang bị giữ và hiện không nhận tin nhắn. Tin nhắn của bạn chưa được gửi.",
     "interact_send_not_allowed": "Phiên đăng nhập này không thể gửi tin nhắn cho trợ lý AI. Tin nhắn của bạn chưa được gửi.",
     "interact_send_taken_held": "Trợ lý AI đã nhận được tin nhắn của bạn, nhưng lệnh tạm dừng accord đang có hiệu lực. Sẽ không có câu trả lời cho đến khi lệnh tạm dừng kết thúc.",

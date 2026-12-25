@@ -4922,7 +4922,6 @@
     "interact_send_needs_content": "请输入消息或附加文件后再发送。",
     "interact_attach_full": "此消息已包含所能携带的最多文件。",
     "interact_history_unread": "无法读取此对话。应用会继续尝试。",
-    "interact_selection_gone": "您选择的内容已不存在。",
     "interact_send_held": "AI 助手当前处于挂起状态，无法接收消息。您的消息未被发送。",
     "interact_send_not_allowed": "此登录无法向 AI 助手发送消息。您的消息未被发送。",
     "interact_send_taken_held": "AI 助手已收到您的消息，但协约停机正在生效。在停机结束之前不会有回复。",

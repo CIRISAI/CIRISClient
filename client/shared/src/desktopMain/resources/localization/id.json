@@ -1176,7 +1176,6 @@
     "interact_send_needs_content": "Ketik pesan atau lampirkan berkas untuk dikirim.",
     "interact_attach_full": "Pesan ini sudah membawa berkas sebanyak yang dapat dibawanya.",
     "interact_history_unread": "Tidak dapat membaca percakapan ini. Aplikasi terus mencoba.",
-    "interact_selection_gone": "Yang Anda pilih sudah tidak ada lagi.",
     "interact_send_held": "Asisten AI sedang ditahan dan tidak menerima pesan saat ini. Pesan Anda tidak terkirim.",
     "interact_send_not_allowed": "Proses masuk ini tidak dapat mengirim pesan ke asisten AI. Pesan Anda tidak terkirim.",
     "interact_send_taken_held": "Asisten AI sudah menerima pesan Anda, tetapi penghentian accord sedang berlaku. Tidak ada balasan sampai penghentian berakhir.",

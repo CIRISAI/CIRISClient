@@ -5067,7 +5067,6 @@
     "interact_send_needs_content": "Digite uma mensagem ou anexe um arquivo para enviar.",
     "interact_attach_full": "Esta mensagem já carrega o máximo de arquivos possível.",
     "interact_history_unread": "Não foi possível ler esta conversa. O aplicativo continua tentando.",
-    "interact_selection_gone": "O que você escolheu não está mais lá.",
     "interact_send_held": "O assistente de IA está retido e não está recebendo mensagens agora. Sua mensagem não foi enviada.",
     "interact_send_not_allowed": "Este login não pode enviar mensagens ao assistente de IA. Sua mensagem não foi enviada.",
     "interact_send_taken_held": "O assistente de IA está com sua mensagem, mas há uma interrupção do acordo em vigor. Nenhuma resposta virá até que a interrupção termine.",

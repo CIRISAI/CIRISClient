@@ -15,8 +15,7 @@ never let "I cannot reach it" look like "I am still trying".** Serves
 **CC 3.2** — a node is an owned key with one responsible party, so "which node"
 is a question about *whose* substrate is answering, not a preference. It is
 reached from Login's status chip on a desktop (CSD-081, `btn_server_status`),
-from Interact's Local badge and the node detail's `btn_fg_detail_open_system`,
-and from the node switcher's add (§2). On a desktop that makes it a surface
+from Interact's Local badge, and from the node switcher's add (§2). On a desktop that makes it a surface
 before sign-in where a person can say the default node is the wrong one.
 
 ## 2. Surface (what)
@@ -25,7 +24,7 @@ before sign-in where a person can say the default node is the wrong one.
 surface: null
 screen: ServerConnection
 flow_only: true
-entry: "Login's status chip, drawn on a desktop only (`btn_server_status` -> `onServerSettings`); Interact's Local badge and the node detail's `btn_fg_detail_open_system` (`onOpenSystem`); the node switcher's add (`onAddNode`). Each sets `Screen.ServerConnection` in CIRISApp.kt"
+entry: "Login's status chip, drawn on a desktop only (`btn_server_status` -> `onServerSettings`); Interact's Local badge (`onOpenSystem`); the node switcher's add (`onAddNode`). Each sets `Screen.ServerConnection` in CIRISApp.kt"
 exit: "the arrow (`btn_server_back`) and the system's own back alike: Login when there is no session, otherwise homeTarget (Chats under the destinations shell)"
 ```
 

@@ -1421,7 +1421,6 @@
     "interact_send_needs_content": "Digita un messaggio o allega un file per inviarlo.",
     "interact_attach_full": "Questo messaggio contiene già il numero massimo di file.",
     "interact_history_unread": "Impossibile leggere questa conversazione. L'app continua a provare.",
-    "interact_selection_gone": "Ciò che hai scelto non c'è più.",
     "interact_send_held": "L'assistente IA è trattenuto e al momento non riceve messaggi. Il tuo messaggio non è stato inviato.",
     "interact_send_not_allowed": "Questo accesso non può inviare messaggi all'assistente IA. Il tuo messaggio non è stato inviato.",
     "interact_send_taken_held": "L'assistente IA ha il tuo messaggio, ma è in vigore un arresto dell'accord. Nessuna risposta arriverà finché l'arresto non termina.",

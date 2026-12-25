@@ -1400,7 +1400,6 @@
     "interact_send_needs_content": "전송하려면 메시지를 입력하거나 파일을 첨부하세요.",
     "interact_attach_full": "이 메시지에는 이미 포함할 수 있는 최대 개수의 파일이 있습니다.",
     "interact_history_unread": "이 대화를 읽어올 수 없습니다. 앱이 계속 시도합니다.",
-    "interact_selection_gone": "선택한 항목이 더 이상 없습니다.",
     "interact_send_held": "AI 어시스턴트가 보류 상태이며 지금은 메시지를 받지 않습니다. 메시지가 전송되지 않았습니다.",
     "interact_send_not_allowed": "이 로그인으로는 AI 어시스턴트에게 메시지를 보낼 수 없습니다. 메시지가 전송되지 않았습니다.",
     "interact_send_taken_held": "AI 어시스턴트가 메시지를 받았지만 어코드 정지가 발효 중입니다. 정지가 끝날 때까지 답장이 오지 않습니다.",

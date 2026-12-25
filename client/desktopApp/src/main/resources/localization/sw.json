@@ -1606,7 +1606,6 @@
     "interact_send_needs_content": "Andika ujumbe au ambatanisha faili ili kutuma.",
     "interact_attach_full": "Ujumbe huu tayari umebeba faili nyingi kadiri unavyoweza.",
     "interact_history_unread": "Imeshindikana kusoma mazungumzo haya. Programu inaendelea kujaribu.",
-    "interact_selection_gone": "Ulichochagua hakipo tena.",
     "interact_send_held": "Msaidizi wa AI amezuiliwa na hapokei jumbe kwa sasa. Ujumbe wako haukutumwa.",
     "interact_send_not_allowed": "Kuingia huku hakuwezi kutuma jumbe kwa msaidizi wa AI. Ujumbe wako haukutumwa.",
     "interact_send_taken_held": "Msaidizi wa AI amepokea ujumbe wako, lakini kusimamishwa kwa accord kunatumika. Hakuna jibu litakalokuja hadi kusimamishwa kuishe.",

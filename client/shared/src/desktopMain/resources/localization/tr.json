@@ -1617,7 +1617,6 @@
     "interact_send_needs_content": "Göndermek için bir mesaj yazın veya bir dosya ekleyin.",
     "interact_attach_full": "Bu mesaj zaten taşıyabileceği kadar dosya taşıyor.",
     "interact_history_unread": "Bu konuşma okunamadı. Uygulama denemeyi sürdürüyor.",
-    "interact_selection_gone": "Seçtiğiniz öğe artık yok.",
     "interact_send_held": "Yapay zeka asistanı tutuluyor ve şu anda mesaj almıyor. Mesajınız gönderilmedi.",
     "interact_send_not_allowed": "Bu oturum açma işlemi yapay zeka asistanına mesaj gönderemez. Mesajınız gönderilmedi.",
     "interact_send_taken_held": "Yapay zeka asistanı mesajınızı aldı, ancak bir anlaşma durdurması yürürlükte. Durdurma sona erene kadar yanıt gelmez.",

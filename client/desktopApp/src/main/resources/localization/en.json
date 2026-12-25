@@ -5050,7 +5050,6 @@
     "interact_send_needs_content": "Type a message or attach a file to send.",
     "interact_attach_full": "This message already carries as many files as it can.",
     "interact_history_unread": "Couldn't read this conversation. The app keeps trying.",
-    "interact_selection_gone": "What you chose isn't there any more.",
     "interact_send_held": "The AI assistant is held and is not taking messages right now. Your message was not sent.",
     "interact_send_not_allowed": "This sign-in can't send messages to the AI assistant. Your message was not sent.",
     "interact_send_taken_held": "The AI assistant has your message, but an accord halt is in force. No reply comes until the halt ends.",

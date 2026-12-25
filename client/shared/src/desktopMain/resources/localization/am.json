@@ -1651,7 +1651,6 @@
     "interact_send_needs_content": "ለመላክ መልዕክት ይተይቡ ወይም ፋይል ያያይዙ።",
     "interact_attach_full": "ይህ መልዕክት መያዝ የሚችለውን ያህል ፋይሎች አስቀድሞ ይዟል።",
     "interact_history_unread": "ይህን ውይይት ማንበብ አልተቻለም። መተግበሪያው መሞከሩን ይቀጥላል።",
-    "interact_selection_gone": "የመረጡት ነገር ከእንግዲህ የለም።",
     "interact_send_held": "AI ረዳቱ ተይዟል እና አሁን መልዕክቶችን እየተቀበለ አይደለም። የእርስዎ መልዕክት አልተላከም።",
     "interact_send_not_allowed": "ይህ መግቢያ ለAI ረዳቱ መልዕክቶችን መላክ አይችልም። የእርስዎ መልዕክት አልተላከም።",
     "interact_send_taken_held": "AI ረዳቱ መልዕክትዎ ደርሶታል፣ ነገር ግን የስምምነት ማቆም በሥራ ላይ ነው። ማቆሙ እስኪያበቃ ድረስ ምላሽ አይመጣም።",

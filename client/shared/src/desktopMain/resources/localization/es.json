@@ -5110,7 +5110,6 @@
     "interact_send_needs_content": "Escribe un mensaje o adjunta un archivo para enviarlo.",
     "interact_attach_full": "Este mensaje ya lleva todos los archivos que puede llevar.",
     "interact_history_unread": "No se pudo leer esta conversación. La app sigue intentándolo.",
-    "interact_selection_gone": "Lo que elegiste ya no está.",
     "interact_send_held": "El asistente de IA está retenido y no acepta mensajes en este momento. Tu mensaje no se envió.",
     "interact_send_not_allowed": "Este inicio de sesión no puede enviar mensajes al asistente de IA. Tu mensaje no se envió.",
     "interact_send_taken_held": "El asistente de IA tiene tu mensaje, pero hay una paralización del accord en vigor. No llegará ninguna respuesta hasta que la paralización termine.",

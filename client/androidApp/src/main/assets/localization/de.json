@@ -1267,7 +1267,6 @@
     "interact_send_needs_content": "Geben Sie eine Nachricht ein oder fügen Sie eine Datei an, um sie zu senden.",
     "interact_attach_full": "Diese Nachricht enthält bereits so viele Dateien wie möglich.",
     "interact_history_unread": "Diese Unterhaltung konnte nicht gelesen werden. Die App versucht es weiter.",
-    "interact_selection_gone": "Was Sie ausgewählt haben, ist nicht mehr da.",
     "interact_send_held": "Der KI-Assistent ist angehalten und nimmt momentan keine Nachrichten entgegen. Ihre Nachricht wurde nicht gesendet.",
     "interact_send_not_allowed": "Diese Anmeldung kann keine Nachrichten an den KI-Assistenten senden. Ihre Nachricht wurde nicht gesendet.",
     "interact_send_taken_held": "Der KI-Assistent hat Ihre Nachricht, aber ein Accord-Halt ist in Kraft. Eine Antwort kommt erst, wenn der Halt endet.",

@@ -1177,7 +1177,6 @@
     "interact_send_needs_content": "Saisissez un message ou joignez un fichier pour l'envoyer.",
     "interact_attach_full": "Ce message contient déjà autant de fichiers que possible.",
     "interact_history_unread": "Impossible de lire cette conversation. L'application continue d'essayer.",
-    "interact_selection_gone": "Ce que vous avez choisi n'existe plus.",
     "interact_send_held": "L'assistant IA est suspendu et ne prend pas de messages pour le moment. Votre message n'a pas été envoyé.",
     "interact_send_not_allowed": "Cette connexion ne peut pas envoyer de messages à l'assistant IA. Votre message n'a pas été envoyé.",
     "interact_send_taken_held": "L'assistant IA a votre message, mais un arrêt de l'accord est en vigueur. Aucune réponse ne viendra avant la fin de l'arrêt.",
