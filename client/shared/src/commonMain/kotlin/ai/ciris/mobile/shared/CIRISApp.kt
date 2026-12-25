@@ -3525,7 +3525,7 @@ private fun CIRISAppSession(
                     accept = route.accept,
                     chats = chatsViewModel,
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
-                    onLeft = { currentScreen = route.from ?: Screen.Contacts },
+                    onLeft = { left -> chatsViewModel.tellLeft(left); currentScreen = route.from ?: Screen.Contacts },
                     flagged = flaggedItemsViewModel,
                     pictures = { room -> ai.ciris.mobile.shared.viewmodels.chatPicturesOf(room, apiClient, contactsNodeUrl.value) },
                     // "Where is this file" on a row that is a file (CSD-107).

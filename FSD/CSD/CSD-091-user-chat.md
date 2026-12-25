@@ -784,7 +784,7 @@ acts:
         on_fail: [{set: {revise_note: true}}, {ask: room}]
   - {id: revise_note_dismiss, present: revise_note, effect: [{set: {revise_note: false}}]}
   # Leave the room: one step (L6), on every room once it is read, not once the node said the person is out
-  # (`room_gone`). Applied: back to the list the room was opened from. Refused: the node's reason, by id.
+  # (`room_gone`). Applied: back to the list the room was opened from, and the Chats list says once what was left (CSD-110 `left`). Refused: the node's reason, by id.
   # No answer: not known whether it went through; the note says so (mobile.chat_leave_unknown) and the room
   # is read again, which answers `community.left` if it did. Not offered on the chat beside a call (CSD-134).
   - id: leave
