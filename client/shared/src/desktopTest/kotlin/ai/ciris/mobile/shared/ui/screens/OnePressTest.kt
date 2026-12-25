@@ -50,7 +50,10 @@ class OnePressTest {
         assertEquals<List<String?>>(listOf("toggle_announce_ownership", "toggle_trace_opt_in", "btn_after"), stops)
     }
 
-    /** Every page: no modifier has two presses, and no box, switch or radio button in a row that is pressed has one of its own. */
+    /**
+     * Every page: no modifier has two presses, no surface with a press has a second one in its modifier, and no box, switch or
+     * radio button in a row that is pressed has one of its own.
+     */
     @Test
     fun noRowOfTheAppIsPressedTwice() {
         val twice = mutableListOf<String>()
@@ -64,6 +67,10 @@ class OnePressTest {
                     if (next.groupValues[1] in PRESSES) twice += "${line(press.range.first)} is ${press.groupValues[1]} and ${next.groupValues[1]}"
                     at = text.skipCall(next.range.last + 1)
                 }
+            }
+            for (surface in Regex("""(?<![\w.])(Surface|Card|ElevatedCard|OutlinedCard)\(""").findAll(text)) {
+                val said = text.substring(surface.range.last + 1, text.skipBlock(surface.range.last + 1))
+                if (Regex("""\bonClick\s*=""") in said && PRESS in said) twice += "${line(surface.range.first)} is a ${surface.groupValues[1]} with a press, and has one in its modifier"
             }
             for (container in Regex("""(?<![\w.])[A-Z]\w+\(""").findAll(text)) {
                 val end = text.skipBlock(container.range.last + 1)

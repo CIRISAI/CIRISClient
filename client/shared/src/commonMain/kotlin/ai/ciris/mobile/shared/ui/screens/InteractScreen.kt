@@ -1139,7 +1139,7 @@ private fun NodeSwitcherBadge(
                 onClick = { expanded = true },
                 shape = RoundedCornerShape(4.dp),
                 color = theme.textAccent.copy(alpha = 0.12f),
-                modifier = Modifier.testableClickable("btn_node_switcher") { expanded = true },
+                modifier = Modifier.testableWithHandler("btn_node_switcher") { expanded = true },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1460,7 +1460,7 @@ private fun CreditsIndicator(
     Surface(
         onClick = onClick,
         color = Color.Transparent,
-        modifier = modifier.testableClickable("btn_credits") { onClick() }
+        modifier = modifier.testableWithHandler("btn_credits") { onClick() }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1531,7 +1531,7 @@ private fun TrustShield(
         onClick = onClick,
         shape = RoundedCornerShape(4.dp),
         color = shieldColor.copy(alpha = 0.15f),
-        modifier = modifier.testableClickable("btn_trust_shield") { onClick() }
+        modifier = modifier.testableWithHandler("btn_trust_shield") { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -3022,7 +3022,7 @@ private fun AgentStateIcon(
             state == AgentProcessingState.PROCESSING -> Color(0xFFDBEAFE)
             else -> Color(0xFFD1FAE5)
         },
-        modifier = modifier.size(40.dp).testableClickable("btn_agent_state") { onClick() }
+        modifier = modifier.size(40.dp).testableWithHandler("btn_agent_state") { onClick() }
     ) {
         Box(
             contentAlignment = Alignment.Center,
