@@ -23,10 +23,13 @@ internal enum class StopEvidence {
 
 /**
  * How far apart the first and the last of the reads that found nobody lie before the assistant is said to have stopped.
- * An embedded device closes its port before the assistant's process ends: measured on a computer (assistant 3.1.2, device
- * 0.7.8), the port refused 5.2 s after the stop and the process ended at 6.5 s (CSD-145 section 2.1).
+ * An embedded device closes its port before the assistant's process ends: up to 2.1 s before, measured on a fast computer
+ * (assistant 3.1.2, device 0.7.8; CSD-145 section 2.1). A small one is slower, so more than twice that.
  */
-internal const val STOP_REFUSALS_APART_MS = 3_000L
+internal const val STOP_REFUSALS_APART_MS = 5_000L
+
+/** How long an answer of its own is waited out before it counts for "still running": a slow device's port refuses late. */
+internal const val STOP_ASKED_FOR_MS = 20_000L
 
 /**
  * Asks until it is known, or until [within] has passed. Stopped: every read over [apart] found nobody. One that is

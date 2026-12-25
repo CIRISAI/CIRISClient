@@ -5145,6 +5145,7 @@
     "interact_runtime_unreadable": "Este inicio de sesión no puede ver ni cambiar si el asistente de IA está pausado.",
     "interact_runtime_unconfirmed": "No se pudo determinar si el asistente de IA recibió eso. Lo que dice ahora se muestra aquí.",
     "interact_send_unconfirmed": "El asistente de IA no ha confirmado que recibió tu mensaje. Si lo hizo, su respuesta aparecerá aquí.",
+    "interact_send_stopped": "Detuviste a tu asistente de IA, así que no terminó de responder a esto.",
     "interact_send_unconfirmed_mark": "No confirmado",
     "interact_send_needs_content": "Escribe un mensaje o adjunta un archivo para enviarlo.",
     "interact_attach_full": "Este mensaje ya lleva todos los archivos que puede llevar.",

@@ -1436,6 +1436,7 @@
     "interact_runtime_unreadable": "Questo accesso non può vedere né modificare se l'assistente IA è in pausa.",
     "interact_runtime_unconfirmed": "Non è stato possibile stabilire se l'assistente IA lo abbia ricevuto. Ciò che dice ora è mostrato qui.",
     "interact_send_unconfirmed": "L'assistente IA non ha confermato di aver ricevuto il tuo messaggio. Se lo ha fatto, la sua risposta apparirà qui.",
+    "interact_send_stopped": "Hai fermato il tuo assistente IA, quindi non ha finito di rispondere a questo messaggio.",
     "interact_send_unconfirmed_mark": "Non confermato",
     "interact_send_needs_content": "Digita un messaggio o allega un file per inviarlo.",
     "interact_attach_full": "Questo messaggio contiene già il numero massimo di file.",

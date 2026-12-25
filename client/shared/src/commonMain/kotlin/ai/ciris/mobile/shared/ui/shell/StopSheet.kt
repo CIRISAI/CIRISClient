@@ -69,7 +69,7 @@ fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, o
                     when (outcome) {
                         StopOutcome.SENDING ->
                             Text(localizedString("mobile.common_loading"), style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable("state_stop_sending"))
-                        // Up to twenty seconds: it moves, and says that the stop was taken.
+                        // Until it is known, or some twenty seconds: it moves, and says that the stop was taken.
                         StopOutcome.SENT -> Column(Modifier.testable("state_stop_sent"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(localizedString("mobile.server_status_stopping"), style = CirisTheme.type.title, color = CirisTheme.tokens.ink)
                             LinearProgressIndicator(Modifier.fillMaxWidth())

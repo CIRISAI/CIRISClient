@@ -151,34 +151,51 @@ class InteractStopOutcomeTest {
         var said: Pair<StopOutcome, Long>? = null
         kotlinx.coroutines.test.runTest {
             kotlinx.coroutines.delay(first)
-            val what = whatBecameOfTheStop(within = 10_000, every = 1_000, apart = STOP_REFUSALS_APART_MS, now = { testScheduler.currentTime }) { reads(testScheduler.currentTime) }
+            val what = whatBecameOfTheStop(within = STOP_ASKED_FOR_MS, every = 1_000, apart = STOP_REFUSALS_APART_MS, now = { testScheduler.currentTime }) { reads(testScheduler.currentTime) }
             said = what to testScheduler.currentTime
         }
         return said!!
     }
 
-    /**
-     * As it was measured on a computer (CSD-145 section 2.1): it says SHUTDOWN from 0.1 s, the device's port refuses from
-     * 5.2 s, and the process ends at 6.5 s. Whenever the app begins to ask, "stopped" is not said before that.
-     */
+    /** One run as it was measured (CSD-145 section 2.1), in ms after the stop. */
+    private class Measured(val name: String, val shutdownFrom: Long?, val portRefuses: Long, val drops: Long, val ends: Long)
+
+    private val measured = listOf(
+        Measured("not forced, idle", 100, 5_200, 5_500, 6_500),
+        Measured("forced, idle", null, 2_300, 2_600, 3_400),
+        Measured("forced, thinking with a slow model", null, 4_400, 4_900, 6_400),
+    )
+
+    /** Whenever the app begins to ask, "stopped" is not said before the process has ended, and it is said. */
     @Test
     fun stoppedIsNotSaidBeforeTheProcessHasEnded() {
-        for (first in 0L..6_400L step 50) {
-            val embedded = onAClock(first) { at -> if (at < 100) StopEvidence.ANSWERS else if (at < 5_200) StopEvidence.ENDING else StopEvidence.NOBODY }
-            assertEquals(StopOutcome.STOPPED, embedded.first, "from $first")
-            assertTrue(embedded.second >= 6_500, "asked from $first, said at ${embedded.second}")
-            // A device that outlives it: the assistant takes the connection and drops it from 5.5 s, and is gone at 6.5 s.
-            val outlived = onAClock(first) { at -> if (at < 5_500) StopEvidence.ENDING else if (at < 6_500) StopEvidence.NOTHING else StopEvidence.NOBODY }
-            assertEquals(StopOutcome.STOPPED, outlived.first, "from $first")
-            assertTrue(outlived.second >= 6_500 + STOP_REFUSALS_APART_MS, "asked from $first, said at ${outlived.second}")
+        for (m in measured) for (first in 0L..6_400L step 50) {
+            fun runs(at: Long) = if (m.shutdownFrom != null && at >= m.shutdownFrom) StopEvidence.ENDING else StopEvidence.ANSWERS
+            val embedded = onAClock(first) { at -> if (at < m.portRefuses) runs(at) else StopEvidence.NOBODY }
+            assertEquals(StopOutcome.STOPPED, embedded.first, "${m.name}, from $first")
+            assertTrue(embedded.second >= m.ends, "${m.name}: asked from $first, said at ${embedded.second}")
+            // A device that outlives it: the assistant takes the connection and drops it, and then it is gone.
+            val outlived = onAClock(first) { at -> if (at < m.drops) runs(at) else if (at < m.ends) StopEvidence.NOTHING else StopEvidence.NOBODY }
+            assertEquals(StopOutcome.STOPPED, outlived.first, "${m.name}, from $first")
+            assertTrue(outlived.second >= m.ends, "${m.name}: asked from $first, said at ${outlived.second}")
         }
+    }
+
+    /** A slow device: it works on for twelve seconds, and only then its port refuses. */
+    @Test
+    fun aSlowDeviceIsWaitedFor() {
+        val (what, at) = onAClock(0) { t -> if (t < 12_000) StopEvidence.ANSWERS else StopEvidence.NOBODY }
+        assertEquals(StopOutcome.STOPPED, what)
+        assertTrue(at in 17_000..18_000, "$at")
+        // While it answers, nothing is said before the time is up.
+        assertEquals(StopOutcome.STILL_RUNNING to STOP_ASKED_FOR_MS, onAClock(0) { StopEvidence.ANSWERS })
     }
 
     @Test
     fun anAnswerOrOneThatTellsNothingBetweenTwoRefusalsBeginsAnew() {
         for (between in listOf(StopEvidence.NOTHING, StopEvidence.ANSWERS, StopEvidence.ENDING)) {
             val (what, at) = onAClock(0) { t -> if (t in 2_000..2_999) between else StopEvidence.NOBODY }
-            assertEquals(StopOutcome.STOPPED to 6_000L, what to at, "$between at 2 s")
+            assertEquals(StopOutcome.STOPPED to 3_000L + STOP_REFUSALS_APART_MS, what to at, "$between at 2 s")
         }
     }
 
@@ -190,6 +207,7 @@ class InteractStopOutcomeTest {
             RuntimeException("Error Domain=NSURLErrorDomain Code=-1004 \"Could not connect to the server.\"") to StopEvidence.NOBODY,
             // It hangs: something holds the port, or the way there is slow.
             java.net.SocketTimeoutException("timeout") to StopEvidence.NOTHING,
+            io.ktor.client.plugins.HttpRequestTimeoutException("http://127.0.0.1:4243/v1/system/health", 2_500) to StopEvidence.NOTHING,
             // Taken and dropped without an answer: somebody took it.
             java.io.EOFException("unexpected end of stream on http://127.0.0.1:4243/...") to StopEvidence.NOTHING,
             java.net.SocketException("Connection reset") to StopEvidence.NOTHING,

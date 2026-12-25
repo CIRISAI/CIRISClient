@@ -1639,6 +1639,7 @@
     "interact_runtime_unreadable": "Bu oturum açma işlemi, yapay zeka asistanının duraklatılıp duraklatılmadığını göremez veya değiştiremez.",
     "interact_runtime_unconfirmed": "Yapay zeka asistanının bunu alıp almadığı anlaşılamadı. Şu anda söylediği burada gösteriliyor.",
     "interact_send_unconfirmed": "Yapay zeka asistanı mesajınızı aldığını onaylamadı. Aldıysa, yanıtı burada görünecektir.",
+    "interact_send_stopped": "Yapay zeka asistanınızı durdurdunuz, bu yüzden buna yanıtını tamamlamadı.",
     "interact_send_unconfirmed_mark": "Onaylanmadı",
     "interact_send_needs_content": "Göndermek için bir mesaj yazın veya bir dosya ekleyin.",
     "interact_attach_full": "Bu mesaj zaten taşıyabileceği kadar dosya taşıyor.",
