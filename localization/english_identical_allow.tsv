@@ -61,6 +61,7 @@ fr	mobile.llm_order_standard	the French word is the same
 fr	mobile.skill_category_communication	the French word is the same
 fr	mobile.skill_category_secrets	the French word is the same
 it	mobile.llm_order_standard	the Italian word is the same
+it	network.interfaces.peers_one	Italian uses the same word ('peer' is written this way in Italian UI)
 # Added by hand after the only_untranslated run 50401201550 (CIRISClient#527): each value
 # below was returned unchanged by the ladder, and a person read it and agreed.
 de	adapters.connector_test_result	German uses the same word ('Test' is written this way in German UI)
@@ -293,6 +294,7 @@ id	mobile.wa_status	Indonesian uses the same word ('Status: {status}' is written
 id	nav.surface.audit	Indonesian uses the same word ('Audit' is written this way in Indonesian UI)
 id	nav.surface.data	Indonesian uses the same word ('Data' is written this way in Indonesian UI)
 id	nav.surface.transport	Indonesian uses the same word ('Transport' is written this way in Indonesian UI)
+id	network.interfaces.peers_one	Indonesian uses the same word ('peer' is written this way in Indonesian UI)
 id	network.interfaces.row.status	Indonesian uses the same word ('Status' is written this way in Indonesian UI)
 id	network.mode_card.server_label	Indonesian uses the same word ('Server' is written this way in Indonesian UI)
 id	network.queue.throughput.title	Indonesian uses the same word ('Throughput' is written this way in Indonesian UI)
