@@ -110,7 +110,6 @@ internal fun IdentityChangeDialog(
                 OutlinedTextField(
                     value = guidance,
                     onValueChange = { guidance = it },
-                    placeholder = { Text(localizedString("mobile.wa_identity_reject_why")) },
                     modifier = Modifier.fillMaxWidth().testable("input_identity_guidance", guidance),
                     minLines = 2, maxLines = 4, enabled = !isResolving,
                 )
@@ -124,34 +123,34 @@ internal fun IdentityChangeDialog(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    val canApprove = subject != null && !isResolving
-                    Button(
-                        onClick = { if (subject != null) onResolve("approve", guidance, subject) },
-                        enabled = canApprove,
-                        colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.success),
-                        modifier = Modifier.weight(1f).testableClickable("btn_identity_approve", enabled = canApprove) {
-                            if (subject != null) onResolve("approve", guidance, subject)
-                        },
-                    ) {
-                        Icon(CIRISIcons.check, contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(localizedString("wa_approve"))
-                    }
-                    // Reject needs the "why": it is what the agent re-proposes from.
-                    val canReject = guidance.isNotBlank() && !isResolving
-                    Button(
-                        onClick = { if (guidance.isNotBlank()) onResolve("reject", guidance, null) },
-                        enabled = canReject,
-                        colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.error),
-                        modifier = Modifier.weight(1f).testableClickable("btn_identity_reject", enabled = canReject) {
-                            if (guidance.isNotBlank()) onResolve("reject", guidance, null)
-                        },
-                    ) {
-                        Icon(CIRISIcons.close, contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(localizedString("wa_reject"))
-                    }
+                val canApprove = subject != null && !isResolving
+                Button(
+                    onClick = { if (subject != null) onResolve("approve", guidance.trim(), subject) },
+                    enabled = canApprove,
+                    colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.success),
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_identity_approve", enabled = canApprove) {
+                        if (subject != null) onResolve("approve", guidance.trim(), subject)
+                    },
+                ) {
+                    Icon(CIRISIcons.check, contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(localizedString("wa_approve"))
+                }
+
+                HorizontalDivider()
+
+                // A no takes no words: the assistant makes no task of it, so it would read none (CSD-041 section 2.1).
+                val untold = localizedString("mobile.wa_no_assistant_untold")
+                Text(untold, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testable("txt_identity_no_untold", untold))
+                Button(
+                    onClick = { onResolve("reject", "", null) },
+                    enabled = !isResolving,
+                    colors = ButtonDefaults.buttonColors(containerColor = SemanticColors.Default.error),
+                    modifier = Modifier.fillMaxWidth().testableClickable("btn_identity_reject", enabled = !isResolving) { onResolve("reject", "", null) },
+                ) {
+                    Icon(CIRISIcons.close, contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(localizedString("wa_reject"))
                 }
 
                 if (isResolving) {
@@ -307,7 +306,7 @@ internal fun IdentityProfileBanner(meta: DeferralListMeta, onOpenBaseLink: (() -
 internal fun IdentityOutcomeNotice(outcome: IdentityResolveOutcome, onDismiss: () -> Unit) {
     val (text, isError) = when (outcome) {
         is IdentityResolveOutcome.Approved -> localizedString("mobile.wa_identity_approved") to false
-        IdentityResolveOutcome.Rejected -> localizedString("mobile.wa_identity_rejected") to false
+        IdentityResolveOutcome.Rejected -> localizedString("mobile.wa_rejected") to false
         IdentityResolveOutcome.PlainApproved -> localizedString("mobile.wa_approved") to false
         IdentityResolveOutcome.PlainRejected -> localizedString("mobile.wa_rejected") to false
         IdentityResolveOutcome.NotResolved -> localizedString("mobile.wa_identity_not_resolved") to true

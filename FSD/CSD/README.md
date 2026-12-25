@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **84 cards, 234 gaps** today.
+ahead of, or behind, its code: **84 cards, 235 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**87 of 107 cards are modelled**, with **1939 cases, 1382 covered**.
+**87 of 107 cards are modelled**, with **1936 cases, 1382 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -75,7 +75,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-037](CSD-037-identity-management.md) | My keys (Me › ID) | `sketched` | yes | 630 | 9 | 4 | **1** | `testing/flows/csd-037-devices-and-keys.yaml` |
 | [CSD-039](CSD-039-data.md) | Data (Me › your data) | `building` | yes | 713,435 | 36 | 11 | **5** | `testing/flows/drafts/csd-039-data-erasure.yaml` |
 | [CSD-040](CSD-040-storage.md) | Storage (More › this device › Storage) | `building` | yes | 64 | 12 | 12 | — | `testing/flows/drafts/csd-040-storage.yaml` |
-| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 65 | 27 | **3** | none yet |
+| [CSD-041](CSD-041-wise-authority.md) | Wise Authority (More › decisions) | `building` | yes | 178,205 (4 parts) | 62 | 27 | **4** | none yet |
 | [CSD-042](CSD-042-help.md) | Help (More › help) | `sketched` | yes | 3 | 0 | 0 | **2** | none yet |
 | [CSD-043](CSD-043-users.md) | Users (More › this device) | `building` | yes | 88,896 | 14 | 14 | **1** | none yet |
 | [CSD-044](CSD-044-health-reputation.md) | Health & Reputation, the card in its circles (Decisions) | `sketched` | yes | 7 | 2 | 2 | **1** | none yet |
