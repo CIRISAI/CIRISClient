@@ -4,13 +4,14 @@ Then it is closed as each case says, and opened with the new app:
   every    "Require sign-in every time" is on: sign in with the name and the password, in the old app as in the new
   stay     it is off, as by default where no other account of the computer can read what is kept: signed in before the update and after it
   none     off, but what was kept is gone: sign in again
+  session  off, and only the session was kept, not the token that renews it: what the new app does with a session that doesn't say whose it is
   spoiled  off, but what is kept can't be read: sign in again, and the sentence that says so
   out      off, and signed out in the old app: sign in again
   away     off, and the first start of the new app is connected to another device; the start after it is at home again: signed in there
 Not played: a sign-in with Google or Apple (nobody can sign in with one here)."""
 import base64, shutil
 from legs import *
-leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); cases = (sys.argv[5] if len(sys.argv) > 5 else "stay,every,none,spoiled,out,away").split(","); OLD = os.environ["APPJAR_OLD"]; NEW = os.environ["APPJAR"]; OK = (200, 201, 202); hub = [f"127.0.0.1:{base}"]; bad = []
+leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); cases = (sys.argv[5] if len(sys.argv) > 5 else "stay,every,session,none,spoiled,out,away").split(","); OLD = os.environ["APPJAR_OLD"]; NEW = os.environ["APPJAR"]; OK = (200, 201, 202); hub = [f"127.0.0.1:{base}"]; bad = []
 s = Dev(leg, "s", base, ver=ver); a = Dev(leg, "a", base + 4, tp, ver=ver, dial=hub); b = Dev(leg, "b", base + 8, ver=ver, dial=hub)
 OF_OLD = ("access_token", "legacy_slot_read", "own_fed_id_name", "remember_token", "remember_token_issued_at", "require_sign_in_every_time", "setup_name_typed", "sign_in_method")
 CHOSEN = {"ciris_language": "de", "brightness_preference": "DARK", "color_theme": "FOREST", "live_background_enabled": "false"}
@@ -79,8 +80,11 @@ try:
         for k in kept():
             if k not in OF_OLD and k not in CHOSEN: kept("drop", k)                                  # what a new app of an earlier case wrote: the update is from the old app alone
         if case in ("none", "spoiled"): [kept("drop" if case == "none" else "spoil", k) for k in ("remember_token", "access_token")]
+        if case == "session": kept("drop", "remember_token")
         if case == "away":
-            kept("put", "current_server_url", b.url); page = opened(NEW, "away-there"); a.say(f"RESULT away: connected to another device at its start, it opens on {page}"); close_all(a); kept("drop", "current_server_url")
+            # By this computer's address in its network: another CIRIS under 127.0.0.1 would count as this device. B listens on 127.0.0.1 alone, so nothing answers there.
+            lan = next((x for i in ("en0", "en1") if (x := subprocess.run(["ipconfig", "getifaddr", i], capture_output=True, text=True).stdout.strip())), "10.255.255.1")
+            kept("put", "current_server_url", f"http://{lan}:{b.port + 1}"); page = opened(NEW, "away-there"); a.say(f"RESULT away: connected to another device at its start, it opens on {page}"); close_all(a); kept("drop", "current_server_url")
         page = opened(NEW, f"{case}-new"); want = "CommunityChats" if case in ("stay", "away") else "Login"
         if page != want: bad.append(f"{case}: opened on {page}, not {want}"); a.say(f"RESULT {case}: opened on {page}, NOT {want}")
         else: a.say(f"RESULT {case}: opened on {page}, as it should: {'no sign-in' if want != 'Login' else 'sign in again'}")
