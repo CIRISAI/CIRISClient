@@ -13,14 +13,14 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**104 cards** — 9 envisioned · 18 sketched · 71 building · 6 testable. **13 reserved**, **8 retired**.
+**105 cards** — 9 envisioned · 19 sketched · 71 building · 6 testable. **13 reserved**, **8 retired**.
 
 ## Cards
 
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **86 cards, 245 gaps** today.
+ahead of, or behind, its code: **87 cards, 246 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,13 +32,13 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**85 of 104 cards are modelled**, with **1925 cases, 1352 covered**.
+**85 of 105 cards are modelled**, with **1925 cases, 1352 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
 sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the
 same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.
-**19 cards are whole-card drafts**; 0 are neither.
+**20 cards are whole-card drafts**; 0 are neither.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -146,6 +146,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 1,661,510 | 226 | 174 | **2** | — |
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |
 | [CSD-150](CSD-150-direct-connect.md) | Direct connections (setup's last question, and the switch on This device) | `building` | yes | 489 | 20 | 20 | **1** | none yet |
+| [CSD-151](CSD-151-modules.md) | Modules (what this device runs beyond being a device, and the switch for each) | `sketched` | draft | — | — | — | **1** | none yet |
 
 ## Reserved
 
@@ -187,4 +188,4 @@ this directory yet.
 
 ## Unassigned
 
-Below CSD-150, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-150 are free too, up to the test range.
+Below CSD-151, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-151 are free too, up to the test range.
