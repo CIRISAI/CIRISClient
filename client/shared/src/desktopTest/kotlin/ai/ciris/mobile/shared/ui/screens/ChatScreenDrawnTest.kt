@@ -361,6 +361,8 @@ class ChatScreenDrawnTest {
             assertTrue(inside.none { it in seen }, "${seen.keys.sorted()}")
             press("btn_chat_more"); look(); look()
             assertEquals(inside, seen.filterKeys { it in inside }.entries.sortedBy { it.value.y }.map { it.key })
+            val above = seen.getValue("btn_chat_refresh")
+            assertTrue(seen.getValue("btn_chat_leave").y - (above.y + above.h) >= 16, "Leave stands apart: nobody leaves by a slip of the finger")
         }
     }
 

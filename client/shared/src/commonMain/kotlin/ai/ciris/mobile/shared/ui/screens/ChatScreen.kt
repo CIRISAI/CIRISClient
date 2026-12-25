@@ -1723,7 +1723,8 @@ private fun ChatMoreMenu(
                 MenuLine(ai.ciris.mobile.shared.ui.components.blockLabel(p), Modifier.testableClickable("btn_chat_block") { close(); onBlock(p) }) { close(); onBlock(p) }
             }
             onLeave?.let { act ->
-                androidx.compose.material3.HorizontalDivider(color = CirisTheme.tokens.hairline)
+                // Room on both sides of the line: nobody leaves by a slip of the finger.
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = CirisTheme.tokens.hairlineStrong)
                 MenuLine(localizedString("mobile.community_leave"), Modifier.testableClickable("btn_chat_leave") { close(); act() }) { close(); act() }
             }
         }
