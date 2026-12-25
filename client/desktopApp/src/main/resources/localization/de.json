@@ -5492,6 +5492,8 @@
     "status_agent_ready_timeout": "Der KI-Assistent startet noch; es wird trotzdem fortgefahren",
     "version_mismatch_banner": "Auf diesem Gerät läuft CIRIS v{server}; die App wurde für v{client} gebaut. Ein Update wird empfohlen.",
     "node_too_old_for_app": "Diese App benötigt ein neueres CIRIS auf diesem Gerät. Aktualisieren Sie CIRIS hier und öffnen Sie die App dann erneut.",
+    "device_too_old_for_app": "CIRIS auf {name} ist zu alt für diese App. Aktualisieren Sie CIRIS dort und versuchen Sie es dann erneut.",
+    "device_too_old_connect": "Mit einem anderen Gerät verbinden",
     "startup_runtime_ready": "CIRIS ist bereit",
     "consent_partnership_submitted": "Ihre Partnerschaftsanfrage wurde zur Prüfung eingereicht.",
     "consent_partnership_declined": "Ihre Partnerschaftsanfrage wurde abgelehnt.",
