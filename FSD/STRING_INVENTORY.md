@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7370 keys in 29 languages.**
+**7447 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6056 |
-| server | 518 |
+| client | 6125 |
+| server | 520 |
 | agent | 28 |
-| unclaimed | 768 |
+| unclaimed | 774 |
 
 ## Held in the app
 
@@ -30,11 +30,11 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-403 English strings sit under 1101 keys.
+405 English strings sit under 1106 keys.
 
 - **Same in every language:** 91 groups, 194 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 288 groups, 855 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 290 groups, 860 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 24 groups, 52 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 139 keys, 46 of them duplicates.
@@ -57,10 +57,10 @@ Sentences that differ, most languages first:
 | You left the call. | 2 | 14 |
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
+| someone in this room | 2 | 13 |
 | Who can read it | 2 | 12 |
 | invalid or expired session | 2 | 11 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
-| someone in this room | 2 | 11 |
 | This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
@@ -71,7 +71,7 @@ Sentences that differ, most languages first:
 
 ## Dead root keys
 
-41 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
+42 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
 back to them, so they are unreachable and still translated. Marked `dead_root`.
 
 ## Unclaimed, by section
@@ -106,6 +106,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `mesh` | 7 |
 | `self` | 7 |
 | `consent` | 5 |
+| `self_identity` | 5 |
 | `startup` | 4 |
 | `trust_root` | 4 |
 | `operator_ui` | 3 |

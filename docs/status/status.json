@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "c3e9daef3fe0bbe264398799baf301e85abf27dc",
+  "commit": "c2bb344907232ff08fe6813292b24045a9efe354",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -99,21 +99,21 @@
   }
  ],
  "totals": {
-  "cards": 107,
+  "cards": 109,
   "stages": {
    "envisioned": 9,
    "sketched": 18,
-   "building": 73,
+   "building": 75,
    "testable": 7,
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 88,
+  "model_checked": 90,
   "model_draft": 19,
-  "cases": 1968,
-  "cases_tested": 1331,
-  "gaps": 301,
-  "cards_with_gaps": 90,
+  "cases": 1991,
+  "cases_tested": 1378,
+  "gaps": 271,
+  "cards_with_gaps": 89,
   "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 37,
@@ -390,21 +390,14 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1401,
+    "states": 4401,
     "parts": 0
    },
    "cases": {
     "total": 14,
     "tested": 1
    },
-   "gaps": [
-    {
-     "id": "armed-source",
-     "card": "armed is read from the node: a genesis in force, N holders seated, and an acceptance edge for this node",
-     "code": "armed and standing are two fields (KillSwitch.kt), but armed is always unknown: no node reports it yet",
-     "issue": "CIRISClient#736"
-    }
-   ],
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
@@ -475,12 +468,6 @@
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list's error state. The model also polls only a list with rows; the code polls an answered empty list too",
      "code": "ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The read after a removal or a new name keeps the rows too while it is out; one that fails is said, with no rows. The code is right for both; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "contact-block",
-     "card": "contact.state has blocked: one party's private block of further requests (CC 5.4.6)",
-     "code": "no client route or state blocks a person's requests; PeerTrustState.BLOCKED is a stance on a key, not this",
-     "issue": "CIRISClient#512"
     }
    ],
    "flows": [
@@ -2992,18 +2979,6 @@
      "card": "a read that failed is said in the page's own words; what the system said of it (a timeout, a status) is for the log",
      "code": "three lines of the ladder carry the text of the error: the ladder that could not be read, the owner's delegation ids, and the preview. Only an edition one device serves the ladder",
      "issue": "CIRISClient#732"
-    },
-    {
-     "id": "hide-again-not-offered",
-     "card": "a person who chose to see a held message or file can have it held again, for themselves (section 2.4)",
-     "code": "nothing calls POST /v1/chat/{room}/items/{item_attestation_id}/hide (served since 0.7.7), so from this app a Reveal is for good",
-     "issue": "CIRISClient#718"
-    },
-    {
-     "id": "room-flags-not-read",
-     "card": "a moderator's own list of what is flagged in the room is read from the device (section 2.4)",
-     "code": "nothing calls GET /v1/chat/{room}/flags or GET /v1/chat/{room}/items/{item_attestation_id}/moderation (served since 0.7.7), and no page lists what is flagged",
-     "issue": "CIRISClient#512"
     }
    ],
    "flows": [],
@@ -3582,7 +3557,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 22768,
+    "states": 23952,
     "parts": 0
    },
    "cases": {
@@ -4082,8 +4057,8 @@
     "parts": 0
    },
    "cases": {
-    "total": 23,
-    "tested": 23
+    "total": 26,
+    "tested": 26
    },
    "gaps": [
     {
@@ -4694,7 +4669,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 5185,
+    "states": 7777,
     "parts": 0
    },
    "cases": {
@@ -4796,7 +4771,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 24382,
+    "states": 43760,
     "parts": 0
    },
    "cases": {
@@ -4815,24 +4790,6 @@
      "card": "an invitation to a household is drawn where the person invited can reach it, as a community's is: in Waiting for you at the top of Chats and at its permanent home, People, on that group's page (CSD-149 section 2.5)",
      "code": "only HouseholdPanel draws the inbox's family rows (InvitationsInbox(..., KIND_FAMILY)); only the LayerFamily arm of CIRISApp.kt composes HouseholdPanel, and no press of the shell reaches that arm (LayerFamily and HouseholdMembers open only each other; CSD-100 gap hub-not-reached). The other inboxes (Chats, ChatsScreen.kt, which a person reaches; the community hubs, CommunitiesScreens.kt) pass KIND_COMMUNITY, and inboxFor keeps only that kind, so a household invitation is drawn nowhere reachable",
      "issue": "CIRISClient#732"
-    },
-    {
-     "id": "inviter-not-named",
-     "card": "the person invited sees who sent each invitation, by the name this device has for them (section 1), from 0.6 on too",
-     "code": "in a private group (every group this app founds) the inbox row's proposer_key_id is a key the inviter has in that group alone, so the row says \"You're invited to a group\" and \"This device can't tell who invited you.\", also where the inviter is a contact. The sealed invitation carries the person (inviter_person, src/rooms.rs:1623 at 0.7.8, sent from 0.7.7); GET /v1/self/invites doesn't pass it on (src/membership_invites.rs:143-175)",
-     "issue": "CIRISClient#742"
-    },
-    {
-     "id": "declined-inviter-stays-silent",
-     "card": "a declined invitation is final for that invitation, and asking again is a new proposal (CC 3.1.3.2), which the person invited sees and answers",
-     "code": "a node from 0.6 on shows no later proposal by somebody who was declined in that room (invitation_held, src/rooms/leave.rs:222-250 at 0.7.8, whose note says to look at it again once a person can block somebody, CIRISServer#1035); the inbox can only say so before a Decline is pressed",
-     "issue": "CIRISClient#742"
-    },
-    {
-     "id": "sent-invitations-not-listed",
-     "card": "the person who invited sees the invitation waiting until it is answered or expires (section 1)",
-     "code": "from 0.6 on GET /v1/communities/{id}/invites is always empty (src/communities.rs:740-751 at 0.7.8), and a decline is kept on the inviter's device without a route that shows it, so the group's page says that sent invitations aren't listed there",
-     "issue": "CIRISClient#742"
     },
     {
      "id": "withdraw-confirmed",
@@ -5519,12 +5476,12 @@
    "stage": "sketched",
    "model": {
     "kind": "checked",
-    "states": 2490960,
+    "states": 2467322,
     "parts": 0
    },
    "cases": {
     "total": 27,
-    "tested": 2
+    "tested": 26
    },
    "gaps": [
     {
@@ -5540,147 +5497,9 @@
      "issue": "CIRISClient#531"
     },
     {
-     "id": "rejoin-alert-undrawn",
-     "card": "L12: a Rejoin sends the kind and the alert of the first join again, and states both at the press",
-     "code": "both Rejoin buttons say only Rejoin; the kind is on screen as call_ready, and the alert chosen before the first join is sent again (wantsAlert) and drawn nowhere",
-     "issue": "CIRISClient#720"
-    },
-    {
      "id": "media-no-disclosure",
      "card": "L10: each picture (media_call_self, media_call_video_<stream>) is drawn with alt text and an AI-generation disclosure (CC 3.4.14): a camera or a screen, never generated",
      "code": "the pictures carry a contentDescription and no disclosure",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "save-dead-control",
-     "card": "L9: until CIRISPersist#1067 there is no save control, only the line saying saving is not ready",
-     "code": "opt_call_save_mine is a Save button drawn with enabled = false that nothing can enable",
-     "issue": "CIRISPersist#1067"
-    },
-    {
-     "id": "leave-no-answer-no-reread",
-     "card": "L3: a leave with no answer, or refused, says the node did not confirm it and reads the call again (reach)",
-     "code": "CallSession.leave sets leaveUnconfirmed and draws txt_call_left_unconfirmed under the Left line, but does not re-read reach",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "bar-leave-unconfirmed-unseen",
-     "card": "L3: a Leave pressed on the call bar that the node did not answer says \"left, not confirmed\" (txt_call_left_unconfirmed) where the person can see it, as Leave on the call screen does",
-     "code": "ActiveCalls.leave leaves, then closes the view model and the bar goes; the screen the person is on shows nothing of an unanswered leave",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "call-error-drawn-as-refusal",
-     "card": "L3: a join with no readable answer is the join block's error state",
-     "code": "a frames socket that does not open is drawn as state_call_refused with call.plumbing, the words of a node refusal; the only cannot-connect line, call_not_connecting, is drawn when there is no call view model, which the Call action never allows",
-     "issue": "CIRISClient#699"
-    },
-    {
-     "id": "public-room-call-shown",
-     "card": "0.6: a public room has no call (409 call_room_has_no_key, pending CIRISConstitution#245), so the room offers no Call action",
-     "code": "ChatScreen shows btn_chat_call for every room on a node that declares chat:call",
-     "issue": "CIRISClient#740"
-    },
-    {
-     "id": "state-blocks-untagged",
-     "card": "the state blocks `access`, `h264` and `join` each say which state they are in by a state tag (state_call_access__idle, state_call_h264__idle, state_call_join__populated)",
-     "code": "the choice of voice or video is drawn with no tag for `access` idle, the H.264 card says its state as a value of card_call_h264, and a call with people in it has no tag for `join` populated",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "tile-tag-joined-in-code",
-     "card": "a tile is tagged per member (row_call_tile.<member>)",
-     "code": "the tag is put together in the code from row_call_tile_ and the member key, so a run that reads the card's tag for it finds none",
-     "issue": "CIRISClient#702"
-    },
-    {
-     "id": "connecting-only-until-ready",
-     "card": "`connecting` is present for the whole of a call (the model holds no ready event, and says so)",
-     "code": "txt_call_connecting and txt_call_not_reached are drawn until the node says ready, and not after",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "relay-row-only-while-relaying",
-     "card": "`relay` is present for the whole of a call",
-     "code": "row_call_relay.self is drawn only while this device carries the call for somebody",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "stage-not-built",
-     "card": "2.8: the people fill the page: everyone, focus or a shared screen; a picked tile; pages; tiles that keep their place",
-     "code": "pictures and names stand one under the other in a scrolling column, with no arrangement to choose and no pages",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "panel-more-people-not-built",
-     "card": "2.8: one panel at a time, with People and More; relaying, the codec, saving and details are in More",
-     "code": "there is no People and no More: the relay switch, the H.264 card and the saving lines are in the call itself, and before it",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "notice-not-ranked",
-     "card": "2.8: one notice at a time in a fixed order, the rest counted",
-     "code": "every line that is true is drawn, one under the other",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "status-line-and-time",
-     "card": "2.8: one line under the name, ending in the running time",
-     "code": "the lines stand in the column, and no time is shown",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "alert-choices-always-open",
-     "card": "2.8: before a call, one quiet row names the alert and opens the choices; what is true of a phone is said there",
-     "code": "the three choices are always open, the H.264 card and the saving lines are under them, and that the call ends with the app, on a phone, is not said",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "ended-page-not-built",
-     "card": "2.8: after a call the page says how long it was and offers the way back to the chat, on a phone too",
-     "code": "the page says why it ended and offers Rejoin; a phone has only the system's back",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "left-unnamed",
-     "card": "2.8: {who} left the call, with the name",
-     "code": "the line says Someone left the call for everybody",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "contact-added-later-unnamed",
-     "card": "2.8: a contact who is not named yet makes the app read the contacts again",
-     "code": "the call names people from the contacts read when the app or People opened, so somebody added later is a piece of their key",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "decodes-what-is-hidden",
-     "card": "2.8: only what is drawn is decoded",
-     "code": "every stream is decoded whether or not its picture is on screen",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "ring-banner-old-look",
-     "card": "2.8: a ring shows the name, the kind of call and two round buttons",
-     "code": "the banner has one sentence and two text buttons",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "sharing-unseen-elsewhere",
-     "card": "2.8: while a share lives, the top line and the call bar say so, with Stop beside it",
-     "code": "only the call screen says it, under the call's content, and the bar says nothing of a share",
-     "issue": "CIRISClient#697"
-    },
-    {
-     "id": "unread-in-call",
-     "card": "2.8: the Chat control carries the number of new messages while the chat is closed",
-     "code": "it reads Chat or Hide chat and counts nothing",
-     "issue": "CIRISClient#720"
-    },
-    {
-     "id": "muted-speech-unsaid",
-     "card": "2.8: speaking while muted says so, with Unmute",
-     "code": "nothing listens while muted: the sound is dropped before anything looks at it",
      "issue": "CIRISClient#720"
     }
    ],
@@ -6367,6 +6186,58 @@
      "issue": "CIRISClient#735"
     }
    ],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-152",
+   "title": "Block a person (one panel, from wherever you meet them)",
+   "file": "FSD/CSD/CSD-152-block-a-person.md",
+   "group": "unplaced",
+   "where": "its entry names no placed screen",
+   "stage": "building",
+   "model": {
+    "kind": "checked",
+    "states": 25,
+    "parts": 0
+   },
+   "cases": {
+    "total": 12,
+    "tested": 12
+   },
+   "gaps": [],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-153",
+   "title": "Flagged in a chat (a moderator's flag, and the list of what is flagged)",
+   "file": "FSD/CSD/CSD-153-flagged-in-a-chat.md",
+   "group": "chats",
+   "where": "Chats › a row of the list",
+   "stage": "building",
+   "model": {
+    "kind": "checked",
+    "states": 22,
+    "parts": 0
+   },
+   "cases": {
+    "total": 8,
+    "tested": 8
+   },
+   "gaps": [],
    "flows": [],
    "proof": {
     "linux": null,
