@@ -6040,7 +6040,8 @@
       "nothing_body": "Aucun assistant IA ne fonctionne ni n'agit sur cet appareil, il n'y a donc rien à arrêter. Le bouton est quand même ici, au même endroit, parce qu'il y est toujours.",
       "fact_keeps_desktop": "Vos fichiers, vos cercles et chaque enregistrement restent. Cet appareil passe hors ligne avec votre assistant IA jusqu'à ce que vous rouvriez l'application.",
       "stopped": "Votre assistant IA s'est arrêté. Rouvrez l'application pour le démarrer.",
-      "still_running": "Il a été demandé à votre assistant IA de s'arrêter et il répond encore. Appuyez à nouveau s'il continue de fonctionner."
+      "still_running": "Il a été demandé à votre assistant IA de s'arrêter et il répond encore. Appuyez à nouveau s'il continue de fonctionner.",
+      "unclear": "L'arrêt a été accepté, mais cet appareil ne peut pas savoir si votre assistant IA s'est arrêté."
     },
     "back": "Retour",
     "destination": {

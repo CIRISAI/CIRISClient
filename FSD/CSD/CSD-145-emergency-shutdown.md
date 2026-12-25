@@ -56,12 +56,20 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
    the health read the app already makes (`GET /v1/system/health`, §3 row 2):
    * accepted, and then the health read goes unanswered twice in a row or says
      `SHUTDOWN`, within 10 s: **stopped** ("Your assistant has stopped.");
-   * accepted, and the health read still answers running: **asked**, not stopped
+   * accepted, and the last health read is answered by it: **asked**, not stopped
      ("Your assistant was asked to stop and is still answering. Press again if it
      keeps running.");
    * refused, or no answer to the press: **not stopped** (today's
      `nav.stop.not_confirmed`).
-   Close is offered on all three.
+   * accepted, and the last read told nothing: **unclear** ("The stop was accepted,
+     but this device can't tell whether your AI assistant has ended."), with
+     *Look again*, which asks the health and sends nothing a second time.
+   A read tells nothing when it failed on this side or was refused to this person:
+   a 401, 403, 423 or 429, an answer that can't be read, or, of another device, no
+   network, no name or no answer in time (`StopEvidence.kt`). It never counts for a
+   stop, and never for running. Close is offered on all four. While it is being
+   checked, up to 20 s, the sheet says "Stopping..." over a moving line, and that the
+   assistant was asked.
 4. **What a stop on a computer also stops.** On desktop the device's node runs in
    the assistant's process, so the node goes with it: the app loses this device
    as well as the assistant until it is opened again. The "what stays" fact says
@@ -95,6 +103,7 @@ Keys under `nav.stop.*`; English only until the pipeline runs.
 | `nav.stop.stopped` | Your AI assistant has stopped. Open the app again to start it. | built |
 | `nav.stop.still_running` | Your AI assistant was asked to stop and is still answering. Press again if it keeps running. | built |
 | `nav.stop.sent` | Your AI assistant was asked to shut down. Checking that it has… | built: the line while the health read is asked again, with no Close |
+| `nav.stop.unclear` | The stop was accepted, but this device can't tell whether your AI assistant has ended. | built |
 | `nav.stop.not_confirmed` | This app could not confirm that your AI assistant was asked to shut down. It may still be running. | exists |
 | `nav.stop.nothing_body` | No assistant is thinking or acting on this device, so there is nothing to stop. … | exists |
 
@@ -106,9 +115,11 @@ puts no row on the node, so `row: null`. The confirm is the card's (Eric,
 2026-12-05). The `shut_down` and `still_running` instances are the re-read of
 §2.1 step 3 (`InteractViewModel.rereadAfterStop`): the health read is asked once
 a second for up to 10 s; two unanswered reads in a row, or `SHUTDOWN`, is
-stopped; still answering at the end is still running. A read that found nobody
-is never said to be still running: one that hangs takes 10 s by itself, so one
-more is asked then, and that one decides. `sent` is drawn only
+stopped. Still running is said only where the last read was answered by it. A read
+that hangs takes 10 s by itself, so after one that found nobody one more is
+asked, and that one decides. Until 0.8 the time ran out after a single one, and
+the sheet said "still answering" of an assistant that had stopped (0.7.2 and
+before). `sent` is drawn only
 while that runs.
 
 ```yaml csd:inputs
@@ -125,6 +136,10 @@ reads:
     of: []
     carries:
       shut_down: {type: bool}
+      # The last read told nothing: refused to this person, or failed on this side.
+      unclear: {type: bool, facet: data}
+    where:
+      - "not (health.shut_down and health.unclear)"
 writes:
   # The agent's own system shutdown, posted from the confirm with the session. No row on the node. A stop (registry draft 7):
   # its control is in the shell's top bar on every surface, so the person reaches it without choosing to go to it
@@ -162,14 +177,16 @@ instances:
   # SHUTDOWN is still running. The Kotlin draws one line at a time: `sent` while the health is asked again, then one of
   # these two. The guard above keeps `sent` beside them.
   - {id: shut_down, primitive: FieldRow, present: "opened and mode = agent and stop = done and not refused and (health = failed or (health = ok and health.shut_down))", was: state_stop_stopped}
-  - {id: still_running, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down", was: state_stop_still_running}
+  - {id: still_running, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down and not health.unclear", was: state_stop_still_running}
+  - {id: unclear, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and health.unclear", was: state_stop_unclear}
   - {id: nothing_running, primitive: FieldRow, present: "opened and mode = node", was: stop_nothing_running}
 ```
 
 ```yaml csd:acts
 acts:
   - {id: show, present: "not opened", effect: [{set: {opened: true}}, {open: confirm}]}
-  - {id: close, present: "opened and mode = agent and stop in [done, failed]", effect: [{drop: [stop]}, {set: {opened: false}}], was: btn_stop_close}
+  - {id: close, present: "opened and mode = agent and stop in [done, failed]", effect: [{drop: [stop, health]}, {set: {opened: false}}], was: btn_stop_close}
+  - {id: check_again, present: "opened and mode = agent and stop = done and not refused and health = ok and health.unclear", effect: [{ask: health}]}
   - {id: nothing_close, present: "opened and mode = node", effect: [{set: {opened: false}}]}
 ```
 

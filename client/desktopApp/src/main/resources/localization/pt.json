@@ -6040,7 +6040,8 @@
       "nothing_body": "Nenhum assistente de IA está em execução ou agindo neste dispositivo, portanto não há nada para parar. O botão está aqui mesmo assim, no mesmo lugar, porque é sempre assim.",
       "fact_keeps_desktop": "Seus arquivos, seus círculos e todos os registros permanecem. Este dispositivo fica offline com seu assistente de IA até que você abra o app novamente.",
       "stopped": "Seu assistente de IA parou. Abra o aplicativo novamente para iniciá-lo.",
-      "still_running": "Foi solicitado que seu assistente parasse e ele ainda está respondendo. Pressione novamente se ele continuar em execução."
+      "still_running": "Foi solicitado que seu assistente parasse e ele ainda está respondendo. Pressione novamente se ele continuar em execução.",
+      "unclear": "A parada foi aceita, mas este dispositivo não consegue saber se seu assistente de IA foi encerrado."
     },
     "back": "Voltar",
     "destination": {

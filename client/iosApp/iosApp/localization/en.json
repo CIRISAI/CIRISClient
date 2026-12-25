@@ -6188,7 +6188,8 @@
       "nothing_body": "No AI assistant is running or acting on this device, so there is nothing to stop. The button is here anyway, in the same place, because it always is.",
       "fact_keeps_desktop": "Your files, your circles and every record stay. This device goes offline with your AI assistant until you open the app again.",
       "stopped": "Your AI assistant has stopped. Open the app again to start it.",
-      "still_running": "Your AI assistant was asked to stop and is still answering. Press again if it keeps running."
+      "still_running": "Your AI assistant was asked to stop and is still answering. Press again if it keeps running.",
+      "unclear": "The stop was accepted, but this device can't tell whether your AI assistant has ended."
     },
     "back": "Back",
     "destination": {

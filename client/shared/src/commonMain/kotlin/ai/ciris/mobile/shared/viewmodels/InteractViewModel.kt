@@ -1448,33 +1448,40 @@ class InteractViewModel(
 
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
-     * the node (CIRISServer#1041). An answer whose cognitive state is SHUTDOWN is stopped. Two reads in a
-     * row that find no assistant are stopped too, either of two ways: unanswered (an embedded install,
-     * desktop or phone, where the node stops with the assistant and its port refuses), or answered by a
-     * node that still runs and says its folded assistant does not (`data.agent` folded and not reachable,
-     * CIRISServer 0.7.4 `src/health.rs`; a separate node process outlives its assistant). Still answering
-     * at the deadline is still running. A read that found nobody is never that: where the deadline comes after one such
-     * read, which can take ten seconds by itself, one more is asked, and that one decides.
+     * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: it says so, or two reads
+     * in a row find nobody, either because the node stops with it (an embedded install, desktop or phone), or because a
+     * node that outlives it says that its folded assistant doesn't answer (`src/health.rs`). Still running: the last read
+     * was answered by it. A single read that hangs can take the whole time, so after one that found nobody one more is
+     * asked, and that one decides. Where the last read told nothing, it is unclear, and is said to be.
      */
     private suspend fun rereadAfterStop(): StopOutcome {
-        var unanswered = 0
+        var nobody = 0
         val deadline = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + stopRereadMs
         while (true) {
-            try {
-                val h = apiClient.getNodeHealth()
-                if (h.cognitiveState.equals("SHUTDOWN", ignoreCase = true)) return StopOutcome.STOPPED
-                if (h.agentFolded && !h.agentReachable) {
-                    if (++unanswered >= 2) return StopOutcome.STOPPED
-                } else {
-                    unanswered = 0
-                }
+            val found = try {
+                evidenceOf(apiClient.getNodeHealth())
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (++unanswered >= 2) return StopOutcome.STOPPED
+                evidenceOf(e, apiClient.baseUrl)
             }
-            if (unanswered == 0 && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) return StopOutcome.STILL_RUNNING
+            nobody = if (found == StopEvidence.NOBODY) nobody + 1 else 0
+            if (found == StopEvidence.SHUT_DOWN || nobody >= 2) return StopOutcome.STOPPED
+            if (nobody == 0 && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) {
+                return if (found == StopEvidence.ANSWERS) StopOutcome.STILL_RUNNING else StopOutcome.UNCLEAR
+            }
             kotlinx.coroutines.delay(stopRereadEveryMs)
+        }
+    }
+
+    /** "Look again" where it was unclear: only the health is asked, nothing is sent a second time. */
+    fun checkStopAgain() {
+        if (_stopOutcome.value != StopOutcome.UNCLEAR) return
+        val press = stopPress
+        _stopOutcome.value = StopOutcome.SENT
+        viewModelScope.launch {
+            val after = rereadAfterStop()
+            if (press == stopPress) _stopOutcome.value = after
         }
     }
 
@@ -3080,4 +3087,4 @@ internal fun classifySendFailure(e: Throwable): SendFailure {
  * Stop everything's sheet (CSD-145 §2.1). SENT is the transient "asked, checking" line while the health
  * read is asked again; STOPPED and STILL_RUNNING are what that read said. Never STOPPED from the press alone.
  */
-enum class StopOutcome { SENDING, SENT, STOPPED, STILL_RUNNING, NOT_CONFIRMED }
+enum class StopOutcome { SENDING, SENT, STOPPED, STILL_RUNNING, UNCLEAR, NOT_CONFIRMED }

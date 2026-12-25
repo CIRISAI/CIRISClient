@@ -6040,7 +6040,8 @@
       "nothing_body": "Nessun assistente IA è in esecuzione o sta agendo su questo dispositivo, quindi non c'è nulla da fermare. Il pulsante è qui comunque, nello stesso posto, perché lo è sempre.",
       "fact_keeps_desktop": "I tuoi file, i tuoi cerchi e ogni registrazione restano. Questo dispositivo va offline insieme al tuo assistente IA finché non riapri di nuovo l'app.",
       "stopped": "Il tuo assistente IA si è fermato. Riapri l'app per avviarlo di nuovo.",
-      "still_running": "Al tuo assistente IA è stato chiesto di fermarsi, ma sta ancora rispondendo. Premi di nuovo se continua a funzionare."
+      "still_running": "Al tuo assistente IA è stato chiesto di fermarsi, ma sta ancora rispondendo. Premi di nuovo se continua a funzionare.",
+      "unclear": "L'arresto è stato accettato, ma questo dispositivo non può dire se il tuo assistente IA si è fermato."
     },
     "back": "Indietro",
     "destination": {

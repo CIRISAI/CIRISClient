@@ -6040,7 +6040,8 @@
       "nothing_body": "Bu cihazda düşünen ya da eylemde bulunan bir yapay zeka asistanı yok, bu nedenle durdurulacak bir şey yok. Düğme yine de her zaman olduğu gibi aynı yerde.",
       "fact_keeps_desktop": "Dosyalarınız, çevreleriniz ve her kayıt kalır. Siz uygulamayı tekrar açana kadar bu cihaz, yapay zeka asistanınızla birlikte çevrimdışı olur.",
       "stopped": "Yapay zeka asistanınız durdu. Başlatmak için uygulamayı tekrar açın.",
-      "still_running": "Yapay zeka asistanınızdan durması istendi ve hâlâ yanıt veriyor. Çalışmaya devam ederse tekrar basın."
+      "still_running": "Yapay zeka asistanınızdan durması istendi ve hâlâ yanıt veriyor. Çalışmaya devam ederse tekrar basın.",
+      "unclear": "Durdurma isteği kabul edildi, ancak bu cihaz yapay zeka asistanınızın kapanıp kapanmadığını bilemiyor."
     },
     "back": "Geri",
     "destination": {
