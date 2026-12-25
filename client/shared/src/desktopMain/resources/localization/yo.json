@@ -298,6 +298,7 @@
   "approval_start_work": "Fọwọ́sí, bẹ̀rẹ̀ iṣẹ́",
   "approval_summary": "Ṣàyẹ̀wò àwọn wọ̀nyí kí olùrànlọ́wọ́ AI náà lè tẹ̀síwájú.",
   "approval_summary_with_budget": "{count} nínú àwọn wọ̀nyí nílò ìpinnu lórí iye owó kí olùrànlọ́wọ́ AI náà tó lè ṣe nǹkan.",
+  "approval_summary_with_budget_one": "1 nínú àwọn wọ̀nyí nílò ìpinnu lórí iye owó kí olùrànlọ́wọ́ AI náà tó lè ṣe nǹkan.",
   "approval_tool_arguments": "Àwọn iye tí olùrànlọ́wọ́ AI náà fẹ́ fi ránṣẹ́",
   "approval_tool_arguments_omitted": "Àwọn àríyànjiyàn olùrànlọ́wọ́ AI náà tóbi jù láti fi hàn níbí.",
   "approval_tool_capabilities": "Ohun tí irinṣẹ́ yìí lè ṣe",
@@ -343,7 +344,7 @@
       "pin_missing": "Ìbéèrè ROOT àkọ́kọ́ gbọ́dọ̀ gbé `claim_pin` (PIN ìgbà-kan tí a tẹ̀ jáde sórí kọ̀ńsólù ẹ̀rọ yìí nígbà ìbẹ̀rẹ̀).",
       "already_claimed": "A ti gba ẹ̀tọ́ ìní root tẹ́lẹ̀; ìṣètò ìbẹ̀rẹ̀ àkọ́kọ́ ti wà ní títì.",
       "body_invalid": "A kò lè ka ìbéèrè ìṣètò náà, nítorí náà a kò gba ẹ̀tọ́ ìní kankan.",
-      "cohort_invalid": "Àgbègbè ìṣètò yẹn kì í ṣe ọ̀kan tí nódù yìí mọ̀. Ó gbọ́dọ̀ jẹ́ ti ara-ẹni, ìdílé, tàbí àwùjọ.",
+      "cohort_invalid": "A kò lè fi ẹ̀rọ yìí kún àyíká yẹn. Yan òmíràn.",
       "cohort_missing": "Ìbéèrè ROOT àkọ́kọ́ gbọ́dọ̀ gbé `cohort_scope` (ọ̀kan nínú self|family|community).",
       "no_pending_session": "kò sí sáà tí ó dúró dè: a kò gba ẹ̀tọ́ ìní ẹ̀rọ yìí láti ọwọ́ ẹ̀rọ mìíràn láàrin ìṣẹ́jú 15 sẹ́yìn, tàbí a ti gba sáà rẹ̀ tẹ́lẹ̀.",
       "node_code_invalid": "A kò lè ka kóòdù nódù náà. Ṣàyẹ̀wò rẹ̀ kí o sì gbìyànjú lẹ́ẹ̀kansi.",
@@ -2051,6 +2052,7 @@
     "adapter_sign_in": "Wọlé",
     "adapter_step_count": "Ìgbésẹ̀ {current} nínú {total}",
     "adapter_steps_count": "Ìgbésẹ̀ {count}",
+    "adapter_steps_count_one": "Ìgbésẹ̀ 1",
     "adapter_tap_add": "Tẹ + láti fi atúnṣe àkọ́kọ́ yín kún",
     "adapter_tap_signin": "Tẹ ìsàlẹ̀ láti wọlé nípasẹ̀ aṣàwákiri yín.",
     "adapter_tools": "Àwọn Irinṣẹ́ tí A Pèsè",
@@ -2103,6 +2105,7 @@
     "audit_result": "Èsì:",
     "audit_security": "Ààbò",
     "audit_showing": "Ń ṣàfihàn àwọn àkọsílẹ̀ {count}",
+    "audit_showing_one": "Ń ṣàfihàn àkọsílẹ̀ 1",
     "audit_signature": "Àbúwọ́lù",
     "audit_tool_execution": "Ìmúṣiṣẹ́ Irinṣẹ́",
     "audit_try_filters": "Gbìyànjú ìyípadà àwọn àlẹ̀mọ́ yín",
@@ -2261,7 +2264,7 @@
     "consent_not_created_desc": "Àkọsílẹ̀ ìfohùnsọ̀kan yín yóò ṣẹ̀dá fúnra rẹ̀ lẹ́yìn ìbáṣepọ̀ àkọ́kọ́ yín pẹ̀lú CIRIS. Èyí ń rii dájú pé ìbáṣepọ̀ tòótọ́ wà ṣáájú kí a tó fi ìbáṣepọ̀ ìfohùnsọ̀kan sísí.",
     "consent_partnership_pending": "Ìbéèrè àjọ-iṣẹ́ ń dúró...",
     "consent_patterns": "Àwọn Àpẹẹrẹ",
-    "consent_pending_desc": "Ìbéèrè àjọ-iṣẹ́ yín ń ṣe àyẹ̀wò. A óò fún yín ní ìwífún nígbà tí wọ́n bá pinnu.",
+    "consent_pending_desc": "Olùrànlọ́wọ́ AI náà kò tíì pinnu. Ìwọ yóò rí ìdáhùn rẹ̀ lórí ojú-ìwé yìí.",
     "consent_pending_title": "Ìbéèrè Àjọ-Iṣẹ́ Ń Dúró",
     "consent_reason_none": "A kò pèsè ìdí",
     "consent_request_partnership": "Béèrè Fún Àjọ-Iṣẹ́",
@@ -2409,6 +2412,7 @@
     "env_cond_poor": "Kò dáradára",
     "env_condition": "Ìlera",
     "env_context_enrichment": "Ìtumọ̀ Àyíká ({count} àwo)",
+    "env_context_enrichment_one": "Ìtumọ̀ Àyíká (orísun 1)",
     "env_delete": "Parí",
     "env_delete_confirm": "Ṣé o dá gbé pé o fẹ́ parí \"{name}\"?",
     "env_delete_item": "Parí Ohun",
@@ -2638,7 +2642,7 @@
     "help_a_no_response": "Ṣàyẹ̀wò ìsopọ̀ nẹ́tíwọ̀ọ̀kì àti ìwọ̀n kírẹ́dítì (tí ẹ bá ń lò CIRIS Proxy). Rii dájú pé API key yín wà (tí ẹ bá ń lò BYOK). Ṣàyẹ̀wò ojú-atẹ Àwọn Iṣẹ́ láti dájú pé gbogbo iṣẹ́ ń ṣe dáradára.",
     "help_a_tools": "Àwọn irinṣẹ́ gbarale àwọn adápútà tí a múṣiṣẹ́. Àwọn irinṣẹ́ wọ́pọ̀ pẹ̀lú: ìwádìí ayélujára, ojú ọjọ́, ìsọ̀nà, àti ìṣàkóso ilé. Ẹ wo àwọn irinṣẹ́ tí ó wà ní ojú-atẹ Àwọn Irinṣẹ́.",
     "help_a_what_is_ciris": "CIRIS (Core Identity, Integrity, Resilience, Incompleteness, àti Signalling Gratitude) jẹ́ olùrànlọ́wọ́ AI tó ní ìwà-rere tó ń ṣiṣẹ́ lórí ẹ̀rọ yín. Ó ń lò ìpinnu tó dá lórí ìlànà láti ràn yín lọ́wọ́ pẹ̀lú àwọn iṣẹ́ nígbà tó ń fi ìṣí sílẹ̀ nípa àwọn agbára àti àwọn àlà rẹ̀.",
-    "help_copyright": "© 2024 CIRIS AI. Gbogbo ẹ̀tọ́ wà dídápamọ́.",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS jẹ́ sọ́fítíwià òmìnira lábẹ́ GNU AGPL, ẹ̀yà 3.",
     "help_documentation": "Wo Àkọsílẹ̀",
     "help_q_app_slow": "Kí ni ìdí tí ohun èlò ń ṣiṣẹ́ lọra?",
     "help_q_attestation": "Kí ni àṣèdájú ẹ̀rọ?",
@@ -3622,6 +3626,7 @@
     "scheduler_state_wakeup_desc": "Ń bẹ̀rẹ̀",
     "scheduler_state_work_desc": "Ń ṣe àwọn iṣẹ́ déédéé",
     "scheduler_task_count": "Iṣẹ́ {count}",
+    "scheduler_task_count_one": "Iṣẹ́ 1",
     "scheduler_tasks": "Àwọn Iṣẹ́ Tí Ó Ṣètò",
     "scheduler_trigger": "Ìgbérò Ìmúṣiṣẹ́",
     "scheduler_trigger_hint": "Kini CIRIS yẹ kí ó ṣe nígbà tí iṣẹ́ ba mú ṣiṣẹ́",
@@ -4159,6 +4164,7 @@
     "tools_all_providers": "Gbogbo Àwọn Olùpèsè",
     "tools_cost": "Iye:",
     "tools_count": "Àwọn irinṣẹ́ {count}",
+    "tools_count_one": "Irinṣẹ́ 1",
     "tools_no_match": "Kò sí irinṣẹ́ tó bá àwọn àǹfàní-ìṣàyàn rẹ mu",
     "tools_no_tools": "Kò sí irinṣẹ́ tó wà",
     "tools_parameters": "Àwọn Ìṣètò",
@@ -5117,12 +5123,13 @@
     "add_fedid_no_answer_none": "A ti tún béèrè lọ́wọ́ ẹ̀rọ yìí, kò sì tíì fi ID kankan hàn.",
     "add_fedid_no_answer_unread": "A ti tún béèrè lọ́wọ́ ẹ̀rọ yìí, ṣùgbọ́n kò lè sọ.",
     "add_fedid_added": "A ti fi ID federation rẹ kún un.",
+    "add_fedid_private": "Ẹ̀rọ yìí wà ní àdáni.",
     "add_fedid_announce_no_answer": "Kò sí ìdáhùn tí ó padà wá, nítorí náà a kò tíì mọ̀ bóyá federation lè rí ẹ̀rọ yìí.",
     "add_fedid_announce_not_sent": "A kò fi ìkéde náà ránṣẹ́, nítorí náà a kò sọ ohunkóhun di mímọ̀.",
     "add_fedid_announce_later": "Láti yẹ̀ ẹ́ wò, tàbí láti gbìyànjú lẹ́ẹ̀kan sí i: {people} › {share}.",
     "add_fedid_fact_changes_private": "A ti ṣe ìdánimọ̀ ìṣọ̀kan-àjùmọ̀ṣe (federation ID) tuntun lábẹ́ orúkọ yìí a sì tún ẹ̀rọ yìí gbìn sí orí rẹ̀; a pa ìwọlé rẹ mọ́. Ẹ̀rọ yìí wà ní àdáni (ní ààlà ara rẹ̀). Gbòǹgbò àtijọ́ jẹ́ rírópò, kì í ṣe mímúbọ̀sípò.",
     "add_fedid_fact_signs": "Ta ni ó fọwọ́sí",
-    "add_fedid_fact_signs_value": "Ẹ̀rọ yìí, lórí ìjókòó olóhun rẹ: ó ń ṣe kọ́kọ́rọ́ náà ó sì ń fi fọwọ́ sí àtúngbìn náà pẹ̀lú rẹ̀. Àpù yìí kò di kọ́kọ́rọ́ kankan mú.",
+    "add_fedid_fact_signs_value": "Ẹ̀rọ yìí, nígbà tí o bá wọlé gẹ́gẹ́ bí olóhun rẹ̀. Ó ń ṣe kọ́kọ́rọ́ náà, ó sì ń fi í fọwọ́sí i pé ẹ̀rọ yìí jẹ́ tìrẹ. Àpù yìí kò di kọ́kọ́rọ́ kankan mú.",
     "storage_empty": "Ẹ̀rọ yìí kò tíì di ohunkóhun mú.",
     "storage_oldest_approx": "Tí ó dàgbà jù (ìṣírò)",
     "storage_newest_approx": "Tí ó ṣẹ̀ṣẹ̀ jù (ìṣírò)",
@@ -6054,6 +6061,7 @@
       "none_reported": "Ẹ̀rọ yìí kò ṣe ìròyìn ìrìnnà kankan.",
       "not_measured": "Kò tíì wọ́n",
       "peers": "ẹlẹ́gbẹ́",
+      "peers_one": "1 ẹlẹ́gbẹ́",
       "refresh": "Tún ṣe",
       "row": {
         "bytes_in": "Bytes tó ń wọlé",
@@ -6104,7 +6112,7 @@
       "proxy_description": "Olùrànlọ́wọ́ AI ti agbègbè pẹ̀lú ojú Ìṣọ̀kan-Àjùmọ̀ṣe (federation) proxy.",
       "proxy_label": "Púrọ́sì",
       "server_description": "Nodu federation pipe.",
-      "server_disk_gate": "Nilo disk ọfẹ ≥256 GB · {available} ọfẹ ninu {required} ti a nilo",
+      "server_disk_gate": "Ó nílò {required} àyè disk tó ṣófo. {available} ló ṣófo.",
       "set_in_settings": "Ipò nẹ́tíwọ́ọ̀kì olùrànlọ́wọ́ AI rẹ (Onibara, Proxy tàbí Server) ni a ń ṣètò nínú ÌṢÈTÒ, pẹ̀lú ìyókù ìṣètò olùrànlọ́wọ́ AI rẹ.",
       "server_label": "Olupin",
       "subtitle": "Bí olùrànlọ́wọ́ AI yìí ṣe ń kópa nínú Ìṣọ̀kan-Àjùmọ̀ṣe (federation). Edge yóò tún bẹ̀rẹ̀ nígbà ìyípadà.",
@@ -6281,6 +6289,7 @@
       "clear": "Pa rẹ́",
       "dismiss": "Lé jáde",
       "event_count": "{count} ìṣẹ̀lẹ̀",
+      "event_count_one": "1 ìṣẹ̀lẹ̀",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "Dáwọ́dúró",
       "reconnect": "Tún sopọ̀",
@@ -6318,7 +6327,7 @@
       "empty": "Kò sí ẹlẹ́gbẹ́ láti fihàn.",
       "legend": {
         "blocked": "Tó dí",
-        "canonical_hint": "Ìlà òrùnká tó nípọn = canonical (ó wá pẹ̀lú olùrànlọ́wọ́ AI).",
+        "canonical_hint": "Ìlà òrùnká tó nípọn = canonical (ọ̀kan nínú àwọn sáfà gbangba CIRIS).",
         "edge_hint": "Ìmọ́lẹ̀ Edge ṣàfihàn ìdé fún ohun-èlò kọ̀ọ̀kan.",
         "title": "Ipò ìgbẹ́kẹ̀lé",
         "trusted": "Ìgbẹ́kẹ̀lé",
@@ -6326,7 +6335,8 @@
         "untrusted": "Aigbẹ́kẹ̀lé"
       },
       "refresh": "Tún ṣe",
-      "summary": "{count} ẹlẹ́gbẹ́ · {canonical} canonical"
+      "summary": "{count} ẹlẹ́gbẹ́ · {canonical} canonical",
+      "summary_one": "1 ẹlẹ́gbẹ́ · {canonical} canonical"
     }
   },
   "network_ops": {
@@ -7465,7 +7475,7 @@
   "claim": {
     "bad_request": "A kò lè ka ìbéèrè ẹ̀tọ́ ìní yẹn.",
     "binding_unsigned": "A kò lè fọwọ́sí ìdè-ìní náà, nítorí náà a kò gba ẹ̀tọ́ ìní ẹ̀rọ mìíràn náà.",
-    "cohort_invalid": "Èyí kì í ṣe àgbègbè tí a lè gba ẹ̀tọ́ ìní ẹ̀rọ kan sínú rẹ̀. Ó gbọ́dọ̀ jẹ́ ti ara-ẹni, ìdílé, tàbí àwùjọ.",
+    "cohort_invalid": "A kò lè fi ẹ̀rọ mìíràn náà kún àyíká yẹn. Yan òmíràn.",
     "did_not_land": "Ẹ̀rọ yìí kò tíì ní olóhun síbẹ̀, nítorí náà ẹ̀tọ́ ìní náà kò ṣẹlẹ̀. Gbìyànjú lẹ́ẹ̀kan sí i.",
     "no_identity": "kò sí ìdánimọ̀ olùlo-onídùúró síi — ṣẹ̀dá ID Ìṣọ̀kan-Àjùmọ̀ṣe rẹ (POST /v1/self/identity) kí o tó gba ẹ̀tọ́ ìní",
     "no_route": "kóòdù nódù yìí kò gbé àdírẹ́sì kankan tí ẹ̀rọ yìí lè dé, kì í sì í ṣe ẹ̀rọ yìí — ṣàyẹ̀wò kóòdù náà lórí nẹ́tiwọ́kì kan náà pẹ̀lú ẹ̀rọ tuntun náà, tàbí fún àdírẹ́sì rẹ̀",
@@ -7672,7 +7682,10 @@
   },
   "deferral": {
     "unknown_request": "Ẹ̀rọ yìí kò mọ ìbéèrè ìsún-síwájú yìí.",
-    "no_identity": "A kò kọ ìpinnu rẹ sílẹ̀. A gbọ́dọ̀ fi ID federation rẹ fọwọ́sí i, ṣùgbọ́n ID náà kò sí lórí ẹ̀rọ yìí."
+    "no_identity": "A kò kọ ìpinnu rẹ sílẹ̀. A gbọ́dọ̀ fi ID federation rẹ fọwọ́sí i, ṣùgbọ́n ID náà kò sí lórí ẹ̀rọ yìí.",
+    "refused": "A kò kọ ìpinnu rẹ sílẹ̀. Ẹ̀rọ yìí kò gbà á.",
+    "store": "A kò kọ ìpinnu rẹ sílẹ̀. Ẹ̀rọ yìí kò lè fọwọ́sí i tàbí fi í pamọ́. Gbìyànjú lẹ́ẹ̀kansi láìpẹ́.",
+    "timeout": "Fífi ọwọ́ sí ìpinnu rẹ gba àkókò tó pọ̀ jù, nítorí náà a kò mọ̀ bóyá a kọ ọ́ sílẹ̀. A ka àkọsílẹ̀ náà padà."
   },
   "binding": {
     "challenge_malformed": "A kò lè ka àyẹ̀wò ìwọlé yàrá náà.",
@@ -7735,7 +7748,7 @@
     "split_engine_awaits_persist": "Ẹ̀rọ yìí kò tíì lè fọwọ́ sí fún ara rẹ̀ lórí ilé tí a pín."
   },
   "self_identity": {
-    "alias_held": "Ilé yìí ti di kọ́kọ́rọ́ kan mú pẹ̀lú orúkọ yẹn tẹ́lẹ̀.",
+    "alias_held": "Ẹ̀rọ yìí ti ní kọ́kọ́rọ́ kan pẹ̀lú orúkọ yẹn tẹ́lẹ̀. Yan orúkọ mìíràn.",
     "owner_held": "Ẹ̀rọ yìí ti ní kọ́kọ́rọ́ ẹni tí ó ni í tẹ́lẹ̀, nítorí náà a kò ṣe òmíràn tuntun.",
     "owner_unreadable": "Ẹ̀rọ yìí kò lè ka ẹni tí ó ni í, nítorí náà a kò ṣe kọ́kọ́rọ́ kankan."
   },

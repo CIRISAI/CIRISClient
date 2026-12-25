@@ -298,6 +298,7 @@
   "approval_start_work": "承認して作業を開始",
   "approval_summary": "これらを確認するとAIアシスタントが再開できます。",
   "approval_summary_with_budget": "このうち {count} 件は、AIアシスタントが動く前に予算の判断が必要です。",
+  "approval_summary_with_budget_one": "このうち 1 件は、AIアシスタントが動く前に予算の判断が必要です。",
   "approval_tool_arguments": "AIアシスタントが渡そうとしている値",
   "approval_tool_arguments_omitted": "AIアシスタントの引数が大きすぎるため、ここには表示できません。",
   "approval_tool_capabilities": "このツールができること",
@@ -343,7 +344,7 @@
       "pin_missing": "初回起動時の ROOT 所有権取得には `claim_pin`（起動時にこのノードのコンソールに表示されるワンタイム PIN）が必要です",
       "already_claimed": "ルートは既に所有権が取得されているため、初回起動時のセットアップは終了しています。",
       "body_invalid": "セットアップリクエストを読み取れなかったため、何も取得されませんでした。",
-      "cohort_invalid": "そのセットアップスコープは、このノードが認識しているものではありません。自己、ファミリー、またはコミュニティのいずれかである必要があります。",
+      "cohort_invalid": "このデバイスをそのサークルに追加できません。別のサークルを選んでください。",
       "cohort_missing": "初回起動時の ROOT 所有権取得には `cohort_scope`（self|family|community のいずれか）が必要です",
       "no_pending_session": "待機中のセッションはありません：このデバイスは過去15分以内に他のデバイスから所有権取得が行われていないか、そのセッションは既に回収されています。",
       "node_code_invalid": "ノードコードを読み取れませんでした。確認して再試行してください。",
@@ -2038,6 +2039,7 @@
     "adapter_sign_in": "サインイン",
     "adapter_step_count": "ステップ{current}/{total}",
     "adapter_steps_count": "{count}ステップ",
+    "adapter_steps_count_one": "1ステップ",
     "adapter_tap_add": "+をタップして最初のアダプターを追加",
     "adapter_tap_signin": "ブラウザでサインインするには下をタップしてください。",
     "adapter_tools": "提供されるツール",
@@ -2090,6 +2092,7 @@
     "audit_result": "結果：",
     "audit_security": "セキュリティ",
     "audit_showing": "{count}個のエントリを表示",
+    "audit_showing_one": "1個のエントリを表示",
     "audit_signature": "署名",
     "audit_tool_execution": "ツール実行",
     "audit_try_filters": "フィルターを調整してみてください",
@@ -2253,7 +2256,7 @@
     "consent_not_created_desc": "同意レコードは、CIRISとの最初のインタラクションの後に自動的に作成されます。これにより、同意関係を確立する前に意味のあるエンゲージメントが確保されます。",
     "consent_partnership_pending": "パートナーシップリクエスト保留中...",
     "consent_patterns": "パターン",
-    "consent_pending_desc": "パートナーシップリクエストがレビュー中です。決定が下されたときに通知されます。",
+    "consent_pending_desc": "AIアシスタントはまだ決定していません。回答はこのページに表示されます。",
     "consent_pending_title": "パートナーシップリクエスト保留中",
     "consent_reason_none": "理由が提供されていません",
     "consent_request_partnership": "パートナーシップをリクエスト",
@@ -2401,6 +2404,7 @@
     "env_cond_poor": "劣悪",
     "env_condition": "状態",
     "env_context_enrichment": "コンテキスト拡張（{count}ソース）",
+    "env_context_enrichment_one": "コンテキスト拡張（1ソース）",
     "env_delete": "削除",
     "env_delete_confirm": "\"{name}\"を削除してもよろしいですか？",
     "env_delete_item": "項目を削除",
@@ -2619,7 +2623,7 @@
     "help_a_no_response": "ネットワーク、クレジット、APIキー、およびサービス画面を確認してください。",
     "help_a_tools": "ツールはアダプタに依存します。一般的なもの：ウェブ検索、天気、ナビゲーション。",
     "help_a_what_is_ciris": "CIRISは、デバイス上で実行される倫理的なAIアシスタントで、原則的な意思決定を行います。",
-    "help_copyright": "© 2024 CIRIS AI. すべての権利を保有します。",
+    "help_copyright": "© 2024 CIRIS AI. CIRISはGNU AGPLバージョン3の下で提供される自由ソフトウェアです。",
     "help_documentation": "ドキュメントを表示",
     "help_q_app_slow": "アプリが遅いのはなぜですか？",
     "help_q_attestation": "認証とは何ですか？",
@@ -3448,6 +3452,7 @@
     "scheduler_state_wakeup_desc": "起動中",
     "scheduler_state_work_desc": "通常のタスク処理",
     "scheduler_task_count": "{count}個のタスク",
+    "scheduler_task_count_one": "1個のタスク",
     "scheduler_tasks": "スケジュールされたタスク",
     "scheduler_trigger": "トリガープロンプト",
     "scheduler_trigger_hint": "タスクがトリガーされたときにCIRISが行うべきこと",
@@ -3985,6 +3990,7 @@
     "tools_all_providers": "すべてのプロバイダー",
     "tools_cost": "コスト：",
     "tools_count": "{count}個のツール",
+    "tools_count_one": "1個のツール",
     "tools_no_match": "フィルターに一致するツールがありません",
     "tools_no_tools": "利用可能なツールがありません",
     "tools_parameters": "パラメータ",
@@ -4909,12 +4915,13 @@
     "add_fedid_no_answer_none": "このデバイスにもう一度確認しましたが、まだIDは示されていません。",
     "add_fedid_no_answer_unread": "このデバイスにもう一度確認しましたが、分かりませんでした。",
     "add_fedid_added": "フェデレーションIDが追加されました。",
+    "add_fedid_private": "このデバイスは非公開のままです。",
     "add_fedid_announce_no_answer": "応答がなかったため、フェデレーションからこのデバイスが見えるかどうかはまだ分かりません。",
     "add_fedid_announce_not_sent": "アナウンスは送信されなかったため、何も公開されていません。",
     "add_fedid_announce_later": "確認する、またはもう一度試すには：{people} › {share}。",
     "add_fedid_fact_changes_private": "この名前でフェデレーションIDが発行され、このデバイスはそのIDを新しいルートとします。ログインはそのまま保持されます。このデバイスは非公開（自己限定）のままです。古いルートは置き換えられ、元に戻ることはありません。",
     "add_fedid_fact_signs": "署名者",
-    "add_fedid_fact_signs_value": "このデバイスが、あなたのオーナーセッションで行います：鍵を発行し、それを用いてルート変更に署名します。このアプリは鍵を保持しません。",
+    "add_fedid_fact_signs_value": "あなたが所有者としてサインインしている間に、このデバイスが行います。鍵を作成し、このデバイスがあなたのものであることにその鍵で署名します。このアプリは鍵を保持しません。",
     "storage_empty": "このデバイスはまだ何も保持していません。",
     "storage_oldest_approx": "最古（概算）",
     "storage_newest_approx": "最新（概算）",
@@ -6054,6 +6061,7 @@
       "none_reported": "このデバイスからトランスポートの報告はありませんでした。",
       "not_measured": "まだ測定されていません",
       "peers": "ピア",
+      "peers_one": "1 ピア",
       "refresh": "更新",
       "row": {
         "bytes_in": "受信バイト",
@@ -6104,7 +6112,7 @@
       "proxy_description": "プロキシフェデレーションサーフェスを持つローカルAIアシスタント。",
       "proxy_label": "プロキシ",
       "server_description": "完全なフェデレーションノード。",
-      "server_disk_gate": "≥256 GB の空きディスクが必要 · 空き {available}、必要 {required}",
+      "server_disk_gate": "{required} の空きディスク容量が必要です。空き容量は {available} です。",
       "set_in_settings": "AIアシスタントのネットワークモード（クライアント、プロキシ、またはサーバー）は、AIアシスタントの他の設定とともに「設定」で設定します。",
       "server_label": "サーバー",
       "subtitle": "このAIアシスタントがフェデレーションに参加する方法。変更時に Edge は再起動します。",
@@ -6281,6 +6289,7 @@
       "clear": "クリア",
       "dismiss": "閉じる",
       "event_count": "{count} イベント",
+      "event_count_one": "1 イベント",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "一時停止",
       "reconnect": "再接続",
@@ -6318,7 +6327,7 @@
       "empty": "可視化するピアがありません。",
       "legend": {
         "blocked": "ブロック済み",
-        "canonical_hint": "太いリング輪郭 = 標準 (AIアシスタントに同梱)。",
+        "canonical_hint": "太いリング輪郭 = 標準 (CIRISパブリックサーバーの1つ)。",
         "edge_hint": "エッジの不透明度はメディアごとの到達可能性を反映します。",
         "title": "信頼状態",
         "trusted": "信頼済み",
@@ -6326,7 +6335,8 @@
         "untrusted": "未信頼"
       },
       "refresh": "更新",
-      "summary": "{count} ピア · {canonical} 標準"
+      "summary": "{count} ピア · {canonical} 標準",
+      "summary_one": "1 ピア · {canonical} 標準"
     }
   },
   "network_ops": {
@@ -7465,7 +7475,7 @@
   "claim": {
     "bad_request": "その所有権取得リクエストを読み取れませんでした。",
     "binding_unsigned": "所有者バインディングに署名できなかったため、他のデバイスの所有権は取得されませんでした。",
-    "cohort_invalid": "そのスコープにはデバイスの所有権を取得できません。自己、ファミリー、またはコミュニティのいずれかである必要があります。",
+    "cohort_invalid": "もう一方のデバイスをそのサークルに追加できません。別のサークルを選んでください。",
     "did_not_land": "このデバイスにはまだ所有者がいないため、所有権の取得は行われませんでした。もう一度お試しください。",
     "no_identity": "責任ユーザーのアイデンティティがまだありません — 所有権を取得する前に、フェデレーション ID を作成してください（POST /v1/self/identity）",
     "no_route": "このノードコードには、このデバイスが到達できるアドレスが含まれておらず、またこのデバイス自身でもありません — 新しいデバイスと同じネットワークでコードをスキャンするか、そのアドレスを指定してください",
@@ -7672,7 +7682,10 @@
   },
   "deferral": {
     "unknown_request": "このデバイスはこの先送りのリクエストを認識していません。",
-    "no_identity": "あなたの決定は記録されませんでした。決定にはあなたのフェデレーションIDによる署名が必要ですが、そのIDはこのデバイスにありません。"
+    "no_identity": "あなたの決定は記録されませんでした。決定にはあなたのフェデレーションIDによる署名が必要ですが、そのIDはこのデバイスにありません。",
+    "refused": "あなたの決定は記録されませんでした。このデバイスが受け付けませんでした。",
+    "store": "あなたの決定は記録されませんでした。このデバイスは決定に署名または保存できませんでした。しばらくしてからもう一度お試しください。",
+    "timeout": "決定への署名に時間がかかりすぎたため、記録されたかどうかは分かりません。一覧を再読み込みしました。"
   },
   "binding": {
     "challenge_malformed": "ルームのサインイン確認を読み取れませんでした。",
@@ -7735,7 +7748,7 @@
     "split_engine_awaits_persist": "このデバイスは、分割ホームではまだ自分自身のために署名できません。"
   },
   "self_identity": {
-    "alias_held": "このホームにはすでにその名前の鍵が存在します。",
+    "alias_held": "このデバイスにはすでにその名前の鍵があります。別の名前を選んでください。",
     "owner_held": "このデバイスにはすでに所有者の鍵があるため、新しい鍵は作成されませんでした。",
     "owner_unreadable": "このデバイスは所有者が誰であるかを読み取れなかったため、鍵は作成されませんでした。"
   },

@@ -67,6 +67,7 @@ class DestinationsShellTest {
     fun backGoesToThePageTheCardWasOpenedFrom() {
         assertEquals(Screen.MorePage("device"), destinationsBack(Screen.Logs, hasAgent = true))
         assertEquals(Screen.MorePage(), destinationsBack(Screen.MorePage("device"), hasAgent = true))
+        assertEquals(Screen.MorePage("agent"), destinationsBack(Screen.Services, hasAgent = true), "the only page that opens the services")
         assertEquals(Screen.MePage(), destinationsBack(Screen.Billing, hasAgent = true))
         assertEquals(Screen.MyDevices, destinationsBack(Screen.OwnedAgents, hasAgent = true), "a row on the page My devices opens on")
         assertEquals(Screen.MePage(), destinationsBack(Screen.MyDevices, hasAgent = true))

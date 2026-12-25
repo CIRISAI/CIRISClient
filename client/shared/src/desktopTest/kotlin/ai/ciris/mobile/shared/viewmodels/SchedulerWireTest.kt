@@ -312,7 +312,42 @@ class SchedulerWireTest {
         assistant.holds = { false }
         awaitThat("their outcomes") { !state().isCreatingTask && state().cancelling.isEmpty() }
         open()
-        assertEquals(NotDone.NotKnown, state().createResult)
+        assertEquals(NotDone.NotKnown, state().createResultOnPage)
         assertEquals(CancelNotDone("Water the plants", NotDone.NotKnown), state().cancelResult)
+        vm.showCreateTaskDialog()
+        vm.hideCreateTaskDialog()
+        assertEquals(NotDone.NotKnown, state().createResultOnPage, "a new form that was closed again takes nothing away")
+        vm.refresh()
+        assertNull(state().createResultOnPage, "the list that is read now says")
+    }
+
+    /** A new, empty form said that it was not known whether "this task" was created. */
+    @Test
+    fun a_form_opened_while_an_earlier_create_is_out_is_not_told_what_that_one_came_to() = runBlocking {
+        for ((answer, result) in listOf<Pair<Pair<Int, String>?, NotDone?>>(
+            null to NotDone.NotKnown,
+            STOPPED to NotDone.Declined("notice.stop.text"),
+            (200 to """{"data":${task("t-3")}}""") to null,
+        )) {
+            assistant.says = { if (it.method == "POST") answer else served(it) }
+            open()
+            assistant.forget()
+            assistant.holds = { it.method == "POST" }
+            vm.showCreateTaskDialog()
+            create()
+            awaitThat("the create") { assistant.asked("POST", "/v1/scheduler/tasks").isNotEmpty() }
+            vm.stopPolling()
+            open()
+            vm.showCreateTaskDialog()
+            create()
+            assistant.holds = { false }
+            awaitThat("the outcome of $answer") { !state().isCreatingTask && allRead() }
+            assertTrue(state().showCreateDialog, "the new form is not closed by the old one's outcome")
+            assertNull(state().createResult, "and does not say it: nothing was sent from it")
+            assertEquals(result, state().createResultOnPage)
+            assertEquals(1, assistant.asked("POST", "/v1/scheduler/tasks").size, "no second one goes beside one that is out")
+            vm.stopPolling()
+            assertNull(state().createResultOnPage, "it has been said")
+        }
     }
 }

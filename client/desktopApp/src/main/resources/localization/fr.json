@@ -298,6 +298,7 @@
   "approval_start_work": "Approuver et démarrer le travail",
   "approval_summary": "Examinez ces éléments pour débloquer l'assistant IA.",
   "approval_summary_with_budget": "{count} d'entre eux nécessitent une décision budgétaire avant que l'assistant IA puisse agir.",
+  "approval_summary_with_budget_one": "1 d'entre eux nécessite une décision budgétaire avant que l'assistant IA puisse agir.",
   "approval_tool_arguments": "Valeurs que l'assistant IA compte transmettre",
   "approval_tool_arguments_omitted": "Les arguments de l'assistant IA étaient trop volumineux pour être affichés ici.",
   "approval_tool_capabilities": "Ce que cet outil peut faire",
@@ -343,7 +344,7 @@
       "pin_missing": "la revendication ROOT de premier démarrage doit contenir `claim_pin` (le PIN à usage unique affiché sur la console de ce nœud au démarrage)",
       "already_claimed": "ROOT est déjà revendiqué ; la configuration de premier démarrage est fermée",
       "body_invalid": "La demande de configuration n'a pas pu être lue, rien n'a donc été revendiqué.",
-      "cohort_invalid": "Cette portée de configuration n'est pas reconnue par ce nœud. Elle doit être self, family ou community.",
+      "cohort_invalid": "Cet appareil ne peut pas être ajouté à ce cercle. Choisissez-en un autre.",
       "cohort_missing": "la revendication ROOT de premier démarrage doit contenir `cohort_scope` (l'une des valeurs self|family|community)",
       "no_pending_session": "aucune session n'est en attente : cet appareil n'a pas été revendiqué par un autre appareil au cours des 15 dernières minutes, ou sa session a déjà été récupérée",
       "node_code_invalid": "Le code du nœud n'a pas pu être lu. Vérifiez-le et réessayez.",
@@ -1858,6 +1859,7 @@
     "adapter_sign_in": "Se Connecter",
     "adapter_step_count": "Étape {current} sur {total}",
     "adapter_steps_count": "{count} étapes",
+    "adapter_steps_count_one": "1 étape",
     "adapter_tap_add": "Appuyez sur + pour ajouter votre premier adaptateur",
     "adapter_tap_signin": "Appuyez ci-dessous pour vous connecter via votre navigateur.",
     "adapter_tools": "Outils Fournis",
@@ -2216,6 +2218,7 @@
     "audit_result": "Résultat :",
     "audit_security": "Sécurité",
     "audit_showing": "Affichage de {count} entrées",
+    "audit_showing_one": "Affichage de 1 entrée",
     "audit_signature": "Signature",
     "audit_tool_execution": "Exécution d'Outil",
     "audit_try_filters": "Essayez d'ajuster vos filtres",
@@ -2397,7 +2400,7 @@
     "consent_not_created_desc": "Votre enregistrement de consentement sera automatiquement créé après votre première interaction avec CIRIS. Cela garantit un engagement significatif avant d'établir une relation de consentement.",
     "consent_partnership_pending": "Demande de partenariat en attente...",
     "consent_patterns": "Modèles",
-    "consent_pending_desc": "Votre demande de partenariat est en cours d'examen. Vous serez notifié lorsqu'une décision sera prise.",
+    "consent_pending_desc": "L'assistant IA n'a pas encore décidé. Vous verrez sa réponse sur cette page.",
     "consent_pending_title": "Demande de Partenariat en Attente",
     "consent_reason_none": "Aucune raison fournie",
     "consent_request_partnership": "Demander un Partenariat",
@@ -2573,6 +2576,7 @@
     "env_cond_poor": "Mauvais",
     "env_condition": "État",
     "env_context_enrichment": "Enrichissement du Contexte ({count} sources)",
+    "env_context_enrichment_one": "Enrichissement du Contexte (1 source)",
     "env_delete": "Supprimer",
     "env_delete_confirm": "Êtes-vous sûr de vouloir supprimer \"{name}\" ?",
     "env_delete_item": "Supprimer l'Élément",
@@ -3007,7 +3011,7 @@
     "help_a_no_response": "Vérifiez votre connexion réseau et votre solde de crédits. Vérifiez que votre clé API est valide. Vérifiez dans l'écran Services que tous les services sont sains.",
     "help_a_tools": "Les outils dépendent des adaptateurs activés. Les outils courants incluent la recherche web, la météo, la navigation et l'automatisation domestique. Consultez les outils disponibles dans l'écran Outils.",
     "help_a_what_is_ciris": "CIRIS est un assistant IA éthique qui s'exécute sur votre appareil. Il utilise une prise de décision basée sur des principes pour vous aider dans vos tâches tout en maintenant la transparence sur ses capacités et ses limitations.",
-    "help_copyright": "© 2024 CIRIS AI. Tous droits réservés.",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS est un logiciel libre sous licence GNU AGPL, version 3.",
     "help_documentation": "Consulter la Documentation",
     "help_q_app_slow": "Pourquoi l'application s'exécute-t-elle lentement ?",
     "help_q_attestation": "Qu'est-ce que l'attestation d'appareil ?",
@@ -3721,6 +3725,7 @@
     "scheduler_state_wakeup_desc": "Démarrage",
     "scheduler_state_work_desc": "Traitement normal des tâches",
     "scheduler_task_count": "{count} tâches",
+    "scheduler_task_count_one": "1 tâche",
     "scheduler_tasks": "Tâches Planifiées",
     "scheduler_trigger": "Déclencheur",
     "scheduler_trigger_hint": "Ce que CIRIS doit faire lorsque la tâche se déclenche",
@@ -4258,6 +4263,7 @@
     "tools_all_providers": "Tous les Fournisseurs",
     "tools_cost": "Coût :",
     "tools_count": "{count} outils",
+    "tools_count_one": "1 outil",
     "tools_no_match": "Aucun outil ne correspond à vos filtres",
     "tools_no_tools": "Aucun outil disponible",
     "tools_parameters": "Paramètres",
@@ -5261,12 +5267,13 @@
     "add_fedid_no_answer_none": "Cet appareil a été interrogé à nouveau et n'en indique encore aucun.",
     "add_fedid_no_answer_unread": "Cet appareil a été interrogé à nouveau et n'a pas pu le dire.",
     "add_fedid_added": "Votre ID de fédération est ajouté.",
+    "add_fedid_private": "Cet appareil reste privé.",
     "add_fedid_announce_no_answer": "Aucune réponse n'est parvenue ; on ne sait donc pas encore si la Fédération peut voir cet appareil.",
     "add_fedid_announce_not_sent": "L'annonce n'a pas été envoyée ; rien n'a donc été rendu public.",
     "add_fedid_announce_later": "Pour vérifier ou réessayer : {people} › {share}.",
     "add_fedid_fact_changes_private": "Un identifiant de fédération est émis sous ce nom et cet appareil change de racine pour adopter celle-ci ; votre connexion reste valide. Cet appareil reste privé (à portée propre). L'ancienne racine est remplacée, et non restaurée.",
     "add_fedid_fact_signs": "Qui signe",
-    "add_fedid_fact_signs_value": "Cet appareil, sur votre session propriétaire : il émet la clé et signe le changement de racine avec celle-ci. Cette application ne détient aucune clé.",
+    "add_fedid_fact_signs_value": "Cet appareil, pendant que vous êtes connecté en tant que propriétaire. Il crée la clé et signe avec elle que cet appareil est à vous. Cette application ne détient aucune clé.",
     "storage_empty": "Cet appareil ne détient encore rien.",
     "storage_oldest_approx": "Plus ancienne (approx.)",
     "storage_newest_approx": "Plus récente (approx.)",
@@ -6054,6 +6061,7 @@
       "none_reported": "Cet appareil n'a signalé aucun transport.",
       "not_measured": "Pas encore mesuré",
       "peers": "pairs",
+      "peers_one": "1 pair",
       "refresh": "Actualiser",
       "row": {
         "bytes_in": "Octets entrants",
@@ -6104,7 +6112,7 @@
       "proxy_description": "Assistant IA local avec surface de fédération proxy.",
       "proxy_label": "Proxy",
       "server_description": "Nœud de fédération complet.",
-      "server_disk_gate": "Nécessite ≥256 Go de disque libre · {available} libres sur {required} requis",
+      "server_disk_gate": "Nécessite {required} d'espace disque libre. {available} sont disponibles.",
       "set_in_settings": "Le mode réseau de votre assistant IA (Client, Proxy ou Serveur) se définit dans les Paramètres, avec le reste de la configuration de votre assistant IA.",
       "server_label": "Serveur",
       "subtitle": "Comment cet assistant IA participe à la fédération. Edge redémarrera au changement.",
@@ -6281,6 +6289,7 @@
       "clear": "Effacer",
       "dismiss": "Ignorer",
       "event_count": "{count} événements",
+      "event_count_one": "1 événement",
       "last_event_id": "Last-Event-ID : {id}",
       "pause": "Pause",
       "reconnect": "Reconnecter",
@@ -6318,7 +6327,7 @@
       "empty": "Aucun pair à visualiser.",
       "legend": {
         "blocked": "Bloqué",
-        "canonical_hint": "Contour d'anneau plus épais = canonique (livré avec l'assistant IA).",
+        "canonical_hint": "Contour d'anneau plus épais = canonique (l'un des serveurs publics CIRIS).",
         "edge_hint": "L'opacité des arêtes reflète l'accessibilité par média.",
         "title": "État de confiance",
         "trusted": "De confiance",
@@ -6326,7 +6335,8 @@
         "untrusted": "Non fiable"
       },
       "refresh": "Actualiser",
-      "summary": "{count} pairs · {canonical} canoniques"
+      "summary": "{count} pairs · {canonical} canoniques",
+      "summary_one": "1 pair · {canonical} canonique"
     }
   },
   "network_ops": {
@@ -7465,7 +7475,7 @@
   "claim": {
     "bad_request": "Cette demande de revendication n'a pas pu être lue.",
     "binding_unsigned": "La liaison de propriétaire n'a pas pu être signée, l'autre appareil n'a donc pas été revendiqué.",
-    "cohort_invalid": "Ce n'est pas une portée dans laquelle un appareil peut être revendiqué. Elle doit être self, family ou community.",
+    "cohort_invalid": "L'autre appareil ne peut pas être ajouté à ce cercle. Choisissez-en un autre.",
     "did_not_land": "Cet appareil n'a toujours pas de propriétaire, la revendication n'a donc pas eu lieu. Réessayez.",
     "no_identity": "aucune identité d'utilisateur responsable pour le moment — créez votre identifiant de fédération (POST /v1/self/identity) avant de revendiquer la propriété",
     "no_route": "ce code de nœud ne porte aucune adresse que cet appareil puisse atteindre, et il ne s'agit pas de cet appareil — scannez le code sur le même réseau que le nouvel appareil, ou indiquez son adresse",
@@ -7672,7 +7682,10 @@
   },
   "deferral": {
     "unknown_request": "Cet appareil ne connaît pas la requête de ce renvoi.",
-    "no_identity": "Votre décision n'a pas été enregistrée. Elle doit être signée avec votre identifiant de fédération, et cet identifiant n'est pas sur cet appareil."
+    "no_identity": "Votre décision n'a pas été enregistrée. Elle doit être signée avec votre identifiant de fédération, et cet identifiant n'est pas sur cet appareil.",
+    "refused": "Votre décision n'a pas été enregistrée. Cet appareil ne l'a pas acceptée.",
+    "store": "Votre décision n'a pas été enregistrée. Cet appareil n'a pas pu la signer ou la sauvegarder. Réessayez dans un instant.",
+    "timeout": "La signature de votre décision a pris trop de temps, on ne sait donc pas si elle a été enregistrée. La liste a été relue."
   },
   "binding": {
     "challenge_malformed": "La vérification de connexion du salon n'a pas pu être lue.",
@@ -7732,7 +7745,7 @@
     "peering_not_in_0_6": "La mise en relation de deux appareils de cette façon n'est pas disponible sur cet appareil. Ajoutez plutôt la personne via son code de contact."
   },
   "self_identity": {
-    "alias_held": "Ce foyer détient déjà une clé portant ce nom.",
+    "alias_held": "Cet appareil a déjà une clé portant ce nom. Choisissez un autre nom.",
     "owner_held": "Cet appareil a déjà la clé de son propriétaire, aucune nouvelle clé n'a donc été créée.",
     "owner_unreadable": "Cet appareil n'a pas pu déterminer qui le possède, aucune clé n'a donc été créée."
   },

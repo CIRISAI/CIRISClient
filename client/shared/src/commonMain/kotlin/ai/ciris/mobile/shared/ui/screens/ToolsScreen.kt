@@ -254,7 +254,8 @@ fun ToolsScreen(
             // Tools Count
             item {
                 Text(
-                    text = localizedString("mobile.tools_count", mapOf("count" to filteredTools.size.toString())),
+                    text = if (filteredTools.size == 1) localizedString("mobile.tools_count_one")
+                        else localizedString("mobile.tools_count", mapOf("count" to filteredTools.size.toString())),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable("stat_tools_count", filteredTools.size.toString())

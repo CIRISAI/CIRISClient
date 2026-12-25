@@ -961,7 +961,8 @@ A flow that drives §4 on a real node is what moves them from read to seen.
 3. **The breaker is drawn, one section away.** Advanced draws each provider's
    breaker (Healthy / Paused after errors / Testing Recovery, with Reset), the
    Providers list says the same on the provider's row, and the overview counts
-   the paused ones. A bus that was not answered has no figures and no chip.
+   the paused ones. A bus that was not answered has no figures and no chip, and a
+   figure its answer left out is drawn as "—", never as a 0.
    Neither the list nor anything else here says which model a provider is asked
    for (§2, `llm_model_id`).
 4. **`enable` is reachable — closed.** `enableCirisServices` calls the route

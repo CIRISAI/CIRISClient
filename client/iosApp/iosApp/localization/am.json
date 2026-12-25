@@ -298,6 +298,7 @@
   "approval_start_work": "አጽድቅና ሥራ ጀምር",
   "approval_summary": "AI ረዳቱ እንዲቀጥል እነዚህን ይገምግሙ።",
   "approval_summary_with_budget": "AI ረዳቱ እርምጃ ከመውሰዱ በፊት ከእነዚህ ውስጥ {count} የበጀት ውሳኔ ይፈልጋሉ።",
+  "approval_summary_with_budget_one": "AI ረዳቱ እርምጃ ከመውሰዱ በፊት ከእነዚህ ውስጥ 1 የበጀት ውሳኔ ይፈልጋል።",
   "approval_tool_arguments": "AI ረዳቱ ሊያስተላልፍ ያሰበው እሴቶች",
   "approval_tool_arguments_omitted": "የAI ረዳቱ አርጉመንቶች እዚህ ለማሳየት በጣም ትልቅ ነበሩ።",
   "approval_tool_capabilities": "ይህ መሣሪያ ምን ማድረግ ይችላል",
@@ -343,7 +344,7 @@
       "pin_missing": "የመጀመሪያ-ጊዜ ROOT ጥያቄ `claim_pin` መያዝ አለበት (ኖዱ ሲነሳ በኮንሶሉ ላይ የሚታተመው የአንድ-ጊዜ ፒን)",
       "already_claimed": "ROOT ቀድሞ ተይዟል፤ የመጀመሪያ-ጊዜ ማዋቀር ተዘግቷል",
       "body_invalid": "የማዋቀር ጥያቄው ሊነበብ አልቻለም፣ ስለዚህ ምንም አልተያዘም።",
-      "cohort_invalid": "ያ የማዋቀር ሽፋን ይህ ኖድ የሚያውቀው አይደለም። ራስ፣ ቤተሰብ ወይም ማህበረሰብ መሆን አለበት።",
+      "cohort_invalid": "ይህን መሣሪያ ወደዚያ ክብ ማከል አይቻልም። ሌላ ይምረጡ።",
       "cohort_missing": "የመጀመሪያ-ጊዜ ROOT ጥያቄ `cohort_scope` መያዝ አለበት (ራስ|ቤተሰብ|ማህበረሰብ ከሚባሉት አንዱ)",
       "no_pending_session": "የሚጠብቅ ክፍለ-ጊዜ የለም፦ ይህ መሣሪያ ባለፉት 15 ደቂቃዎች በሌላ መሣሪያ አልተያዘም፣ ወይም ክፍለ-ጊዜው ቀድሞ ተሰብስቧል",
       "node_code_invalid": "የኖድ ኮዱ ሊነበብ አልቻለም። ያረጋግጡት እና እንደገና ይሞክሩ።",
@@ -2224,6 +2225,7 @@
     "adapter_sign_in": "ግባ",
     "adapter_step_count": "ደረጃ {current} ከ {total}",
     "adapter_steps_count": "{count} ደረጃዎች",
+    "adapter_steps_count_one": "1 ደረጃ",
     "adapter_tap_add": "+ ትንሿን አስተላላፊ ለመጨመር ታኪት",
     "adapter_tap_signin": "በአሳሹ ወደ መግባት ታኪት ከታች።",
     "adapter_tools": "ቀረበ መሳሪያዎች",
@@ -2276,6 +2278,7 @@
     "audit_result": "ውጤት:",
     "audit_security": "ደህንነት",
     "audit_showing": "{count} ግቤቶች ታይ",
+    "audit_showing_one": "1 ግቤት እየታየ ነው",
     "audit_signature": "ፊርማ",
     "audit_tool_execution": "መሳሪያ ትግበራ",
     "audit_try_filters": "ተከራካሪዎቹን ለመስተካከል ሞክር",
@@ -2434,7 +2437,7 @@
     "consent_not_created_desc": "የእርስዎ የስምምነት መዝገብ ከCIRIS ጋር ከመጀመሪያው ግንኙነት በኋላ በራስ-ሰር ይፈጠራል። ይህ ትርጉም ያለው ግንኙነት ከስምምነት ግንኙነት በፊት።",
     "consent_partnership_pending": "የግንኙነት ጥያቄ በመጠበቅ ላይ...",
     "consent_patterns": "ንድፎች",
-    "consent_pending_desc": "የእርስዎ የግንኙነት ጥያቄ እየተገመገመ ነው። ውሳኔ ሲወሰን ማሳወቂያ ያገኛሉ።",
+    "consent_pending_desc": "AI ረዳቱ ገና አልወሰነም። መልሱን በዚህ ገጽ ላይ ያያሉ።",
     "consent_pending_title": "የግንኙነት ጥያቄ በመጠበቅ ላይ",
     "consent_reason_none": "ምንም ምክንያት አልተሰጠም",
     "consent_request_partnership": "የግንኙነት ጥያቄ",
@@ -2582,6 +2585,7 @@
     "env_cond_poor": "ጥቂት",
     "env_condition": "ሁኔታ",
     "env_context_enrichment": "አውድ ማበልጸግ ({count} ምንጮች)",
+    "env_context_enrichment_one": "አውድ ማበልጸግ (1 ምንጭ)",
     "env_delete": "ውጣ",
     "env_delete_confirm": "ለመሰረዝ episcopal \"{name}\" እርግጠኛ ነዎት?",
     "env_delete_item": "ንጥል ውጣ",
@@ -2935,7 +2939,7 @@
     "help_a_no_response": "ራስዎ የአውታረ መረብ ተገናኝታ ናቸው እና ክሬዲት ሚዛን ያረጋግጡ (CIRIS ፕሮክሲ ሲጠቀሙ)። የራስዎ API ቁልፍ ትክክል (BYOK ሲጠቀሙ) ያረጋግጡ। ሁሉም አገልግሎቶች ጤናማ ለማረጋገጥ Services ስክሪን ይሞክሩ።",
     "help_a_tools": "ሞ የትኞቹ አስተላላፊዎች ሊሆኑ ይወሰናሉ። ተለዋዋጭ ሞ ድር ፍለጋ፣ ሰሌዳ፣ ቅርጸቃ፣ እና ቤት አውቶሜሽን ያካትታሉ። Tools ስክሪን ውስጥ ገቢዎ ሞ አይ।",
     "help_a_what_is_ciris": "CIRIS (ማንነት፣ ታማኝነት፣ ዳታ ማግኘትነት፣ ያልተሟላት፣ እና 感谢ን ሞገስ) በእርስዎ መሳሪያ ላይ የሚሰራ የስነ-ምግባር AI ረዳት ነው። እርግጠኝነት ያለበት ውሳኔ-አሰጣጥ ይጠቀማል ተግባራቸውን ለማገልገል ሁሉ ጊዜ ስለ ችሎታቸው እና ገደቦቹ ግልጽ ሳይሆን።",
-    "help_copyright": "© 2024 CIRIS AI. ሁሉም መብቶች የተጠበቁ ናቸው።",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS በGNU AGPL ስሪት 3 ስር ያለ ነጻ ሶፍትዌር ነው።",
     "help_documentation": "ሰነዶችን ይመልከቱ",
     "help_q_app_slow": "መተግበሪያ ስሌት ምትክ ስሌት ሌታ?",
     "help_q_attestation": "መሳሪያ አረጋገጦ ምንድነው?",
@@ -3529,6 +3533,7 @@
     "scheduler_state_wakeup_desc": "በመጀመር ላይ",
     "scheduler_state_work_desc": "ተግባራትን በመደበኛነት በማስተናገድ",
     "scheduler_task_count": "{count} ተግባራት",
+    "scheduler_task_count_one": "1 ተግባር",
     "scheduler_tasks": "የታቀዱ ተግባራት",
     "scheduler_trigger": "ትሪግ ደንብ",
     "scheduler_trigger_hint": "CIRIS ተግባር ሲጀምር ምን ማድረግ አለበት",
@@ -4066,6 +4071,7 @@
     "tools_all_providers": "ሁሉም አቅራቢ",
     "tools_cost": "ወጪ:",
     "tools_count": "{count} መሳሪያ",
+    "tools_count_one": "1 መሳሪያ",
     "tools_no_match": "ምንም መሳሪያ ጫሪታ አይዛመድ",
     "tools_no_tools": "ምንም መሳሪያ ክፈት",
     "tools_parameters": "ግቤት",
@@ -4925,12 +4931,13 @@
     "add_fedid_no_answer_none": "ይህ መሣሪያ እንደገና ተጠይቋል፣ እስካሁን ምንም መታወቂያ አያሳይም።",
     "add_fedid_no_answer_unread": "ይህ መሣሪያ እንደገና ተጠይቋል፣ ነገር ግን ሊገልጽ አልቻለም።",
     "add_fedid_added": "የፌዴሬሽን መታወቂያዎ ታክሏል።",
+    "add_fedid_private": "ይህ መሣሪያ የግል ሆኖ ይቆያል።",
     "add_fedid_announce_no_answer": "ምንም ምላሽ አልተመለሰም፣ ስለዚህ ፌዴሬሽኑ ይህን መሣሪያ ማየት ይችል እንደሆነ ገና አይታወቅም።",
     "add_fedid_announce_not_sent": "ማስታወቂያው አልተላከም፣ ስለዚህ ምንም ነገር አልተገለጸም።",
     "add_fedid_announce_later": "ለማረጋገጥ ወይም እንደገና ለመሞከር፦ {people} › {share}።",
     "add_fedid_fact_changes_private": "በዚህ ስም የፌዴሬሽን መታወቂያ ይሰጣል እና ይህ መሣሪያ በእሱ ላይ ዳግም ይመሠረታል፤ መግቢያዎ ይጠበቃል። ይህ መሣሪያ የግል (በራስ የተወሰነ) ሆኖ ይቆያል። የድሮው መሠረት ይተካል እንጂ አይመለስም።",
     "add_fedid_fact_signs": "ማን ይፈርማል",
-    "add_fedid_fact_signs_value": "ይህ መሣሪያ፣ በእርስዎ የባለቤት ክፍለ-ጊዜ ላይ፡ ቁልፉን ይሰጣል እንዲሁም ዳግም መመሥረቱን በእሱ ይፈርማል። ይህ መተግበሪያ ምንም ቁልፎችን አይይዝም።",
+    "add_fedid_fact_signs_value": "ይህ መሣሪያ፣ እንደ ባለቤቱ ገብተው ሳሉ። ቁልፉን ይፈጥራል፣ ይህ መሣሪያ የእርስዎ መሆኑንም በእሱ ይፈርማል። ይህ መተግበሪያ ምንም ቁልፎችን አይይዝም።",
     "storage_empty": "ይህ መሣሪያ እስካሁን ምንም አልያዘም።",
     "storage_oldest_approx": "እጅግ ጥንታዊው (ግምት)",
     "storage_newest_approx": "እጅግ አዲሱ (ግምት)",
@@ -6054,6 +6061,7 @@
       "none_reported": "ይህ መሣሪያ ምንም የትራንስፖርት መንገድ አልገለጸም።",
       "not_measured": "ገና አልተለካም",
       "peers": "አጋሮች",
+      "peers_one": "1 አጋር",
       "refresh": "አድስ",
       "row": {
         "bytes_in": "የገቡ ባይቶች",
@@ -6104,7 +6112,7 @@
       "proxy_description": "የአካባቢ AI ረዳት ከፕሮክሲ ፌዴሬሽን ገጽ ጋር።",
       "proxy_label": "ፕሮክሲ",
       "server_description": "ሙሉ የፌዴሬሽን ኖድ።",
-      "server_disk_gate": "≥256 GB ነጻ ዲስክ ይፈልጋል · {available} ነጻ ከ {required} ይፈልጋል",
+      "server_disk_gate": "{required} ነጻ የዲስክ ቦታ ያስፈልጋል። {available} ነጻ ነው።",
       "set_in_settings": "የAI ረዳትዎ የመረብ ሁነት (ደንበኛ፣ ፕሮክሲ ወይም አገልጋይ) ከAI ረዳትዎ ቀሪ ማዋቀር ጋር በቅንብሮች ውስጥ ተቀናብሯል።",
       "server_label": "ሰርቨር",
       "subtitle": "ይህ AI ረዳት በፌዴሬሽን ውስጥ እንዴት እንደሚሳተፍ። ሲቀየር Edge እንደገና ይጀምራል።",
@@ -6281,6 +6289,7 @@
       "clear": "አጽዳ",
       "dismiss": "አሰናብት",
       "event_count": "{count} ክስተቶች",
+      "event_count_one": "1 ክስተት",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "ለአፍታ አቁም",
       "reconnect": "እንደገና ይገናኙ",
@@ -6318,7 +6327,7 @@
       "empty": "ምንም ለማየት አጋሮች የሉም።",
       "legend": {
         "blocked": "የታገዱ",
-        "canonical_hint": "ወፍራም የቀለበት ዙሪያ = ቀኖናዊ (ከAI ረዳቱ ጋር ይላካል)።",
+        "canonical_hint": "ወፍራም የቀለበት ዙሪያ = ቀኖናዊ (ከCIRIS የህዝብ ሰርቨሮች አንዱ)።",
         "edge_hint": "የጠርዝ ግልጽነት የእያንዳንዱን-መካከለኛ ተደራሽነት ያንጸባርቃል።",
         "title": "የመተማመን ሁኔታ",
         "trusted": "የታመነ",
@@ -6326,7 +6335,8 @@
         "untrusted": "ያልታመነ"
       },
       "refresh": "አድስ",
-      "summary": "{count} አጋሮች · {canonical} ቀኖናዊ"
+      "summary": "{count} አጋሮች · {canonical} ቀኖናዊ",
+      "summary_one": "1 አጋር · {canonical} ቀኖናዊ"
     }
   },
   "network_ops": {
@@ -7465,7 +7475,7 @@
   "claim": {
     "bad_request": "ያ የባለቤትነት ጥያቄ ሊነበብ አልቻለም።",
     "binding_unsigned": "የባለቤት ማሰሪያው ሊፈረም አልቻለም፣ ስለዚህ ሌላው መሣሪያ አልተያዘም።",
-    "cohort_invalid": "ያ መሣሪያ ሊያዝበት የሚችል ሽፋን አይደለም። ራስ፣ ቤተሰብ ወይም ማህበረሰብ መሆን አለበት።",
+    "cohort_invalid": "ሌላውን መሣሪያ ወደዚያ ክብ ማከል አይቻልም። ሌላ ይምረጡ።",
     "did_not_land": "ይህ መሣሪያ አሁንም ባለቤት የለውም፣ ስለዚህ መያዙ አልተፈጸመም። እንደገና ይሞክሩ።",
     "no_identity": "ገና ተጠያቂ-ተጠቃሚ ማንነት የለም — ባለቤትነት ከመያዝዎ በፊት የፌደሬሽን መታወቂያዎን ይፍጠሩ (POST /v1/self/identity)",
     "no_route": "ይህ የኖድ ኮድ ይህ መሣሪያ ሊደርስበት የሚችል አድራሻ አይይዝም፣ እና ይህ መሣሪያ አይደለም — ኮዱን ከአዲሱ መሣሪያ ጋር በአንድ መረብ ላይ ያንብቡ፣ ወይም አድራሻውን ይስጡ",
@@ -7672,7 +7682,10 @@
   },
   "deferral": {
     "unknown_request": "ይህ መሣሪያ የዚህን ማስተላለፊያ ጥያቄ አያውቀውም።",
-    "no_identity": "ውሳኔዎ አልተመዘገበም። በፌዴሬሽን መታወቂያዎ መፈረም አለበት፣ ያ መታወቂያ ግን በዚህ መሣሪያ ላይ የለም።"
+    "no_identity": "ውሳኔዎ አልተመዘገበም። በፌዴሬሽን መታወቂያዎ መፈረም አለበት፣ ያ መታወቂያ ግን በዚህ መሣሪያ ላይ የለም።",
+    "refused": "ውሳኔዎ አልተመዘገበም። ይህ መሣሪያ አልተቀበለውም።",
+    "store": "ውሳኔዎ አልተመዘገበም። ይህ መሣሪያ ሊፈርመው ወይም ሊያስቀምጠው አልቻለም። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።",
+    "timeout": "ውሳኔዎን መፈረም በጣም ረጅም ጊዜ ወሰደ፣ ስለዚህ መመዝገቡ አይታወቅም። ዝርዝሩ እንደገና ተነበበ።"
   },
   "binding": {
     "challenge_malformed": "የክፍሉ የመግቢያ ማረጋገጫ ሊነበብ አልቻለም።",
@@ -7735,7 +7748,7 @@
     "split_engine_awaits_persist": "ይህ መሣሪያ በተከፈለ ቤት ላይ ለራሱ ገና መፈረም አይችልም።"
   },
   "self_identity": {
-    "alias_held": "ይህ መነሻ አስቀድሞ በዚያ ስም ቁልፍ ይዟል።",
+    "alias_held": "ይህ መሣሪያ አስቀድሞ በዚያ ስም ቁልፍ አለው። ሌላ ስም ይምረጡ።",
     "owner_held": "ይህ መሣሪያ አስቀድሞ የባለቤቱን ቁልፍ ይዟል፣ ስለዚህ አዲስ ቁልፍ አልተፈጠረም።",
     "owner_unreadable": "ይህ መሣሪያ ባለቤቱ ማን እንደሆነ ማንበብ አልቻለም፣ ስለዚህ ምንም ቁልፍ አልተፈጠረም።"
   },

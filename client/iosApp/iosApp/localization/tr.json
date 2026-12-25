@@ -298,6 +298,7 @@
   "approval_start_work": "Onayla ve işe başla",
   "approval_summary": "Yapay zeka asistanının önündeki engeli kaldırmak için bunları inceleyin.",
   "approval_summary_with_budget": "Yapay zeka asistanı harekete geçmeden önce bunlardan {count} tanesi bütçe kararı gerektiriyor.",
+  "approval_summary_with_budget_one": "Yapay zeka asistanı harekete geçmeden önce bunlardan 1 tanesi bütçe kararı gerektiriyor.",
   "approval_tool_arguments": "Yapay zeka asistanının iletmeyi önerdiği değerler",
   "approval_tool_arguments_omitted": "Yapay zeka asistanının bağımsız değişkenleri burada gösterilemeyecek kadar büyüktü.",
   "approval_tool_capabilities": "Bu araç ne yapabilir",
@@ -343,7 +344,7 @@
       "pin_missing": "ilk çalıştırma ROOT sahiplenmesi `claim_pin` içermelidir (açılışta bu düğümün konsoluna yazdırılan tek kullanımlık PIN)",
       "already_claimed": "root zaten sahiplenildi; ilk çalıştırma kurulumu kapalı",
       "body_invalid": "Kurulum isteği okunamadı, bu nedenle hiçbir şey sahiplenilmedi.",
-      "cohort_invalid": "Bu kurulum kapsamı bu düğümün tanıdığı bir kapsam değil. Self, family veya community olmalı.",
+      "cohort_invalid": "Bu cihaz o çevreye eklenemez. Başka bir çevre seçin.",
       "cohort_missing": "ilk çalıştırma ROOT sahiplenmesi `cohort_scope` içermelidir (self|family|community'den biri)",
       "no_pending_session": "bekleyen bir oturum yok: bu cihaz son 15 dakika içinde başka bir cihaz tarafından sahiplenilmedi veya oturumu zaten alındı",
       "node_code_invalid": "Düğüm kodu okunamadı. Kontrol edip tekrar deneyin.",
@@ -2025,6 +2026,7 @@
     "adapter_sign_in": "Oturum Aç",
     "adapter_step_count": "Adım {current} / {total}",
     "adapter_steps_count": "{count} adım",
+    "adapter_steps_count_one": "1 adım",
     "adapter_tap_add": "İlk adaptörünüzü eklemek için + tuşuna dokunun",
     "adapter_tap_signin": "Tarayıcı aracılığıyla oturum açmak için aşağıya dokunun.",
     "adapter_tools": "Sağlanan Araçlar",
@@ -2077,6 +2079,7 @@
     "audit_result": "Sonuç:",
     "audit_security": "Güvenlik",
     "audit_showing": "{count} giriş gösteriliyor",
+    "audit_showing_one": "1 giriş gösteriliyor",
     "audit_signature": "İmza",
     "audit_tool_execution": "Araç Yürütme",
     "audit_try_filters": "Filtrelerinizi ayarlamayı deneyin",
@@ -2558,7 +2561,7 @@
     "consent_not_created_desc": "Onay kaydınız CIRIS ile ilk etkileşiminizden sonra otomatik olarak oluşturulacaktır. Bu, bir onay ilişkisi kurmadan önce anlamlı katılımı sağlar.",
     "consent_partnership_pending": "Ortaklık talebi beklemede...",
     "consent_patterns": "Desenler",
-    "consent_pending_desc": "Ortaklık talebiniz incelenmektedir. Karar verildiğinde bilgilendirileceksiniz.",
+    "consent_pending_desc": "Yapay zeka asistanı henüz karar vermedi. Yanıtını bu sayfada göreceksiniz.",
     "consent_pending_title": "Ortaklık Talebi Beklemede",
     "consent_reason_none": "Sebep belirtilmedi",
     "consent_request_partnership": "Ortaklık Talep Et",
@@ -2706,6 +2709,7 @@
     "env_cond_poor": "Kötü",
     "env_condition": "Durum",
     "env_context_enrichment": "Bağlam Zenginleştirmesi ({count} kaynaklar)",
+    "env_context_enrichment_one": "Bağlam Zenginleştirmesi (1 kaynak)",
     "env_delete": "Sil",
     "env_delete_confirm": "\"{name}\" öğesini silmek istediğinizden emin misiniz?",
     "env_delete_item": "Öğeyi Sil",
@@ -2790,7 +2794,7 @@
     "help_a_no_response": "Ağ, krediler, API anahtarı ve Hizmetler ekranını kontrol edin.",
     "help_a_tools": "Araçlar adaptörlere bağlıdır. Yaygın olanlar: web arama, hava durumu, navigasyon.",
     "help_a_what_is_ciris": "CIRIS, ilkeli karar verme ile cihazınızda çalışan etik bir AI yardımcısıdır.",
-    "help_copyright": "© 2024 CIRIS AI. Tüm hakları saklıdır.",
+    "help_copyright": "© 2024 CIRIS AI. CIRIS, GNU AGPL sürüm 3 kapsamında özgür yazılımdır.",
     "help_documentation": "Belgeleri Görüntüleyin",
     "help_q_app_slow": "Uygulama neden yavaş?",
     "help_q_attestation": "Attestation nedir?",
@@ -3427,6 +3431,7 @@
     "scheduler_state_wakeup_desc": "Başlatılıyor",
     "scheduler_state_work_desc": "Görevler normal şekilde işleniyor",
     "scheduler_task_count": "{count} görev",
+    "scheduler_task_count_one": "1 görev",
     "scheduler_tasks": "Zamanlanmış Görevler",
     "scheduler_trigger": "Tetikleme İstemi",
     "scheduler_trigger_hint": "Görev tetiklendiğinde CIRIS'in ne yapması gerektiği",
@@ -3964,6 +3969,7 @@
     "tools_all_providers": "Tüm Sağlayıcılar",
     "tools_cost": "Maliyet:",
     "tools_count": "{count} araç",
+    "tools_count_one": "1 araç",
     "tools_no_match": "Hiçbir araç filtrelerinizle eşleşmiyor",
     "tools_no_tools": "Kullanılabilir araç yok",
     "tools_parameters": "Parametreler",
@@ -4940,12 +4946,13 @@
     "add_fedid_no_answer_none": "Bu cihaza yeniden soruldu ve henüz bir kimlik göstermiyor.",
     "add_fedid_no_answer_unread": "Bu cihaza yeniden soruldu, ama yanıt veremedi.",
     "add_fedid_added": "Federasyon kimliğiniz eklendi.",
+    "add_fedid_private": "Bu cihaz özel kalır.",
     "add_fedid_announce_no_answer": "Bir yanıt gelmedi, bu yüzden federasyonun bu cihazı görüp göremediği henüz bilinmiyor.",
     "add_fedid_announce_not_sent": "Duyuru gönderilmedi, bu yüzden hiçbir şey duyurulmadı.",
     "add_fedid_announce_later": "Kontrol etmek veya yeniden denemek için: {people} › {share}.",
     "add_fedid_fact_changes_private": "Bu ad altında bir federasyon kimliği basılır ve bu cihaz ona yeniden köklendirilir; giriş bilgileriniz korunur. Bu cihaz özel (yalnızca kendi kapsamında) kalır. Eski kök yerinden edilir, geri yüklenmez.",
     "add_fedid_fact_signs": "Kim imzalar",
-    "add_fedid_fact_signs_value": "Bu cihaz, sahip oturumunuzda: anahtarı basar ve yeniden köklendirmeyi onunla imzalar. Bu uygulama hiçbir anahtar tutmaz.",
+    "add_fedid_fact_signs_value": "Bu cihaz, siz sahibi olarak oturum açmışken. Anahtarı oluşturur ve bu cihazın sizin olduğunu o anahtarla imzalar. Bu uygulama hiçbir anahtar tutmaz.",
     "storage_empty": "Bu cihaz henüz hiçbir şey tutmuyor.",
     "storage_oldest_approx": "En eski (yaklaşık)",
     "storage_newest_approx": "En yeni (yaklaşık)",
@@ -6054,6 +6061,7 @@
       "none_reported": "Bu cihaz hiçbir taşıyıcı bildirmedi.",
       "not_measured": "Henüz ölçülmedi",
       "peers": "eş",
+      "peers_one": "1 eş",
       "refresh": "Yenile",
       "row": {
         "bytes_in": "Gelen bayt",
@@ -6104,7 +6112,7 @@
       "proxy_description": "Vekil federasyon yüzeyine sahip yerel yapay zeka asistanı.",
       "proxy_label": "Vekil",
       "server_description": "Tam federasyon düğümü.",
-      "server_disk_gate": "≥256 GB boş disk gerekir · {available} boş / {required} gerekli",
+      "server_disk_gate": "{required} boş disk alanı gerekir. Boş alan: {available}.",
       "set_in_settings": "Yapay zeka asistanınızın ağ modu (İstemci, Proxy veya Sunucu), yapay zeka asistanınızın diğer yapılandırmalarıyla birlikte Ayarlar'da belirlenir.",
       "server_label": "Sunucu",
       "subtitle": "Bu yapay zeka asistanının federasyona nasıl katıldığı. Değişiklikte Edge yeniden başlatılır.",
@@ -6281,6 +6289,7 @@
       "clear": "Temizle",
       "dismiss": "Kapat",
       "event_count": "{count} olay",
+      "event_count_one": "1 olay",
       "last_event_id": "Last-Event-ID: {id}",
       "pause": "Duraklat",
       "reconnect": "Yeniden bağlan",
@@ -6318,7 +6327,7 @@
       "empty": "Görselleştirilecek eş yok.",
       "legend": {
         "blocked": "Engellenmiş",
-        "canonical_hint": "Daha kalın halka çizgisi = kanonik (yapay zeka asistanıyla birlikte gelir).",
+        "canonical_hint": "Daha kalın halka çizgisi = kanonik (CIRIS genel sunucularından biri).",
         "edge_hint": "Kenar opaklığı, ortam başına erişilebilirliği yansıtır.",
         "title": "Güven durumu",
         "trusted": "Güvenilir",
@@ -6326,7 +6335,8 @@
         "untrusted": "Güvenilmez"
       },
       "refresh": "Yenile",
-      "summary": "{count} eş · {canonical} kanonik"
+      "summary": "{count} eş · {canonical} kanonik",
+      "summary_one": "1 eş · {canonical} kanonik"
     }
   },
   "network_ops": {
@@ -7465,7 +7475,7 @@
   "claim": {
     "bad_request": "Bu sahiplenme isteği okunamadı.",
     "binding_unsigned": "Sahiplik bağlaması imzalanamadı, bu nedenle diğer cihaz sahiplenilmedi.",
-    "cohort_invalid": "Bu, bir cihazın sahiplenilebileceği bir kapsam değil. Self, family veya community olmalı.",
+    "cohort_invalid": "Diğer cihaz o çevreye eklenemez. Başka bir çevre seçin.",
     "did_not_land": "Bu cihazın hâlâ bir sahibi yok, bu nedenle sahiplenme gerçekleşmedi. Tekrar deneyin.",
     "no_identity": "henüz sorumlu kullanıcı kimliği yok — sahiplik talep etmeden önce federasyon kimliğinizi oluşturun (POST /v1/self/identity)",
     "no_route": "bu düğüm kodu bu cihazın erişebileceği bir adres taşımıyor ve bu, bu cihaz da değil — kodu yeni cihazla aynı ağda tarayın veya onun adresini girin",
@@ -7672,7 +7682,10 @@
   },
   "deferral": {
     "unknown_request": "Bu cihaz bu erteleme talebini tanımıyor.",
-    "no_identity": "Kararınız kaydedilmedi. Kararın federasyon kimliğinizle imzalanması gerekiyor, ancak o kimlik bu cihazda yok."
+    "no_identity": "Kararınız kaydedilmedi. Kararın federasyon kimliğinizle imzalanması gerekiyor, ancak o kimlik bu cihazda yok.",
+    "refused": "Kararınız kaydedilmedi. Bu cihaz kararı kabul etmedi.",
+    "store": "Kararınız kaydedilmedi. Bu cihaz kararı imzalayamadı veya kaydedemedi. Birazdan yeniden deneyin.",
+    "timeout": "Kararınızın imzalanması çok uzun sürdü, bu yüzden kaydedilip kaydedilmediği bilinmiyor. Liste yeniden okundu."
   },
   "binding": {
     "challenge_malformed": "Odanın oturum açma denetimi okunamadı.",
@@ -7735,7 +7748,7 @@
     "split_engine_awaits_persist": "Bu cihaz, bölünmüş bir home üzerinde henüz kendi adına imza atamıyor."
   },
   "self_identity": {
-    "alias_held": "Bu ev bu adla bir anahtarı zaten tutuyor.",
+    "alias_held": "Bu cihazda bu adla bir anahtar zaten var. Başka bir ad seçin.",
     "owner_held": "Bu cihazda sahibinin anahtarı zaten var, bu nedenle yeni bir anahtar oluşturulmadı.",
     "owner_unreadable": "Bu cihaz kime ait olduğunu okuyamadı, bu nedenle hiçbir anahtar oluşturulmadı."
   },

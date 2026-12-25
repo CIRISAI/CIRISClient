@@ -33,9 +33,12 @@ val LocalHelpOpen = compositionLocalOf { false }
  * [HelpLink] where it has room for it. It stays composed behind Help, so nothing it was asked or told is lost, but it is
  * not placed there: no key, no press and no screen reader reaches it. Help's own back arrow or the phone's back closes
  * it again.
+ *
+ * [offered] is false where the shell is drawn: no [HelpLink] then. One door stands around both, so when the start ends
+ * while Help is read, Help stays, and closing it leads to the app that opened behind it.
  */
 @Composable
-fun HelpDoor(deviceVersion: String?, page: @Composable () -> Unit) {
+fun HelpDoor(deviceVersion: String?, offered: Boolean = true, page: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     // A field that is being typed in lets go of the keyboard first.
@@ -47,7 +50,7 @@ fun HelpDoor(deviceVersion: String?, page: @Composable () -> Unit) {
                 layout(drawn.width, drawn.height) { if (!open) drawn.place(0, 0) }
             },
         ) {
-            CompositionLocalProvider(LocalOpenHelp provides openHelp, LocalHelpOpen provides open) { page() }
+            CompositionLocalProvider(LocalOpenHelp provides openHelp.takeIf { offered }, LocalHelpOpen provides open) { page() }
         }
         if (open) {
             PlatformBackHandler { open = false }

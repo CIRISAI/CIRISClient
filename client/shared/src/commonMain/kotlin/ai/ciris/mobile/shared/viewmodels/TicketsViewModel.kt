@@ -45,8 +45,13 @@ data class TicketsScreenState(
     val selectedTicket: TicketData? = null,
     /** The process the open create form is for; null while no form is open. */
     val createFor: TicketProcess? = null,
-    /** What the last request came to when the AI assistant did not confirm it; null when there is nothing to say. */
-    val createResult: NotDone? = null,
+    /** The AI assistant said no to the last request: said in the open form, which it was sent from. */
+    val createResult: NotDone.Declined? = null,
+    /**
+     * What a request came to whose form is gone: said on the page above the list, and never in a form opened since. A form
+     * closes when it is not known whether its request was made, and when the page is left.
+     */
+    val createResultOnPage: NotDone? = null,
 ) {
     /** The rows to draw: only those of the last answer, and none while a read is out or after it failed. */
     val tickets: List<TicketData> get() = list.answer().orEmpty()
@@ -118,8 +123,8 @@ class TicketsViewModel(
     private var processesJob: Job? = null
     private var detailJob: Job? = null
 
-    /** Counts the visits, so that a request sent on an earlier one does not close a form of this one. */
-    private var visit = 0
+    /** Counts the forms, so that what a request came to is said in the form it was sent from, and closes no other. */
+    private var form = 0
 
     /**
      * Start ticket data loading.
@@ -135,9 +140,8 @@ class TicketsViewModel(
             return
         }
         dataLoadStarted = true
-        visit++
         logInfo(method, "Starting ticket data loading")
-        putBack(createResult = _state.value.createResult)
+        putBack(keepOutcome = true)
         readAll()
     }
 
@@ -148,13 +152,15 @@ class TicketsViewModel(
         val method = "stopPolling"
         logInfo(method, "Stopping ticket polling")
         dataLoadStarted = false
-        putBack(createResult = null)
+        putBack(keepOutcome = false)
     }
 
     /** Nothing of a visit is kept but a request that is still out: that one is not cancelled, and no second one is sent beside it. */
-    private fun putBack(createResult: NotDone?) {
+    private fun putBack(keepOutcome: Boolean) {
         listOf(listJob, countsJob, processesJob, detailJob).forEach { it?.cancel() }
-        _state.update { TicketsScreenState(isCreatingTicket = it.isCreatingTicket, createResult = createResult) }
+        _state.update {
+            TicketsScreenState(isCreatingTicket = it.isCreatingTicket, createResultOnPage = it.createResultOnPage.takeIf { keepOutcome })
+        }
     }
 
     /**
@@ -162,7 +168,7 @@ class TicketsViewModel(
      */
     fun refresh() {
         logInfo("refresh", "Refreshing tickets data")
-        _state.update { it.copy(createResult = null) }
+        _state.update { it.copy(createResult = null, createResultOnPage = null) }
         readAll()
     }
 
@@ -280,9 +286,10 @@ class TicketsViewModel(
     }
 
     /**
-     * Show the create ticket dialog for a specific SOP.
+     * Show the create ticket dialog for a specific SOP. What a request from another form came to stays on the page.
      */
     fun showCreateTicketDialog(sop: String) {
+        form++
         _state.update {
             it.copy(
                 createFor = it.processes.answer().orEmpty().firstOrNull { process -> process.sop == sop } ?: TicketProcess(sop),
@@ -292,10 +299,10 @@ class TicketsViewModel(
     }
 
     /**
-     * Hide the create ticket dialog. That it is not known whether an earlier request was made stays: the page says it.
+     * Hide the create ticket dialog.
      */
     fun hideCreateTicketDialog() {
-        _state.update { it.copy(createFor = null, createResult = it.createResult as? NotDone.NotKnown) }
+        _state.update { it.copy(createFor = null, createResult = null) }
     }
 
     /**
@@ -316,8 +323,8 @@ class TicketsViewModel(
             return
         }
         logInfo(method, "Creating ticket for SOP: $sop")
-        _state.update { it.copy(isCreatingTicket = true, createResult = null) }
-        val sentOn = visit
+        _state.update { it.copy(isCreatingTicket = true, createResult = null, createResultOnPage = null) }
+        val sentFrom = form
 
         viewModelScope.launch {
             val notDone = outcomeOf {
@@ -332,10 +339,13 @@ class TicketsViewModel(
             if (notDone != null) logWarn(method, "Not confirmed: $notDone")
 
             _state.update {
+                val itsForm = it.createFor != null && form == sentFrom
+                val no = (notDone as? NotDone.Declined).takeIf { itsForm }
                 it.copy(
                     isCreatingTicket = false,
-                    createResult = notDone,
-                    createFor = if (visit != sentOn || notDone is NotDone.Declined) it.createFor else null
+                    createResult = no,
+                    createResultOnPage = notDone.takeIf { no == null },
+                    createFor = if (itsForm && no == null) null else it.createFor
                 )
             }
             if (!dataLoadStarted) return@launch // nobody is here: the next visit asks for itself

@@ -619,6 +619,11 @@ class NodeSwitcherViewModel(
         if (_fedIdAdd.value != FedIdAdd.Running) _fedIdAdd.value = FedIdAdd.Idle
     }
 
+    /** What an add came to ([outcome]) has been said to the person: it is put away, and not said a second time. */
+    fun fedIdAddSaid(outcome: FedIdAdd) {
+        if (outcome != FedIdAdd.Running) _fedIdAdd.compareAndSet(outcome, FedIdAdd.Idle)
+    }
+
     /**
      * **Does the logged-in owner already have a federation ID?** — detected from the
      * local node's `GET /v1/setup/owned-nodes` projection: [OwnedNodesDto.owner] is
@@ -689,7 +694,7 @@ class NodeSwitcherViewModel(
         //    — a failed announce must not undo the (successful) fed-ID upgrade, so
         //    it is an outcome of its own rather than an error (mirrors first-run
         //    handling).
-        var said = listOf("mobile.fedid_added_private")
+        var said = listOf("mobile.add_fedid_added", "mobile.add_fedid_private")
         if (announce) {
             try {
                 val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
@@ -722,7 +727,7 @@ class NodeSwitcherViewModel(
 
         _notice.value = said.joinToString(" ") { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) }
         reload()
-        return FedIdAdd.Done
+        return FedIdAdd.Done(said)
     }
 
     /** The device's no, or null where no answer came: then nothing is known. */
@@ -1265,8 +1270,8 @@ sealed interface FedIdAdd {
     data object Idle : FedIdAdd
     /** From the confirm to the end of the chain. */
     data object Running : FedIdAdd
-    /** All that was asked for went through. */
-    data object Done : FedIdAdd
+    /** All that was asked for went through: the sentences that say so, by key. */
+    data class Done(val words: List<String>) : FedIdAdd
     /**
      * The ID was not made, or this device not re-rooted on it: [refusal], or null where no answer came and it isn't known.
      * [announceNotSent]: it isn't known, and the chain stopped before the announcement the person had said yes to.
