@@ -305,6 +305,12 @@ out (the model's write is instant).
 view:
   - {id: catching_up, primitive: FieldRow}
   - {id: start_sending, primitive: FieldRow}
+  # A chat was just left (CSD-091 `leave`): what, and how to come back, once. It comes from that page, and the model has no
+  # state for it: it stands beside everything else, asks nothing and changes nothing here. In the model it would be said to
+  # stand there always, and the harness's journeys failed on it (2026-12-25).
+  - {id: left, primitive: FieldRow}
+acts:
+  - {id: left_dismiss, effect: []}
 ```
 
 **A contact with no name** reads "No name yet" on its line, and where it came from when the node
@@ -677,9 +683,6 @@ instances:
   - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two", was: "txt_community_chats_room_people.$key"}
   - {id: unfinished, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.unfinished", was: "txt_community_chats_unfinished.$key"}
   - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
-  # A chat was just left (CSD-091 `leave`): what, and how to come back, once. It comes from that page, and the model has no
-  # state for it: it stands beside everything else, asks nothing and changes nothing here.
-  - {id: left, primitive: FieldRow}
   - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact and not rooms.stays and not rooms.unfinished", was: "txt_community_chats_not_a_contact.$key"}
   - id: notes
     primitive: StateBlock
@@ -777,7 +780,6 @@ acts:
   # read keeps the rows, and one that fails keeps them under a line that says so (gap `poll-keeps-answer`; a model
   # limit, CSD5 section 6, as CSD-005 has it). Not a control when the list opens or reads itself.
   - {id: refresh, effect: [{ask: rooms}, {ask: notes}, {ask: inbox}, {ask: devices}], was: btn_community_chats_refresh}
-  - {id: left_dismiss, effect: []}
   # The agent's conversation is asked only where an agent is attached. Not a control.
   - {id: load_agent, present: "mode = agent", effect: [{ask: agent}]}
   - {id: found_open, present: "not founding and not picking", effect: [{set: {founding: true}}], was: btn_community_create_open}

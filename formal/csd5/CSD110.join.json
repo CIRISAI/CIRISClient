@@ -412,16 +412,6 @@
    }
   },
   {
-   "id": "left",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "txt_community_chats_left"
-   }
-  },
-  {
    "id": "not_a_contact",
    "primitive": "FieldRow",
    "bound_to": {
