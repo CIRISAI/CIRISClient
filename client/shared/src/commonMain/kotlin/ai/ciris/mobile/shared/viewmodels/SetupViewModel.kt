@@ -892,7 +892,8 @@ class SetupViewModel(
         }
         val lock = requireSignInEffective(s.build, s.changes)
         applyJob = viewModelScope.launch {
-            try { signInLockChooser?.invoke(lock) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // Not asked of an owner who sets up the assistant: what they chose stands.
+            if (s.changes.path != IdentityPath.OWNER) try { signInLockChooser?.invoke(lock) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "sign-in lock not kept: ${e::class.simpleName}")
             }
             runner.start(claimPin, nodeCode)
@@ -962,7 +963,26 @@ class SetupViewModel(
         heldJob?.cancel()
         heldJob = null
         addDeviceFlow.stop()
-        _state.value = SetupUiState(build = _state.value.build)
+        _state.value = SetupUiState(build = _state.value.build.copy(hasAgent = build0.hasAgent))
+    }
+
+    /**
+     * The signed-in owner of this device sets up its AI assistant (CIRISClient#743): the wizard opens on the assistant's own
+     * step, with nothing of an earlier run. That they want one is what opened it.
+     */
+    fun beginForOwner() {
+        val language = _state.value.changes.agent.preferredLanguage
+        resetState()
+        update {
+            it.copy(
+                build = it.build.copy(hasAgent = true),
+                step = WizardStep.AGENT,
+                changes = SetupChanges(
+                    path = IdentityPath.OWNER,
+                    agent = AgentAnswers(wantsAssistant = true, llm = LlmAnswers(mode = LlmMode.OWN), preferredLanguage = language),
+                ),
+            )
+        }
     }
 
     companion object {

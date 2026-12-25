@@ -112,13 +112,13 @@ class SettingsPageTest {
     private val settings by lazy { SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it } }
 
     /** One visit of the page; the view model stays, as it is the app's. */
-    private fun visit(hasAgent: Boolean = true, setupOpens: Boolean = true, onResetSetup: () -> Unit = {}, check: Page.() -> Unit) {
+    private fun visit(hasAgent: Boolean = true, signedIn: Boolean = true, onResetSetup: () -> Unit = {}, check: Page.() -> Unit) {
         FirstRunKit.registered.clear()
         FirstRunKit.Scene(520, 4200, 1f) {
             FirstRunKit.Themed {
                 SettingsScreen(
                     settings, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = onResetSetup, hasAgent = hasAgent,
-                    setupOpensAtStart = setupOpens,
+                    signedIn = signedIn,
                 )
             }
         }.use { Page(it).check() }
@@ -495,27 +495,32 @@ class SettingsPageTest {
     }
 
     /**
-     * It clears a file on this device and starts the app again. On a device with an owner setup doesn't open then, so the
-     * AI assistant would be gone; with another device's CIRIS open it would be the wrong one's.
+     * It clears a file on this device and starts the app again, and the assistant's steps then open for its signed-in owner:
+     * with another device's CIRIS open it would be the wrong assistant's.
      */
     @Test
-    fun itIsNotOfferedWhereSetupStaysShutNorForAnotherDevicesAssistant() {
-        fun notOffered(why: String, setupOpens: Boolean) = visit(setupOpens = setupOpens) {
+    fun itIsNotOfferedWithoutASessionNorForAnotherDevicesAssistant() {
+        fun notOffered(why: String, signedIn: Boolean) = visit(signedIn = signedIn) {
             settled()
             assertTrue("btn_llm_settings" in this, "the AI assistant's part of the page is drawn")
             assertFalse("btn_rerun_setup" in this, why)
         }
-        notOffered("setup doesn't open again on this device", setupOpens = false)
+        notOffered("nobody's session is open", signedIn = false)
         api.updateBaseUrl(agent.url.replace("127.0.0.1", "127.1"))
-        notOffered("the assistant shown is another device's", setupOpens = true)
+        notOffered("the assistant shown is another device's", signedIn = true)
     }
 
-    /** CIRISApp can't be drawn here, so what it hands the page is read in its source: this device's own answer about setup. */
+    /** CIRISApp can't be drawn here, so what it does is read in its source: the mark opens the owner's steps, and both ways out drop it. */
     @Test
-    fun theAppTellsThePageWhetherSetupOpensAgain() {
+    fun theAppOpensTheStepsThatWereAskedForAndForgetsThatWhenTheyEnd() {
         val app = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
             .map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
         val page = app.substringAfter("            Screen.Settings -> {\n                SettingsScreen(\n").substringBefore("\n                )")
-        assertTrue("setupOpensAtStart = isFirstRun == true," in page, "it isn't told: $page")
+        assertTrue("signedIn = currentAccessToken != null," in page && "setupViewModel.beginForOwner()" in page, page)
+        val opening = app.substringAfter("if (!assistantSetupDue.isDue()) return@LaunchedEffect").substringBefore("\n    }")
+        assertTrue("setupViewModel.beginForOwner()" in opening && "currentScreen = Screen.Setup" in opening, opening)
+        for (end in listOf("onLeave = {", "onSetupComplete = { session ->")) {
+            assertTrue("assistantSetupDue.done()" in app.substringAfter(end).lineSequence().take(3).joinToString("\n"), end)
+        }
     }
 }

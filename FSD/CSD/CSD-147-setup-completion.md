@@ -505,6 +505,15 @@ acts:
   blocked_on: 'CIRISServer: GET /v1/setup/options has to say which choices are kept'
 ```
 
+
+What the page draws on a way in that the model doesn't follow (CSD-083 §2.6, the owner sets up the assistant alone):
+
+```yaml csd5-draft
+acts:
+  # Before Apply, under the answers: the CIRIS ID, the sign-in and the privacy choices stay as they are.
+  - {id: review_unchanged, effect: [], was: txt_setup_review_unchanged}
+```
+
 ### 2.1.1 The sign-in reaches the owner, and the device stays signed in (CIRISClient#436)
 
 **Why.** A desktop joined by code held a Google sign-in the node never tied to the owner. Its owner

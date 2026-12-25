@@ -46,6 +46,9 @@ interface SetupNode {
     /** `GET /v1/setup/status` on the node: is its first run still open, whoever it reads as its owner? Null = no answer. */
     suspend fun nodeFirstRunOpen(): Boolean? = null
 
+    /** The assistant's own `cognitive_state` in `GET /v1/system/health`: has it not been set up yet? Null = it doesn't say. */
+    suspend fun assistantInSetup(): Boolean? = null
+
     // ── The held browser sign-in (CIRISServer#980): verified by the node, nothing created ───────
     /** The browser URL that starts a held sign-in for [provider], bound to [nonce]. Opening it creates no user, session or claim. */
     fun heldSignInUrl(provider: String, nonce: String): String =
@@ -162,6 +165,9 @@ class ClientSetupNode(
     override suspend fun setupRequired(): Boolean? = api.getSetupStatus().data.setup_required
 
     override suspend fun nodeFirstRunOpen(): Boolean? = need().nodeSetupRequired(node)
+
+    override suspend fun assistantInSetup(): Boolean? =
+        need().getNodeHealth(node).cognitiveState?.let { it == ai.ciris.mobile.shared.models.COGNITIVE_STATE_SETUP }
 
     override fun heldSignInUrl(provider: String, nonce: String): String =
         client?.oauthHoldLoginUrl(provider, nonce, node) ?: super.heldSignInUrl(provider, nonce)

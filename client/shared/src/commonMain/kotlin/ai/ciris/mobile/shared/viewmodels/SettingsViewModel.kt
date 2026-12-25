@@ -277,6 +277,8 @@ class SettingsViewModel(
     private val _selectedServer = MutableStateFlow<DiscoveredLlmServer?>(null)
     val selectedServer: StateFlow<DiscoveredLlmServer?> = _selectedServer.asStateFlow()
 
+    private val setupDue = AssistantSetupDue.stored(secureStorage)
+
     // Track if we've loaded config
     private var hasLoadedConfig = false
 
@@ -930,12 +932,15 @@ class SettingsViewModel(
             _resetFailed.value = false
 
             try {
+                // First what opens setup afterwards, then the clearing: without it the assistant would only be gone.
+                setupDue.ask()
                 // Only delete the .env file - keep everything else
                 envFileUpdater.deleteEnvFile().getOrThrow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logError(method, "Failed to re-run setup: ${e::class.simpleName}: ${e.message}")
+                runCatching { setupDue.done() }
                 _resetFailed.value = true
                 _isResetting.value = false
                 return@launch

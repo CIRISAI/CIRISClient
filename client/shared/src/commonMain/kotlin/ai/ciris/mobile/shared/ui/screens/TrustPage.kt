@@ -1616,18 +1616,6 @@ private fun L5Content(status: VerifyStatusResponse, ladder: TrustLadder, onCopyD
         }
     }
 
-    // Show hint when at L4 and registry key not found - user can upgrade to L5.
-    // Use OUR declared level (TrustLadder), not verify's removed maxLevel claim.
-    if (ladder.level == 4 && keyStatus.contains("not_found", ignoreCase = true)) {
-        Text(
-            text = localizedString("mobile.trust_ai_setup_hint"),
-            fontSize = 10.sp,
-            color = Color(0xFF2563EB),
-            fontStyle = FontStyle.Italic,
-            modifier = Modifier.padding(start = 18.dp, top = 2.dp, bottom = 4.dp)
-        )
-    }
-
     // Audit Trail
     DetailRow(localizedString("mobile.nav_audit_trail"), ladder.audit)
 

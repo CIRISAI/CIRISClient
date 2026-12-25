@@ -35,6 +35,8 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     var probe: () -> NodeOwnershipProbe = { NodeOwnershipProbe.Known(NodeOwnership.FRESH) }
     var setupRequiredAnswer: () -> Boolean? = { false }
     var firstRunOpen: () -> Boolean? = { null }
+    /** The assistant's own word on whether it still needs its setup. */
+    var assistantWaits: () -> Boolean? = { null }
     var mint: (String?, String?, Boolean?) -> MintedIdentity = { _, _, _ -> MintedIdentity(keyId = "k-1", fedcode = "CIRIS-V2-X") }
     var claimAnswer: () -> ClaimRemoteResponse = {
         ClaimRemoteResponse(waId = "wa-1", identityKeyId = "k-1", role = "SYSTEM_ADMIN", accessToken = "tok-owner")
@@ -68,6 +70,7 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     override suspend fun inspectKeyset(dir: String): KeysetInspection? { calls += "inspect"; return null }
     override suspend fun setupRequired(): Boolean? { calls += "setup-status"; return setupRequiredAnswer() }
     override suspend fun nodeFirstRunOpen(): Boolean? { calls += "node-first-run"; return firstRunOpen() }
+    override suspend fun assistantInSetup(): Boolean? { calls += "assistant-state"; return assistantWaits() }
     override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity {
         calls += "mint"; return mint(label, backend, provision)
     }
@@ -137,7 +140,7 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     companion object {
         val READS = setOf(
             "signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface",
-            "read-age", "read-announce", "read-capture", "node-first-run",
+            "read-age", "read-announce", "read-capture", "node-first-run", "assistant-state",
         )
         fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
             NodeRefusal(id, id?.let { "english for $it" }, status, body)

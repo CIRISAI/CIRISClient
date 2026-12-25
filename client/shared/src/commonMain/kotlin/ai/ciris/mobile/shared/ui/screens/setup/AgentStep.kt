@@ -28,6 +28,7 @@ import ai.ciris.mobile.shared.viewmodels.passes
 import ai.ciris.mobile.shared.viewmodels.detailLine
 import ai.ciris.mobile.shared.viewmodels.LLM_CHECK_MARGIN_S
 import ai.ciris.mobile.shared.viewmodels.HOSTED_BOUND_S
+import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.LlmCheckReason
 import ai.ciris.mobile.shared.viewmodels.LlmMode
 import ai.ciris.mobile.shared.viewmodels.OTHER_PROVIDER_ID
@@ -144,7 +145,8 @@ internal fun AgentStep(s: SetupUiState, env: SetupEnv) {
         // Next runs the check of the person's own provider and goes on only on a valid answer (CIRISClient#600).
         onNext = { vm.nextOnAgent(env.sources.validateLlm, env.sources.listModels) },
     ) {
-        ChoiceYesNo(
+        // An owner opened these steps for the assistant itself, and leaves them by Back.
+        if (s.changes.path != IdentityPath.OWNER) ChoiceYesNo(
             tag = SetupTags.WANT,
             question = localizedString("mobile.setup_agent_want"),
             value = agent.wantsAssistant,
@@ -326,7 +328,7 @@ private fun LlmCheckLines(s: SetupUiState, env: SetupEnv) {
         // The provider's own words, under the reason (the key scrubbed by the agent).
         detail?.let { Text(it, style = type.body, color = t.mute) }
     }
-    StepNote(localizedString("mobile.setup_agent_check_way_through"))
+    if (s.changes.path != IdentityPath.OWNER) StepNote(localizedString("mobile.setup_agent_check_way_through"))
 }
 
 /** A provider's name as the step draws it, for a line that names it when the agent sent no host. */

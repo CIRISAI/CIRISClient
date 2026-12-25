@@ -212,6 +212,13 @@ fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOp
     val joining = changes.path == IdentityPath.EXISTING
     // Under 18 on the new-ID path is refused on step 1 (CIRISClient#357): Apply has nothing to run for it.
     if (changes.refusedAsMinor) return@buildList
+    // The owner sets up the assistant alone: no CIRIS ID, no claim, no sign-in, nothing about the person.
+    if (changes.path == IdentityPath.OWNER) {
+        if (changes.traces.scored) add(ApplyItem.SCORING)
+        if (changes.traces.share == true) add(ApplyItem.TRACES)
+        add(ApplyItem.AGENT_SETUP)
+        return@buildList
+    }
     if (joining) add(ApplyItem.JOIN) else { add(ApplyItem.IDENTITY); add(ApplyItem.CLAIM) }
     add(ApplyItem.OWNER_SESSION)
     if (signInToLink(changes) != null) add(ApplyItem.SIGN_IN_LINK)
@@ -369,6 +376,10 @@ class SetupApplyRunner(
 
     private fun gate(item: ApplyItem): Gate {
         val s = host.apply()
+        // The owner's own session is open: nothing here waits for a claim or a sign-in.
+        if (host.changes.path == IdentityPath.OWNER) {
+            return if (s.items.takeWhile { it != item }.all { s.outcome(it).terminal }) Gate.RUN else Gate.BLOCKED
+        }
         val spineDone = s.outcome(ApplyItem.CLAIM) is ItemOutcome.Done || s.outcome(ApplyItem.JOIN) is ItemOutcome.Done
         val sessionDone = s.outcome(ApplyItem.OWNER_SESSION) is ItemOutcome.Done
         return when (item) {
@@ -1134,7 +1145,8 @@ class SetupApplyRunner(
      */
     private suspend fun runAgentSetup() {
         val claim = host.apply().outcome(ApplyItem.CLAIM)
-        val claimMade = host.apply().claimed
+        val owner = host.changes.path == IdentityPath.OWNER
+        val claimMade = host.apply().claimed || owner
         var asks = host.apply().completion.asks
         var waited = 0L
         var gap = ownerStandingAskMs
@@ -1173,7 +1185,8 @@ class SetupApplyRunner(
                 PlatformLogger.i(TAG, "[ORDER] complete_setup no answer status=${result.status}: reading setup status")
                 completion(SetupCompletePhase.NOT_KNOWN, null, asks)
                 set(ApplyItem.AGENT_SETUP, ItemOutcome.Working(COMPLETE_NOT_KNOWN))
-                val required = try { node.setupRequired() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                // On a device with an owner `/v1/setup/status` is about the device, which is set up: the assistant is asked.
+                val required = try { if (owner) node.assistantInSetup() else node.setupRequired() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 when (required) {
                     false -> {
                         completion(SetupCompletePhase.DONE, null, asks)

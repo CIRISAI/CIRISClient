@@ -108,6 +108,8 @@ object SetupTags {
     const val ADAPTERS = "chip_setup_agent_adapters"
     /** Which of the chosen ones ask questions of their own, after setup. */
     const val ADAPTERS_LATER = "txt_setup_agent_adapters_later"
+    /** Review, for an owner who sets up the assistant alone: what stays as it is. */
+    const val UNCHANGED = "txt_setup_review_unchanged"
 
     /** Traces, on the agent step or (no agent) under Private's Advanced; scoring only where there is an agent to score. */
     const val AGENT_TRACES = "opt_setup_agent_traces"
@@ -201,6 +203,8 @@ internal class SetupEnv(
     val onOwnerSignIn: (() -> Unit)?,
     /** Opens an address in the system browser (the held sign-in); false when no browser took it. */
     val openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
+    /** Back from the first step, where there is somewhere to go back to: an owner who opened the assistant's steps. */
+    val onLeave: (() -> Unit)? = null,
 )
 
 /** One step of the wizard: the shared [StepFlow] with this wizard's bar, keys and tags. */
@@ -237,7 +241,7 @@ internal fun SetupStep(
         // The view model's answers as they are now, not as last drawn (StepFlow's `stillMissing`).
         stillMissing = { env.vm.state.value.missing.isNotEmpty() },
         onNext = onNext,
-        onBack = if (s.isFirst || !backEnabled) null else ({ env.vm.back() }),
+        onBack = if (!backEnabled) null else if (s.isFirst) env.onLeave else ({ env.vm.back() }),
         nextLabel = nextLabel,
         showNext = showNext,
         hero = if (hero) ({ SchoolBand() }) else null,

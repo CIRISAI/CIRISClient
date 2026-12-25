@@ -217,6 +217,12 @@ Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
   open_while: 's\.previousNameLine'
+- id: owner-steps-not-modelled
+  card: 'every way into the wizard is one the model follows'
+  code: 'a signed-in owner opens it on Your agent, for the assistant alone (`IdentityPath.OWNER`, section 2.6); the model starts at step 1 and knows two paths. A third would come on top of 2,575,464 states of a bound of 3,000,000, and on top of CSD-147; what it takes was not measured. Your agent as a card of its own, which CIRISClient#615 names, would hold both ways in'
+  issue: 'CIRISClient#615'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'fun beginForOwner'
 - id: named-provider-rows-not-modelled
   card: 'a provider with a key is "Another provider" (`other_provider`, the agent''s `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled "Another provider"; 3,498,000 with "Another provider" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000'
   code: 'the provider question draws four named rows beside "Another provider" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider''s own address'
@@ -833,6 +839,25 @@ so nothing has to be migrated.
 |---|---|
 | The refusal's name, and which act carries it | the CIRISConstitution owner (CIRISConstitution#249) |
 | What happens to an existing binding when its owner's band later changes | the CIRISConstitution owner. This card draws nothing for it |
+
+### 2.6 The owner sets up the assistant alone (CIRISClient#743)
+
+A device can have an owner and no assistant: it was set up without one, or its settings were cleared to set it up
+again (CSD-022). Its signed-in owner then gets this wizard with two steps, Your agent and Review:
+
+* Your agent asks which AI it uses, about traces, and what it can use. "Set up an AI assistant now" isn't drawn: that is
+  what the person pressed. CIRIS hosted AI isn't offered there, because it is paid with a sign-in with Apple or Google made
+  on this step, and none is made; the line that says so is drawn.
+* Back on the first step leads to where the person came from, with nothing sent.
+* Review lists the assistant's lines, and one sentence says that the CIRIS ID, the sign-in and the privacy choices stay as
+  they are.
+* Apply sends the assistant's setup (`POST /v1/setup/complete`), after scoring and the capture switch where the person said
+  yes to them. No CIRIS ID, no claim, no question about the owner, no age and no sign-in.
+* After no answer the assistant is asked whether it still waits for its setup (`cognitive_state` in
+  `GET /v1/system/health`): `GET /v1/setup/status` is about the device there, which is set up.
+
+The base link's approval is not part of it: a later owner session looks for it once (CSD-147). The model does not follow
+this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 
 ## 3. Contracts (who)
 

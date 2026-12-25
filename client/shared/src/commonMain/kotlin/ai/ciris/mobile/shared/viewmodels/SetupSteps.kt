@@ -121,6 +121,8 @@ enum class SetupAnswer(val step: WizardStep) {
 
 /** The steps present for this build and these answers, in order. */
 fun presentSteps(build: SetupBuild, changes: SetupChanges): List<WizardStep> = buildList {
+    // Who the person is, how they sign in and who sees them was settled at the first setup.
+    if (changes.path == IdentityPath.OWNER) { add(WizardStep.AGENT); add(WizardStep.REVIEW); return@buildList }
     add(WizardStep.YOU)
     add(WizardStep.SECURE)
     add(WizardStep.PRIVATE)
@@ -151,6 +153,7 @@ fun missing(
 ): List<SetupAnswer> = buildList {
     when (step) {
         WizardStep.YOU -> when (changes.path) {
+            IdentityPath.OWNER -> Unit
             IdentityPath.EXISTING ->
                 if (changes.addDeviceContactMissing(addDevice)) add(SetupAnswer.ADD_DEVICE_CONTACT)
             IdentityPath.NEW -> {
