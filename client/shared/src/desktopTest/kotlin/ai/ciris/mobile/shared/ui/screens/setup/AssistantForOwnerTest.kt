@@ -44,7 +44,7 @@ class AssistantForOwnerTest {
         frames(30)
     }
 
-    private fun SetupCase.ended() = until("it ends") { opened.isNotEmpty() || drawn(OPEN) }
+    private fun SetupCase.ended() = until("it ends") { opened.isNotEmpty() || drawn(SetupCase.OPEN) }
 
     @Test
     fun itOpensOnTheAssistantAndBackLeavesWithNothingSent() = owner {
