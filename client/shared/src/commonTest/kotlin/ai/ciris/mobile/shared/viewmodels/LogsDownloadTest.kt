@@ -92,6 +92,15 @@ class LogsDownloadTest {
         assertEquals(LogsDownloadState.Failed("HTTP 500"), b.download.value)
     }
 
+    /** On the web nothing can be written, so the page's line is all there is: a sentence, not the technical line meant for the file. */
+    @Test fun a_silent_assistant_is_said_in_words_where_nothing_can_be_written() {
+        val words = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("proxy.agent_not_answering").trimEnd('.')
+        listOf(LogsDownload.AgentNotAnswering, LogsDownload.Failed(0, "ConnectException: refused")).forEach { answer ->
+            val vm = vm(Agent(answer), writes = false); vm.downloadLogs()
+            assertEquals(LogsDownloadState.Failed(words), vm.download.value)
+        }
+    }
+
     // CIRISClient#374: the zip is the only way logs leave a release build, so a
     // 502 from the agent still hands over what this device holds itself.
     @Test fun a_failed_download_still_saves_this_devices_own_logs_naming_the_failure() {
