@@ -375,6 +375,19 @@ class ChatScreenDrawnTest {
         }
     }
 
+    /** An edited message comes with the time of its edit alone. It stands in its old place, and that time opens no day there. */
+    @Test
+    fun anEditedMessageOpensNoDayAndSaysWhenItWasEdited() {
+        fun at(id: String, time: String) = said(id, "line $id").copy(assertedAt = time)
+        val node = Node().apply {
+            messages = listOf(at("m1", "2026-03-14T14:05:09Z"), at("m2", "2026-03-16T14:05:09Z").copy(edits = "m0"), at("m3", "2026-03-14T14:07:09Z"))
+        }
+        chat(node) { _, _ ->
+            assertEquals(listOf("txt_chat_day.2026-03-14"), seen.keys.filter { it.startsWith("txt_chat_day.") })
+            assertTrue(seen["txt_chat_time.m2"]?.text.orEmpty().startsWith("Edited 2026-03-16"), "${seen["txt_chat_time.m2"]?.text}")
+        }
+    }
+
     /** Every line of Details is in words, or not there; the ids are for support. */
     @Test
     fun detailsSayInWordsWhatIsKnownAndNothingElse() {
