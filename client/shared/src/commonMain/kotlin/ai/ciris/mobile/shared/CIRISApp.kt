@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.probeFederationIdentity
@@ -62,6 +63,7 @@ import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.screens.*
 import ai.ciris.mobile.shared.viewmodels.AdaptersViewModel
 import ai.ciris.mobile.shared.viewmodels.AuditViewModel
@@ -112,8 +114,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -7078,8 +7082,9 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
 /**
  * Theme picker dialog - accessible from top bar gear menu.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemePickerDialog(
+internal fun ThemePickerDialog(
     currentTheme: ColorTheme,
     currentBrightness: BrightnessPreference,
     onThemeSelected: (ColorTheme) -> Unit,
@@ -7088,10 +7093,10 @@ private fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(localizedString("mobile.nav_app_theme")) },
+        title = { Text(localizedString("mobile.nav_app_theme"), modifier = Modifier.wholeWords()) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testableVerticalScroll("theme_picker"),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Brightness selection
@@ -7100,7 +7105,7 @@ private fun ThemePickerDialog(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -7108,7 +7113,7 @@ private fun ThemePickerDialog(
                         FilterChip(
                             selected = currentBrightness == pref,
                             onClick = { onBrightnessSelected(pref) },
-                            label = { Text(pref.displayName) }
+                            label = { Text(localizedString(pref.nameKey), modifier = Modifier.wholeWords()) }
                         )
                     }
                 }
@@ -7121,7 +7126,7 @@ private fun ThemePickerDialog(
                 )
 
                 val themes = ColorTheme.entries.toList()
-                val chunkedThemes = themes.chunked(4)
+                val chunkedThemes = themes.chunked(3)
 
                 chunkedThemes.forEach { row ->
                     Row(
@@ -7137,7 +7142,7 @@ private fun ThemePickerDialog(
                             )
                         }
                         // Fill remaining space
-                        repeat(4 - row.size) {
+                        repeat(3 - row.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -7176,7 +7181,7 @@ private fun ThemeColorChip(
             .clickable { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(6.dp),
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Color dots
@@ -7199,9 +7204,12 @@ private fun ThemeColorChip(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = theme.displayName,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
+                text = localizedString(theme.nameKey),
+                // As small as on the settings page: a tile is narrower here, and some names are one long word.
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wholeWords()
             )
         }
     }

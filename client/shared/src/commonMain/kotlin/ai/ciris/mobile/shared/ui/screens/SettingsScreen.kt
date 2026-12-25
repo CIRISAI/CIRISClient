@@ -19,6 +19,7 @@ import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.KeptPlace
 import ai.ciris.mobile.shared.viewmodels.LlmRead
 import ai.ciris.mobile.shared.viewmodels.ModeOutcome
+import ai.ciris.mobile.shared.viewmodels.LookChoice
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.stateWord
@@ -48,6 +49,7 @@ import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -768,12 +771,14 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
             style = MaterialTheme.typography.bodyMedium
         )
     }
+@OptIn(ExperimentalLayoutApi::class)
 }
 
 /**
  * Theme settings section - all appearance options in one card.
  * Changes apply immediately to the app.
  */
+    val notKept by viewModel.lookNotKept.collectAsState()
 @Composable
 private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
     val liveBackgroundEnabled by viewModel.liveBackgroundEnabled.collectAsState()
@@ -813,6 +818,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            LookNotKept(LookChoice.LIVE_BACKGROUND, notKept, "txt_agent_settings_live_background_unsaved")
                 Switch(
                     checked = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleLiveBackground(it) },
@@ -842,6 +848,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     )
                 }
                 Switch(
+            LookNotKept(LookChoice.CLASSIC_VIZ, notKept, "txt_agent_settings_classic_viz_unsaved")
                     checked = forceClassicViz,
                     enabled = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleForceClassicViz(it) },
@@ -872,7 +879,8 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
 
             chunkedThemes.forEach { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    // One height for the three of a row: a name on two lines makes its neighbours as high.
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     row.forEach { theme ->
@@ -880,10 +888,11 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                             theme = theme,
                             isSelected = colorTheme == theme,
                             onClick = { viewModel.setColorTheme(theme) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
                     // Fill remaining space if row is incomplete
+            LookNotKept(LookChoice.THEME, notKept, "txt_agent_settings_theme_unsaved")
                     repeat(3 - row.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
@@ -903,7 +912,8 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
+            // Not a row: the third chip was cut on a phone where the words are longer than in English.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -911,17 +921,19 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     FilterChip(
                         selected = brightnessPreference == pref,
                         onClick = { viewModel.setBrightnessPreference(pref) },
-                        label = { Text(brightnessName(pref)) },
+                        label = { Text(localizedString(pref.nameKey), modifier = Modifier.wholeWords()) },
                         // testableClickable so /click can toggle the chip
                         // programmatically from QA / automation. testable()
                         // alone only registers position and doesn't invoke
                         // the chip's onClick — caught during step-3 dark-mode
                         // verification when the click succeeded but the theme
                         // didn't flip.
+            LookNotKept(LookChoice.BRIGHTNESS, notKept, "txt_agent_settings_brightness_unsaved")
                         modifier = Modifier.testableClickable(
                             tag = "chip_brightness_${pref.name.lowercase()}",
                         ) { viewModel.setBrightnessPreference(pref) }
                     )
+/** Under a choice about the look that this device did not keep: it is drawn now, and gone at the next start of the app. */
                 }
             }
         }
@@ -929,10 +941,15 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun brightnessName(pref: BrightnessPreference): String = when (pref) {
-    BrightnessPreference.SYSTEM -> localizedString("mobile.settings_brightness_system")
-    BrightnessPreference.LIGHT -> localizedString("mobile.settings_brightness_light")
-    BrightnessPreference.DARK -> localizedString("mobile.settings_brightness_dark")
+private fun LookNotKept(choice: LookChoice, notKept: Set<LookChoice>, tag: String) {
+    if (choice !in notKept) return
+    val said = localizedString("mobile.viz_settings_save_error", mapOf("what" to localizedString(choice.nameKey)))
+    Text(
+        text = said,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 4.dp).testable(tag, said)
+    )
 }
 
 /**
@@ -959,7 +976,7 @@ private fun ColorThemeChip(
             .testableClickable("chip_color_${theme.name.lowercase()}") { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Color swatches (3 circles showing primary, secondary, tertiary)
@@ -1014,13 +1031,15 @@ private fun ColorThemeChip(
 
             // Theme name
             Text(
-                text = theme.displayName,
+                text = localizedString(theme.nameKey),
                 fontSize = 10.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) MaterialTheme.colorScheme.primary
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                        else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wholeWords()
             )
         }
     }
