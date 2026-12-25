@@ -313,7 +313,18 @@ data class AccordHaltStatusResponse(
     val latchPath: String? = null,
     val record: AccordHaltRecordDto? = null,
     val error: String? = null,
-)
+    /** Whether a holder's halt would be obeyed here (server 0.7.9). Null is "could not be read", never "not armed". */
+    val armed: Boolean? = null,
+    /** How many holders there are (server 0.7.9); null where they could not be read, [HOLDERS_NOT_SENT] where the device sends neither member. */
+    val holders: Int? = HOLDERS_NOT_SENT,
+) {
+    /** The device says something of its holders at all: an older one sends no such member. */
+    val saysArmed: Boolean get() = holders != HOLDERS_NOT_SENT || armed != null
+
+    companion object {
+        const val HOLDERS_NOT_SENT = -1
+    }
+}
 
 /** ``POST /v1/accord/announce`` response — a single-holder announce was posted. */
 @Serializable

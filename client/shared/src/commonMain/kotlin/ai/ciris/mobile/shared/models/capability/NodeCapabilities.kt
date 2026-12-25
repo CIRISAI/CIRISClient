@@ -163,6 +163,18 @@ object Capability {
      * read the member, and would found the chat and invite. There the lists answer ([ai.ciris.mobile.shared.api.findInLists]).
      */
     const val CHAT_FIND = "chat:find"
+
+    /**
+     * A block that stops a person: `{"trust": "blocked", "refuse": true}` (from CIRISServer 0.7.9; CIRISClient#512, CSD-152).
+     * A FEATURE, as [CHAT_CALL]. Without it `blocked` is a mark on this device, and the app says no more of it.
+     */
+    const val PEER_BLOCK = "peer:block"
+
+    /**
+     * A moderator's flag holds a message back for its room, and each member can choose to see it (from CIRISServer 0.7.9;
+     * CIRISClient#512, CSD-153). A FEATURE, as [CHAT_CALL]. It covers no report by a member, no appeal and none of `/v1/admin`.
+     */
+    const val ROOM_MODERATION = "room:moderation"
 }
 
 /**

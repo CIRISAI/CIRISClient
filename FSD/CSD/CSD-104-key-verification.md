@@ -238,6 +238,13 @@ page's own state (`peer_detail_error`), never a line over the old peer.
 peer list says (`network.peers.trust_trusted` and the other three), and their tags
 carry the wire's word.
 
+**For a person no word is offered, only blocking.** The server keeps no word for an id that holds a colon, as a person's
+does, and answers `trusted` for it though nobody chose that. So for such a peer the control is not drawn, the header says
+"unknown" and never "trusted" (`LocalPeerState.shownTrust`), and the page offers Block… or Unblock…, which open CSD-152's
+panel, on a device that names `peer:block`. For any other peer on such a device the control's Blocked opens the same panel,
+and so does another word while the device refuses them, since any other word lifts the block. A device without the word
+keeps the mark it had, and the old sheet, which says that it stops nothing.
+
 **A mismatch is not a cancel.** Each answer has its own button and result.
 `btn_sas_mismatch` uses the danger fill. Confirming a mismatch first writes
 `trust: untrusted`, then `verified: false`. The protective write goes first so
@@ -304,8 +311,10 @@ reads:
     carries:
       kind:  {type: enum, values: [found, not_found, refused]}
       trust: {type: enum, values: [trusted, untrusted, blocked, unknown]}
+      # The server can keep a word this person chooses for the peer: not for an id that holds a colon, as every person's does.
+      kept:  {type: bool}
     where:
-      - "peer.kind = found or peer.trust = trusted"
+      - "peer.kind = found or (peer.trust = trusted and not peer.kept)"
   sas:
     of: []
     via: {verb: GET, path: "/v1/federation/peers/{key_id}/sas"}
@@ -364,7 +373,9 @@ instances:
   - {id: mismatch_untrusted, primitive: FieldRow, of: peer, present: "body and mismatch and peer.trust in [untrusted, blocked]"}
   - {id: write_error, primitive: FieldRow, present: "body and outcome_error != none", was: sas_write_error}
   - {id: trust_section, primitive: CardShell, present: body, was: "card_section_$titleKey"}
-  - {id: trust_now, primitive: FieldRow, of: peer, present: body, was: seg_trust_state}
+  - {id: trust_now, primitive: FieldRow, of: peer, present: "body and peer.kept", was: seg_trust_state}
+  # No word is kept: only whether this device refuses them is said, and only blocking is offered (CSD-152).
+  - {id: blocked, primitive: FieldRow, of: peer, present: "body and not peer.kept and peer.trust = blocked"}
   - {id: appearance, primitive: CardShell, present: body, was: card_appearance}
   - {id: icon, primitive: Field, var: icon, present: "body and appearance_open", was: input_appearance_icon}
   - {id: fg, primitive: Field, var: fg, present: "body and appearance_open", was: input_appearance_fg}
@@ -401,9 +412,11 @@ acts:
         on_ok:      [{set: {outcome_error: none}}, {ask: sas}]
         on_refused: [{set: {outcome_error: refused}}, {ask: sas}]
         on_fail:    [{set: {outcome_error: failed}}, {ask: sas}]
+  # CSD-152's panel, where the device names `peer:block`. It sends nothing.
+  - {id: block, present: "body and not peer.kept", effect: [{leave: true}]}
   - id: trust_set
     per: option
-    present: body
+    present: "body and peer.kept"
     was: "btn_trust_${state.wire}"
     effect:
       - issue: set_trust

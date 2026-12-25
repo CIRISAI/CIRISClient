@@ -901,7 +901,7 @@ envelope route returns. Calling both would sign the same change twice.
   room of one is listed: a community just founded has only its founder. What
   this costs: a community of exactly two is drawn with the chats until a third
   person joins. The room a node founds for notes to self is a row like any other
-  and is left out by the notes' own answer, which names it (`self_rooms`); while
+  and is left out by its row's `is_notes_room` (server 0.7.9), before that by the notes' own answer, which names it (`self_rooms`); while
   that answer can't be had it is listed as a room of one. Open for
   CIRISServer#1027: a member that says what the room is.
 * **A private room's roster is room keys.** In a private room the node's

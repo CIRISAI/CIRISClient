@@ -27,6 +27,8 @@ import ai.ciris.mobile.shared.models.chat.chatEntryText
 import ai.ciris.mobile.shared.models.chat.canReveal
 import ai.ciris.mobile.shared.models.chat.heldWords
 import ai.ciris.mobile.shared.models.chat.isHeld
+import ai.ciris.mobile.shared.models.chat.personBehind
+import ai.ciris.mobile.shared.models.chat.viewerDuties
 import ai.ciris.mobile.shared.models.chat.unopenedText
 import ai.ciris.mobile.shared.models.chat.presentationOf
 import ai.ciris.mobile.shared.platform.testable
@@ -194,10 +196,12 @@ fun ChatScreen(
      * node answered the leave, to go back to the list. Null hides Leave (the chat beside a call).
      */
     onLeft: (() -> Unit)? = null,
+    /** What is flagged in this chat (CSD-153), a moderator's list. Null draws no way to it. */
+    flagged: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel? = null,
 ) {
     chats?.let { StartChatSheet(it, onChat = { _, _ -> viewModel.lookAgain() }, onNot = viewModel::lookAgain) { _, _ -> viewModel.lookAgain() } }
     val community by viewModel.community.collectAsState()
-    val viewerDuties by viewModel.viewerDuties.collectAsState()
+    val servedDuties by viewModel.viewerDuties.collectAsState()
     var filesOpen by remember { mutableStateOf(false) }
     // The Files panel, opened to pick a file for this message.
     var attaching by remember { mutableStateOf(false) }
@@ -225,6 +229,9 @@ fun ChatScreen(
     val roomGone by viewModel.roomGone.collectAsState()
     val pairPhase by viewModel.pairPhase.collectAsState()
     val rosterRead by viewModel.roster.collectAsState()
+    // On 0.6 the room's own row says who holds a duty in it, and which key there is this person's.
+    val viewerDuties = servedDuties ?: rosterRead.viewerDuties()
+    val myRoomKey = (rosterRead as? RoomRosterRead.Known)?.room?.myKeyId
     val leaving by viewModel.leaving.collectAsState()
     val left by viewModel.left.collectAsState()
     LaunchedEffect(left) { if (left != null) onLeft?.invoke() }
@@ -249,6 +256,14 @@ fun ChatScreen(
         RoomNames(rosterRead, (rosterRead as? RoomRosterRead.Known)?.aliases ?: emptyMap(), pairName, !isRoom)
     }
     // Where the request to the other person stands, in the words their row says it in (CIRISClient#646).
+    // Whom this device refuses (CSD-152): what they wrote in a room both are still in stands behind a line, and each
+    // message can be opened. Kept by message, so a later read of the room closes none that was opened.
+    val blocked = ai.ciris.mobile.shared.ui.components.blockedPeople()
+    val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered()
+    var openedAnyway by remember(communityId, contactKeyId) { mutableStateOf(setOf<String>()) }
+    val behindBlock: (String, String?, Boolean) -> Boolean = { key, person, mine ->
+        !mine && blocked.isNotEmpty() && rosterRead.personBehind(key, person)?.let { it in blocked } == true
+    }
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
     val following by viewModel.following.collectAsState()
@@ -307,7 +322,7 @@ fun ChatScreen(
 
     var detailsFor by remember { mutableStateOf<String?>(null) }
     val reviseNote by viewModel.reviseNote.collectAsState()
-    // 0.6 (edition 2) serves no moderation items and takes no withdraw reason.
+    // 0.6 (edition 2) takes no withdraw reason, and a flag only where it holds something ([UserChatViewModel.flagsHold]).
     val onEdition2 = viewModel.onEdition2
     val history by viewModel.history.collectAsState()
     val editing by viewModel.editing.collectAsState()
@@ -329,6 +344,8 @@ fun ChatScreen(
         notOnThisNode = localizedString("mobile.chat_moderation_not_on_this_node"),
     )
     val whereLabel = localizedString("mobile.files_custody_where")
+    val blockMenuLabel = localizedString("mobile.block_menu")
+    val unblockLabel = localizedString("mobile.block_menu_unblock")
     // Composable lookups, made here: the menu builder is a plain function.
     val withdrawAsLabels = ChatRevisionReason.WITHDRAW.associateWith {
         localizedString("mobile.chat_withdraw_as", "reason", localizedString("mobile.chat_reason_$it"))
@@ -443,6 +460,14 @@ fun ChatScreen(
                             modifier = Modifier.testableClickable("btn_chat_files") { filesOpen = true },
                         ) { Text(localizedString("mobile.chat_room_files")) }
                     }
+                    ChatMoreMenu(
+                        // The one other person of a two-person chat. In a group a person is blocked from their own message.
+                        blockPerson = if (isRoom || blocking == null) null else contactKeyId,
+                        onBlock = { key -> blocking?.ask(key, pairName?.takeIf { pairWho == it }) },
+                        onFlagged = flagged?.takeIf {
+                            viewModel.flagsHold && community != null && roomNames.showsDuties && isModerator(viewerDuties, messages)
+                        }?.let { f -> { community?.let { f.open(it.communityId) }; Unit } },
+                    )
                     IconButton(
                         onClick = { viewModel.refresh() },
                         enabled = !loading,
@@ -611,7 +636,7 @@ fun ChatScreen(
                         val copyAll: () -> Unit = {
                             val tr: (String, Map<String, String>) -> String = { k, p -> localization?.getString(k, p) ?: k }
                             val text = transcriptCopyText(
-                                transcriptCopyLines(timeline, roomNames, tr) { row ->
+                                transcriptCopyLines(timeline.filterNot { hiddenRow(it, behindBlock, openedAnyway) }, roomNames, tr) { row ->
                                     // driveEntryTitle's rule, outside composition.
                                     row.entry.filename?.takeIf { it.isNotBlank() }
                                         ?: tr(if (row.entry.nameUnread) "mobile.files_name_unread" else "mobile.files_untitled", emptyMap())
@@ -651,6 +676,16 @@ fun ChatScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 items(timeline, key = { it.key }) { row ->
+                                    if (rowBehindBlock(row, behindBlock)) {
+                                        ai.ciris.mobile.shared.ui.components.BlockedLine(
+                                            file = row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded,
+                                            tag = ChatBlockedTags.line(row.key), showTag = ChatBlockedTags.show(row.key),
+                                            open = row.key in openedAnyway,
+                                        ) {
+                                            openedAnyway = if (row.key in openedAnyway) openedAnyway - row.key else openedAnyway + row.key
+                                        }
+                                        if (row.key !in openedAnyway) return@items
+                                    }
                                     if (row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded) {
                                         FileAddedRow(
                                             row = row,
@@ -686,14 +721,24 @@ fun ChatScreen(
                                     if (msg.isWordless) return@items
                                     MessageRow(
                                         message = msg,
-                                        answers = remember(msg, messages) { msg.answeredWords(messages) },
+                                        answers = remember(msg, messages, blocked, openedAnyway) {
+                                            msg.answeredWords(messages.filterNot { behindBlock(it.speakerKeyId, it.authorPerson, it.mine) && it.attestationId !in openedAnyway })
+                                        },
                                         names = roomNames,
                                         hideHistory = onEdition2,
                                         detailsOpen = detailsFor == msg.attestationId,
                                         // Only a room with a panel can open what a message carries.
                                         onOpenAttachment = if (roomFiles == null) null else ({ openingAttachment = it; filesOpen = true }),
                                         onReveal = { revealing = it },
-                                        extraOps = chatFileOps(msg, custody, whereLabel) + chatReasonOps(
+                                        onHide = if (!viewModel.flagsHold) null else ({ m -> viewModel.hideAgain(m.itemAttestationId) }),
+                                        extraOps = chatFileOps(msg, custody, whereLabel) + chatBlockOps(
+                                            message = msg,
+                                            person = rosterRead.personBehind(msg.speakerKeyId, msg.authorPerson),
+                                            label = { p -> if (p in blocked) unblockLabel else blockMenuLabel },
+                                            onBlock = if (blocking == null || !isRoom) null else ({ p ->
+                                                blocking.ask(p, roomNames.resolve(msg.speakerKeyId, msg.authorPerson, served = msg.authorName).name)
+                                            }),
+                                        ) + chatReasonOps(
                                             message = msg,
                                             edition2 = onEdition2,
                                             withdrawAs = withdrawAsLabels,
@@ -705,6 +750,9 @@ fun ChatScreen(
                                             onModerate = onModerateItem,
                                             labels = moderationLabels,
                                             edition2 = onEdition2,
+                                            // A two-person chat has no one to moderate (CIRISClient#406).
+                                            held = viewModel.flagsHold && roomNames.showsDuties,
+                                            myKey = myRoomKey,
                                             onFlag = { m, c -> flagging = m to c },
                                             isReviewer = holdsDuty("review", viewerDuties, messages),
                                             onAppeal = { m, g -> appealing = m to g },
@@ -890,6 +938,7 @@ fun ChatScreen(
         }
     }
     custody?.let { FileCustodyHost(it) }
+    flagged?.let { FlaggedItemsHost(it, roomNames, messages, myRoomKey, onClosed = viewModel::refresh) }
     val room = community?.communityId
     // The chat's, not one opening's: an upload goes on when the panel closes, and its line is there when it opens again.
     val filesVm = remember(room, roomFiles == null) { room?.let { roomFiles?.invoke(it) } }
@@ -912,9 +961,12 @@ fun ChatScreen(
                         isModerator = isModerator(listingDuties ?: viewerDuties, viewModel.messages.value),
                         isReviewer = holdsDuty("review", listingDuties ?: viewerDuties, viewModel.messages.value),
                         onModerateAuthor = { e -> closePanel(); onModerateItem(room, e.authorKeyId) },
+                        served = viewModel.flagsHold && roomNames.showsDuties,
+                        myKey = myRoomKey,
                     ),
                     // The opened file shows in the panel, not as a sheet over it (2026-11-27).
                     fileViewInline = true,
+                    fromBlocked = { e -> behindBlock(e.authorKeyId, null, false) },
                     onPick = if (!attaching) null else ({ e ->
                         viewModel.attach(ai.ciris.mobile.shared.viewmodels.AttachedFile(e.attestationId, e.filename))
                         closePanel()
@@ -1283,6 +1335,8 @@ private fun MessageRow(
     extraOps: List<ExtraOp> = emptyList(),
     onOpenAttachment: ((String) -> Unit)? = null,
     onReveal: (ai.ciris.mobile.shared.models.chat.RoomModeration) -> Unit = {},
+    /** Have it held again, for this viewer alone; null where the device doesn't take that back. */
+    onHide: ((ai.ciris.mobile.shared.models.chat.RoomModeration) -> Unit)? = null,
     names: RoomNames,
     /** 0.6 retired the history route: the control is not drawn, rather than answering with a one-row record. */
     hideHistory: Boolean = false,
@@ -1439,6 +1493,12 @@ private fun MessageRow(
                             modifier = Modifier.testableClickable("btn_moderation_reveal_${message.attestationId}") { onReveal(m) },
                         ) { Text(localizedString("mobile.moderation_reveal")) }
                     }
+                    if (onHide != null && m.shownByChoice) {
+                        TextButton(
+                            onClick = { onHide(m) },
+                            modifier = Modifier.testableClickable("btn_chat_hide_again.${message.attestationId}") { onHide(m) },
+                        ) { Text(localizedString("mobile.moderation_hide_again")) }
+                    }
                 }
                 if (detailsOpen) {
                     Spacer(Modifier.height(8.dp))
@@ -1583,17 +1643,28 @@ internal fun chatModerationOps(
     isReviewer: Boolean = false,
     onAppeal: ((CegChatMessage, String) -> Unit)? = null,
     onRule: ((CegChatMessage, String) -> Unit)? = null,
-    /**
-     * A 0.6 node mounts no item routes ("not day one"), and a 0.6 entry has no
-     * `moderation` member, so no moderation item is drawn: a control for a route
-     * that answers 404 is hidden, not shown greyed.
-     */
+    /** A 0.6 node: what is offered goes by [held], and a control for a route that isn't there is hidden, not greyed. */
     edition2: Boolean = false,
+    /** A 0.6 device that holds a flagged message back for its room (`room:moderation`), in a room of more than two. */
+    held: Boolean = false,
+    /** The viewer's own key in this room: on 0.6 a flag is cleared by whoever set it. */
+    myKey: String? = null,
 ): List<ExtraOp> {
     if (message.isSystemEntry) return emptyList()
-    // A 0.6 node mounts no item routes (not day one) and a 0.6 row has no `moderation` member: nothing is drawn.
-    if (edition2) return emptyList()
     val id = message.attestationId
+    // On 0.6 a moderator flags and clears, where the device says that a flag holds something. It has no appeal, nobody
+    // moderates an author there, and a report to the room is not offered (CIRISClient#512).
+    if (edition2) {
+        if (!held || !isModerator || message.mine || message.isCallRow) return emptyList()
+        return buildList {
+            if (onFlag != null && message.isLive && message.moderation?.flag == null) {
+                add(ExtraOp(labels.flagInfohazard, flagItemTag(FLAG_INFOHAZARD, id)) { onFlag(message, FLAG_INFOHAZARD) })
+            }
+            if (onClearFlag != null && message.moderation?.heldBy(myKey) == true) {
+                add(ExtraOp(labels.clearFlag, "mi_chat_clear_flag_$id") { onClearFlag(message) })
+            }
+        }
+    }
     val live = message.moderation?.flag
     val filed = message.moderation?.reconsideration == "filed"
     val appeals = buildList {
@@ -1651,6 +1722,57 @@ internal fun chatReasonOps(
         }
         if ("recant" in ops) ChatRevisionReason.RECANT.filter { it != "unspecified" }.forEach { r ->
             add(ExtraOp(recantAs[r] ?: r, "mi_chat_recant_${r}_$id") { onRevise("recant", r) })
+        }
+    }
+}
+
+/** The line in the place of what a blocked person wrote, by the row it stands for (CSD-091 `blocked`, `blocked_show`). */
+internal object ChatBlockedTags {
+    fun line(key: String) = "txt_chat_blocked.$key"
+    fun show(key: String) = "btn_chat_blocked_show.$key"
+}
+
+/** Whether [row] was written by somebody this device refuses. The device's own notes and a call's line are nobody's words. */
+private fun rowBehindBlock(row: ai.ciris.mobile.shared.viewmodels.RoomRow, by: (String, String?, Boolean) -> Boolean): Boolean = when (row) {
+    is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded -> by(row.entry.authorKeyId, null, row.mine)
+    is ai.ciris.mobile.shared.viewmodels.RoomRow.Message ->
+        !row.message.isSystemEntry && !row.message.isCallRow && !row.message.isWordless && by(row.message.speakerKeyId, row.message.authorPerson, row.message.mine)
+}
+
+private fun hiddenRow(row: ai.ciris.mobile.shared.viewmodels.RoomRow, by: (String, String?, Boolean) -> Boolean, opened: Set<String>): Boolean =
+    row.key !in opened && rowBehindBlock(row, by)
+
+/** Block the author of a message in a group, from its own menu. Only somebody the device can name as a person, and never oneself. */
+internal fun chatBlockOps(message: CegChatMessage, person: String?, label: (String) -> String, onBlock: ((String) -> Unit)?): List<ExtraOp> =
+    if (onBlock == null || person == null || message.mine || message.isSystemEntry) emptyList()
+    else listOf(ExtraOp(label(person), "mi_chat_block_${message.attestationId}") { onBlock(person) })
+
+/** What a chat offers besides its main acts. Drawn only where there is something in it. */
+@Composable
+private fun ChatMoreMenu(blockPerson: String?, onBlock: (String) -> Unit, onFlagged: (() -> Unit)?) {
+    if (blockPerson == null && onFlagged == null) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testableClickable("btn_chat_more") { open = true }) {
+            Icon(CIRISIcons.moreVert, contentDescription = localizedString("mobile.chat_more"))
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            onFlagged?.let { act ->
+                val go = { open = false; act() }
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(localizedString("mobile.flagged_title")) },
+                    onClick = go,
+                    modifier = Modifier.testableClickable("btn_chat_flagged") { go() },
+                )
+            }
+            blockPerson?.let { person ->
+                val go = { open = false; onBlock(person) }
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(ai.ciris.mobile.shared.ui.components.blockLabel(person)) },
+                    onClick = go,
+                    modifier = Modifier.testableClickable("btn_chat_block") { go() },
+                )
+            }
         }
     }
 }

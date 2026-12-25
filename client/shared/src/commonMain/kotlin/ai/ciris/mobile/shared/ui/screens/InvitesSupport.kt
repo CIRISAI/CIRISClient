@@ -28,6 +28,9 @@ object InviteTags {
     fun row(proposalId: String) = "invitation_row_${slug(proposalId)}"
     fun accept(proposalId: String) = "btn_invitation_accept_${slug(proposalId)}"
     fun decline(proposalId: String) = "btn_invitation_decline_${slug(proposalId)}"
+    /** "This invitation says it's from {who}, but it isn't." */
+    fun notFromThem(proposalId: String) = "txt_layer_family_not_from_them.${slug(proposalId)}"
+    fun block(proposalId: String) = "btn_layer_family_block.${slug(proposalId)}"
     fun expires(proposalId: String) = "invitation_expires_${slug(proposalId)}"
     /** What declining means, beside the one press it takes. */
     const val DECLINE_MEANS = "txt_layer_family_decline_means"
@@ -36,6 +39,8 @@ object InviteTags {
     const val CONFIRM_SEAT = "invitation_seat_approve"
 
     // ── The pending rows, on a roster ──
+    /** What became of it, in words. */
+    fun status(proposalId: String) = "txt_layer_family_pending_status.${slug(proposalId)}"
     fun pending(proposalId: String) = "row_layer_family_pending.${slug(proposalId)}"
     fun withdraw(proposalId: String) = "btn_invitation_withdraw_${slug(proposalId)}"
     /** Under a quorum rule: propose seating someone who accepted (the household's existing envelope). */
@@ -92,9 +97,12 @@ fun isInviteRouteMissing(e: Throwable): Boolean =
  * Which invitations a roster draws. `joined` is already a member row, and a
  * `withdrawn` one is gone; every other state is shown as the node says it,
  * and none of them is counted as a member.
+ *
+ * [joined]: from 0.6 on the list is the person's own, what this device sent and what became of it, so somebody who
+ * joined closes it, last, as the answer to "what came of my invitation".
  */
-fun rosterInvites(invites: List<GroupInvite>): List<GroupInvite> =
-    invites.filter { it.state != InviteState.JOINED && it.state != InviteState.WITHDRAWN }
+fun rosterInvites(invites: List<GroupInvite>, joined: Boolean = false): List<GroupInvite> =
+    invites.filter { (joined || it.state != InviteState.JOINED) && it.state != InviteState.WITHDRAWN }
         .sortedWith(compareBy<GroupInvite> { stateOrder(it.state) }.thenByDescending { it.proposedAt.orEmpty() })
 
 private fun stateOrder(state: String): Int = when (state) {
@@ -102,6 +110,7 @@ private fun stateOrder(state: String): Int = when (state) {
     InviteState.PENDING -> 1
     InviteState.DECLINED -> 2
     InviteState.EXPIRED -> 3
+    InviteState.JOINED -> 5
     else -> 4
 }
 

@@ -458,6 +458,8 @@ acts:
         on_refused: [{set: {result: ignore_refused}}, {ask: requests}]
         on_fail: [{set: {result: ignore_failed}}, {ask: requests}]
     was: "btn_contact_request_ignore_$id"
+  # Block…, the last and quietest of the row's chips, where the device names `peer:block`: CSD-152's panel. It sends nothing.
+  - {id: request_block, per: request, present: has_waiting, effect: [{leave: true}], was: "btn_contact_request_block_$id"}
   # "Ignored (n)" and "Hide ignored": opens and closes the Ignored section.
   - {id: requests_ignored_toggle, present: has_ignored, effect: [{toggle: show_ignored}], was: contact_requests_ignored_toggle}
   - id: request_unignore
@@ -480,6 +482,12 @@ to the derived tags; the draft flow and CIRISAgent's cross-platform chat stage
 drive the old ones (§4) and move with it. Two pairs of states share one old
 tag: `idle` and `loading` (`contact_requests_loading`), and `error` and
 `refused` (`contact_requests_error`).
+
+**Block…** stands after Ignore where the device refuses blocked people (`peer:block`, CIRISClient#512). It opens CSD-152's
+panel about the person who asks; a blocked person's request is no longer shown and no new one is taken. An invitation
+whose sender is not proven offers none: it only claims to be from the person it names. Where the device says that such an
+invitation is NOT from them (`inviter_proven: false`, not `null`), the row says so ("This invitation says it's from {who},
+but it isn't.") and the claimed name titles nothing (CSD-106 section 1).
 
 **Every place the code does not do what this section says.** Each entry is
 checked against the tree by `packaging/check_csd_code_gaps.py`, and is deleted
