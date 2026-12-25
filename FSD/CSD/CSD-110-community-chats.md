@@ -908,11 +908,9 @@ non-founder in a room of three may not be told who the third person is.
   room keys: a person has another key in each room, and one chat can hold the messages of
   several (`chat:one-per-person`). A 0.5 node's room row is not read
   (gap `chat-roster-from-chat-answer`).
-* **A room of more than two says how many and who it can name:** "{count} people:
-  {names}"; with some unnamed, "{count} people: {names}, and {unnamed} this
-  device can't name yet"; with none named, "{count} people. You are one of them.
-  This device can't name the others yet." `count` is `member_count`; a name is
-  the contact whose key is the member's `person`. It never says "node".
+* **A room of more than two says how many and who it can name:** "{count} members · {names}", and where that doesn't
+  fit on one line "{count} members" alone. An AI assistant is never counted as a person: where the device knows which
+  members are, "{people} people and {who}" or "{people} people, {count} AI assistants" (CSD-091 §2.5).
 * **Nothing known is its own line:** "This room's list of people hasn't arrived on
   this device yet." (a read pending or failed), never a count of one.
 * **A sender is named when the person is a contact.** A message's author is a
@@ -925,6 +923,15 @@ non-founder in a room of three may not be told who the third person is.
   conversation with {name}", the screen opens it by itself, there is no composer
   yet); or waiting for their side to start it. The top-bar line follows the same
   phase, never "Not started yet" after the invitation was accepted.
+
+### 2.4 A device that was just added
+
+Adding a device ends here: the first run opens the app on this list. The others' devices learn of a new one only after
+about a minute, and a call in that time rings on the person's other devices and not on this one (seen on servers of 0.7.8
+and 0.7.9: a call 17 s after signing in didn't ring here, one after 90 s did; `testing/realnode/ring_after_restart.py`). So
+for two minutes after this device joined its person's others, one line stands above the invitations: "Calls start ringing
+here in about a minute." (`txt_chats_calls_soon`). It goes by itself, promises no more than "about", and stands only where
+the server names `chat:call:ring` and the person is signed in here. A new CIRIS ID has no other device, and no such line.
 
 ## 3. Contracts (who)
 

@@ -9,9 +9,9 @@ import kotlin.test.assertTrue
 class CirisGlyphsTest {
 
     @Test
-    fun eightyFourGlyphsEveryOneDrawable() {
-        assertEquals(84, GlyphName.entries.size)
-        assertEquals(84, GLYPH_SEGMENTS.size)
+    fun everyGlyphOfTheSetIsDrawable() {
+        assertEquals(86, GlyphName.entries.size)
+        assertEquals(86, GLYPH_SEGMENTS.size)
         for (name in GlyphName.entries) {
             val segs = GLYPH_SEGMENTS[name]
             assertTrue(!segs.isNullOrEmpty(), "$name has no segments")

@@ -58,6 +58,8 @@ data class SetupReads(
     val keysetDir: String? = null,
     val keysetRead: ReadStatus = ReadStatus.IDLE,
     val keyset: KeysetInspection? = null,
+    /** This device's former owner released it, and it erased itself (CSD-080 §3). */
+    val released: Boolean = false,
     val llmValidating: Boolean = false,
     val llmValidation: LlmValidationResult? = null,
     /** The bound the running check is drawn with, in seconds (CSD-083 `agent_check_wait`; [llmCheckBoundSeconds]). */
@@ -493,6 +495,14 @@ class SetupViewModel(
     // ═════════════════════════════════════ Reads ═══════════════════════════════════════════════
 
     private fun reads(f: (SetupReads) -> SetupReads) = update { it.copy(reads = f(it.reads)) }
+
+    /** Whether this device comes from somebody who released it. No answer says nothing. */
+    fun loadReleased() {
+        viewModelScope.launch {
+            val released = try { node.wasReleased() } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            reads { it.copy(released = released) }
+        }
+    }
 
     /** `GET /v1/auth/signin-state`: which providers this node offers. */
     fun loadSigninState() {

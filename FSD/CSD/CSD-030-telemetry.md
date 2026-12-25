@@ -629,7 +629,7 @@ entry in the same commit.
 | every metric, detailed | `GET /v1/telemetry/metrics` | CIRISAgent (`telemetry.py:966`) | live, **not called** (stub `TelemetryApi.kt:100`) — the card draws the overview's summary and cannot open one number |
 | one metric over time | `GET /v1/telemetry/metrics/{metric_name}?hours=` | CIRISAgent (`telemetry.py:1756`) | live, **not called** (stub `TelemetryApi.kt:65`) — this is the drill-down a tile needs |
 | reasoning traces | `GET /v1/telemetry/traces` | CIRISAgent (`telemetry.py:1260`) | live, **not called** (stub `TelemetryApi.kt:178`) |
-| the unified view | `GET /v1/telemetry/unified?view&category` | CIRISAgent (`telemetry.py:1854`) | live — called, **but not by this card**: `getBusTelemetry` (`CIRISApiClient.kt:9958`, `category=buses`) feeds `InteractViewModel.kt:2443`, and iOS probes it for boot progress (`PythonRuntime.ios.kt:230`). `getUnifiedTelemetry` (`CIRISApiClient.kt:9795`) is misnamed: it reads `overview` |
+| the unified view | `GET /v1/telemetry/unified?view&category` | CIRISAgent (`telemetry.py:1854`) | live — not called by this card: iOS probes it for boot progress (`PythonRuntime.ios.kt:230`). `getUnifiedTelemetry` (`CIRISApiClient.kt:9795`) is misnamed: it reads `overview` |
 | ad-hoc query | `POST /v1/telemetry/query` | CIRISAgent (`telemetry.py:1717`) | live, **not called** (stub `TelemetryApi.kt:406`) |
 | OTLP passthrough | `GET /v1/telemetry/otlp/{signal}` | CIRISAgent (`telemetry.py:639`) | live; machine export for a collector, not a card read |
 | the agent's delivery receipt | `GET /v1/system/runtime/delivery-receipt` | CIRISAgent (`routes/system/runtime.py:98`) | live, **not called** — the agent's half of the trace receipt, i.e. whether what telemetry says was sent was held |

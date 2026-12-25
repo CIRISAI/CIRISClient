@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.askedElsewhere
 import ai.ciris.mobile.shared.api.tooOldFor
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.CLIENT_VERSION
+import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
 import ai.ciris.mobile.shared.platform.NodeRoutes
 import ai.ciris.mobile.shared.platform.PlatformBackHandler
 import ai.ciris.mobile.shared.platform.PlatformLogger
@@ -49,8 +50,15 @@ import androidx.compose.ui.unit.dp
  * address of another device the app was moved to, and that one can be left: the button opens Server Connection.
  */
 @Composable
-fun NodeTooOldForAppScreen(modifier: Modifier = Modifier, elsewhere: String? = null, onConnection: () -> Unit = {}) {
-    val text = if (elsewhere == null) localizedString("mobile.node_too_old_for_app")
+fun NodeTooOldForAppScreen(
+    modifier: Modifier = Modifier,
+    elsewhere: String? = null,
+    /** Another reason than its age: the kept address is `http://` and not at home, so nothing was sent there. */
+    unencrypted: String? = null,
+    onConnection: () -> Unit = {},
+) {
+    val text = if (unencrypted != null) localizedString("mobile.address_not_encrypted", mapOf("address" to unencrypted, "example" to HOME_ADDRESS_EXAMPLE))
+        else if (elsewhere == null) localizedString("mobile.node_too_old_for_app")
         else localizedString("mobile.device_too_old_for_app", "name", elsewhere)
     Surface(modifier.fillMaxSize().testable("screen_node_too_old_for_app")) {
         Column(
@@ -66,7 +74,7 @@ fun NodeTooOldForAppScreen(modifier: Modifier = Modifier, elsewhere: String? = n
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(24.dp)
                     .testable("txt_node_too_old_for_app", text),
             )
-            if (elsewhere != null) {
+            if (elsewhere != null || unencrypted != null) {
                 Button(
                     onClick = onConnection,
                     modifier = Modifier.padding(horizontal = 24.dp)
@@ -109,11 +117,13 @@ fun turnedAway(
             )
         }
     }
-    if (old == null && !connecting) return false
+    val refused by connection.tellRefused.collectAsState()
+    if (old == null && refused == null && !connecting) return false
     // Read here, so that a name that comes later than this page takes the address's place.
     val known by nodes.profiles.collectAsState()
     val close = {
         connecting = false
+        connection.toldRefused()
         val movedTo = elsewhere?.address?.takeIf { old?.canBeLeft == true && old.device == inUse }
         movedTo?.let(nodes::movedTo)
         onLeft(movedTo != null)
@@ -125,6 +135,7 @@ fun turnedAway(
         } else {
             NodeTooOldForAppScreen(
                 elsewhere = old?.takeIf { it.canBeLeft }?.let { left -> remember(known, left.device.address) { nodes.nameAt(left.device.address) } },
+                unencrypted = refused.takeIf { old == null },
                 onConnection = { connecting = true },
             )
         }

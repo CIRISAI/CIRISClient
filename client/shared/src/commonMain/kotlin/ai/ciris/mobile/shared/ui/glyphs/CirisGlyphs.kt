@@ -18,6 +18,7 @@ enum class GlyphName(val id: String) {
     AGENT("agent"),
     ANSWER("answer"),
     ARROW_FORWARD("arrow_forward"),
+    ASSISTANT("assistant"),
     AUDIO_FILE("audio-file"),
     AUDIT("audit"),
     BLURRED("blurred"),
@@ -66,6 +67,7 @@ enum class GlyphName(val id: String) {
     NEW_GROUP("new-group"),
     NEWS("news"),
     NOTE("note"),
+    PAPERCLIP("paperclip"),
     PEOPLE("people"),
     PERSON("person"),
     PHOTO("photo"),
@@ -118,6 +120,9 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
     GlyphName.ARROW_FORWARD to listOf(
         GlyphSeg("M5 11 L17 11", fill = false, stroke = true, dash = null),
         GlyphSeg("M12 5 L18 11 L12 17", fill = false, stroke = true, dash = null),
+    ),
+    GlyphName.ASSISTANT to listOf(
+        GlyphSeg("M11 3 L13 9 L19 11 L13 13 L11 19 L9 13 L3 11 L9 9 Z", fill = false, stroke = true, dash = null),
     ),
     GlyphName.AUDIO_FILE to listOf(
         GlyphSeg("M5 2.75 L14 2.75 L17.5 6.25 L17.5 19.25 L5 19.25 Z", fill = false, stroke = true, dash = null),
@@ -394,6 +399,9 @@ val GLYPH_SEGMENTS: Map<GlyphName, List<GlyphSeg>> = mapOf(
     GlyphName.NOTE to listOf(
         GlyphSeg("M2.75 10.5 L10.5 2.75 L19.25 2.75 L19.25 11.5 L11.5 19.25 Z", fill = false, stroke = true, dash = null),
         GlyphSeg("M 13.75 6.75 a 1.5 1.5 0 1 0 3 0 a 1.5 1.5 0 1 0 -3 0", fill = true, stroke = false, dash = null),
+    ),
+    GlyphName.PAPERCLIP to listOf(
+        GlyphSeg("M15 6.5 L8 13.5 C6.75 14.75 8.5 16.5 9.75 15.25 L17 8 C19.5 5.5 16 2 13.5 4.5 L6 12 C2.25 15.75 7.5 21 11.25 17.25 L17.25 11.25", fill = false, stroke = true, dash = null),
     ),
     GlyphName.PEOPLE to listOf(
         GlyphSeg("M11 8 C11 9.9 9.7 11 8 11 C6.3 11 5 9.9 5 8 C5 6.1 6.3 5 8 5 C9.7 5 11 6.1 11 8 Z", fill = false, stroke = true, dash = null),

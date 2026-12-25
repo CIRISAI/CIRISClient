@@ -893,9 +893,7 @@ cards, which cannot land on 0.6 (§2.4); hardware attestation, which no CI devic
 4. **What does the mint do on an owned home? Closed** by 0.7.7 (CIRISServer#1066): it refuses,
    `self_identity.owner_held`, and writes nothing (§2.4).
 5. **The words for an empty roster, and for a public one.** Both are drawn, in plain words that
-   are Eric's to change. Empty: "This device lists no keys." (`mobile.identity_roster_none`); the
-   older "No keys enrolled yet. Add one below." (`mobile.identity_roster_empty`) points at the
-   add-a-key card, which cannot land on 0.6, and is drawn nowhere. The owner's own roster holds
+   are Eric's to change. Empty: "This device lists no keys." (`mobile.identity_roster_none`). The owner's own roster holds
    the device asking, so an empty answer may only ever be a public one. Public: "This is what
    anyone can see: only reachable devices, without their names. Sign in as this device's owner to
    see all of them." (`mobile.identity_roster_public_note`).

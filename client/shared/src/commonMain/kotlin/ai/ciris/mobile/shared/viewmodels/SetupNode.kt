@@ -46,6 +46,8 @@ interface SetupNode {
     /** `GET /v1/setup/status` on the node: is its first run still open, whoever it reads as its owner? Null = no answer. */
     suspend fun nodeFirstRunOpen(): Boolean? = null
 
+    /** `GET /v1/setup/status` on the node: did its former owner release it, and did it erase itself for that? */
+    suspend fun wasReleased(): Boolean = false
     /** The assistant's own `cognitive_state` in `GET /v1/system/health`: has it not been set up yet? Null = it doesn't say. */
     suspend fun assistantInSetup(): Boolean? = null
 
@@ -165,6 +167,8 @@ class ClientSetupNode(
     override suspend fun setupRequired(): Boolean? = api.getSetupStatus().data.setup_required
 
     override suspend fun nodeFirstRunOpen(): Boolean? = need().nodeSetupRequired(node)
+
+    override suspend fun wasReleased(): Boolean = need().nodeWasReleased(node)
 
     override suspend fun assistantInSetup(): Boolean? =
         need().getNodeHealth(node).cognitiveState?.let { it == ai.ciris.mobile.shared.models.COGNITIVE_STATE_SETUP }

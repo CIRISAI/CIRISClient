@@ -15,10 +15,10 @@ import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.api.ReasoningStreamClient
 import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.api.refusedBecause
+import ai.ciris.mobile.shared.models.hostedInUse
 import ai.ciris.mobile.shared.ui.screens.CapacityReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.capacityReading
-import ai.ciris.mobile.shared.ui.screens.countWord
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.AdapterOrbit
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
@@ -134,6 +134,8 @@ data class CreditStatus(
     val dailyFreeUsesRemaining: Int = 0,
     val dailyFreeUsesLimit: Int = 2,
     val planName: String? = null,
+    /** False: nothing is counted here, so no number is shown and nothing is held back for one. */
+    val counted: Boolean = true,
     val isLoaded: Boolean = false
 ) {
     /**
@@ -144,7 +146,7 @@ data class CreditStatus(
     /**
      * Whether user can send a message (has any credits/uses available)
      */
-    val canSendMessage: Boolean get() = hasCredit || totalAvailable > 0
+    val canSendMessage: Boolean get() = !counted || hasCredit || totalAvailable > 0
 
     /**
      * Calculate hours until next midnight UTC (when daily credits renew).
@@ -160,6 +162,26 @@ data class CreditStatus(
      * Whether daily credits will renew (user has used some daily credits)
      */
     val willRenew: Boolean get() = dailyFreeUsesRemaining < dailyFreeUsesLimit
+}
+
+/**
+ * When the chat asks after the credits: only while CIRIS's hosted AI is in use, whose credits they are. And not again once
+ * the AI assistant said that their sign-in has lapsed: every further ask gets the same no, every 30 seconds, until it is
+ * renewed. The Billing page asks for itself, once, when somebody opens it (CSD-056).
+ */
+internal class CreditsAsk {
+    private var lapsed = false
+
+    fun due(hosted: Boolean): Boolean = hosted && !lapsed
+
+    fun refused(e: Throwable) {
+        if (isBillingCredentialRefusal(e)) lapsed = true
+    }
+
+    /** The sign-in was renewed, or somebody opens the chat. */
+    fun again() {
+        lapsed = false
+    }
 }
 
 /**
@@ -276,29 +298,6 @@ class InteractViewModel(
         private const val MAX_CAUGHT_BUBBLES = 12
         private const val SSE_RECONNECT_BASE_MS = 1000L
         private const val SSE_RECONNECT_MAX_MS = 30000L
-        /** Max recent SSE events retained per pipeline stage (ring buffer). */
-        private const val STAGE_EVENT_BUFFER = 5
-        /** 1 Hz poll cadence for selected-element detail fetches. */
-        // FG selection detail poll cadence. Slowed from 1s to 2s after
-        // 429s from the agent backend — 0.5 Hz is still fast enough for
-        // "live" feel on stage-event streams while halving request
-        // pressure on endpoints that feed multiple selection kinds.
-        private const val SELECTION_POLL_INTERVAL_MS = 2000L
-
-        /**
-         * Tick for selection kinds that cost an HTTP request (CIRISAgent#1073).
-         *
-         * The 2s tick above exists so nucleus shells re-read the SSE ring
-         * buffer and newly-arrived events appear without a manual refresh. That
-         * read is LOCAL and free. The other kinds issue real requests on the
-         * same tick — and BusArc issues THREE, which is 90 req/min against a
-         * server limit of 60, from one selected node.
-         *
-         * Slowing the whole loop would degrade a live view to fix an HTTP
-         * problem, so only the HTTP-backed kinds are slowed. A detail panel
-         * refreshing every 8s is still live; 90 req/min is not sustainable.
-         */
-        private const val SELECTION_HTTP_POLL_INTERVAL_MS = 8000L
     }
 
     // Device attestation callback for triggering Play Integrity at startup
@@ -368,12 +367,6 @@ class InteractViewModel(
         healthJob = null
         trustPollJob?.cancel()
         trustPollJob = null
-        // The detail that was open was asked for again and again as well. Dropped here and not by setSelection, which also
-        // starts such reads: a page that only signs a person out calls none of their routes.
-        selectionPollJob?.cancel()
-        selectionPollJob = null
-        _selectionKind.value = null
-        _selectionDetail.value = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
@@ -620,6 +613,10 @@ class InteractViewModel(
     val llmHealth: StateFlow<LlmHealthStatus> = _llmHealth.asStateFlow()
 
     // Credit status for status bar (only shown when isCirisProxy)
+    private val creditsAsk = CreditsAsk()
+
+    /** Whether the AI assistant is worth asking which provider answers: not one before 3.1.3, nor for somebody it refuses. */
+    private var saysWhoAnswers = true
     private val _creditStatus = MutableStateFlow(CreditStatus())
     val creditStatus: StateFlow<CreditStatus> = _creditStatus.asStateFlow()
 
@@ -647,6 +644,7 @@ class InteractViewModel(
 
     /** A fresh billing credential arrived. A later successful credit load clears it too. */
     fun onBillingCredentialRefreshed() {
+        creditsAsk.again()
         _creditStatus.value = _creditStatus.value.copy(billingCredentialStale = false)
     }
 
@@ -823,41 +821,6 @@ class InteractViewModel(
     private val _deferralRippleStartMs = MutableStateFlow<Long?>(null)
     val deferralRippleStartMs: StateFlow<Long?> = _deferralRippleStartMs.asStateFlow()
 
-    // Per-stage SSE ring buffer — the data source for the "tap a nucleus
-    // shell and see the most recent rationales" demo scenario. Keyed by
-    // SSE event_type, capped at STAGE_EVENT_BUFFER capacity per type so
-    // memory stays bounded (<= 7 × 5 × ~200 chars ≈ 7 KB worst case).
-    //
-    // Updated on every ReasoningEvent.Emoji so the buffer always holds
-    // the last K events for each stage, independent of FG/BG mode.
-    private val _stageEvents = MutableStateFlow<Map<String, List<StageEvent>>>(emptyMap())
-    val stageEvents: StateFlow<Map<String, List<StageEvent>>> = _stageEvents.asStateFlow()
-
-    // Current FG selection. Null = nothing selected. Only settable from
-    // CellVisualization's tap handler; cleared on every FG → BG
-    // transition so re-entering FG starts fresh.
-    private val _selectionKind =
-        MutableStateFlow<ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?>(null)
-    val selectionKind: StateFlow<ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?> =
-        _selectionKind.asStateFlow()
-
-    // Polled detail for whatever is currently selected. The poll job
-    // swaps endpoints based on `_selectionKind` and writes the raw
-    // JSON-parsed body here for the panel composable to render.
-    private val _selectionDetail = MutableStateFlow<SelectionDetail?>(null)
-    val selectionDetail: StateFlow<SelectionDetail?> = _selectionDetail.asStateFlow()
-
-    /**
-     * Horizontal position of the selected element as a 0..1 fraction of
-     * the cell viz canvas width. The FG detail panel reads this to
-     * anchor itself on the OPPOSITE side — tap on the right, panel
-     * appears on the left (and vice-versa) so the user always sees what
-     * they tapped.
-     */
-    private val _selectionAnchorX = MutableStateFlow(0.5f)
-    val selectionAnchorX: StateFlow<Float> = _selectionAnchorX.asStateFlow()
-
-    private var selectionPollJob: Job? = null
 
     private var capacityRefreshJob: Job? = null
 
@@ -1616,6 +1579,8 @@ class InteractViewModel(
     private fun startHealthPolling() {
         val method = "startHealthPolling"
         logInfo(method, "Starting health polling (fast until LLM ready)")
+        creditsAsk.again()
+        saysWhoAnswers = true
 
         healthJob = viewModelScope.launch {
             var llmReady = false  // True once LLM health is loaded successfully
@@ -1708,6 +1673,23 @@ class InteractViewModel(
         }
     }
 
+    /** Whether CIRIS's hosted AI answers, where the AI assistant says so; null leaves it to the address in its settings. */
+    private suspend fun hostedAnswers(): Boolean? {
+        if (!saysWhoAnswers) return null
+        return try {
+            val providers = apiClient.getLlmProviders()
+            // An older assistant names nobody, and will not in the next minute either.
+            if (providers.isNotEmpty() && providers.all { it.inUse == null }) saysWhoAnswers = false
+            hostedInUse(providers)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if ((e as? AnsweredError)?.status in 400..499) saysWhoAnswers = false
+            logDebug("hostedAnswers", "who answers was not read: ${errorForLog(e)}")
+            null
+        }
+    }
+
     /**
      * Fetch LLM health and credits (trust is [trustPoll]'s)
      */
@@ -1719,17 +1701,17 @@ class InteractViewModel(
             var configLoaded = false
             try {
                 val config = apiClient.getLlmConfig()
+                val hosted = hostedAnswers() ?: config.isCirisProxy
                 _llmHealth.value = LlmHealthStatus(
                     provider = config.provider,
-                    isHealthy = config.apiKeySet || config.isCirisProxy,
+                    isHealthy = config.apiKeySet || hosted,
                     model = config.model,
-                    isCirisProxy = config.isCirisProxy
+                    isCirisProxy = hosted
                 )
-                logDebug(method, "LLM health from API: provider=${config.provider}, isCirisProxy=${config.isCirisProxy}")
+                logDebug(method, "LLM health from API: provider=${config.provider}, hosted=$hosted")
                 configLoaded = true
 
-                // Only fetch credits if using CIRIS proxy
-                if (config.isCirisProxy) {
+                if (creditsAsk.due(hosted = hosted)) {
                     try {
                         val credits = apiClient.getCredits()
                         _creditStatus.value = CreditStatus(
@@ -1738,10 +1720,12 @@ class InteractViewModel(
                             freeUsesRemaining = credits.freeUsesRemaining,
                             dailyFreeUsesRemaining = credits.dailyFreeUsesRemaining ?: 0,
                             planName = credits.planName,
+                            counted = credits.counted,
                             isLoaded = true
                         )
                         logDebug(method, "Credits: paid=${credits.creditsRemaining}, free=${credits.freeUsesRemaining}, daily=${credits.dailyFreeUsesRemaining}")
                     } catch (e: Exception) {
+                        creditsAsk.refused(e)
                         logWarn(method, "Failed to fetch credits: ${errorForLog(e)}")
                     }
                 }
@@ -2484,11 +2468,6 @@ class InteractViewModel(
                                 // carrier for the event's semantic summary.
                                 addBubbleEmoji(event.emoji, event.payload)
 
-                                // Record into the per-stage ring buffer so the
-                                // nucleus-shell selection panel can show recent
-                                // rationales / conscience values without a poll.
-                                recordStageEvent(event)
-
                                 // Add to timeline (persists for bubble net)
                                 addTimelineEvent(event.emoji, event.eventType)
 
@@ -2679,344 +2658,6 @@ class InteractViewModel(
         _timelineEvents.value = emptyList()
     }
 
-    // =========================================================================
-    // FG selection + per-stage ring buffer + 1 Hz poll
-    //
-    // See FSD §12 — the detail panel in FG reads live agent data for the
-    // element the user tapped. Nucleus shells use a client-side SSE
-    // ring buffer (no poll), everything else polls @ 1 Hz while selected.
-    // =========================================================================
-
-    /** One entry in the per-stage SSE ring buffer. */
-    data class StageEvent(
-        val eventType: String,
-        val emoji: String,
-        val timestampMs: Long,
-        /** Truncated semantic summary (<= 160 chars per ReasoningEvent). */
-        val payload: String?,
-    )
-
-    /**
-     * Parsed live data for whatever is currently selected in FG.
-     * Kind-tagged so the panel composable can render the right shape.
-     */
-    sealed interface SelectionDetail {
-        /** One-line status line common to every variant. */
-        val summaryLine: String
-
-        data class AdapterPort(
-            override val summaryLine: String,
-            val adapterId: String,
-            val adapterType: String,
-            val isRunning: Boolean,
-            /** Null when the device sent no count: a number it did not send is not drawn as 0. */
-            val messagesProcessed: Int?,
-            val errorsCount: Int,
-            val lastError: String?,
-            val lastActivity: String?,
-            /** Queue depth if available (null = not yet surfaced). */
-            val queueSize: Int?,
-        ) : SelectionDetail
-
-        data class BusArc(
-            override val summaryLine: String,
-            val bus: ai.ciris.mobile.shared.ui.screens.graph.CellBus,
-            /** Each null when the device did not send it. */
-            val messagesSent: Long?,
-            val averageLatencyMs: Double?,
-            val errorsLastHour: Int?,
-            val queueDepth: Int?,
-            /** LLM bus only: per-provider detail. Empty for other buses. */
-            val llmProviders: List<LLMProviderRow> = emptyList(),
-        ) : SelectionDetail
-
-        data class LLMProviderRow(
-            val name: String,
-            val healthy: Boolean,
-            val priority: String,
-            val circuitBreakerState: String,  // "closed" / "open" / "half_open"
-            val failureCount: Int,
-            val rateLimited: Boolean,
-        )
-
-        data class NucleusShell(
-            override val summaryLine: String,
-            val stageIndex: Int,
-            val stageLabel: String,
-            val eventType: String,
-            val recentEvents: List<StageEvent>,
-        ) : SelectionDetail
-
-        data class NucleusCore(
-            override val summaryLine: String,
-            val cognitiveState: String,
-            val systemStatus: String,
-            val servicesOnline: Int,
-            val servicesTotal: Int,
-        ) : SelectionDetail
-
-        data class Mote(
-            override val summaryLine: String,
-            val nodeId: String,
-            val scope: String,
-            val nodeType: String?,
-            val attributesJson: String?,
-        ) : SelectionDetail
-
-        data class Gratitude(
-            override val summaryLine: String,
-            val recentCompletions: List<String>,
-        ) : SelectionDetail
-
-        data class Loading(override val summaryLine: String = "Loading…") : SelectionDetail
-
-        data class Error(override val summaryLine: String) : SelectionDetail
-    }
-
-    private fun recordStageEvent(event: ReasoningEvent.Emoji) {
-        val entry = StageEvent(
-            eventType = event.eventType,
-            emoji = event.emoji,
-            timestampMs = Clock.System.now().toEpochMilliseconds(),
-            payload = event.payload,
-        )
-        _stageEvents.value = _stageEvents.value.toMutableMap().apply {
-            val list = (get(event.eventType).orEmpty() + entry).takeLast(STAGE_EVENT_BUFFER)
-            put(event.eventType, list)
-        }
-    }
-
-    /**
-     * Set the current FG selection. Starts / cancels / swaps the 1 Hz
-     * poll job so we never poll endpoints for elements the user isn't
-     * looking at.
-     */
-    fun setSelection(
-        kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?,
-        anchorXFraction: Float = 0.5f,
-    ) {
-        val prev = _selectionKind.value
-        _selectionKind.value = kind
-        _selectionAnchorX.value = anchorXFraction.coerceIn(0f, 1f)
-        // No change → keep the existing poll running.
-        if (prev == kind) return
-
-        selectionPollJob?.cancel()
-        selectionPollJob = null
-        _selectionDetail.value = null
-        if (kind == null) return
-
-        _selectionDetail.value = SelectionDetail.Loading()
-        selectionPollJob = viewModelScope.launch {
-            val pace = PollPace()
-            while (isActive) {
-                try {
-                    // A refresh of what is on screen, repeating: background.
-                    val fresh = asAgentBackground { fetchSelectionDetail(kind) }
-                    // Cooperative cancel check: a rapid tap sequence can
-                    // cancel this job while an HTTP call is in flight.
-                    // Don't write the stale value after cancel — that's
-                    // what used to wedge the UI on "Loading…" and
-                    // occasionally trigger a fatal coroutine wrap.
-                    if (!isActive) break
-                    _selectionDetail.value = fresh
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    // Rethrow — coroutine hygiene rule: never swallow
-                    // CancellationException, it must propagate so the
-                    // coroutine unwinds cleanly.
-                    throw e
-                } catch (e: Exception) {
-                    logDebug("fetchSelectionDetail", "poll error: ${errorForLog(e)}")
-                    if (!isActive) break
-                    // Friendlier message for the common case — a node
-                    // that was in the timeline at viz load but has
-                    // since rotated out of the window returns 404 when
-                    // the user taps. Never the status, nor the error's own text.
-                    val answer = e as? AnsweredError
-                    val one = kind !is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.BusArc &&
-                        kind !is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.GratitudeMote
-                    val key = when {
-                        // Only of a thing that has an id of its own: for the others a 404 is a route this host doesn't have.
-                        answer?.status == 404 && one -> "mobile.interact_selection_gone"
-                        else -> answer?.let { refusedBecause(it.refusal, it.heldKind, it.carriedSession) } ?: "mobile.state_read_failed"
-                    }
-                    _selectionDetail.value = SelectionDetail.Error(summaryLine = LocalizationHelper.getString(key))
-                }
-                // Nucleus shells read the SSE ring buffer on every tick
-                // too so newly-arrived events show up without a manual
-                // refresh. For HTTP-backed kinds this is the rate cap.
-                // Local (SSE ring buffer) kinds stay fast because they cost
-                // nothing; HTTP-backed kinds back off. See the constants above.
-                pace.pause(
-                    if (isLocallyBackedSelection(kind)) SELECTION_POLL_INTERVAL_MS
-                    else SELECTION_HTTP_POLL_INTERVAL_MS
-                )
-            }
-        }
-    }
-
-    /**
-     * Does this selection kind resolve from local state rather than the network?
-     *
-     * NucleusShell and SignalChannel read the in-process SSE ring buffer, so
-     * their tick costs nothing and should stay fast. Everything else issues at
-     * least one request per tick.
-     */
-    private fun isLocallyBackedSelection(
-        kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?
-    ): Boolean = when (kind) {
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusShell -> true
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.SignalChannel -> true
-        else -> false
-    }
-
-    private suspend fun fetchSelectionDetail(
-        kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind,
-    ): SelectionDetail = when (kind) {
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.AdapterPort -> {
-            val details = apiClient.getAdapterDetails(kind.adapterId)
-            SelectionDetail.AdapterPort(
-                summaryLine = "${kind.adapterType}:${kind.adapterId.take(12)} -" +
-                    (if (details.isRunning) "running" else "stopped"),
-                adapterId = kind.adapterId,
-                adapterType = kind.adapterType,
-                isRunning = details.isRunning,
-                messagesProcessed = details.metrics?.messagesProcessed,
-                errorsCount = details.metrics?.errorsCount ?: 0,
-                lastError = details.metrics?.lastError,
-                lastActivity = details.lastActivity,
-                // Adapter-level queue depth isn't surfaced yet.
-                queueSize = null,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.BusArc -> {
-            // LLM bus gets rich per-provider detail from the existing
-            // /v1/system/llm/status + /v1/system/llm/providers endpoints.
-            // Other buses fall back to the bus-name summary until a
-            // per-bus telemetry endpoint is wired.
-            if (kind.bus == ai.ciris.mobile.shared.ui.screens.graph.CellBus.LLM) {
-                // A read that fails is said by the caller (CSD-010 section 3): it was drawn as no providers and as zeros.
-                val providers = apiClient.getLlmProviders()
-                // The bus's own numbers are drawn only where there is no provider to draw.
-                val status = if (providers.isEmpty()) apiClient.getLlmBusStatus() else null
-                val providerRows = providers.map { p ->
-                    SelectionDetail.LLMProviderRow(
-                        name = p.name,
-                        healthy = p.healthy,
-                        priority = p.priorityLabel,
-                        circuitBreakerState = p.circuitBreaker.state.name.lowercase(),
-                        failureCount = p.circuitBreaker.failureCount,
-                        rateLimited = p.metrics.isRateLimited,
-                    )
-                }
-                SelectionDetail.BusArc(
-                    summaryLine = if (status != null) {
-                        "LLM -${countWord(status.providersAvailable)}/${countWord(status.providersTotal)} providers -" +
-                            "${countWord(status.totalRequests)} req -${status.circuitBreakersSummary}"
-                    } else "LLM bus",
-                    bus = kind.bus,
-                    messagesSent = status?.totalRequests?.toLong(),
-                    averageLatencyMs = status?.averageLatencyMs?.toDouble(),
-                    errorsLastHour = status?.failedRequests,
-                    // The status names no queue.
-                    queueDepth = null,
-                    llmProviders = providerRows,
-                )
-            } else {
-                // Non-LLM buses — pull per-bus operational telemetry from
-                // /v1/telemetry/unified?category=buses. Keyed by backend
-                // bus name (``memory_bus``, ``communication_bus``, ...).
-                val telem = apiClient.getBusTelemetry()
-                val key = when (kind.bus) {
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.COMM -> "communication_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.MEMORY -> "memory_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.TOOL -> "tool_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.WISE -> "wise_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.RUNTIME -> "runtime_control_bus"
-                    else -> ""
-                }
-                val t = telem[key]
-                SelectionDetail.BusArc(
-                    summaryLine = if (t != null) {
-                        val health = if (t.healthy) "healthy" else "degraded"
-                        "${kind.bus.name} -$health -${t.messagesSent ?: "?"} msg"
-                    } else "${kind.bus.name} bus",
-                    bus = kind.bus,
-                    messagesSent = t?.messagesSent,
-                    averageLatencyMs = t?.averageLatencyMs,
-                    errorsLastHour = t?.errorsLastHour,
-                    queueDepth = t?.queueDepth,
-                )
-            }
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusShell -> {
-            val recent = _stageEvents.value[kind.eventType].orEmpty()
-            SelectionDetail.NucleusShell(
-                summaryLine = kind.eventType.replace('_', ' ')
-                    .replaceFirstChar { it.uppercase() } + " -${recent.size} recent",
-                stageIndex = kind.stageIndex,
-                stageLabel = kind.eventType.replace('_', ' ').uppercase(),
-                eventType = kind.eventType,
-                recentEvents = recent,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusCore -> {
-            val status = apiClient.getSystemStatus()
-            val cog = status.cognitive_state ?: "unknown"
-            SelectionDetail.NucleusCore(
-                summaryLine = "$cog -${status.services_online}/${status.services_total} services",
-                cognitiveState = cog,
-                systemStatus = status.status,
-                servicesOnline = status.services_online,
-                servicesTotal = status.services_total,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.CytoplasmMote -> {
-            val node = apiClient.getMemoryNode(kind.nodeId)
-            SelectionDetail.Mote(
-                summaryLine = "${node.type} -${node.scope}",
-                nodeId = kind.nodeId,
-                scope = kind.scope,
-                nodeType = node.type,
-                attributesJson = node.attributesJson,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.SignalChannel -> {
-            // A channel is the correspondent-facing surface of a port —
-            // same data source.
-            fetchSelectionDetail(
-                ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.AdapterPort(
-                    adapterId = kind.adapterId,
-                    adapterType = "",
-                    bus = kind.bus,
-                )
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.GratitudeMote -> {
-            // Latest completed tasks from the audit trail. We filter by
-            // event_type=handler_action_task_complete (see
-            // HANDLER_ACTION_TASK_COMPLETE in audit/core.py) and pull
-            // only the most recent 5 — this is the "signalled gratitude"
-            // surface, not a full history view. A read that fails is said by the caller, not drawn as "no recent
-            // task completions" (CSD-010 section 3).
-            val audits = apiClient.getAuditEntries(
-                eventType = "handler_action_task_complete",
-                limit = 5,
-            )
-            val rows = audits.entries.map { e ->
-                val desc = e.context?.description ?: e.context?.entityId ?: e.id
-                // In the person's own time: the answer's is UTC, and it was drawn as it came.
-                "${ai.ciris.mobile.shared.ceg.messageTime(e.timestamp)} -$desc"
-            }
-            SelectionDetail.Gratitude(
-                summaryLine = if (rows.isEmpty()) {
-                    "No recent task completions"
-                } else "${rows.size} recent task${if (rows.size == 1) "" else "s"} completed",
-                recentCompletions = rows,
-            )
-        }
-    }
-
     override fun onCleared() {
         logInfo("onCleared", "ViewModel cleared, cancelling jobs")
         super.onCleared()
@@ -3027,7 +2668,6 @@ class InteractViewModel(
         sseJob?.cancel()
         languageObserverJob?.cancel()
         capacityRefreshJob?.cancel()
-        selectionPollJob?.cancel()
     }
 }
 
