@@ -2248,6 +2248,33 @@ class CIRISApiClient internal constructor(
                 ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
         }
 
+    /**
+     * The safe copies this node makes of the pictures in a room: `GET /v1/chat/{room}/files/{id}/rendition` (asked of
+     * CIRISServer, CIRISServer#1004; no released node has it, and [served] is false there).
+     */
+    fun pictureSource(nodeUrl: String) = object : ai.ciris.mobile.shared.viewmodels.PictureSource {
+        override suspend fun served(): Boolean = readMediaPolicy(nodeUrl).renditions == true
+
+        override suspend fun info(room: String, id: String): ai.ciris.mobile.shared.viewmodels.PictureInfo =
+            getV62("pictureInfo", rendition(room, id, "info"), ai.ciris.mobile.shared.viewmodels.PictureInfo.serializer())
+
+        override suspend fun copy(room: String, id: String, size: String): ai.ciris.mobile.shared.viewmodels.PictureBytes {
+            val method = "pictureCopy"
+            val client = federationHttpClient()
+            return try {
+                val response = client.get(rendition(room, id, size)) { authHeader()?.let { header("Authorization", it) } }
+                if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, response.bodyAsText())
+                ai.ciris.mobile.shared.viewmodels.PictureBytes(response.body<ByteArray>(), response.headers["X-Ciris-Rendition-Sha256"])
+            } finally {
+                client.close()
+            }
+        }
+
+        // One still picture in the chat: nothing there moves by itself.
+        private fun rendition(room: String, id: String, size: String) =
+            "$nodeUrl/v1/chat/${room.encodeURLPathPart()}/files/${id.encodeURLPathPart()}/rendition?size=$size&play=still"
+    }
+
     /** `GET /v1/files/{row}` on 0.6: the row found in any room the person is in, with its bytes. */
     suspend fun readFileV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileBytes =
         getV62("readFileV62", "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}",

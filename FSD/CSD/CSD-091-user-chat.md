@@ -1131,7 +1131,9 @@ own node encoded anew (CC 5.3.2.12, CSD-007 `picture-not-drawn`), and no release
 `renditions: true` in `GET /v1/media/policy`, and by nothing else. Then: the size is asked first and the message keeps that
 room from the start, so nothing jumps; while the picture is on its way there is a calm ground; its name is what a screen
 reader hears; a press shows it whole. Until then, and for every other file, the file's row. *Asked of CIRISServer
-(CIRISServer#1004):* `GET /v1/chat/{room}/files/{id}/rendition?size=thumb|display|info`.
+(CIRISServer#1004):* `GET /v1/chat/{room}/files/{id}/rendition?size=thumb|display|info`. `ChatPictures` asks for it,
+two at a time and each once, and gives a decoder only bytes whose digest is the one the node sent with them; a copy that is
+refused or doesn't match leaves the file's row. Tested against a stand-in (`ChatPicturesTest`), because no node serves it.
 
 ## 3. Contracts (who)
 
