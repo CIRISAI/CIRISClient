@@ -5566,6 +5566,7 @@
     "version_mismatch_banner": "このデバイスでは CIRIS v{server} が動作しており、アプリは v{client} 向けにビルドされています。アップデートを推奨します。",
     "node_too_old_for_app": "このアプリには、このデバイス上でより新しいCIRISが必要です。ここでCIRISを更新してから、アプリをもう一度開いてください。",
     "device_too_old_for_app": "{name}のCIRISは、このアプリで使うには古すぎます。そのデバイスでCIRISを更新してから、もう一度お試しください。",
+    "address_not_encrypted": "{address} では、すべてが暗号化されずにインターネットで送られるため、アプリは接続しません。https:// で始まるアドレスを使ってください。家にあるデバイスには、{example} のような番号を使ってください。",
     "device_too_old_connect": "別のデバイスに接続",
     "startup_runtime_ready": "CIRIS の準備ができました",
     "consent_partnership_submitted": "あなたのパートナーシップ申請は審査のために送信されました。",
