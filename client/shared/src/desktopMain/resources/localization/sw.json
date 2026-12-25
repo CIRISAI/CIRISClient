@@ -1639,6 +1639,7 @@
     "interact_runtime_unreadable": "Kuingia huku hakuwezi kuona wala kubadilisha kama msaidizi wa AI amesitishwa.",
     "interact_runtime_unconfirmed": "Haikuwezekana kujua kama msaidizi wa AI alipata hilo. Kile ambacho msaidizi wa AI anasema sasa kinaonyeshwa hapa.",
     "interact_send_unconfirmed": "Msaidizi wa AI hajathibitisha kwamba alipokea ujumbe wako. Kama alipokea, jibu lake litaonekana hapa.",
+    "interact_send_stopped": "Umemsimamisha msaidizi wako wa AI, kwa hivyo hakumaliza kujibu hili.",
     "interact_send_unconfirmed_mark": "Haijathibitishwa",
     "interact_send_needs_content": "Andika ujumbe au ambatanisha faili ili kutuma.",
     "interact_attach_full": "Ujumbe huu tayari umebeba faili nyingi kadiri unavyoweza.",

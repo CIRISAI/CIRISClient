@@ -1671,6 +1671,7 @@
     "interact_runtime_unreadable": "ይህ መግቢያ AI ረዳቱ ቆሞ እንደሆነ ማየት ወይም መቀየር አይችልም።",
     "interact_runtime_unconfirmed": "AI ረዳቱ ያንን እንደደረሰው ለማወቅ አልተቻለም። አሁን የሚለው እዚህ ይታያል።",
     "interact_send_unconfirmed": "AI ረዳቱ የእርስዎን መልዕክት እንደተቀበለ አላረጋገጠም። ከተቀበለ፣ መልሱ እዚህ ይታያል።",
+    "interact_send_stopped": "የእርስዎን AI ረዳት አቁመዋል፣ ስለዚህ ይህን መልሶ አልጨረሰም።",
     "interact_send_unconfirmed_mark": "አልተረጋገጠም",
     "interact_send_needs_content": "ለመላክ መልዕክት ይተይቡ ወይም ፋይል ያያይዙ።",
     "interact_attach_full": "ይህ መልዕክት መያዝ የሚችለውን ያህል ፋይሎች አስቀድሞ ይዟል።",

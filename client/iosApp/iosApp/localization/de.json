@@ -1288,6 +1288,7 @@
     "interact_runtime_unreadable": "Diese Anmeldung kann nicht sehen oder ändern, ob der KI-Assistent pausiert ist.",
     "interact_runtime_unconfirmed": "Es konnte nicht festgestellt werden, ob der KI-Assistent dies erhalten hat. Was er jetzt sagt, wird hier angezeigt.",
     "interact_send_unconfirmed": "Der KI-Assistent hat den Erhalt Ihrer Nachricht nicht bestätigt. Falls er sie erhalten hat, erscheint seine Antwort hier.",
+    "interact_send_stopped": "Sie haben Ihren KI-Assistenten gestoppt, deshalb hat er diese Antwort nicht beendet.",
     "interact_send_unconfirmed_mark": "Nicht bestätigt",
     "interact_send_needs_content": "Geben Sie eine Nachricht ein oder fügen Sie eine Datei an, um sie zu senden.",
     "interact_attach_full": "Diese Nachricht enthält bereits so viele Dateien wie möglich.",

@@ -5114,6 +5114,7 @@
     "interact_runtime_unreadable": "Phiên đăng nhập này không thể xem hoặc thay đổi việc trợ lý AI có đang tạm dừng hay không.",
     "interact_runtime_unconfirmed": "Không thể xác định liệu trợ lý AI đã nhận được điều đó hay chưa. Những gì trợ lý AI phản hồi hiện tại được hiển thị ở đây.",
     "interact_send_unconfirmed": "Trợ lý AI chưa xác nhận đã nhận được tin nhắn của bạn. Nếu có, câu trả lời của nó sẽ xuất hiện ở đây.",
+    "interact_send_stopped": "Bạn đã dừng trợ lý AI của mình nên nó chưa trả lời xong tin nhắn này.",
     "interact_send_unconfirmed_mark": "Chưa xác nhận",
     "interact_send_needs_content": "Hãy nhập tin nhắn hoặc đính kèm tệp để gửi.",
     "interact_attach_full": "Tin nhắn này đã mang số tệp tối đa có thể.",

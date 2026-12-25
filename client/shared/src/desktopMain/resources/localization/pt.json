@@ -5162,6 +5162,7 @@
     "interact_runtime_unreadable": "Este login não pode ver ou alterar se o assistente de IA está pausado.",
     "interact_runtime_unconfirmed": "Não foi possível saber se o assistente de IA recebeu isso. O que o assistente de IA diz agora é mostrado aqui.",
     "interact_send_unconfirmed": "O assistente de IA ainda não confirmou que recebeu sua mensagem. Se tiver recebido, a resposta do assistente de IA aparecerá aqui.",
+    "interact_send_stopped": "Você parou seu assistente de IA, então ele não terminou de responder a isto.",
     "interact_send_unconfirmed_mark": "Não confirmado",
     "interact_send_needs_content": "Digite uma mensagem ou anexe um arquivo para enviar.",
     "interact_attach_full": "Esta mensagem já carrega o máximo de arquivos possível.",

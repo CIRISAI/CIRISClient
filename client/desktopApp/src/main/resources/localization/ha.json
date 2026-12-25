@@ -2538,6 +2538,7 @@
     "interact_runtime_unreadable": "Wannan shiga ba za ta iya ganowa ko canza ko mataimakin AI yana dakatacce ba.",
     "interact_runtime_unconfirmed": "Ba a iya gane ko mataimakin AI ya samu wannan ba. Abin da yake faɗa yanzu an nuna shi a nan.",
     "interact_send_unconfirmed": "Mataimakin AI bai tabbatar da cewa ya karɓi saƙonku ba. Idan ya yi, amsarsa za ta bayyana a nan.",
+    "interact_send_stopped": "Kun tsayar da mataimakin AI ɗinku, don haka bai gama amsa wannan ba.",
     "interact_send_unconfirmed_mark": "Ba a tabbatar ba",
     "interact_send_needs_content": "Ku rubuta saƙo ko ku ɗora fayil don aikawa.",
     "interact_attach_full": "Wannan saƙo ya riga ya ɗauki yawan fayilolin da zai iya ɗauka.",

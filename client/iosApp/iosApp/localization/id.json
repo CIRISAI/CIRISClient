@@ -1195,6 +1195,7 @@
     "interact_runtime_unreadable": "Proses masuk ini tidak dapat melihat atau mengubah apakah asisten AI sedang berhenti sejenak.",
     "interact_runtime_unconfirmed": "Tidak dapat diketahui apakah asisten AI menerima itu. Apa yang dikatakannya sekarang ditampilkan di sini.",
     "interact_send_unconfirmed": "Asisten AI belum mengonfirmasi bahwa pesan Anda diterima. Jika diterima, balasannya akan muncul di sini.",
+    "interact_send_stopped": "Anda menghentikan asisten AI Anda, jadi jawabannya untuk ini tidak selesai.",
     "interact_send_unconfirmed_mark": "Belum dikonfirmasi",
     "interact_send_needs_content": "Ketik pesan atau lampirkan berkas untuk dikirim.",
     "interact_attach_full": "Pesan ini sudah membawa berkas sebanyak yang dapat dibawanya.",

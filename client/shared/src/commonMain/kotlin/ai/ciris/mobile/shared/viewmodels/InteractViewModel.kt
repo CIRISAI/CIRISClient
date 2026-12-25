@@ -1207,6 +1207,7 @@ class InteractViewModel(
         logInfo(method, "Sending a message of ${text.length} characters with ${files.size} attachments")
 
         val localMessageId = generateMessageId()
+        val stopsBefore = stopsTaken
         viewModelScope.launch {
             try {
                 _isSending.value = true
@@ -1404,7 +1405,10 @@ class InteractViewModel(
                             if (msg.id == localMessageId) msg.copy(unconfirmed = true) else msg
                         } + ChatMessage(
                             id = generateMessageId(),
-                            text = LocalizationHelper.getString("mobile.interact_send_unconfirmed"),
+                            text = LocalizationHelper.getString(
+                                // It was still answering when the person stopped it: that is why, and no error.
+                                if (stopsTaken > stopsBefore) "mobile.interact_send_stopped" else "mobile.interact_send_unconfirmed"
+                            ),
                             type = MessageType.SYSTEM,
                             timestamp = Clock.System.now()
                         )).takeLast(50)
@@ -1443,12 +1447,12 @@ class InteractViewModel(
     fun clearStopOutcome() { stopPress++; _stopOutcome.value = null }
 
     /** How long the health read is asked after an accepted stop before the sheet says it is still running. */
-    internal var stopRereadMs: Long = 10_000
+    internal var stopRereadMs: Long = STOP_ASKED_FOR_MS
     internal var stopRereadEveryMs: Long = 1_000
     internal var stopApartMs: Long = STOP_REFUSALS_APART_MS
 
-    /** A stop was accepted while this app runs. */
-    private var stopTaken = false
+    /** The stops that were accepted while this app runs. */
+    private var stopsTaken = 0
 
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
@@ -1503,7 +1507,7 @@ class InteractViewModel(
                 }
 
                 logInfo(method, if (emergency) "Emergency shutdown requested" else "Shutdown requested")
-                if (emergency) stopTaken = true
+                if (emergency) stopsTaken++
                 if (emergency && press == stopPress) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
@@ -1515,7 +1519,7 @@ class InteractViewModel(
                 logError(method, "Shutdown failed: ${e::class.simpleName}: ${e.message}")
                 if (!emergency || press != stopPress) return@launch
                 // Pressed again, and nobody is there any more: the stop before it was accepted, so what became of that one is asked.
-                if (stopTaken && evidenceOf(e) == StopEvidence.NOBODY) {
+                if (stopsTaken > 0 && evidenceOf(e) == StopEvidence.NOBODY) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
                     if (press == stopPress) _stopOutcome.value = after

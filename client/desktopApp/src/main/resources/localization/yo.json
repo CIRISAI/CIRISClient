@@ -3425,6 +3425,7 @@
     "interact_runtime_unreadable": "Ìwọlé yìí kò lè rí tàbí yí padà bóyá olùrànlọ́wọ́ AI náà ti dúró.",
     "interact_runtime_unconfirmed": "A kò lè sọ bóyá olùrànlọ́wọ́ AI náà gba èyí. Ohun tí ó sọ báyìí ni a fihàn níhìn-ín.",
     "interact_send_unconfirmed": "Olùrànlọ́wọ́ AI náà kò tí ì fìdí rẹ̀ múlẹ̀ pé òun gba ìfiránṣẹ́ rẹ. Bí ó bá ṣe bẹ́ẹ̀, èsì rẹ̀ yóò farahàn níhìn-ín.",
+    "interact_send_stopped": "O dá olùrànlọ́wọ́ AI rẹ dúró, nítorí náà kò parí ìdáhùn sí èyí.",
     "interact_send_unconfirmed_mark": "A kò fìdí rẹ̀ múlẹ̀",
     "interact_send_needs_content": "Kọ ìfiránṣẹ́ kan tàbí so fáìlì kan láti fi ránṣẹ́.",
     "interact_attach_full": "Ìránṣẹ́ yìí ti gbé iye fáìlì tó pọ̀ jùlọ tí ó lè gbé.",

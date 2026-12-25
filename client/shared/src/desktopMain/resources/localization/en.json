@@ -5145,6 +5145,7 @@
     "interact_runtime_unreadable": "This sign-in can't see or change whether the AI assistant is paused.",
     "interact_runtime_unconfirmed": "Couldn't tell whether the AI assistant got that. What it says now is shown here.",
     "interact_send_unconfirmed": "The AI assistant has not confirmed it received your message. If it did, its reply will appear here.",
+    "interact_send_stopped": "You stopped your AI assistant, so it didn't finish answering this.",
     "interact_send_unconfirmed_mark": "Not confirmed",
     "interact_send_needs_content": "Type a message or attach a file to send.",
     "interact_attach_full": "This message already carries as many files as it can.",

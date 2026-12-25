@@ -5017,6 +5017,7 @@
     "interact_runtime_unreadable": "此登录无法查看或更改 AI 助手是否处于暂停状态。",
     "interact_runtime_unconfirmed": "无法确定 AI 助手是否已收到该内容。其当前的应答显示在此处。",
     "interact_send_unconfirmed": "AI 助手尚未确认收到您的消息。如果已收到，其回复将显示在此处。",
+    "interact_send_stopped": "您停止了自己的 AI 助手，因此它没有完成对此的回复。",
     "interact_send_unconfirmed_mark": "未确认",
     "interact_send_needs_content": "请输入消息或附加文件后再发送。",
     "interact_attach_full": "此消息已包含所能携带的最多文件。",
