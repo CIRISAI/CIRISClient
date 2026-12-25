@@ -61,6 +61,7 @@ steps:
   - step_id: refresh_stays_in_the_room
     title: Refresh re-reads the transcript without leaving
     do:
+      - click: btn_chat_more
       - click: btn_chat_refresh
     expect:
       screen: UserChat

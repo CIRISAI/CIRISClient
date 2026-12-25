@@ -283,6 +283,30 @@
    }
   },
   {
+   "id": "user_name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_users_user_name.<user>"
+   }
+  },
+  {
+   "id": "user_id",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "user",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_users_user_id.<user>"
+   }
+  },
+  {
    "id": "user_auth_type",
    "primitive": "Chip",
    "bound_to": {

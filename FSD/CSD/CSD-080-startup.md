@@ -142,8 +142,8 @@ fields:
     use: display-only
     type: timestamp
     example: "2026-12-01T09:30:00Z"
-    renders: "'This device was released by its previous owner and erased. Claim it with the new PIN.' Only that it happened; nothing of the former owner (§3). Where it is drawn is open (§5). Not built: `released-device-not-said`"
-    tag: "proposed:txt_startup_released"
+    renders: "'This device was released by its previous owner and erased.' Only that it happened; nothing of the former owner. Drawn on the wizard's first step (§3)"
+    tag: txt_setup_you_released
   - ceg: x_private:startup_error
     use: display-only
     type: string
@@ -546,13 +546,6 @@ source by `packaging/check_csd_code_gaps.py`. They were read from source (this
 tree, CIRISServer 0.7.5); they were not observed on a node or on an iPhone.
 
 ```yaml csd:code_gaps
-- id: released-device-not-said
-  card: 'after a release, while the node is unclaimed, GET /v1/setup/status carries `wiped_after_release_at` and the person is told that the device was released by its previous owner and erased (section 3)'
-  code: 'no Kotlin reads the field, which CIRISServer 0.7.5 sends (`src/auth/bootstrap.rs:1802-1808`), and the bundle has no string for the sentence'
-  issue: 'CIRISClient#723'
-  where: client/shared/src/commonMain/kotlin/**/*.kt
-  open_until: 'wiped_after_release_at|wipedAfterReleaseAt'
-  blocked_on: 'section 5: where the sentence is drawn'
 - id: iphone-own-start-page-english
   card: 'the reason under the title is in the language of the person and the words of the runtime are in the log (section 1); where CIRIS has ended on an iPhone the person is told to close it and open it again (section 2.3)'
   code: 'until CIRIS first answers, an iPhone shows a page written in Swift, and only its waiting line comes from the bundle. Its steps, title, reasons and buttons are English, the reason is what the runtime said (`runtime.error`) where it said something, and after the runtime has ended its Retry starts nothing (`PythonBridge.startRuntime`) and nothing says to open the app again'
@@ -741,11 +734,11 @@ After the restart, `GET /v1/setup/status` carries `data.wiped_after_release_at`
 (only when, nothing of the former owner) while the node is unclaimed
 (`src/auth/bootstrap.rs:1802-1808`, `device_release::wiped_at` at `:51`), and
 the person is told: "This device was released by its previous owner and
-erased. Claim it with the new PIN." The client reads none of it and the bundle
-has no string for it (`released-device-not-said`). Where the sentence is drawn
-is open (§5): Startup leaves for the wizard as soon as that answer is in, and
-the server's own doc gives it to "the first-run screen"
-(`src/device_release.rs:43-47`).
+erased." It stands above the choices of the wizard's first step (CSD-083,
+`txt_setup_you_released`), as a plain note: Startup leaves for the wizard as soon
+as that answer is in, and the server's own doc gives it to "the first-run screen"
+(`src/device_release.rs:43-47`). Decided for 0.8 by the client; the owner can move
+it. It names no PIN: the wizard finds the new one itself.
 
 **The session a launch opens (CIRISClient#436).** Where the person signs in
 once, Startup's token step is: the stored session; when it is missing or the
@@ -869,10 +862,6 @@ saw a restart. **Ask (CIRISHarness#96)**: that step, on Android.
   kind-of-node question and the first-run and session checks, and above the
   node's, the kind-of-node and the owner question's errors. A green READY over
   an error is two states at once.
-- **Where the released-device sentence is drawn** (§3). Startup leaves for
-  the wizard the moment the first-run answer is in (`to_setup`), so a line
-  drawn here is on screen for no time. The wizard's first step (CSD-083) is
-  the other place, and that card's owner decides with this one's.
 - **What a refused setup read offers besides Retry.** The node refuses that
   read for as long as the app is not on its device, so Retry gets the same
   refusal. The way to change the node is CSD-084's, and Startup does not open

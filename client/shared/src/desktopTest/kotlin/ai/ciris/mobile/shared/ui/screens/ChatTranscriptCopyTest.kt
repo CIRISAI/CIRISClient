@@ -69,7 +69,10 @@ class ChatTranscriptCopyTest {
         val src = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt").readText()
         val list = src.indexOf("testable(\"chat_transcript\")")
         assertTrue(list > 0, "the transcript's tag moved: ChatScreen.kt no longer has chat_transcript")
-        val opened = src.lastIndexOf("SelectionContainer(", list)
-        assertTrue(opened > 0 && src.indexOf("LazyColumn(", opened) in opened..list, "the chat transcript is not inside a SelectionContainer")
+        val opened = src.lastIndexOf("SelectableTranscript(", list)
+        assertTrue(opened > 0 && src.indexOf("LazyColumn(", opened) in opened..list, "the chat transcript is not inside its selection")
+        // With a pointer it is one. A finger's long press opens the message's menu instead, and Select text is in there (CSD-091 section 2.5).
+        val body = src.substringAfter("private fun SelectableTranscript(").substringBefore("\n}")
+        assertTrue("if (pointer) androidx.compose.foundation.text.selection.SelectionContainer(" in body, body)
     }
 }

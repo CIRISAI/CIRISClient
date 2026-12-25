@@ -2266,6 +2266,33 @@ class CIRISApiClient internal constructor(
                 ai.ciris.mobile.shared.models.drive.V62RoomFiles.serializer())
         }
 
+    /**
+     * The safe copies this node makes of the pictures in a room: `GET /v1/chat/{room}/files/{id}/rendition` (asked of
+     * CIRISServer, CIRISServer#1004; no released node has it, and [served] is false there).
+     */
+    fun pictureSource(nodeUrl: String) = object : ai.ciris.mobile.shared.viewmodels.PictureSource {
+        override suspend fun served(): Boolean = readMediaPolicy(nodeUrl).renditions == true
+
+        override suspend fun info(room: String, id: String): ai.ciris.mobile.shared.viewmodels.PictureInfo =
+            getV62("pictureInfo", rendition(room, id, "info"), ai.ciris.mobile.shared.viewmodels.PictureInfo.serializer())
+
+        override suspend fun copy(room: String, id: String, size: String): ai.ciris.mobile.shared.viewmodels.PictureBytes {
+            val method = "pictureCopy"
+            val client = federationHttpClient()
+            return try {
+                val response = client.get(rendition(room, id, size)) { authHeader()?.let { header("Authorization", it) } }
+                if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, response.bodyAsText())
+                ai.ciris.mobile.shared.viewmodels.PictureBytes(response.body<ByteArray>(), response.headers["X-Ciris-Rendition-Sha256"])
+            } finally {
+                client.close()
+            }
+        }
+
+        // One still picture in the chat: nothing there moves by itself.
+        private fun rendition(room: String, id: String, size: String) =
+            "$nodeUrl/v1/chat/${room.encodeURLPathPart()}/files/${id.encodeURLPathPart()}/rendition?size=$size&play=still"
+    }
+
     /** `GET /v1/files/{row}` on 0.6: the row found in any room the person is in, with its bytes. */
     suspend fun readFileV62(attestationId: String, nodeUrl: String): ai.ciris.mobile.shared.models.drive.V62FileBytes =
         getV62("readFileV62", "$nodeUrl/v1/files/${attestationId.encodeURLPathPart()}",
@@ -3460,6 +3487,7 @@ class CIRISApiClient internal constructor(
         contentType: String? = null,
         attachmentId: String? = null,
         nodeUrl: String = LOCAL_NODE_URL,
+        replyTo: String? = null,
     ): SendChatMessageResult {
         val method = "sendChatMessage"
         logInfo(method, "POST $nodeUrl/v1/chat/$communityId/messages bytes=${body.length}")
@@ -3469,6 +3497,7 @@ class CIRISApiClient internal constructor(
                 put("body", body)
                 contentType?.let { put("content_type", it) }
                 attachmentId?.let { put("attachment_attestation_id", it) }
+                replyTo?.let { put("reply_to", it) }
             }
             val response = client.post("$nodeUrl/v1/chat/$communityId/messages") {
                 authHeader()?.let { header("Authorization", it) }
@@ -4596,10 +4625,19 @@ class CIRISApiClient internal constructor(
         Regex("\"setup_required\"\\s*:\\s*(true|false)").find(body)?.groupValues?.get(1)?.toBooleanStrictOrNull()
 
     /** `GET {nodeUrl}/v1/setup/status`: is the node's first run still open? Null when it doesn't say. */
-    suspend fun nodeSetupRequired(nodeUrl: String = LOCAL_NODE_URL): Boolean? {
+    suspend fun nodeSetupRequired(nodeUrl: String = LOCAL_NODE_URL): Boolean? = nodeSetupStatus(nodeUrl)?.let(::setupRequiredIn)
+
+    /**
+     * The same answer, `data.wiped_after_release_at`: an unclaimed node that its former owner released, and that erased
+     * itself for it (CSD-080 §3). Only that it happened; false when it isn't said.
+     */
+    suspend fun nodeWasReleased(nodeUrl: String = LOCAL_NODE_URL): Boolean =
+        nodeSetupStatus(nodeUrl)?.let { Regex("\"wiped_after_release_at\"\\s*:\\s*[\"0-9]").containsMatchIn(it) } ?: false
+
+    private suspend fun nodeSetupStatus(nodeUrl: String): String? {
         val client = federationHttpClient(requestTimeoutMillis = 10_000)
         return try {
-            client.get("$nodeUrl/v1/setup/status").let { if (it.status.isSuccess()) setupRequiredIn(it.bodyAsText()) else null }
+            client.get("$nodeUrl/v1/setup/status").let { if (it.status.isSuccess()) it.bodyAsText() else null }
         } finally {
             client.close()
         }
@@ -10786,7 +10824,8 @@ class CIRISApiClient internal constructor(
                 dailyFreeUsesRemaining = body.dailyFreeUsesRemaining,
                 totalUses = body.totalUses,
                 planName = body.planName,
-                purchaseRequired = body.purchaseRequired
+                purchaseRequired = body.purchaseRequired,
+                metered = body.metered,
             )
         } catch (e: Exception) {
             logException(method, e)
@@ -12307,7 +12346,12 @@ class CIRISApiClient internal constructor(
                 status = body.partnershipStatus,
                 requestedAt = null,
                 decidedAt = null,
-                reason = body.message
+                reason = body.message,
+                lastRequest = when (val last = body.lastRequest) {
+                    ai.ciris.api.models.PartnershipStatusResponse.NOT_SENT -> null
+                    null -> kotlinx.serialization.json.JsonNull // Sent, and none was asked.
+                    else -> last
+                },
             )
         } catch (e: Exception) {
             logException(method, e)
@@ -12536,34 +12580,6 @@ class CIRISApiClient internal constructor(
             ?.let { it.substringBeforeLast('/', "").ifBlank { null } }
     }.getOrNull()
 
-    /**
-     * The cohort scopes this node's claim routes accept, widest last —
-     * `GET {nodeUrl}/v1/setup/status` → `data.cohort_scopes` (CIRISServer#666,
-     * 0.5.242: self, family, community, affiliations, species, biosphere,
-     * federation).
-     *
-     * A narrow scrape, like [nodeHome]'s: null when the node does not declare
-     * the list (an older node) or cannot be read, and the caller offers the
-     * three scopes older nodes accept.
-     */
-    suspend fun getNodeCohortScopes(nodeUrl: String = LOCAL_NODE_URL): List<String>? = runCatching {
-        val client = agentHttpClient {
-            install(io.ktor.client.plugins.HttpTimeout) {
-                requestTimeoutMillis = 5_000
-                connectTimeoutMillis = 3_000
-            }
-        }
-        val body = try {
-            client.get("$nodeUrl/v1/setup/status").bodyAsText()
-        } finally {
-            client.close()
-        }
-        val root = jsonConfig.parseToJsonElement(body).jsonObject
-        val data = root["data"]?.jsonObject ?: root
-        (data["cohort_scopes"] as? kotlinx.serialization.json.JsonArray)
-            ?.mapNotNull { it.jsonPrimitive.contentOrNull?.takeIf { s -> s.isNotBlank() } }
-    }.getOrNull()
-
     suspend fun getSystemHealth(): SystemHealthData {
         val method = "getSystemHealth"
         // Per-poll fetch (every 30s) — debug; the INFO line below fires only when
@@ -12714,65 +12730,6 @@ class CIRISApiClient internal constructor(
      * Get LLM Bus status including distribution strategy and aggregate metrics.
      * Returns bus health, provider counts, circuit breaker summary.
      */
-    /**
-     * Per-bus telemetry snapshot for the 6 CIRIS buses, from
-     * ``/v1/telemetry/unified?category=buses``. Returns a map keyed by
-     * the bus name used in the backend (``llm_bus``, ``memory_bus``,
-     * ``communication_bus``, ``wise_bus``, ``tool_bus``,
-     * ``runtime_control_bus``). Each value holds the few fields the FG
-     * detail panel renders — bounded shape, no speculative properties.
-     *
-     * Used by the cell viz's BusArc panel to light up non-LLM buses;
-     * LLM has its own richer endpoint (``getLlmProviders``).
-     */
-    suspend fun getBusTelemetry(): Map<String, ai.ciris.mobile.shared.models.BusTelemetrySnapshot> {
-        val method = "getBusTelemetry"
-        val url = "$baseUrl/v1/telemetry/unified?category=buses&view=operational"
-        logDebug(method, "GET $url")
-
-        val client = agentHttpClient {
-            install(ContentNegotiation) { json(jsonConfig) }
-            install(HttpTimeout) {
-                requestTimeoutMillis = 10000
-                connectTimeoutMillis = 5000
-            }
-        }
-        return try {
-            val response = client.get(url) {
-                authHeader()?.let { header("Authorization", it) }
-            }
-            if (!response.status.isSuccess()) {
-                throw answered(response, "Bus telemetry failed: ${response.status}")
-            }
-            val body = response.bodyAsText()
-            val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-            val parsed = json.parseToJsonElement(body).jsonObject
-            // Unified can be wrapped in ``data`` envelope or flat; accept both.
-            val svcMap = (parsed["data"]?.jsonObject ?: parsed)["services"]?.jsonObject
-                ?: return emptyMap()
-            svcMap.entries.mapNotNull { (key, value) ->
-                if (!key.endsWith("_bus")) return@mapNotNull null
-                val obj = value.jsonObject
-                // Null for a bus the AI assistant has no numbers of: the others' numbers stand all the same.
-                val custom = obj["custom_metrics"] as? kotlinx.serialization.json.JsonObject
-                key to ai.ciris.mobile.shared.models.BusTelemetrySnapshot(
-                    healthy = obj["healthy"]?.jsonPrimitive?.booleanOrNull ?: true,
-                    messagesSent = custom?.get("messages_sent")?.jsonPrimitive?.longOrNull
-                        ?: obj["requests_handled"]?.jsonPrimitive?.longOrNull,
-                    averageLatencyMs = custom?.get("average_latency_ms")?.jsonPrimitive?.doubleOrNull,
-                    queueDepth = custom?.get("queue_depth")?.jsonPrimitive?.intOrNull,
-                    errorsLastHour = custom?.get("errors_last_hour")?.jsonPrimitive?.intOrNull
-                        ?: obj["error_count"]?.jsonPrimitive?.intOrNull,
-                )
-            }.toMap()
-        } catch (e: Exception) {
-            logException(method, e, "url=$url")
-            throw e
-        } finally {
-            client.close()
-        }
-    }
-
     suspend fun getLlmBusStatus(): ai.ciris.mobile.shared.models.LlmBusStatus {
         val method = "getLlmBusStatus"
         val url = "$baseUrl/v1/system/llm/status"
@@ -12886,6 +12843,8 @@ class CIRISApiClient internal constructor(
                     name = p["name"]?.jsonPrimitive?.content ?: "Unknown",
                     healthy = p["healthy"]?.jsonPrimitive?.boolean ?: false,
                     enabled = p["enabled"]?.jsonPrimitive?.boolean ?: true,
+                    inUse = p["in_use"]?.jsonPrimitive?.booleanOrNull,
+                    hosted = p["hosted"]?.jsonPrimitive?.booleanOrNull,
                     priority = when (p["priority"]?.jsonPrimitive?.content) {
                         "critical" -> ai.ciris.mobile.shared.models.ProviderPriority.CRITICAL
                         "high" -> ai.ciris.mobile.shared.models.ProviderPriority.HIGH
@@ -17754,7 +17713,7 @@ class CIRISApiClient internal constructor(
     }
     // ─── end Communities and affiliations ────────────────────────────────────
 
-    // ── Partnership queue (CSD-054 §7) + connectors (CSD-020 §7) ────────────
+    // ── What a partnership covers (CSD-054 §7) + connectors (CSD-020 §7) ────────────
     // Agent-owned, admin-gated routes, so they go to $baseUrl and answer in
     // three ways — read, "administrators only", failed — never collapsed to an
     // empty list (AgentRead). On a bare node none of them exist; the call is
@@ -17763,17 +17722,6 @@ class CIRISApiClient internal constructor(
     suspend fun partnershipOptions(): AgentRead<PartnershipOptionsDto> =
         agentRead("partnershipOptions", HttpMethod.Get, "/v1/partnership/options", PartnershipOptionsDto.serializer())
 
-    suspend fun partnershipPending(): AgentRead<PartnershipPendingDto> =
-        agentRead("partnershipPending", HttpMethod.Get, "/v1/partnership/pending", PartnershipPendingDto.serializer())
-
-    suspend fun partnershipMetrics(): AgentRead<PartnershipMetricsDto> =
-        agentRead("partnershipMetrics", HttpMethod.Get, "/v1/partnership/metrics", PartnershipMetricsDto.serializer())
-
-    suspend fun partnershipHistory(userId: String): AgentRead<PartnershipHistoryDto> =
-        agentRead(
-            "partnershipHistory", HttpMethod.Get,
-            "/v1/partnership/history/${userId.encodeURLPathPart()}", PartnershipHistoryDto.serializer(),
-        )
 
     suspend fun listConnectors(): AgentRead<ConnectorListDto> =
         agentRead("listConnectors", HttpMethod.Get, "/v1/connectors", ConnectorListDto.serializer())
@@ -17995,7 +17943,9 @@ data class PartnershipStatusData(
     val status: String,
     val requestedAt: String?,
     val decidedAt: String?,
-    val reason: String?
+    val reason: String?,
+    /** How the last request ended, where the AI assistant says so (3.1.3): `{state, at}`, or JSON null for no request. Null here: not said. */
+    val lastRequest: JsonElement? = null,
 )
 
 // ===== System Data Models =====

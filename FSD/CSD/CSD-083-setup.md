@@ -191,6 +191,8 @@ its states (gap `name-from-before-start-over`).
 ```yaml csd5-draft
 view:
   - {id: you_name_before, primitive: FieldRow, tag: txt_setup_you_name_before, present: "step = you and path = new and age != minor and signin in [provider, local] and name != blank and started_over"}
+  # A device its former owner released (CSD-080 section 3): one more two-way input the model has no room for either.
+  - {id: you_released, primitive: FieldRow, tag: txt_setup_you_released, present: "step = you and path = new and released"}
 ```
 
 Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.

@@ -15,8 +15,7 @@ never let "I cannot reach it" look like "I am still trying".** Serves
 **CC 3.2** — a node is an owned key with one responsible party, so "which node"
 is a question about *whose* substrate is answering, not a preference. It is
 reached from Login's status chip on a desktop (CSD-081, `btn_server_status`),
-from Interact's Local badge and the node detail's `btn_fg_detail_open_system`,
-and from the node switcher's add (§2). On a desktop that makes it a surface
+from Interact's Local badge, and from the node switcher's add (§2). On a desktop that makes it a surface
 before sign-in where a person can say the default node is the wrong one.
 
 ## 2. Surface (what)
@@ -25,7 +24,7 @@ before sign-in where a person can say the default node is the wrong one.
 surface: null
 screen: ServerConnection
 flow_only: true
-entry: "Login's status chip, drawn on a desktop only (`btn_server_status` -> `onServerSettings`); Interact's Local badge and the node detail's `btn_fg_detail_open_system` (`onOpenSystem`); the node switcher's add (`onAddNode`). Each sets `Screen.ServerConnection` in CIRISApp.kt. The page of a device too old for the app draws this screen in its own place (`btn_node_too_old_connection`, CSD-080 §2.4)"
+entry: "Login's status chip, drawn on a desktop only (`btn_server_status` -> `onServerSettings`); Interact's Local badge (`onOpenSystem`); the node switcher's add (`onAddNode`). Each sets `Screen.ServerConnection` in CIRISApp.kt. The page of a device too old for the app draws this screen in its own place (`btn_node_too_old_connection`, CSD-080 §2.4)"
 exit: "the arrow (`btn_server_back`) and the system's own back alike: Login when there is no session, otherwise homeTarget (Chats under the destinations shell); from the page of a device too old for the app, into the app, or to that page again while such a device is still set"
 ```
 
@@ -173,10 +172,13 @@ reads:
     carries:
       remote:      {type: bool, facet: data}
       runs_node:   {type: bool, facet: data}
+      # The app can end that node: on a computer. Not on a phone, where the node lives in the app's own process.
+      ends_node:   {type: bool, facet: data}
       any:         {type: bool, facet: data}
       row_current: {type: bool, facet: data}
     where:
       - "setting.any or not setting.row_current"
+      - "setting.runs_node or not setting.ends_node"
 writes:
   # `connect` and `recall` first ask the device at that address what it is (GET /v1/federation/conformance, no session, five
   # seconds at most). One that names no `edition` is of the 0.5 line, on which the app doesn't open (CSD-080 section 2.4):
@@ -218,6 +220,8 @@ instances:
   - {id: outcome, primitive: FieldRow, present: "outcome_shown and (health = ok or stopped)"}
   - {id: url, primitive: FieldRow, of: setting, present: known}
   - {id: place, primitive: Chip, of: setting, present: known}
+  # On a phone, in place of Restart and Stop: how CIRIS is closed.
+  - {id: closes, primitive: FieldRow, of: setting, present: "local_node and not setting.ends_node"}
   - {id: url, primitive: Field, var: address}
   - {id: recent, primitive: ItemRow, of: setting, per: connection, present: has_rows, was: "row_server_recent_$tagSuffix"}
   - {id: current, primitive: Chip, of: setting, per: connection, present: "has_rows and setting.row_current", was: "chip_server_current.$tagSuffix"}
@@ -279,7 +283,7 @@ acts:
         on_ok:   [{ask: setting}]
         on_fail: [{set: {error_closed: false}}, {set: {act_failed: true}}]
   - id: restart
-    present: local_node
+    present: "local_node and setting.ends_node"
     slots: [reason]
     enabled: "not waiting"
     reason: mobile.server_status_connecting
@@ -292,7 +296,7 @@ acts:
         on_ok:   [{set: {waiting: true}}, {set: {outcome_shown: true}}, {ask: setting}, {ask: health}]
         on_fail: [{set: {act_failed: true}}, {ask: health}]
   - id: stop
-    present: "local_node and health in [pending, ok]"
+    present: "local_node and setting.ends_node and health in [pending, ok]"
     slots: [reason]
     enabled: "not waiting"
     reason: mobile.server_status_connecting
@@ -360,9 +364,21 @@ until the person presses Restart here or Try again on Login's banner.
 Connecting elsewhere doesn't start it either, and another device's node is
 watched as ever meanwhile.
 
-**Where the code differs.** In three places: the model can't say that a timed read
-keeps its last answer (`poll-keeps-answer`), on a phone neither Stop nor
-Restart ends the node (`phone-node-not-ended`), and after a connect a part of
+**On a phone neither is offered (0.8).** The node and the AI assistant run in the app's own process, and nothing the app
+can call ends both and lets them start again: the node's own stop route (`:4243`, CIRISServer `src/local_shutdown.rs`) ends
+the node alone, the assistant's `main()` goes on, and nothing could start the node before the app is closed; the
+assistant's route is at `:8080`, where the app sends nothing. A button that says afterwards that it couldn't is worse than
+none. In their place the page says how CIRIS is closed (`txt_server_closes`). Read in CIRISAgent's apps at v3.1.2-stable,
+which are what people install, and not tried on a phone. On Android (`apps/android`, `NodeLifecycle.kt`): 30 s after the
+person leaves, the node sleeps; the service stays on purpose and its notification says "CIRIS is asleep"; swiping the app
+away does not end it (no `onTaskRemoved`), only Android's own limit for such a service does. So the sentence names the
+phone's own way, Apps, CIRIS, Force stop, in the words Android's settings have in each language (AOSP; there are none in
+Hausa and Yoruba, which describe it). On an iPhone (`apps/ios`): swiping the app away ends it. This repository's
+`client/androidApp` and `client/iosApp` are its own hosts and do otherwise. *Asked of CIRISAgent (CIRISClient#714):* one stop at the node's address that ends both,
+and a `main()` that can be called again.
+
+**Where the code differs.** In two places: the model can't say that a timed read
+keeps its last answer (`poll-keeps-answer`), and after a connect a part of
 the app stays with the device it was with (`parts-stay-with-the-first-device`).
 
 ```yaml csd:code_gaps
@@ -372,12 +388,6 @@ the app stays with the device it was with (`parts-stay-with-the-first-device`).
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'while \(watched\) \{\s*\n\s*readNode\(\)\s*\n\s*pace\.pause\(roundMs\)'
-- id: phone-node-not-ended
-  card: 'Stop ends the node this app runs on this device, and Restart ends it and starts it again: on a phone as on a desktop'
-  code: 'on Android and iOS the node runs inside the app''s own process, and the runtime''s shutdown() only forgets it there, so neither press ends it. The app asks the address whether something still answers, and says that CIRIS is still running and that the app couldn''t stop it. Android''s own start can end a running node, through its local shutdown route (PythonRuntime.android.kt, shutdownExistingServer); neither press uses that'
-  issue: 'CIRISClient#714'
-  where: client/shared/src/androidMain/kotlin/ai/ciris/mobile/shared/platform/PythonRuntime.android.kt
-  open_while: 'override val shutdownEndsNode: Boolean get\(\) = false'
 - id: parts-stay-with-the-first-device
   card: 'this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do'
   code: 'Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after "Connected to ..." the app''s requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)'
@@ -398,7 +408,7 @@ these rows was observed on a node for the CSD/5 pass.
 | node-only liveness | `GET :4243/health` | CIRISServer (`src/health.rs`, `plain_health`) | not called by this screen; the endpoint probe asks it (`platform/BackendEndpoint.kt`, `NODE_ONLY_ENDPOINT`) |
 | is a node's read API up | `GET /v1/identity` — unauthenticated | CIRISServer `src/compose.rs:2582`; CIRISAgent `routes/node_identity.py:52` proxies the folded node's, so the client has one address | not called by this screen; **live** elsewhere — `CIRISApiClient.isLocalNodeUp` (from `NodeSwitcherViewModel`), and the desktop runtime's probes (`PythonRuntime.desktop.kt`, which asks `/v1/identity`, then `/v1/system/health`) |
 | attach this install to a Portal-registered record | `POST /v1/setup/connect-node` · `GET /v1/setup/connect-node/status` · `POST /v1/setup/reset-device-auth` | CIRISServer `src/auth/device_auth.rs:371-377` | **not this card's, and no screen calls them today.** Their client methods, `CIRISApiClient.connectToNode`, `pollNodeAuthStatus` and `resetDeviceAuthOnServer`, have no caller; the setup card that named them (CSD-082) was folded into CSD-083 on 2026-12-10. What they return — the template, adapters and stewardship tier an organisation approved — configures the agent at completion; they do not change which node this client talks to |
-| restart / stop the node this app runs | platform runtime control, not HTTP (`PythonRuntime.shutdown`, `startServer`) | CIRISClient (`PythonRuntime.*`) | live on desktop. On Android and iOS `shutdown` does not end the node (`phone-node-not-ended`). The web build runs none (`PythonRuntimeProtocol.runsNode`) and draws neither control |
+| restart / stop the node this app runs | platform runtime control, not HTTP (`PythonRuntime.shutdown`, `startServer`) | CIRISClient (`PythonRuntime.*`) | live on desktop. Not offered on Android and iOS, where `shutdown` does not end the node (§2). The web build runs none (`PythonRuntimeProtocol.runsNode`) and draws neither control |
 | what a remote node's setup state is | `GET /v1/setup/status`, `GET /v1/setup/owned-nodes` | CIRISServer (`src/auth/bootstrap.rs:1865`, `loopback_reads`) | **wrong-host by construction** — both are loopback-only and 403 off-host (`docs/FSD-remote-first-run-claim.md` §3.1, measured on 0.5.190; still loopback-only in v0.7.5's source). This client cannot ask a remote node whether it is set up or whether it has an owner |
 | remembered addresses, and the address set | local storage (`SecureStorage`: `recent_server_connections`, `current_server_url`) | CIRISClient | live; the remembered addresses are read when the app starts and at every opening of the screen, the saved address once, when the app starts |
 
