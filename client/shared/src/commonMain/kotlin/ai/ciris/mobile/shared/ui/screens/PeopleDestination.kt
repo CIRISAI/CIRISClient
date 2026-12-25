@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -328,7 +329,8 @@ internal fun PeopleGroupsSection(
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    var foundOpen by remember { mutableStateOf(false) }
+    // Kept like what the card holds: the section is one item of the page's list, and an item out of view is taken apart (CSD-102 §2.2).
+    var foundOpen by rememberSaveable { mutableStateOf(false) }
     val retry: @Composable () -> Unit = {
         CirisTextButton(localizedString("mobile.common_try_again"), tag = PeopleTags.GROUPS_RETRY, onClick = onRetry)
     }
