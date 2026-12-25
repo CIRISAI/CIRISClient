@@ -43,7 +43,6 @@ import ai.ciris.mobile.shared.ui.screens.files.FileCustodyHost
 import ai.ciris.mobile.shared.viewmodels.CustodyTarget
 import ai.ciris.mobile.shared.viewmodels.FileCustodyViewModel
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.components.ViewerAuthority
 import ai.ciris.mobile.shared.viewmodels.UserChatViewModel
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.shell.composerImePadding
@@ -1366,10 +1365,6 @@ private fun MessageRow(
         Box(modifier = Modifier.fillMaxWidth(0.94f)) {
             AttestationCard(
                 att = att,
-                // `mine` IS the viewer's authority over this row — the op gate
-                // re-checks and the node 403s anyway, so this is a hint, not a
-                // permission.
-                viewer = ViewerAuthority(isHolder = message.mine),
                 onOp = onOp,
                 extraOps = extraOps,
                 // MODERATION IS A DUTY, NOT A ROLE (CIRISServer 6d6239b): read off the live chain, never

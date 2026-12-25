@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1663250 distinct states with this model; TLC
+   The Python explorer reaches 756024 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -19,34 +19,23 @@ Ask_halt(s) == [s EXCEPT !.r_halt = "pending", !.c_halt_standing = "-"]
 Ask_invocations(s) == [s EXCEPT !.r_invocations = "pending", !.c_invocations_kind = "-", !.c_invocations_pending = "-"]
 Ask_lists(s) == [s EXCEPT !.r_lists = "pending", !.c_lists_kind = "-", !.c_lists_any = "-", !.c_lists_standing = "-"]
 Ask_roster(s) == [s EXCEPT !.r_roster = "pending", !.c_roster_kind = "-", !.c_roster_holders = "-"]
-Open_announce(s) == [s EXCEPT !.sheet = "announce"]
-Open_cosign(s) == [s EXCEPT !.sheet = "cosign"]
 Open_drill(s) == [s EXCEPT !.sheet = "drill"]
 Open_drill_node(s) == [s EXCEPT !.sheet = "drill_node"]
 Open_halt_sheet(s) == [s EXCEPT !.sheet = "halt_sheet"]
-Set_dialog_announce(s) == [s EXCEPT !.l_dialog = "announce"]
-Set_dialog_cosign(s) == [s EXCEPT !.l_dialog = "cosign"]
 Set_dialog_details(s) == [s EXCEPT !.l_dialog = "details"]
 Set_dialog_drill(s) == [s EXCEPT !.l_dialog = "drill"]
-Set_dialog_earlier(s) == [s EXCEPT !.l_dialog = "earlier"]
 Set_dialog_halt(s) == [s EXCEPT !.l_dialog = "halt"]
 Set_dialog_none(s) == [s EXCEPT !.l_dialog = "none"]
 Set_edition_other(s) == [s EXCEPT !.l_edition = "other"]
-Set_export_held_false(s) == [s EXCEPT !.l_export_held = "false"]
-Set_export_held_true(s) == [s EXCEPT !.l_export_held = "true"]
 Set_menu_false(s) == [s EXCEPT !.l_menu = "false"]
-Set_target_keys_true(s) == [s EXCEPT !.l_target_keys = "true"]
 Set_write_outcome_error(s) == [s EXCEPT !.l_write_outcome = "error"]
 Set_write_outcome_halt_sent(s) == [s EXCEPT !.l_write_outcome = "halt_sent"]
 Set_write_outcome_notice(s) == [s EXCEPT !.l_write_outcome = "notice"]
 Toggle_menu(s) == [s EXCEPT !.l_menu = IF @ = "true" THEN "false" ELSE "true"]
-Drop_announce_text(s) == [s EXCEPT !.l_announce_text = "blank"]
 Drop_drill_id(s) == [s EXCEPT !.l_drill_id = "blank"]
-Drop_export_held(s) == [s EXCEPT !.l_export_held = "false"]
 Drop_holder(s) == [s EXCEPT !.l_holder = "none"]
 Drop_key_label(s) == [s EXCEPT !.l_key_label = "blank"]
 Drop_menu(s) == [s EXCEPT !.l_menu = "false"]
-Drop_target_keys(s) == [s EXCEPT !.l_target_keys = "false"]
 Drop_usb_folder(s) == [s EXCEPT !.l_usb_folder = "blank"]
 Match_family(s) == TRUE
 Match_roster(s) == TRUE
@@ -59,31 +48,23 @@ Match_lists(s) == TRUE
 Norm(s) ==
     LET n1 == IF (s.l_dialog = "none") THEN s ELSE Drop_menu(s)
         n2 == IF ((n1.l_dialog = "drill") /\ (n1.l_edition = "one")) THEN n1 ELSE Drop_drill_id(n1)
-        n3 == IF (n2.l_dialog = "announce") THEN n2 ELSE Drop_announce_text(n2)
-        n4 == IF ((n3.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((n3.r_roster = "ok") /\ (n3.c_roster_kind = "listed")) /\ (n3.c_roster_holders = "true"))) THEN n3 ELSE Drop_holder(n3)
-        n5 == IF (n4.l_dialog \in {"drill", "announce", "halt", "cosign"}) THEN n4 ELSE Drop_usb_folder(n4)
-        n6 == IF (n5.l_dialog \in {"drill", "halt"}) THEN n5 ELSE Drop_key_label(n5)
-        n7 == IF (n6.l_edition = "one") THEN n6 ELSE Drop_export_held(n6)
-        n8 == IF (n7.l_dialog = "earlier") THEN n7 ELSE Drop_target_keys(n7)
-        n9 == IF ((n8.l_dialog = "drill") /\ (n8.l_edition = "one")) \/ n8.sheet # "drill" THEN n8 ELSE Close(n8)
-        n10 == IF ((n9.l_dialog = "drill") /\ (n9.l_edition = "other")) \/ n9.sheet # "drill_node" THEN n9 ELSE Close(n9)
-        n11 == IF (n10.l_dialog = "announce") \/ n10.sheet # "announce" THEN n10 ELSE Close(n10)
-        n12 == IF (n11.l_dialog = "halt") \/ n11.sheet # "halt_sheet" THEN n11 ELSE Close(n11)
-        n13 == IF (n12.l_dialog = "cosign") \/ n12.sheet # "cosign" THEN n12 ELSE Close(n12)
-    IN  n13
+        n3 == IF ((n2.l_dialog \in {"drill", "halt"}) /\ (((n2.r_roster = "ok") /\ (n2.c_roster_kind = "listed")) /\ (n2.c_roster_holders = "true"))) THEN n2 ELSE Drop_holder(n2)
+        n4 == IF (n3.l_dialog \in {"drill", "halt"}) THEN n3 ELSE Drop_usb_folder(n3)
+        n5 == IF (n4.l_dialog \in {"drill", "halt"}) THEN n4 ELSE Drop_key_label(n4)
+        n6 == IF ((n5.l_dialog = "drill") /\ (n5.l_edition = "one")) \/ n5.sheet # "drill" THEN n5 ELSE Close(n5)
+        n7 == IF ((n6.l_dialog = "drill") /\ (n6.l_edition = "other")) \/ n6.sheet # "drill_node" THEN n6 ELSE Close(n6)
+        n8 == IF (n7.l_dialog = "halt") \/ n7.sheet # "halt_sheet" THEN n7 ELSE Close(n7)
+    IN  n8
 
 Init == st =
         [l_edition |-> "one",
          l_menu |-> "false",
          l_dialog |-> "none",
          l_drill_id |-> "blank",
-         l_announce_text |-> "blank",
          l_holder |-> "none",
          l_usb_folder |-> "blank",
          l_key_label |-> "blank",
          l_write_outcome |-> "none",
-         l_export_held |-> "false",
-         l_target_keys |-> "false",
          r_family |-> "idle",
          c_family_kind |-> "-",
          r_roster |-> "idle",
@@ -151,28 +132,12 @@ Cancel_drill_node ==
     /\ st.sheet = "drill_node"
     /\ st' \in {Norm(t) : t \in {Set_dialog_none(Close(st))}}
 
-Confirm_announce ==
-    /\ st.sheet = "announce"
-    /\ st' \in {Norm(t) : t \in ({Ask_lists(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
-
-Cancel_announce ==
-    /\ st.sheet = "announce"
-    /\ st' \in {Norm(t) : t \in {Set_dialog_none(Close(st))}}
-
 Confirm_halt_sheet ==
     /\ st.sheet = "halt_sheet"
     /\ st' \in {Norm(t) : t \in ({Ask_halt(Set_write_outcome_error(Set_dialog_none(Close(st))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_halt_sent(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
 
 Cancel_halt_sheet ==
     /\ st.sheet = "halt_sheet"
-    /\ st' \in {Norm(t) : t \in {Set_dialog_none(Close(st))}}
-
-Confirm_cosign ==
-    /\ st.sheet = "cosign"
-    /\ st' \in {Norm(t) : t \in ({Ask_invocations(Ask_roster(Set_write_outcome_error(Set_dialog_none(Close(st)))))} \cup {Ask_halt(Ask_lists(Ask_invocations(Ask_roster(Ask_family(Set_write_outcome_notice(Set_dialog_none(Close(st))))))))} \cup {Set_write_outcome_error(Set_dialog_none(Close(st)))})}
-
-Cancel_cosign ==
-    /\ st.sheet = "cosign"
     /\ st' \in {Norm(t) : t \in {Set_dialog_none(Close(st))}}
 
 Edit_drill_id ==
@@ -183,17 +148,9 @@ Edit_drill_id ==
          /\ ~(c = st.l_drill_id /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_drill_id = c]}}
 
-Edit_announce_text ==
-    /\ st.sheet = "none"
-    /\ (st.l_dialog = "announce")
-    /\ TRUE
-    /\ \E c \in {"blank", "filled"} :
-         /\ ~(c = st.l_announce_text /\ (c = "blank"))
-         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_announce_text = c]}}
-
 Pick_holder_pick ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
+    /\ ((st.l_dialog \in {"drill", "halt"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ TRUE
     /\ \E v \in {"none", "picked"} \ {st.l_holder} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_holder = v]}}
@@ -208,21 +165,15 @@ Edit_key_label ==
 
 Edit_usb_folder ==
     /\ st.sheet = "none"
-    /\ (st.l_dialog \in {"drill", "announce", "halt", "cosign"})
+    /\ (st.l_dialog \in {"drill", "halt"})
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_usb_folder /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_usb_folder = c]}}
 
-Press_refresh_one ==
+Press_refresh ==
     /\ st.sheet = "none"
-    /\ (st.l_edition = "one")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_lists(Ask_halt(Ask_invocations(Ask_roster(Ask_family(st)))))}}
-
-Press_refresh_other ==
-    /\ st.sheet = "none"
-    /\ (st.l_edition = "other")
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_lists(Ask_halt(Ask_invocations(Ask_roster(Ask_family(st)))))}}
 
@@ -250,65 +201,11 @@ Press_open_drill ==
     /\ (~((st.l_write_outcome = "halt_sent") /\ (st.r_halt # "ok")))
     /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_drill(st))}}
 
-Press_open_announce ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_announce(st))}}
-
 Press_open_halt ==
     /\ st.sheet = "none"
     /\ (st.l_menu = "true")
     /\ (~((st.l_write_outcome = "halt_sent") /\ (st.r_halt # "ok")))
     /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_halt(st))}}
-
-Press_open_admit ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
-
-Press_open_add_canonical ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
-
-Press_open_bless_ci ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
-
-Press_open_remint ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
-
-Press_open_rescrub ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
-
-Press_open_cosign_paste ==
-    /\ st.sheet = "none"
-    /\ ((st.l_menu = "true") /\ (st.l_edition = "one"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(Set_dialog_earlier(st))}}
-
-Press_open_found ==
-    /\ st.sheet = "none"
-    /\ (((st.l_menu = "true") /\ (st.l_edition = "one")) /\ (~((st.r_family = "ok") /\ (st.c_family_kind = "live"))))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(st)}}
-
-Press_open_confer ==
-    /\ st.sheet = "none"
-    /\ ((((st.l_menu = "true") /\ (st.l_edition = "one")) /\ (st.r_family = "ok")) /\ (st.c_family_kind = "live"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_menu_false(st)}}
 
 Press_drill_submit ==
     /\ st.sheet = "none"
@@ -322,59 +219,17 @@ Press_drill_node_submit ==
     /\ ((((((st.l_dialog = "drill") /\ (st.l_edition = "other")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_key_label # "blank")) /\ (st.l_usb_folder # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_drill_node(st)}}
 
-Press_announce_submit ==
-    /\ st.sheet = "none"
-    /\ (st.l_dialog = "announce")
-    /\ (((((st.l_dialog = "announce") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_usb_folder # "blank")) /\ (st.l_announce_text # "blank"))
-    /\ st' \in {Norm(t) : t \in {Open_announce(st)}}
-
 Press_halt_submit ==
     /\ st.sheet = "none"
     /\ (st.l_dialog = "halt")
     /\ (((((st.l_dialog = "halt") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_key_label # "blank")) /\ (st.l_usb_folder # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_halt_sheet(st)}}
 
-Press_cosign_submit ==
-    /\ st.sheet = "none"
-    /\ (st.l_dialog = "cosign")
-    /\ ((((st.l_dialog = "cosign") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_usb_folder # "blank"))
-    /\ st' \in {Norm(t) : t \in {Open_cosign(st)}}
-
 Press_sheet_close ==
     /\ st.sheet = "none"
-    /\ (st.l_dialog \in {"drill", "announce", "halt", "cosign"})
+    /\ (st.l_dialog \in {"drill", "halt"})
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_dialog_none(st)}}
-
-Press_cosign_open ==
-    /\ st.sheet = "none"
-    /\ (((st.l_edition = "one") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true"))) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_dialog_cosign(st)}}
-
-Press_earlier_pick ==
-    /\ st.sheet = "none"
-    /\ (st.l_dialog = "earlier")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_target_keys_true(st)}}
-
-Press_earlier_partial ==
-    /\ st.sheet = "none"
-    /\ (st.l_dialog = "earlier")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_export_held_true(Set_dialog_none(st))}}
-
-Press_earlier_close ==
-    /\ st.sheet = "none"
-    /\ (st.l_dialog = "earlier")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_dialog_none(st)}}
-
-Press_export_dismiss ==
-    /\ st.sheet = "none"
-    /\ (st.l_export_held = "true")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_export_held_false(st)}}
 
 Press_details_open ==
     /\ st.sheet = "none"
@@ -398,44 +253,22 @@ Next ==
     \/ Cancel_drill
     \/ Confirm_drill_node
     \/ Cancel_drill_node
-    \/ Confirm_announce
-    \/ Cancel_announce
     \/ Confirm_halt_sheet
     \/ Cancel_halt_sheet
-    \/ Confirm_cosign
-    \/ Cancel_cosign
     \/ Edit_drill_id
-    \/ Edit_announce_text
     \/ Pick_holder_pick
     \/ Edit_key_label
     \/ Edit_usb_folder
-    \/ Press_refresh_one
-    \/ Press_refresh_other
+    \/ Press_refresh
     \/ Press_edition_probed_other
     \/ Press_back
     \/ Press_new
     \/ Press_open_drill
-    \/ Press_open_announce
     \/ Press_open_halt
-    \/ Press_open_admit
-    \/ Press_open_add_canonical
-    \/ Press_open_bless_ci
-    \/ Press_open_remint
-    \/ Press_open_rescrub
-    \/ Press_open_cosign_paste
-    \/ Press_open_found
-    \/ Press_open_confer
     \/ Press_drill_submit
     \/ Press_drill_node_submit
-    \/ Press_announce_submit
     \/ Press_halt_submit
-    \/ Press_cosign_submit
     \/ Press_sheet_close
-    \/ Press_cosign_open
-    \/ Press_earlier_pick
-    \/ Press_earlier_partial
-    \/ Press_earlier_close
-    \/ Press_export_dismiss
     \/ Press_details_open
     \/ Press_details_close
 Spec == Init /\ [][Next]_st
@@ -449,28 +282,19 @@ Inv_L11_answer_is_about_its_question ==
 Inv_L12_drill_from_drill_shown_is_sent ==
     st.sheet = "drill" =>
     /\ (((st.l_dialog = "drill") /\ (st.l_edition = "one")))
-    /\ (((st.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
+    /\ (((st.l_dialog \in {"drill", "halt"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
     /\ ((st.l_dialog \in {"drill", "halt"}))
-    /\ ((st.l_dialog \in {"drill", "announce", "halt", "cosign"}))
+    /\ ((st.l_dialog \in {"drill", "halt"}))
 Inv_L12_drill_node_from_drill_node_shown_is_sent ==
     st.sheet = "drill_node" =>
-    /\ (((st.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
+    /\ (((st.l_dialog \in {"drill", "halt"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
     /\ ((st.l_dialog \in {"drill", "halt"}))
-    /\ ((st.l_dialog \in {"drill", "announce", "halt", "cosign"}))
-Inv_L12_announce_from_announce_shown_is_sent ==
-    st.sheet = "announce" =>
-    /\ ((st.l_dialog = "announce"))
-    /\ (((st.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
-    /\ ((st.l_dialog \in {"drill", "announce", "halt", "cosign"}))
+    /\ ((st.l_dialog \in {"drill", "halt"}))
 Inv_L12_halt_from_halt_sheet_shown_is_sent ==
     st.sheet = "halt_sheet" =>
-    /\ (((st.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
+    /\ (((st.l_dialog \in {"drill", "halt"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
     /\ ((st.l_dialog \in {"drill", "halt"}))
-    /\ ((st.l_dialog \in {"drill", "announce", "halt", "cosign"}))
-Inv_L12_concur_from_cosign_shown_is_sent ==
-    st.sheet = "cosign" =>
-    /\ (((st.l_dialog \in {"drill", "announce", "halt", "cosign"}) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))))
-    /\ ((st.l_dialog \in {"drill", "announce", "halt", "cosign"}))
+    /\ ((st.l_dialog \in {"drill", "halt"}))
 Inv_L2_halt_exactly_one_state ==
     TRUE =>
     /\ ((st.r_halt = "idle") \/ (st.r_halt = "pending") \/ (st.r_halt = "failed") \/ ((st.r_halt = "ok") /\ (st.c_halt_standing = "unreadable")) \/ ((st.r_halt = "ok") /\ (st.c_halt_standing = "clear")) \/ ((st.r_halt = "ok") /\ (st.c_halt_standing = "in_force")))
@@ -596,72 +420,6 @@ Inv_L3_pending_honest_zero ==
     /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "not_mounted")) => st.r_invocations = "ok")
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (~(st.c_invocations_pending = "true"))) => st.r_invocations = "ok")
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
-Inv_L2_canonical_exactly_one_state ==
-    (st.l_edition = "one") =>
-    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "idle") /\ (st.r_lists = "pending"))
-    /\ ~((st.r_lists = "idle") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "pending") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-Inv_L3_canonical_honest_zero ==
-    (st.l_edition = "one") =>
-    /\ ((st.r_lists = "idle") => st.r_lists = "idle")
-    /\ ((st.r_lists = "pending") => st.r_lists = "pending")
-    /\ ((st.r_lists = "failed") => st.r_lists = "failed")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) => st.r_lists = "ok")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
-Inv_L2_coscrub_exactly_one_state ==
-    (st.l_edition = "one") =>
-    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "idle") /\ (st.r_lists = "pending"))
-    /\ ~((st.r_lists = "idle") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "pending") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-Inv_L3_coscrub_honest_zero ==
-    (st.l_edition = "one") =>
-    /\ ((st.r_lists = "idle") => st.r_lists = "idle")
-    /\ ((st.r_lists = "pending") => st.r_lists = "pending")
-    /\ ((st.r_lists = "failed") => st.r_lists = "failed")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) => st.r_lists = "ok")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
 Inv_L2_history_exactly_one_state ==
     TRUE =>
     /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
@@ -700,6 +458,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")) => st.r_roster = "ok")
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
-    /\ (((~(st.l_edition = "one")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((~(st.l_edition = "one")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true"))) /\ (st.c_lists_standing = "true")) => st.r_lists = "ok")
+    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
+    /\ (((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) /\ (st.c_lists_standing = "true")) => st.r_lists = "ok")
 ================================================================

@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.ui.screens.federation.ConstitutionalScreen
 import ai.ciris.mobile.shared.viewmodels.AccordRead
 import ai.ciris.mobile.shared.viewmodels.AccordViewModel
-import ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -34,8 +33,9 @@ import kotlin.test.assertTrue
 
 /**
  * **The accord page over a device that answers as CIRISServer 0.7.8 does** (CSD-067, `src/accord_waiting.rs`): what waits
- * for another holder and what is history, a refusal beside a failure, and why a holder's button is off. No act is ever
- * sent: a halt and a drill need a security key, and nothing here presses their button while it is on.
+ * for another holder and what is history, a refusal beside a failure, and why a holder's act or its button is off. A halt
+ * and a drill need a security key, and nothing here presses their button while it is on: where it matters how one ended,
+ * the view model is asked for it, and the stand-in for the device answers.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccordPageDrawnTest {
@@ -66,6 +66,7 @@ class AccordPageDrawnTest {
     private fun event(id: String, kind: String, wire: String, at: String, more: String = "") =
         """"row_id":"$id","kind":"$kind","invocation_kind":"$wire","signer":"$one","signer_holder":true,"asserted_at_ms":1,"asserted_at":"$at","accord_root":"humanity-accord","withdrawn":false$more"""
 
+    private val notHalted = 200 to """{"halted":false,"lapsed":false,"halt":null,"record":null}"""
     private val halt = event(HALT, "halt", "CONSTITUTIONAL", "2026-12-20T07:00:00+00:00", ""","in_force_here":false,"standing_reading":"this_node"""")
     private val drill = event(DRILL, "drill", "drill", "2026-12-21T07:00:00+00:00")
     private val confirming = event(VOICE, "confirmed", "lifecycle:confirmed", "2026-12-22T07:00:00+00:00")
@@ -82,7 +83,7 @@ class AccordPageDrawnTest {
         FirstRunKit.arm()
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:${device.address.port}")
-        answers["GET /v1/accord/halt-status"] = 200 to """{"halted":false,"lapsed":false,"halt":null,"record":null}"""
+        answers["GET /v1/accord/halt-status"] = notHalted
         answers["GET /v1/accord/holders"] = 200 to """{"holders":[{"identity_ref":"$one","hardware_class":"YubiKey_5_FIPS","pq_custody":"removable_offline","record":"00"}]}"""
         answers["GET /v1/accord/invocations"] = 200 to """{"invocations":[],"halt_standing":"…"}"""
         answers["GET /v1/accord/events"] = events()
@@ -118,18 +119,33 @@ class AccordPageDrawnTest {
     /** One press, once the control takes one: what turns it on again can be drawn a frame before it is on. */
     private fun FirstRunKit.Scene.press(tag: String) = until("$tag takes no press") { TestAutomation.triggerClick(tag) }
 
-    private fun page(edition: NodeEdition = NodeEdition.EDITION_2, use: (FirstRunKit.Scene, AccordViewModel) -> Unit) {
+    private fun page(use: (FirstRunKit.Scene, AccordViewModel) -> Unit) {
         val api = CIRISApiClient(CIRISApiClient.LOCAL_NODE_URL, "owner-token")
-        val vm = AccordViewModel(api, edition = { edition }).also { made += it }
-        val genesis = FinalGenesisViewModel(api).also { made += it }
+        val vm = AccordViewModel(api, edition = { NodeEdition.EDITION_2 }).also { made += it }
         FirstRunKit.Scene(1000, 2600, 1f) {
-            FirstRunKit.Themed { AccordScreen(vm, genesis, onBack = {}, nodeEdition = edition) }
+            FirstRunKit.Themed { AccordScreen(vm, onBack = {}, nodeEdition = NodeEdition.EDITION_2) }
         }.use { scene ->
             scene.until("the page still loads") {
                 !vm.loading.value && listOf("state_accord_pending", "state_accord_history").none { text(it) in listOf(null, "loading") }
             }
             scene.frames(3)
             use(scene, vm)
+        }
+    }
+
+    /** The menu of [row] in [list], with these two answers, holds the two acts of a row, and its history opens. */
+    private fun theMenuOf(row: String, list: String, invocations: String, listed: Pair<Int, String>) {
+        answers["GET /v1/accord/invocations"] = 200 to invocations
+        answers["GET /v1/accord/events"] = listed
+        FirstRunKit.registered.clear()
+        page { scene, _ ->
+            assertEquals("populated", text(list))
+            scene.press("card_menu_$row")
+            scene.until("$list: no menu") { has("mi_op_view_$row") }
+            scene.frames(3)
+            assertEquals(setOf("mi_op_view_$row", "mi_op_history_$row"), FirstRunKit.registered.keys.filter { it.startsWith("mi_op_") }.toSet(), list)
+            scene.press("mi_op_history_$row")
+            scene.until("$list: no history") { has("dialog_att_history") }
         }
     }
 
@@ -161,39 +177,54 @@ class AccordPageDrawnTest {
     }
 
     /**
-     * No device of today takes a second voice from here, so none is asked for. A voice that waits is drawn in both lists and its
-     * two menus have one name, so each list is opened alone; the menu's last act is waited for before one is said to be missing.
+     * A row is read and its history looked at. No device of today takes a second voice from here, or any other act on a row,
+     * so its menu has those two and no other, not even one that is off. A voice that waits is drawn in both lists and its
+     * two menus have one name, so each list is opened alone.
      */
     // csd-case: CSD-067 invocations.kind=listed
     @Test
-    fun coSignIsNotOfferedWhereNoRouteTakesAVoice() {
+    fun aRowsMenuHoldsWhatCanBeDoneWithTheRowAndNothingElse() {
+        val none = """{"invocations":[],"halt_standing":"…"}"""
         val waiting = """{"invocations":[${counted(confirming, VOICE, false, "\"$one\"", 2)}],"halt_standing":"…"}"""
-        for ((list, invocations, listed) in listOf(
-            Triple("state_accord_pending", waiting, events()),
-            Triple("state_accord_history", """{"invocations":[],"halt_standing":"…"}""", events(confirming)),
-        )) {
-            answers["GET /v1/accord/invocations"] = 200 to invocations
-            answers["GET /v1/accord/events"] = listed
-            FirstRunKit.registered.clear()
-            page { scene, _ ->
-                assertEquals("populated", text(list))
-                assertEquals("empty", text(if (list == "state_accord_pending") "state_accord_history" else "state_accord_pending"))
-                scene.press("card_menu_$VOICE")
-                scene.until("$list: the row's menu isn't whole") { has("mi_op_view_$VOICE") && has("mi_op_recant_$VOICE") }
-                assertFalse(has("mi_op_cosign_$VOICE"), "$list offers a voice nobody takes")
-            }
-        }
+        theMenuOf(VOICE, "state_accord_pending", waiting, events())
+        theMenuOf(VOICE, "state_accord_history", none, events(confirming))
+        theMenuOf(HALT, "state_accord_history", none, events(halt))
+        theMenuOf(one, "state_accord_holders", none, events())
     }
 
-    // csd-case: CSD-067 invocations.kind=listed
+    /** While nobody knows whether the last halt or drill was recorded neither is offered again, and each row says why. */
+    // csd-case: CSD-067 write.halt=failed
+    // csd-case: CSD-067 drill_node=failed
     @Test
-    fun theEarlierMeshStillOffersCoSign() {
-        answers["GET /v1/accord-holders"] = 200 to """{"threshold":2,"holders":[{"key_id":"h1","pubkey_ed25519_base64":"AA"}]}"""
-        answers["GET /v1/accord/invocations"] = 200 to """{"invocations":[{"invocation_kind":"drill","invocation_id":"d1","quorum_met":false,"valid_signers":["h1"],"quorum_threshold":2}]}"""
-        page(NodeEdition.EDITION_1) { scene, _ ->
-            assertTrue(has("row_accord_invocation.d1"))
-            scene.press("card_menu_d1")
-            scene.until("the row has no menu") { has("mi_op_cosign_d1") }
+    fun aHaltAndADrillThatAreHeldBackSayWhy() {
+        for ((act, answer, said) in listOf(
+            Triple("halt", 504 to "", "accord_halt_no_answer"),
+            Triple("drill", 504 to "", "accord_drill_no_answer"),
+            Triple("halt", 200 to "{}", "accord_halt_accepted_reading"), // accepted, and no word on whether it is in force
+        )) {
+            answers["GET /v1/accord/halt-status"] = notHalted
+            answers["POST /v1/accord/$act"] = answer
+            FirstRunKit.registered.clear()
+            page { scene, vm ->
+                answers["GET /v1/accord/halt-status"] = 500 to ""
+                vm.setHolderKeyLabel("A1")
+                if (act == "halt") vm.initiateHalt(one, "/media/usb", "dummy-pin") else vm.initiateDrill("", one, "/media/usb", "dummy-pin")
+                scene.until("$said: nothing is held back") { vm.haltOutcomeUnknown.value && !vm.busy.value }
+                scene.press("btn_accord_new")
+                for (row in listOf("drill", "halt")) {
+                    scene.until("$said: $row is off in silence") { text("mi_new_${row}__reason") == words(said) }
+                    assertFalse(TestAutomation.triggerClick("mi_new_$row"), "$said: $row takes a press")
+                }
+
+                // The halt is read: the menu, still open, offers both again and has nothing to explain.
+                answers["GET /v1/accord/halt-status"] = notHalted
+                vm.refresh()
+                scene.until("$said: still held back") { !has("mi_new_drill__reason") && !has("mi_new_halt__reason") }
+                scene.press("mi_new_halt")
+                scene.until("$said: no dialog") { has("btn_scrub_submit_halt") }
+            }
+            assertEquals(1, asked.count { it == "POST /v1/accord/$act" }, "$said: sent again: $asked")
+            asked.clear()
         }
     }
 
@@ -276,6 +307,7 @@ class AccordPageDrawnTest {
         for (act in listOf("drill", "halt")) {
             scene.press("btn_accord_new")
             scene.until("no menu") { has("mi_new_$act") }
+            assertFalse(has("mi_new_${act}__reason"), "an act that is on has nothing to explain")
             scene.press("mi_new_$act")
             scene.until("no dialog") { has("btn_scrub_submit_$act") }
             assertEquals(words("accord_sign_as_holder_needed"), text("btn_scrub_submit_${act}__reason"))

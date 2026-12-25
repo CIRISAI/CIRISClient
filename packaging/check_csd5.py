@@ -3101,12 +3101,9 @@ PREFIX_CALLEES: dict[str, list[str]] = {
     "OwnerDelegationPicker": ["row_{p}_owner_delegation", "opt_{p}_owner_delegation_$i",
                               "text_{p}_no_owner_delegation", "input_{p}_delegation_id",
                               "text_{p}_delegation_fallback"],                         # SelfReaderOpsSection.kt
-    "ConfirmDestructive": ["destructive_sheet_{p}", "input_destructive_digest_{p}",
-                           "btn_destructive_confirm_{p}", "btn_destructive_cancel_{p}"],  # AttestationSheets.kt
     "HolderSignInputs": _HOLDER,                                                       # AttestationSheets.kt
     "HardwareScrubSheet": ["scrub_sheet_{p}", "input_scrub_module_{p}", "btn_scrub_submit_{p}",
                            "btn_scrub_submit_{p}__reason", "btn_scrub_cancel_{p}"] + _HOLDER,  # AttestationSheets.kt
-    "TargetPicker": ["dd_target_{p}", "mi_target_{p}_$n", "accord_target_resolved_{p}"],  # AccordScreen.kt
     "CeremonyBlock": ["ceremony_{p}", "{p}_signed_of", "{p}_signer_$signer", "btn_{p}_sign",
                       "btn_{p}_refuse"],                                               # primitives/CeremonyBlock.kt
     "EvictionIncompleteBlock": ["{p}_incomplete", "{p}_part_$index", "btn_{p}_retry", "btn_{p}_dismiss",

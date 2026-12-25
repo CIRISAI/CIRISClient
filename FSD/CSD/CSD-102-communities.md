@@ -858,13 +858,10 @@ envelope route returns. Calling both would sign the same change twice.
   duty: a community's duties come from its own authority set (CC 3.4.7.3 "Who
   confers"); the trust-root community's authority set (`ciris-canonical`'s)
   covers only `infra:serve`, `infra:attest` and the root's own room, CC 4.5.4
-  iv–v (O14, ruled by Eric 2026-11-21). CSD-090's accord route
-  (`/v1/accord/duty/propose`) is retired for this purpose and that card is to be
-  re-homed (O3); the accord router still mounts the route on a 0.6 node,
-  loopback only, and nothing here calls it. A minor cannot be appointed: a
+  iv–v (O14, ruled by Eric 2026-11-21). A minor cannot be appointed: a
   delegation onto a minor-band user confers no duty (CC `bf02d42`,
   `minor_cannot_hold_duty`). No route confers a room-scoped duty from its founder
-  yet. Stated on the card (`txt_community_appoint_unavailable`).
+  yet (CIRISClient#441). Stated on the card (`txt_community_appoint_unavailable`).
 * **The removal count is the node's, drawn as sent.** The room row's
   `removal.voices_needed` is shown exactly (`community_removal_voices_needed`,
   `txt_community_removal_voices`); null says a removal cannot be decided in

@@ -14,7 +14,6 @@ import ai.ciris.mobile.shared.ui.components.AttOp
 import ai.ciris.mobile.shared.ui.components.AttStatus
 import ai.ciris.mobile.shared.ui.components.Attestation
 import ai.ciris.mobile.shared.ui.components.HistoryStep
-import ai.ciris.mobile.shared.ui.components.ViewerAuthority
 import ai.ciris.mobile.shared.ui.components.disabledReasonKey
 import ai.ciris.mobile.shared.ui.components.enabledFor
 import androidx.lifecycle.ViewModel
@@ -97,26 +96,24 @@ class ChatRevisionsTest {
 
     @Test
     fun theRevisionOpsAreExactlyWhatTheNodeGrantsThisViewer() {
-        val viewer = ViewerAuthority(isHolder = true)
         val all = message(setOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant))
         listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant).forEach {
-            assertTrue(it.enabledFor(all, viewer), "$it granted by viewer_ops")
+            assertTrue(it.enabledFor(all), "$it granted by viewer_ops")
             assertNull(it.disabledReasonKey(all))
         }
         val someoneElses = message(emptySet())
         listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant).forEach {
-            assertFalse(it.enabledFor(someoneElses, viewer), "$it not granted: not the author, or not live")
+            assertFalse(it.enabledFor(someoneElses), "$it not granted: not the author, or not live")
             assertEquals("mobile.chat_op_not_permitted", it.disabledReasonKey(someoneElses))
         }
         val oldNode = message(null)
         listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant).forEach {
-            assertFalse(it.enabledFor(oldNode, viewer))
+            assertFalse(it.enabledFor(oldNode))
             assertEquals("mobile.chat_op_no_route", it.disabledReasonKey(oldNode), "said only when the node gives no judgement")
         }
-        // A canonical's ops are unchanged.
-        val canonical = Attestation(id = "c", kind = AttKind.Canonical, status = AttStatus.Active, badge = "C")
-        assertTrue(AttOp.Withdraw.enabledFor(canonical, viewer))
-        assertFalse(AttOp.Recant.enabledFor(canonical, viewer))
+        // The three are a message's: no other row has them, whatever it is given.
+        val invocation = Attestation(id = "c", kind = AttKind.Invocation, status = AttStatus.Active, badge = "C", allowedOps = setOf(AttOp.Withdraw))
+        listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant).forEach { assertFalse(it.enabledFor(invocation), "$it on an accord row") }
     }
 
     @Test

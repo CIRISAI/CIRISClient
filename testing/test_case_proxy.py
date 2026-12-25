@@ -288,7 +288,7 @@ class Derivation(unittest.TestCase):
 
     def test_an_act_no_control_is_drawn_for_is_neither_pressed_nor_looked_for(self) -> None:
         """By its name (`entry`, `poll`), or because the comment above it says it is not a press."""
-        for cid, act, itself in (("CSD-109", "requests_poll", True), ("CSD-094", "device_poll", True), ("CSD-067", "refresh_one", True),
+        for cid, act, itself in (("CSD-109", "requests_poll", True), ("CSD-094", "device_poll", True), ("CSD-067", "refresh", True),
                                  ("CSD-071", "load_more", False), ("CSD-087", "retry_probe", False), ("CSD-005", "refresh", False)):
             card = cf.load_card(cid)
             self.assertIs(cf._by_itself(card, next(i for i in card.model.instances if i["id"] == act)), itself, f"{cid} {act}")
@@ -925,21 +925,21 @@ class WhileTheAppStarts(ProxyCase):
 
 
 class BehindAnAnswer(ProxyCase):
-    """The pages that are there only when the node says what the node of a run does not say (Add a CIRIS ID, the accord's two older pages),
-    and the writes that come one after the other from one press."""
+    """The page that is there only when the node says what the node of a run does not say (Add a CIRIS ID), and the writes that come one after
+    the other from one press."""
 
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        cls.text = {c: (cf.OVERLAYS / f"{c}.yaml").read_text(encoding="utf-8") for c in ("CSD-086", "CSD-090", "CSD-069")}
-        cls.cases = {k: v for c, text in cls.text.items() for k, v in written(c, text).items()}
+        cls.text = (cf.OVERLAYS / "CSD-086.yaml").read_text(encoding="utf-8")
+        cls.cases = written("CSD-086", cls.text)
 
-    def without(self, cid: str, change) -> dict:
-        """The cases of this card under its overlay, its writes changed."""
+    def without(self, change) -> dict:
+        """The cases of the card under its overlay, its writes changed."""
         import yaml
-        doc = yaml.safe_load(self.text[cid])
+        doc = yaml.safe_load(self.text)
         change(doc["merge"]["inputs"]["writes"])
-        return written(cid, yaml.safe_dump(doc))
+        return written("CSD-086", yaml.safe_dump(doc))
 
     def test_the_app_is_started_with_what_a_page_needs(self) -> None:
         standing, did, said = {}, [], {"GET /v1/notes": {"status": 200, "body": {"notes": ["x"]}}}
@@ -959,23 +959,16 @@ class BehindAnAnswer(ProxyCase):
         self.assertIn("cannot start the app", _Live(app, self.ctl).stand(said))
 
     def test_no_other_page_is_left_for_one_of_these(self) -> None:
-        # Accord is where two of them open from, and the first of all by name: its own cases would wait for a page this node never has
+        # by name it is the next after Accord, whose own cases would wait for a page this node never has
         hops = cf.deeper(nav_map.hops_for(has_agent=False))
         away = {s: cf._elsewhere(s, hops) for s in hops if s not in cf.started() and s not in cf.signed_out()}
         self.assertIsNotNone(away["Accord"])
         self.assertEqual({s: a for s, a in away.items() if a and (cf.answered(a) or a in cf.signed_out() or a in cf.started())}, {})
 
-    def test_where_it_stands_and_how_it_is_opened_again(self) -> None:
-        duty, fedid = self.cases["CSD-090 source=empty"], self.cases["CSD-086 mint=failed"]
-        self.assertEqual(duty["setup"]["reach"][-2:], ["btn_accord_new", "mi_new_confer_duty"])
-        self.assertNotIn("edition", duty["setup"]["answered"]["GET /v1/federation/conformance"]["body"])
-        self.assertIsNone(fedid["setup"]["answered"]["GET /v1/setup/owned-nodes"]["body"]["owner"])
-        # with the case's answer armed only the last press is taken: the way there asks for the family too
-        self.assertEqual((duty["setup"]["step_back"], duty["setup"]["come_back"]), ({"screen": "Accord", "reach": ["btn_duty_back"]}, ["btn_accord_new", "mi_new_confer_duty"]))
-        app = FakeApp(self.proxy.url)
-        live = _Live(app, self.ctl, close=lambda: None, start=lambda: None)
-        cf.drive_case(duty, live)
-        self.assertEqual([w[1] for w in live.walked[-2:]], [["btn_duty_back"], ["btn_accord_new", "mi_new_confer_duty"]])
+    def test_where_it_stands(self) -> None:
+        setup = self.cases["CSD-086 mint=failed"]["setup"]
+        self.assertEqual(setup["reach"][-2:], ["btn_nodes_view_list", "btn_add_federation_id"])
+        self.assertIsNone(setup["answered"]["GET /v1/setup/owned-nodes"]["body"]["owner"])
 
     def test_a_write_the_app_sends_after_another(self) -> None:
         refused, done, first = (self.cases[f"CSD-086 {k}"] for k in ("root=refused", "root=done", "mint=done"))
@@ -994,37 +987,19 @@ class BehindAnAnswer(ProxyCase):
         self.assertEqual([b[1] for b in self.cases["CSD-086 promote=done"]["armed"]["beside"]], ["/v1/self/identity", "/v1/self/upgrade-owner"])
         never = {tuple(n) for n in self.cases["CSD-086 promote=done"]["never"]}
         self.assertEqual(never, {("POST", "/v1/self/identity"), ("POST", "/v1/self/upgrade-owner"), ("POST", "/v1/federation/announce")})
-        unsaid = self.without("CSD-086", lambda writes: writes["root"].pop("done"))
+        unsaid = self.without(lambda writes: writes["root"].pop("done"))
         self.assertEqual({k: unsaid[f"CSD-086 {k}"]["underivable"]["reason"] for k in ("root=done", "mint=done", "promote=done", "promote=failed")},
                          {"root=done": cf.R_NEVER, "mint=done": cf.R_ANSWER, "promote=done": cf.R_ANSWER, "promote=failed": cf.R_ANSWER})
         self.assertTrue(unsaid["CSD-086 root=failed"]["derivable"])                                    # what comes before it is said
-        self.assertRaises(SystemExit, self.without, "CSD-086", lambda writes: writes["root"].update(after="nothing"))
+        self.assertRaises(SystemExit, self.without, lambda writes: writes["root"].update(after="nothing"))
 
     def test_a_page_that_opens_over_one_answer_only(self) -> None:
         self.assertEqual({self.cases[f"CSD-086 owned{k}"]["underivable"]["reason"] for k in ("=ok", "=failed", ".answer=listed")}, {cf.R_TRIGGER})
 
-    def test_a_write_that_can_be_pressed_only_after_another(self) -> None:
-        case = self.cases["CSD-090 cosign=refused"]
-        self.assertEqual([p["id"] for p in case["check"]["probes"]], ["first-menu-holder", "first-pick-holder", "first-fill-usb", "first-propose", "act"])
-        self.assertEqual((case["armed"]["before"], case["armed"]["path"], [b[1] for b in case["armed"]["beside"]]),
-                         ("first-propose", "/v1/accord/duty/cosign", ["/v1/accord/duty/propose"]))
-        self.assertEqual((act_of(case)["act"]["tags"], fact(case, "drawn", "FieldRow error")["expect"]), (["btn_duty_cosign"], "present"))
-        self.assertEqual(fact(self.cases["CSD-090 cosign=done:adopted"], "drawn", "FieldRow adopted")["expect"], "present")
-        self.assertRaises(SystemExit, self.without, "CSD-090", lambda writes: writes["cosign"].update(once="cosign"))
-        lone = self.without("CSD-090", lambda writes: writes["propose"].pop("done"))["CSD-090 cosign=refused"]["underivable"]
-        self.assertIn("comes after `propose` = done", lone["missing"])
-
-    def test_a_row_of_a_menu_and_a_field_no_run_types(self) -> None:
-        probes = {p["id"]: p["act"] for p in self.cases["CSD-090 propose=done"]["check"]["probes"]}
-        self.assertEqual((probes["menu-holder"]["by_clicking"], probes["pick-holder"]["tags"][-1]), ([["dd_scrub_holder_duty"]], "mi_scrub_holder_duty_.+"))
-        self.assertEqual(sorted(probes), ["act", "fill-usb", "menu-holder", "pick-holder"])             # no PIN, and the owner's key stands there already
-        self.assertNotIn("Action roster_full", [f.get("what") for f in act_of(self.cases["CSD-069 provision=done"])["facts"]])
-        self.assertRaises(SystemExit, written, "CSD-069", self.text["CSD-069"].replace("by_itself: [edition_probed_other,", "by_itself: [nobody,"))
-
     def test_a_state_is_no_secret_and_a_secret_is(self) -> None:
-        app = _Starting(self.proxy.url, self.ctl, {"state_duty_token": "populated", "input_share_token": "s3cret", "state_x_password": "hunter"})
+        app = _Starting(self.proxy.url, self.ctl, {"state_x_token": "populated", "input_share_token": "s3cret", "state_x_password": "hunter"})
         app.at = "Startup"
-        self.assertEqual(_Live(app, self.ctl).tree(), {"state_duty_token": "populated", "input_share_token": "", "state_x_password": ""})
+        self.assertEqual(_Live(app, self.ctl).tree(), {"state_x_token": "populated", "input_share_token": "", "state_x_password": ""})
 
     def test_the_order_of_a_run(self) -> None:
         plain = {**self.cases["CSD-086 root=done"], "case_id": "plain", "setup": {}}

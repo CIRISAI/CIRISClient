@@ -7,7 +7,7 @@
  "card": "CSD-067",
  "surface": "accord",
  "registry_draft": 7,
- "distinct_states": 1663250,
+ "distinct_states": 756024,
  "context": [],
  "locals": {
   "edition": {
@@ -27,10 +27,7 @@
    "values": [
     "none",
     "drill",
-    "announce",
     "halt",
-    "cosign",
-    "earlier",
     "details"
    ],
    "lives_while": null
@@ -39,21 +36,17 @@
    "type": "text",
    "lives_while": "dialog = drill and edition = one"
   },
-  "announce_text": {
-   "type": "text",
-   "lives_while": "dialog = announce"
-  },
   "holder": {
    "type": "enum",
    "values": [
     "none",
     "picked"
    ],
-   "lives_while": "dialog in [drill, announce, halt, cosign] and has_holders"
+   "lives_while": "dialog in [drill, halt] and has_holders"
   },
   "usb_folder": {
    "type": "text",
-   "lives_while": "dialog in [drill, announce, halt, cosign]"
+   "lives_while": "dialog in [drill, halt]"
   },
   "key_label": {
    "type": "text",
@@ -68,14 +61,6 @@
     "error"
    ],
    "lives_while": null
-  },
-  "export_held": {
-   "type": "bool",
-   "lives_while": "edition = one"
-  },
-  "target_keys": {
-   "type": "bool",
-   "lives_while": "dialog = earlier"
   }
  },
  "reads": {
@@ -204,9 +189,7 @@
   "has_pending": "invocations_listed and invocations.pending",
   "drill_ready": "dialog = drill and edition = one and has_holders and holder = picked and key_label != blank and usb_folder != blank and drill_id != blank",
   "drill_node_ready": "dialog = drill and edition = other and has_holders and holder = picked and key_label != blank and usb_folder != blank",
-  "announce_ready": "dialog = announce and has_holders and holder = picked and usb_folder != blank and announce_text != blank",
   "halt_ready": "dialog = halt and has_holders and holder = picked and key_label != blank and usb_folder != blank",
-  "cosign_ready": "dialog = cosign and has_holders and holder = picked and usb_folder != blank",
   "halt_standing_known": "not (write_outcome = halt_sent and halt != ok)",
   "edition_one": "edition = one",
   "any_failed": "family = failed or roster = failed or invocations = failed or halt = failed or lists = failed"
@@ -311,55 +294,6 @@
     "path": "/v1/accord/drill"
    }
   },
-  "announce": {
-   "family": "accord:invoke:notify:{notify_id}",
-   "verb": "attest",
-   "scope": "federation",
-   "confirm": true,
-   "confirm_mode": "sheet",
-   "sends": [
-    "announce_text",
-    "holder",
-    "usb_folder"
-   ],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "announce",
-     "primitive": "ConfirmSheet",
-     "tags": {
-      "root": "sheet_accord_announce",
-      "fact_1": "sheet_accord_announce__fact_1",
-      "fact_2": "sheet_accord_announce__fact_2",
-      "fact_3": "sheet_accord_announce__fact_3",
-      "note": "sheet_accord_announce__note",
-      "confirm": "sheet_accord_announce__confirm",
-      "cancel": "sheet_accord_announce__cancel"
-     },
-     "shows": [],
-     "sent_from": "confirm",
-     "while": "dialog = announce",
-     "opened_by": [
-      {
-       "id": "announce_submit",
-       "present": "dialog = announce",
-       "enabled": "announce_ready",
-       "per": null,
-       "tags": {
-        "root": "btn_accord_announce_submit",
-        "reason": "btn_accord_announce_submit__reason"
-       }
-      }
-     ]
-    }
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/accord/announce"
-   }
-  },
   "halt": {
    "family": "accord:invoke:constitutional:{halt_id}",
    "verb": "attest",
@@ -407,54 +341,6 @@
    "via": {
     "verb": "POST",
     "path": "/v1/accord/halt"
-   }
-  },
-  "concur": {
-   "family": "accord:invoke:constitutional:{halt_id}",
-   "verb": "attest",
-   "scope": "federation",
-   "confirm": true,
-   "confirm_mode": "sheet",
-   "sends": [
-    "holder",
-    "usb_folder"
-   ],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "cosign",
-     "primitive": "ConfirmSheet",
-     "tags": {
-      "root": "sheet_accord_cosign",
-      "fact_1": "sheet_accord_cosign__fact_1",
-      "fact_2": "sheet_accord_cosign__fact_2",
-      "fact_3": "sheet_accord_cosign__fact_3",
-      "note": "sheet_accord_cosign__note",
-      "confirm": "sheet_accord_cosign__confirm",
-      "cancel": "sheet_accord_cosign__cancel"
-     },
-     "shows": [],
-     "sent_from": "confirm",
-     "while": "dialog = cosign",
-     "opened_by": [
-      {
-       "id": "cosign_submit",
-       "present": "dialog = cosign",
-       "enabled": "cosign_ready",
-       "per": null,
-       "tags": {
-        "root": "btn_accord_cosign_submit",
-        "reason": "btn_accord_cosign_submit__reason"
-       }
-      }
-     ]
-    }
-   ],
-   "via": {
-    "verb": "POST",
-    "path": "/v1/accord/invocation/concur"
    }
   }
  },
@@ -678,62 +564,6 @@
    }
   },
   {
-   "id": "canonical",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "lists"
-   },
-   "per": null,
-   "present": "edition_one",
-   "tags": {
-    "root": "state_accord_canonical",
-    "idle": "state_accord_canonical__idle",
-    "loading": "state_accord_canonical__loading",
-    "error": "state_accord_canonical__error",
-    "refused": "state_accord_canonical__refused",
-    "not_on_this_node": "state_accord_canonical__not_on_this_node",
-    "empty": "state_accord_canonical__empty",
-    "populated": "state_accord_canonical__populated"
-   },
-   "states": {
-    "idle": "lists = idle",
-    "loading": "lists = pending",
-    "error": "lists = failed",
-    "refused": "lists = ok and lists.kind = refused",
-    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
-    "empty": "lists_none",
-    "populated": "lists_any"
-   }
-  },
-  {
-   "id": "coscrub",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "lists"
-   },
-   "per": null,
-   "present": "edition_one",
-   "tags": {
-    "root": "state_accord_coscrub",
-    "idle": "state_accord_coscrub__idle",
-    "loading": "state_accord_coscrub__loading",
-    "error": "state_accord_coscrub__error",
-    "refused": "state_accord_coscrub__refused",
-    "not_on_this_node": "state_accord_coscrub__not_on_this_node",
-    "empty": "state_accord_coscrub__empty",
-    "populated": "state_accord_coscrub__populated"
-   },
-   "states": {
-    "idle": "lists = idle",
-    "loading": "lists = pending",
-    "error": "lists = failed",
-    "refused": "lists = ok and lists.kind = refused",
-    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
-    "empty": "lists_none",
-    "populated": "lists_any"
-   }
-  },
-  {
    "id": "history",
    "primitive": "StateBlock",
    "bound_to": {
@@ -768,7 +598,7 @@
     "read": "lists"
    },
    "per": "event",
-   "present": "not edition_one and lists_any",
+   "present": "lists_any",
    "tags": {
     "root": "row_accord_history_row.<event>"
    }
@@ -780,7 +610,7 @@
     "read": "lists"
    },
    "per": "event",
-   "present": "not edition_one and lists_any and lists.standing",
+   "present": "lists_any and lists.standing",
    "tags": {
     "root": "txt_accord_history_standing.<event>"
    }
@@ -796,36 +626,6 @@
    }
   },
   {
-   "id": "coscrub_export",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "export_held",
-   "tags": {
-    "root": "txt_accord_coscrub_export"
-   }
-  },
-  {
-   "id": "earlier_sheet",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": "dialog = earlier",
-   "tags": {
-    "root": "card_accord_earlier_sheet"
-   }
-  },
-  {
-   "id": "target_resolved",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "dialog = earlier and target_keys",
-   "tags": {
-    "root": "txt_accord_target_resolved"
-   }
-  },
-  {
    "id": "drill_id",
    "primitive": "Field",
    "bound_to": {
@@ -838,25 +638,13 @@
    }
   },
   {
-   "id": "announce_text",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "announce_text"
-   },
-   "per": null,
-   "present": "dialog = announce",
-   "tags": {
-    "root": "input_accord_announce_text"
-   }
-  },
-  {
    "id": "holder_pick",
    "primitive": "Choice",
    "bound_to": {
     "local": "holder"
    },
    "per": null,
-   "present": "dialog in [drill, announce, halt, cosign] and has_holders",
+   "present": "dialog in [drill, halt] and has_holders",
    "tags": {
     "root": "opt_accord_holder_pick.picked"
    }
@@ -866,7 +654,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "dialog in [drill, announce, halt, cosign] and not has_holders",
+   "present": "dialog in [drill, halt] and not has_holders",
    "tags": {
     "root": "txt_accord_holder_roster_note"
    }
@@ -890,7 +678,7 @@
     "local": "usb_folder"
    },
    "per": null,
-   "present": "dialog in [drill, announce, halt, cosign]",
+   "present": "dialog in [drill, halt]",
    "tags": {
     "root": "input_accord_usb_folder"
    }
