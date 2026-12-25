@@ -59,9 +59,9 @@ try:
     if has(row): press(row, "chat-asked"); [press(e.test_tag, "chat-confirmed", 3) for e in has(r"btn_\w*(chat|start)\w*_confirm|btn_chats_start_confirm")[:1]]
     def accept():
         for i in (b.api("GET", "/v1/self/invites")[1] or {}).get("invites", []): b.api("POST", f"/v1/self/invites/{i['proposal_id']}/accept", {}, timeout=60)
-        for r in (b.api("GET", "/v1/contacts/requests")[1] or {}).get("requests") or []: b.api("POST", f"/v1/contacts/requests/{r.get('request_id')}/accept", {}, timeout=60)
+        for r in (b.api("GET", "/v1/contacts/requests")[1] or {}).get("requests") or []: b.api("POST", "/v1/contacts", {"key_id": r.get("requester_key_id")}, timeout=60)
         return next((c for m, c in members(b) if m == 2), None)
-    room = until("the chat at Noor's", accept, 180, 2); them = until("who that is", lambda: next((c.get("key_id") for c in (b.api("GET", "/v1/contacts")[1] or {}).get("contacts") or []), None), 60, 2); until("a message goes", lambda: b.api("POST", f"/v1/chat/{room}/messages", {"body": "Shall we call later?"}, timeout=60)[0] in OK, 90, 2)
+    room = until("the chat at Noor's", accept, 180, 2); them = until("who that is", lambda: next((c.get("chat_with") for c in (b.api("GET", "/v1/communities")[1] or {}).get("communities", []) if c.get("community_id") == room), None), 60, 2); until("a message goes", lambda: b.api("POST", f"/v1/chat/{room}/messages", {"body": "Shall we call later?"}, timeout=60)[0] in OK, 90, 2)
     # ── the chat, opened again and again ──
     for i in range(times): home("destination_chats"); press(re.escape(f"btn_community_chats_open_pair.{room}"), f"chat-{i + 1}", 90); time.sleep(6); look(f"chat-{i + 1}-later")
     b.say(f"RESULT the chat was opened {times} times and the app is there")

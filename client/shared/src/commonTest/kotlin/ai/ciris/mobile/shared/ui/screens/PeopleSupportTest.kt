@@ -194,8 +194,9 @@ class PeopleSupportTest {
         assertNull(groupPeopleLine(0))
         assertNull(groupPeopleLine(-1))
         assertEquals("mobile.community_chat_room_one" to null, groupPeopleLine(1))
-        assertEquals("mobile.community_chat_room" to "2", groupPeopleLine(2))
-        assertEquals("mobile.community_chat_room" to "12", groupPeopleLine(12))
+        // Members, not people: an AI assistant can be one of them.
+        assertEquals("households.members_count" to "2", groupPeopleLine(2))
+        assertEquals("households.members_count" to "12", groupPeopleLine(12))
     }
 }
 
