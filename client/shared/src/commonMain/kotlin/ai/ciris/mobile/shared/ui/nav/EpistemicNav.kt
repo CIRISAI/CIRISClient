@@ -217,7 +217,7 @@ sealed class NavSurface(
      * "log in as yourself on another device". Laptop-loss resilience (§5.6.8.8 /
      * §11.7). The app holds no keys; the node signs. Live (no gate).
      */
-    object IdentityManagement : NavSurface("identity-management", "My keys", CIRISIcons.identity,
+    object IdentityManagement : NavSurface("identity-management", "My keys", CIRISIcons.key,
         labelKey = "nav.surface.identity_management")
 
     /** My devices (CSD-133): the owned nodes that run no agent, each with its release. */
