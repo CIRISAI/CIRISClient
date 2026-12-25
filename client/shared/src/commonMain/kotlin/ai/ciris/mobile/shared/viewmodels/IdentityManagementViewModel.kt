@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientSelfDevices
 import ai.ciris.mobile.shared.api.NodeRefusal
@@ -373,11 +374,11 @@ class IdentityManagementViewModel(
         val occurrenceKeyId = code.trim()
         val keyId = _identityKeyId.value
         if (keyId == null) {
-            _error.value = "This device's identity isn't resolved yet — try again."
+            _error.value = LocalizationHelper.getString("mobile.identity_not_read_yet")
             return
         }
         if (occurrenceKeyId.isEmpty()) {
-            _error.value = "Paste or scan the new device's fed-ID (its key_id / fedcode)."
+            _error.value = LocalizationHelper.getString("mobile.identity_add_code_needed")
             return
         }
         if (_busy.value) return
@@ -386,7 +387,7 @@ class IdentityManagementViewModel(
         _notice.value = null
         viewModelScope.launch {
             try {
-                val result = apiClient.addOccurrence(
+                apiClient.addOccurrence(
                     AddOccurrenceRequest(
                         identityKeyId = keyId,
                         occurrence = AddOccurrenceBody(
@@ -395,11 +396,7 @@ class IdentityManagementViewModel(
                         ),
                     ),
                 )
-                _notice.value = if (result.keyFreshlyRegistered) {
-                    "Device enrolled and its key admitted."
-                } else {
-                    "Device enrolled."
-                }
+                _notice.value = LocalizationHelper.getString("mobile.identity_device_added")
                 readRosterAgain()
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[addDevice] ${errorForLog(e)}")
@@ -407,13 +404,13 @@ class IdentityManagementViewModel(
                 _error.value = when {
                     // The route takes the person's signed request, which the app doesn't make: no sign-in helps.
                     // A device joins by asking (CSD-093) and being approved on this page (CSD-094).
-                    msg.contains("401") -> ai.ciris.mobile.shared.localization.LocalizationHelper.getString(
+                    msg.contains("401") -> LocalizationHelper.getString(
                         "mobile.identity_add_key_not_this_way",
-                        mapOf("approve" to ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.approve_device_title")),
+                        mapOf("approve" to LocalizationHelper.getString("mobile.approve_device_title")),
                     )
                     msg.contains("400") && msg.contains("occurrence_key_record") ->
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.identity_fedid_unknown_here")
-                    else -> "Couldn't add the device: ${e.message}"
+                        LocalizationHelper.getString("mobile.identity_fedid_unknown_here")
+                    else -> ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("mobile.data_act_no_answer")
                 }
             } finally {
                 _busy.value = false
@@ -463,7 +460,7 @@ class IdentityManagementViewModel(
         val keyId = _identityKeyId.value
         if (keyId == null) {
             _revoke.value = RevokeState.Idle
-            _error.value = "This device's identity isn't resolved yet — try again."
+            _error.value = LocalizationHelper.getString("mobile.identity_not_read_yet")
             return
         }
         _revoke.value = RevokeState.Working(occurrenceKeyId, force)
@@ -516,12 +513,12 @@ class IdentityManagementViewModel(
             try {
                 val minted = apiClient.mintUserIdentity()
                 _enrolledIdentity.value = minted
-                _notice.value = "Minted this device's fed-ID. Show its fedcode to your primary device to enroll it."
+                _notice.value = LocalizationHelper.getString("mobile.identity_minted")
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[enrollThisDevice] ${errorForLog(e)}")
                 // The device's own reason, in the person's words (`self_identity.*`), else that it isn't known.
                 _error.value = ai.ciris.mobile.shared.api.declinedBecause(e)
-                    ?: ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.data_act_no_answer")
+                    ?: LocalizationHelper.getString("mobile.data_act_no_answer")
             } finally {
                 _busy.value = false
             }
@@ -543,7 +540,7 @@ class IdentityManagementViewModel(
     fun createPortableOccurrence(targetDir: String, label: String? = null) {
         val dir = targetDir.trim()
         if (dir.isEmpty()) {
-            _error.value = "Choose the USB folder to write the portable keyset into."
+            _error.value = LocalizationHelper.getString("mobile.identity_portable_folder")
             return
         }
         if (_busy.value) return
@@ -552,19 +549,16 @@ class IdentityManagementViewModel(
         _notice.value = null
         viewModelScope.launch {
             try {
-                val result = apiClient.createPortableOccurrence(dir, label)
-                _notice.value =
-                    "Portable software identity occurrence created: ${result.keyId.take(20)}… — stored on $dir"
+                apiClient.createPortableOccurrence(dir, label)
+                _notice.value = LocalizationHelper.getString("mobile.identity_portable_made", mapOf("folder" to dir))
                 readRosterAgain()
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[createPortableOccurrence] ${errorForLog(e)}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
-                    msg.contains("401") || msg.contains("403") ->
-                        "Sign in as the owner first, then create the portable occurrence."
                     msg.contains("no bound owner") || msg.contains("503") ->
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.identity_no_bound_owner")
-                    else -> "Couldn't create the portable occurrence: ${e.message}"
+                        LocalizationHelper.getString("mobile.identity_no_bound_owner")
+                    else -> ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("mobile.data_act_no_answer")
                 }
             } finally {
                 _busy.value = false
@@ -588,7 +582,7 @@ class IdentityManagementViewModel(
      */
     fun associateFedId(sourceDir: String?, softwareCustody: Boolean = false) {
         if (sourceDir.isNullOrBlank()) {
-            _error.value = "Choose the folder holding the portable keyset to associate."
+            _error.value = LocalizationHelper.getString("mobile.identity_associate_folder")
             return
         }
         if (_busy.value) return
@@ -605,23 +599,18 @@ class IdentityManagementViewModel(
         viewModelScope.launch {
             try {
                 val result = devices.associate(sourceDir, device)
-                _notice.value =
-                    "Associated this device as ${result.associatedKeyId?.take(20) ?: result.alias}…" +
-                        (result.deviceCustody?.let { " (key custody: $it)" } ?: "")
+                _notice.value = LocalizationHelper.getString("mobile.identity_associated", mapOf("id" to ai.ciris.mobile.shared.ceg.shortKey(result.associatedKeyId ?: result.alias.orEmpty())))
                 load()
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[associateFedId] ${errorForLog(e)}")
                 if (e.reasonId != null) {
                     _associateRefusal.value = e
                 } else {
-                    _error.value = when (e.statusCode) {
-                        401, 403 -> "Sign in as the owner first, then associate the fed-ID."
-                        else -> "Couldn't associate the fed-ID: ${e.message}"
-                    }
+                    _error.value = ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("mobile.data_act_no_answer")
                 }
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[associateFedId] ${errorForLog(e)}")
-                _error.value = "Couldn't associate the fed-ID: ${e.message}"
+                _error.value = ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("mobile.data_act_no_answer")
             } finally {
                 _busy.value = false
             }
