@@ -27,9 +27,10 @@ class InteractStopOutcomeTest {
 
     /**
      * Answers the shutdown route with [status] for the first [fails] calls, 200 after. [health], when set, is the
-     * cognitive state `/v1/system/health` answers with; null leaves health unserved (404), as a stopped process is.
+     * cognitive state `/v1/system/health` answers with; null answers [healthStatus]. [ends]: the process goes once it has
+     * taken the stop, and its port refuses. [conditions] is what a route passed on to the assistant answers.
      */
-    private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null, private val healthBody: String? = null, @Volatile var healthStatus: Int = 404) {
+    private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null, private val healthBody: String? = null, @Volatile var healthStatus: Int = 404, private val ends: Boolean = false, @Volatile var conditions: Pair<Int, String> = 404 to "") {
         val calls = AtomicInteger()
         val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
@@ -40,6 +41,7 @@ class InteractStopOutcomeTest {
                     path == "/v1/system/health" && healthBody != null -> 200 to healthBody
                     path == "/v1/system/health" && health != null -> 200 to """{"data":{"status":"healthy","cognitive_state":"$health"}}"""
                     path == "/v1/system/health" -> healthStatus to """{"detail":"no"}"""
+                    path == "/v1/agent/conditions" -> conditions
                     path != "/v1/system/shutdown" -> 404 to """{"detail":"no"}"""
                     calls.incrementAndGet() > fails -> 200 to """{"data":{"status":"ok"}}"""
                     else -> failStatus to """{"detail":"no"}"""
@@ -48,11 +50,18 @@ class InteractStopOutcomeTest {
                 ex.responseHeaders.add("Content-Type", "application/json")
                 ex.sendResponseHeaders(status, bytes.size.toLong())
                 ex.responseBody.use { it.write(bytes) }
+                if (ends && path == "/v1/system/shutdown") goes()
             }
             start()
         }
-        val url get() = "http://127.0.0.1:${server.address.port}"
+        val url = "http://127.0.0.1:${server.address.port}"
+        private val gone = java.util.concurrent.atomic.AtomicBoolean()
+        fun goes() { if (gone.compareAndSet(false, true)) kotlin.concurrent.thread { server.stop(0) } }
     }
+
+    private val unreachable = """{"data":{"status":"healthy","agent":{"folded":true,"reachable":false}}}"""
+    /** `src/proxy.rs`, agent_not_answering. */
+    private val notAnswering = 502 to """{"error":"The AI assistant on this device isn't answering right now.","reason_id":"proxy.agent_not_answering"}"""
 
     private val made = mutableListOf<ViewModel>()
     @BeforeTest fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
@@ -65,37 +74,35 @@ class InteractStopOutcomeTest {
 
     // csd-case: CSD-145 health=failed
     @Test
-    fun anAcceptedStopWhoseHealthGoesUnansweredIsStopped() = runBlocking {
-        val node = Node(fails = 0, failStatus = 500)
+    fun anAcceptedStopWhosePortThenRefusesIsStopped() = runBlocking {
+        val node = Node(fails = 0, failStatus = 500, ends = true)
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             assertNull(vm.stopOutcome.value)
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.STOPPED, vm.outcome())
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
     /**
-     * A read that finds nobody can take longer than there is time for (10 s for one that hangs). It said "still running"
-     * then, of an assistant that had stopped: the one thing the last read had not found.
+     * A read that finds nobody can take longer than there is time for. It said "still running" then, of an assistant that
+     * had stopped: the one thing the last read had not found.
      */
     @Test
     fun aReadThatFoundNobodyIsNeverSaidToBeStillRunningHoweverLongItTook() = runBlocking {
-        for (gone in listOf(null, """{"data":{"status":"healthy","agent":{"folded":true,"reachable":false}}}""")) {
-            val node = Node(fails = 0, failStatus = 500, delayMs = 400, healthBody = gone)
-            try {
-                val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
-                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
-                vm.shutdown(emergency = true)
-                assertEquals(StopOutcome.STOPPED, vm.outcome(), "health: $gone")
-            } finally { node.server.stop(0) }
-        }
+        val node = Node(fails = 0, failStatus = 500, delayMs = 400, healthBody = unreachable, conditions = notAnswering)
+        try {
+            val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
+            vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
+        } finally { node.goes() }
     }
 
-    /** What failed on this side, or was refused to this person, is no sign of a stop, and not that it runs either. */
+    /** What failed on this side, was refused to this person, or came from something that runs: neither a stop nor that it runs. */
     @Test
     fun whatTellsNothingIsNeverAStopNorThatItRuns() = runBlocking {
-        for (status in listOf(401, 403, 423, 429)) {
+        for (status in listOf(401, 403, 404, 423, 429, 500, 502, 503, 504)) {
             val node = Node(fails = 0, failStatus = 500, healthStatus = status)
             try {
                 val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
@@ -103,36 +110,69 @@ class InteractStopOutcomeTest {
                 vm.shutdown(emergency = true)
                 assertEquals(StopOutcome.UNCLEAR, vm.outcome(), "health answers $status")
                 // Asked again, only the health is asked.
-                node.healthStatus = 404
+                ai.ciris.mobile.shared.api.AgentRateGovernor.resetForTests()
+                node.goes()
                 vm.checkStopAgain()
                 assertEquals(StopOutcome.STOPPED, vm.outcome(), "$status, and then nobody")
                 assertEquals(1, node.calls.get(), "the stop itself is sent once")
-            } finally { node.server.stop(0); ai.ciris.mobile.shared.api.AgentRateGovernor.resetForTests() }
+            } finally { node.goes(); ai.ciris.mobile.shared.api.AgentRateGovernor.resetForTests() }
+        }
+    }
+
+    /** The device says "not reachable" of an assistant that answers it with an error, too: then the assistant is asked. */
+    // csd-case: CSD-145 health=ok
+    @Test
+    fun notReachableIsAskedOfTheAssistantItself() = runBlocking {
+        for ((answer, says) in listOf(
+            notAnswering to StopOutcome.STOPPED,
+            (200 to """{"revision":1,"conditions":[]}""") to StopOutcome.STILL_RUNNING,
+            (500 to """{"detail":"no"}""") to StopOutcome.UNCLEAR,
+            (503 to """{"detail":"Runtime not available"}""") to StopOutcome.UNCLEAR,
+            // The assistant answered and the device couldn't pass it on: it runs, or did.
+            (502 to """{"error":"no","reason_id":"proxy.agent_answer_not_passed"}""") to StopOutcome.UNCLEAR,
+            (502 to "upstream") to StopOutcome.UNCLEAR,
+            (404 to """{"detail":"Not Found"}""") to StopOutcome.UNCLEAR,
+        )) {
+            val node = Node(fails = 0, failStatus = 500, healthBody = unreachable, conditions = answer)
+            try {
+                val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
+                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+                vm.shutdown(emergency = true)
+                assertEquals(says, vm.outcome(), "$answer")
+            } finally { node.goes() }
         }
     }
 
     @Test
-    fun whatOneReadSays() {
-        val here = "http://127.0.0.1:4243"; val far = "https://cabin.example:4243"
-        fun answered(status: Int) = ai.ciris.mobile.shared.api.AnsweredError.of("m", status, "", carriedSession = true)
-        val offline = java.net.UnknownHostException("cabin.example")
+    fun whatAFailedReadSays() {
         val refused = java.net.ConnectException("Connection refused")
-        val hangs = java.net.SocketTimeoutException("timeout")
-        for ((e, address, says) in listOf(
-            Triple(refused, here, StopEvidence.NOBODY), Triple(hangs, here, StopEvidence.NOBODY),
-            Triple(answered(404), here, StopEvidence.NOBODY), Triple(answered(502), here, StopEvidence.NOBODY),
-            Triple(answered(401), here, StopEvidence.NOTHING), Triple(answered(429), here, StopEvidence.NOTHING),
-            Triple(kotlinx.serialization.SerializationException("not json"), here, StopEvidence.NOTHING),
-            // Another device: no network here says nothing of it.
-            Triple(offline, far, StopEvidence.NOTHING), Triple(hangs, far, StopEvidence.NOTHING), Triple(java.net.NoRouteToHostException("No route to host"), far, StopEvidence.NOTHING),
-            Triple(refused, far, StopEvidence.NOBODY), Triple(RuntimeException("wrapped", refused), far, StopEvidence.NOBODY), Triple(answered(502), far, StopEvidence.NOBODY),
-        )) assertEquals(says, evidenceOf(e, address), "$e at $address")
+        for ((e, says) in listOf(
+            refused to StopEvidence.NOBODY, RuntimeException("wrapped", refused) to StopEvidence.NOBODY,
+            RuntimeException("Error Domain=NSURLErrorDomain Code=-1004 \"Could not connect to the server.\"") to StopEvidence.NOBODY,
+            // It hangs: something holds the port, or the way there is slow.
+            java.net.SocketTimeoutException("timeout") to StopEvidence.NOTHING,
+            java.net.UnknownHostException("cabin.example") to StopEvidence.NOTHING,
+            java.net.NoRouteToHostException("No route to host") to StopEvidence.NOTHING,
+            RuntimeException("Error Domain=NSURLErrorDomain Code=-1009 \"offline\"") to StopEvidence.NOTHING,
+            kotlinx.serialization.SerializationException("not json") to StopEvidence.NOTHING,
+            ai.ciris.mobile.shared.api.AgentRateLimitedException(1) to StopEvidence.NOTHING,
+        )) assertEquals(says, evidenceOf(e), "$e")
+    }
+
+    @Test
+    fun aDeviceThatSaysNothingOfAnAssistantTellsNothingOfIt() {
+        fun read(data: String) = evidenceOf(ai.ciris.mobile.shared.api.parseNodeHealth("""{"data":{"status":"ok",$data}}"""))
+        assertEquals(StopEvidence.NOTHING, read(""""agent":{"folded":false,"reachable":false}"""))
+        assertEquals(StopEvidence.ANSWERS, read(""""agent":{"folded":true,"reachable":true}"""))
+        // Held by its owner's stop, the assistant leaves its state out: it answers all the same.
+        assertEquals(StopEvidence.ANSWERS, read(""""role":"agent","cognitive_state":null"""))
+        assertNull(read(""""agent":{"folded":true,"reachable":false}"""))
     }
 
     /** A second press, or one of the sheet opened anew, asks the assistant to stop once more and nothing else changes. */
     @Test
     fun aPressWhileItIsBeingCheckedDoesNoHarm() = runBlocking {
-        val node = Node(fails = 0, failStatus = 500, health = "SHUTDOWN", delayMs = 150)
+        val node = Node(fails = 0, failStatus = 500, ends = true, delayMs = 150)
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
@@ -140,18 +180,19 @@ class InteractStopOutcomeTest {
             assertEquals(StopOutcome.STOPPED, vm.outcome())
             vm.checkStopAgain()
             assertEquals(StopOutcome.STOPPED, vm.stopOutcome.value, "what is known isn't asked again")
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
+    /** SHUTDOWN is the state in which it still works through its shutdown, up to five minutes, and may object to it. */
     // csd-case: CSD-145 health=ok
     @Test
-    fun anAcceptedStopWhoseHealthSaysShutdownIsStopped() = runBlocking {
+    fun anAssistantThatIsShuttingDownHasNotStoppedYet() = runBlocking {
         val node = Node(fails = 0, failStatus = 500, health = "SHUTDOWN")
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
-            assertEquals(StopOutcome.STOPPED, vm.outcome())
-        } finally { node.server.stop(0) }
+            assertEquals(StopOutcome.STILL_RUNNING, vm.outcome())
+        } finally { node.goes() }
     }
 
     // A separate node process outlives its assistant (CIRISServer 0.7.4): the node answers and says its
@@ -159,12 +200,12 @@ class InteractStopOutcomeTest {
     // csd-case: CSD-145 health=ok
     @Test
     fun anAcceptedStopWhoseNodeSaysTheAssistantIsGoneIsStopped() = runBlocking {
-        val node = Node(fails = 0, failStatus = 500, healthBody = """{"data":{"status":"healthy","agent":{"folded":true,"reachable":false}}}""")
+        val node = Node(fails = 0, failStatus = 500, healthBody = unreachable, conditions = notAnswering)
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.STOPPED, vm.outcome())
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
     // A node with its assistant answering is still running.
@@ -176,7 +217,7 @@ class InteractStopOutcomeTest {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.STILL_RUNNING, vm.outcome())
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
     // csd-case: CSD-145 health=ok
@@ -187,7 +228,7 @@ class InteractStopOutcomeTest {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.STILL_RUNNING, vm.outcome())
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
     @Test
@@ -197,7 +238,7 @@ class InteractStopOutcomeTest {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.NOT_CONFIRMED, vm.outcome())
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
     @Test
@@ -209,7 +250,7 @@ class InteractStopOutcomeTest {
 
     @Test
     fun anOldAnswerIsNeverShownForANewPress() = runBlocking {
-        val node = Node(fails = 0, failStatus = 500)
+        val node = Node(fails = 0, failStatus = 500, ends = true)
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
             vm.fast()
@@ -217,7 +258,7 @@ class InteractStopOutcomeTest {
             assertEquals(StopOutcome.STOPPED, vm.outcome())
             vm.clearStopOutcome() // the sheet is opened again
             assertNull(vm.stopOutcome.value)
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 
     @Test
@@ -228,7 +269,7 @@ class InteractStopOutcomeTest {
                 val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
                 vm.shutdown(emergency = true)
                 assertEquals(StopOutcome.NOT_CONFIRMED, vm.outcome(), "status $status")
-            } finally { node.server.stop(0) }
+            } finally { node.goes() }
         }
     }
 
@@ -242,6 +283,6 @@ class InteractStopOutcomeTest {
             vm.clearStopOutcome() // cancelled and reopened while the call is out
             withContext(Dispatchers.Default) { kotlinx.coroutines.delay(2_000) }
             assertNull(vm.stopOutcome.value)
-        } finally { node.server.stop(0) }
+        } finally { node.goes() }
     }
 }

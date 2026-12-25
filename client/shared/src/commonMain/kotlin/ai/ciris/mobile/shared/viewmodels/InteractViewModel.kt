@@ -1448,31 +1448,35 @@ class InteractViewModel(
 
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
-     * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: it says so, or two reads
-     * in a row find nobody, either because the node stops with it (an embedded install, desktop or phone), or because a
-     * node that outlives it says that its folded assistant doesn't answer (`src/health.rs`). Still running: the last read
-     * was answered by it. A single read that hangs can take the whole time, so after one that found nobody one more is
-     * asked, and that one decides. Where the last read told nothing, it is unclear, and is said to be.
+     * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: two reads in a row find
+     * nobody, either because the node stops with it (an embedded install, desktop or phone), or because a node that
+     * outlives it says that it can't reach it. Still running: the last read was answered by it. A single read can take the
+     * whole time, so after one that found nobody one more is asked, and that one decides. Where the last read told
+     * nothing, it is unclear, and is said to be.
      */
     private suspend fun rereadAfterStop(): StopOutcome {
         var nobody = 0
         val deadline = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + stopRereadMs
         while (true) {
             val found = try {
-                evidenceOf(apiClient.getNodeHealth())
+                evidenceOf(apiClient.getNodeHealth()) ?: askTheAssistantItself()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                evidenceOf(e, apiClient.baseUrl)
+                evidenceOf(e)
             }
             nobody = if (found == StopEvidence.NOBODY) nobody + 1 else 0
-            if (found == StopEvidence.SHUT_DOWN || nobody >= 2) return StopOutcome.STOPPED
+            if (nobody >= 2) return StopOutcome.STOPPED
             if (nobody == 0 && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) {
                 return if (found == StopEvidence.ANSWERS) StopOutcome.STILL_RUNNING else StopOutcome.UNCLEAR
             }
             kotlinx.coroutines.delay(stopRereadEveryMs)
         }
     }
+
+    /** A route the node doesn't serve itself but passes on: only there does it say that it can't reach the assistant. */
+    private suspend fun askTheAssistantItself(): StopEvidence =
+        kotlinx.coroutines.withTimeoutOrNull(5_000) { apiClient.getAgentConditions(); StopEvidence.ANSWERS } ?: StopEvidence.NOTHING
 
     /** "Look again" where it was unclear: only the health is asked, nothing is sent a second time. */
     fun checkStopAgain() {
