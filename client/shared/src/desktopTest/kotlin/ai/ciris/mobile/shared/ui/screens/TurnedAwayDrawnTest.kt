@@ -132,6 +132,29 @@ class TurnedAwayDrawnTest {
 
     // ── an address the version before kept ──
 
+    /** Unencrypted over the internet: nothing is sent there, it is said once, and the address stays kept (CIRISClient#746). */
+    @Test
+    fun aKeptAddressThatIsNotEncryptedIsNotAskedAndIsSaidOnce() {
+        val far = "http://192.0.2.7:4243"
+        keep(far)
+        val client = here.client()
+        start(client) {
+            page.await("it is said") { PAGE in page }
+            assertEquals(said("mobile.address_not_encrypted", "address" to far, "example" to "http://192.168.1.20:4243"), page[SENTENCE])
+            assertEquals(here.url, client.baseUrl, "the app stays with this device")
+            page.press(BUTTON)
+            page.await("the connection page says it too") { page["txt_server_error"] == said("mobile.address_not_encrypted", "address" to far, "example" to "http://192.168.1.20:4243") }
+            page.press("btn_server_back")
+            page.await("the app") { page[APP] == here.url }
+        }
+        assertEquals(far, keptAddress())
+        start {
+            page.await("the app") { page[APP] == here.url }
+            later()
+            assertFalse(PAGE in page, "said once")
+        }
+    }
+
     @Test
     fun aKeptAddressWhoseCirisIsTooOldIsSaidAndCanBeLeftForGood() {
         cabin.answers[Declares.ROUTE] = 200 to Declares.OLD
@@ -227,9 +250,8 @@ class TurnedAwayDrawnTest {
         cabin.answers[Declares.ROUTE] = 200 to Declares.OLD
         val client = here.client().also { it.updateBaseUrl(cabin.elsewhere) }
         start(client, inUse = cabin.elsewhere) {
+            nodes.saveProfile("Cabin", cabin.elsewhere)
             page.await("it is turned away") { PAGE in page }
-            // The name comes later than the page: it takes the address's place there.
-            PageThread.run { nodes.saveProfile("Cabin", cabin.elsewhere) }
             page.await("by its name") { page[SENTENCE] == said("mobile.device_too_old_for_app", "name" to "Cabin") }
 
             // The page opened and closed again changes nothing.

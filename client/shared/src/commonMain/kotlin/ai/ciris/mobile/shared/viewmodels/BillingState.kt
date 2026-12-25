@@ -12,6 +12,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+/** The plan the AI assistant names where no credit provider is configured. Its counts (999) are made up. */
+internal const val UNLIMITED_PLAN = "unlimited"
+
 /** What the balance read came to on this visit (CSD-056 `credits`). */
 sealed interface BillingAccount {
     data object Idle : BillingAccount
@@ -19,7 +22,7 @@ sealed interface BillingAccount {
 
     /** The AI assistant's answer, as it sent it: nothing is added up. */
     data class Read(val credits: CreditStatusData) : BillingAccount {
-        val unlimited: Boolean get() = !credits.counted
+        val unlimited: Boolean get() = credits.planName == UNLIMITED_PLAN
     }
 
     /** No balance, and why. [expired]: the AI assistant itself named the billing credential (`billing_auth_expired`). */

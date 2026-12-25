@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "e8ebbe4918c69e39e853c2e3d6d8913b4df8d2b7",
+  "commit": "7b92049b7eb6a16c3bf3d68a23134f623875ce91",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -110,8 +110,8 @@
   },
   "model_checked": 87,
   "model_draft": 20,
-  "cases": 1955,
-  "cases_tested": 1382,
+  "cases": 1952,
+  "cases_tested": 1379,
   "gaps": 240,
   "cards_with_gaps": 86,
   "flows_running": 10,
@@ -4539,7 +4539,7 @@
    "stage": "sketched",
    "model": {
     "kind": "checked",
-    "states": 24,
+    "states": 34,
     "parts": 0
    },
    "cases": {
@@ -4755,12 +4755,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 55,
+    "states": 25,
     "parts": 0
    },
    "cases": {
-    "total": 15,
-    "tested": 15
+    "total": 12,
+    "tested": 12
    },
    "gaps": [],
    "flows": [],

@@ -201,7 +201,7 @@ fun CallScreen(
     Box(Modifier.fillMaxSize().testable("state_call_devices", devices)) { CallPage(roomLabel) {
         when (val s = state) {
             null -> {
-                call?.let { ReachLines(it, nameOf) }
+                call?.let { ReachLines(it) { k -> ai.ciris.mobile.shared.calls.callName(k, emptyMap(), nameOf) } }
                 CallChoice(onChoose = { advance(it, emptySet()) })
                 if (alertOffered) AlertRow(alert, onChoose = { alert = it })
                 if (endsAway) {
@@ -588,9 +588,8 @@ private fun LiveCall(
     // F7: everything in the call is keyed by the room key on 0.6; a name comes from the fed-ID the node sent for it.
     val known: (String) -> String? = { k -> ai.ciris.mobile.shared.calls.callNameKnown(k, s.names) { contactName(it) ?: ai.ciris.mobile.shared.ceg.PersonNames.known(it) } }
     val someone = localizedString("mobile.call_someone")
-    // The contact's name, else "Member {short key}", as the chat names a sender: never a bare key, and two are told apart.
-    val member = localizedString("mobile.chat_sender_unnamed", "key", "{key}")
-    fun name(key: String?): String = key?.let { known(it) ?: ai.ciris.mobile.shared.calls.callName(it, s.names) { null }?.let { short -> member.replace("{key}", short) } } ?: someone
+    // The contact's name, else the short key, as the chat names a sender.
+    fun name(key: String?): String = key?.let { known(it) ?: ai.ciris.mobile.shared.calls.callName(it, s.names, contactName) } ?: someone
     // Whose a key of the call is. A device that no person is known for has none, and its own key is no name for one.
     fun personOf(member: String): String? =
         s.personKeyOf(member) ?: s.attendees[member]?.person ?: member.takeIf { it !in s.attendees || known(it) != null }
@@ -1221,7 +1220,7 @@ private fun ReachLines(call: ai.ciris.mobile.shared.viewmodels.CallViewModel, na
     androidx.compose.runtime.LaunchedEffect(call) { call.loadReach() }
     val reach by call.reach.collectAsState()
     reach?.sortedBy { it.person }?.forEach { m ->
-        val who = nameOf(m.person) ?: localizedString("mobile.chat_sender_unnamed", "key", ai.ciris.mobile.shared.ceg.keyLabel(m.person))
+        val who = nameOf(m.person) ?: localizedString("mobile.call_someone")
         val (key, n) = reachLine(m)
         Text(
             if (n != null) localizedString(key, mapOf("who" to who, "n" to n.toString())) else localizedString(key, "who", who),

@@ -65,7 +65,7 @@ class DesktopLocalLLMServer : LocalLLMServer {
                     false
                 }
             } catch (e: Exception) {
-                println("[LocalLLMServer] External LLM server not available: ${errorForLog(e)}")
+                println("[LocalLLMServer] External LLM server not available: ${e.message}")
                 _state.value = LocalLLMServerState(
                     status = LocalLLMServerStatus.ERROR,
                     port = port,

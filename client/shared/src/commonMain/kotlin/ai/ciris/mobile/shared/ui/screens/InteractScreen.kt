@@ -115,6 +115,7 @@ import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.GraphColors
 import ai.ciris.mobile.shared.ui.screens.graph.LiveGraphBackground
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
+import ai.ciris.mobile.shared.ui.screens.graph.VisualizationMode
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
@@ -207,6 +208,9 @@ fun InteractScreen(
     val cellVizState by viewModel.cellVizState.collectAsState()
     val busPulses by viewModel.busPulses.collectAsState()
     val gratitudePulses by viewModel.gratitudePulses.collectAsState()
+    val selectionKind by viewModel.selectionKind.collectAsState()
+    val selectionDetail by viewModel.selectionDetail.collectAsState()
+    val selectionAnchorX by viewModel.selectionAnchorX.collectAsState()
     val deferralRippleStartMs by viewModel.deferralRippleStartMs.collectAsState()
 
     // When auth error occurs, navigate to login silently
@@ -274,8 +278,36 @@ fun InteractScreen(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    /** The live picture is drawn behind the messages, or not at all. */
-    val effectiveLiveBackground = liveBackgroundEnabled
+    // Visualization mode state - controls the live graph display
+    var visualizationMode by remember {
+        mutableStateOf(if (liveBackgroundEnabled) VisualizationMode.BACKGROUND else VisualizationMode.OFF)
+    }
+
+    // Sync visualization mode with liveBackgroundEnabled setting changes
+    LaunchedEffect(liveBackgroundEnabled) {
+        visualizationMode = if (liveBackgroundEnabled) {
+            // When enabled, default to BACKGROUND (user can still toggle to FG/OFF)
+            if (visualizationMode == VisualizationMode.OFF) VisualizationMode.BACKGROUND else visualizationMode
+        } else {
+            // When disabled, force OFF
+            VisualizationMode.OFF
+        }
+    }
+
+    // Leaving FG clears any live selection so re-entering is fresh.
+    LaunchedEffect(visualizationMode) {
+        if (visualizationMode != VisualizationMode.FOREGROUND) {
+            viewModel.setSelection(null)
+        }
+    }
+
+    // Effective live background: enabled when visualization mode is not OFF
+    val effectiveLiveBackground = visualizationMode != VisualizationMode.OFF
+
+    // Legacy alias kept for the cylinder-viz path (LiveGraphBackground's
+    // isForegroundMode param). With cell viz, FG is "interactive inspect",
+    // not a fidget — no Column alpha trick, no overlay drag-to-spin.
+    val isFullscreenFidget = visualizationMode == VisualizationMode.FOREGROUND
 
     // Multi-axis rotation for fidget mode (vertical spin - full 360 rotation)
     var verticalRotation by remember { mutableStateOf(0f) }
@@ -300,12 +332,28 @@ fun InteractScreen(
     val energyDecayRate = 0.92f  // Energy decays faster when not spinning fast
     val energyGainMultiplier = 0.15f  // How much velocity contributes to energy (reduced for more flicks needed)
 
-    // Momentum animation loop for cylinder spin and tilt.
+    // Momentum animation loop for cylinder spin and tilt. In FG mode
+    // the whole loop short-circuits and velocity is zeroed — FG is
+    // "pause and explore", so any residual spin from BG must stop
+    // the moment the user flips modes. `rememberUpdatedState` keeps
+    // the loop reading the CURRENT visualization mode rather than the
+    // launch-time capture.
+    val vizModeState = rememberUpdatedState(visualizationMode)
     LaunchedEffect(Unit) {
         while (isActive) {
             // A delay loop, not the frame clock: it would run at 60 Hz in the background.
             ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             kotlinx.coroutines.delay(16)  // ~60 FPS
+
+            if (vizModeState.value == VisualizationMode.FOREGROUND) {
+                // Kill momentum instantly so re-entering BG later doesn't
+                // resume with stale velocity. Don't advance rotation; a
+                // dedicated FG rotate gesture (TODO: 2-finger rotate) is
+                // the only way to spin the cell in this mode.
+                rotationVelocity = 0f
+                spinEnergy = 0f
+                continue
+            }
 
             // Horizontal spin momentum
             if (abs(rotationVelocity) > 0.1f) {
@@ -385,7 +433,7 @@ fun InteractScreen(
         // respect zIndex against sibling Columns (the Canvas overdraws
         // chrome regardless of declared z). By making the viz a child of
         // the chat-area Box, normal Compose layout keeps the status bar,
-        // banners, and input bar above it by default —
+        // FG detail panel, banners, and input bar above it by default —
         // no zIndex gymnastics, no painful layering bugs.
 
         // Main content column with platform-specific keyboard padding.
@@ -408,6 +456,7 @@ fun InteractScreen(
                 llmHealth = llmHealth,
                 creditStatus = creditStatus,
                 trustStatus = trustStatus,
+                onShutdown = { viewModel.shutdown(emergency = false) },
                 runtimeHold = runtimeHold,
                 // Under the accord's halt nobody here can resume the agent (CSD-010 §2.3.2). Pausing it stays possible.
                 halted = accordHalt?.halted == true,
@@ -458,7 +507,7 @@ fun InteractScreen(
             // Node switcher (change #1) — first-class control to hold + switch
             // between fabric nodes (A, B, …). Mirrors the badge-row pattern: a
             // compact pill in a Surface that opens a dropdown of node profiles.
-            if (nodeSwitcherViewModel != null) {
+            if (nodeSwitcherViewModel != null && visualizationMode != VisualizationMode.FOREGROUND) {
                 NodeSwitcherBadge(
                     viewModel = nodeSwitcherViewModel,
                     onAddNode = onAddNode,
@@ -472,10 +521,19 @@ fun InteractScreen(
             // consent-objects management lives under Settings → Consent
             // (Screen.Consent / Screen.ManageConsent), reachable from the nav.
 
+            // FG detail panel is rendered as a side overlay INSIDE the
+            // chat-area Box (see below) rather than inline here, so it
+            // anchors left/right based on where the user tapped instead
+            // of always taking the full width under the status bar.
+
         // Auth error is now handled by LaunchedEffect above - navigates to login silently
 
-        // The warning is an ambient reminder.
-        AIWarningBanner(theme = theme)
+        // AI Warning banner — hidden in FG so the cell viz gets a clean
+        // inspect area. The warning is a BG-only ambient reminder; in FG
+        // the user is actively reasoning-about-agent-state, not chatting.
+        if (visualizationMode != VisualizationMode.FOREGROUND) {
+            AIWarningBanner(theme = theme)
+        }
 
         // Pending deferrals banner - shows when there are human review requests waiting
         if (pendingDeferrals > 0) {
@@ -525,7 +583,21 @@ fun InteractScreen(
 
         // Chat messages container with empty state (from fragment_interact.xml:127-190)
         // Horizontal swipe rotates the background cylinder (fidget spin!)
-        val swipeSpinModifier = if (effectiveLiveBackground) {
+        // — but ONLY in BG mode. FG is "pause and explore", so the parent
+        // swipe-to-spin gesture must yield to the cell viz's own pan/zoom
+        // gestures. Without this gate, detectHorizontalDragGestures on the
+        // parent Box captures and `consume()`s pointer events before they
+        // can reach the Canvas's detectTransformGestures / scroll handler.
+        val swipeSpinActive = liveBackgroundEnabled &&
+            visualizationMode != VisualizationMode.FOREGROUND
+        // Only attach pointerInput when the gesture is actually active.
+        // `Modifier.pointerInput { if (false) ... }` still registers a
+        // pointer-event scope in the hit chain and appears to block
+        // propagation to z-siblings below (cell viz Canvas). Using
+        // `Modifier.then(...)` with a conditional Modifier means NO
+        // pointerInput exists in FG — events pass cleanly through to
+        // the Canvas underneath.
+        val swipeSpinModifier = if (swipeSpinActive) {
             Modifier.pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { isDraggingHorizontal = true },
@@ -548,7 +620,9 @@ fun InteractScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .testable("state_interact_history", historyState(messages, isLoading, historyFailure))
-                // The picture must not paint over the status bar.
+                // clipToBounds so the cell viz's graphicsLayer pan/zoom
+                // can't paint outside this Box — otherwise a FG drag
+                // translates the Canvas up into the status bar area.
                 .clipToBounds()
                 .then(swipeSpinModifier)
         ) {
@@ -571,12 +645,20 @@ fun InteractScreen(
                         gratitudePulses = gratitudePulses,
                         deferralRippleStartMs = deferralRippleStartMs,
                         pipelineState = pipelineState,
+                        showSignalChannels = visualizationMode == VisualizationMode.FOREGROUND,
+                        onSelection = { kind, xFrac -> viewModel.setSelection(kind, xFrac) },
+                        selection = selectionKind,
                     )
                 } else {
+                    val graphOpacity = when (visualizationMode) {
+                        VisualizationMode.FOREGROUND -> 1.0f
+                        VisualizationMode.BACKGROUND -> 0.85f
+                        VisualizationMode.OFF -> 0f
+                    }
                     LiveGraphBackground(
                         apiClient = apiClient,
                         modifier = Modifier.matchParentSize(),
-                        baseOpacity = 0.85f,
+                        baseOpacity = graphOpacity,
                         eventTrigger = timelineEvents.size,
                         externalRotation = cylinderRotation,
                         externalTilt = verticalRotation,
@@ -584,26 +666,57 @@ fun InteractScreen(
                         spinEnergyThreshold = spinEnergyThreshold,
                         onSpinApartTriggered = { spinEnergy = 0f },
                         pipelineState = pipelineState,
+                        isForegroundMode = isFullscreenFidget,
                         ringColor = colorTheme.tertiary,
                         colorTheme = colorTheme,
                     )
                 }
             }
-            // The chat, or why there is none, over the picture.
-            HistoryArea(
-                messages = visibleMessages,
-                isLoading = isLoading,
-                failure = historyFailure,
-                transparentBackground = liveBackgroundEnabled,
-                isDarkMode = isDarkMode,
-                // Only expose the moderation affordance when a VM is wired.
-                onModerate = if (moderationViewModel != null) {
-                    { id ->
-                        moderationViewModel.reset()
-                        moderationTargetId = id
-                    }
-                } else null,
-            )
+            // In BG: chat/empty-state renders OVER the ambient viz.
+            // In FG: chat is suppressed so the viz is the whole middle area.
+            if (visualizationMode != VisualizationMode.FOREGROUND) {
+                HistoryArea(
+                    messages = visibleMessages,
+                    isLoading = isLoading,
+                    failure = historyFailure,
+                    transparentBackground = liveBackgroundEnabled,
+                    isDarkMode = isDarkMode,
+                    // Only expose the moderation affordance when a VM is wired.
+                    onModerate = if (moderationViewModel != null) {
+                        { id ->
+                            moderationViewModel.reset()
+                            moderationTargetId = id
+                        }
+                    } else null,
+                )
+            }
+
+            // FG selection detail panel — side overlay. Anchors on the
+            // OPPOSITE side of where the user tapped so the panel never
+            // covers what you just selected. tap on the right half =>
+            // panel appears on the left, and vice-versa.
+            val sel = selectionKind
+            val anchorX = selectionAnchorX
+            if (visualizationMode == VisualizationMode.FOREGROUND && sel != null) {
+                val panelAlign = if (anchorX >= 0.5f) Alignment.CenterStart
+                    else Alignment.CenterEnd
+                Box(
+                    modifier = Modifier
+                        .align(panelAlign)
+                        .fillMaxWidth(0.42f)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    FgDetailPanel(
+                        selection = sel,
+                        detail = selectionDetail,
+                        theme = theme,
+                        onDismiss = { viewModel.setSelection(null) },
+                        onOpenLLMSettings = onOpenLLMSettings,
+                        onOpenWiseAuthority = onOpenWiseAuthority,
+                        onOpenSystem = onOpenSystem,
+                    )
+                }
+            }
         }
 
         // Message count indicator (from fragment_interact.xml:192-200)
@@ -710,9 +823,9 @@ fun InteractScreen(
 
         // Note: ErrorToast, DebugIndicator, and DebugConsole removed for production release
 
-        // Legend button. Anchored to the outer Box's BottomEnd
+        // Legend button (BG + FG). Anchored to the outer Box's BottomEnd
         // so it sits above the cell viz and input bar in both modes.
-        if (effectiveLiveBackground) {
+        if (visualizationMode != VisualizationMode.OFF) {
             VisualizationLegendButton(
                 isExpanded = showVizLegend,
                 onToggle = { showVizLegend = !showVizLegend },
@@ -876,6 +989,7 @@ private fun EnhancedStatusBar(
     llmHealth: LlmHealthStatus,
     creditStatus: CreditStatus,
     trustStatus: TrustStatus,
+    onShutdown: () -> Unit,
     runtimeHold: RuntimeHold?,
     halted: Boolean,
     onPause: () -> Unit,
@@ -928,7 +1042,7 @@ private fun EnhancedStatusBar(
                     onClick = onTrustShieldClick,
                     theme = theme
                 )
-                if (llmHealth.isCirisProxy && creditStatus.isLoaded && creditStatus.counted) {
+                if (llmHealth.isCirisProxy && creditStatus.isLoaded) {
                     CreditsIndicator(
                         credits = creditStatus,
                         onClick = onCreditsClick,
@@ -1454,6 +1568,79 @@ private fun TrustShield(
                 color = shieldColor,
                 maxLines = 1
             )
+        }
+    }
+}
+
+/**
+ * Legacy connection status bar with shutdown controls
+ * From fragment_interact.xml:10-63
+ */
+@Composable
+private fun ConnectionStatusBar(
+    isConnected: Boolean,
+    status: String,
+    onShutdown: () -> Unit,
+    onEmergencyStop: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = Color.White,
+        shadowElevation = 2.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(8.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Status dot (from fragment_interact.xml:21-25)
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(
+                        color = if (isConnected) Color(0xFF10B981) else Color(0xFFEF4444),
+                        shape = CircleShape
+                    )
+            )
+
+            // Status text (from fragment_interact.xml:27-35)
+            Text(
+                text = if (isConnected) localizedString("mobile.interact_connected") else localizedString("mobile.interact_disconnected"),
+                modifier = Modifier.weight(1f),
+                fontSize = 14.sp,
+                color = if (isConnected) Color(0xFF10B981) else Color(0xFFEF4444)
+            )
+
+            // Shutdown button (from fragment_interact.xml:37-48)
+            OutlinedButton(
+                onClick = onShutdown,
+                modifier = Modifier
+                    .height(32.dp)
+                    .testableClickable("btn_shutdown_legacy") { onShutdown() },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Color(0xFFEF4444)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            ) {
+                Text("Shutdown", fontSize = 11.sp)
+            }
+
+            // Emergency stop button (from fragment_interact.xml:50-61)
+            Button(
+                onClick = onEmergencyStop,
+                modifier = Modifier
+                    .height(32.dp)
+                    .testableClickable("btn_emergency_stop_legacy") { onEmergencyStop() },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFEF4444)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            ) {
+                Text("STOP", fontSize = 11.sp, color = Color.White)
+            }
         }
     }
 }
@@ -3483,6 +3670,400 @@ private fun VisualizationLegendItem(
             text = description,
             fontSize = 9.sp,
             color = theme.textMuted
+        )
+    }
+}
+
+/**
+ * FG detail panel — the transparency surface that opens when the user
+ * taps a selectable element on the frozen cell diagram in Foreground
+ * mode (FSD §12). Renders a compact summary of *this* element's live
+ * state alongside a deeplink to the existing full-detail screen (e.g.
+ * Adapters, Memory, System, LLM Settings) for drill-in.
+ *
+ * Framing discipline (per CIRIS accord):
+ *   - Transparency by default — the element's live fields are visible,
+ *     not hidden behind expert toggles.
+ *   - Incompleteness is first-class — a NucleusShell with no recent
+ *     events reads as "no recent activity" not as an error.
+ *   - No anthropomorphizing. Panels narrate *what the system did by
+ *     design*, never what the agent "feels" or "wants".
+ *   - No surveillance framing — never "monitoring" / "tracking" /
+ *     "profile" language for adapter channels.
+ *
+ * Hosts the kind-tagged content below the chat-bar area so it shares
+ * vertical rhythm with the existing Interact chrome. A close button
+ * dismisses back to the plain cell view.
+ */
+@Composable
+private fun FgDetailPanel(
+    selection: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind,
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail?,
+    theme: InteractTheme,
+    onDismiss: () -> Unit,
+    onOpenLLMSettings: () -> Unit,
+    onOpenWiseAuthority: () -> Unit,
+    onOpenSystem: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = theme.surface.copy(alpha = 0.96f),
+        shadowElevation = if (theme.isDark) 0.dp else 4.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Header row: kind label + dismiss button.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = kindLabel(selection),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = theme.textPrimary,
+                )
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.testableClickable("btn_fg_detail_close") { onDismiss() },
+                ) {
+                    Text(
+                        text = "✕",
+                        fontSize = 14.sp,
+                        color = theme.textMuted,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            // Body — kind-specific rendering against the live detail.
+            when (val d = detail) {
+                null, is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Loading -> {
+                    Text(
+                        text = d?.summaryLine ?: "Loading…",
+                        fontSize = 12.sp,
+                        color = theme.textSecondary,
+                    )
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Error -> {
+                    Text(
+                        text = d.summaryLine,
+                        fontSize = 12.sp,
+                        color = theme.statusDisconnected,
+                    )
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.AdapterPort -> {
+                    AdapterPortBody(detail = d, theme = theme)
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.BusArc -> {
+                    BusArcBody(
+                        detail = d,
+                        theme = theme,
+                        onOpenLLMSettings = onOpenLLMSettings,
+                        onOpenWiseAuthority = onOpenWiseAuthority,
+                    )
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusShell -> {
+                    NucleusShellBody(detail = d, theme = theme)
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusCore -> {
+                    NucleusCoreBody(detail = d, theme = theme, onOpenSystem = onOpenSystem)
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Mote -> {
+                    MoteBody(detail = d, theme = theme)
+                }
+                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Gratitude -> {
+                    GratitudeBody(detail = d, theme = theme)
+                }
+            }
+        }
+    }
+}
+
+private fun kindLabel(kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind): String = when (kind) {
+    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.AdapterPort ->
+        "Adapter · ${kind.adapterType}"
+    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.BusArc ->
+        "${kind.bus.name} bus"
+    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusShell ->
+        "Pipeline stage · ${kind.eventType.replace('_', ' ')}"
+    ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusCore ->
+        "Agent core"
+    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.CytoplasmMote ->
+        "Memory node · ${kind.scope}"
+    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.SignalChannel ->
+        "Signal channel · ${kind.bus.name}"
+    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.GratitudeMote ->
+        "Signalled gratitude"
+}
+
+@Composable
+private fun AdapterPortBody(
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.AdapterPort,
+    theme: InteractTheme,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        DetailRow(label = "id", value = detail.adapterId, theme = theme)
+        DetailRow(
+            label = "status",
+            value = if (detail.isRunning) "running" else "stopped",
+            theme = theme,
+        )
+        detail.messagesProcessed?.let { DetailRow(label = "messages", value = "$it", theme = theme) }
+        if (detail.errorsCount > 0) {
+            DetailRow(
+                label = "errors",
+                value = "${detail.errorsCount}",
+                theme = theme,
+                valueColor = theme.statusDisconnected,
+            )
+        }
+        detail.lastError?.let {
+            DetailRow(label = "last error", value = it.take(80), theme = theme,
+                valueColor = theme.statusDisconnected)
+        }
+        detail.lastActivity?.let {
+            DetailRow(label = "last activity", value = it, theme = theme)
+        }
+    }
+}
+
+@Composable
+private fun BusArcBody(
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.BusArc,
+    theme: InteractTheme,
+    onOpenLLMSettings: () -> Unit,
+    onOpenWiseAuthority: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (detail.llmProviders.isNotEmpty()) {
+            Text(
+                text = "${detail.llmProviders.size} provider(s)",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = theme.textPrimary,
+            )
+            detail.llmProviders.forEach { p ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(
+                                color = if (p.healthy) theme.statusConnected
+                                    else theme.statusDisconnected,
+                                shape = CircleShape,
+                            ),
+                    )
+                    Text(text = p.name, fontSize = 11.sp, color = theme.textPrimary)
+                    Text(
+                        text = "· cb=${p.circuitBreakerState}",
+                        fontSize = 10.sp,
+                        color = theme.textMuted,
+                    )
+                    if (p.rateLimited) {
+                        Text(
+                            text = "· rate-limited",
+                            fontSize = 10.sp,
+                            color = theme.trustLevel4,
+                        )
+                    }
+                }
+            }
+        } else {
+            // Only what the device sent: it says so where it sent no number at all.
+            if (listOf(detail.messagesSent, detail.averageLatencyMs, detail.queueDepth, detail.errorsLastHour).all { it == null }) {
+                Text(localizedString("mobile.trust_not_reported"), fontSize = 12.sp, color = theme.textSecondary)
+            }
+            detail.messagesSent?.let { DetailRow(label = "messages sent", value = "$it", theme = theme) }
+            detail.averageLatencyMs?.let {
+                DetailRow(
+                    label = "avg latency",
+                    value = "${it.toInt()} ms",
+                    theme = theme,
+                )
+            }
+            detail.queueDepth?.let { DetailRow(label = "queue", value = "$it", theme = theme) }
+            if ((detail.errorsLastHour ?: 0) > 0) {
+                DetailRow(
+                    label = "errors/h",
+                    value = "${detail.errorsLastHour}",
+                    theme = theme,
+                    valueColor = theme.statusDisconnected,
+                )
+            }
+        }
+
+        // Deeplink to the matching full screen.
+        val (label, action) = when (detail.bus) {
+            ai.ciris.mobile.shared.ui.screens.graph.CellBus.LLM ->
+                "Open LLM settings" to onOpenLLMSettings
+            ai.ciris.mobile.shared.ui.screens.graph.CellBus.WISE ->
+                "Open Wise Authority" to onOpenWiseAuthority
+            else -> null to null
+        }
+        if (label != null && action != null) {
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = theme.textAccent.copy(alpha = 0.15f),
+                modifier = Modifier.testableClickable("btn_fg_detail_open") { action() },
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = theme.textAccent,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NucleusShellBody(
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusShell,
+    theme: InteractTheme,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (detail.recentEvents.isEmpty()) {
+            Text(
+                text = "No recent activity on this stage.",
+                fontSize = 12.sp,
+                color = theme.textMuted,
+            )
+        } else {
+            detail.recentEvents.asReversed().forEach { ev ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        imageVector = emojiToIconOrDefault(ev.emoji),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = emojiBusColor(ev.emoji)
+                    )
+                    Text(
+                        text = ev.payload ?: "(no payload)",
+                        fontSize = 11.sp,
+                        color = theme.textPrimary,
+                        lineHeight = 14.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NucleusCoreBody(
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusCore,
+    theme: InteractTheme,
+    onOpenSystem: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        DetailRow(label = "cognitive state", value = detail.cognitiveState, theme = theme)
+        DetailRow(label = "system", value = detail.systemStatus, theme = theme)
+        DetailRow(
+            label = "services",
+            value = "${detail.servicesOnline}/${detail.servicesTotal}",
+            theme = theme,
+        )
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = theme.textAccent.copy(alpha = 0.15f),
+            modifier = Modifier.testableClickable("btn_fg_detail_open_system") { onOpenSystem() },
+        ) {
+            Text(
+                text = "Open system",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = theme.textAccent,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoteBody(
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Mote,
+    theme: InteractTheme,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        DetailRow(label = "id", value = detail.nodeId.take(24), theme = theme)
+        DetailRow(label = "type", value = detail.nodeType ?: "—", theme = theme)
+        DetailRow(label = "scope", value = detail.scope, theme = theme)
+        detail.attributesJson?.let {
+            Text(
+                text = it.take(300),
+                fontSize = 10.sp,
+                color = theme.textMuted,
+                lineHeight = 13.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GratitudeBody(
+    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Gratitude,
+    theme: InteractTheme,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = detail.summaryLine,
+            fontSize = 12.sp,
+            color = theme.textSecondary,
+        )
+        if (detail.recentCompletions.isNotEmpty()) {
+            detail.recentCompletions.forEach { line ->
+                Text(
+                    text = "- $line",
+                    fontSize = 11.sp,
+                    color = theme.textPrimary,
+                    lineHeight = 14.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(
+    label: String,
+    value: String,
+    theme: InteractTheme,
+    valueColor: Color? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = theme.textMuted,
+            modifier = Modifier.weight(0.45f),  // Flexible width instead of fixed 100.dp
+        )
+        Text(
+            text = value,
+            fontSize = 11.sp,
+            color = valueColor ?: theme.textPrimary,
+            modifier = Modifier.weight(0.55f),  // Takes remaining space
         )
     }
 }

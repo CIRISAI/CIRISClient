@@ -20,7 +20,6 @@ import ai.ciris.mobile.shared.models.chat.PairPhase
 import ai.ciris.mobile.shared.models.chat.RoomRosterRead
 import ai.ciris.mobile.shared.models.chat.WithdrawEffect
 import ai.ciris.mobile.shared.models.chat.pairPhase
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -125,7 +124,7 @@ class UserChatViewModel(
     val roster: StateFlow<RoomRosterRead> = _roster.asStateFlow()
     private var rosterJob: Job? = null
 
-    private fun loadRoster(node: String, communityId: String, epoch: Long, quiet: Boolean = false) {
+    private fun loadRoster(node: String, communityId: String, epoch: Long) {
         if (!readsRoomRow) return
         if (_roster.value !is RoomRosterRead.Known) _roster.value = RoomRosterRead.Loading
         rosterJob?.cancel()
@@ -143,8 +142,6 @@ class UserChatViewModel(
                 emptyMap()
             }
             if (epoch != entryEpoch) return@launch
-            // A quiet read that failed changes nothing: who is in the room is what was last read of it.
-            if (room == null && quiet && _roster.value is RoomRosterRead.Known) return@launch
             if (room != null) adopt(room.communityId)
             // The contacts' names win; a member the owner has not saved is named by the room's own entry (0.6.7).
             _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, room.memberNames() + aliases)
@@ -240,13 +237,12 @@ class UserChatViewModel(
 
     private var unsentSeq = 0
 
-    private fun hold(roomId: String, body: String, attached: AttachedFile?, e: NodeRefusal?, sending: Boolean, replyTo: String? = null): String {
+    private fun hold(roomId: String, body: String, attached: AttachedFile?, e: NodeRefusal?, sending: Boolean): String {
         unsentSeq += 1
         val id = "u$unsentSeq"
         _unsentAll.value = _unsentAll.value + UnsentMessage(
             id = id, roomId = theOneId(roomId), body = body, attached = attached,
             reasonId = e?.reasonId ?: CHAT_NO_ANSWER, detail = e?.takeIf { it.reasonId != null && !roomIsGone(it.reasonId) }?.detail, sending = sending,
-            replyTo = replyTo,
         )
         return id
     }
@@ -301,7 +297,6 @@ class UserChatViewModel(
             try {
                 sendWithRetry {
                     if (u.attached != null) chat.sendAttachment(node, u.roomId, u.body, u.attached.attestationId)
-                    else if (u.replyTo != null) chat.reply(node, u.roomId, u.body, u.replyTo)
                     else chat.send(node, u.roomId, u.body)
                 }
                 dropUnsent(id)
@@ -313,7 +308,7 @@ class UserChatViewModel(
                 markUnsent(id, e.reasonId, e.detail)
                 if (e.reasonId == null) loadMessages(node, u.roomId, epoch, quiet = true)
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "[send again] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[send again] ${e.message}", e)
                 markUnsent(id, null, null)
                 loadMessages(node, u.roomId, epoch, quiet = true)
             }
@@ -891,7 +886,6 @@ class UserChatViewModel(
             // the file it carries, which another room does not hold.
             _draft.value = ""
             _editing.value = null
-            _replying.value = null
             _attached.value = null
             _inviteNotSent.value = null
             _reviseNote.value = null
@@ -1046,8 +1040,6 @@ class UserChatViewModel(
         val text = _draft.value
         val editing = _editing.value
         val attached = _attached.value.takeIf { editing == null }
-        val answering = _replying.value.takeIf { editing == null }
-        val answered = answering?.attestationId
         if (text.isBlank() && attached == null) return
         // Captured at SEND TIME, not at completion. Reading `entryEpoch` after
         // the round-trip compares against whatever room is CURRENT — so a send
@@ -1064,7 +1056,6 @@ class UserChatViewModel(
         fun emptyBox() {
             if (!here()) return
             if (editing == null) _attached.value = null
-            if (_replying.value == answering) _replying.value = null
             if (_editing.value == editing) {
                 _draft.value = ""
                 _editing.value = null
@@ -1083,7 +1074,7 @@ class UserChatViewModel(
                     if (!sending) markUnsent(h, e.reasonId, e.detail)
                     return
                 }
-                heldId = hold(id, text, attached, e, sending, answered)
+                heldId = hold(id, text, attached, e, sending)
                 emptyBox()
             }
             // No answer after the words left the box: back into the box if it is empty, so the "not known"
@@ -1100,11 +1091,10 @@ class UserChatViewModel(
                         _draft.value = text
                         _attached.value = attached
                         _editing.value = editing
-                        _replying.value = answering
                     }
                     h != null -> markUnsent(h, null, null)
                     // On 0.6 the file already stands as its own row: only the words are held.
-                    editing == null -> hold(id, text, attached.takeIf { !onEdition2 }, null, sending = false, replyTo = answered)
+                    editing == null -> hold(id, text, attached.takeIf { !onEdition2 }, null, sending = false)
                     else -> undoneEdits += UndoneEdit(id, editing, text, refused)
                 }
             }
@@ -1126,11 +1116,11 @@ class UserChatViewModel(
                 if (attached != null && edition() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) {
                     if (text.isNotBlank()) {
                         try {
-                            if (answered != null) chat.reply(node, id, text, answered) else chat.send(node, id, text)
+                            chat.send(node, id, text)
                         } catch (e: NodeRefusal) {
                             if (e.statusCode >= 500 && e.reasonId == null) throw e
                             // The words were refused; the file already stands as its own row. Held as not sent.
-                            heldId = hold(id, text, null, e, sending = false, replyTo = answered)
+                            heldId = hold(id, text, null, e, sending = false)
                             emptyBox()
                             loadRoomFiles(node, id, ticket())
                             return@launch
@@ -1144,7 +1134,6 @@ class UserChatViewModel(
                 val result = try {
                     sendWithRetry(onNotYet = { e -> moveToConversation(e, sending = true) }) {
                         if (attached != null) chat.sendAttachment(node, id, text, attached.attestationId)
-                        else if (answered != null) chat.reply(node, id, text, answered)
                         else chat.send(node, id, text)
                     }
                 } catch (e: NodeRefusal) {
@@ -1184,7 +1173,7 @@ class UserChatViewModel(
                 throw e
             } catch (e: Exception) {
                 // No answer (a timeout, a dropped connection): the message may have landed.
-                PlatformLogger.e(tag, "[send] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[send] ${e.message}", e)
                 backToBox()
                 sendNotKnown(node, id, ticket())
             } finally {
@@ -1280,7 +1269,7 @@ class UserChatViewModel(
                 PlatformLogger.w(tag, "[history] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
                 AttHistory.Failed(e.reasonId ?: e.detail ?: CHAT_NO_ANSWER)
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[history] no answer: ${errorForLog(e)}")
+                PlatformLogger.w(tag, "[history] no answer: ${e.message}")
                 AttHistory.Failed(CHAT_NO_ANSWER)
             }
         }
@@ -1295,20 +1284,7 @@ class UserChatViewModel(
     val editing: StateFlow<CegChatMessage?> = _editing.asStateFlow()
 
     /** Replace: the composer takes the message's text, and Send writes a supersede. */
-    private val _replying = MutableStateFlow<CegChatMessage?>(null)
-
-    /** The message the next one answers. */
-    val replying: StateFlow<CegChatMessage?> = _replying.asStateFlow()
-
-    fun startReply(message: CegChatMessage) {
-        if (_editing.value != null) cancelEdit()
-        _replying.value = message
-    }
-
-    fun cancelReply() { _replying.value = null }
-
     fun startEdit(message: CegChatMessage) {
-        _replying.value = null
         _editing.value = message
         _draft.value = message.body
     }
@@ -1378,7 +1354,7 @@ class UserChatViewModel(
                     loadMessages(node, id, epoch, quiet = true)
                 } else if (epoch == entryEpoch) recordRefusal("revise:$op", e)
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "[revise:$op] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[revise:$op] ${e.message}", e)
                 if (epoch == entryEpoch) _reviseNote.value = "mobile.chat_revise_unknown"
                 loadMessages(node, id, epoch, quiet = true)
             } finally {
@@ -1421,7 +1397,7 @@ class UserChatViewModel(
         // same room: its own row is read again now and then, and only its title follows. Never beside a read of it
         // that is out, and part of this quiet read, so the next one waits for it too (CIRISClient#647).
         val row = if (roomContactKeyId == null && ++rowTicks % ROOM_ROW_EVERY == 0 && rosterJob?.isActive != true) {
-            loadRoster(node, id, epoch, quiet = true)
+            loadRoster(node, id, epoch)
             rosterJob
         } else null
         val request = transcriptRequest
@@ -1574,7 +1550,7 @@ class UserChatViewModel(
             if (epoch == entryEpoch && request == transcriptRequest) {
                 readNotAnswered()
                 noAnswer()
-                PlatformLogger.e(tag, "[listChatMessages] ${errorForLog(e)}")
+                PlatformLogger.e(tag, "[listChatMessages] ${e.message}", e)
             }
         } finally {
             reading -= 1
@@ -1623,7 +1599,7 @@ class UserChatViewModel(
                 if (page == ROOM_FILE_PAGES) PlatformLogger.w(tag, "[roomFiles] still had pages after $ROOM_FILE_PAGES; showing what was read")
             }
         } catch (e: Exception) {
-            PlatformLogger.i(tag, "[roomFiles] not read for ${communityId.take(24)}…: ${errorForLog(e)}")
+            PlatformLogger.i(tag, "[roomFiles] not read for ${communityId.take(24)}…: ${e.message}")
             return
         }
         if (epoch == entryEpoch && request == filesRequest) _roomFiles.value = entries
@@ -1648,7 +1624,7 @@ class UserChatViewModel(
             if (epoch == entryEpoch) recordRefusal(operation, e)
             if (e.isNoAnswer()) actNotKnown(node, communityId, epoch)
         } catch (e: Exception) {
-            PlatformLogger.e(tag, "[$operation] ${errorForLog(e)}")
+            PlatformLogger.e(tag, "[$operation] ${e.message}", e)
             if (epoch == entryEpoch) noAnswer()
             actNotKnown(node, communityId, epoch)
         } finally {
@@ -1715,8 +1691,6 @@ data class UnsentMessage(
     val reasonId: String,
     val detail: String?,
     val sending: Boolean = false,
-    /** The message it answers. */
-    val replyTo: String? = null,
 ) {
     /** The node said the person is no longer in the room: there is nothing to try again (Remove is still offered). */
     val final: Boolean get() = roomIsGone(reasonId)

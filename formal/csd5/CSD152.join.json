@@ -7,7 +7,7 @@
  "card": "CSD-152",
  "surface": "block_person",
  "registry_draft": 7,
- "distinct_states": 55,
+ "distinct_states": 25,
  "context": [],
  "locals": {
   "open": {
@@ -30,38 +30,21 @@
   "peers": {
    "of": [],
    "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "listed",
-      "refused",
-      "not_mounted"
-     ],
-     "keyed_on": "reason_id"
-    },
     "refused": {
      "type": "bool"
-    },
-    "any": {
-     "type": "bool",
-     "facet": "data"
     }
    },
-   "where": [
-    "peers.any or not peers.refused",
-    "peers.kind != refused or not peers.any"
-   ],
+   "where": [],
    "via": {
     "verb": "GET",
-    "path": "/v1/federation/peers/{}"
+    "path": "/v1/federation/peers"
    }
   }
  },
  "previews": {},
  "defs": {
   "asking": "open and result = none",
-  "lifting": "peers = ok and peers.refused",
-  "rows": "peers = ok and peers.kind = listed and peers.any"
+  "lifting": "peers = ok and peers.refused"
  },
  "writes": {
   "block": {
@@ -126,64 +109,6 @@
   }
  },
  "drawn": [
-  {
-   "id": "card",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": "peers != idle and not (peers = ok and peers.kind = not_mounted)",
-   "tags": {
-    "root": "card_block_person_card"
-   }
-  },
-  {
-   "id": "list",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "peers"
-   },
-   "per": null,
-   "present": "peers != idle and not (peers = ok and peers.kind = not_mounted)",
-   "tags": {
-    "root": "state_block_person_list",
-    "loading": "state_block_person_list__loading",
-    "error": "state_block_person_list__error",
-    "refused": "state_block_person_list__refused",
-    "empty": "state_block_person_list__empty",
-    "populated": "state_block_person_list__populated"
-   },
-   "states": {
-    "loading": "peers = pending",
-    "error": "peers = failed",
-    "refused": "peers = ok and peers.kind = refused",
-    "empty": "peers = ok and peers.kind = listed and not peers.any",
-    "populated": "rows"
-   }
-  },
-  {
-   "id": "person",
-   "primitive": "ItemRow",
-   "bound_to": {
-    "read": "peers"
-   },
-   "per": "person",
-   "present": "rows",
-   "tags": {
-    "root": "row_block_person_person.<person>"
-   }
-  },
-  {
-   "id": "list_elsewhere",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "peers"
-   },
-   "per": null,
-   "present": "rows",
-   "tags": {
-    "root": "txt_block_person_list_elsewhere"
-   }
-  },
   {
    "id": "sheet",
    "primitive": "CardShell",

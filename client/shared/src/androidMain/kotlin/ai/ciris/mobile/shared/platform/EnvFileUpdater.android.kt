@@ -93,7 +93,7 @@ actual class EnvFileUpdater {
             triggerConfigReload()
             return@withContext Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to update .env file: ${errorForLog(e)}")
+            Log.e(TAG, "Failed to update .env file: ${e.message}", e)
             return@withContext Result.failure(e)
         }
     }
@@ -108,7 +108,7 @@ actual class EnvFileUpdater {
             reloadFile.writeText(System.currentTimeMillis().toString())
             Log.i(TAG, "Config reload signal written to ${reloadFile.absolutePath}")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to write config reload signal: ${errorForLog(e)}")
+            Log.e(TAG, "Failed to write config reload signal: ${e.message}")
         }
     }
 
@@ -158,7 +158,7 @@ actual class EnvFileUpdater {
 
             val isCirisProxy = usesCirisHostedAi(values, baseUrl)
 
-            Log.i(TAG, "Parsed LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=$model, " +
+            Log.i(TAG, "Parsed LLM config: provider=$provider, baseUrl=$baseUrl, model=$model, " +
                     "apiKeySet=${!apiKey.isNullOrEmpty()}, isCirisProxy=$isCirisProxy")
 
             EnvLlmConfig(
@@ -169,7 +169,7 @@ actual class EnvFileUpdater {
                 isCirisProxy = isCirisProxy
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to read .env file: ${errorForLog(e)}")
+            Log.e(TAG, "Failed to read .env file: ${e.message}", e)
             null
         }
     }
@@ -195,7 +195,7 @@ actual class EnvFileUpdater {
                 Result.failure(Exception("Failed to delete .env file"))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Exception deleting .env file: ${errorForLog(e)}")
+            Log.e(TAG, "Exception deleting .env file: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -218,7 +218,7 @@ actual class EnvFileUpdater {
                 false
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading token refresh signal: ${errorForLog(e)}")
+            Log.e(TAG, "Error reading token refresh signal: ${e.message}")
             false
         }
     }
@@ -248,7 +248,7 @@ actual class EnvFileUpdater {
                     Log.i(TAG, "[clearSigningKey] agent_signing_aes_wrapper not found in Keystore")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "[clearSigningKey] Error deleting Keystore entry: ${errorForLog(e)}")
+                Log.e(TAG, "[clearSigningKey] Error deleting Keystore entry: ${e.message}")
                 // Continue anyway - we'll delete files and the runtime will generate ephemeral key
             }
 
@@ -269,7 +269,7 @@ actual class EnvFileUpdater {
             Log.i(TAG, "[clearSigningKey] Cleanup complete - runtime will generate ephemeral key if needed")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "[clearSigningKey] Error: ${errorForLog(e)}")
+            Log.e(TAG, "[clearSigningKey] Error: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -301,7 +301,7 @@ actual class EnvFileUpdater {
             Log.i(TAG, "[clearDataOnly] Data cleared - signing key preserved")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "[clearDataOnly] Error: ${errorForLog(e)}")
+            Log.e(TAG, "[clearDataOnly] Error: ${e.message}", e)
             Result.failure(e)
         }
     }

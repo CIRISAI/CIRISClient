@@ -263,7 +263,7 @@ what is typed there is entered on that conversation (CSD-091).
   The same press on a contact on People does the same (CSD-005);
 * where there is none, opens a sheet, in the words the bundle already has for
   an invitation to a chat: "Start a conversation with {who}?", then three
-  facts. Who is in it: "You and {who}". What changes:
+  facts. Who can read it: "You and {who}, and nobody else". What changes:
   "{who} gets an invitation to this chat and can accept or decline it." Who
   signs: "You. This device signs the invitation as you." Its confirm, "Start
   chat", founds the two-person chat (`POST /v1/chat`),
@@ -387,7 +387,7 @@ fields:
   - ceg: x_private:start_audience
     use: display-only
     type: string
-    example: "You and Sam Rivera"
+    example: "You and Sam Rivera, and nobody else"
     renders: "on the New chat sheet, before the chat is founded: who will see it (CSD-149 §2.4, 3: starting a chat with a new person always meets a sheet, and the sheet says who will see it)"
     tag: "community_chats_start_fact_1"
 ```
@@ -908,9 +908,11 @@ non-founder in a room of three may not be told who the third person is.
   room keys: a person has another key in each room, and one chat can hold the messages of
   several (`chat:one-per-person`). A 0.5 node's room row is not read
   (gap `chat-roster-from-chat-answer`).
-* **A room of more than two says how many and who it can name:** "{count} members · {names}", and where that doesn't
-  fit on one line "{count} members" alone. An AI assistant is never counted as a person: where the device knows which
-  members are, "{people} people and {who}" or "{people} people, {count} AI assistants" (CSD-091 §2.5).
+* **A room of more than two says how many and who it can name:** "{count} people:
+  {names}"; with some unnamed, "{count} people: {names}, and {unnamed} this
+  device can't name yet"; with none named, "{count} people. You are one of them.
+  This device can't name the others yet." `count` is `member_count`; a name is
+  the contact whose key is the member's `person`. It never says "node".
 * **Nothing known is its own line:** "This room's list of people hasn't arrived on
   this device yet." (a read pending or failed), never a count of one.
 * **A sender is named when the person is a contact.** A message's author is a

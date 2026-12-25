@@ -147,9 +147,6 @@ fun ManageConsentScreen(
                 MessageBar(said, isError = false, tag = "bar_consent_message") { viewModel.clearMessages() }
             }
 
-            // Who is blocked on this device, and the way to unblock them (CSD-152 section 2.2).
-            ai.ciris.mobile.shared.ui.components.BlockedPeopleCard()
-
             // ── consent:replication peering ──────────────────────────────────
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,

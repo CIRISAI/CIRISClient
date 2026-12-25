@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
@@ -120,20 +121,8 @@ fun ServerConnectionScreen(
 
             item { ConnectionStatusCard(state) }
 
-            if (state.controls) {
+            if (state.localNode) {
                 item { LocalNodeCard(state, onRestart = viewModel::restart, onStop = viewModel::stop) }
-            } else if (state.localNode) {
-                state.closesBy?.let { key ->
-                    item {
-                        val says = localizedString(key)
-                        Text(
-                            says,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().testable("txt_server_closes", says),
-                        )
-                    }
-                }
             }
 
             item {
@@ -210,6 +199,7 @@ private fun TroubleLine(trouble: ServerTrouble, onClose: () -> Unit) {
         is ServerTrouble.NoAnswer -> localizedString("mobile.server_no_answer", "address", trouble.address)
         ServerTrouble.NotAnAddress -> localizedString("mobile.server_not_an_address", "example", EXAMPLE_ADDRESS)
         is ServerTrouble.TooOld -> localizedString("mobile.device_too_old_for_app", "name", trouble.address)
+        is ServerTrouble.Unencrypted -> localizedString("mobile.address_not_encrypted", mapOf("address" to trouble.address, "example" to HOME_ADDRESS_EXAMPLE))
         ServerTrouble.NotSaved -> localizedString("mobile.server_not_saved")
         ServerTrouble.LeftRunning -> localizedString("mobile.server_left_running")
         ServerTrouble.StillRunning -> localizedString("mobile.server_still_running")

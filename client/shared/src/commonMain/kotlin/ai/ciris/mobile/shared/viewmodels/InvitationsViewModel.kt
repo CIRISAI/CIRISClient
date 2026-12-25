@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.MembershipInvitesApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.InviteAnswer
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.InviteSupport
 import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
@@ -129,7 +128,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[load] ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[load] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
             when {
                 isInviteRouteMissing(e) -> InboxRead.NotOnThisNode
                 e is NodeRefusal -> InboxRead.Failed(e, e.detail)
@@ -159,7 +158,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[recheck] ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[recheck] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
         }
     }
 
@@ -207,7 +206,7 @@ class InvitationsViewModel(private val api: MembershipInvitesApi) : ViewModel() 
                 throw e
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
-                PlatformLogger.w(TAG, "[answer] failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[answer] failed: ${e.message}")
                 _refusal.value = NodeRefusal(null, null, 0)
                 // No answer: the answer may have gone out, so the inbox is read again and the row
                 // stops offering Accept if it did.

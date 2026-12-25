@@ -301,7 +301,7 @@ internal fun AttOp.disabledReasonKey(att: Attestation): String? = when {
     else -> "mobile.chat_op_not_permitted"
 }
 
-internal fun AttOp.labelKey(): String = when (this) {
+private fun AttOp.labelKey(): String = when (this) {
     AttOp.ViewDetails -> "mobile.accord_op_view_details"
     AttOp.History -> "mobile.accord_op_history"
     AttOp.Evidence -> "mobile.accord_op_evidence"
@@ -313,7 +313,7 @@ internal fun AttOp.labelKey(): String = when (this) {
     AttOp.Recant -> "mobile.accord_op_recant"
 }
 
-internal fun AttOp.verb(): String = when (this) {
+private fun AttOp.verb(): String = when (this) {
     AttOp.ViewDetails -> "view"
     AttOp.History -> "history"
     AttOp.Evidence -> "evidence"
@@ -325,7 +325,7 @@ internal fun AttOp.verb(): String = when (this) {
     AttOp.Recant -> "recant"
 }
 
-internal fun AttOp.destructive(): Boolean = this == AttOp.Withdraw || this == AttOp.Recant
+private fun AttOp.destructive(): Boolean = this == AttOp.Withdraw || this == AttOp.Recant
 
 /**
  * The uniform op menu (the 1 + 4, gated). Same items in the same order for every

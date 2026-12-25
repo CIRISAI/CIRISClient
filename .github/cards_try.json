@@ -1,4 +1,18 @@
 {
- "state": "agent-aff2ef222cb9e8037",
- "tests": []
+ "state": "http746",
+ "tests": [
+  "*PlainHttpTest",
+  "*ServerConnection*",
+  "*TurnedAway*",
+  "*NodeSwitcherPill*",
+  "*OpenReadsTest",
+  "*HealthReputationPageTest",
+  "*SessionStaysWithItsNode*",
+  "*ConfigSourceTest",
+  "*SettingsPageTest",
+  "*NodesPageTest",
+  "*NodesListBody*",
+  "*ClaimWithoutAnAnswer*",
+  "*GreyedControl*"
+ ]
 }

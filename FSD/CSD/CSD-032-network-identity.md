@@ -60,8 +60,8 @@ fields:
   - ceg: x_private:node_code
     use: display-only
     type: string
-    example: "CIRIS-V1-…"
-    renders: "THIS node's code, from the node itself, with a copy control — the key it signs with above, not the AI assistant's. On v62 the code is CIRIS-V4-… (version 0x04): the composite key's thumbprint, the transport identity and up to 8 ordered hints (CC rc22 `3004759`; a `ble` hint names no device); no code of the earlier form (V1) converts to it (CC 2.6.8, CC 7f0cc76). A v0.7.5 node sends the V4 code as `contact_code` while its mesh runs and the V1 claim handle as `code`; the claim takes `code`, and `code` is what is drawn (section 2.2)"
+    example: "CIRIS-V4-…"
+    renders: "THIS node's code, from the node itself, with a copy control — the key it signs with above, not the AI assistant's. On v62 the code is CIRIS-V4-… (version 0x04): the composite key's thumbprint, the transport identity and up to 8 ordered hints (CC rc22 `3004759`; a `ble` hint names no device); no code of the earlier form (V1) converts to it (CC 2.6.8, CC 7f0cc76). A v0.7.5 node sends the V4 code as `contact_code` while its mesh runs and the V1 claim handle as `code` (section 2.2, gap code-and-its-uses)"
     tag: text_my_node_code
 ```
 
@@ -146,7 +146,7 @@ reads:
   # at boot (compose.rs:844-846: a node that cannot build it does not start), so the answer is always 200 {code,
   # qr_payload, key_id, alias_hint} with, per request, contact_code and contact_qr_payload (the CIRIS-V4 code while the
   # mesh runs) or contact_code null and contact_code_unavailable naming why (:87-112). Which of the two the screen
-  # draws changes no control, so it is not carried.
+  # draws changes no control, so it is not carried (gap code-and-its-uses says what it changes).
   # `failed`: no answer, a 5xx, a body that does not decode.
   code:
     via: {verb: GET, path: /v1/federation/node-code}
@@ -318,10 +318,13 @@ the header's label: with no owner read, the first key is this node's.
   time is not modelled, and it is untagged.
 * *The labels.* "Your fed-ID", "This device", "Signer key", "Edge {version}",
   "Peers total", "Canonical", "This device's code" and its hint are words, not
-  states.
-* *Which code is drawn.* The node sends two: the V1 code always, and a V4 code while its mesh is up. The
-  screen draws and copies the V1 one, and its QR says the same. Its words name two uses, adding this device
-  to one's own devices and claiming it; both are the claim, which reads V1 only.
+  states; the hint's claim is gap `code-and-its-uses`.
+* *Which code is drawn.* The node sends the V4 code while its mesh is up and
+  the V1 claim handle always; the screen draws one of them, and no control
+  depends on which. It matters to the person all the same: with the mesh up
+  the drawn code is V4, which neither use the hint names (adding this device to
+  your own devices, claiming it) takes, since both are the claim and the claim
+  reads V1 only (gap `code-and-its-uses`).
 * *What is inside the Federation ID card* (`FederationIdCard.kt`: its key rows,
   copy button and capability chips), as on CSD-036 and CSD-051.
 
@@ -398,9 +401,18 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/platform/util/NodeCodeCodec.kt
   open_while: 'PREFIX = "CIRIS-V1-"'
   blocked_on: '0.6: pending (CIRISServer)'
+- id: code-and-its-uses
+  card: 'the code drawn beside the words is one those words are true of. A v0.7.5 node sends two (CIRISServer src/federation_nodecode.rs:87-112): the CIRIS-V4 code (contact_code, while its mesh is up), which POST /v1/contacts takes (:87-88) and the claim refuses (claim_remote.rs:587-595: nodecode::decode reads CIRIS-V1 only, nodecode.rs:46, :398-417; claim.node_code_invalid), and the CIRIS-V1 claim handle (code), which the claim takes and People refuses (contacts_chat.rs:1341-1348, contacts.code_without_pqc_commitment). Open, the client lead to decide: draw the V1 handle under the words it has, or both, each with its use'
+  code: 'one code is drawn and copied, shareCode (contact_code when the node sent one, else code), under one hint, "Use this code to add this device to your own devices, or to claim it. It is not a contact code". Both uses it names are the claim: a node code is taken only by ClaimNodeScreen and ManageNodesScreen, through NodeSwitcherViewModel.connectByNodeCode, whose NodeCodeCodec.decode reads CIRIS-V1 only ("The node code couldn''t be read. Check it and try again."), then POST /v1/setup/claim-remote, which reads CIRIS-V1 only. So with the mesh up, the usual case, the code drawn and copied is V4 and every use the words name refuses it; its one taker, adding it on People, is the use the words disclaim. Only with no mesh is the drawn code (V1) one the words are true of'
+  issue: 'CIRISClient#716'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/NodeCode.kt
+  open_while: 'val shareCode: String get\(\) = contactCode\?\.takeIf \{ it\.isNotBlank\(\) \} \?: code'
+  decides: 'CIRISClient (the client lead)'
 ```
 
-**Strings these need that the English bundle does not hold.** None: `network.identity_card.key_unread` for the identity block's `unknown`
+**Strings these need that the English bundle does not hold.** Words for each
+code's use, once the client lead decides `code-and-its-uses`. The rest is
+there: `network.identity_card.key_unread` for the identity block's `unknown`
 (CSD-036 draws it too), `mobile.state_read_failed`
 and `mobile.state_read_failed_body` for `error`, `mobile.state_loading` for
 `loading` and Refresh's reason, `mobile.state_not_on_this_node` for the
@@ -489,9 +501,10 @@ a draft (§2.1). The conformance row (§6).
   banner that, once dismissed, would look like a node with no peers. A failed
   code read says so in the code's own card, and a read that is out or failed
   keeps nothing of an earlier answer.
-* **Which code, for what.** Until 0.8 the screen drew the V4 code whenever the mesh was up, under words that name
-  only the claim's uses, and the claim refuses V4. The V4 code is drawn nowhere: added on People it names a device
-  and no person, so there is nobody to write to (CSD-005 §3.1). A person's code is People › Share my code (CSD-092).
+* **Which code, for what — open.** The node serves a V4 code and a V1 claim
+  handle; the screen draws the V4 one whenever the mesh is up, under words that
+  name only the claim's uses, and the claim refuses V4 (§2.2,
+  `code-and-its-uses`, the client lead to decide).
 * **Open (client):** `getNodeCapabilities` is an orphan. **Ask (CIRISClient):**
   a "Declares" row on this card: the CC 2.2 profiles this node claims, its build
   ceiling and the wire version, from `GET /v1/federation/conformance`. Public,

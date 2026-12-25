@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.calls
 import ai.ciris.mobile.shared.calls.media.AudioSink
 import ai.ciris.mobile.shared.calls.media.CallAudioFormat
 import ai.ciris.mobile.shared.platform.AppVisibility
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -259,7 +258,7 @@ class RingWatcher(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PlatformLogger.i(TAG, "ring stream dropped: ${errorForLog(e)}")
+                    PlatformLogger.i(TAG, "ring stream dropped: ${e.message?.take(120)}")
                 }
                 delay(wait)
                 wait = (wait * 2).coerceAtMost(MAX_WAIT_MS)
@@ -366,7 +365,7 @@ class RingWatcher(
         setRinging(_ringing.value.filterNot { it.room == room })
         PlatformLogger.i(TAG, "[ring] decline room=$room reason=${reason.wire}")
         return runCatching { transport.decline(room, reason) }
-            .onFailure { PlatformLogger.w(TAG, "[ring] decline failed: ${errorForLog(it)}") }
+            .onFailure { PlatformLogger.w(TAG, "[ring] decline failed: ${it.message?.take(120)}") }
             .getOrNull()
     }
 

@@ -154,7 +154,7 @@ fun SchedulerScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    val listed = state.list.answer()?.let { maxOf(it.size, state.listTotal) }
+                    val listed = state.list.answer()?.size
                     Text(
                         text = when (listed) {
                             null -> NOT_READ

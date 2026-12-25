@@ -88,7 +88,6 @@ class ChatScreenDrawnTest {
             readError?.let { throw it }
             return ChatTranscript(communityId = communityId, messages = rows, total = rows.size, ready = true, acceptsAttachments = true)
         }
-        override suspend fun reply(nodeUrl: String, communityId: String, body: String, replyTo: String) = send(nodeUrl, communityId, "$body>$replyTo")
         override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult {
             sent += body
             sendError?.let { throw it }
@@ -107,8 +106,6 @@ class ChatScreenDrawnTest {
         opens: ContactOpens? = null,
         row: (() -> CommunityRoom)? = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2) },
         roomFiles: ((String) -> FilesViewModel)? = null,
-        /** With `CIRIS_CHAT_PREVIEW=<dir>`, what the page shows at its end is written there under this name. */
-        picture: String? = null,
         steps: (vm: UserChatViewModel, look: () -> Unit) -> Unit,
     ) {
         val vm = UserChatViewModel(
@@ -120,7 +117,6 @@ class ChatScreenDrawnTest {
         }.use { s ->
             s.frames(8)
             steps(vm) { s.frames(8) }
-            System.getenv("CIRIS_CHAT_PREVIEW")?.let { dir -> picture?.let { FirstRunKit.writePng(s.frames(8), java.io.File(dir, "$it.png")) } }
         }
     }
 
@@ -150,7 +146,7 @@ class ChatScreenDrawnTest {
         val node = Node().apply { readError = RuntimeException("connection reset") }
         chat(node) { vm, look ->
             vm.setDraft("hello"); look()
-            val line = "This device didn't answer. Check that CIRIS is running, then try again."
+            val line = "This device didn't answer. Check that CIRIS is running, then refresh."
             assertEquals("error", seen["state_chat_room"]?.text)
             assertEquals(line, seen["chat_refusal"]?.text)
             assertEquals(line, seen["txt_chat_send_reason"]?.text, "why Send is off")
@@ -185,7 +181,7 @@ class ChatScreenDrawnTest {
         chat(node) { vm, look ->
             assertTrue("chat_msg_m1" in seen, "${seen.keys.sorted()}")
             node.gate = CompletableDeferred()
-            press("btn_chat_more"); look(); press("btn_chat_refresh"); look()
+            press("btn_chat_refresh"); look()
             assertEquals("loading", seen["state_chat_room"]?.text)
             for (why in listOf("txt_chat_send_reason", "txt_chat_refresh_reason")) assertEquals("Reading the room again.", seen[why]?.text, why)
             assertFalse("chat_msg_m1" in seen, "the old answer is not drawn as this one's")
@@ -210,7 +206,7 @@ class ChatScreenDrawnTest {
             repeat(20) { look() }
             val there = inSight()
             assertTrue(there.isNotEmpty() && "chat_msg_m1" !in there && "chat_msg_m60" !in there, "somewhere in the middle: $there")
-            press("btn_chat_more"); look(); press("btn_chat_refresh"); look(); look()
+            press("btn_chat_refresh"); look(); look()
             assertEquals(there, inSight(), "still there after a Refresh")
             node.messages = node.messages + said("m61", "news")
             // The page's own quiet read may be out when this one is asked for: then that one is waited for, and the next brings it.
@@ -238,12 +234,12 @@ class ChatScreenDrawnTest {
     fun anUploadKeepsItsLineAndItsStopWhenTheFilesPanelClosesAndOpensAgain() {
         var files: FilesViewModel? = null
         chat(Node(), roomFiles = { room -> FilesViewModel(RoomDrive(), FilesCohort.COMMUNITY, room = room).also { made += it; files = it } }) { _, look ->
-            press("btn_chat_more"); look(); press("btn_chat_files"); look()
+            press("btn_chat_files"); look()
             files!!.addStream(PickedFileStream("plan.txt", "text/plain", 1_000, ByteArray(0)) { ByteReadChannel(ByteArray(0)) }); look()
             assertTrue("plan.txt" in seen[FilesTags.UPLOADING]?.text.orEmpty(), "${seen.keys.sorted()}")
             press("btn_chat_files_close"); look()
             assertFalse(FilesTags.UPLOADING in seen)
-            press("btn_chat_more"); look(); press("btn_chat_files"); look()
+            press("btn_chat_files"); look()
             assertTrue("plan.txt" in seen[FilesTags.UPLOADING]?.text.orEmpty(), "it is still on its way: ${seen.keys.sorted()}")
             press(FilesTags.ADD_CANCEL); look()
             assertFalse(FilesTags.UPLOADING in seen, "and its Stop stops it")
@@ -327,114 +323,6 @@ class ChatScreenDrawnTest {
         }
     }
 
-    /** Reply goes with the message it answers, and only that one; Copy, Select text and Details are on every message. */
-    @Test
-    fun aReplySaysWhatItAnswersAndTheMenuHoldsNoActThatIsNotOnes() {
-        val node = Node().apply { messages = listOf(said("m1", "Shall we plant peas?").copy(assertedAt = "2026-03-14T14:05:09Z")) }
-        chat(node) { vm, look ->
-            press("card_menu_m1"); look()
-            assertTrue(listOf("mi_chat_reply_m1", "mi_op_copy_m1", "mi_chat_select_m1", "mi_op_view_m1").all { it in seen }, "${seen.keys.sorted()}")
-            assertFalse(seen.keys.any { it.startsWith("mi_op_withdraw") || it.startsWith("mi_op_supersede") || it.startsWith("mi_op_recant") }, "another's message is theirs to change")
-            press("mi_chat_reply_m1"); look()
-            assertEquals("In reply to: Shall we plant peas?", seen["txt_chat_replying"]?.text)
-            vm.setDraft("Yes"); look()
-            press("btn_chat_send"); look()
-            assertEquals(listOf("Yes>m1"), node.sent)
-            assertFalse("txt_chat_replying" in seen)
-            vm.setDraft("And beans"); look()
-            press("btn_chat_send"); look()
-            assertEquals(listOf("Yes>m1", "And beans"), node.sent, "the next one answers nothing")
-            press("card_menu_m1"); look(); press("mi_op_view_m1"); look()
-            assertTrue("sheet_chat_details" in seen && "txt_provenance_message_m1" in seen)
-            press("btn_chat_details_close"); look()
-        }
-        chat(node, picture = "real-menu") { _, look -> press("card_menu_m1"); look(); look() }
-        chat(node, row = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2, isPrivate = true) }, picture = "real-details") { _, look -> press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() } }
-    }
-
-    /** The bar has Call and the dots; the rest is in there, in one order, and Leave is the last. */
-    @Test
-    fun theChatsOtherActsAreInItsMenu() {
-        val room = { room: String -> FilesViewModel(RoomDrive(), FilesCohort.COMMUNITY, room = room).also { made += it } }
-        chat(Node(), roomFiles = room, picture = "real-bar-menu") { _, look ->
-            val inside = listOf("btn_chat_files", "btn_chat_refresh", "btn_chat_leave")
-            assertTrue(inside.none { it in seen }, "${seen.keys.sorted()}")
-            press("btn_chat_more"); look(); look()
-            assertEquals(inside, seen.filterKeys { it in inside }.entries.sortedBy { it.value.y }.map { it.key })
-            val above = seen.getValue("btn_chat_refresh")
-            assertTrue(seen.getValue("btn_chat_leave").y - (above.y + above.h) >= 16, "Leave stands apart: nobody leaves by a slip of the finger")
-        }
-    }
-
-    /** A chat of a few messages stands over the field, with the keyboard up too. */
-    @Test
-    fun aShortChatStandsOverTheField() {
-        chat(Node()) { _, _ ->
-            val m = seen.getValue("chat_msg_m1"); val field = seen.getValue("input_chat_body")
-            assertTrue(field.y - (m.y + m.h) in 0..60, "the message ends at ${m.y + m.h}, the field begins at ${field.y}")
-        }
-    }
-
-    /** An edited message comes with the time of its edit alone. It stands in its old place, and that time opens no day there. */
-    @Test
-    fun anEditedMessageOpensNoDayAndSaysWhenItWasEdited() {
-        fun at(id: String, time: String) = said(id, "line $id").copy(assertedAt = time)
-        val node = Node().apply {
-            messages = listOf(at("m1", "2026-03-14T14:05:09Z"), at("m2", "2026-03-16T14:05:09Z").copy(edits = "m0"), at("m3", "2026-03-14T14:07:09Z"))
-        }
-        chat(node) { _, _ ->
-            assertEquals(listOf("txt_chat_day.2026-03-14"), seen.keys.filter { it.startsWith("txt_chat_day.") })
-            assertTrue(seen["txt_chat_time.m2"]?.text.orEmpty().startsWith("Edited 2026-03-16"), "${seen["txt_chat_time.m2"]?.text}")
-        }
-    }
-
-    /** Every line of Details is in words, or not there; the ids are for support. */
-    @Test
-    fun detailsSayInWordsWhatIsKnownAndNothingElse() {
-        val private = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2, isPrivate = true) }
-        val plain = said("m1", "Shall we plant peas?").copy(assertedAt = "2026-03-14T14:05:09Z")
-        val lines = listOf("txt_chat_details_time", "txt_chat_details_encrypted", "txt_chat_details_type", "txt_chat_details_status")
-        for ((message, first, shown) in listOf(
-            Triple(plain, "Sent 2026-03-14", listOf("txt_chat_details_time", "txt_chat_details_encrypted")),
-            Triple(plain.copy(edits = "m0"), "Edited 2026-03-14", listOf("txt_chat_details_time", "txt_chat_details_encrypted")),
-            Triple(plain.copy(body = "", status = "withdrawn"), "Sent 2026-03-14", listOf("txt_chat_details_time", "txt_chat_details_encrypted", "txt_chat_details_status")),
-            Triple(plain.copy(body = "", file = ChatInlineFile("a.pdf", "application/pdf", 10)), "Sent 2026-03-14", lines - "txt_chat_details_status"),
-        )) chat(Node().apply { messages = listOf(message) }, row = private) { _, look ->
-            press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() }
-            assertEquals(shown, lines.filter { it in seen }, "$message")
-            if (message.status == "withdrawn") assertEquals("Its author withdrew this message.", seen["chat_msg_unopened_m1"]?.text)
-            assertTrue(seen["txt_chat_details_time"]?.text.orEmpty().startsWith(first), "${seen["txt_chat_details_time"]?.text}")
-            assertEquals("Encrypted for The members of this chat", seen["txt_chat_details_encrypted"]?.text)
-            assertEquals("Signed by Bo", seen["txt_provenance_message_m1"]?.text)
-        }
-        // Where the room doesn't say that it is private, nothing is said of whom it is encrypted for.
-        chat(Node().apply { messages = listOf(plain) }) { _, look ->
-            press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() }
-            assertFalse("txt_chat_details_encrypted" in seen)
-        }
-        // What is wrong with its seal stands under who signed it.
-        chat(Node().apply { messages = listOf(plain.copy(body = "", unopenedReason = "seal_mismatch")) }) { _, look ->
-            press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() }
-            assertEquals("Signed by Bo This message's seal doesn't match, so it was not opened.", seen["txt_provenance_message_m1"]?.text)
-            assertFalse("txt_chat_details_status" in seen)
-        }
-    }
-
-    /** What didn't leave stands in the conversation, where it was written, with the way to send it again. */
-    @Test
-    fun aMessageThatWasNotSentStandsAtTheEndOfTheConversation() {
-        val node = Node().apply { sendError = NodeRefusal("chat.message_too_large", "too long", 413) }
-        chat(node) { vm, look ->
-            vm.setDraft("hello"); look(); press("btn_chat_send"); look()
-            val tag = seen.keys.single { it.startsWith("txt_chat_unsent.") }
-            assertTrue(seen.getValue(tag).y > seen.getValue("chat_msg_m1").y && seen.getValue(tag).y < seen.getValue("input_chat_body").y)
-            node.sendError = null
-            press(tag.replace("txt_chat_unsent.", "btn_chat_unsent_retry.")); look()
-            assertFalse(tag in seen)
-            assertEquals(listOf("hello", "hello"), node.sent)
-        }
-    }
-
     /** One person's chat can hold messages from two rooms, each with another key of theirs: it read "At least 3 people". */
     @Test
     fun aChatOfTwoSaysWhoIsInIt() {
@@ -455,7 +343,7 @@ class ChatScreenDrawnTest {
             val retry = "btn_chat_unsent_retry.${held.id}"
             assertTrue(seen["txt_chat_unsent.${held.id}"]?.text.orEmpty().startsWith("Not sent: hello"), "${seen["txt_chat_unsent.${held.id}"]?.text}")
             node.gate = CompletableDeferred()
-            press("btn_chat_more"); look(); press("btn_chat_refresh"); look()
+            press("btn_chat_refresh"); look()
             Thread.sleep(400); look(); look()
             assertEquals("Reading the room again.", seen["${retry}__reason"]?.text, "${seen.keys.sorted()}")
             TestAutomation.triggerClick(retry); look()

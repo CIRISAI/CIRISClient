@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -51,7 +50,7 @@ enum class PeerTrustFilter {
     fun keeps(peer: LocalPeerState): Boolean = when (this) {
         ALL -> true
         CANONICAL -> peer.canonical
-        else -> peer.shownTrust == toTrustState()
+        else -> peer.trust == toTrustState()
     }
 }
 
@@ -220,7 +219,7 @@ class NetworkPeersViewModel(
                 refresh()
             } catch (e: Exception) {
                 ensureActive() // the app let the page go: nobody is left to tell
-                PlatformLogger.e(tag, "addPeerFromNodeCode failed: ${errorForLog(e)}")
+                PlatformLogger.e(tag, "addPeerFromNodeCode failed: ${e.message ?: e::class.simpleName}", e)
                 val problem = addPeerProblemOf(e)
                 if (_addPeerSheet.value == from) _addPeerProblem.value = problem
                 if (problem == AddPeerProblem.NotKnown) refresh()
@@ -242,7 +241,7 @@ class NetworkPeersViewModel(
         fun sortPeers(peers: List<LocalPeerState>): List<LocalPeerState> =
             peers.sortedWith(
                 compareByDescending<LocalPeerState> { it.canonical }
-                    .thenBy { trustPriority(it.shownTrust) }
+                    .thenBy { trustPriority(it.trust) }
                     .thenByDescending { it.lastSeen?.toEpochMilliseconds() ?: 0L },
             )
     }

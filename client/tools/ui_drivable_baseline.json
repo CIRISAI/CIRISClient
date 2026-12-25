@@ -1,4 +1,7 @@
 {
+  "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/SkillStudioDialogs.kt": [
+    "input_param_type"
+  ],
   "shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AccordScreen.kt": [
     "input_accord_announce",
     "input_accord_drill_id"

@@ -7,7 +7,7 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 7,
- "distinct_states": 30724,
+ "distinct_states": 15362,
  "context": [],
  "locals": {
   "draft": {
@@ -19,10 +19,6 @@
    "lives_while": null
   },
   "files_open": {
-   "type": "bool",
-   "lives_while": null
-  },
-  "menu_open": {
    "type": "bool",
    "lives_while": null
   },
@@ -331,7 +327,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "room = ok and not room_gone and menu_open",
+     "present": "room = ok and not room_gone",
      "enabled": null,
      "per": null
     }
@@ -499,42 +495,6 @@
    }
   },
   {
-   "id": "day",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "room"
-   },
-   "per": "day",
-   "present": "populated and room.extras",
-   "tags": {
-    "root": "txt_chat_day.<day>"
-   }
-  },
-  {
-   "id": "file_name",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "room"
-   },
-   "per": "message",
-   "present": "populated and room.extras",
-   "tags": {
-    "root": "txt_chat_file_name.<message>"
-   }
-  },
-  {
-   "id": "time",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "room"
-   },
-   "per": "message",
-   "present": "populated and room.extras",
-   "tags": {
-    "root": "txt_chat_time.<message>"
-   }
-  },
-  {
    "id": "blocked",
    "primitive": "FieldRow",
    "bound_to": {
@@ -544,18 +504,6 @@
    "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_blocked.<row>"
-   }
-  },
-  {
-   "id": "members_unknown",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "room"
-   },
-   "per": null,
-   "present": "populated and room.extras",
-   "tags": {
-    "root": "txt_chat_members_unknown"
    }
   },
   {
@@ -636,66 +584,6 @@
    "present": "revealing",
    "tags": {
     "root": "card_chat_reveal_confirm"
-   }
-  },
-  {
-   "id": "details",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "card_chat_details"
-   }
-  },
-  {
-   "id": "picture",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "card_chat_picture"
-   }
-  },
-  {
-   "id": "details_time",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "txt_chat_details_time"
-   }
-  },
-  {
-   "id": "details_encrypted",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "txt_chat_details_encrypted"
-   }
-  },
-  {
-   "id": "details_type",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "txt_chat_details_type"
-   }
-  },
-  {
-   "id": "details_status",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "txt_chat_details_status"
    }
   },
   {

@@ -57,15 +57,6 @@ internal class PageOnNode(
         scene.frames(3)
     }
 
-    /** [node] was asked [call] [times], no less and no more; the count is in the message. */
-    fun untilAsked(node: GroupNode, call: String, times: Int) {
-        val end = System.nanoTime() + LIMIT_NS
-        while (node.asked(call) < times && System.nanoTime() < end) { Thread.sleep(3); scene.frames(1) }
-        scene.frames(3)
-        val asked = node.asked(call)
-        if (asked != times) fail("$call was asked $asked times, not $times; the node was asked: ${node.log.map { it.call }}")
-    }
-
     /** [holds] in every frame of the next [ms]: what must stay, or must not come. */
     fun stays(what: String, ms: Long = 250, holds: () -> Boolean) {
         val end = System.nanoTime() + ms * 1_000_000

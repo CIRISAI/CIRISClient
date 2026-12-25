@@ -26,8 +26,7 @@ canonical ones nearest, the ones this device has trusted next, everyone else
 outside; and reach any one of them to check its key.**
 
 Serves **Integrity**, as CSD-033 does: the tiers are this device's own recorded
-judgements, not a reputation. Its points are devices and services, no person, and their colour is the word the list draws
-(`shownTrust`, CSD-033), never the server's own default. The graph is a projection of the list; nothing on
+judgements, not a reputation. The graph is a projection of the list; nothing on
 it is computed that the list does not already carry.
 
 **Where the code stands against that** (§2.2). The code draws two rings, not
@@ -268,7 +267,7 @@ its entry in the same commit.
   code: 'TrustGraphCanvas draws two rings: canonical peers on the inner one, and every other peer on the outer one, grouped by trust into fixed sectors (trusted top, unknown right, untrusted bottom, blocked left), so a trusted peer is no nearer than a blocked one'
   issue: 'CIRISClient#730'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/NetworkTrustGraphScreen.kt
-  open_while: 'organic\.groupBy \{ it\.peer\.shownTrust \}'
+  open_while: 'organic\.groupBy \{ it\.peer\.trust \}'
   blocked_on: 'section 6.1 question 2 (the client lead): whether the card''s three tiers or the code''s sectors are the ruling'
 - id: edges-drawn-from-reads-beyond-the-list
   card: 'the graph is a projection of the peer list; nothing on it is computed that the list does not already carry (section 1)'

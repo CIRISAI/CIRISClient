@@ -73,7 +73,7 @@ class StoreKitManager: NSObject, ObservableObject {
 
             NSLog("[StoreKitManager] Loaded \(products.count) products:")
             for product in products {
-                NSLog("[StoreKitManager]   - \(product.id) @ \(product.displayPrice)")
+                NSLog("[StoreKitManager]   - \(product.id): \(product.displayName) @ \(product.displayPrice)")
             }
 
             isLoading = false
@@ -286,7 +286,8 @@ class StoreKitManager: NSObject, ObservableObject {
                     httpStatusCode: 401
                 )
             } else {
-                NSLog("[StoreKitManager] Verification failed: \(httpResponse.statusCode), answer \(data.count) bytes")
+                let errorBody = String(data: data, encoding: .utf8) ?? "unknown"
+                NSLog("[StoreKitManager] Verification failed: \(httpResponse.statusCode) - \(errorBody)")
                 return VerifyResult(
                     success: false,
                     error: "Server error: \(httpResponse.statusCode)",

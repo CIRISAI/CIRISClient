@@ -8,7 +8,6 @@ import ai.ciris.mobile.shared.api.LocationInfoData
 import ai.ciris.mobile.shared.api.RuntimeActionDeclined
 import ai.ciris.mobile.shared.api.brokeBecause
 import ai.ciris.mobile.shared.api.refusedBecause
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
@@ -223,7 +222,7 @@ class EnvironmentInfoViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        logError(method, "The write was not done: ${errorForLog(e)}")
+        logError(method, "The write was not done: ${e.message}")
         environmentWriteOf(e)
     }
 
@@ -245,7 +244,7 @@ class EnvironmentInfoViewModel(
                 throw e
             } catch (e: Exception) {
                 // A failure is KEPT: it used to become an empty list, drawn as "no items" (CSD-002).
-                logError(method, "Failed to load items: ${errorForLog(e)}")
+                logError(method, "Failed to load items: ${e.message}")
                 val why = ReadFailure.of(e).servedEverywhere()
                 _state.update { it.copy(isLoading = false, itemsFailure = why) }
             }
@@ -266,7 +265,7 @@ class EnvironmentInfoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to read the context enrichment: ${errorForLog(e)}")
+                logError(method, "Failed to read the context enrichment: ${e.message}")
                 val why = ReadFailure.of(e).servedEverywhere()
                 _state.update { it.copy(enrichmentReading = false, enrichmentFailure = why) }
             }

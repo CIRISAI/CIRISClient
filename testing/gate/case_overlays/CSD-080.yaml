@@ -31,8 +31,6 @@ merge:
           with: {GET /v1/federation/conformance: {status: 200, body: {edition: 2, capabilities: [], features: ["node:forwards-agent-routes"]}}}
         failed: *no_brain
         takes: 110
-      # What the device can do, asked beside the gate. The round's device is of today's line; one of the 0.5 line can't be had here.
-      declared: {own: {old: false}}
       # Read with the owner on record beside it (the card's own words): without an answer to either there is none.
       setup:
         also: [GET /v1/setup/owned-nodes]

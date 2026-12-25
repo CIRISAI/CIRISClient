@@ -93,7 +93,6 @@ class SchedulerWireTest {
         assertEquals(listOf("t-1", "t-2"), state().list.answer()!!.map { it.taskId })
         assertEquals(listOf<Int?>(7, 1, 4, 3), state().counts.answer()!!.let { listOf(it.tasksPending, it.recurringTasks, it.tasksCompletedTotal, it.tasksDeadLettered) })
         assertEquals("WORK", state().agent.answer())
-        assertEquals(2, state().listTotal)
         assistant.says = { if (it.path == "/v1/telemetry/overview") overview("UNKNOWN") else served(it) }
         vm.refresh()
         awaitThat("its own word for not knowing") { state().agent.answer() == "UNKNOWN" }

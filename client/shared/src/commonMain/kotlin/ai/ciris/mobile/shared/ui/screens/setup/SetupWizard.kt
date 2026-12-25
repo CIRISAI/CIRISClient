@@ -64,7 +64,6 @@ fun SetupWizard(
     LaunchedEffect(viewModel) {
         if (s.changes.path != IdentityPath.OWNER) {
             viewModel.loadPreviousName()
-            viewModel.loadReleased()
             viewModel.probeAddDevice()
             // Read where a provider could be offered: the native control, or (no native control) a held browser sign-in.
             if (!s.build.nativeProviderSignIn || providerSignIn != null) viewModel.loadSigninState()

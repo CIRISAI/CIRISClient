@@ -108,18 +108,6 @@ class OwnIdentityViewModel(
         }
     }
 
-    /**
-     * A page that only wants to know whether there is a name, for whoever is signed in where ([session]): read once for
-     * each, again after a read that failed, and nothing else is touched.
-     */
-    fun wantName(session: Any) {
-        if (session == nameFor && _identity.value.read !in listOf(OwnNameRead.Idle, OwnNameRead.Failed)) return
-        nameFor = session
-        readName(nodeUrl())
-    }
-
-    private var nameFor: Any? = null
-
     private fun readName(url: String) {
         nameRead?.cancel()
         _identity.update { it.copy(keyId = null, name = null, read = OwnNameRead.Loading) }

@@ -14,7 +14,6 @@ import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.GroupInvitesRead
 import ai.ciris.mobile.shared.viewmodels.InboxRead
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
-import ai.ciris.mobile.shared.viewmodels.Recorded079
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.foundation.layout.Column
 import androidx.lifecycle.ViewModel
@@ -56,10 +55,10 @@ class InviterProofDrawnTest {
         override suspend fun decline(proposalId: String) = InviteAnswer("declined", proposalId)
     }
 
-    /** The invitation as server 0.7.9 sent it ([Recorded079]), proven or not. */
-    private fun invite(proven: Boolean?, person: String? = "ann".takeIf { proven == true }) =
-        Recorded079.firstOf("self-invites", "invites", InboxInvite.serializer()).also { assertTrue(it.inviterProven == true && it.inviter == it.claimsToBe) }
-            .copy(proposalId = "g", inviterProven = proven, claimsToBe = "ann", sentInviterPerson = person)
+    private fun invite(proven: Boolean?, person: String? = "ann".takeIf { proven == true }) = InboxInvite(
+        proposalId = "g", groupKind = "community", groupId = "g", groupName = "Garden", privateRoom = true, claimedProposerKeyId = "room-key",
+        inviterProven = proven, claimsToBe = "ann", sentInviterPerson = person,
+    )
 
     private fun page(api: Inbox, use: (FirstRunKit.Scene, InvitationsViewModel) -> Unit) {
         val vm = InvitationsViewModel(api).also { made += it }
@@ -74,41 +73,6 @@ class InviterProofDrawnTest {
             s.frames(4)
             use(s, vm)
         }
-    }
-
-    /** Somebody without a name is told how the others will see them, and nothing is said where the device didn't say so. */
-    @Test
-    fun whoHasNoNameIsToldHowTheOthersSeeThem() {
-        class Me(val said: () -> Pair<String?, String?>) : ai.ciris.mobile.shared.viewmodels.OwnIdentityApi {
-            override suspend fun readName(nodeUrl: String) = said()
-            override suspend fun writeName(nodeUrl: String, name: String) = Unit
-            override suspend fun code(nodeUrl: String, nodes: String?): String = error("not asked for here")
-        }
-        fun line(said: () -> Pair<String?, String?>): Pair<String?, Int> {
-            val own = ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel(Me(said)) { "http://127.0.0.1:1" }.also { made += it }
-            var gone = 0
-            val vm = InvitationsViewModel(Inbox(invite(true))).also { made += it }
-            drawn.clear()
-            return FirstRunKit.Scene(420, 900, 1f) {
-                FirstRunKit.Themed {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        ai.ciris.mobile.shared.ui.components.LocalOwnNameHint provides ai.ciris.mobile.shared.ui.components.OwnNameHint(own) { gone += 1 },
-                    ) { InvitationsInbox(vm, InboxInvite.KIND_COMMUNITY, nameOf = { "Ann" }) }
-                }
-            }.use { s ->
-                val end = System.nanoTime() + 10_000_000_000L
-                while (own.identity.value.read in listOf(ai.ciris.mobile.shared.viewmodels.OwnNameRead.Idle, ai.ciris.mobile.shared.viewmodels.OwnNameRead.Loading) || "invitation_row_g" !in drawn) {
-                    assertTrue(System.nanoTime() < end, "${drawn.keys}"); s.frames(1); Thread.sleep(5)
-                }
-                s.frames(6)
-                ai.ciris.mobile.shared.platform.TestAutomation.triggerClick("btn_own_name_add")
-                drawn["txt_own_name_missing"]?.text to gone
-            }
-        }
-        assertEquals("You haven't set a name, so the others see you as: Member …" to 1, line { "me" to null })
-        assertEquals(null to 0, line { "me" to "Mia" })
-        assertEquals(null to 0, line { throw ai.ciris.mobile.shared.api.NodeRefusal(null, null, 502) })
-        assertEquals(null to 0, line { null to null })
     }
 
     private fun row() = drawn["invitation_row_g"]?.text.orEmpty()
@@ -128,22 +92,11 @@ class InviterProofDrawnTest {
         assertTrue("won't show it" in drawn["txt_layer_family_decline_means"]?.text.orEmpty())
     }
 
-    /** "No proof that it is from them" is not "this device can't tell yet": the claimed name never titles the row. */
+    /** "It isn't from them" is not "this device can't tell yet": the claimed name never titles the row. */
     @Test
-    fun anInvitationWithoutProofSaysSoAndAccusesNobody() = page(Inbox(invite(false))) { _, _ ->
+    fun anInvitationThatIsNotFromThemSaysSo() = page(Inbox(invite(false))) { _, _ ->
         assertFalse("Ann invited you" in everything() || "who says they are Ann" in everything(), everything())
-        assertEquals("This invitation says it's from Ann, but this device found no proof of that.", drawn["txt_layer_family_not_from_them.g"]?.text)
-    }
-
-    /** An invitation that names nobody has nobody to deny: it can't be told who sent it, and no sentence accuses anybody. */
-    @Test
-    fun anInvitationThatNamesNobodyAccusesNobody() {
-        val row = invite(false).copy(claimsToBe = null)
-        assertFalse(row.notFromThem)
-        page(Inbox(row)) { _, _ ->
-            assertFalse("txt_layer_family_not_from_them.g" in drawn)
-            assertEquals("You're invited to a group", row())
-        }
+        assertEquals("This invitation says it's from Ann, but it isn't.", drawn["txt_layer_family_not_from_them.g"]?.text)
     }
 
     @Test
@@ -160,9 +113,7 @@ class InviterProofDrawnTest {
 
     @Test
     fun whatBecameOfASentInvitationIsSaid() {
-        val said = Recorded079.firstOf("sent-declined", "invites", GroupInvite.serializer())
-        assertEquals(InviteState.DECLINED to InviteState.JOINED, said.state to Recorded079.firstOf("sent-joined", "invites", GroupInvite.serializer()).state)
-        val sent = listOf(InviteState.PENDING, InviteState.DECLINED, InviteState.EXPIRED, InviteState.JOINED).map { said.copy(proposalId = it, inviteeKeyId = "k-$it", state = it) }
+        val sent = listOf(InviteState.PENDING, InviteState.DECLINED, InviteState.EXPIRED, InviteState.JOINED).map { GroupInvite(proposalId = it, inviteeKeyId = "k-$it", state = it) }
         fun pending(edition: NodeEdition): Map<String, String?> {
             drawn.clear()
             return FirstRunKit.Scene(420, 900, 1f) {

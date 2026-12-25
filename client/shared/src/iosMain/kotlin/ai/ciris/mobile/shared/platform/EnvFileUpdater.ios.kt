@@ -77,7 +77,7 @@ actual class EnvFileUpdater {
                 Result.failure(Exception("Failed to write .env file"))
             }
         } catch (e: Exception) {
-            println("[$TAG] Failed to update .env file: ${errorForLog(e)}")
+            println("[$TAG] Failed to update .env file: ${e.message}")
             Result.failure(e)
         }
     }
@@ -101,7 +101,7 @@ actual class EnvFileUpdater {
             )
             println("[$TAG] Config reload signal written to $reloadPath")
         } catch (e: Exception) {
-            println("[$TAG] Failed to write config reload signal: ${errorForLog(e)}")
+            println("[$TAG] Failed to write config reload signal: ${e.message}")
         }
     }
 
@@ -167,7 +167,7 @@ actual class EnvFileUpdater {
 
             val isCirisProxy = usesCirisHostedAi(values, baseUrl)
 
-            println("[$TAG] Parsed LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=$model, " +
+            println("[$TAG] Parsed LLM config: provider=$provider, baseUrl=$baseUrl, model=$model, " +
                     "apiKeySet=${!apiKey.isNullOrEmpty()}, isCirisProxy=$isCirisProxy")
 
             EnvLlmConfig(
@@ -178,7 +178,7 @@ actual class EnvFileUpdater {
                 isCirisProxy = isCirisProxy
             )
         } catch (e: Exception) {
-            println("[$TAG] Failed to read .env file: ${errorForLog(e)}")
+            println("[$TAG] Failed to read .env file: ${e.message}")
             null
         }
     }
@@ -207,7 +207,7 @@ actual class EnvFileUpdater {
                 Result.failure(Exception("Failed to delete .env file"))
             }
         } catch (e: Exception) {
-            println("[$TAG] Exception deleting .env file: ${errorForLog(e)}")
+            println("[$TAG] Exception deleting .env file: ${e.message}")
             Result.failure(e)
         }
     }
@@ -234,7 +234,7 @@ actual class EnvFileUpdater {
                 false
             }
         } catch (e: Exception) {
-            println("[$TAG] Error reading token refresh signal: ${errorForLog(e)}")
+            println("[$TAG] Error reading token refresh signal: ${e.message}")
             false
         }
     }
@@ -267,7 +267,7 @@ actual class EnvFileUpdater {
             println("[$TAG] Signing key and data cleared successfully")
             Result.success(true)
         } catch (e: Exception) {
-            println("[$TAG] Error clearing signing key: ${errorForLog(e)}")
+            println("[$TAG] Error clearing signing key: ${e.message}")
             Result.failure(e)
         }
     }
@@ -314,7 +314,7 @@ actual class EnvFileUpdater {
             println("[$TAG] Data cleared - signing key preserved")
             Result.success(true)
         } catch (e: Exception) {
-            println("[$TAG] Error clearing data: ${errorForLog(e)}")
+            println("[$TAG] Error clearing data: ${e.message}")
             Result.failure(e)
         }
     }

@@ -267,7 +267,6 @@ reads:
   #     possibly none, :442-456).
   #   unlimited: 200 with credits_remaining 999, free_uses_remaining 999, plan_name "unlimited" when no credit
   #     provider is configured (:374-384, :672-679). The counts are made up (§3, the upstream ask); the plan names it.
-  #     From 3.1.3 on `metered: false` says it, whatever the plan is called, and `metered: true` says the opposite.
   #   expired: 401 {detail: {error: billing_auth_expired, message, reason}}: the provider token the AI assistant spends
   #     at the hosted proxy has lapsed (:586, :606-614). Not the session. The view model asks the token layer for a
   #     silent renewal and asks once more after 2 s (BillingViewModel.kt, loadBalance); this is the answer to that

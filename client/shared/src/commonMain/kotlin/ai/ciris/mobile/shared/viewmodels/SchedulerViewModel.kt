@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.api.SchedulerStatsData
 import ai.ciris.mobile.shared.ceg.messageTime
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import androidx.lifecycle.ViewModel
@@ -35,8 +34,6 @@ data class SchedulerScreenState(
     val agent: Reading<String> = Reading.Idle,
     val counts: Reading<SchedulerStatsData> = Reading.Idle,
     val list: Reading<List<ScheduledTaskData>> = Reading.Idle,
-    /** How many there are where the AI assistant counts more than it listed (from 3.1.3 on it counts them all). */
-    val listTotal: Int = 0,
     // Create task dialog state
     val showCreateDialog: Boolean = false,
     val isCreatingTask: Boolean = false,
@@ -230,10 +227,9 @@ class SchedulerViewModel(
             _state.update { it.copy(counts = read) }
         }
         listJob = viewModelScope.launch {
-            var total = 0
-            val read = readingOf { apiClient.getScheduledTasks().also { total = it.total }.tasks }
-            logInfo(method, "Tasks: ${read.stateWord { "${it.size} of $total" }}")
-            _state.update { it.copy(list = read, listTotal = total) }
+            val read = readingOf { apiClient.getScheduledTasks().tasks }
+            logInfo(method, "Tasks: ${read.stateWord { "${it.size}" }}")
+            _state.update { it.copy(list = read) }
         }
     }
 
@@ -330,7 +326,7 @@ class SchedulerViewModel(
                     ScheduledTaskNotifications.cancelNotification(taskId)
                     ScheduledTaskNotifications.cancelBackgroundWork(taskId)
                 } catch (e: Exception) {
-                    logWarn(method, "This device's reminder was not taken back: ${errorForLog(e)}")
+                    logWarn(method, "This device's reminder was not taken back: ${e.message}")
                 }
             } else {
                 logWarn(method, "Not confirmed: $notDone")

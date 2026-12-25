@@ -17,7 +17,6 @@ import ai.ciris.mobile.shared.models.federation.PendingCoscrubDto
 import ai.ciris.mobile.shared.models.federation.RemintSourceDto
 import ai.ciris.mobile.shared.models.federation.genesisSeedDisplay
 import ai.ciris.mobile.shared.localization.LocalizationHelper
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -157,7 +156,7 @@ class AccordViewModel(
                 ) { loadOnce() }
                 if (done != null) _error.value = null
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[firstLoad] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[firstLoad] ${e.message}")
                 _error.value = readFailedText()
             } finally {
                 _loading.value = false
@@ -179,7 +178,7 @@ class AccordViewModel(
                 loadOnce()
                 _error.value = null
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[refresh] ${e.message}")
                 _error.value = readFailedText()
             } finally {
                 _loading.value = false
@@ -216,7 +215,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] family: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] family: ${e.message}")
             _familyRead.value = if (e is NodeRefusal) AccordRead.REFUSED else AccordRead.FAILED
             if (_familyRead.value == AccordRead.FAILED) failure = failure ?: e
         }
@@ -231,7 +230,7 @@ class AccordViewModel(
                 _ownedNodes.value = try {
                     apiClient.getOwnedNodes().nodes.map { it.keyId }.filter { it.isNotBlank() }
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[refresh] owned-nodes: ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[refresh] owned-nodes: ${e.message}")
                     emptyList()
                 }
                 loadEarlierMeshLists()
@@ -268,7 +267,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] halt-status: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] halt-status: ${e.message}")
             _haltRead.value = AccordRead.FAILED
             e
         }
@@ -288,7 +287,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[recheckHalt] ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[recheckHalt] ${e.message}")
         }
     }
 
@@ -316,7 +315,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] events: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] events: ${e.message}")
             _historyRead.value = refusedOrFailed(e)
             e.takeIf { _historyRead.value == AccordRead.FAILED && edition() != NodeEdition.EDITION_1 }
         }
@@ -365,7 +364,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] holders: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] holders: ${e.message}")
             _rosterRead.value =
                 if (e is NodeRefusal && e.reasonId == "accord.holders_not_judged") AccordRead.NOT_JUDGED
                 else refusedOrFailed(e)
@@ -383,7 +382,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] invocations: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] invocations: ${e.message}")
             _pendingRead.value = refusedOrFailed(e)
             if (_pendingRead.value == AccordRead.FAILED) failure = failure ?: e
         }
@@ -408,7 +407,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] canonical-servers: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] canonical-servers: ${e.message}")
             emptyList()
         }
         _canonicalWithdrawals.value = try {
@@ -416,7 +415,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] canonical-withdrawals: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] canonical-withdrawals: ${e.message}")
             emptyList()
         }
         _pendingCoscrubs.value = try {
@@ -424,7 +423,7 @@ class AccordViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refresh] pending-coscrubs: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refresh] pending-coscrubs: ${e.message}")
             emptyList()
         }
     }
@@ -501,7 +500,7 @@ class AccordViewModel(
         PlatformLogger.w(
             TAG,
             if (e is NodeRefusal) "[$verb] refused status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}"
-            else "[$verb] ${errorForLog(e)}",
+            else "[$verb] ${e.message}",
         )
         if (!isNoAnswer(e)) {
             _error.value = holderActionError(e)
@@ -778,7 +777,7 @@ class AccordViewModel(
                     _resolvedTarget.value = ResolvedTarget(keyId, peer.pubkeyEd25519Base64, ml)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[resolveTargetNode] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[resolveTargetNode] ${e.message}")
                 _error.value = "Couldn't load $keyId's keys: ${e.message}"
             }
         }
@@ -825,7 +824,7 @@ class AccordViewModel(
                     "Admitted $targetKeyId — admission records saved to ${res.savedTo}."
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[admitNode] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[admitNode] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -920,7 +919,7 @@ class AccordViewModel(
             try {
                 _canonicalServers.value = apiClient.listCanonicalServers().servers
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadCanonicalServers] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadCanonicalServers] ${e.message}")
             }
         }
     }
@@ -976,7 +975,7 @@ class AccordViewModel(
                 refresh()
                 loadCanonicalServers()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[withdrawCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[withdrawCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1008,7 +1007,7 @@ class AccordViewModel(
                     _canonicalResolvedTarget.value = ResolvedTarget(keyId, peer.pubkeyEd25519Base64, ml)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[resolveCanonicalTarget] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[resolveCanonicalTarget] ${e.message}")
                 _error.value = "Couldn't load $keyId's keys: ${e.message}"
             }
         }
@@ -1066,7 +1065,7 @@ class AccordViewModel(
                 refresh()
                 loadCanonicalServers()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addCanonicalServer] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[addCanonicalServer] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1087,7 +1086,7 @@ class AccordViewModel(
             try {
                 _pendingCoscrubs.value = apiClient.listPendingCoscrubs()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadPendingCoscrubs] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadPendingCoscrubs] ${e.message}")
             }
         }
     }
@@ -1136,7 +1135,7 @@ class AccordViewModel(
                 loadCanonicalServers()
                 loadPendingCoscrubs()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[proposeCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[proposeCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1193,7 +1192,7 @@ class AccordViewModel(
                 loadPendingCoscrubs()
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1243,7 +1242,7 @@ class AccordViewModel(
                 loadCanonicalServers()
                 loadPendingCoscrubs()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[proposeCiKeys] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[proposeCiKeys] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1291,7 +1290,7 @@ class AccordViewModel(
                 loadPendingCoscrubs()
                 refresh()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignCiKeys] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignCiKeys] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1336,7 +1335,7 @@ class AccordViewModel(
                 refresh()
                 loadCanonicalServers()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[supersedeCanonical] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[supersedeCanonical] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1369,7 +1368,7 @@ class AccordViewModel(
             try {
                 _remintSource.value = apiClient.getGenesisRemintSource()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadRemintSource] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadRemintSource] ${e.message}")
                 _error.value = "Couldn't load the re-mint source: ${e.message}"
             }
         }
@@ -1466,7 +1465,7 @@ class AccordViewModel(
                     "Proposed the seed — ${res.authorizationsHave} of ${res.authorizationsNeeded} " +
                         "authorization(s). Hand the device to the next holder to cosign."
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[proposeGenesis] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[proposeGenesis] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1516,7 +1515,7 @@ class AccordViewModel(
                         "authorization(s). Another holder must still authorize."
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[cosignGenesis] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[cosignGenesis] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -1551,7 +1550,7 @@ class AccordViewModel(
                         .sortedByDescending { it.version },
                 )
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[loadFamilyHistory] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[loadFamilyHistory] ${e.message}")
                 FamilyHistoryState.Failed(ai.ciris.mobile.shared.models.federation.trustRootFailure(e))
             }
         }

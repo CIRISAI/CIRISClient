@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1046 distinct states with this model; TLC
+   The Python explorer reaches 734 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,7 +15,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_health(s) == [s EXCEPT !.r_health = "pending", !.c_health_assistant = "-"]
-Ask_setting(s) == [s EXCEPT !.r_setting = "pending", !.c_setting_remote = "-", !.c_setting_runs_node = "-", !.c_setting_ends_node = "-", !.c_setting_any = "-", !.c_setting_row_current = "-"]
+Ask_setting(s) == [s EXCEPT !.r_setting = "pending", !.c_setting_remote = "-", !.c_setting_runs_node = "-", !.c_setting_any = "-", !.c_setting_row_current = "-"]
 Set_act_failed_false(s) == [s EXCEPT !.l_act_failed = "false"]
 Set_act_failed_true(s) == [s EXCEPT !.l_act_failed = "true"]
 Set_error_closed_false(s) == [s EXCEPT !.l_error_closed = "false"]
@@ -54,7 +54,6 @@ Init == st =
          r_setting |-> "idle",
          c_setting_remote |-> "-",
          c_setting_runs_node |-> "-",
-         c_setting_ends_node |-> "-",
          c_setting_any |-> "-",
          c_setting_row_current |-> "-",
          sheet |-> "none"]
@@ -66,12 +65,12 @@ Answer_health ==
     /\ \/ st' = Norm([st EXCEPT !.r_health = "failed"])
        \/ \E a \in Answers_health : st' = Norm([st EXCEPT !.r_health = "ok", !.c_health_assistant = a.assistant])
 
-Answers_setting == {a \in [remote : {"false", "true"}, runs_node : {"false", "true"}, ends_node : {"false", "true"}, any : {"false", "true"}, row_current : {"false", "true"}] : ((a.any = "true") \/ (~(a.row_current = "true"))) /\ ((a.runs_node = "true") \/ (~(a.ends_node = "true")))}
+Answers_setting == {a \in [remote : {"false", "true"}, runs_node : {"false", "true"}, any : {"false", "true"}, row_current : {"false", "true"}] : ((a.any = "true") \/ (~(a.row_current = "true")))}
 
 Answer_setting ==
     /\ st.r_setting = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_setting = "failed"])
-       \/ \E a \in Answers_setting : st' = Norm([st EXCEPT !.r_setting = "ok", !.c_setting_remote = a.remote, !.c_setting_runs_node = a.runs_node, !.c_setting_ends_node = a.ends_node, !.c_setting_any = a.any, !.c_setting_row_current = a.row_current])
+       \/ \E a \in Answers_setting : st' = Norm([st EXCEPT !.r_setting = "ok", !.c_setting_remote = a.remote, !.c_setting_runs_node = a.runs_node, !.c_setting_any = a.any, !.c_setting_row_current = a.row_current])
 
 Edit_url ==
     /\ st.sheet = "none"
@@ -125,13 +124,13 @@ Press_remove_recent ==
 
 Press_restart ==
     /\ st.sheet = "none"
-    /\ ((((st.r_setting = "ok") /\ (st.c_setting_runs_node = "true")) /\ (~(st.c_setting_remote = "true"))) /\ (st.c_setting_ends_node = "true"))
+    /\ (((st.r_setting = "ok") /\ (st.c_setting_runs_node = "true")) /\ (~(st.c_setting_remote = "true")))
     /\ (~(st.l_waiting = "true"))
     /\ st' \in {Norm(t) : t \in ({Ask_health(Set_act_failed_true(Set_outcome_shown_false(Set_error_closed_false(Set_act_failed_false(st)))))} \cup {Ask_health(Ask_setting(Set_outcome_shown_true(Set_waiting_true(Set_outcome_shown_false(Set_error_closed_false(Set_act_failed_false(st)))))))})}
 
 Press_stop ==
     /\ st.sheet = "none"
-    /\ (((((st.r_setting = "ok") /\ (st.c_setting_runs_node = "true")) /\ (~(st.c_setting_remote = "true"))) /\ (st.c_setting_ends_node = "true")) /\ (st.r_health \in {"pending", "ok"}))
+    /\ ((((st.r_setting = "ok") /\ (st.c_setting_runs_node = "true")) /\ (~(st.c_setting_remote = "true"))) /\ (st.r_health \in {"pending", "ok"}))
     /\ (~(st.l_waiting = "true"))
     /\ st' \in {Norm(t) : t \in ({Ask_health(Set_act_failed_true(Set_outcome_shown_false(Set_error_closed_false(Set_act_failed_false(st)))))} \cup {Drop_health(Set_outcome_shown_true(Set_stopped_true(Set_outcome_shown_false(Set_error_closed_false(Set_act_failed_false(st))))))})}
 
@@ -190,7 +189,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((st.r_health = "ok") /\ (st.c_health_assistant = "true")) => st.r_health = "ok")
     /\ ((st.r_setting = "ok") => st.r_setting = "ok")
     /\ ((st.r_setting = "ok") => st.r_setting = "ok")
-    /\ (((((st.r_setting = "ok") /\ (st.c_setting_runs_node = "true")) /\ (~(st.c_setting_remote = "true"))) /\ (~(st.c_setting_ends_node = "true"))) => st.r_setting = "ok")
     /\ (((st.r_setting = "ok") /\ (st.c_setting_any = "true")) => st.r_setting = "ok")
     /\ ((((st.r_setting = "ok") /\ (st.c_setting_any = "true")) /\ (st.c_setting_row_current = "true")) => st.r_setting = "ok")
     /\ (((st.r_setting = "ok") /\ (~(st.c_setting_any = "true"))) => st.r_setting = "ok")

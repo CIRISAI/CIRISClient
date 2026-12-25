@@ -200,8 +200,7 @@ instances:
   # The edit of one note: its own field, apart from the new-note field.
   - {id: edit, primitive: Field, var: edit_text, present: "has_rows and editing"}
   - {id: edit_save_reason, primitive: FieldRow, present: "has_rows and editing and edit_text = blank"}
-  # The sheet in front of Save changes: what is replaced, where it is ("On your own devices."), who signs. Not who can read
-  # it: a sign-in this person lent with `chat_read` reads their notes too (server 0.7.9, `communities.rs` `read_notes`).
+  # The sheet in front of Save changes: what is replaced, who can read it, who signs.
   - id: edit_sheet
     primitive: ConfirmSheet
     while: "has_rows and editing"

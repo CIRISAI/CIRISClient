@@ -86,7 +86,7 @@ class ServerConnectionScreenDrawnTest {
         override val serverUrl: String,
         override val backendOwnership: BackendOwnership = BackendOwnership.LAUNCHED,
         override val runsNode: Boolean = true,
-        override val closesBy: String? = null,
+        override val shutdownEndsNode: Boolean = true,
         val onStop: () -> Unit = {},
         val onStart: suspend () -> Result<String> = { Result.failure(IllegalStateException("not in this test")) },
     ) : PythonRuntimeProtocol {
@@ -342,6 +342,30 @@ class ServerConnectionScreenDrawnTest {
             press("btn_server_error_close")
             until("closed") { !drawn("txt_server_error") }
         }
+    }
+
+    /** Typed or remembered: refused before anything is sent, with what to do; nothing moves and nothing is kept. */
+    @Test
+    fun anUnencryptedAddressOverTheInternetIsNotConnectedTo() {
+        val here = node()
+        val far = "http://192.0.2.7:4243"
+        runBlocking { storage.save("recent_server_connections", """["$far"]""") }
+        val client = client(here.url)
+        val said = "$far would send everything unencrypted over the internet, so the app doesn't connect to it. Use an address that begins with https://. For a device at home, use its number, such as http://192.168.1.20:4243."
+        page(model(client, Runtime(here.url))) {
+            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
+            for (act in listOf({ type("192.0.2.7"); press("btn_connect") }, { press(recent(far, "btn_connect_recent")) })) {
+                act()
+                until("it is said") { text("txt_server_error") == said }
+                assertEquals(here.url, client.baseUrl)
+                assertEquals("session-of-this-device", client.sessionToSend())
+                assertNull(runBlocking { storage.get("current_server_url").getOrThrow() })
+                press("btn_server_error_close")
+                until("closed") { !drawn("txt_server_error") }
+            }
+        }
+        client.updateBaseUrl(far)
+        assertEquals(here.url, client.baseUrl, "and the last guard holds without the page")
     }
 
     /** The app opens on no such device, so its address isn't kept for the next start either. */
@@ -601,17 +625,18 @@ class ServerConnectionScreenDrawnTest {
         }
     }
 
+    /** A phone's node lives in the app's own process: the call that forgets it is not asked to end it. */
     // csd-case: CSD-084 stop=failed
     @Test
     fun aNodeThisAppCannotStopIsSaidToRunOn() {
         val here = node()
-        val runtime = Runtime(here.url)
+        val runtime = Runtime(here.url, shutdownEndsNode = false)
         page(model(client(here.url), runtime)) {
             isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
             press("btn_stop_server")
             until("it is said") { text("txt_server_error") == "CIRIS is still running on this device: the app couldn't stop it." }
             isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            assertEquals(1 to 0, runtime.stops.get() to runtime.starts.get())
+            assertEquals(0 to 0, runtime.stops.get() to runtime.starts.get())
         }
     }
 
@@ -634,24 +659,18 @@ class ServerConnectionScreenDrawnTest {
         }
     }
 
-    /** A phone can't end the node in its own process: it offers no button that would only say so afterwards. */
+    /** One that has died there is not said to run: it is started again, or said not to have come up. */
     @Test
-    fun onAPhoneNeitherIsOfferedAndTheScreenSaysHowCirisIsClosed() {
+    fun aDeadNodeOnAPhoneIsNotSaidToRun() {
         val here = node()
-        val runtime = Runtime(here.url, closesBy = "mobile.server_closes_android")
+        val runtime = Runtime(here.url, shutdownEndsNode = false, onStart = { Result.failure(IllegalStateException("its host ended")) })
         page(model(client(here.url), runtime)) {
             isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            until("the sentence") { drawn("txt_server_closes") }
-            assertEquals("When you leave CIRIS, it goes to sleep after about half a minute. To close it completely, open your phone's settings, then Apps, CIRIS, and press Force stop.", text("txt_server_closes"))
-            assertFalse(drawn("btn_restart_server") || drawn("btn_stop_server"))
             here.close()
             isIn("error", ConnectionStatus.ERROR)
-            assertFalse(drawn("btn_restart_server") || drawn("btn_stop_server"))
-        }
-        val other = node()
-        page(model(client(other.elsewhere), Runtime(other.url, closesBy = "mobile.server_closes_android"))) {
-            isIn("populated", ConnectionStatus.CONNECTED_REMOTE)
-            assertFalse(drawn("txt_server_closes"), "the address set is another device's")
+            press("btn_restart_server")
+            until("it is said") { text("txt_server_error") == "CIRIS stopped on this device and didn't start again." }
+            assertEquals(1, runtime.starts.get())
         }
     }
 

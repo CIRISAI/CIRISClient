@@ -11,7 +11,6 @@ import ai.ciris.mobile.shared.models.federation.CommunityRoom
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.models.federation.oneChatOf
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.lifecycle.ViewModel
@@ -430,7 +429,7 @@ class ChatsViewModel(
         naming = viewModelScope.launch {
             val list = try { api.contacts() } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                PlatformLogger.i(log, "[contacts] names unavailable: ${errorForLog(e)}")
+                PlatformLogger.i(log, "[contacts] names unavailable: ${e.message}")
                 return@launch
             }
             if (at == epoch && turn == asked(_names)) { _names.value = list; _namesRead.value = true; countLists() }
@@ -501,7 +500,7 @@ class ChatsViewModel(
         viewModelScope.launch {
             val next: ChatsRead<T> = try { ChatsRead.Ok(read()) } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                PlatformLogger.w(log, "[read] ${errorForLog(e)}")
+                PlatformLogger.w(log, "[read] ${e.message}")
                 ChatsList.failure(e, mountable)
             }
             if (at == epoch && turn == asked(into)) { into.value = next; if (into === _rooms) countLists() }
@@ -655,7 +654,7 @@ class ChatsViewModel(
                 if (at != epoch) return@launch
                 val no = (e as? NodeRefusal)?.takeIf { it.reasonId != null }
                 if (no == null) {
-                    PlatformLogger.w(log, "[startChat] no answer: ${errorForLog(e)}")
+                    PlatformLogger.w(log, "[startChat] no answer: ${e.message}")
                     askRooms()
                 }
                 if (v != visit) return@launch

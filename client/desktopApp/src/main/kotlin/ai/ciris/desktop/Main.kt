@@ -4,13 +4,10 @@ import ai.ciris.desktop.testing.TestAutomationServer
 import ai.ciris.mobile.shared.CIRISApp
 import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.platform.armExitDeadline
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.createEnvFileUpdater
 import ai.ciris.mobile.shared.platform.createPythonRuntime
 import ai.ciris.mobile.shared.platform.createSecureStorage
-import ai.ciris.mobile.shared.platform.folderForLog
-import ai.ciris.mobile.shared.platform.framesForLog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,9 +35,9 @@ fun main() {
     //    ends up here. Log it; do not let the thread die quietly.
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
         System.err.println(
-            "[DesktopCrashGuard] UNCAUGHT on ${thread.name}: ${errorForLog(error)}"
+            "[DesktopCrashGuard] UNCAUGHT on ${thread.name}: ${error::class.qualifiedName}: ${error.message}"
         )
-        System.err.println(framesForLog(error))
+        error.printStackTrace(System.err)
     }
     // 2) AWT EDT-specific handler (Swing dispatches exceptions through
     //    sun.awt.exception.handler when set as a system property). If the
@@ -67,7 +64,7 @@ fun main() {
             }
         }
     }.onFailure { e ->
-        println("[Desktop] Could not set Dock icon: ${errorForLog(e)}")
+        println("[Desktop] Could not set Dock icon: ${e.message}")
     }
 
     // Initialize localization directory for development
@@ -82,7 +79,7 @@ fun main() {
     )
     for (path in localizationPaths) {
         if (path.exists() && path.isDirectory) {
-            println("[Desktop] Found localization directory: ${folderForLog(path.absolutePath)}")
+            println("[Desktop] Found localization directory: ${path.absolutePath}")
             LocalizationResourceLoader.init(path)
             break
         }

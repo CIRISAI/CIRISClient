@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
 import ai.ciris.mobile.shared.localization.Words
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
 import androidx.lifecycle.ViewModel
@@ -17,7 +16,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
-import ai.ciris.mobile.shared.platform.wordsForLog
 
 /**
  * Manages CIRIS startup sequence
@@ -206,7 +204,7 @@ class StartupViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[STARTUP] === Startup sequence FAILED: ${errorForLog(e)} ===")
+                PlatformLogger.e(TAG, "[STARTUP] === Startup sequence FAILED: ${e.message} ===")
                 // A known cause the agent already reported wins over the
                 // exception it produced.
                 if (!_hasError.value) {
@@ -316,7 +314,7 @@ class StartupViewModel(
             // words in the logs and a Retry that starts it again. The node's own error drew those words as they came, in
             // English, and its Retry waited for what nobody had started.
             ended()?.let { why ->
-                PlatformLogger.e(TAG, "[NODE] the host of $nodeUrl has ended ($refused reads refused): ${wordsForLog(why)} — error with Retry")
+                PlatformLogger.e(TAG, "[NODE] the host of $nodeUrl has ended ($refused reads refused): $why — error with Retry")
                 _nodeWait.value = NodeWait.Idle
                 setKeepTimerAlive(false)
                 // The supervisor may start it again before the person does: what answers then ends this error too.
@@ -426,17 +424,17 @@ class StartupViewModel(
         var failed = 0
         while (true) {
             var assistantSilent = false
-            val said: String? = try {
+            val failure: String? = try {
                 probe()
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 assistantSilent = e is AssistantSilent
-                errorForLog(e)
+                e.message?.take(200) ?: e::class.simpleName ?: "unknown failure"
             }
             val elapsed = nowMs() - start
-            if (said == null) {
+            if (failure == null) {
                 if (failed > 0) {
                     PlatformLogger.i(TAG, "[GATE] $target resolved after $failed failed probe(s), ${elapsed}ms")
                 }
@@ -445,12 +443,12 @@ class StartupViewModel(
             }
             failed++
             if (elapsed >= deadlineMs) {
-                PlatformLogger.e(TAG, "[GATE] $target unresolved after ${deadlineSeconds}s ($failed probes): $said — error with Retry")
+                PlatformLogger.e(TAG, "[GATE] $target unresolved after ${deadlineSeconds}s ($failed probes): $failure — error with Retry")
                 _brainWait.value = NodeWait.TimedOut(target, deadlineSeconds, assistantSilent = assistantSilent)
                 return false
             }
             if (failed == 1) {
-                PlatformLogger.i(TAG, "[GATE] $target: $said — retrying for up to ${deadlineSeconds}s")
+                PlatformLogger.i(TAG, "[GATE] $target: $failure — retrying for up to ${deadlineSeconds}s")
             }
             _brainWait.value = NodeWait.Waiting(elapsedSeconds = (elapsed / 1000).toInt(), attempt = failed)
             delay(NodeBindWait.delayFor(failed - 1).coerceAtMost(deadlineMs - elapsed).coerceAtLeast(1L))
@@ -476,7 +474,7 @@ class StartupViewModel(
         val result = pythonRuntime.initialize(pythonHomePath)
         val ts2 = Clock.System.now().toEpochMilliseconds() - startTime
         if (result.isFailure) {
-            PlatformLogger.e(TAG, "[STARTUP][PYTHON][${ts2}ms] Python init FAILED: ${result.exceptionOrNull()?.message?.let(::wordsForLog)}")
+            PlatformLogger.e(TAG, "[STARTUP][PYTHON][${ts2}ms] Python init FAILED: ${result.exceptionOrNull()?.message}")
             throw result.exceptionOrNull() ?: Exception("Failed to initialize Python")
         }
 
@@ -512,7 +510,7 @@ class StartupViewModel(
             val lineTs = Clock.System.now().toEpochMilliseconds() - startTime
             // Log every line received through callback (first 50, then every 10th)
             if (callbackLineCount <= 50 || callbackLineCount % 10 == 0) {
-                PlatformLogger.d(TAG, "[STARTUP][CALLBACK][${lineTs}ms] Line #$callbackLineCount: ${line.length} characters")
+                PlatformLogger.d(TAG, "[STARTUP][CALLBACK][${lineTs}ms] Line #$callbackLineCount: ${line.take(100)}")
             }
             if (onFatalLine(line)) return@setOutputLineCallback
             // Check for service startup
@@ -544,7 +542,7 @@ class StartupViewModel(
             consolidatorPattern.find(line)?.let { match ->
                 val status = match.groupValues[1].trim()
                 _consolidatorStatus.value = status
-                PlatformLogger.i(TAG, "[STARTUP][CONSOLIDATOR] ${wordsForLog(status)}")
+                PlatformLogger.i(TAG, "[STARTUP][CONSOLIDATOR] $status")
                 // Clear status when complete
                 if (status.startsWith("Complete")) {
                     viewModelScope.launch {
@@ -557,7 +555,7 @@ class StartupViewModel(
             // Check for server startup progress (from API polling or stdout)
             startupPattern.find(line)?.let { match ->
                 val status = match.groupValues[1].trim()
-                PlatformLogger.i(TAG, "[STARTUP][SERVER] ${wordsForLog(status)}")
+                PlatformLogger.i(TAG, "[STARTUP][SERVER] $status")
                 _serverStartupStatus.value = status
                 // A step the bundle has no words for is in the log above, and is not drawn: it is the backend's English.
                 startupStepKey(status)?.let { sayKey(it) }
@@ -596,7 +594,7 @@ class StartupViewModel(
         startUnanswered = result.isFailure
         if (result.isFailure) {
             val errMsg = result.exceptionOrNull()?.message ?: "Unknown"
-            PlatformLogger.e(TAG, "[STARTUP] Step 2 FAILED: startServer() -> ${wordsForLog(errMsg)}")
+            PlatformLogger.e(TAG, "[STARTUP] Step 2 FAILED: startServer() -> $errMsg")
             throw result.exceptionOrNull() ?: Exception("Failed to connect to server")
         }
         PlatformLogger.i(TAG, "[STARTUP] Step 2 complete: server healthy at ${result.getOrNull()}")
@@ -1007,7 +1005,7 @@ class StartupViewModel(
     fun onVerifyLogMessage(message: String) {
         // Log all VERIFY messages for debugging
         if (message.contains("VERIFY", ignoreCase = true)) {
-            PlatformLogger.d(TAG, "[STARTUP][VERIFY_LOG] ${message.length} characters")
+            PlatformLogger.d(TAG, "[STARTUP][VERIFY_LOG] $message")
         }
 
         // Check for step completion
@@ -1119,7 +1117,7 @@ class StartupViewModel(
         }
         val match = FATAL_LINE.find(line) ?: return false
         val errorMsg = match.groupValues[1].trim()
-        PlatformLogger.e(TAG, "[STARTUP][FATAL] ${wordsForLog(errorMsg)}")
+        PlatformLogger.e(TAG, "[STARTUP][FATAL] $errorMsg")
         // Through onErrorDetected, so the services wait's later timeout cannot
         // replace the cause with "0/22 online".
         val error = pendingFatalCode?.let { StartupError.Fatal(it, errorMsg) } ?: StartupError.Ended(errorMsg)
@@ -1137,7 +1135,7 @@ class StartupViewModel(
     fun onErrorDetected(error: StartupError) {
         if (_hasError.value) return // Already in error state
 
-        PlatformLogger.e(TAG, "[STARTUP][ERROR] Error detected: ${wordsForLog(error.detail)}")
+        PlatformLogger.e(TAG, "[STARTUP][ERROR] Error detected: ${error.detail}")
         _hasError.value = true
         _startupError.value = error
         _errorMessage.value = error.detail
@@ -1180,7 +1178,7 @@ class StartupViewModel(
         setKeepTimerAlive(false)
         if (_startupError.value != null) return onOwnerRead()
         val drawn = afterReset(error)
-        PlatformLogger.e(TAG, "[STARTUP][SETUP] whether this device has an owner is not known: ${wordsForLog(drawn.detail)}")
+        PlatformLogger.e(TAG, "[STARTUP][SETUP] whether this device has an owner is not known: ${drawn.detail}")
         unansweredOwner = if (error is StartupError.OwnerUnread) ({ askOwnerOnce(reads) !is OwnerAnswer.NotKnown }) else null
         _askingOwner.value = false
         _startupError.value = drawn
@@ -1204,7 +1202,7 @@ class StartupViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[STARTUP] whether a reset is still to be checked could not be read: ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[STARTUP] whether a reset is still to be checked could not be read: ${e.message}")
             null
         }
         return said?.let { StartupError.NotBackAfterReset(it, error) } ?: error

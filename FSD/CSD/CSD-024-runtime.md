@@ -517,7 +517,10 @@ is confirmed until an AI assistant says where a step stopped (CIRISAgent#1483).
 
 **The pause outlives a restart.** The owner's pause is a record in the AI
 assistant's data directory, read at start before the processor dispatches
-anything, and removed only by a resume (`utils/owner_pause.py`).
+anything, and removed only by a resume (`utils/owner_pause.py`). Interact's
+paused note says "Restarting the AI assistant also resumes it."
+(`mobile.interact_paused_note`), which v3.0.13 does not do; that sentence is
+CSD-010's.
 
 ## 4. Flow (how)
 

@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ConfigEdit
 import ai.ciris.mobile.shared.api.configEdit
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ConfigItem
 import ai.ciris.mobile.shared.ui.screens.ConfigScreenData
@@ -128,7 +127,7 @@ class ConfigViewModel(
                     _configData.update { it.copy(reading = false, sections = sections) }
                 }
                 .onFailure { e ->
-                    logError(method, "Failed to load configs: ${errorForLog(e)}")
+                    logError(method, "Failed to load configs: ${e::class.simpleName}: ${e.message}")
                     _configData.update { it.copy(reading = false, readFailure = ReadFailure.of(e).withoutDetail().ofARead()) }
                 }
         }
@@ -184,7 +183,7 @@ class ConfigViewModel(
         _configData.update { it.copy(writing = true, writeNote = null) }
         viewModelScope.launch {
             val failed = answerTo(send).exceptionOrNull()
-            if (failed != null) logError(method, "$key: ${errorForLog(failed)}")
+            if (failed != null) logError(method, "$key: ${failed::class.simpleName}: ${failed.message}")
             val note = failed?.let { if (saidNo(it)) ConfigWriteNote.Refused(it) else ConfigWriteNote.NotKnown }
             _configData.update { it.copy(writing = false, writeNote = if (asked == visit) note else it.writeNote) }
             // A no changed nothing. After anything else this device says what is set now.

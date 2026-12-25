@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.models.federation.AddOccurrenceRequest
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
 import ai.ciris.mobile.shared.models.federation.SelfOccurrence
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
@@ -326,7 +325,7 @@ class IdentityManagementViewModel(
             .onFailure {
                 // A read that was let go of found nothing, and says nothing.
                 if (it is CancellationException) throw it
-                PlatformLogger.w(TAG, "[ownedNodes] ${errorForLog(it)}")
+                PlatformLogger.w(TAG, "[ownedNodes] ${it.message}")
                 if (seq == ownedNodesReadSeq) _ownedNodesRead.value = ownedNodesReadFailed(it)
             }
             .getOrNull()
@@ -350,7 +349,7 @@ class IdentityManagementViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[refreshRoster] ${errorForLog(e)}")
+            PlatformLogger.w(TAG, "[refreshRoster] ${e.message}")
             if (seq == rosterReadSeq) _rosterRead.value = RosterRead.Failed(ReadFailure.of(e).servedEverywhere())
         }
     }
@@ -402,7 +401,7 @@ class IdentityManagementViewModel(
                 }
                 readRosterAgain()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[addDevice] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     // The route takes the person's signed request, which the app doesn't make: no sign-in helps.
@@ -494,7 +493,7 @@ class IdentityManagementViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[revoke] no answer: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[revoke] no answer: ${e.message}")
                 _revoke.value = RevokeState.NoAnswer(occurrenceKeyId, force)
                 readRosterAgain()
             }
@@ -518,7 +517,7 @@ class IdentityManagementViewModel(
                 _enrolledIdentity.value = minted
                 _notice.value = "Minted this device's fed-ID. Show its fedcode to your primary device to enroll it."
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[enrollThisDevice] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[enrollThisDevice] ${e.message}")
                 // The device's own reason, in the person's words (`self_identity.*`), else that it isn't known.
                 _error.value = ai.ciris.mobile.shared.api.declinedBecause(e)
                     ?: ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.data_act_no_answer")
@@ -557,7 +556,7 @@ class IdentityManagementViewModel(
                     "Portable software identity occurrence created: ${result.keyId.take(20)}… — stored on $dir"
                 readRosterAgain()
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[createPortableOccurrence] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[createPortableOccurrence] ${e.message}")
                 val msg = e.message.orEmpty()
                 _error.value = when {
                     msg.contains("401") || msg.contains("403") ->
@@ -610,7 +609,7 @@ class IdentityManagementViewModel(
                         (result.deviceCustody?.let { " (key custody: $it)" } ?: "")
                 load()
             } catch (e: NodeRefusal) {
-                PlatformLogger.w(TAG, "[associateFedId] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[associateFedId] ${e.reasonId} ${e.detail}")
                 if (e.reasonId != null) {
                     _associateRefusal.value = e
                 } else {
@@ -620,7 +619,7 @@ class IdentityManagementViewModel(
                     }
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[associateFedId] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[associateFedId] ${e.message}")
                 _error.value = "Couldn't associate the fed-ID: ${e.message}"
             } finally {
                 _busy.value = false
@@ -664,7 +663,7 @@ class IdentityManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 val refusal = e as? NodeRefusal
-                PlatformLogger.w(TAG, "[saveLabel] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[saveLabel] reason_id=${refusal?.reasonId ?: "<none>"} status=${refusal?.statusCode} ${e.message}")
                 // A 404 with no body is drawn like any other failed save: the name was not kept, and the field stays open.
                 if (refusal != null && (refusal.statusCode == 404 || !refusal.saysNothing())) {
                     _labelRefusal.value = refusal
@@ -721,7 +720,7 @@ class IdentityManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 val refusal = (e as? NodeRefusal)?.takeUnless { it.saysNothing() }
-                PlatformLogger.w(TAG, "[announceNode] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[announceNode] reason_id=${refusal?.reasonId ?: "<none>"} status=${refusal?.statusCode} ${e.message}")
                 if (refusal != null) {
                     _announceRefusal.value = refusal
                 } else {
@@ -804,7 +803,7 @@ class IdentityManagementViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[release] ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[release] ${e.message}")
                 // No answer is not a refusal: the node signs before it answers, so the release may have landed.
                 _release.value = ReleaseState.NoAnswer(node, force)
                 refreshOwnedNodes()

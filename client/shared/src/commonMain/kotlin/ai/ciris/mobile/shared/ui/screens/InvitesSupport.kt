@@ -28,7 +28,7 @@ object InviteTags {
     fun row(proposalId: String) = "invitation_row_${slug(proposalId)}"
     fun accept(proposalId: String) = "btn_invitation_accept_${slug(proposalId)}"
     fun decline(proposalId: String) = "btn_invitation_decline_${slug(proposalId)}"
-    /** "This invitation says it's from {who}, but this device found no proof of that." */
+    /** "This invitation says it's from {who}, but it isn't." */
     fun notFromThem(proposalId: String) = "txt_layer_family_not_from_them.${slug(proposalId)}"
     fun block(proposalId: String) = "btn_layer_family_block.${slug(proposalId)}"
     fun expires(proposalId: String) = "invitation_expires_${slug(proposalId)}"

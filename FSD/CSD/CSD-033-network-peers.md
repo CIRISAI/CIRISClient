@@ -21,12 +21,6 @@ Serves **Integrity**: the trust a row shows is *this node's* recorded judgement
 (`LocalPeerState.trust`, a `config:*` sideband row at `cohort_scope: self`, CC
 3.4.5.1), not a reputation. Changing it is CSD-104's act, behind the row.
 
-**The rows are devices and services, never people**: the server lists the keys of the kinds node, steward, wise authority,
-accord holder, partner, witness and agent, and the devices it heard announce themselves (`src/federation_peers.rs`; seen on
-servers of 0.7.9, where nobody's contact was in it). So the filter by trust stands here. It goes by what a row draws
-(`shownTrust`): a server answers `trusted` for a known key though nobody chose it, and for an id no word is kept for the row
-and the filter say that nothing was decided.
-
 ## 2. Surface (what)
 
 ```yaml csd:surface

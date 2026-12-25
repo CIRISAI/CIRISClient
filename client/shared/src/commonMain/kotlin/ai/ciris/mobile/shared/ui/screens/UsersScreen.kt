@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.ceg.messageTime
-import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.api.models.APIRole
 import ai.ciris.api.models.UserDetail
@@ -468,29 +467,21 @@ private fun UserListItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Avatar
-            val name = accountName(user.username)
-            UserAvatar(name = name, isActive = user.isActive ?: true)
+            UserAvatar(
+                username = user.username,
+                photoUrl = user.oauthPicture,
+                isActive = user.isActive ?: true
+            )
 
             // User info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = name ?: localizedString("mobile.users_no_name"),
+                    text = user.username,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testable("txt_users_user_name.${user.userId}", name ?: localizedString("mobile.users_no_name"))
+                    overflow = TextOverflow.Ellipsis
                 )
-                // Without a name the id is what tells one account from another.
-                if (name == null) {
-                    val id = shortKey(user.userId)
-                    Text(
-                        text = id,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testable("txt_users_user_id.${user.userId}", id)
-                    )
-                }
                 // They wrap: three chips in words are wider than a phone.
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -539,15 +530,10 @@ private fun UserListItem(
     }
 }
 
-/**
- * What an account is called on this page, or null when it has no name. An address is no name: it was one where an older AI
- * assistant had nothing else, and the list shows nobody's (CSD-043).
- */
-internal fun accountName(username: String?): String? = username?.trim()?.takeIf { it.isNotEmpty() && '@' !in it }
-
 @Composable
 private fun UserAvatar(
-    name: String?,
+    username: String,
+    photoUrl: String?,
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -561,8 +547,9 @@ private fun UserAvatar(
             ),
         contentAlignment = Alignment.Center
     ) {
+        // TODO: Load photo from URL if available
         Text(
-            text = name?.take(2)?.uppercase() ?: "?",
+            text = username.take(2).uppercase(),
             style = MaterialTheme.typography.titleMedium,
             color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer
             else MaterialTheme.colorScheme.onSurfaceVariant
@@ -645,15 +632,15 @@ private fun UserDetailsPanel(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val name = accountName(user.username)
                 UserAvatar(
-                    name = name,
+                    username = user.username,
+                    photoUrl = user.oauthPicture,
                     isActive = user.isActive ?: true,
                     modifier = Modifier.size(64.dp)
                 )
                 Column {
                     Text(
-                        text = name ?: localizedString("mobile.users_no_name"),
+                        text = user.username,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )

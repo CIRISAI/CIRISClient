@@ -15,7 +15,6 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.PeeringRequest
 import ai.ciris.mobile.shared.models.federation.PeeringResponse
 import ai.ciris.mobile.shared.models.federation.SignedKeyRecord
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
@@ -260,7 +259,7 @@ class ConsentObjectsViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[loadNodes] owned-nodes unavailable (${errorForLog(e)})")
+            PlatformLogger.w(TAG, "[loadNodes] owned-nodes unavailable (${e.message})")
             // Every device serves this read itself, so a 404 is a failure and not "it isn't here".
             publish(epoch) { it.copy(nodes = NodesRead.Failed(ReadFailure.of(e).servedEverywhere())) }
             null
@@ -356,7 +355,7 @@ class ConsentObjectsViewModel(
                     publish(epoch) { it.copy(revokeRefused = e) }
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[revokeAToB] ${errorForLog(e)}")
+                PlatformLogger.e(TAG, "[revokeAToB] ${e.message}", e)
                 publish(epoch) { it.copy(revokeNotKnown = true) }
             } finally {
                 publish(epoch) { it.copy(isRevoking = false) }
@@ -456,7 +455,7 @@ class ConsentObjectsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[runBilateralPeering] a key record could not be read, nothing was sent: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[runBilateralPeering] a key record could not be read, nothing was sent: ${e.message}")
                 publish(epoch) {
                     it.copy(isRunning = false, aToB = priorA, bToA = priorB, error = "mobile.manage_consent_msg_nothing_sent")
                 }
@@ -540,7 +539,7 @@ class ConsentObjectsViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        PlatformLogger.e(TAG, "[runBilateralPeering] $leg failed: ${errorForLog(e)}")
+        PlatformLogger.e(TAG, "[runBilateralPeering] $leg failed: ${e.message}", e)
         if (peeringNoAnswer(e)) Direction.NoAnswer else Direction.Refused
     }
 }

@@ -6,7 +6,6 @@ import ai.ciris.api.models.UserSummary
 import ai.ciris.api.models.WARole
 import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -213,7 +212,7 @@ class UsersViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to load user: ${errorForLog(e)}")
+                logError(method, "Failed to load user: ${e::class.simpleName}: ${e.message}")
                 _state.update { it.copy(detailFailure = whyNot(e)) }
             }
         }
@@ -277,7 +276,7 @@ class UsersViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to fetch users: ${errorForLog(e)}")
+                logError(method, "Failed to fetch users: ${e::class.simpleName}: ${e.message}")
                 _state.update { it.copy(isLoading = false, failure = whyNot(e)) }
             }
         }

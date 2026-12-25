@@ -346,7 +346,7 @@ private class PeerVertex(val peer: PeerWithReachability, val center: Offset, val
  *      UNKNOWN   centered at   0° (right)
  *      UNTRUSTED centered at  90° (bottom)
  *      BLOCKED   centered at 180° (left)
- *    so a quick glance reveals which direction trouble is in. All of one kind have the whole ring.
+ *    so a quick glance reveals which direction trouble is in.
  */
 private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float, names: NameSizes): List<PeerVertex> {
     val vertices = mutableListOf<PeerVertex>()
@@ -386,7 +386,7 @@ private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float, 
         // Sector half-width: 70° so adjacent buckets stay distinct but
         // visually flow into each other when populated.
         val sectorHalf = (70.0 * PI / 180.0)
-        val grouped = organic.groupBy { it.peer.shownTrust }
+        val grouped = organic.groupBy { it.peer.trust }
         for ((trust, group) in grouped) {
             val center = bucketCenters[trust] ?: 0.0
             val n = group.size
@@ -395,8 +395,7 @@ private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float, 
                 // we land exactly on the bucket center; otherwise we
                 // spread across [-sectorHalf, +sectorHalf].
                 val t = if (n == 1) 0.0 else (i.toDouble() / (n - 1)) - 0.5
-                // All alike, as where the device keeps no word for any: no direction to tell apart, so they have the whole ring.
-                val angle = if (grouped.size == 1) center + 2.0 * PI * i / n else center + t * (2 * sectorHalf)
+                val angle = center + t * (2 * sectorHalf)
                 val px = cx + (outerRadius * cos(angle)).toFloat()
                 val py = cy + (outerRadius * sin(angle)).toFloat()
                 vertices += PeerVertex(p, Offset(px, py), nodeRadius)
@@ -532,7 +531,7 @@ private fun TrustGraphCanvas(
                 keyId = v.peer.peer.keyId,
                 center = v.center,
                 radius = v.radius,
-                color = colorFor(v.peer.peer.shownTrust),
+                color = colorFor(v.peer.peer.trust),
                 canonical = v.peer.peer.canonical,
                 reach = v.peer.avgRatio?.toFloat() ?: DEFAULT_REACH,
                 label = labelFor(v.peer),

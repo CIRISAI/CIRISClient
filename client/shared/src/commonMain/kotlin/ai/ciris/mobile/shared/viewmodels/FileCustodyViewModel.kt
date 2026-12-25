@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.drive.CustodyAnswer
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -75,7 +74,7 @@ class FileCustodyViewModel(private val api: DriveApi) : ViewModel() {
                     CustodyState.Failed(target, e.reasonId, e.detail)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w("FileCustodyVM", "readCustody failed: ${errorForLog(e)}")
+                PlatformLogger.w("FileCustodyVM", "readCustody failed: ${e.message}")
                 CustodyState.Failed(target, null, e.message ?: e::class.simpleName)
             }
             if (mine == request) _state.value = next

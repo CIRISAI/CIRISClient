@@ -290,8 +290,7 @@ rather than opening a second one. `GET /v1/chat/{room}/call` lists no streams on
 streams are learned only from `stream_added` on the frames socket, which the node also
 sends to a member who joins while a share is live, so a late joiner learns of the share
 without a list. Tiles and pictures are named the way the chat names a sender: the
-contact's name, else "Member {key}" with the short key of the person's fed-ID (the scheme stripped), so that a key is
-never a name by itself and two members this device doesn't know yet are told apart; "Someone
+contact's name, else the short key of the person's fed-ID (the scheme stripped); "Someone
 in this room" only when the call names no key at all.
 
 **Ringing (CIRISServer 0.5.255; Eric, 2026-11-27).** Someone who joins a call in a room
@@ -1987,7 +1986,6 @@ refused before any screen is drawn. `NodeRoutesTableTest` holds the client to bo
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| a picture in the chat beside the call | `GET /v1/chat/{room}/files/{id}/rendition` | CIRISServer | **no released node serves it** (CIRISServer#1004); CSD-091 §2.5, whose screen this is |
 | join, publish, frames, layer policy, leave | `Edge::join_call` and its PyO3 twins | CIRISEdge | **live** at the v44 candidate; live and unkept only. 2-person calls verified (300/300 frames each way, p50 8–13 ms, direct legs) |
 | is a call live, before joining | `GET /v1/chat/{room}/call` → `{live, attendees[], my_state, frame_budget_bytes, service_tier, save_state, room_may_keep: {allowed, says}, visible_to_watcher: {visible, says}}` | CIRISServer | **agreed for 0.5.246** (CIRISServer#859). `live` = a `chat:call:v1` row seen within 60 s, re-issued while attending. Both facts are present before join; each `says` is a `call.*` id with English, localized like the refusals. 0.6.0 carries no stream list here (CIRISServer): streams come from `stream_added` |
 | which call this node is in, and a call that gives way | `GET /v1/chat/{room}/call` → `joined: null \| {call_id, stream_id, in_call, attendees, legs, …}`; on the call's socket `call_replaced {call_id, why}` (`call_id` is the call that stays; `why`: `both_called`, `rung`, `live_call`), then `call_ended`; `POST …/call` on a node already in a call answers `already_joined: true` with that call, a new `stream_id` and a new `frames_ticket` | CIRISServer | **live on 0.7.1** (`src/call_ring.rs` `give_way`; `call_scenarios.py` `both_press_call`). The end's word is `hung_up` on 0.7.1 and `replaced` (`call.end.replaced`) on a 0.7.2 node (seen 2026-12-17, §2.7). Read by §2.5 |

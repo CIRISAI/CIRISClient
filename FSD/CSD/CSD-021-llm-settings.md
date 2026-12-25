@@ -771,8 +771,7 @@ Server* (`card_start_local_server`, `btn_start_local_server`, LocalLlmDiscovery.
 2026-12-13, §4). *The old BYOK form* (`ProvidersContent`, `ProviderCard`: `input_llm_provider`,
 `menu_provider_$key`, `txt_llm_on_device_not_yet.$key`, the default `txt_llm_on_device_not_yet`, `input_llm_model`,
 `input_base_url`, `input_api_key`, `btn_save_settings`): private composables no call reaches, as are `CirisProxyContent`
-and `LocalServersContent`. The form is removable, with what `SettingsViewModel` holds for it alone
-(`onProviderChanged`, `saveSettings`): nothing but tests hangs on it. Nothing moves these into the gated blocks: deleting the code deletes the
+and `LocalServersContent`. Nothing moves these into the gated blocks: deleting the code deletes the
 ids here, and the start card comes back with the on-device switch (its own card change then).
 
 ```yaml csd5-draft

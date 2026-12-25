@@ -253,7 +253,7 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrustGlyph(peer.shownTrust)
+            TrustGlyph(peer.trust)
             Spacer(Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -332,7 +332,7 @@ private fun FetchStep(vm: NetworkContentViewModel) {
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrustGlyph(peer.shownTrust)
+                TrustGlyph(peer.trust)
                 Spacer(Modifier.size(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     val pickedName = peer.aliasOverride ?: shortKey(peer.keyId)

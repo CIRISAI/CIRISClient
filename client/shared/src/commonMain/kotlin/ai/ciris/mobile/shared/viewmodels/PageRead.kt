@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
@@ -36,17 +35,17 @@ fun <T> PageRead<T>.servedEverywhere(): PageRead<T> =
  * the cancel on, so it writes nothing into the next visit (CIRISClient#701). A request that gave up by itself is a read
  * that failed.
  *
- * The log hears what may be said of the exception ([errorForLog], [what] under [tag]). The page gets the failure without its words, so a block
+ * Only the log hears the exception's own words ([what] under [tag]). The page gets the failure without them, so a block
  * that draws a failure's detail has no status code and no English of the device to draw.
  */
 suspend fun <T> pageReadOf(tag: String, what: String, ask: suspend () -> T): PageRead<T> = try {
     PageRead.Ok(ask())
 } catch (e: CancellationException) {
     currentCoroutineContext().ensureActive()
-    PlatformLogger.w(tag, "$what gave up: ${errorForLog(e)}")
+    PlatformLogger.w(tag, "$what gave up: ${e.message}")
     PageRead.Failed(pageFailureOf(e))
 } catch (e: Exception) {
-    PlatformLogger.w(tag, "$what failed: ${errorForLog(e)}")
+    PlatformLogger.w(tag, "$what failed: ${e.message}")
     PageRead.Failed(pageFailureOf(e))
 }
 

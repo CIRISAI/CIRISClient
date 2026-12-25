@@ -31,5 +31,5 @@ stills:
   # CSD-110's `rooms` answered: Chats, as the app opens on it, with the chat's row, its circle and the filter.
   - {name: chats, device: app, after: CSD-110.rooms, caption: "where the app opens: Chats, with the chat's row"}
   # CSD-091's `room` answered: the chat, open on the message already in it, before anything is typed.
-  - {name: chat_open, device: app, after: CSD-091.room, mask: [{tag: "txt_chat_time.*", why: "the time the message was written"}], caption: "the chat with that person, open"}
-  - {name: sent, device: app, mask: [{tag: "txt_chat_time.*", why: "the time the message was written"}], caption: "the message sent, in the chat"}
+  - {name: chat_open, device: app, after: CSD-091.room, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the chat with that person, open"}
+  - {name: sent, device: app, mask: [{tag: "txt_provenance_message_*", why: "the message's time, to the millisecond"}], caption: "the message sent, in the chat"}

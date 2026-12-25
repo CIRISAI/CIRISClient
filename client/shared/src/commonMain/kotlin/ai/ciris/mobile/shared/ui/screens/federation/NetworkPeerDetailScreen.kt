@@ -103,7 +103,6 @@ fun NetworkPeerDetailScreen(
     // Where the device refuses a blocked person, blocking and unblocking go through the one panel that says what they do
     // (CSD-152), and the peer is read again when it did something. Elsewhere `blocked` is the mark it was.
     val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered()
-    ai.ciris.mobile.shared.ui.components.blockedPeople(setOf(keyId))
     val refusedNow = ai.ciris.mobile.shared.ui.components.blockedHere(keyId)
     var refusedBefore by remember(keyId) { mutableStateOf(refusedNow) }
     LaunchedEffect(refusedNow) {

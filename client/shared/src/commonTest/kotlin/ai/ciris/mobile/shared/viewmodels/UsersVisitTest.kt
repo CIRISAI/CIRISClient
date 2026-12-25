@@ -52,16 +52,6 @@ class UsersVisitTest {
     private val now get() = vm.state.value
     private fun rows() = now.users.map { it.userId }
 
-    /** Assistant 3.1.3 sends rows without an address, a linked account's name and a picture, and a row can have no name. */
-    @Test
-    fun aRowWithoutANameIsARow() = runTest(dispatcher) {
-        server.answer = { 200 to """{"items":[{"user_id":"x","auth_type":"oauth","api_role":"ADMIN","created_at":"2026-09-24T19:03:00Z"},
-            {"user_id":"y","username":null,"auth_type":"oauth","api_role":"ADMIN","created_at":"2026-09-24T19:03:00Z"}],"total":2,"page":1,"page_size":20,"pages":1}""" }
-        vm.enter(); runCurrent()
-        assertNull(now.failure)
-        assertEquals(listOf("x", "y"), rows())
-    }
-
     // csd-case: CSD-043 roster=ok
     // csd-case: CSD-043 roster.answer=listed
     @Test

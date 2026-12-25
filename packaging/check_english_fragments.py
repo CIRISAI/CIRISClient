@@ -19,13 +19,6 @@ English on purpose. The run must be 2 words in a language not written in Latin s
 and 3 words in one that is, because short Latin-script runs collide with the
 language's own words ("a", "on", "de").
 
-A LITTLE WORD. In a language not written in Latin script one word is enough when it is
-one that only holds an English sentence together ("does", "needs", "your", "the") and
-that key's English has it: "What <tools> does CIRIS have?" and "Tool 3 needs a name"
-stood in Thai, Marathi and Burmese, because their runs are one word long or hold an
-"a". What stands in brackets or quotes is left out: an acronym spelled out there keeps
-its English.
-
 WHAT IS LEFT OUT. `prompts.*` feeds the agent's language guidance, not a screen
 (FSD/TEXT_REFERENCES.md §8 q3). Placeholders, URLs, `code` and identifier-shaped
 tokens (any containing `_`, `=` or `/`, such as `include_balance=true`) are removed first.
@@ -67,8 +60,6 @@ import untranslated  # noqa: E402  localization/untranslated.py: the identical-v
 
 _STRIP = re.compile(r"\{[^}]*\}|https?://\S+|`[^`]*`|\S*[_=/]\S*")
 _WORD = re.compile(r"[A-Za-z][A-Za-z']*")
-_ASIDE = re.compile(r"\([^()]*\)|\"[^\"]*\"|“[^”]*”|「[^」]*」|\w+(?:-\w+)+|\w+:(?=\s|$)")   # "pay-as-you-go", "need:{kind}": one term, not a sentence
-_LITTLE = frozenset("the is are was were does do has have needs need how what when why which who your you isn't don't can't below above with from for to".split())
 _RUN = re.compile(r"[A-Za-z][A-Za-z' ]*[A-Za-z]")
 
 
@@ -103,13 +94,6 @@ def fragments(english: str, value: str, n: int) -> list[str]:
                 found.append(run.strip())
                 break
     return found
-
-
-def little_words(english: str, value: str) -> list[str]:
-    """The words of `value` that only hold an English sentence together, where `english` has them too."""
-    words = lambda s: [w.lower() for w in _WORD.findall(_ASIDE.sub(" ", _STRIP.sub(" ", s).replace("’", "'"))) if w != "The"]  # noqa: E731  "The Okafors"
-    source = set(words(english))
-    return [w for w in dict.fromkeys(words(value)) if w in _LITTLE and w in source]
 
 
 def kept_terms(lang: str) -> list[str]:
@@ -163,10 +147,8 @@ def scan(en: dict[str, str], locales: dict[str, dict[str, str]],
                 continue
             if strip:
                 value = strip.sub(" ", value)
-            found = fragments(english, value, n)
-            if not found and n == 2 and (little := little_words(english, value)):
-                found = [" ".join(little)]
-            out += [(lang, key, frag) for frag in found]
+            for frag in fragments(english, value, n):
+                out.append((lang, key, frag))
     return out
 
 
@@ -207,9 +189,6 @@ def self_test() -> int:
         "a.short": "Not available",
         "a.place": "Hello {name}, see https://ciris.ai/x for more",
         "a.tool": "Run get_statement include_balance=true include_history=true now",
-        "a.does": "What tools does CIRIS have?",
-        "a.needs": "Tool {index} needs a name",
-        "a.aside": "BYOK (Bring Your Own Key) is for you",
         "prompts.x": "keep this english text here",
     }
     locales = {
@@ -227,9 +206,6 @@ def self_test() -> int:
             "a.short": "not available แล้ว",                                       # planted, 2 words
             "a.place": "สวัสดี {name} ดู https://ciris.ai/x",
             "a.tool": "เรียก get_statement include_balance=true include_history=true",
-            "a.does": "What เครื่องมือs does CIRIS have?",                       # planted
-            "a.needs": "เครื่องมือ {index} needs a name",                          # planted
-            "a.aside": "BYOK (Bring Your Own Key) สำหรับคุณ",
             "prompts.x": "ภาษาไทย",
         },
     }
@@ -240,16 +216,13 @@ def self_test() -> int:
         ("an English sentence left in a Latin-script language is found",
          ("fr", "a.rotated", "The server key has rotated") in findings),
         ("two English words in a non-Latin script are found", ("th", "a.short", "not available") in findings),
-        ("the little words of an English sentence are found", ("th", "a.does", "what does have") in findings),
-        ("one little word is found beside an a", ("th", "a.needs", "needs") in findings),
-        ("an acronym spelled out in brackets is not a finding", not any(f[1] == "a.aside" for f in findings)),
         ("a capitalised name is not a finding", not any(f[1] == "a.name" for f in findings)),
         ("placeholders and URLs are not findings", not any(f[1] == "a.place" for f in findings)),
         ("identifiers and arguments are not findings", not any(f[1] == "a.tool" for f in findings)),
         ("prompts.* is out of scope", not any(f[1].startswith("prompts.") for f in findings)),
         ("an allow row excuses its finding",
          judge(findings, [{"lang": "th", "key": "a.short", "fragment": "not available", "reason": "r"}])[0]
-         == [f for f in findings if f[:2] != ("th", "a.short")]),
+         == [f for f in findings if f[0] == "fr"]),
         ("a stale allow row is reported",
          judge(findings, [{"lang": "fr", "key": "a.name", "fragment": "x", "reason": "r"}])[1]
          == [("fr", "a.name", "x")]),

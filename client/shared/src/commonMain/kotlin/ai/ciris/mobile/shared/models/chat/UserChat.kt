@@ -194,9 +194,6 @@ data class CegChatMessage(
 ) {
     val isLive: Boolean get() = status == STATUS_LIVE
 
-    /** 0.6: this row is the last edit, and [assertedAt] the time of it. When the message was first sent is not served. */
-    val wasEdited: Boolean get() = edits != null
-
     /**
      * Who to NAME as the speaker. [author] when the node sent one, else the
      * attester — the pre-split shape, where the two coincided.

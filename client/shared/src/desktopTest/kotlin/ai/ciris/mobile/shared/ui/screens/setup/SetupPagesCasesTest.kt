@@ -201,21 +201,6 @@ class SetupPagesCasesTest {
         }
     }
 
-    /** The server says it to the first run only, and says nothing of who released it. */
-    @Test
-    fun aReleasedDeviceSaysSoOnTheFirstStepAndAnotherOneDoesNot() {
-        for (mode in SetupMode.entries) {
-            SetupCase(mode).use { c -> c.open(); assertFalse(c.drawn(SetupTags.RELEASED), "$mode") }
-            SetupCase(mode).use { c ->
-                c.node.released = { true }
-                c.open()
-                assertEquals(english("mobile.setup_you_released"), c.text(SetupTags.RELEASED), "$mode")
-                c.press("${SetupTags.AGE}.adult")
-                assertTrue(c.drawn("step_setup_you.you"), "$mode: it is a note; the step goes on as always")
-            }
-        }
-    }
-
     /** Setup asks none of an adapter's own questions, so it says which chosen one still has some. */
     @Test
     fun a_chosen_feature_with_questions_of_its_own_says_that_they_come_after_setup() {

@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AddDeviceSetupApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
-import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -93,7 +92,7 @@ class AddDeviceFlow(
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[addDevice] status probe answered ${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[addDevice] status probe failed: ${errorForLog(e)}")
+                PlatformLogger.w(TAG, "[addDevice] status probe failed: ${e.message}")
             }
         }
     }
@@ -258,7 +257,7 @@ class AddDeviceFlow(
             } catch (e: Exception) {
                 val refusal = (e as? NodeRefusal)?.takeIf { it.reasonId != null }
                 if (refusal == null) {
-                    PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed (asking again): ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[addDevice] re-read after a cancel failed (asking again): ${e.message}")
                     delay(pollMs)
                     continue
                 }
@@ -362,7 +361,7 @@ class AddDeviceFlow(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${errorForLog(e)}")
+                    PlatformLogger.w(TAG, "[addDevice] status poll failed (retrying): ${e.message}")
                     continue
                 }
                 val phase = serverPhase(p, previous = read().phase)
