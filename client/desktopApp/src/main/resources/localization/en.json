@@ -5118,7 +5118,7 @@
     "chat_moderation_not_on_this_node": "This isn't available on this device yet.",
     "chat_unopened_no_body": "This message's content hasn't reached this device.",
     "chat_unopened_malformed_body": "This message's content couldn't be read: it is malformed.",
-    "chat_unopened_key_not_held": "This message is sealed with a room key this device doesn't hold yet, so it won't open here.",
+    "chat_unopened_key_not_held": "This message opens here as soon as this device has its key.",
     "chat_unopened_open_failed": "This message couldn't be opened right now. Refresh to try again.",
     "chat_withdraw_as": "Withdraw: {reason}",
     "chat_recant_as": "Recant: {reason}",

@@ -3439,7 +3439,7 @@
     "chat_moderation_not_on_this_node": "Èyí kò tí ì wà lórí ẹ̀rọ yìí.",
     "chat_unopened_no_body": "Àkóónú ìránṣẹ́ yìí kò tí ì dé ẹ̀rọ yìí.",
     "chat_unopened_malformed_body": "A kò lè ka àkóónú ìfiránṣẹ́ yìí: kò tọ́ ní ìrísí.",
-    "chat_unopened_key_not_held": "A fi kọ́kọ́rọ́ yàrá kan tí ẹ̀rọ yìí kò tí ì dì mú dí ìfiránṣẹ́ yìí, nítorí náà kò ní ṣí níhìn-ín.",
+    "chat_unopened_key_not_held": "Ìfiránṣẹ́ yìí yóò ṣí níhìn-ín ní kété tí ẹ̀rọ yìí bá ní kọ́kọ́rọ́ rẹ̀.",
     "chat_unopened_open_failed": "A kò lè ṣí ìfiránṣẹ́ yìí nísinsìnyí. Tún un ṣe láti gbìyànjú lẹ́ẹ̀kan sí i.",
     "chat_withdraw_as": "Yọ kúrò: {reason}",
     "chat_recant_as": "Sọ di irọ́: {reason}",

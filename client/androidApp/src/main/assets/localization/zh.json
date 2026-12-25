@@ -4990,7 +4990,7 @@
     "chat_moderation_not_on_this_node": "此功能在本设备尚不可用。",
     "chat_unopened_no_body": "此消息的内容尚未送达本设备。",
     "chat_unopened_malformed_body": "此消息的内容无法读取：格式有误。",
-    "chat_unopened_key_not_held": "此消息使用本设备尚未持有的房间密钥进行了密封，因此无法在此打开。",
+    "chat_unopened_key_not_held": "一旦本设备拥有此消息的密钥，它就会在此打开。",
     "chat_unopened_open_failed": "此消息目前无法打开。请刷新后重试。",
     "chat_withdraw_as": "撤回：{reason}",
     "chat_recant_as": "撤销：{reason}",

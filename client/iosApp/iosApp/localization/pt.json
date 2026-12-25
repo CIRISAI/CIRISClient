@@ -5135,7 +5135,7 @@
     "chat_moderation_not_on_this_node": "Isso ainda não está disponível neste dispositivo.",
     "chat_unopened_no_body": "O conteúdo desta mensagem ainda não chegou a este dispositivo.",
     "chat_unopened_malformed_body": "O conteúdo desta mensagem não pôde ser lido: está malformado.",
-    "chat_unopened_key_not_held": "Esta mensagem está selada com uma chave da sala que este dispositivo ainda não possui, então ela não será aberta aqui.",
+    "chat_unopened_key_not_held": "Esta mensagem será aberta aqui assim que este dispositivo tiver a chave dela.",
     "chat_unopened_open_failed": "Esta mensagem não pôde ser aberta agora. Atualize para tentar novamente.",
     "chat_withdraw_as": "Retirar: {reason}",
     "chat_recant_as": "Retratar: {reason}",

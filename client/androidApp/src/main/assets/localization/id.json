@@ -1211,7 +1211,7 @@
     "chat_moderation_not_on_this_node": "Ini belum tersedia di perangkat ini.",
     "chat_unopened_no_body": "Isi pesan ini belum sampai ke perangkat ini.",
     "chat_unopened_malformed_body": "Isi pesan ini tidak dapat dibaca: formatnya tidak valid.",
-    "chat_unopened_key_not_held": "Pesan ini disegel dengan kunci ruangan yang belum dimiliki perangkat ini, sehingga tidak dapat dibuka di sini.",
+    "chat_unopened_key_not_held": "Pesan ini akan terbuka di sini begitu perangkat ini memiliki kuncinya.",
     "chat_unopened_open_failed": "Pesan ini tidak dapat dibuka saat ini. Segarkan untuk mencoba lagi.",
     "chat_withdraw_as": "Tarik: {reason}",
     "chat_recant_as": "Cabut: {reason}",

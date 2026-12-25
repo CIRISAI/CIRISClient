@@ -1302,7 +1302,7 @@
     "chat_moderation_not_on_this_node": "Dies ist auf diesem Gerät noch nicht verfügbar.",
     "chat_unopened_no_body": "Der Inhalt dieser Nachricht hat dieses Gerät noch nicht erreicht.",
     "chat_unopened_malformed_body": "Der Inhalt dieser Nachricht konnte nicht gelesen werden: Er ist fehlerhaft.",
-    "chat_unopened_key_not_held": "Diese Nachricht ist mit einem Raumschlüssel versiegelt, den dieses Gerät noch nicht besitzt, daher lässt sie sich hier nicht öffnen.",
+    "chat_unopened_key_not_held": "Diese Nachricht öffnet sich hier, sobald dieses Gerät ihren Schlüssel hat.",
     "chat_unopened_open_failed": "Diese Nachricht konnte momentan nicht geöffnet werden. Aktualisieren Sie, um es erneut zu versuchen.",
     "chat_withdraw_as": "Zurückziehen: {reason}",
     "chat_recant_as": "Widerrufen: {reason}",

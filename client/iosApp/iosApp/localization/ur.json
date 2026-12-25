@@ -4990,7 +4990,7 @@
     "chat_moderation_not_on_this_node": "یہ ابھی اس آلے پر دستیاب نہیں۔",
     "chat_unopened_no_body": "اس پیغام کا مواد اس آلے تک نہیں پہنچا۔",
     "chat_unopened_malformed_body": "اس پیغام کا مواد پڑھا نہ جا سکا: یہ ناقص ہے۔",
-    "chat_unopened_key_not_held": "یہ پیغام کمرے کی ایک کلید سے مہر بند ہے جو یہ آلہ ابھی نہیں رکھتا، اس لیے یہ یہاں نہیں کھلے گا۔",
+    "chat_unopened_key_not_held": "جیسے ہی اس آلے کے پاس اس کی کلید ہوگی، یہ پیغام یہاں کھل جائے گا۔",
     "chat_unopened_open_failed": "یہ پیغام ابھی نہیں کھولا جا سکا۔ دوبارہ کوشش کرنے کے لیے ریفریش کریں۔",
     "chat_withdraw_as": "واپسی: {reason}",
     "chat_recant_as": "تردید: {reason}",

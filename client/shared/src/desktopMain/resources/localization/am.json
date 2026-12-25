@@ -1683,7 +1683,7 @@
     "chat_moderation_not_on_this_node": "ይህ በዚህ መሣሪያ ላይ ገና አይገኝም።",
     "chat_unopened_no_body": "የዚህ መልዕክት ይዘት ወደዚህ መሣሪያ አልደረሰም።",
     "chat_unopened_malformed_body": "የዚህ መልዕክት ይዘት ሊነበብ አልቻለም፦ የተበላሸ ቅርጸት አለው።",
-    "chat_unopened_key_not_held": "ይህ መልዕክት ይህ መሣሪያ ገና ባልያዘው የክፍል ቁልፍ ታትሟል፣ ስለዚህ እዚህ አይከፈትም።",
+    "chat_unopened_key_not_held": "ይህ መሣሪያ ቁልፉን እንዳገኘ ይህ መልዕክት እዚህ ይከፈታል።",
     "chat_unopened_open_failed": "ይህ መልዕክት አሁን ሊከፈት አልቻለም። እንደገና ለመሞከር ያድሱ።",
     "chat_withdraw_as": "ማንሳት፦ {reason}",
     "chat_recant_as": "ውድቅ ማድረግ፦ {reason}",

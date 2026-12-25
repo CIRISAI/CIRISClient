@@ -1207,7 +1207,7 @@
     "chat_moderation_not_on_this_node": "これは、このデバイスではまだ利用できません。",
     "chat_unopened_no_body": "このメッセージの内容はこのデバイスにまだ届いていません。",
     "chat_unopened_malformed_body": "このメッセージの内容は読み取れませんでした。形式が不正です。",
-    "chat_unopened_key_not_held": "このメッセージは、このデバイスがまだ保持していないルーム鍵で封印されているため、ここでは開けません。",
+    "chat_unopened_key_not_held": "このメッセージは、このデバイスにその鍵が届き次第、ここで開きます。",
     "chat_unopened_open_failed": "このメッセージは現在開けません。更新してもう一度お試しください。",
     "chat_withdraw_as": "取り下げ: {reason}",
     "chat_recant_as": "撤回: {reason}",

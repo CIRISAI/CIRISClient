@@ -1442,7 +1442,7 @@
     "chat_moderation_not_on_this_node": "هذا غير متاح على هذا الجهاز بعد.",
     "chat_unopened_no_body": "لم يصل محتوى هذه الرسالة إلى هذا الجهاز.",
     "chat_unopened_malformed_body": "تعذّرت قراءة محتوى هذه الرسالة: فهو غير سليم التنسيق.",
-    "chat_unopened_key_not_held": "هذه الرسالة مختومة بمفتاح غرفة لا يملكه هذا الجهاز بعد، لذا لن تُفتح هنا.",
+    "chat_unopened_key_not_held": "تُفتح هذه الرسالة هنا حالما يصبح مفتاحها لدى هذا الجهاز.",
     "chat_unopened_open_failed": "تعذّر فتح هذه الرسالة الآن. حدّث لإعادة المحاولة.",
     "chat_withdraw_as": "سحب: {reason}",
     "chat_recant_as": "تراجع: {reason}",
