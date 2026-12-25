@@ -362,7 +362,7 @@ fun ChatScreen(
     val replying by viewModel.replying.collectAsState()
     val toQuoted = androidx.compose.runtime.rememberCoroutineScope()
     val pics = remember(community?.communityId, pictures == null) { community?.communityId?.let { pictures?.invoke(it) } }
-    val stands = pics?.stands.readOr(emptyMap())
+    val stands = pics?.stands?.collectAsState()?.value.orEmpty()
     var wholePicture by remember { mutableStateOf<CegChatMessage?>(null) }
     val reviseNote by viewModel.reviseNote.collectAsState()
     // 0.6 (edition 2) takes no withdraw reason, and a flag only where it holds something ([UserChatViewModel.flagsHold]).

@@ -1,4 +1,6 @@
 {
- "state": "agent-a3d10fb9d028a6d18",
- "tests": []
+ "state": "fault",
+ "tests": [
+  "*ChatScreenDrawnTest"
+ ]
 }

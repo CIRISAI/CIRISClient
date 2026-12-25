@@ -61,7 +61,7 @@ try:
         for i in (b.api("GET", "/v1/self/invites")[1] or {}).get("invites", []): b.api("POST", f"/v1/self/invites/{i['proposal_id']}/accept", {}, timeout=60)
         for r in (b.api("GET", "/v1/contacts/requests")[1] or {}).get("requests") or []: b.api("POST", f"/v1/contacts/requests/{r.get('request_id')}/accept", {}, timeout=60)
         return next((c for m, c in members(b) if m == 2), None)
-    room = until("the chat at Noor's", accept, 180, 2); until("a message goes", lambda: b.api("POST", f"/v1/chat/{room}/messages", {"body": "Shall we call later?"}, timeout=60)[0] in OK, 90, 2)
+    room = until("the chat at Noor's", accept, 180, 2); them = until("who that is", lambda: next((c.get("key_id") for c in (b.api("GET", "/v1/contacts")[1] or {}).get("contacts") or []), None), 60, 2); until("a message goes", lambda: b.api("POST", f"/v1/chat/{room}/messages", {"body": "Shall we call later?"}, timeout=60)[0] in OK, 90, 2)
     # ── the chat, opened again and again ──
     for i in range(times): home("destination_chats"); press(re.escape(f"btn_community_chats_open_pair.{room}"), f"chat-{i + 1}", 90); time.sleep(6); look(f"chat-{i + 1}-later")
     b.say(f"RESULT the chat was opened {times} times and the app is there")
@@ -76,6 +76,15 @@ try:
     if has("btn_call_voice"): press("btn_call_voice", "call-3-voice")
     rung = until("it rings at Noor's", lambda: (b.api("GET", "/v1/calls/ringing", timeout=5)[1] or {}).get("ringing"), 45, .5, soft=True); b.api("POST", f"/v1/chat/{room}/call", {"video": False}, timeout=60)
     both = bool(until("both in the call", together, 45, 1, soft=True)); time.sleep(6); look("call-3-in-the-call"); b.say(f"RESULT call-3: rang {bool(rung)}, both in the call {both}"); press("btn_call_leave", "call-3-hung-up", 8); off(); time.sleep(3); look("the-end")
+    # ── a group of hers, joined in the app and opened ──
+    group = b.api("POST", "/v1/communities", {"name": "Garden"})[1]["community_id"]
+    until("the app's person is invited", lambda: b.api("POST", f"/v1/communities/{group}/invites", {"key_id": them}, timeout=60)[0] in OK, 120, 3)
+    home("destination_chats")
+    if press(r"btn_invitation_accept_.*", "group-invited", 90):
+        for e in has(r"btn_\w*accept\w*_confirm")[:1]: press(e.test_tag, "group-accepted", 3)
+        for p in until("somebody to be voiced for", lambda: (b.api("GET", f"/v1/chat/{group}/pending")[1] or {}).get("pending"), 60, 2, soft=True) or []: b.api("POST", f"/v1/chat/{group}/pending/{p.get('row')}/voice", {})
+        until("both in the group", lambda: (2, group) in members(b), 180, 2, soft=True); until("a message goes", lambda: b.api("POST", f"/v1/chat/{group}/messages", {"body": "The tomatoes are ripe."}, timeout=60)[0] in OK, 90, 2, soft=True)
+        home("destination_chats"); press(r"btn_community_chats_open_room\..*", "group", 90); time.sleep(6); look("group-later"); home("destination_chats")
     b.say(f"RESULT the app is there after {n} pictures in {out}; not possible: {bad or 'nothing'}")
 except AssertionError as e: bad.append(str(e)); b.say(f"RESULT {e}")
 finally: b.node_down()
