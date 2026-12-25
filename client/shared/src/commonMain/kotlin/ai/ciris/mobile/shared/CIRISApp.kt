@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared
 import ai.ciris.mobile.shared.models.federation.displayName
 import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.isIOS
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
 import ai.ciris.mobile.shared.platform.PlatformBackHandler
@@ -60,6 +61,8 @@ import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.localization.createLocalizationResourceLoader
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.folderForLog
+import ai.ciris.mobile.shared.platform.wordsForLog
 import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
@@ -538,7 +541,7 @@ private fun CIRISAppSession(
                     PlatformLogger.w(TAG, "Failed to sync language to backend")
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "Error syncing language to backend: ${e.message}")
+                PlatformLogger.e(TAG, "Error syncing language to backend: ${errorForLog(e)}")
             }
         }
         // Always update previous language after processing
@@ -597,6 +600,8 @@ private fun CIRISAppSession(
 
     // Navigation state
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Startup) }
+    // This device was added to its person's others in this run of the app: calls don't ring here for about a minute.
+    var deviceAddedAt by remember { mutableStateOf<kotlin.time.TimeMark?>(null) }
     // A screen recreated while the process lived (CIRISClient#459). `currentScreen`
     // is this composition's; the process keeps the route (ScreenResume). What it
     // held when this composition began is where the person was. The first landing
@@ -870,7 +875,7 @@ private fun CIRISAppSession(
         currentAccessToken = token
         onTokenUpdated?.invoke(token)
         secureStorage.saveAccessToken(token)
-            .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${e.message}") }
+            .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${errorForLog(e)}") }
     }
     // AN ENDED SESSION IS REPLACED WHILE THE APP RUNS (CIRISClient#443). The launch traded the remember token
     // for a session; a session that ended later (an owner session lives a day) showed "invalid or expired"
@@ -1009,7 +1014,7 @@ private fun CIRISAppSession(
                         // Save CIRIS token to secure storage (not the Google ID token!)
                         secureStorage.saveAccessToken(cirisToken)
                             .onSuccess { PlatformLogger.i(TAG, " Refreshed CIRIS token saved to secure storage") }
-                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save refreshed CIRIS token: ${e.message}") }
+                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save refreshed CIRIS token: ${errorForLog(e)}") }
 
                         // Update .env file with fresh OAuth ID token for billing
                         PlatformLogger.i(TAG, " Writing OAuth ID token to .env for Python billing...")
@@ -1017,7 +1022,7 @@ private fun CIRISAppSession(
                             .onSuccess { updated ->
                                 if (updated) PlatformLogger.i(TAG, " .env updated, .config_reload signal written")
                             }
-                            .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${e.message}") }
+                            .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${errorForLog(e)}") }
 
                         // Wait for Python to detect .config_reload and reload .env
                         // ResourceMonitor checks every 1 second, so 1.5s should be sufficient
@@ -1027,7 +1032,7 @@ private fun CIRISAppSession(
 
                         tokenExchangeComplete = true
                     } catch (e: Exception) {
-                        PlatformLogger.e(TAG, " Failed to exchange refreshed OAuth token: ${e::class.simpleName}: ${e.message}")
+                        PlatformLogger.e(TAG, " Failed to exchange refreshed OAuth token: ${errorForLog(e)}")
                         tokenExchangeComplete = true // Mark complete even on failure to unblock waiting code
                         // On failure, the user may need to re-authenticate
                     }
@@ -1044,7 +1049,7 @@ private fun CIRISAppSession(
                 coroutineScope.launch {
                     envFileUpdater.updateEnvWithToken(idToken)
                         .onSuccess { platformLog(TAG, "[INFO][billing] fresh $provider ID token written to .env; .config_reload tripped; the session is untouched") }
-                        .onFailure { e -> platformLog(TAG, "[ERROR][billing] could not write the fresh $provider ID token to .env: ${e.message}") }
+                        .onFailure { e -> platformLog(TAG, "[ERROR][billing] could not write the fresh $provider ID token to .env: ${errorForLog(e)}") }
                 }
             }
 
@@ -1252,9 +1257,9 @@ private fun CIRISAppSession(
                     } else {
                         val nonce = newAppNonce()
                         val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeRoutes.value)
-                        platformLog(TAG, "[INFO][billing] opening browser for a fresh billing token: $signInUrl")
+                        platformLog(TAG, "[INFO][billing] opening browser for a fresh billing token: ${signInUrl.substringBefore('?')}")
                         if (!openUrlInBrowser(signInUrl)) {
-                            platformLog(TAG, "[WARN][billing] no browser accepted the sign-in URL; open it by hand: $signInUrl")
+                            platformLog(TAG, "[WARN][billing] no browser accepted the sign-in URL; open it by hand: ${signInUrl.substringBefore('?')}")
                         }
                         refreshBillingCredentialFromBrowser(
                             signIn = {
@@ -1270,7 +1275,7 @@ private fun CIRISAppSession(
                         )
                     }
                 } catch (e: Exception) {
-                    platformLog(TAG, "[ERROR][billing] refresh threw ${e::class.simpleName}: ${e.message}")
+                    platformLog(TAG, "[ERROR][billing] refresh threw ${errorForLog(e)}")
                     BillingCredentialRefreshOutcome.Failed(e.message ?: e::class.simpleName ?: "unknown")
                 }
                 if (outcome is BillingCredentialRefreshOutcome.Refreshed) {
@@ -1676,6 +1681,10 @@ private fun CIRISAppSession(
             ai.ciris.mobile.shared.viewmodels.ClientOwnIdentityApi(apiClient),
         ) { contactsNodeUrl.value }
     }
+    // Somebody without a name, about to go into a group, is told how the others will see them (CSD-106).
+    val ownNameHint = remember(effectiveNodeUrl, currentAccessToken) {
+        ai.ciris.mobile.shared.ui.components.OwnNameHint(ownIdentityViewModel) { currentScreen = Screen.IdentityManagement }
+    }
     val ownIdentityBlock: @Composable () -> Unit = {
         val own by ownIdentityViewModel.identity.collectAsState()
         val rename by ownIdentityViewModel.rename.collectAsState()
@@ -2007,7 +2016,7 @@ private fun CIRISAppSession(
                     )
                 }
                 .onFailure { e ->
-                    platformLog(TAG, "[DEBUG][gate] brain health absent (${e.message?.take(60)}) — bare NODE")
+                    platformLog(TAG, "[DEBUG][gate] brain health absent (${errorForLog(e)}) — bare NODE")
                 }
         }
         clientMode = mode
@@ -2226,7 +2235,7 @@ private fun CIRISAppSession(
                 // cleared either, so SAY WHICH IT IS (CIRISClient#48).
                 platformLog(
                     TAG,
-                    "[WARN][gate] clientMode probe failed: ${e.message?.take(80)} " +
+                    "[WARN][gate] clientMode probe failed: ${errorForLog(e)} " +
                         "— gate stays ${clientMode ?: "unset"}",
                 )
                 launchGateProbe("first gate probe unresolved")
@@ -2470,7 +2479,7 @@ private fun CIRISAppSession(
                     platformLog(TAG, "[ERROR] Token loading timed out after 5 seconds")
                     Result.failure<String?>(Exception("Token loading timed out"))
                 } catch (e: Exception) {
-                    platformLog(TAG, "[ERROR] Token loading failed: ${e.message}")
+                    platformLog(TAG, "[ERROR] Token loading failed: ${errorForLog(e)}")
                     Result.failure<String?>(e)
                 }
 
@@ -2599,7 +2608,7 @@ private fun CIRISAppSession(
                                             // Token was refreshed by callback - don't overwrite with old token
                                             apiClient.logTokenState()
                                         } else {
-                                            PlatformLogger.w(TAG, " Backend check failed (non-auth): ${e.message}")
+                                            PlatformLogger.w(TAG, " Backend check failed (non-auth): ${errorForLog(e)}")
                                             // Non-401 error - use stored token anyway (unless it was
                                             // renewed above: the renewed one is already held everywhere,
                                             // and the stored one is revoked).
@@ -2646,7 +2655,7 @@ private fun CIRISAppSession(
                                             agentReady = true  // Skip waiting for WORK state
                                         }
                                     } catch (e: Exception) {
-                                        PlatformLogger.d(TAG, " Could not check degraded mode: ${e.message?.take(30)}")
+                                        PlatformLogger.d(TAG, " Could not check degraded mode: ${errorForLog(e)}")
                                     }
                                 }
 
@@ -2670,7 +2679,7 @@ private fun CIRISAppSession(
                                     } catch (e: Exception) {
                                         // Server not ready yet, keep polling
                                         if (pollAttempts % 10 == 0) {
-                                            PlatformLogger.d(TAG, " Waiting for server... (${e.message?.take(30)})")
+                                            PlatformLogger.d(TAG, " Waiting for server... (${errorForLog(e)})")
                                             startupViewModel.setStatusKey("mobile.status_connecting_backend")
                                         }
                                     }
@@ -2738,7 +2747,7 @@ private fun CIRISAppSession(
                         }
                     }
                     .onFailure { e ->
-                        platformLog(TAG, "[ERROR] Failed to load stored token: ${e::class.simpleName}: ${e.message}")
+                        platformLog(TAG, "[ERROR] Failed to load stored token: ${errorForLog(e)}")
                         startupViewModel.setStatusKey("mobile.startup_sign_in_unread")
                         kotlinx.coroutines.delay(1000) // Show error briefly
                         currentScreen = Screen.Login
@@ -2771,6 +2780,7 @@ private fun CIRISAppSession(
         LocalLocalization provides localizationManager,
         ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
         ai.ciris.mobile.shared.ui.components.LocalBlockPerson provides blockPersonViewModel,
+        ai.ciris.mobile.shared.ui.components.LocalOwnNameHint provides ownNameHint,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
             ai.ciris.mobile.shared.ui.components.BlockPersonHost(blockPersonViewModel)
@@ -3173,7 +3183,7 @@ private fun CIRISAppSession(
                     onGrantBudget = { approvalId, amount, currency, expiryHours, reason, promote, overGrantConfirmed ->
                         PlatformLogger.i(
                             "CIRISApp",
-                            "[Screen.WiseAuthority] Granting budget $amount $currency on $approvalId " +
+                            "[Screen.WiseAuthority] Granting a budget on $approvalId " +
                                 "(promote=$promote, overGrantConfirmed=$overGrantConfirmed)"
                         )
                         wiseAuthorityViewModel.grantBudget(
@@ -3545,6 +3555,7 @@ private fun CIRISAppSession(
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
+                    addedAt = deviceAddedAt.takeIf { nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING) },
                     removalKeepsChat = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT),
                     onOpenPairChat = { room, contact ->
                         // The list this row came from names the contact: they are one again.
@@ -4031,7 +4042,7 @@ private fun CIRISAppSession(
                                     apiClient.postLocalShutdown()
                                     PlatformLogger.i(TAG, "[Screen.DataManagement] local-shutdown sent")
                                 } catch (e: Exception) {
-                                    PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${e.message}")
+                                    PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${errorForLog(e)}")
                                 }
                                 // Also call pythonRuntime.shutdown() to clear internal state
                                 // (off this thread: it waits for the process to end and its ports to be free)
@@ -4270,7 +4281,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(servicesError) {
                     servicesError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Services] Services error: $error")
+                        PlatformLogger.e(TAG, "[Screen.Services] Services error: ${error.length} characters")
                     }
                 }
 
@@ -4350,12 +4361,12 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(logsState.error) {
                     logsState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: $error")
+                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: ${error::class.simpleName}")
                     }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.Logs] Rendering logs screen: " +
-                        "logs=${logsState.logs.size}, isLoading=${logsState.isLoading}, error=${logsState.error}")
+                        "logs=${logsState.logs.size}, isLoading=${logsState.isLoading}, error=${logsState.error != null}")
 
                 val logsDownload by logsViewModel.download.collectAsState()
                 LogsScreen(
@@ -5254,7 +5265,7 @@ private fun CIRISAppSession(
                                     .onSuccess { updated ->
                                         if (updated) PlatformLogger.i(TAG, " .env updated, .config_reload signal written")
                                     }
-                                    .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${e.message}") }
+                                    .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${errorForLog(e)}") }
 
                                 // Wait for Python to detect .config_reload and reload .env
                                 PlatformLogger.i(TAG, " Waiting 1.5s for Python to reload billing token...")
@@ -5285,13 +5296,13 @@ private fun CIRISAppSession(
                     if (loginSignIn.progress != null) return
                     val nonce = newAppNonce()
                     val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeRoutes.value)
-                    // Log the URL we hand the browser. A sign-in completed in
+                    // Log the URL we hand the browser, without the nonce. A sign-in completed in
                     // some OTHER tab — one opened earlier at the plain
                     // /login URL — carries no app_nonce, parks nothing, and
                     // leaves this poll waiting forever while the node reports
                     // a perfectly successful sign-in. Without this line the
                     // two are indistinguishable from the client side.
-                    platformLog(TAG, "[INFO][onGoogleSignIn] opening browser: $signInUrl")
+                    platformLog(TAG, "[INFO][onGoogleSignIn] opening browser: ${signInUrl.substringBefore('?')} (with this attempt's app_nonce)")
                     // Where no browser opens, say so now, with the address, instead of
                     // polling for a browser nobody asked to open (CIRISClient#284). The
                     // poll still runs, so opening the address by hand still works.
@@ -5349,7 +5360,7 @@ private fun CIRISAppSession(
                                     if (!idToken.isNullOrBlank()) {
                                         adoptBillingIdToken(idToken, collected.provider, envFileUpdater, tokenManager)
                                             .onSuccess { platformLog(TAG, "[INFO][onGoogleSignIn] fresh id_token written to .env for billing") }
-                                            .onFailure { e -> platformLog(TAG, "[ERROR][onGoogleSignIn] could not write id_token to .env: ${e.message}") }
+                                            .onFailure { e -> platformLog(TAG, "[ERROR][onGoogleSignIn] could not write id_token to .env: ${errorForLog(e)}") }
                                     } else {
                                         platformLog(TAG, "[WARN][onGoogleSignIn] hand-off carried no id_token (node predates ciris-server 0.5.177) — billing token not refreshed")
                                     }
@@ -5461,11 +5472,11 @@ private fun CIRISAppSession(
                                         ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL
                                     )
                                 }.getOrNull()
-                                platformLog(TAG, "[INFO][onResetSetup] node declared home: ${h ?: "<none>"}")
+                                platformLog(TAG, "[INFO][onResetSetup] node declared home: ${h?.let(::folderForLog) ?: "<none>"}")
                                 // The supervisor must not start CIRIS again in the home that is being erased.
                                 ai.ciris.mobile.shared.backend.BackendHold.hold()
                                 runCatching { withContext(Dispatchers.Default) { pythonRuntime.shutdown() } }
-                                    .onFailure { platformLog(TAG, "[WARN][onResetSetup] backend shutdown: ${it.message}") }
+                                    .onFailure { platformLog(TAG, "[WARN][onResetSetup] backend shutdown: ${errorForLog(it)}") }
                                 // AN ATTACHED LOCAL BACKEND IS ASKED TO STOP TOO.
                                 // shutdown() above declines to kill a process this
                                 // app did not start, which left the launcher's
@@ -5794,6 +5805,9 @@ private fun CIRISAppSession(
                         // CIRISClient#408: this device joined an existing CIRIS ID and holds no owner
                         // session for it. Login says why in one sentence (the outcome's own), never
                         // "sign in with the same credentials": none were typed here.
+                        if (ai.ciris.mobile.shared.viewmodels.joinedJustNow(setupViewModel.state.value.apply, session)) {
+                            deviceAddedAt = kotlin.time.TimeSource.Monotonic.markNow()
+                        }
                         setupNoticeKey = ai.ciris.mobile.shared.viewmodels.joinedWithoutSessionNotice(
                             setupViewModel.state.value.apply, session,
                         )
@@ -5850,7 +5864,7 @@ private fun CIRISAppSession(
                                     withContext(Dispatchers.Default) {
                                         secureStorage.saveAccessToken(session.accessToken)
                                             .onSuccess { PlatformLogger.i(TAG, " Owner session saved to secure storage") }
-                                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save owner session: ${e.message}") }
+                                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save owner session: ${errorForLog(e)}") }
                                     }
                                     apiClient.setAccessToken(session.accessToken)
                                     onTokenUpdated?.invoke(session.accessToken)
@@ -5868,7 +5882,7 @@ private fun CIRISAppSession(
                                 if (held != null && !idToken.isNullOrBlank()) {
                                     adoptBillingIdToken(idToken, held.provider, envFileUpdater, tokenManager)
                                         .onSuccess { PlatformLogger.i(TAG, " Provider ID token written for billing") }
-                                        .onFailure { e -> PlatformLogger.e(TAG, " Could not write the provider ID token for billing: ${e.message}") }
+                                        .onFailure { e -> PlatformLogger.e(TAG, " Could not write the provider ID token for billing: ${errorForLog(e)}") }
                                 }
                                 pendingIdToken = null
                                 pendingUserId = null
@@ -5877,7 +5891,7 @@ private fun CIRISAppSession(
                                     adaptersViewModel.fetchAdapters()
                                 }
                             } catch (e: Exception) {
-                                PlatformLogger.e(TAG, " Keeping the owner session failed: ${e::class.simpleName}: ${e.message}")
+                                PlatformLogger.e(TAG, " Keeping the owner session failed: ${errorForLog(e)}")
                             }
 
                             // Reload the node switcher now that the local node is
@@ -5888,7 +5902,7 @@ private fun CIRISAppSession(
                             try {
                                 nodeSwitcherViewModel.reload()
                             } catch (e: Exception) {
-                                PlatformLogger.w(TAG, "[setup] node-switcher reload after claim failed: ${e.message}")
+                                PlatformLogger.w(TAG, "[setup] node-switcher reload after claim failed: ${errorForLog(e)}")
                             }
 
                             // After setup completes, Python resumes and starts remaining 12 services
@@ -6145,13 +6159,13 @@ private fun CIRISAppSession(
                                             adoptSession(auth.access_token)
                                             // The same ID token is billing's credential (.env).
                                             envFileUpdater.updateEnvWithToken(result.idToken)
-                                                .onFailure { e -> platformLog(TAG, "[ERROR][auth] could not write the billing token: ${e.message}") }
+                                                .onFailure { e -> platformLog(TAG, "[ERROR][auth] could not write the billing token: ${errorForLog(e)}") }
                                             // Already exchanged: tell TokenManager without a second exchange.
                                             tokenManager.handleNewToken(result.idToken, result.provider, exchange = false)
                                             signedIn(ai.ciris.mobile.shared.models.SignInMethod.fromProvider(result.provider))
                                             platformLog(TAG, "[INFO][auth] signed in again from the sheet (${result.provider})")
                                         } catch (e: Exception) {
-                                            platformLog(TAG, "[ERROR][auth] sheet sign-in exchange failed: ${e::class.simpleName}: ${e.message}")
+                                            platformLog(TAG, "[ERROR][auth] sheet sign-in exchange failed: ${errorForLog(e)}")
                                             signInSheetError = signInSheetLine(e)
                                         } finally {
                                             signInSheetBusy = false
@@ -6159,7 +6173,7 @@ private fun CIRISAppSession(
                                         }
                                     }
                                     is NativeSignInResult.Error -> {
-                                        platformLog(TAG, "[WARN][auth] sheet sign-in failed: ${result.message}")
+                                        platformLog(TAG, "[WARN][auth] sheet sign-in failed: ${wordsForLog(result.message)}")
                                         signInSheetBusy = false
                                         signInSheetStatus = null
                                         signInSheetError = LocalizationHelper.getString("mobile.session_sheet_failed")
@@ -6184,7 +6198,7 @@ private fun CIRISAppSession(
                                     signedIn(ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
                                     platformLog(TAG, "[INFO][auth] signed in again from the sheet (password)")
                                 } catch (e: Exception) {
-                                    platformLog(TAG, "[ERROR][auth] sheet password sign-in failed: ${e::class.simpleName}: ${e.message}")
+                                    platformLog(TAG, "[ERROR][auth] sheet password sign-in failed: ${errorForLog(e)}")
                                     signInSheetError = signInSheetLine(e)
                                 } finally {
                                     signInSheetBusy = false
@@ -6213,6 +6227,7 @@ private fun CIRISAppSession(
                     outcome = stopOutcome,
                     onConfirm = { interactViewModel.shutdown(emergency = true) },
                     onDismiss = { showStop = false; interactViewModel.clearStopOutcome() },
+                    onCheckAgain = interactViewModel::checkStopAgain,
                 )
             }
         } // close MaterialTheme
@@ -6919,7 +6934,7 @@ internal suspend fun homeOffersFederationId(nodes: NodeSwitcherViewModel): Boole
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        PlatformLogger.w("CIRISApp", "[fed-id-catchup] owned-nodes reload failed: ${e.message}")
+        PlatformLogger.w("CIRISApp", "[fed-id-catchup] owned-nodes reload failed: ${errorForLog(e)}")
     }
     return nodes.ownerHasFedId.value == false
 }

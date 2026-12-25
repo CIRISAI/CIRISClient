@@ -310,7 +310,7 @@ class GreyedControlDrawnTest {
     fun aPinIsNeverReadBackNotEvenWhileItsFieldTakesNothing() {
         val pin = "input_claim_node_pin"
         val fields = listOf("input_claim_node_code", "input_claim_node_displayname", pin)
-        val code = NodeCodeCodec.encode(DecodedNodeCode("study", "A".repeat(43) + "=", transportHint = "http://no-node.local:1"))
+        val code = NodeCodeCodec.encode(DecodedNodeCode("study", "A".repeat(43) + "=", transportHint = "http://no-node.test:1"))
         val viewModel = NodeSwitcherViewModel(nodeThatNeverAnswers(), ageBandReader = { "adult" }).also { made += it }
         fun saysNothing(whenIs: String) {
             assertTrue(SensitiveInputs.isSensitive(pin), "$whenIs: the PIN is marked a secret")
@@ -392,7 +392,7 @@ class GreyedControlDrawnTest {
             val viewModel = ServerConnectionViewModel(nodeThatNeverAnswers(asked, pressed), null, SecureStorage(home, home) { kept })
                 .also { made += it }
             draw({ ServerConnectionScreen(viewModel, onBack = {}) }) {
-                type("input_server_url", "http://other-device.local:4243")
+                type("input_server_url", "http://other-device.test:4243")
                 val before = asked.size
                 mouse("input_server_url", rim = false)
                 enter()
@@ -400,7 +400,7 @@ class GreyedControlDrawnTest {
                 assertEquals(before + 1, asked.size, "the other device is asked once: $asked")
 
                 // The next address, typed while the first is still asked.
-                type("input_server_url", "http://third-device.local:4243")
+                type("input_server_url", "http://third-device.test:4243")
                 enter()
                 assertEquals(before + 1, asked.size, "Enter asked a second time while Connect was greyed: $asked")
                 startNothing("btn_connect") { asked.size }
@@ -435,7 +435,7 @@ class GreyedControlDrawnTest {
      * up after ten seconds; with [over] it waits for that, for on a busy machine a page is drawn and pressed for longer.
      */
     private fun nodeThatNeverAnswers(asked: MutableList<String> = mutableListOf(), over: Job? = null) = CIRISApiClient(
-        "http://no-node.local:1", null,
+        "http://no-node.test:1", null,
         object : HttpClientEngineBase("never-answers") {
             override val config = HttpClientEngineConfig()
             // Its clock stands still. The ten seconds the app gives a request passed while a test walked over the page on a

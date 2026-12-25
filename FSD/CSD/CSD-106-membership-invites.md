@@ -105,15 +105,26 @@ invitation says of itself, `inviter_proven` whether that is so, and `inviter_per
 * *Not known yet* (`null`). "Someone who says they are {who} invited you", {who} from `claims_to_be` alone, with "This
   device can't tell yet whether it's really them." on the row and the sheet. The device can learn it later, so the inbox
   is read again every 15 seconds, quietly, while a row of it is not known yet.
-* *It is not from them* (`false`). The claimed name titles nothing. The title is "You're invited to a group", and under
-  it "This invitation says it's from {who}, but it isn't.", or "This invitation isn't from the person it names." where
-  this device knows no name for the claim. Accept stays, as a quiet chip after Decline.
+* *No proof that it is from them* (`false`). The server says it where its rows say otherwise and where nothing vouches for
+  the claim (`InviterProof::Unproven`), and doesn't say which. So the app says what is true of both and accuses nobody. The
+  claimed name titles nothing. The title is "You're invited to a group", and under it "This invitation says it's from
+  {who}, but this device found no proof of that.", or "This device found no proof that this invitation is from the person
+  it names." where this device knows no name for the claim. Accept stays, as a quiet chip after Decline. Where it names
+  nobody there is no claim to speak of, and the next line holds.
 * *Nobody can be named.* No claim, or a server that sends none for a private group. "You're invited to a group" and "This
   device can't tell who invited you."
 
 None says "Someone you haven't named yet" of a claim: that is what a contact without a name is called. Where the person
 is proven and the device refuses blocked people (`peer:block`), the row also offers Block…, which opens CSD-152's panel:
 after a no the same person can ask again, and a block is what ends it.
+
+**Somebody without a name is told how the others will see them.** Setup asks for a name, but an ID made elsewhere or
+before can have none, and nothing on the way into a group asks. So where the person is about to go in, the inbox with an
+invitation in it and the New group form (CSD-102), one line says "You haven't set a name, so the others see you as: Member
+…" (`txt_own_name_missing`), with "Add your name" (`btn_own_name_add`), which opens Me › ID (CSD-037). It is a hint and
+never a gate: Accept and Create are there with it and without it, since having no name can be a wish. It stands only where
+the device answered `GET /v1/self/name` and named none. A read that is out, was refused or failed says nothing, and neither
+does a server without the route.
 
 **What a group is called is the inviter's own words** (CIRISClient#646). `group_name` on an
 invitation is free text, proven inviter or not, so it never stands where a name this app vouches
@@ -432,7 +443,7 @@ instances:
       populated:        here
     was: {loading: invitations_loading, error: invitations_error, refused: invitations_error, not_on_this_node: invitations_not_on_this_node, empty: invitations_empty, populated: invitations_list}
   - {id: invite, primitive: ItemRow, of: inbox, per: invite, present: here, was: "invitation_row_$proposalId"}
-  # The device checked, and it is not from the person it names (`inviter_proven: false`). The model says only that a row is here.
+  # The device checked, and found no proof that it is from the person it names (`inviter_proven: false`). The model says only that a row is here.
   - {id: not_from_them, primitive: FieldRow, of: inbox, per: invite, present: here, was: "txt_layer_family_not_from_them.$proposalId"}
   - {id: invite_until, primitive: FieldRow, of: inbox, per: invite, present: "here and inbox.expires", was: "invitation_expires_$proposalId"}
   # What declining means, once above the rows, before a Decline is pressed: it is final for this invitation, it is sent to

@@ -1,9 +1,6 @@
 {
- "state": "http746-break",
+ "state": "brk",
  "tests": [
-  "*PlainHttpTest",
-  "*ServerConnection*",
-  "*TurnedAway*",
-  "*NodeSwitcherPill*"
+  "*BlockAndFlagDrawnTest"
  ]
 }

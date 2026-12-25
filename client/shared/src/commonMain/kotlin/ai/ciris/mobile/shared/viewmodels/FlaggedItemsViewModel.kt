@@ -79,7 +79,7 @@ class FlaggedItemsViewModel(private val api: FlaggedItemsApi) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[flags] ${e.message}")
+                PlatformLogger.w(TAG, "[flags] ${e::class.simpleName}")
                 FlagsRead.Failed(ReadFailure.of(e))
             }
             if (_room.value == id) _read.value = next
@@ -99,7 +99,7 @@ class FlaggedItemsViewModel(private val api: FlaggedItemsApi) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[clear] ${e.message}")
+                PlatformLogger.w(TAG, "[clear] ${e::class.simpleName}")
                 val no = (e as? AnsweredError)?.refusal ?: e as? NodeRefusal
                 if (_room.value == id) _note.value = if (no == null || no.isNoAnswer()) ClearNote.NotKnown else ClearNote.Refused(no.reasonId)
             } finally {

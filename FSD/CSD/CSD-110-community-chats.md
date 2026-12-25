@@ -263,7 +263,7 @@ what is typed there is entered on that conversation (CSD-091).
   The same press on a contact on People does the same (CSD-005);
 * where there is none, opens a sheet, in the words the bundle already has for
   an invitation to a chat: "Start a conversation with {who}?", then three
-  facts. Who can read it: "You and {who}, and nobody else". What changes:
+  facts. Who is in it: "You and {who}". What changes:
   "{who} gets an invitation to this chat and can accept or decline it." Who
   signs: "You. This device signs the invitation as you." Its confirm, "Start
   chat", founds the two-person chat (`POST /v1/chat`),
@@ -387,7 +387,7 @@ fields:
   - ceg: x_private:start_audience
     use: display-only
     type: string
-    example: "You and Sam Rivera, and nobody else"
+    example: "You and Sam Rivera"
     renders: "on the New chat sheet, before the chat is founded: who will see it (CSD-149 §2.4, 3: starting a chat with a new person always meets a sheet, and the sheet says who will see it)"
     tag: "community_chats_start_fact_1"
 ```
@@ -925,6 +925,15 @@ non-founder in a room of three may not be told who the third person is.
   conversation with {name}", the screen opens it by itself, there is no composer
   yet); or waiting for their side to start it. The top-bar line follows the same
   phase, never "Not started yet" after the invitation was accepted.
+
+### 2.4 A device that was just added
+
+Adding a device ends here: the first run opens the app on this list. The others' devices learn of a new one only after
+about a minute, and a call in that time rings on the person's other devices and not on this one (seen on servers of 0.7.8
+and 0.7.9: a call 17 s after signing in didn't ring here, one after 90 s did; `testing/realnode/ring_after_restart.py`). So
+for two minutes after this device joined its person's others, one line stands above the invitations: "Calls start ringing
+here in about a minute." (`txt_chats_calls_soon`). It goes by itself, promises no more than "about", and stands only where
+the server names `chat:call:ring` and the person is signed in here. A new CIRIS ID has no other device, and no such line.
 
 ## 3. Contracts (who)
 

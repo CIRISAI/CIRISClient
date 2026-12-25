@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 25 distinct states with this model; TLC
+   The Python explorer reaches 55 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_peers(s) == [s EXCEPT !.r_peers = "pending", !.c_peers_refused = "-"]
+Ask_peers(s) == [s EXCEPT !.r_peers = "pending", !.c_peers_kind = "-", !.c_peers_refused = "-", !.c_peers_any = "-"]
 Set_open_false(s) == [s EXCEPT !.l_open = "false"]
 Set_open_true(s) == [s EXCEPT !.l_open = "true"]
 Set_result_blocked(s) == [s EXCEPT !.l_result = "blocked"]
@@ -32,21 +32,35 @@ Init == st =
         [l_open |-> "false",
          l_result |-> "none",
          r_peers |-> "idle",
+         c_peers_kind |-> "-",
          c_peers_refused |-> "-",
+         c_peers_any |-> "-",
          sheet |-> "none"]
 
-Answers_peers == {a \in [refused : {"false", "true"}] : TRUE}
+Answers_peers == {a \in [kind : {"listed", "refused", "not_mounted"}, refused : {"false", "true"}, any : {"false", "true"}] : ((a.any = "true") \/ (~(a.refused = "true"))) /\ ((a.kind # "refused") \/ (~(a.any = "true")))}
 
 Answer_peers ==
     /\ st.r_peers = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_peers = "failed"])
-       \/ \E a \in Answers_peers : st' = Norm([st EXCEPT !.r_peers = "ok", !.c_peers_refused = a.refused])
+       \/ \E a \in Answers_peers : st' = Norm([st EXCEPT !.r_peers = "ok", !.c_peers_kind = a.kind, !.c_peers_refused = a.refused, !.c_peers_any = a.any])
 
 Press_ask ==
     /\ st.sheet = "none"
     /\ (~(st.l_open = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_peers(Set_result_none(Set_open_true(st)))}}
+
+Press_refresh ==
+    /\ st.sheet = "none"
+    /\ ((st.r_peers # "idle") /\ (~((st.r_peers = "ok") /\ (st.c_peers_kind = "not_mounted"))))
+    /\ (st.r_peers # "pending")
+    /\ st' \in {Norm(t) : t \in {Ask_peers(st)}}
+
+Press_from_list ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")) /\ (~(st.l_open = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Set_result_none(Set_open_true(st))}}
 
 Press_block ==
     /\ st.sheet = "none"
@@ -69,6 +83,8 @@ Press_close ==
 Next ==
     \/ Answer_peers
     \/ Press_ask
+    \/ Press_refresh
+    \/ Press_from_list
     \/ Press_block
     \/ Press_unblock
     \/ Press_close
@@ -76,4 +92,27 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_peers # "idle" => Match_peers(st))
+Inv_L2_list_exactly_one_state ==
+    ((st.r_peers # "idle") /\ (~((st.r_peers = "ok") /\ (st.c_peers_kind = "not_mounted")))) =>
+    /\ ((st.r_peers = "pending") \/ (st.r_peers = "failed") \/ ((st.r_peers = "ok") /\ (st.c_peers_kind = "refused")) \/ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (~(st.c_peers_any = "true"))) \/ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")))
+    /\ ~((st.r_peers = "pending") /\ (st.r_peers = "failed"))
+    /\ ~((st.r_peers = "pending") /\ ((st.r_peers = "ok") /\ (st.c_peers_kind = "refused")))
+    /\ ~((st.r_peers = "pending") /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (~(st.c_peers_any = "true"))))
+    /\ ~((st.r_peers = "pending") /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")))
+    /\ ~((st.r_peers = "failed") /\ ((st.r_peers = "ok") /\ (st.c_peers_kind = "refused")))
+    /\ ~((st.r_peers = "failed") /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (~(st.c_peers_any = "true"))))
+    /\ ~((st.r_peers = "failed") /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")))
+    /\ ~(((st.r_peers = "ok") /\ (st.c_peers_kind = "refused")) /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (~(st.c_peers_any = "true"))))
+    /\ ~(((st.r_peers = "ok") /\ (st.c_peers_kind = "refused")) /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")))
+    /\ ~((((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (~(st.c_peers_any = "true"))) /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")))
+Inv_L3_list_honest_zero ==
+    ((st.r_peers # "idle") /\ (~((st.r_peers = "ok") /\ (st.c_peers_kind = "not_mounted")))) =>
+    /\ ((st.r_peers = "pending") => st.r_peers = "pending")
+    /\ ((st.r_peers = "failed") => st.r_peers = "failed")
+    /\ (((st.r_peers = "ok") /\ (st.c_peers_kind = "refused")) => st.r_peers = "ok")
+    /\ ((((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (~(st.c_peers_any = "true"))) => st.r_peers = "ok")
+    /\ ((((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")) => st.r_peers = "ok")
+Inv_L3_drawn_only_when_answered ==
+    ((((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")) => st.r_peers = "ok")
+    /\ ((((st.r_peers = "ok") /\ (st.c_peers_kind = "listed")) /\ (st.c_peers_any = "true")) => st.r_peers = "ok")
 ================================================================

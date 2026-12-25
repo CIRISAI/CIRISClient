@@ -10,9 +10,8 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
-import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
 import ai.ciris.mobile.shared.platform.NodeRoutes
-import ai.ciris.mobile.shared.platform.mayConnect
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
@@ -202,7 +201,7 @@ class NodeSwitcherViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${e.message}) — local node only")
+            PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${errorForLog(e)}) — local node only")
             _ownedAnswer.value = null
             _ownedNodesRead.value = switcherReadFailed(e)
             null
@@ -346,7 +345,7 @@ class NodeSwitcherViewModel(
         PlatformLogger.i(
             TAG,
             "[forgetWipedNode] key=${wiped.keyId ?: "<unknown>"} @ ${wiped.baseUrl} — " +
-                "node list now ${_profiles.value.size}: " + _profiles.value.joinToString { it.name },
+                "node list now ${_profiles.value.size}: " + _profiles.value.joinToString { it.id },
         )
     }
 
@@ -394,12 +393,6 @@ class NodeSwitcherViewModel(
             _error.value = said("mobile.manage_nodes_switch_no_address", "name" to shownName(profile))
             return
         }
-        // Before the first request: `http://` goes to this device and to addresses at home only (CSD-084).
-        val address = NodeRoutes.baseFor(profile.baseUrl)
-        if (!mayConnect(address)) {
-            _error.value = said("mobile.address_not_encrypted", "address" to address, "example" to HOME_ADDRESS_EXAMPLE)
-            return
-        }
         _isSwitching.value = true
         _error.value = null
         viewModelScope.launch {
@@ -440,7 +433,7 @@ class NodeSwitcherViewModel(
                         _profiles.value.joinToString { "${it.id}(local=${it.isLocal}, active=${it.id == profile.id})" },
                 )
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[switchTo] Failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "[switchTo] Failed: ${errorForLog(e)}")
                 _error.value = said("mobile.manage_nodes_switch_failed", "name" to shownName(profile))
             } finally {
                 _isSwitching.value = false
@@ -532,7 +525,7 @@ class NodeSwitcherViewModel(
                     "brainUnconfigured=$brainUnconfigured)",
             )
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[switchTo] mode probe failed for $baseUrl (${e.message}) — keeping the previous gate")
+            PlatformLogger.w(TAG, "[switchTo] mode probe failed for $baseUrl (${errorForLog(e)}) — keeping the previous gate")
         }
     }
 
@@ -585,7 +578,7 @@ class NodeSwitcherViewModel(
         val parsed = try {
             NODE_LIST_JSON.decodeFromString<ExportedNodeList>(json)
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[importNodeListJson] parse failed: ${e.message}")
+            PlatformLogger.w(TAG, "[importNodeListJson] parse failed: ${errorForLog(e)}")
             _error.value = said("mobile.manage_nodes_usb_not_a_list", "file" to NODE_LIST_FILENAME)
             return 0
         }
@@ -718,7 +711,7 @@ class NodeSwitcherViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${e.message}", e)
+            PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${errorForLog(e)}")
             val refusal = refusalOrNoAnswer(e)
             // No answer: the ID may be there all the same, so this device's list is asked.
             if (refusal == null) reload()
@@ -749,7 +742,7 @@ class NodeSwitcherViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${e.message}")
+                PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${errorForLog(e)}")
                 reload()
                 return FedIdAdd.NotAnnounced(refusalOrNoAnswer(e))
             }
@@ -796,7 +789,7 @@ class NodeSwitcherViewModel(
         decoded = decoded,
         pinProblem = problem,
         pinAddress = address,
-        error = said(problem.messageKey, "address" to address.orEmpty(), "example" to HOME_ADDRESS_EXAMPLE),
+        error = said(problem.messageKey, "address" to address.orEmpty()),
         phase = if (problem == PinProblem.NO_ADDRESS) BootstrapPhase.NEED_URL else BootstrapPhase.IDLE,
     )
 
@@ -846,7 +839,7 @@ class NodeSwitcherViewModel(
             val decoded = try {
                 NodeCodeCodec.decode(code)
             } catch (e: NodeCodeException) {
-                PlatformLogger.w(TAG, "[connectByNodeCode] decode failed: ${e.message}")
+                PlatformLogger.w(TAG, "[connectByNodeCode] decode failed: ${errorForLog(e)}")
                 if (run == pinRun) _bootstrap.value = notPinned(PinProblem.UNDECODABLE)
                 return@launch
             }
@@ -854,11 +847,6 @@ class NodeSwitcherViewModel(
             val baseUrl = baseUrlFor(decoded, overrideUrl)
             if (baseUrl == null) {
                 if (run == pinRun) _bootstrap.value = notPinned(PinProblem.NO_ADDRESS, decoded)
-                return@launch
-            }
-
-            if (!mayConnect(baseUrl)) {
-                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.UNENCRYPTED, decoded, baseUrl)
                 return@launch
             }
 
@@ -901,7 +889,7 @@ class NodeSwitcherViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${errorForLog(e)}")
                 if (run == pinRun) _bootstrap.value = notPinned(PinProblem.NO_ANSWER, decoded, baseUrl)
             }
         }
@@ -1013,7 +1001,7 @@ class NodeSwitcherViewModel(
                 // A cancelled scope is not a failed claim.
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[claimAdmin] failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "[claimAdmin] failed: ${errorForLog(e)}")
                 // An answer is a NodeRefusal with an id, or a 4xx. Anything else (no answer at all, or a 5xx that names no
                 // reason) doesn't say whether the claim landed: this device's own list is asked (CIRISClient#680).
                 val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal
@@ -1257,8 +1245,6 @@ enum class PinProblem(val messageKey: String) {
     NO_ADDRESS("mobile.manage_nodes_pin_no_address"),
     MISMATCH("mobile.manage_nodes_pin_mismatch"),
     NO_ANSWER("mobile.manage_nodes_pin_no_answer"),
-    /** `http://` to an address that isn't at home: nothing was sent there. */
-    UNENCRYPTED("mobile.address_not_encrypted"),
 }
 
 /** Phase of the NodeCode bootstrap, for driving the connect/pin/claim UI. */

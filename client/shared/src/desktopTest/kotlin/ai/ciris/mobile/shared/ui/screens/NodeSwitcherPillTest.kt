@@ -1,8 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.viewmodels.PinProblem
-import ai.ciris.mobile.shared.platform.util.NodeCodeCodec
-import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.Declares
 import ai.ciris.mobile.shared.localization.LocalizationHelper
@@ -84,24 +81,5 @@ class NodeSwitcherPillTest {
             assertEquals(here.url, client.baseUrl.trimEnd('/'))
             assertTrue("This device" in page.words(), "still the one in use: ${page.words()}")
         }
-    }
-
-    /** A list or a code can name any address: `http://` over the internet is refused before anything is asked of it. */
-    @Test
-    fun neitherTheListNorACodeLeadsToAnUnencryptedAddressOverTheInternet() {
-        val client = here.client()
-        val nodes = NodeSwitcherViewModel(client).also { made += it }
-        val far = "http://192.0.2.7:4243"
-        val said = "$far would send everything unencrypted over the internet, so the app doesn't connect to it. Use an address that begins with https://. For a device at home, use its number, such as http://192.168.1.20:4243."
-        nodes.saveProfile("Boat", far)
-        nodes.switchTo(nodes.profiles.value.last())
-        assertEquals(said, nodes.error.value)
-        assertEquals(here.url, client.baseUrl.trimEnd('/'))
-        assertEquals(false, nodes.isSwitching.value, "nothing was asked")
-
-        nodes.connectByNodeCode(NodeCodeCodec.encode(DecodedNodeCode("boat", "A".repeat(43) + "=", transportHint = far)))
-        val end = System.nanoTime() + 5_000_000_000L
-        while (nodes.bootstrap.value.inProgress && System.nanoTime() < end) Thread.sleep(10)
-        assertEquals(PinProblem.UNENCRYPTED to said, nodes.bootstrap.value.run { pinProblem to error })
     }
 }

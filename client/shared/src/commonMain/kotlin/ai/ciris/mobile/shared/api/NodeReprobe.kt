@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.delay
 
 /**
@@ -90,7 +91,7 @@ suspend fun CIRISApiClient.probeFederationIdentity(
     } catch (e: Exception) {
         ai.ciris.mobile.shared.platform.PlatformLogger.i(
             "CIRISApp",
-            "[INFO][federation] probe failed: ${e.message?.take(80)}",
+            "[INFO][federation] probe failed: ${errorForLog(e)}",
         )
         null
     }

@@ -190,8 +190,8 @@ class OpenReadsTest {
         ask("signed out")
         client.setAccessToken("session-b")
         ask("signed in again, with the same session")
-        ask("another node", "https://other-node.test:4243")
-        client.updateBaseUrl("https://other-node.test:4243")
+        ask("another node", "http://other-node.test:4243")
+        client.updateBaseUrl("http://other-node.test:4243")
         ask("the client moved to another node")
         val opened = slow.gets("/v1/contacts").size
         waiting += async { client.listContacts(slow.node.url) }

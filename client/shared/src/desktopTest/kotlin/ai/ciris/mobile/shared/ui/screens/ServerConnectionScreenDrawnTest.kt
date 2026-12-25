@@ -344,30 +344,6 @@ class ServerConnectionScreenDrawnTest {
         }
     }
 
-    /** Typed or remembered: refused before anything is sent, with what to do; nothing moves and nothing is kept. */
-    @Test
-    fun anUnencryptedAddressOverTheInternetIsNotConnectedTo() {
-        val here = node()
-        val far = "http://192.0.2.7:4243"
-        runBlocking { storage.save("recent_server_connections", """["$far"]""") }
-        val client = client(here.url)
-        val said = "$far would send everything unencrypted over the internet, so the app doesn't connect to it. Use an address that begins with https://. For a device at home, use its number, such as http://192.168.1.20:4243."
-        page(model(client, Runtime(here.url))) {
-            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            for (act in listOf({ type("192.0.2.7"); press("btn_connect") }, { press(recent(far, "btn_connect_recent")) })) {
-                act()
-                until("it is said") { text("txt_server_error") == said }
-                assertEquals(here.url, client.baseUrl)
-                assertEquals("session-of-this-device", client.sessionToSend())
-                assertNull(runBlocking { storage.get("current_server_url").getOrThrow() })
-                press("btn_server_error_close")
-                until("closed") { !drawn("txt_server_error") }
-            }
-        }
-        client.updateBaseUrl(far)
-        assertEquals(here.url, client.baseUrl, "and the last guard holds without the page")
-    }
-
     /** The app opens on no such device, so its address isn't kept for the next start either. */
     // csd-case: CSD-084 connect=refused
     // csd-case: CSD-084 recall=refused

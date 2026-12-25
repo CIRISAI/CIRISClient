@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -94,7 +95,7 @@ class AndroidCameraSource internal constructor(
                             fpsRange(chars)?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
                         }.build()
                         runCatching { s.setRepeatingRequest(req, null, handler) }
-                            .onFailure { Log.e(TAG, "camera request failed", it) }
+                            .onFailure { Log.e(TAG, "camera request failed: ${errorForLog(it)}") }
                     }
 
                     override fun onConfigureFailed(s: CameraCaptureSession) {
@@ -162,7 +163,7 @@ fun androidCameraSource(
             .filter { it.width % 2 == 0 && it.height % 2 == 0 }
         val size = sizes.minByOrNull { kotlin.math.abs(it.width * it.height - width * height) + kotlin.math.abs(it.width - width) }
         AndroidCameraSource(ctx, id, size?.width ?: width, size?.height ?: height, fps)
-    }.onFailure { Log.e(TAG, "no camera", it) }.getOrNull()
+    }.onFailure { Log.e(TAG, "no camera: ${errorForLog(it)}") }.getOrNull()
 }
 
 /**

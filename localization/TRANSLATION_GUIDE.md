@@ -216,6 +216,12 @@ so a lesson learned here reaches the models that would otherwise repeat it.
   the name of a circle. In #543 the drafters wrote the circle's name ("Solo
   yo", "Только я") for "Me" in Spanish and Russian, adding an "only" the
   English does not say, and every rung of the repair kept it.
+- **Never promise that nobody else reads it.** A sentence may say where
+  something is and for whom it is encrypted; it may not say, or let a word
+  like "only", "private" or "secret" say, that nobody else can read it. An
+  owner can lend a sign-in that reads chats and notes on their own device,
+  and an AI assistant can be a member of a chat. "Encrypted for the two of
+  you" stays exactly that, and is not "only the two of you can read it".
 
 ## 4. Writing them in
 

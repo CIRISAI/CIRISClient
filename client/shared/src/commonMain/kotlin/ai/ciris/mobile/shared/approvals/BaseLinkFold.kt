@@ -27,7 +27,7 @@ class BaseLinkFold(private val anchor: ClaimAnchor) {
             return ClaimAnchorResult.None
         }
         if (r != ClaimAnchorResult.None && r != ClaimAnchorResult.AlreadyRan) {
-            PlatformLogger.i(TAG, "base link on an owner session: $r")
+            PlatformLogger.i(TAG, "base link on an owner session: ${r::class.simpleName} ${(r as? ClaimAnchorResult.Refused)?.reasonId.orEmpty()}")
         }
         return r
     }

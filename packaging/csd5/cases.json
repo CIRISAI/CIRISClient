@@ -87,7 +87,7 @@
   "CSD-147": 226,
   "CSD-149": 2,
   "CSD-150": 20,
-  "CSD-152": 12,
+  "CSD-152": 15,
   "CSD-153": 8
  },
  "cases": [
@@ -16152,8 +16152,11 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
+    "btn_stop_check_again",
     "txt_stop_shut_down",
-    "txt_stop_still_running"
+    "txt_stop_still_ending",
+    "txt_stop_still_running",
+    "txt_stop_unclear"
    ]
   },
   {
@@ -16175,11 +16178,14 @@
    "outcome": "done",
    "confirm_before": true,
    "view_tags": [
+    "btn_stop_check_again",
     "btn_stop_close",
     "txt_stop_not_confirmed",
     "txt_stop_sent",
     "txt_stop_shut_down",
-    "txt_stop_still_running"
+    "txt_stop_still_ending",
+    "txt_stop_still_running",
+    "txt_stop_unclear"
    ]
   },
   {
@@ -19551,7 +19557,16 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_block_person_refresh",
+    "card_block_person_card",
+    "state_block_person_list",
+    "state_block_person_list__empty",
+    "state_block_person_list__error",
+    "state_block_person_list__loading",
+    "state_block_person_list__populated",
+    "state_block_person_list__refused"
+   ]
   },
   {
    "id": "CSD-152 peers=failed",
@@ -19561,6 +19576,42 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
+  },
+  {
+   "id": "CSD-152 peers.kind=listed",
+   "card": "CSD-152",
+   "member": "peers.kind",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-152 peers.kind=refused",
+   "card": "CSD-152",
+   "member": "peers.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-152 peers.kind=not_mounted",
+   "card": "CSD-152",
+   "member": "peers.kind",
+   "kind": "read",
+   "outcome": "not_mounted",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_block_person_refresh",
+    "card_block_person_card",
+    "state_block_person_list",
+    "state_block_person_list__empty",
+    "state_block_person_list__error",
+    "state_block_person_list__loading",
+    "state_block_person_list__populated",
+    "state_block_person_list__refused"
+   ]
   },
   {
    "id": "CSD-152 block=done",

@@ -191,14 +191,18 @@ data class DeleteApiResponse(
  * unseen (found in the CSD-030 review). None sends neither; Bearer and Basic send the credential and no
  * header name; Header sends both. A blank is never sent. The header's name goes as the sheet shows it, without the spaces
  * around it: with them it is not a name a request can carry.
+ *
+ * A token goes without the blanks around it: one that was copied with a line break was refused as no header value, and the
+ * answer repeated it whole. A password for Basic may end in a blank, so that one goes as it was typed.
  */
 fun exportAuthFor(type: AuthType, value: String, header: String): Pair<String?, String?> {
     val v = value.takeIf { it.isNotBlank() }
     val h = header.trim().ifEmpty { null }
     return when (type) {
         AuthType.NONE -> null to null
-        AuthType.BEARER, AuthType.BASIC -> v to null
-        AuthType.HEADER -> v to h
+        AuthType.BEARER -> v?.trim() to null
+        AuthType.BASIC -> v to null
+        AuthType.HEADER -> v?.trim() to h
     }
 }
 

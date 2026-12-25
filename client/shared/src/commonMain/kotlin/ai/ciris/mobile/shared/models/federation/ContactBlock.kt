@@ -24,6 +24,23 @@ data class BlockAnswer(
     @SerialName("held_invitations") val heldInvitations: List<HeldInvitation> = emptyList(),
 )
 
+/** `GET /v1/self/blocked`: everybody this device refuses, and no one else (server 0.7.9). An answer without the list is no answer. */
+@Serializable
+data class BlockedPeople(val blocked: List<BlockedPerson>)
+
+@Serializable
+data class BlockedPerson(
+    @SerialName("key_id") val keyId: String,
+    @SerialName("display_name") val displayName: String? = null,
+    /** When the block was made: a time of the server's, in words or in milliseconds. Read [sinceWhen]. */
+    val since: kotlinx.serialization.json.JsonPrimitive? = null,
+) {
+    /** Null where it can't be read: then the row says nothing of a time. */
+    fun sinceWhen(): kotlinx.datetime.Instant? = since?.content?.let { said ->
+        runCatching { said.toLongOrNull()?.let(kotlinx.datetime.Instant::fromEpochMilliseconds) ?: kotlinx.datetime.Instant.parse(said) }.getOrNull()
+    }
+}
+
 @Serializable
 data class RoomNotLeft(
     /** Null where the list of rooms itself could not be read. */

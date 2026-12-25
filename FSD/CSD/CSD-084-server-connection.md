@@ -107,7 +107,7 @@ controls and the Current chip carry tags too.
 populated: {tag: state_server_status, renders: "the node answered: Connected, its own word and its assistant's state as they came; the local controls when this device's own node is the one set, the address field, and the remembered addresses. The block's own tag says it by its value, `populated`"}
 empty:     {tag: txt_server_no_recent, renders: "'No previous connections on this device.', said, not implied by an absent section, and only of a record that was read. One that could not be read draws a line of its own (txt_server_recent_unread) and neither the address set nor a list"}
 loading:   {tag: txt_server_status, renders: "CONNECTING: from the opening of the screen until the first answer, and from a press's move until its own read lands, with a small spinner before the word; nothing covers the page. While a press asks another device what it is, nothing has moved: the word stays that of the device set, and only the spinner turns. The five-second poll draws nothing while it asks"}
-error:     {tag: txt_server_error, renders: "the line under the title saying why the last thing here did not go through: no answer at the address set, or what a press could not do, such as connect to a CIRIS too old for the app, or without encryption over the internet. It stays until the person closes it, however often the node is asked; an answer takes the silence's own line away, the next press takes a press's. That CIRIS still runs gives way to the silence's line once nothing answers, and that it didn't start again goes with the next answer"}
+error:     {tag: txt_server_error, renders: "the line under the title saying why the last thing here did not go through: no answer at the address set, or what a press could not do, such as connect to a CIRIS too old for the app. It stays until the person closes it, however often the node is asked; an answer takes the silence's own line away, the next press takes a press's. That CIRIS still runs gives way to the silence's line once nothing answers, and that it didn't start again goes with the next answer"}
 ```
 
 `error` collapsing into `empty`/`idle` is the failure CSD/3 §2.2 names.
@@ -321,23 +321,6 @@ moves nothing. The health read carries no session, and a move the person makes
 by hand keeps the session with the node that issued it, so a typed address is
 not handed it. Disconnect goes to this device's own node; on the web, where the
 app runs none, to the address the page came from.
-
-**Unencrypted only at home (CIRISClient#746).** `http://` sends everything readable for whoever is on the way, the
-sign-in first. At home a device is reached by its number, without a certificate. So `http://` goes to this device and to
-addresses at home, and `https://` goes anywhere. The rule is one function over the text of an address, with a table as its
-test (`platform/PlainHttp.kt` `mayConnect`, `PlainHttpTest`): `localhost`, loopback, the private and the link-local ranges
-of IPv4 and IPv6, `100.64.0.0/10`, names that end in `.local`, `.home.arpa`, `.internal` or `.lan`, and names without a dot,
-which can't be told apart from a neighbour's by their text. `fritz.box` is refused: `.box` is an ending on the public
-internet. A number is read as the address it is, with one part or four; what programs read differently (a leading zero,
-hexadecimal, a backslash, a dot that is another sign) is refused. An address that is typed without `https://` is `http://`.
-
-It is asked before the first request, the question whether a device is too old included, wherever the app takes on an
-address: typed and remembered here, a device code (CSD-085, CSD-035), a switch to a device on the list (CSD-035), and the
-address kept here, at the next start. The API client refuses the move once more. Refused, nothing moves and nothing is
-kept; the line gives both ways out, `https://` and the device's number at home. A kept address that is refused stays kept:
-the app starts on this device's own node, says it once in place of the app, on the page of CSD-080 §2.4 with its button to
-this screen, and here at every visit until it is moved elsewhere. *Not covered:* the address a host starts the app with
-(`CIRIS_NODE_URL`, the page a browser loaded), which is not the person's to type.
 
 **A device whose CIRIS is too old for the app.** The app doesn't open on a node
 of the 0.5 line (CSD-080 §2.4), and the address kept here is the one the next

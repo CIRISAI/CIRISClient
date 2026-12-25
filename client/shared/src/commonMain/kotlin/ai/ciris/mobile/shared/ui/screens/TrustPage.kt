@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -117,7 +118,7 @@ fun TrustPage(
         try {
             fabricVersions = apiClient.getFabricVersions()
         } catch (e: Exception) {
-            PlatformLogger.d("TrustPage", "Fabric versions unavailable: ${e.message}")
+            PlatformLogger.d("TrustPage", "Fabric versions unavailable: ${errorForLog(e)}")
         }
     }
 

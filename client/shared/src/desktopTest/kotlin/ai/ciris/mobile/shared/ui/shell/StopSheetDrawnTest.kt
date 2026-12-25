@@ -114,4 +114,20 @@ class StopSheetDrawnTest {
     fun aStopWithoutAnAnswerSaysThatTheAssistantWasNotStopped() = press(500, "state_stop_not_confirmed") { _, _ ->
         assertEquals(listOf("btn_stop_close", "state_stop_not_confirmed"), drawn())
     }
+
+    /** Not over yet, or not to be told: it says so, and offers to look again. */
+    @Test
+    fun whereItIsNotOverTheSheetSaysSoAndLooksAgain() {
+        for ((outcome, says) in listOf(ai.ciris.mobile.shared.viewmodels.StopOutcome.UNCLEAR to "state_stop_unclear", ai.ciris.mobile.shared.viewmodels.StopOutcome.STILL_ENDING to "state_stop_still_ending")) {
+            var again = 0
+            FirstRunKit.Scene(900, 1400, 1f) {
+                FirstRunKit.Themed { StopSheet(hasAgent = true, onConfirm = {}, onDismiss = {}, outcome = outcome, onCheckAgain = { again++ }) }
+            }.use { s ->
+                s.frames(30)
+                assertEquals(listOf("btn_stop_check_again", "btn_stop_close", says), drawn())
+                assertTrue(TestAutomation.triggerClick("btn_stop_check_again"))
+                assertEquals(1, again)
+            }
+        }
+    }
 }

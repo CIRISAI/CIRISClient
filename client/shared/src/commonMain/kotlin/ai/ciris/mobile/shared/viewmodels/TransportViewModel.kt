@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -162,12 +163,12 @@ class TransportViewModel(
                 for ((key, value) in radioConfigValues(s)) {
                     apiClient.updateConfig(key, value, reason, host = nodeUrl())
                 }
-                PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${s.serialPort})")
+                PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${if (s.serialPort.isBlank()) "none" else "given"})")
                 RadioApply.Saved
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "applyRadioConfig failed: ${e.message}", e)
+                PlatformLogger.e(TAG, "applyRadioConfig failed: ${errorForLog(e)}")
                 radioApplyEnded(e)
             }
             _state.update { it.copy(isSaving = false, apply = ended) }

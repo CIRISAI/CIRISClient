@@ -219,7 +219,7 @@ registry family.
 
 ```yaml csd:states
 populated: {tag: chat_transcript, renders: "the LazyColumn, oldest first, scrolled to the newest row — that is what a reader entering a conversation wants under their thumb"}
-empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you send here is a signed attestation in this two-person community…'; for a room of more than two: '…to everyone on this room's roster — its members can read it, and nobody else.' Rendered ONLY from an answered read, so an unstarted conversation and a refused read are two observations"}
+empty:     {tag: chat_empty, renders: "for a pair: 'No messages yet. What you write here is encrypted for the two of you.'; for a room of more than two: 'No messages yet. What you write here is encrypted for the members of this room.' (it doesn't say that nobody else reads along: an owner can lend a sign-in that may read chats on their own device, and a member can be an AI assistant) Rendered ONLY from an answered read, so an unstarted conversation and a refused read are two observations"}
 loading:   {tag: chat_loading, renders: "a bare progress affordance, on every read the person asks for (opening the chat, Refresh, Try again), and without the last answer's rows; `transcriptLoaded` tells 'empty' from 'not asked yet'"}
 error:     {tag: chat_refusal, renders: "the bundle's sentence for the node's typed `reason_id`, alone, in an error container above the transcript (the node's own words only where the bundle has no sentence for it), and NO `chat_empty` under it. `chat.not_a_contact`, `chat.not_a_member` and `chat.message_too_large` each name a different next move and would otherwise all be red text. A node sends `chat.not_a_member` since 0.7.7, for a room it holds that this person is not in; an older one says `community.not_found` there, which has a line of its own. There is no `chat.empty_message` here: the composer never sends an empty message (Send is disabled on a blank draft with nothing attached, and `send()` returns without asking the node)"}
 waiting:   {tag: chat_pair_waiting, renders: "a pair room between its two steps (0.5.218): who it waits on and what happens next, as a StateBlock (the HOLD glyph; SYNC while joining), never `chat_empty` and never `chat_refusal`. No composer: every waiting phase clears when the OTHER side's row arrives, and the screen looks again 15 s after the last answer (`recheck`, §2.3.1); the top bar's refresh looks now. What §2.3.1 offers in it is offered there and nowhere else. An invitation that did not reach them is not waited for: that is `refused`, and nothing of this is drawn (§2.4)"}
@@ -648,6 +648,8 @@ instances:
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_${message.attestationId}"}
   # In the place of what somebody wrote whom this device refuses (CSD-152): one line, with Show and Hide.
   - {id: blocked, primitive: FieldRow, of: room, per: row, present: "populated and room.extras", was: "txt_chat_blocked.$key"}
+  # Somebody is blocked and a member here isn't known yet (CSD-152). The model says neither, as for `blocked`.
+  - {id: members_unknown, primitive: FieldRow, of: room, present: "populated and room.extras"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
   # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
   - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
@@ -989,12 +991,16 @@ below.
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
   removal must not ask it (§2.3, 5), and no opening does (§2.3.1).
 
-**Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks who is blocked when it opens
-(`refused` on `GET /v1/federation/peers`). What such a person wrote in a room both are still in stands behind one line, "A
+**Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks about each person it knows in it, when it
+opens and when it learns of another (CSD-152 says how). What such a person wrote in a room both are still in stands behind one line, "A
 message from someone you blocked, hidden on this device.", with Show and Hide for each; a file they added stands behind the
 same line. Their words are not quoted above somebody's answer, and copying the chat leaves out what is not open. Whose a
-message is goes by the person the device names for it (`author_person`, else the room's own row): one whose author it can't
-name is drawn, since nobody can say that it is theirs. Without the word nothing is asked and nothing is hidden.
+message is goes by the person the device names for it (`author_person`, else the room's own row, read again every 30 seconds
+while the room is open): one whose author it can't name yet is drawn, and goes behind the line once the device knows, without
+the page being opened again. An answer that no longer names somebody, or a read that failed, takes nothing away. While
+somebody is blocked and a member here isn't known yet, or the device can't tell now who is blocked, one line says so (`txt_chat_members_unknown`): "This device doesn't
+know yet who everyone here is. Messages from someone you blocked may show until it does." Otherwise there is no such line.
+Without the word nothing is asked and nothing is hidden.
 
 **Open questions, with who decides.**
 

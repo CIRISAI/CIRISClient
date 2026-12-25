@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.federation.sayWhichIsNotes
 import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.InviteSupport
@@ -199,7 +200,7 @@ class CommunitiesViewModel(
                 CommunityListRead.Loaded(withoutOwnNotes(apiClient.listCommunities(nodeUrl()).communities))
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                PlatformLogger.w(tag, "[listCommunities] ${e.message}")
+                PlatformLogger.w(tag, "[listCommunities] ${errorForLog(e)}")
                 CommunityListRead.Failed(classify(e))
             }
             if (epoch != sessionEpoch) return@launch
@@ -234,7 +235,7 @@ class CommunitiesViewModel(
 
     /** The node's edition, asked until it is known: it doesn't change while the app runs. */
     private fun readEdition(epoch: Long) {
-        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) viewModelScope.launch {
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) editionRead = viewModelScope.launch {
             val e = try { apiClient.getNodeCapabilities(nodeUrl()).edition } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
@@ -242,6 +243,16 @@ class CommunitiesViewModel(
             // Two asks can be out at once: one that failed takes away nothing the other has learnt.
             if (epoch == sessionEpoch && e != ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) _edition.value = e
         }
+    }
+
+    private var editionRead: kotlinx.coroutines.Job? = null
+
+    /**
+     * Until the edition is known, its read has failed, or a slow one has had its time. What stands under a group goes by
+     * the edition: read before it, it was asked for a second time as soon as the edition came.
+     */
+    suspend fun awaitEdition() {
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) kotlinx.coroutines.withTimeoutOrNull(EDITION_WAIT_MS) { editionRead?.join() }
     }
 
     /** Ask for the contacts again, from the add card's Try again. */
@@ -253,7 +264,7 @@ class CommunitiesViewModel(
             _contactsRead.value = InviteContactsRead.LOADING
             val list = try { apiClient.listContacts(nodeUrl()).contacts } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                PlatformLogger.i(tag, "[listContacts] names unavailable: ${e.message}")
+                PlatformLogger.i(tag, "[listContacts] names unavailable: ${errorForLog(e)}")
                 null
             }
             if (epoch != sessionEpoch || request != contactsRequest) return@launch
@@ -400,7 +411,7 @@ class CommunitiesViewModel(
                 GroupInvitesRead.Loaded(list.invites, list.viewerKeyId)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                PlatformLogger.w(tag, "[listCommunityInvites] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                PlatformLogger.w(tag, "[listCommunityInvites] ${errorForLog(e)}")
                 GroupInvitesRead.of(e)
             }
             // Whatever became of the invitations: the page can't tell the reader's own row without it.
@@ -484,7 +495,7 @@ class CommunitiesViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[listMyDecisions] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                PlatformLogger.w(tag, "[listMyDecisions] ${errorForLog(e)}")
                 NotIn06.idOf(e)?.let { _notIn06.value = _notIn06.value + it }
                 DecisionsRead.of(e)
             }
@@ -513,7 +524,7 @@ class CommunitiesViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[listRoomPending] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                PlatformLogger.w(tag, "[listRoomPending] ${errorForLog(e)}")
                 RoomPendingRead.of(e)
             }
             if (epoch != sessionEpoch) return@launch
@@ -790,7 +801,7 @@ class CommunitiesViewModel(
                 refresh()
                 // The open room too: a role, a co-sign or an assembly may have changed it.
                 _selected.value?.let { loadDetail(it, keep = true) }
-                PlatformLogger.e(tag, "[$op] ${e.message}", e)
+                PlatformLogger.e(tag, "[$op] ${errorForLog(e)}")
             } finally {
                 if (epoch == sessionEpoch) _busy.value = false
             }
@@ -820,6 +831,8 @@ class CommunitiesViewModel(
     }
 
     companion object {
+        /** How long the page waits for the edition before it asks without it. */
+        private const val EDITION_WAIT_MS = 3_000L
         const val NOTICE_INVITED = "invited"
         const val NOTICE_WITHDRAWN = "withdrawn"
         /** The approval met the room's rule: the person is seated. */

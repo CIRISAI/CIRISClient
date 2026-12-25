@@ -229,7 +229,8 @@ class NetworkPeerDetailDrawnTest {
     @Test
     fun aPersonIsOfferedBlockingAndNoWordOfTrust() {
         val block = ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel(object : ai.ciris.mobile.shared.viewmodels.BlockPersonApi {
-            override suspend fun peers() = emptyList<LocalPeerState>()
+            override suspend fun everybody() = emptyList<ai.ciris.mobile.shared.models.federation.BlockedPerson>()
+            override suspend fun refuses(person: String) = false
             override suspend fun rooms() = emptyList<ai.ciris.mobile.shared.models.federation.CommunityRoom>()
             override suspend fun block(person: String) = error("nothing is sent by opening the panel")
             override suspend fun unblock(person: String) = error("nothing is sent by opening the panel")

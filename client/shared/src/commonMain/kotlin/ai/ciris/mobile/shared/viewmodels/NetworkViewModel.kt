@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeStatus
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
@@ -164,7 +165,7 @@ class NetworkViewModel(
                 .onFailure { e ->
                     currentCoroutineContext().ensureActive()
                     _aggregateRead.value = PageRead.Failed(pageFailureOf(e))
-                    PlatformLogger.d(TAG, "federation aggregate unavailable: ${e.message}")
+                    PlatformLogger.d(TAG, "federation aggregate unavailable: ${errorForLog(e)}")
                 }
         }
     }

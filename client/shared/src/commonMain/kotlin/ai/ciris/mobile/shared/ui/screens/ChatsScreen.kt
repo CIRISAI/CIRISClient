@@ -39,7 +39,6 @@ import ai.ciris.mobile.shared.viewmodels.ChatsRow
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
 import ai.ciris.mobile.shared.viewmodels.LookedAt
 import ai.ciris.mobile.shared.api.ChatWithPerson
-import ai.ciris.mobile.shared.models.federation.knownName
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -123,6 +122,8 @@ fun ChatsScreen(
     invitations: InvitationsViewModel? = null,
     /** `Capability.CONTACTS_REMOVE_ENDS_CONTACT`: the chat of two outlives the contact, and opens as a room. */
     removalKeepsChat: Boolean = false,
+    /** When this device was added to its person's others, where that was just now and calls ring on this server. */
+    addedAt: kotlin.time.TimeMark? = null,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -231,6 +232,8 @@ fun ChatsScreen(
                 onPick = { contact -> viewModel.pick(contact, goToChat) },
             )
         }
+
+        ai.ciris.mobile.shared.ui.components.JustAddedLine(addedAt)
 
         // ── What waits for the person's answer: today the invitations to a room (CSD-106) ──
         invitations?.let { inv ->
