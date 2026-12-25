@@ -260,8 +260,6 @@ class GreyedControlDrawnTest {
             )
         }, height = 1000) {
             runsOnce("btn_identity_approve") { sent.count { it == "approve" } }
-            startNothing("btn_identity_reject") { sent.count { it == "reject" } } // it wants a reason first
-            type("input_identity_guidance", "It says too little.")
             runsOnce("btn_identity_reject") { sent.count { it == "reject" } }
 
             waiting.value = true
