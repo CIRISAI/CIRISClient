@@ -136,9 +136,6 @@ internal fun PeopleDestinationBody(
     val notesRooms by viewModel.notesRooms.collectAsState()
     val outcome by viewModel.outcome.collectAsState()
     val catchingUp by viewModel.catchingUp.collectAsState()
-    // Whatever comes or goes above a contact's row moves it: the outcome line, the requests, the rows before it.
-    var requestsHeight by remember { mutableStateOf(0) }
-    val stand = rowsStand(outcome, requestsHeight, pendingContacts.size, contacts.map { it.keyId }, pairInvites.keys)
 
     // The view model is the app's and can hold an answer from before this visit: drawn, a list read empty before
     // someone was added elsewhere is "No contacts yet" and the add card for a moment (the group clip, 2026-12-21).
@@ -146,6 +143,11 @@ internal fun PeopleDestinationBody(
     // The outcome line is not part of the add card and does not hold it open (CSD-005 `add_card`).
     val showAddCard = addCardShown(host.addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = false)
     val populated = listState == PeopleListState.POPULATED
+    // Whatever comes or goes above a row moves it: what stands over the requests, then they, then the rows before it.
+    var groupsHeight by remember { mutableStateOf(0) }
+    var requestsHeight by remember { mutableStateOf(0) }
+    val above = listOf(outcome, groupsHeight, listState, showAddCard, catchingUp?.reachable)
+    val stand = rowsStand(above, requestsHeight, pendingContacts.size, contacts.map { it.keyId }, pairInvites.keys)
 
     // ── The one outcome line: one place, under the header and above the Groups section. Outside the list, so a
     // result is on screen when its write ends wherever the list is scrolled to. ──
@@ -192,6 +194,7 @@ internal fun PeopleDestinationBody(
                 invitations = host.invitations,
                 // A group founded from here is a row of this section: read the groups again once the node applied it.
                 onFounded = viewModel::loadGroups,
+                modifier = Modifier.onSizeChanged { groupsHeight = it.height },
             )
         }
 
@@ -262,7 +265,7 @@ internal fun PeopleDestinationBody(
             }
         }
         if (requests != null) item(key = "contact_requests") {
-            Box(Modifier.onSizeChanged { requestsHeight = it.height }) { ContactRequestsSection(requests, above = outcome) }
+            Box(Modifier.onSizeChanged { requestsHeight = it.height }) { ContactRequestsSection(requests, above = above) }
         }
         // Rows stand only under an answer that has them: not while the list is asked again, nor under a failed or refused read.
         if (populated) items(pendingContacts, key = { "pending:" + it.code }) { pending ->
@@ -321,6 +324,7 @@ internal fun PeopleGroupsSection(
     founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
     invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
     onFounded: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -330,7 +334,7 @@ internal fun PeopleGroupsSection(
     }
     val state = groupsSectionState(read)
     Column(
-        Modifier.fillMaxWidth().testable(PeopleTags.GROUPS_STATE, state.name.lowercase()),
+        modifier.fillMaxWidth().testable(PeopleTags.GROUPS_STATE, state.name.lowercase()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // The rows are in the order of their names, and the section says so above them (CSD-149 §2.6, 4).
