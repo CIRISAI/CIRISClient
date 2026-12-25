@@ -274,6 +274,24 @@ class AccordViewModel(
     }
 
     /**
+     * The halt-status once more, quietly: what is drawn stays while the device is asked, and an ask that fails changes
+     * nothing. For a device that could not read yet whether it is armed (`armed: null`), as one that has just started.
+     */
+    fun recheckHalt(): kotlinx.coroutines.Job = viewModelScope.launch {
+        if (_haltRead.value != AccordRead.ANSWERED) return@launch
+        val before = _haltStatus.value
+        try {
+            val next = apiClient.getAccordHaltStatus()
+            // A read the person asked for meanwhile is newer.
+            if (_haltStatus.value === before) _haltStatus.value = next
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[recheckHalt] ${e.message}")
+        }
+    }
+
+    /**
      * The accord's history. The earlier mesh sends drills and announcements alone, and a failure there keeps the lists
      * as they were (an ordinary gap); [history] never keeps an earlier answer. The failure is returned on every other
      * device, whose page draws [history].

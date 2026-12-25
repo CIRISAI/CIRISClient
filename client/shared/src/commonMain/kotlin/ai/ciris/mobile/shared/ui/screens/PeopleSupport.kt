@@ -112,6 +112,8 @@ object PeopleTags {
     fun receiptActChat(keyId: String) = "btn_receipt_act_chat_$keyId"
     /** Remove a contact (CSD-005): one step, a way out (CC 4.5.13). [REMOVE_MEANS] says what it does, [RESULT_ADD_AGAIN] is the way back. */
     fun receiptActRemove(keyId: String) = "btn_receipt_act_remove_$keyId"
+    fun receiptActBlock(keyId: String) = "btn_receipt_act_block_$keyId"
+    fun blocked(keyId: String) = "txt_contacts_blocked.$keyId"
     /** On the receipt, under its acts: what Remove does, said before it is pressed. */
     const val REMOVE_MEANS = "txt_contacts_remove_means"
     /** "Rename" on a contact's receipt (CIRISClient#380); the sheet it opens is [RENAME_PREFIX]. */
@@ -361,6 +363,9 @@ fun contactReceipt(
     /** Rename (the owner's own label for this person, server 0.6.7+); null leaves the act off. */
     renameLabel: String? = null,
     onRename: (() -> Unit)? = null,
+    /** Block, or unblock, this person (CSD-152): opens the panel. Null leaves the act off: a device that serves no block, or a contact that is a device. */
+    blockLabel: String? = null,
+    onBlock: (() -> Unit)? = null,
     /** The node's edition: a grant-less row names the consent rule on edition 1 only. */
     edition: NodeEdition = NodeEdition.EDITION_1,
     /** What a contact kept on this node only IS (`mobile.receipt_contact_local`), drawn when [edition] is not 1. */
@@ -390,6 +395,9 @@ fun contactReceipt(
             }
             if (removeLabel != null && onRemove != null) {
                 add(ReceiptAct(removeLabel, PeopleTags.receiptActRemove(contact.keyId), onAct = onRemove))
+            }
+            if (blockLabel != null && onBlock != null && !contact.deviceOnly) {
+                add(ReceiptAct(blockLabel, PeopleTags.receiptActBlock(contact.keyId), onAct = onBlock))
             }
         },
         scopeNote = scopeNote,

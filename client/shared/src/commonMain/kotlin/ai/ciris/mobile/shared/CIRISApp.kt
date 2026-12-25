@@ -1822,13 +1822,32 @@ private fun CIRISAppSession(
         contactsViewModel.nodeChanged()
         contactRequestsViewModel.nodeChanged()
     }
+    // Blocking a person (CSD-152): one panel for every page a person is met on, and who is blocked on this device.
+    val blockPersonViewModel: ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel(
+            ai.ciris.mobile.shared.viewmodels.ClientBlockPerson(apiClient) { nodeRoutes.value },
+            served = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.PEER_BLOCK) },
+            onChanged = {
+                contactsViewModel.refreshContacts()
+                contactRequestsViewModel.load()
+                invitationsViewModel.recheck()
+                chatsViewModel.poll()
+            },
+        )
+    }
+    LaunchedEffect(effectiveNodeUrl, currentAccessToken) { blockPersonViewModel.clearSessionState() }
+    // What is flagged in the chat that is open (CSD-153).
+    val flaggedItemsViewModel: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel(ai.ciris.mobile.shared.viewmodels.ClientFlaggedItems(apiClient) { contactsNodeUrl.value })
+    }
     // User-to-user chat — a two-member community whose messages ARE CEG
     // attestations (rendered through the same AttestationCard as every other
     // CEG object).
     val userChatViewModel: ai.ciris.mobile.shared.viewmodels.UserChatViewModel = viewModel {
         // The chat routes are the NODE's (CSD-091), so the model follows the
         // same active-node provider as People (CIRISAgent#1213).
-        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens)
+        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens,
+            moderationServed = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.ROOM_MODERATION) })
     }
     // Back in front: a request that did not leave, or may not have, is asked once more. After the lock's own observer
     // above, so where the way back is Login nothing is asked.
@@ -2751,8 +2770,10 @@ private fun CIRISAppSession(
     CompositionLocalProvider(
         LocalLocalization provides localizationManager,
         ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
+        ai.ciris.mobile.shared.ui.components.LocalBlockPerson provides blockPersonViewModel,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
+            ai.ciris.mobile.shared.ui.components.BlockPersonHost(blockPersonViewModel)
             // The system bars' icons read on the ground the app draws, not on the system's theme: the root says the
             // theme's ground, and a screen with its own (the navy startup screen) says its own above it.
             ai.ciris.mobile.shared.platform.SystemBarIcons(darkGround = ground == Ground.INSTRUMENT)
@@ -3494,6 +3515,7 @@ private fun CIRISAppSession(
                     chats = chatsViewModel,
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
                     onLeft = { currentScreen = route.from ?: Screen.Contacts },
+                    flagged = flaggedItemsViewModel,
                     // "Where is this file" on a row that is a file (CSD-107).
                     custody = fileCustodyViewModel,
                     // The room's files panel (CSD-091, CSD-110): this room's drive only.
@@ -4986,6 +5008,7 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
+                    onReadArmedAgain = { accordViewModel.recheckHalt() },
                     onIssueClick = { url -> uriHandler.openUri(url) },
                     nodeEdition = nodeCapabilities.edition,
                 )

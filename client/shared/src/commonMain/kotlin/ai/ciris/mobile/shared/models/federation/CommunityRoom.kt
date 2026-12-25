@@ -110,6 +110,12 @@ data class CommunityRoom(
      */
     @SerialName("unfinished_chat")
     val unfinishedChat: Boolean = false,
+    /**
+     * The room the device keeps this person's own notes in (server 0.7.9): nobody's group. Null on a server that doesn't
+     * say; there the notes' own answer names it.
+     */
+    @SerialName("is_notes_room")
+    val isNotesRoom: Boolean? = null,
     /** 0.6: what a removal needs here, as the node counted it. Null on a node that sends none. */
     val removal: CommunityRemoval? = null,
     @SerialName("moderators_readable")
@@ -180,6 +186,9 @@ data class CommunityRoomMember(
     /** The key a contact would be listed under: the person when the node said who it is, else the room key. */
     val contactKey: String get() = person ?: keyId
 }
+
+/** Every row says whether it is the notes' room, so the notes needn't be asked for it. */
+fun List<CommunityRoom>.sayWhichIsNotes(): Boolean = isNotEmpty() && all { it.isNotesRoom != null }
 
 /** `GET /v1/communities` — `{communities, total, resume}`. */
 /** The room called by the node's served name where it sent one (a pair room's stays the other person's). */

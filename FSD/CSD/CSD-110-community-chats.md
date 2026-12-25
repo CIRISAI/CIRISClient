@@ -73,7 +73,7 @@ presses nothing.
 | a room of more than two | `GET /v1/communities` | CSD-091, by the room's id | the room's `cohort_scope` (on 0.6, `community`), with its name as the group |
 | a two-person chat | `GET /v1/communities` (`is_pair_room`, or a count of two: `CommunityRoom.isTwoPersonChat`) | a pair: CSD-091, through its contact. A room of two the node does not call a pair: CSD-091, by the room's id | the same; it is titled by the other person |
 | a room of one | `GET /v1/communities` | CSD-091, by the room's id | the same |
-| notes to self | `GET /v1/notes`; the room it names in `self_rooms` is this row, not a room row | CSD-008 | `self` |
+| notes to self | `GET /v1/notes`; the room it names in `self_rooms`, or whose row says `is_notes_room` (server 0.7.9), is this row, not a room row | CSD-008 | `self` |
 | the agent's conversation | `GET /v1/agent/history`, only where an agent is attached | CSD-010 | `self`, marked as an AI |
 
 **Newest first, once a node serves the time; by name until then, and the list

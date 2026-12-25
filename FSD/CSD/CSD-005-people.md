@@ -749,6 +749,8 @@ instances:
   # A row that is a device and no person (every record `kind: node`).
   - {id: device, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "txt_contacts_device.$keyId"}
   - {id: projection_missing, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.keys_missing", was: "txt_contacts_projection_missing.$keyId"}
+  # This device refuses them (CSD-152): "You blocked this person on this device."
+  - {id: blocked, primitive: FieldRow, of: contacts, per: contact, present: "has_rows and contacts.flagged", was: "txt_contacts_blocked.$keyId"}
   - {id: chat_invite, primitive: FieldRow, of: invites, per: contact, present: invited, was: "contacts_chat_invite_$keyId"}
   # Decline takes one step, so the row says before it that they are told.
   - {id: chat_decline_told, primitive: FieldRow, of: invites, per: contact, present: invited, was: "txt_contacts_chat_decline_told.$keyId"}
@@ -870,6 +872,8 @@ acts:
   - {id: receipt_chat, per: contact, present: "has_rows and receipt_open and not invited", effect: [{leave: true}], was: "btn_receipt_act_chat_$keyId"}
   # Rename, only where the row carries a name member (§3): it closes the receipt and opens the sheet drafted below.
   - {id: receipt_rename, per: contact, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}], was: "btn_receipt_act_rename_$keyId"}
+  # Block… (or Unblock…), where the device names `peer:block`: the receipt closes and CSD-152's panel opens. It sends nothing.
+  - {id: receipt_block, per: contact, present: "has_rows and receipt_open", effect: [{set: {receipt_open: false}}], was: "btn_receipt_act_block_$keyId"}
   - id: remove
     per: contact
     present: "has_rows and receipt_open"
@@ -881,6 +885,10 @@ acts:
         on_fail: [{set: {result: remove_failed}}, {ask: contacts}]
     was: "btn_receipt_act_remove_$keyId"
 ```
+
+**Which room is the notes'.** Server 0.7.9 says it on every row (`is_notes_room`): such a room is no group, and where
+every row says it the notes are not asked for it (`peopleGroups`, `sayWhichIsNotes`). A server that doesn't say is read as
+before, from the notes' own answer.
 
 **The Groups section in the model.** The groups read is asked with the contacts when
 People opens and on Refresh, and by the section's own Try again; it is drawn in its own
@@ -1221,6 +1229,7 @@ holds these lines to the pinned `transitions.json` and `STATE_TABLE.tsv`.
   code.requested: 'data class ContactRequest\('
   code.contacts: 'data class Contact\('
   code.ignored: 'val ignored: List<ContactRequest>'
+  code.blocked: 'data class BlockAnswer\('
 ```
 
 Every place the code does not do what this card says. Each entry is checked
@@ -1240,16 +1249,6 @@ commit that closes it.
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: '\[poll\] quiet read'
-- id: contact-block
-  card: 'contact.state has blocked: one party''s private block of further requests (CC 5.4.6)'
-  code: 'no client route or state blocks a person''s requests; PeerTrustState.BLOCKED is a stance on a key, not this'
-  issue: 'CIRISClient#512'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/ContactRequestsApi.kt
-  open_until: 'block'
-  model: contact.state.blocked
-  blocked_on: '0.6: no block in 0.6.0 (CIRISServer, read off the 0.6 source 2026-12-05): no block verb, no stored blocked state; whether 0.6 gets one is a scope question'
-  decides: 'Eric'
-  asked: 2026-12-05
 ```
 
 **Open questions.**

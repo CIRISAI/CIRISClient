@@ -76,6 +76,7 @@ object ContactRequestTags {
     fun row(id: String) = "row_contact_request_$id"
     fun accept(id: String) = "btn_contact_request_accept_$id"
     fun ignore(id: String) = "btn_contact_request_ignore_$id"
+    fun block(id: String) = "btn_contact_request_block_$id"
     fun ignoredRow(id: String) = "row_contact_request_ignored_$id"
     fun unignore(id: String) = "btn_contact_request_unignore_$id"
 }
@@ -266,7 +267,7 @@ private fun UnprovenRow(inv: InboxInvite, busy: Boolean, declines: Boolean, view
         title = unprovenTitle(inv),
         secondary = localizedString("mobile.contacts_chat_invited"),
         flags = listOf(
-            RowFlag(unprovenWarning()),
+            RowFlag(unprovenWarning(inv)),
             // Said before the press: Decline takes one step, and the one who invited is told of it.
             RowFlag(localizedString("mobile.invite_decline_tells"), tag = ContactRequestTags.unprovenDeclineTold(inv.proposalId), tone = Tone.DIM),
         ),
@@ -302,7 +303,7 @@ private fun UnprovenConfirm(invite: InboxInvite, viewModel: ContactRequestsViewM
     ConfirmSheet(
         title = unprovenTitle(invite),
         facts = listOf(
-            ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), "${unprovenTitle(invite)}. ${unprovenWarning()}"),
+            ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_from"), "${unprovenTitle(invite)}. ${unprovenWarning(invite)}"),
             ConfirmFact(localizedString("mobile.invites_confirm_means"), localizedString("mobile.invites_accept_means_community")),
             ConfirmFact(localizedString("mobile.contacts_chat_invite_fact_signs"), localizedString("mobile.contacts_chat_accept_signs_value")),
         ),
@@ -317,6 +318,7 @@ private fun UnprovenConfirm(invite: InboxInvite, viewModel: ContactRequestsViewM
 private fun RequestRow(req: ContactRequest, busy: Boolean, viewModel: ContactRequestsViewModel) {
     val id = req.grantAttestationId
     val asked = dateOf(req.requestedAt)
+    val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered()
     ItemRow(
         glyph = GlyphName.INVITE,
         title = requestTitle(req),
@@ -339,6 +341,16 @@ private fun RequestRow(req: ContactRequest, busy: Boolean, viewModel: ContactReq
                         kind = ChipKind.CHOICE,
                         tone = Tone.DIM,
                         onClick = { if (!busy) viewModel.ignore(req) },
+                    ))
+                }
+                // The way to stop somebody for good. It opens the panel, which says what that means, and sends nothing.
+                if (blocking != null) {
+                    Chip(ChipSpec(
+                        label = localizedString("mobile.block_menu"),
+                        tag = ContactRequestTags.block(id),
+                        kind = ChipKind.CHOICE,
+                        tone = Tone.MUTE,
+                        onClick = { if (!busy) blocking.ask(req.requesterKeyId, req.requesterLabel) },
                     ))
                 }
             }

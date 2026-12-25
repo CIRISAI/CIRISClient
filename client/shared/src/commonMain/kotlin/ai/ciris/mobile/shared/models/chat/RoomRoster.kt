@@ -95,6 +95,16 @@ class RoomNames(
     }
 }
 
+/** The person behind [key], where the room's own row or the message itself ([person]) names one; else null. Never a guess. */
+fun RoomRosterRead.personBehind(key: String, person: String? = null): String? = person?.takeIf { it.isNotBlank() }
+    ?: (this as? RoomRosterRead.Known)?.room?.members?.firstOrNull { it.keyId == key }?.person?.takeIf { it.isNotBlank() }
+
+/** What this viewer may do in the room, by the room's own row (0.6: `duty_holders` and `my_key_id`); null where it doesn't say. */
+fun RoomRosterRead.viewerDuties(): List<String>? = (this as? RoomRosterRead.Known)?.room?.let { r ->
+    val mine = r.myKeyId ?: return null
+    r.dutyHolders?.filterValues { mine in it }?.keys?.toList()
+}
+
 /** [name] is the contact's name when one is known; [shortKey] is what the "Member {key}" line shows otherwise. */
 data class RoomName(val name: String?, val shortKey: String)
 

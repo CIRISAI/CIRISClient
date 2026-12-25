@@ -346,6 +346,18 @@
    }
   },
   {
+   "id": "blocked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "drive"
+   },
+   "per": "file",
+   "present": "has_rows",
+   "tags": {
+    "root": "txt_files_blocked.<file>"
+   }
+  },
+  {
    "id": "withheld",
    "primitive": "FieldRow",
    "bound_to": {
