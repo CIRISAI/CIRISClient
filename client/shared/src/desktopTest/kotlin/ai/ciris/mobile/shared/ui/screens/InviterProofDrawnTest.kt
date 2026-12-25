@@ -76,6 +76,41 @@ class InviterProofDrawnTest {
         }
     }
 
+    /** Somebody without a name is told how the others will see them, and nothing is said where the device didn't say so. */
+    @Test
+    fun whoHasNoNameIsToldHowTheOthersSeeThem() {
+        class Me(val said: () -> Pair<String?, String?>) : ai.ciris.mobile.shared.viewmodels.OwnIdentityApi {
+            override suspend fun readName(nodeUrl: String) = said()
+            override suspend fun writeName(nodeUrl: String, name: String) = Unit
+            override suspend fun code(nodeUrl: String, nodes: String?): String = error("not asked for here")
+        }
+        fun line(said: () -> Pair<String?, String?>): Pair<String?, Int> {
+            val own = ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel(Me(said)) { "http://127.0.0.1:1" }.also { made += it }
+            var gone = 0
+            val vm = InvitationsViewModel(Inbox(invite(true))).also { made += it }
+            drawn.clear()
+            return FirstRunKit.Scene(420, 900, 1f) {
+                FirstRunKit.Themed {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        ai.ciris.mobile.shared.ui.components.LocalOwnNameHint provides ai.ciris.mobile.shared.ui.components.OwnNameHint(own) { gone += 1 },
+                    ) { InvitationsInbox(vm, InboxInvite.KIND_COMMUNITY, nameOf = { "Ann" }) }
+                }
+            }.use { s ->
+                val end = System.nanoTime() + 10_000_000_000L
+                while (own.identity.value.read in listOf(ai.ciris.mobile.shared.viewmodels.OwnNameRead.Idle, ai.ciris.mobile.shared.viewmodels.OwnNameRead.Loading) || "invitation_row_g" !in drawn) {
+                    assertTrue(System.nanoTime() < end, "${drawn.keys}"); s.frames(1); Thread.sleep(5)
+                }
+                s.frames(6)
+                ai.ciris.mobile.shared.platform.TestAutomation.triggerClick("btn_own_name_add")
+                drawn["txt_own_name_missing"]?.text to gone
+            }
+        }
+        assertEquals("You haven't set a name, so the others see you as: Member …" to 1, line { "me" to null })
+        assertEquals(null to 0, line { "me" to "Mia" })
+        assertEquals(null to 0, line { throw ai.ciris.mobile.shared.api.NodeRefusal(null, null, 502) })
+        assertEquals(null to 0, line { null to null })
+    }
+
     private fun row() = drawn["invitation_row_g"]?.text.orEmpty()
     private fun everything() = drawn.values.mapNotNull { it.text }.joinToString("\n")
 

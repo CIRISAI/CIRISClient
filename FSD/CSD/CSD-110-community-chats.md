@@ -263,7 +263,7 @@ what is typed there is entered on that conversation (CSD-091).
   The same press on a contact on People does the same (CSD-005);
 * where there is none, opens a sheet, in the words the bundle already has for
   an invitation to a chat: "Start a conversation with {who}?", then three
-  facts. Who can read it: "You and {who}, and nobody else". What changes:
+  facts. Who is in it: "You and {who}". What changes:
   "{who} gets an invitation to this chat and can accept or decline it." Who
   signs: "You. This device signs the invitation as you." Its confirm, "Start
   chat", founds the two-person chat (`POST /v1/chat`),
@@ -387,7 +387,7 @@ fields:
   - ceg: x_private:start_audience
     use: display-only
     type: string
-    example: "You and Sam Rivera, and nobody else"
+    example: "You and Sam Rivera"
     renders: "on the New chat sheet, before the chat is founded: who will see it (CSD-149 §2.4, 3: starting a chat with a new person always meets a sheet, and the sheet says who will see it)"
     tag: "community_chats_start_fact_1"
 ```

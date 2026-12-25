@@ -9,11 +9,11 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7486 keys in 29 languages.**
+**7491 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6062 |
+| client | 6067 |
 | server | 520 |
 | agent | 28 |
 | unclaimed | 876 |
@@ -30,14 +30,14 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-408 English strings sit under 1111 keys.
+409 English strings sit under 1113 keys.
 
 - **Same in every language:** 91 groups, 194 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 292 groups, 863 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 293 groups, 865 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 25 groups, 54 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 139 keys, 46 of them duplicates.
+- **Confirmation facts:** 139 keys, 44 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -49,6 +49,7 @@ Sentences that differ, most languages first:
 | This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| Ignored. They aren't told. | 2 | 18 |
 | Your sign-in has ended. Sign in again. | 2 | 16 |
 | That request didn't come through whole. | 2 | 16 |
 | Households aren't available on this device yet. | 2 | 15 |
@@ -58,7 +59,6 @@ Sentences that differ, most languages first:
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
 | someone in this room | 2 | 13 |
-| Who can read it | 2 | 12 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
 | This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |

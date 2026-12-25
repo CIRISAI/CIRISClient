@@ -1676,6 +1676,10 @@ private fun CIRISAppSession(
             ai.ciris.mobile.shared.viewmodels.ClientOwnIdentityApi(apiClient),
         ) { contactsNodeUrl.value }
     }
+    // Somebody without a name, about to go into a group, is told how the others will see them (CSD-106).
+    val ownNameHint = remember(effectiveNodeUrl, currentAccessToken) {
+        ai.ciris.mobile.shared.ui.components.OwnNameHint(ownIdentityViewModel) { currentScreen = Screen.IdentityManagement }
+    }
     val ownIdentityBlock: @Composable () -> Unit = {
         val own by ownIdentityViewModel.identity.collectAsState()
         val rename by ownIdentityViewModel.rename.collectAsState()
@@ -2771,6 +2775,7 @@ private fun CIRISAppSession(
         LocalLocalization provides localizationManager,
         ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
         ai.ciris.mobile.shared.ui.components.LocalBlockPerson provides blockPersonViewModel,
+        ai.ciris.mobile.shared.ui.components.LocalOwnNameHint provides ownNameHint,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
             ai.ciris.mobile.shared.ui.components.BlockPersonHost(blockPersonViewModel)

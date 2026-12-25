@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**87 of 107 cards are modelled**, with **1952 cases, 1379 covered**.
+**87 of 107 cards are modelled**, with **1955 cases, 1382 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -147,7 +147,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |
 | [CSD-150](CSD-150-direct-connect.md) | Direct connections (setup's last question, and the switch on This device) | `building` | yes | 489 | 20 | 20 | **1** | none yet |
 | [CSD-151](CSD-151-modules.md) | Modules (what this device runs beyond being a device, and the switch for each) | `sketched` | draft | — | — | — | **1** | none yet |
-| [CSD-152](CSD-152-block-a-person.md) | Block a person (one panel, from wherever you meet them) | `building` | yes | 25 | 12 | 12 | — | none yet |
+| [CSD-152](CSD-152-block-a-person.md) | Block a person (one panel, from wherever you meet them) | `building` | yes | 55 | 15 | 15 | — | none yet |
 | [CSD-153](CSD-153-flagged-in-a-chat.md) | Flagged in a chat (a moderator's flag, and the list of what is flagged) | `building` | yes | 22 | 8 | 8 | — | none yet |
 
 ## Reserved

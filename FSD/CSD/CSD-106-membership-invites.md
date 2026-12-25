@@ -118,6 +118,14 @@ None says "Someone you haven't named yet" of a claim: that is what a contact wit
 is proven and the device refuses blocked people (`peer:block`), the row also offers Block…, which opens CSD-152's panel:
 after a no the same person can ask again, and a block is what ends it.
 
+**Somebody without a name is told how the others will see them.** Setup asks for a name, but an ID made elsewhere or
+before can have none, and nothing on the way into a group asks. So where the person is about to go in, the inbox with an
+invitation in it and the New group form (CSD-102), one line says "You haven't set a name, so the others see you as: Member
+…" (`txt_own_name_missing`), with "Add your name" (`btn_own_name_add`), which opens Me › ID (CSD-037). It is a hint and
+never a gate: Accept and Create are there with it and without it, since having no name can be a wish. It stands only where
+the device answered `GET /v1/self/name` and named none. A read that is out, was refused or failed says nothing, and neither
+does a server without the route.
+
 **What a group is called is the inviter's own words** (CIRISClient#646). `group_name` on an
 invitation is free text, proven inviter or not, so it never stands where a name this app vouches
 for would: the row's title is who invited ("Ada invited you as Member"), and under it "The group's
