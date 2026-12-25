@@ -1831,11 +1831,6 @@ private fun CIRISAppSession(
         appLifecycle.addObserver(observer)
         onDispose { appLifecycle.removeObserver(observer) }
     }
-    // Delegate moderation duty — the co-scrubbed conferral of slash/moderate/review
-    // onto another self, with the sub-delegation depth stated up front.
-    val dutyConferralViewModel: ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel(apiClient) { capsNow.value.edition }
-    }
     val accordViewModel: ai.ciris.mobile.shared.viewmodels.AccordViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.AccordViewModel(apiClient, edition = { capsNow.value.edition })
     }
@@ -1846,13 +1841,6 @@ private fun CIRISAppSession(
     // Trust root (card: Accord › this node's trust root) — CIRISServer#400.
     val trustRootViewModel: ai.ciris.mobile.shared.viewmodels.TrustRootViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.TrustRootViewModel(apiClient)
-    }
-    val provisionAccordHolderViewModel:
-        ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel(apiClient)
-    }
-    val accordCeremonyViewModel: ai.ciris.mobile.shared.viewmodels.AccordCeremonyViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.AccordCeremonyViewModel(apiClient)
     }
     val safetyViewModel: ai.ciris.mobile.shared.viewmodels.SafetyViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.SafetyViewModel(apiClient)
@@ -4648,25 +4636,6 @@ private fun CIRISAppSession(
                 )
             }
 
-            Screen.DutyConferral -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersNewAction("confer_duty", nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Delegate moderation duty, reached from the Accord card. Confer
-                    // slash / moderate / review on another self, stating in one control
-                    // whether — and how far — they may pass the duty on. Co-scrubbed by
-                    // the accord holders; the node signs, the app holds no keys.
-                    PlatformLogger.d(TAG, "[Screen.DutyConferral] Rendering duty conferral screen")
-                    DutyConferralScreen(
-                        viewModel = dutyConferralViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
-            }
-
             Screen.Accord -> {
                 // Accord card (Manage group): the HUMANITY_ACCORD constitutional
                 // surface — entrenched family + quorum:2/3 holder roster + pending
@@ -4676,9 +4645,6 @@ private fun CIRISAppSession(
                     viewModel = accordViewModel,
                     finalGenesis = finalGenesisViewModel,
                     onBack = { currentScreen = Screen.Interact },
-                    // Found-a-new-accord CTA — shown only when no family exists yet.
-                    onStartCeremony = { currentScreen = Screen.AccordCeremony },
-                    onConferDuty = { currentScreen = Screen.DutyConferral },
                     onOpenTrustRoot = { currentScreen = Screen.TrustRoot },
                     nodeEdition = nodeCapabilities.edition,
                 )
@@ -4694,44 +4660,6 @@ private fun CIRISAppSession(
                     onBack = { currentScreen = Screen.Accord },
                     nodeUrl = ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL,
                 )
-            }
-
-            Screen.AccordCeremony -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Genesis ceremony (CIRISServer #41): the foolproof guided wizard
-                    // that stands up a NEW mesh's 2-of-3 human kill-switch — 6 keys
-                    // (3 primaries + 3 cold spares), cosign, assemble. The app holds no
-                    // keys; the re-inserted YubiKey signs via the loopback endpoints.
-                    PlatformLogger.d(TAG, "[Screen.AccordCeremony] Rendering accord genesis ceremony")
-                    AccordCeremonyScreen(
-                        viewModel = accordCeremonyViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
-            }
-
-            Screen.ProvisionAccordHolder -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Provision Accord Holder (Manage group): the foolproof guided flow
-                    // that mints a portable-2FA accord-holder identity from an already-
-                    // FIPS-approved YubiKey + a chosen ML-DSA USB path. Drives the
-                    // loopback POST /v1/accord/provision-holder; the app holds no keys.
-                    PlatformLogger.d(TAG, "[Screen.ProvisionAccordHolder] Rendering provision-holder screen")
-                    ProvisionAccordHolderScreen(
-                        viewModel = provisionAccordHolderViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
             }
 
             Screen.Runtime -> {
@@ -5029,8 +4957,6 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
-                    onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
-                    onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
                     onIssueClick = { url -> uriHandler.openUri(url) },
                     nodeEdition = nodeCapabilities.edition,
                 )
@@ -6830,13 +6756,8 @@ internal sealed class Screen {
     object IdentityManagement : Screen()
     // Accord (HUMANITY_ACCORD — constitutional 2/3 kill-switch + holder roster).
     object Accord : Screen()
-    object DutyConferral : Screen()
     // Trust root (card: Accord) — a detail of the Accord card, not a nav row.
     object TrustRoot : Screen()
-    // Provision Accord Holder (mint a portable-2FA accord-holder identity).
-    object ProvisionAccordHolder : Screen()
-    // Accord Genesis Ceremony (stand up a new mesh's 2-of-3 human kill-switch).
-    object AccordCeremony : Screen()
 
     // Holistic SAFETY surface (CIRISServer v0.4.6 /v1/safety/*) — moderation +
     // child-safety as first-class fabric primitives, built ahead of content.
@@ -7009,11 +6930,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     is Screen.RemoteNode -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
     Screen.OwnedAgents -> ai.ciris.mobile.shared.ui.nav.NavSurface.OwnedAgents
     Screen.Accord -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
-        Screen.DutyConferral -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
         // Trust root (card: Accord): a detail of the Accord card keeps it lit.
         Screen.TrustRoot -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
-    Screen.ProvisionAccordHolder -> ai.ciris.mobile.shared.ui.nav.NavSurface.ProvisionAccordHolder
-    Screen.AccordCeremony -> ai.ciris.mobile.shared.ui.nav.NavSurface.AccordCeremony
     Screen.Moderation -> ai.ciris.mobile.shared.ui.nav.NavSurface.Moderation
     Screen.ChildSafety -> ai.ciris.mobile.shared.ui.nav.NavSurface.ChildSafety
     Screen.Storage -> ai.ciris.mobile.shared.ui.nav.NavSurface.Storage
@@ -7089,8 +7007,6 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
     ai.ciris.mobile.shared.ui.nav.NavSurface.Delegations -> Screen.Delegations
     ai.ciris.mobile.shared.ui.nav.NavSurface.IdentityManagement -> Screen.IdentityManagement
     ai.ciris.mobile.shared.ui.nav.NavSurface.Accord -> Screen.Accord
-    ai.ciris.mobile.shared.ui.nav.NavSurface.ProvisionAccordHolder -> Screen.ProvisionAccordHolder
-    ai.ciris.mobile.shared.ui.nav.NavSurface.AccordCeremony -> Screen.AccordCeremony
     // Safety parent routes to its first child (Moderation); the two leaves map 1:1.
     ai.ciris.mobile.shared.ui.nav.NavSurface.Moderation -> Screen.Moderation
     ai.ciris.mobile.shared.ui.nav.NavSurface.ChildSafety -> Screen.ChildSafety

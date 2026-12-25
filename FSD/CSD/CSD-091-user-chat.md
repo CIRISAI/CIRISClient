@@ -138,7 +138,7 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["moderate"]
-    renders: "the '(moderator)' badge beside the author, its own tagged element, in a room of more than two only: a two-person chat has no one to moderate, so it is not drawn there (CIRISClient#406). RESERVED — the client reads the duties the node resolved from the live `delegates_to` chain (`author_duties`), which is the same edge CSD-090 confers. Moderation is a duty, not a role: a plain member holding a scoped delegation moderates, and a roster founder with no live chain does not"
+    renders: "the '(moderator)' badge beside the author, its own tagged element, in a room of more than two only: a two-person chat has no one to moderate, so it is not drawn there (CIRISClient#406). RESERVED — the client reads the duties the node resolved from the live `delegates_to` chain (`author_duties`). Moderation is a duty, not a role: a plain member holding a scoped delegation moderates, and a roster founder with no live chain does not"
     tag: "chat_msg_duty_badge_*"
   - ceg: x_private:message_status
     use: display-only
