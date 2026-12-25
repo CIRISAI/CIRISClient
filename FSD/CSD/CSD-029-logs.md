@@ -216,7 +216,7 @@ what the screen says (`logs_download_result`):
 | an agent; any other failure | this device's own file | `mobile.logs_download_local_only`, with the reason's own sentence (the owner's stop, too many requests, an ended session, the id a node or an agent names), or the agent's words where the app has none for it |
 | an agent before 2.17.0 (404) | this device's own file | `mobile.logs_download_too_old`, then `mobile.logs_download_device_saved` |
 | not the owner (403) | this device's own file | `mobile.logs_download_not_owner`, then `mobile.logs_download_device_saved` |
-| nothing can be written here (the web) | nothing | `mobile.logs_download_not_written`, or the failure alone |
+| nothing can be written here (the web) | nothing | `mobile.logs_download_not_written`, or the failure alone, in words: `mobile.logs_download_failed` with the reason as above, and `proxy.agent_not_answering` for an agent that isn't answering |
 
 **This device's own file** is one text file (`DebugBundle`): the reason at the
 top, the app's facts (versions, platform), the app's own recent log buffer, on
