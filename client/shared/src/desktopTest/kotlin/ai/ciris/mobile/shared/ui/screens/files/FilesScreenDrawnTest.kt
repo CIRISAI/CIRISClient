@@ -363,7 +363,7 @@ class FilesScreenDrawnTest {
             ImageComposeScene(1080, 2400, Density(2f)) {
                 FirstRunKit.Themed {
                     androidx.compose.runtime.CompositionLocalProvider(
-                        ai.ciris.mobile.shared.ui.shell.LocalInsideShell provides true, ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle provides title,
+                        ai.ciris.mobile.shared.ui.nav.LocalInsideShell provides true, ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle provides title,
                     ) { FilesScreen(vm) }
                 }
             }.use { s -> repeat(5) { s.render(it * 100_000_000L).close() }; assertEquals(vm.room != null, title.value != null) }

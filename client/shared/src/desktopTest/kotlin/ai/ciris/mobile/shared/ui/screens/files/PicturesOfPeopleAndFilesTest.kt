@@ -10,7 +10,7 @@ import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.ui.screens.*
-import ai.ciris.mobile.shared.ui.shell.LocalInsideShell
+import ai.ciris.mobile.shared.ui.nav.LocalInsideShell
 import ai.ciris.mobile.shared.viewmodels.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
