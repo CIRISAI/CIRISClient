@@ -665,7 +665,8 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # 0.6: a public room has no call; CSD-134 `public-room-call-shown` holds that gap.
+  # 0.6: a public room has no call, and its header has no Call (`chatCallOffered`, CSD-134 §3). Which rooms are public
+  # is on the room's own row, not in this card's `room` read, so the model does not hold it.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
   - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
   - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
