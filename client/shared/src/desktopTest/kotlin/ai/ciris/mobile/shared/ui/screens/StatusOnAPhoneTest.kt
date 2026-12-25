@@ -58,8 +58,8 @@ class StatusOnAPhoneTest {
             TicketData(it, "DSAR_ACCESS", "dsar", it, 9, "ann@example.com", null, "2026-12-01T08:00:00Z", null, "2026-12-01T08:00:00Z", null, null, false)
         }),
         counts = Reading.Answered(TicketStatsData(total = 6, pending = 1, inProgress = 2, completed = 3, failed = 0, urgent = 4)),
-        processes = Reading.Answered(listOf(TicketProcess("DSAR_ACCESS", SOPMetadataData("DSAR_ACCESS", "dsar", listOf("email"), 30, 8, "What is held about a person", 12)))),
     )
+    private var process by mutableStateOf("DSAR_ACCESS")
     private val tasks = SchedulerScreenState(
         counts = Reading.Answered(SchedulerStatsData(tasksCompletedTotal = 4, tasksPending = 7, recurringTasks = 1, tasksDeadLettered = 3)),
         list = Reading.Answered(taskStatuses.map {
@@ -77,7 +77,10 @@ class StatusOnAPhoneTest {
         "requests",
         ticketStatuses.flatMap { listOf("chip_tickets_ticket_status.$it", "chip_tickets_ticket_urgent.$it") } +
             listOf("pending", "in_progress", "completed", "urgent").map { "stat_tickets_$it" },
-    ) { TicketsScreen(state = tickets, onRefresh = {}, onFilterChange = {}, onSelectTicket = {}) }
+    ) {
+        val offered = TicketProcess(process, SOPMetadataData(process, "dsar", listOf("email"), 30, 8, "What is held about a person", 12))
+        TicketsScreen(state = tickets.copy(processes = Reading.Answered(listOf(offered))), onRefresh = {}, onFilterChange = {}, onSelectTicket = {})
+    }
 
     private val scheduler = Page(
         "scheduler",
@@ -201,6 +204,22 @@ class StatusOnAPhoneTest {
                 agent = state
                 frames(2)
                 wholeIn("state_scheduler_agent_state__" + if (state == "UNKNOWN") "unknown" else "populated", where, wholeWords)
+            }
+        }
+        allIsWell()
+    }
+
+    /** With larger text the name of a process ended after two lines: in German inside the one word that tells the four apart. */
+    @Test
+    fun aProcessIsNamedToItsLastLetterOnAPhone() {
+        val named = mapOf("DSAR_ACCESS" to "access", "DSAR_DELETE" to "delete", "DSAR_EXPORT" to "export", "DSAR_RECTIFY" to "correct")
+        onAPhone(requests) { where, wholeWords ->
+            for ((sop, key) in named) {
+                process = sop
+                frames(2)
+                val name = laid("row_tickets_request_type.$sop").first()
+                assertEquals(words.getString("mobile.tickets_process_$key"), name.text.layoutInput.text.text, where)
+                if (name.cut || (wholeWords && name.broken().isNotEmpty())) wrong += "$where: $name ${name.broken()}"
             }
         }
         allIsWell()
