@@ -176,6 +176,8 @@ object FilesTags {
     fun revisionUnavailable(attestationId: String) = "txt_files_revision_unavailable.$attestationId"
     fun withheld(attestationId: String) = "files_withheld_$attestationId"
     /** Which groups' files didn't come with the list. */
+    /** Groups below the listed files haven't answered yet. */
+    const val GROUPS_MORE = "txt_files_groups_more"
     const val GROUPS_UNREAD = "txt_files_groups_unread"
     fun room(roomId: String) = "files_room_$roomId"
     fun pickRoom(roomId: String) = "btn_files_room_$roomId"
@@ -281,6 +283,7 @@ fun FilesScreen(
     val policy by viewModel.policy.collectAsState()
     val groups by viewModel.groups.collectAsState()
     val unread by viewModel.unreadGroups.collectAsState()
+    val more by viewModel.moreGroups.collectAsState()
     var picking by remember { mutableStateOf(false) }
     var choosingRoomFor by remember { mutableStateOf<ai.ciris.mobile.shared.platform.PickedFileStream?>(null) }
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
@@ -563,6 +566,7 @@ fun FilesScreen(
                                 )
                             }
                         }
+                        if (more) item(key = "groups-more") { StateBlock(ListState.Loading, tag = FilesTags.GROUPS_MORE, inline = true) }
                     }
                 }
             }

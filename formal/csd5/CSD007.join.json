@@ -329,6 +329,18 @@
    }
   },
   {
+   "id": "groups_more",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "drive"
+   },
+   "per": null,
+   "present": "has_rows and circle in [community, affiliations] and drive.unread",
+   "tags": {
+    "root": "txt_files_groups_more"
+   }
+  },
+  {
    "id": "groups_unread",
    "primitive": "FieldRow",
    "bound_to": {

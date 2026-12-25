@@ -1,4 +1,14 @@
 {
  "state": "pf",
- "tests": []
+ "tests": [
+  "Files*",
+  "People*",
+  "PicturesOf*",
+  "NewGroup*",
+  "Held*",
+  "RoomFiles*",
+  "ChatAttach*",
+  "*Shell*",
+  "ChatScreen*"
+ ]
 }

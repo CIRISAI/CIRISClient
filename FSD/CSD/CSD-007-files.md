@@ -80,7 +80,11 @@ chat and not the notes), and each is asked for its own files (`GET
 /v1/chat/{room}/files`): since 0.6 `GET /v1/drive` holds the person's own rooms and
 no group's, so the page that read it said "No files" whatever the groups held. A
 group that did not answer is named in one line (`txt_files_groups_unread`) and never
-counted as one without files; where none answered, the read failed.
+counted as one without files; where none answered, the read failed. Four are asked at
+a time, from the top of the page down, and what has come is listed as far as no group
+above it is still out, so no row moves; below stands that more is coming
+(`txt_files_groups_more`). None is asked again before the last has answered: a press on
+Refresh, or a file added meanwhile, is read right after.
 
 - A group is called by its name (`groupName`). Without one it is "A group whose name
   isn't known here", and only behind that stands a piece of its key.
@@ -363,7 +367,8 @@ and can't be put back, and the devices keep its contents and show them to no one
 There is no act that deletes the contents here: persist has the answer for it
 (`own_copy_answer`), and the server serves no route to it yet (`rooms.rs`, "No route
 yet"). **pending (CIRISServer).** In a group nothing changed: Withdraw, and what the
-others may have already stays with them.
+others may have already stays with them. The sheet says whose devices keep a copy: all
+of the author's, and not only the one it was shared from, which it said until 0.8.
 
 **The details say where a file is shared**: "Only on your devices", "Shared with
 {group}", or "Shared" where the group has no name here.
@@ -601,7 +606,7 @@ reads:
       # A row says `bytes_in_row: false` while the policy names `files_cross_devices_max_bytes`
       # (§3.2). Either member absent, or the limit null, and this is false.
       limited:  {type: bool, facet: data}
-      # Communities asks each group for its files; one or more of them didn't answer.
+      # Communities asks each group for its files; one or more of them haven't answered: not yet (`groups_more`), or not at all (`groups_unread`).
       unread:   {type: bool, facet: data}
     where:
       - "not drive.unread or drive.rows"
@@ -716,6 +721,7 @@ instances:
   # The three rows below are the PICKER and the community groups; see "what the model covers".
   - {id: pick_hint, primitive: FieldRow, present: "on_screen and picker", was: files_pick_hint}
   - {id: room_header, primitive: FieldRow, per: room, present: "has_rows and circle in [community, affiliations]", was: "files_room_$roomId"}
+  - {id: groups_more, primitive: FieldRow, of: drive, present: "has_rows and circle in [community, affiliations] and drive.unread"}
   - {id: groups_unread, primitive: FieldRow, of: drive, present: "has_rows and circle in [community, affiliations] and drive.unread"}
   - {id: file_row, primitive: ItemRow, per: file, present: has_rows, was: "files_row_$attestationId"}
   # In a room's panel, in the place of a file from somebody this device refuses (CSD-152), with Show and Hide.

@@ -242,7 +242,7 @@ class FilesScreenDrawnTest {
 
     @Test
     fun theWithdrawSheetSaysWhatHappensToTheContentsBeforeAnythingIsSent() {
-        val removed = "Every device but the one that shared it is asked to remove the file's contents. That device keeps its own copy and shows it to no one."
+        val removed = "The devices of whoever shared it keep a copy and show it to no one. All others are asked to remove the file's contents."
         val here = "This device deletes its own copy of the contents, unless another file here has the same contents."
         val unknown = "It isn't known what happens to the file's contents."
         val cases = listOf<Pair<Drive.() -> Unit, String>>(

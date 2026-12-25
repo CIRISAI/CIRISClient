@@ -1,8 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -257,6 +255,10 @@ class FilesViewModel(
     /** The groups whose files didn't come with the last list. */
     val unreadGroups: StateFlow<List<CommunityRoom>> = _unreadGroups.asStateFlow()
 
+    private val _moreGroups = MutableStateFlow(false)
+    /** Files are listed, and groups below them haven't answered yet. */
+    val moreGroups: StateFlow<Boolean> = _moreGroups.asStateFlow()
+
     private val _act = MutableStateFlow<FileActState>(FileActState.Idle)
     /** The last withdraw or moderation act and how it ended. */
     val act: StateFlow<FileActState> = _act.asStateFlow()
@@ -499,6 +501,7 @@ class FilesViewModel(
      */
     fun leave() {
         visit += 1
+        againAfter = false
         listJob?.cancel()
         closeDetails()
         closeFile()
@@ -559,12 +562,18 @@ class FilesViewModel(
     /** The list's read that is out. The next one takes its place, so an older answer never lands on a newer one. */
     private var listJob: Job? = null
 
+    /** The list was asked for while its groups were still answering. */
+    private var againAfter = false
+
     /**
      * Re-read the listing. [roomId] is the household for a family tab — with
      * none the tab is [FilesState.NoRoom] and nothing is asked of the node —
      * and ignored elsewhere, where the drive spans every room the cohort has.
      */
     fun refresh(roomId: String? = null) {
+        // The groups are asked again only once each has answered: a second press asks nothing twice, and what was
+        // written meanwhile is read right after.
+        if (cohort == FilesCohort.COMMUNITY && room == null && listJob?.isActive == true) { againAfter = true; return }
         // The receipt stands over the rows of this list: with the list its two answers go, and it closes.
         closeDetails()
         // An older read of the list that is still out answers nothing any more.
@@ -578,6 +587,7 @@ class FilesViewModel(
         }
         _state.value = FilesState.Loading
         _unreadGroups.value = emptyList()
+        _moreGroups.value = false
         listJob = viewModelScope.launch {
             readPolicyOnce()
             _state.value = try {
@@ -591,12 +601,7 @@ class FilesViewModel(
                     FilesCohort.FAMILY -> api.readDrive(cohort = cohort.wire, roomId = roomId).also { listedEffect = it.withdrawEffect }.entries
                     FilesCohort.COMMUNITY -> groupFiles()
                 }
-                val groups = entries
-                    .filter { it.cohort == cohort.wire && !it.isNote } // notes live in Chats, not here
-                    .groupBy { it.roomId }
-                    .map { (room, entries) -> FileGroup(room, entries.sortedByDescending { it.assertedAt }) }
-                    // The groups in the order People has them.
-                    .sortedBy { g -> _groups.value.indexOfFirst { it.communityId == g.roomId } }
+                val groups = listed(entries)
                 if (groups.isEmpty()) FilesState.Empty else FilesState.Listed(groups)
             } catch (e: CancellationException) {
                 throw e
@@ -609,6 +614,9 @@ class FilesViewModel(
                 PlatformLogger.w(TAG, "readDrive failed: ${errorForLog(e)}")
                 FilesState.Failed(null)
             }
+            _moreGroups.value = false
+        }.also { job ->
+            job.invokeOnCompletion { why -> if (why == null && againAfter) { againAfter = false; viewModelScope.launch { refresh(roomId) } } }
         }
     }
 
@@ -617,19 +625,22 @@ class FilesViewModel(
 
     /**
      * Every group's files, asked of the group itself: `GET /v1/drive` is the person's own rooms and nothing else since
-     * 0.6. A group that didn't answer is named ([unreadGroups]) and never counted as one without files; where none did,
-     * the read failed.
+     * 0.6. A few at a time and in the page's order, so those on screen come first; what has come is listed as far as no
+     * group before it is still out, so nothing moves under a finger. A group that didn't answer is named
+     * ([unreadGroups]) and never counted as one without files; where none did, the read failed.
      */
     private suspend fun groupFiles(): List<DriveEntry> {
         val all = peopleGroups(groupsOf?.invoke().orEmpty())
         _groups.value = all
-        val gate = Semaphore(4)
-        val read = coroutineScope {
-            all.map { g ->
-                async {
+        val came = arrayOfNulls<Result<DriveListing>>(all.size)
+        val gate = Semaphore(GROUPS_AT_ONCE)
+        coroutineScope {
+            all.forEachIndexed { n, g ->
+                launch {
                     gate.withPermit {
-                        try {
-                            Result.success(api.readDrive(cohort = cohort.wire, roomId = g.communityId))
+                        came[n] = try {
+                            withTimeoutOrNull(GROUP_WAIT_MS) { api.readDrive(cohort = cohort.wire, roomId = g.communityId) }?.let { Result.success(it) }
+                                ?: Result.failure(NodeRefusal(null, null, 0))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -637,15 +648,26 @@ class FilesViewModel(
                             Result.failure(e)
                         }
                     }
+                    listed(came.takeWhile { it != null }.flatMap { it?.getOrNull()?.entries.orEmpty() }).takeIf { it.isNotEmpty() }?.let {
+                        _moreGroups.value = came.any { c -> c == null }
+                        _state.value = FilesState.Listed(it)
+                    }
                 }
-            }.awaitAll()
+            }
         }
-        val got = read.mapNotNull { it.getOrNull() }
-        read.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { if (got.sumOf { l -> l.entries.size } == 0) throw it }
+        val got = came.mapNotNull { it?.getOrNull() }
+        came.firstNotNullOfOrNull { it?.exceptionOrNull() }?.let { if (got.all { l -> l.entries.isEmpty() }) throw it }
         listedEffect = got.firstNotNullOfOrNull { it.withdrawEffect }
-        _unreadGroups.value = all.filterIndexed { n, _ -> read[n].isFailure }
+        _unreadGroups.value = all.filterIndexed { n, _ -> came[n]?.isFailure == true }
         return got.flatMap { it.entries }
     }
+
+    /** The rows by their room, the rooms in the order People has the groups, the newest first in each. Notes live in Chats, not here. */
+    private fun listed(entries: List<DriveEntry>): List<FileGroup> = entries
+        .filter { it.cohort == cohort.wire && !it.isNote }
+        .groupBy { it.roomId }
+        .map { (room, entries) -> FileGroup(room, entries.sortedByDescending { it.assertedAt }) }
+        .sortedBy { g -> _groups.value.indexOfFirst { it.communityId == g.roomId } }
 
     /**
      * A file the platform picker refused before reading it (over
@@ -859,6 +881,9 @@ class FilesViewModel(
     }
 
     private companion object {
+        /** How many groups are asked for their files at the same time, and how long one may take. */
+        private const val GROUPS_AT_ONCE = 4
+        private const val GROUP_WAIT_MS = 15_000L
         /** A write refused AFTER its row was admitted (0.6 rooms.rs put_file): the row stands. */
         val ROW_ADMITTED_REASONS = setOf("files.bytes_not_kept", "files.blob_plane_failed")
 

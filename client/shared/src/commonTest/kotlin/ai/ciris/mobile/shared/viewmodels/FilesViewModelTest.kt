@@ -51,6 +51,8 @@ private class FakeDrive(
 ) : DriveApi {
     /** Each group's files; a group that isn't in it doesn't answer. Null: every read gets [listing]. */
     var rooms: Map<String, List<DriveEntry>>? = null
+    /** Holds a group's answer back until it is let go. */
+    val roomGates = mutableMapOf<String?, kotlinx.coroutines.CompletableDeferred<Unit>>()
     val writes = mutableListOf<FileWrite>()
     /** What withdraw answers: null is success. */
     var actError: Exception? = null
@@ -125,6 +127,7 @@ private class FakeDrive(
         driveReads++
         driveAsks += cohort to roomId
         driveAfters += after
+        roomGates[roomId]?.await()
         rooms?.let { r -> return DriveListing(entries = r[roomId] ?: throw NodeRefusal(null, null, 502)) }
         // What this ask will be answered with is fixed when it is made, so two asks in flight can differ.
         val answer = listing
@@ -1086,6 +1089,29 @@ class FilesViewModelTest {
         assertEquals(listOf("b", "a"), listed.groups[1].entries.map { it.attestationId }, "newest first within a group")
         assertEquals(listOf("g-book", "g-hill", "g-new"), vm.groups.value.map { it.communityId })
         assertTrue(vm.unreadGroups.value.isEmpty())
+    }
+
+    /** With many groups they aren't all asked at once: the page's first ones first, and none twice before all have answered. */
+    @Test
+    fun manyGroupsAreAskedAFewAtATimeFromTheTopAndNoneTwice() {
+        val ids = (10..29).map { "g-$it" }
+        val drive = FakeDrive().apply { rooms = ids.associateWith { listOf(entry("f-$it", it)) }; ids.forEach { roomGates[it] = kotlinx.coroutines.CompletableDeferred() } }
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { ids.shuffled().map { room(it, "Group $it") } }.also { made += it }.also { it.refresh() }
+        fun asked() = drive.driveAsks.map { it.second }
+        assertEquals(ids.take(4), asked())
+        drive.roomGates.getValue("g-11").complete(Unit)
+        assertEquals(ids.take(5), asked())
+        assertEquals(FilesState.Loading, vm.state.value, "what stands above it is still out: nothing is drawn that would move")
+        drive.roomGates.getValue("g-10").complete(Unit)
+        assertEquals(listOf("g-10", "g-11"), assertIs<FilesState.Listed>(vm.state.value).groups.map { it.roomId })
+        assertTrue(vm.moreGroups.value)
+        vm.refresh(); vm.refresh()
+        assertEquals(ids.take(6), asked(), "two presses ask nobody a second time")
+        ids.forEach { drive.roomGates.getValue(it).complete(Unit) }
+        assertEquals(ids, asked().take(20))
+        assertEquals(40, asked().size, "once more after the last answer, however often it was pressed")
+        assertEquals(ids, assertIs<FilesState.Listed>(vm.state.value).groups.map { it.roomId })
+        assertFalse(vm.moreGroups.value)
     }
 
     @Test
