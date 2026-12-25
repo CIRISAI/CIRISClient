@@ -11,16 +11,14 @@ import kotlinx.serialization.json.jsonObject
  *
  * A 0.5.x node has no `edition` member (it reports `ceg_wire_version`
  * "1.0.0-rc2"); a 0.6 node, the v62 re-genesis, carries `"edition": 2`. The rule
- * the CIRISServer session set: edition == 2 → v62 paths, absent → a 0.5.x node,
- * and the edition is NEVER inferred from the server's version string. The app
- * turns a 0.5.x node away before anything opens
- * ([ai.ciris.mobile.shared.platform.NodeRoutes.gate]).
+ * the CIRISServer session set: edition == 2 → v62 paths, absent → 0.5.x paths,
+ * and the edition is NEVER inferred from the server's version string.
  *
  * Fails closed: a body that cannot be read, or an `edition` that is not a known
  * number, is [UNKNOWN], and the acts that differ between editions are not
  * offered on an unknown node (see `AccordEditionGate`). The two meshes share no
  * rows (v62 is a total re-genesis), so offering a 0.5.x act to a v62 node is a
- * request it can only refuse. [UNKNOWN] is not old: the app stays open for it.
+ * request it can only refuse.
  */
 enum class NodeEdition {
     /** 0.5.x: the earlier mesh. No `edition` member. */

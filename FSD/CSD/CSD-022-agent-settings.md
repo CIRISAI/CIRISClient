@@ -662,8 +662,7 @@ the verified rung is a device test.
    CIRISClient#605). `GET /v1/setup/status` is about the node itself (CIRISServer
    `src/auth/bootstrap.rs` `setup_status`) and says no once the node is claimed; it
    is asked only where that name is missing, and an app with an assistant on such a
-   node is refused before anything is drawn (`NodeTooOldForAppScreen`), as a node
-   of the 0.5 line is on every install (CSD-080 §2.4).
+   node is refused before anything is drawn (`NodeTooOldForAppScreen`).
 
 ## 7. Open questions (who decides)
 

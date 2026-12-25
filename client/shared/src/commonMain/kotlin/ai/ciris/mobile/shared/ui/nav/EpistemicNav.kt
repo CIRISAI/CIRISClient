@@ -238,34 +238,6 @@ sealed class NavSurface(
     object Accord : NavSurface("accord", "Trust Root", CIRISIcons.shield,
         labelKey = "nav.surface.accord")
 
-    /**
-     * Provision Accord Holder — the foolproof guided flow (CIRISServer #41, the
-     * safe-mesh custody floor). A would-be accord holder mints their portable-2FA
-     * HUMANITY_ACCORD identity from an already-FIPS-approved FIPS YubiKey + a
-     * chosen ML-DSA USB path, producing the holder record + custody attestation
-     * the node owner then registers. Drives the loopback-only
-     * `POST /v1/accord/provision-holder`; the app holds no keys (the node does the
-     * crypto). Reachable from the Accord screen + the Manage group. Live (no gate).
-     */
-    object ProvisionAccordHolder : NavSurface(
-        id = "provision-accord-holder", label = "Provision Holder", icon = CIRISIcons.keySecure,
-        labelKey = "nav.surface.provision_accord_holder",
-    )
-
-    /**
-     * Accord Genesis Ceremony — the foolproof guided wizard (CIRISServer #41) that
-     * stands up a NEW mesh's 2-of-3 human kill-switch: 3 humans, each a primary
-     * SEAT + a cold SPARE (6 keys). Provisions + registers each key, then the 3
-     * primaries cosign the family envelope and the node assembles the genesis (the
-     * cold-start bake artifact). Reachable from the Accord screen ONLY when no
-     * accord family exists yet. Drives the loopback + owner-gated accord endpoints;
-     * the app holds no keys (the re-inserted YubiKey signs). Live (no gate).
-     */
-    object AccordCeremony : NavSurface(
-        id = "accord-ceremony", label = "Genesis Ceremony", icon = CIRISIcons.shield,
-        labelKey = "nav.surface.accord_ceremony",
-    )
-
     // ═══════════════════════════════════════════════════════════════════════════
     // Safety group — the holistic SAFETY surface (CIRISServer v0.4.6
     // /v1/safety/*). Safety is built in FIRST, ahead of content: a Discord /
@@ -430,7 +402,7 @@ internal fun servesCommons(edition: NodeEdition): Boolean = edition == NodeEditi
 
 /**
  * Surfaces NOT placed in any destination (CSD-149 §2.7) — flow-only screens reached
- * by direct app routing (the pre-login flow, ceremonies, the top-bar
+ * by direct app routing (the pre-login flow, the top-bar
  * utilities). Listed here so the nav module has a single authoritative
  * inventory for the no-orphans test in `ShellDestinationTest`.
  *
@@ -441,5 +413,4 @@ val FLOW_ONLY_SURFACES = listOf(
     "login",
     "setup",
     "server-connection",
-    "accord-ceremony",
 )

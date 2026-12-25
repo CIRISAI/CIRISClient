@@ -199,11 +199,8 @@ reads:
     carries:
       answer: {type: enum, values: [pinned, mismatch, undecodable, no_address]}
 writes:
-  # Set active (switchTo): asks the node first what it is (GET /v1/federation/conformance, no session, five seconds at
-  # most). On one that names no `edition` the app doesn't open (CSD-080 section 2.4): the write has failed, nothing has
-  # moved, and the banner names the device. No answer, an error and an edition the app doesn't know refuse nothing.
-  # Then it repoints this app at the node (keepSessionWithCurrentNode, updateBaseUrl, the
-  # profile's session token), and asks that node how it serves (deriveModeFor: conformance, setup status, health),
+  # Set active (switchTo): repoints this app at the node (keepSessionWithCurrentNode, updateBaseUrl, the
+  # profile's session token), then asks that node how it serves (deriveModeFor: conformance, setup status, health),
   # whose failure is swallowed and keeps the previous mode. Those reads run after the row is already active and
   # decide the app's mode (switchedMode, read by CIRISApp), not anything this screen draws, so they are left out of
   # this card's reads rather than modelled. No node is written to and nothing is signed; switching back is the way
@@ -374,17 +371,6 @@ block's loading stands in its place, so the reason is never drawn under a code
 that is filled in. The address typed beside a code that carries none is sent
 only with a press made while its field is drawn.
 
-*A device too old for the app.* The app doesn't open on a node of the 0.5 line
-(CSD-080 §2.4), so Set active asks the device what it is before anything moves,
-by its own answer and never by a version. A too old one is not switched to: the
-app stays on the device it is on, with that one's session, and the banner says
-that the CIRIS on the device pressed, by its name, is too old for this app and is
-to be updated there (`mobile.device_too_old_for_app`; for this device's own row
-`mobile.node_too_old_for_app`). A device that doesn't answer is switched to as
-before. The switcher on the AI assistant's page (`btn_node_switcher`, CSD-010) is
-the same act; what a switch pressed there came to is said under it, by the same
-line (`card_nodes_banner`), and what this page was told is not.
-
 *What is this device's own.* Set active, Rename, Remove, Add by URL and the USB
 pair change only this app: no node is written to and no row is signed (L6 has
 nothing to confirm). Rename and Remove last for this session: a node the read
@@ -400,10 +386,10 @@ from USB) is a row of its own, drawn whatever the read answered, so Save,
 a pinned answer and a restore add a row the model does not draw; it is drawn
 only while the read is not out, as every row. Taking every row away draws the
 empty sentence, and the state word is then `empty`. That Set active is disabled
-on every row while one switch runs (`isSwitching`), and says why
+on every other row while one switch runs (`isSwitching`), and says why
 (`mobile.state_loading`, on `btn_node_switch_<id>__reason` and
 `btn_graph_node_switch_<id>__reason`), is not modelled; the row being switched
-becomes active, and loses the button, once its device has said what it is. The graph's centre vertex (the
+becomes active at once and loses the button. The graph's centre vertex (the
 person) is named from the same answer. Its AI assistant vertices and the edges
 that are not ownership are drawn from other pages' reads, which this page does
 not start: a delegation only beside that read's answer, consent only for a
@@ -450,7 +436,6 @@ entry in the same commit. There is none.
 | value | endpoint | owner | state |
 |---|---|---|---|
 | the node list + `owner` | `GET /v1/setup/owned-nodes` | CIRISServer | live — v0.7.5 `src/auth/bootstrap.rs:1753-1771`, **loopback-only** (`:1886-1888`, 403 `auth.loopback_only`); `getOwnedNodes` from `NodeSwitcherViewModel.reload`; the list, the graph and the name at its centre are drawn from that one answer |
-| does the app open on the device pressed (Set active) | `GET /v1/federation/conformance`: `edition`, no session | CIRISServer | live — `getNodeCapabilities` from `NodeSwitcherViewModel.switchTo`, before anything moves. Every node since 0.6 names `edition`; one without it is refused (`NodeRoutes.servesOldEdition`, CSD-080 §2.4). No answer refuses nothing |
 | how the switched-to node serves (Set active) | `GET /v1/system/health` | CIRISServer | live — v0.7.5 `src/health.rs:614`; `getNodeHealth` from `NodeSwitcherViewModel.deriveModeFor`, after a switch only. Drawn nowhere on this screen; a failure keeps the previous mode |
 | whether the switched-to node's AI assistant is set up | `GET /v1/setup/status` | CIRISAgent (front door) / CIRISServer | live — `getSetupStatus` from `NodeSwitcherViewModel.deriveModeFor`, after a switch, on a node that does not forward the AI assistant's routes. Adding a node by URL asks nothing (`saveProfile`) |
 | whether the node forwards the assistant's routes, which decides where "unconfigured" is read (CIRISClient#605) | `GET /v1/federation/conformance` | CIRISServer | live, every 0.6 and later node; `node:forwards-agent-routes` in `features` from 0.7.4. `getNodeCapabilities` from `NodeSwitcherViewModel.deriveModeFor` |
@@ -504,9 +489,8 @@ does yet.
 
 **Tested below the flow.** `NodesPageTest` draws the page over answers sent on a
 socket: the read's state in both views, the refusal, the bare 404, the empty
-answer, the pin's four outcomes and what an edited code lets go, the switch, the
-device it refuses and its line, the USB pair. `NodeSwitcherPillTest` holds the
-line under the AI assistant's switcher. `NodesListBodyTest` and `NodesListBodyRefusedTest` hold
+answer, the pin's four outcomes and what an edited code lets go, the switch and
+its line, the USB pair. `NodesListBodyTest` and `NodesListBodyRefusedTest` hold
 the rule for the rows and the body, `NodeGraphLinksTest` the graph's lines.
 
 **Observed and read from source.** Nothing in §2.1 was observed on a node. Every

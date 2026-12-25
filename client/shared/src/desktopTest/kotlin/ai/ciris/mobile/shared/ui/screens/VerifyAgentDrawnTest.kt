@@ -232,7 +232,7 @@ class VerifyAgentDrawnTest {
         assertTrue("var capabilitiesAsked by remember(effectiveNodeUrl) { mutableStateOf(true) }" in app, "nothing is answered yet when the app starts")
         val asks = Regex("""(capabilitiesAsked = true\s*)?apiClient\.getNodeCapabilities\(effectiveNodeUrl\)""").findAll(app).toList()
         assertTrue(asks.isNotEmpty() && asks.all { it.groupValues[1].isNotEmpty() }, "asked without a word: ${asks.map { it.value }}")
-        assertTrue(Regex("""nodeCapabilities = ai\.ciris\.mobile\.shared\.api\.knownAfter\(caps, nodeCapabilities\)\s*capabilitiesAsked = false""").containsMatchIn(app), "an answer came and it is still said to be asked")
+        assertTrue(Regex("""nodeCapabilities = caps\s*capabilitiesAsked = false""").containsMatchIn(app), "an answer came and it is still said to be asked")
     }
 
     /** Every way back leads to the screen that opened this one: the page's Back, the shell's and the system's. */
