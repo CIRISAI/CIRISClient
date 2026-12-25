@@ -56,8 +56,8 @@ internal fun applyStatus(item: ApplyItem, o: ItemOutcome, s: SetupUiState): Appl
 }
 
 /**
- * The link's refusal in its own words (CIRISClient#436): never the shared `auth.*` entry for the same id, which is
- * written for any act (`auth.owner_gate.not_owner` there does not say that the sign-in was not linked).
+ * The link's refusal in its own words (CIRISClient#436): never the node's `auth.*` entry for the same id, which is
+ * written for another surface (`auth.owner_gate.not_owner` there is about contacts and chat).
  */
 @Composable
 private fun linkReason(item: ApplyItem, id: String?): String? {

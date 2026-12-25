@@ -387,7 +387,7 @@ type.
 
 Refusals (each a status and a reason id; a 404 **with** a body is a refusal; a
 404 with no reason id is a read that failed, drawn as `custody_error`). Every id has English
-in `en.json`, the node's own or worded for the person, drawn by id (`localizedString(reasonId)`), with the node's
+in `en.json`; the wording is the node's, drawn by id (`localizedString(reasonId)`), with the node's
 detail under it:
 
 | status | reason id | when |

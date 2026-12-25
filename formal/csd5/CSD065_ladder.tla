@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 7248 distinct states with this model; TLC
+   The Python explorer reaches 12744 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -93,7 +93,7 @@ Answer_delegations ==
 
 Confirm_quarantine_sheet ==
     /\ st.sheet = "quarantine_sheet"
-    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_quarantine_sheet(Set_commit_result_failed(Drop_held_rows(Close(st)))))} \cup {Set_commit_result_committed(Drop_held_rows(Close(st)))} \cup {Open_quarantine_sheet(Set_commit_result_refused(Drop_held_rows(Close(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_quarantine_sheet(Set_commit_result_failed(Close(st))))} \cup {Set_commit_result_committed(Close(st))} \cup {Open_quarantine_sheet(Set_commit_result_refused(Close(st)))})}
 
 Cancel_quarantine_sheet ==
     /\ st.sheet = "quarantine_sheet"
@@ -101,7 +101,7 @@ Cancel_quarantine_sheet ==
 
 Confirm_descend_sheet ==
     /\ st.sheet = "descend_sheet"
-    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_descend_sheet(Set_commit_result_failed(Drop_held_rows(Close(st)))))} \cup {Set_commit_result_committed(Drop_held_rows(Close(st)))} \cup {Open_descend_sheet(Set_commit_result_refused(Drop_held_rows(Close(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_descend_sheet(Set_commit_result_failed(Close(st))))} \cup {Set_commit_result_committed(Close(st))} \cup {Open_descend_sheet(Set_commit_result_refused(Close(st)))})}
 
 Cancel_descend_sheet ==
     /\ st.sheet = "descend_sheet"
@@ -109,7 +109,7 @@ Cancel_descend_sheet ==
 
 Confirm_deadmit_sheet ==
     /\ st.sheet = "deadmit_sheet"
-    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_deadmit_sheet(Set_commit_result_failed(Drop_held_rows(Close(st)))))} \cup {Set_commit_result_committed(Drop_held_rows(Close(st)))} \cup {Open_deadmit_sheet(Set_commit_result_refused(Drop_held_rows(Close(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_deadmit_sheet(Set_commit_result_failed(Close(st))))} \cup {Set_commit_result_committed(Close(st))} \cup {Open_deadmit_sheet(Set_commit_result_refused(Close(st)))})}
 
 Cancel_deadmit_sheet ==
     /\ st.sheet = "deadmit_sheet"
@@ -117,7 +117,7 @@ Cancel_deadmit_sheet ==
 
 Confirm_refuse_writes_sheet ==
     /\ st.sheet = "refuse_writes_sheet"
-    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_refuse_writes_sheet(Set_commit_result_failed(Drop_held_rows(Close(st)))))} \cup {Set_commit_result_committed(Drop_held_rows(Close(st)))} \cup {Open_refuse_writes_sheet(Set_commit_result_refused(Drop_held_rows(Close(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_held_rows(Open_refuse_writes_sheet(Set_commit_result_failed(Close(st))))} \cup {Set_commit_result_committed(Close(st))} \cup {Open_refuse_writes_sheet(Set_commit_result_refused(Close(st)))})}
 
 Cancel_refuse_writes_sheet ==
     /\ st.sheet = "refuse_writes_sheet"
@@ -201,7 +201,7 @@ Press_preview ==
     /\ st.sheet = "none"
     /\ (st.l_edition = "one")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Set_preview_result_unreadable(Drop_dry_run(Drop_held_rows(Set_preview_result_none(st))))} \cup {Set_preview_result_none(Call_dry_run(Drop_held_rows(Set_preview_result_none(st))))} \cup {Set_preview_result_refused(Drop_dry_run(Drop_held_rows(Set_preview_result_none(st))))})}
+    /\ st' \in {Norm(t) : t \in ({Set_preview_result_unreadable(Drop_dry_run(Set_preview_result_none(st)))} \cup {Set_preview_result_none(Call_dry_run(Set_preview_result_none(st)))} \cup {Set_preview_result_refused(Drop_dry_run(Set_preview_result_none(st)))})}
 
 Press_review_quarantine ==
     /\ st.sheet = "none"

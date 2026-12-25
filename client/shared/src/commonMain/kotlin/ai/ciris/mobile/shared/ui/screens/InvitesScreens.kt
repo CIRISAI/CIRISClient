@@ -635,7 +635,7 @@ private fun readableDate(raw: String?): String? =
 @Composable
 internal fun inviteRefusalText(r: NodeRefusal): String {
     val id = r.reasonId
-    // The bundle's own sentences for these two speak of a message, and of opening the chats.
+    // The bundle's own sentences for these two speak of a message, and of somebody's key record.
     when (id) {
         "chat.write_failed" -> return localizedString("mobile.invites_answer_not_saved")
         "chat.store_unavailable" -> return localizedString("mobile.community_list_store_unavailable")

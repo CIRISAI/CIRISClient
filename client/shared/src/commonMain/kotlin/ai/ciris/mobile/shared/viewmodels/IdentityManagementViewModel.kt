@@ -271,7 +271,6 @@ class IdentityManagementViewModel(
         if (_release.value !is ReleaseState.Working) _release.value = ReleaseState.Idle
         _announceRefusal.value = null
         _announceNoAnswer.value = false
-        _associateRefusal.value = null
         _error.value = null
         _notice.value = null
         load()

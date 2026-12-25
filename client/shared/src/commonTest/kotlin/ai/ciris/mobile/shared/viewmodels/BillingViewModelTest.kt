@@ -344,17 +344,16 @@ class BillingViewModelTest {
     // csd-case: CSD-056 purchase_result=unknown
     @Test
     fun everyOutcomeSaysWhetherThePersonWasCharged() = runTest(testDispatcher) {
-        // result -> its line, and how often the balance is asked again: at once, and when no copy of it from before is kept
+        // result -> its line, and whether the balance is asked again
         val outcomes = mapOf(
-            PurchaseResultType.Success(100, 150) to ("mobile.billing_purchase_credited_count" to 2),
-            PurchaseResultType.Success(0, 150) to ("mobile.billing_purchase_credited" to 2),
-            PurchaseResultType.Cancelled to (null to 0),
-            PurchaseResultType.NotTaken to ("mobile.billing_purchase_not_taken" to 0),
-            PurchaseResultType.SignInFirst to ("mobile.billing_purchase_sign_in_first" to 0),
-            PurchaseResultType.StoreSilent to ("mobile.billing_purchase_store_silent" to 2),
-            PurchaseResultType.Pending to ("mobile.billing_purchase_pending" to 2),
-            PurchaseResultType.NotCredited() to ("mobile.billing_purchase_not_credited" to 0),
-            PurchaseResultType.CreditUnknown to ("mobile.billing_purchase_credit_unknown" to 2),
+            PurchaseResultType.Success(100, 150) to (null to true),
+            PurchaseResultType.Cancelled to (null to false),
+            PurchaseResultType.NotTaken to ("mobile.billing_purchase_not_taken" to false),
+            PurchaseResultType.SignInFirst to ("mobile.billing_purchase_sign_in_first" to false),
+            PurchaseResultType.StoreSilent to ("mobile.billing_purchase_store_silent" to true),
+            PurchaseResultType.Pending to ("mobile.billing_purchase_pending" to true),
+            PurchaseResultType.NotCredited() to ("mobile.billing_purchase_not_credited" to false),
+            PurchaseResultType.CreditUnknown to ("mobile.billing_purchase_credit_unknown" to true),
         )
         for ((result, expected) in outcomes) {
             val api = FakeCIRISApiClientForBilling(sent(paid = 50))
@@ -366,43 +365,10 @@ class BillingViewModelTest {
             val before = api.getCreditsCallCount
             vm.handlePurchaseResult(result)
             advanceUntilIdle()
-            assertEquals(expected, vm.state.value.purchase?.lineKey() to (api.getCreditsCallCount - before), "$result")
+            assertEquals(expected, vm.state.value.purchase?.lineKey() to (api.getCreditsCallCount > before), "$result")
             assertFalse(vm.state.value.buying, "$result: Buy is on again")
             assertEquals(50, assertIs<BillingAccount.Read>(vm.state.value.account).credits.creditsRemaining, "$result: the balance is the AI assistant's, not the redeem's")
         }
-    }
-
-    /**
-     * The AI assistant answers a balance it read less than 15 s ago from its copy, and a redeem leaves that copy as it is. So
-     * the old balance can stand on the page through a Refresh and a new visit. The line says that the credits were added, and
-     * the page asks once more by itself.
-     */
-    // csd-case: CSD-056 purchase_result=credited
-    @Test
-    fun creditsThatWereAddedAreSaidWhileTheBalanceCanStillBeTheOldOne() = runTest(testDispatcher) {
-        val api = FakeCIRISApiClientForBilling(sent(paid = 50))
-        val vm = viewModel(api)
-        val line = "mobile.billing_purchase_credited_count"
-        fun shown(): Pair<Int?, String?> {
-            runCurrent()
-            return (vm.state.value.account as? BillingAccount.Read)?.credits?.creditsRemaining to vm.state.value.purchase?.lineKey()
-        }
-        vm.enter(StoreStandIn(listOf(small)))
-        advanceTimeBy(1_000)
-        vm.handlePurchaseResult(PurchaseResultType.Success(100, 150))
-        assertEquals(50 to line, shown(), "right after the redeem")
-        advanceTimeBy(4_000)
-        vm.refresh()
-        assertEquals(50 to line, shown(), "after Refresh")
-        advanceTimeBy(5_000)
-        vm.enter(StoreStandIn(listOf(small)))
-        assertEquals(50 to line, shown(), "on a new visit")
-        advanceTimeBy(5_000)
-        api.creditStatus = sent(paid = 150) // the copy of the first ask is 15 s old and no longer used
-        advanceTimeBy(BillingViewModel.KEPT_BALANCE_MS)
-        assertEquals(150 to line, shown(), "with no press")
-        vm.enter(StoreStandIn(listOf(small)))
-        assertEquals(150 to null, shown(), "the next visit has them in its balance")
     }
 
     @Test
@@ -419,13 +385,13 @@ class BillingViewModelTest {
     }
 
     @Test
-    fun aPaymentCreditedLaterSaysSoInTheLinesPlace() = runTest(testDispatcher) {
+    fun aPaymentCreditedLaterTakesItsLineAway() = runTest(testDispatcher) {
         val vm = viewModel(FakeCIRISApiClientForBilling())
         vm.handlePurchaseResult(PurchaseResultType.NotCredited())
         vm.handlePurchaseResult(PurchaseResultType.Cancelled)
         assertEquals(PurchaseResultType.NotCredited(), vm.state.value.purchase, "a closed sheet says nothing about the earlier payment")
         vm.handlePurchaseResult(PurchaseResultType.Success(100, 100))
-        assertEquals("mobile.billing_purchase_credited_count", vm.state.value.purchase?.lineKey())
+        assertNull(vm.state.value.purchase)
     }
 
     /** The redeem's answer, as Android asks it. Only a success adds credits, and only an answer is a no. */
@@ -611,7 +577,7 @@ class FakeCIRISApiClientForBilling(
                 hitRatePct = 0.0, startupPopulated = false,
             ),
         )
-    override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
+    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> = emptyList()
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,

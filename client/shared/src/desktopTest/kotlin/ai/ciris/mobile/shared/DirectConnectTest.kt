@@ -219,7 +219,7 @@ class DirectConnectTest {
             assertFalse(h.state.value.saving)
         }
         assertEquals("config.write_failed", DirectConnect.refusalKey("config.write_failed"))
-        assertEquals("config.not_owner", DirectConnect.refusalKey("auth.owner_gate.not_owner"), "the setting's own sentence, not the gate's")
+        assertEquals("config.not_owner", DirectConnect.refusalKey("auth.owner_gate.not_owner"), "the gate's own sentence speaks of contacts")
         assertEquals("config.delegation_denied", DirectConnect.refusalKey("delegation_denied"))
         assertEquals("config.write_failed", DirectConnect.refusalKey("config.something_new"))
     }
@@ -267,8 +267,7 @@ class DirectConnectTest {
     @Test
     fun setupAsksOnceAfterApplyAndNoOtherScreenNamesIt() {
         val src = listOf("src", "shared/src", "client/shared/src").map(::File).first { File(it, "commonMain/kotlin").isDirectory }
-        // "Takes effect the next time CIRIS starts." was written for this setting and says so of any other (PrivateStep.kt).
-        val names = Regex("direct_connect(?!_next_start)|DirectConnect|PortMapping|port-mapping")
+        val names = Regex("direct_connect|DirectConnect|PortMapping|port-mapping")
         val files = src.listFiles()!!.filter { it.name.endsWith("Main") }.flatMap { it.walkTopDown().filter { f -> f.extension == "kt" } }
         assertTrue(files.size > 100, "read ${files.size} files")
         assertEquals(

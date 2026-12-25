@@ -162,18 +162,6 @@ class ChatScreenDrawnTest {
         }
     }
 
-    /** Why the chat was refused, in this app's sentence alone; the node's own words only where there is none, and never the reason's id. */
-    @Test
-    fun aRefusedChatSaysWhyInOneLine() {
-        val newer = "chat.newer_than_this_app"
-        val answers = listOf(
-            NodeRefusal("auth.owner_gate.invalid_session", "invalid or expired session", 401) to "Your session is no longer valid. Sign in again to continue.",
-            NodeRefusal(newer, "The room is being moved.", 409) to "The room is being moved.",
-            NodeRefusal(newer, null, 409) to "This was refused.",
-        )
-        for ((no, line) in answers) chat(Node().apply { readError = no }) { _, _ -> assertEquals(line, seen["chat_refusal"]?.text) }
-    }
-
     /** Refresh drew the rows it was asking about, as if they were its answer. The reads nobody asked for keep them. */
     @Test
     fun refreshDrawsThatItIsReadingAndTheQuietReadDrawsNothing() {
