@@ -3922,6 +3922,7 @@ private fun CIRISAppSession(
                     viewModel = consentObjectsViewModel,
                     onBack = { currentScreen = Screen.Interact },
                     onOpenUserConsent = { currentScreen = Screen.Consent },
+                    hasAgent = clientMode?.isAgent ?: false,
                     // The reasoning-traces opt-in is the Data card's (CSD-039):
                     // one write path, one door. This screen only points at it.
                     onOpenDataSharing = { currentScreen = Screen.DataManagement },

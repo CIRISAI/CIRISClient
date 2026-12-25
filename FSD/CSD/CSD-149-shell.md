@@ -400,7 +400,7 @@ lists them.
 | LayerGlobalCommons | CSD-051 | Rules: Everyone | **More**, this device | what it opens is the node's transport settings (CSD-051 §1) |
 | Trust | CSD-052 | Rules: every circle | **More**, this device | a fact about this install, the same in every circle (CSD-052 §1) |
 | ManageConsent | CSD-053 | Rules: every circle | **Me**, privacy and consent | |
-| Consent | CSD-054 | Rules: every circle | **Me**, privacy and consent | |
+| Consent | CSD-054 | Rules: every circle, agent only | **Me**, privacy and consent | |
 | Delegations | CSD-055 | Rules: every circle | **Me**, who may act for you | it is authority the person has handed out. On a 0.6 node the write cannot land until Persist 62.10 (CIRISClient#441, CIRISServer#995); CSD-055 is where that is said, and #441 asks it to |
 | Billing | CSD-056 | Rules: Communities | **Me**, Billing | what a person pays is about the person |
 | Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
@@ -758,6 +758,12 @@ a tag, so the table of tags above reads neither row.
 | Entry | Opens on | The other cards it holds |
 |---|---|---|
 | Me: My devices | MyDevices | a row each on that page, its last (OwnedAgents) |
+
+**An entry whose page is always opened.**
+
+| Entry | What the page draws besides its rows | Its card |
+|---|---|---|
+| Me: privacy | who is blocked, above the rows, so the page is opened also where it holds one row | CSD-152 |
 
 ## 3. Contracts (who)
 

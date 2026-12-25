@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /** An open chat on a phone has one line at the top: back, its name, its controls and the stop (CSD-149 §2.1). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class OneLineChatBarTest {
     private val drawn get() = FirstRunKit.registered
 
