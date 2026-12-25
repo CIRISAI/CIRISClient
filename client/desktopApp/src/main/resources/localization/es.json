@@ -3820,6 +3820,7 @@
     "users_permissions": "Permisos",
     "users_search_clear": "Limpiar",
     "users_search_placeholder": "Buscar usuarios...",
+    "users_no_name": "Sin nombre",
     "users_status": "Estado",
     "users_user_id": "ID de Usuario",
     "users_wa_role": "WA:{role}",

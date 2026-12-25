@@ -4543,6 +4543,7 @@
     "users_permissions": "Berechtigungen",
     "users_search_clear": "Löschen",
     "users_search_placeholder": "Benutzer durchsuchen...",
+    "users_no_name": "Kein Name",
     "users_status": "Status",
     "users_user_id": "Benutzer-ID",
     "users_wa_role": "WA:{role}",

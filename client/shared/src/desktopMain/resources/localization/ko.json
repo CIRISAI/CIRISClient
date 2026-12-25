@@ -4554,6 +4554,7 @@
     "users_permissions": "권한",
     "users_search_clear": "지우기",
     "users_search_placeholder": "사용자 검색...",
+    "users_no_name": "이름 없음",
     "users_status": "상태",
     "users_user_id": "사용자 ID",
     "users_wa_role": "WA:{role}",

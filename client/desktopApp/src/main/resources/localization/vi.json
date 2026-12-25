@@ -3605,6 +3605,7 @@
     "users_permissions": "Quyền",
     "users_search_clear": "Xóa Tìm kiếm",
     "users_search_placeholder": "Tìm kiếm Người dùng...",
+    "users_no_name": "Không có tên",
     "users_status": "Trạng thái",
     "users_user_id": "ID Người dùng",
     "users_wa_role": "WA:{role}",

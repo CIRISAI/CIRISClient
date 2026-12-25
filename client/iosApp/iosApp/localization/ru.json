@@ -4258,6 +4258,7 @@
     "users_permissions": "Разрешения",
     "users_search_clear": "Очистить",
     "users_search_placeholder": "Поиск пользователей...",
+    "users_no_name": "Имени нет",
     "users_status": "Статус",
     "users_user_id": "ID пользователя",
     "users_wa_role": "WA:{role}",

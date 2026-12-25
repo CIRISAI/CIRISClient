@@ -3487,6 +3487,7 @@
     "users_permissions": "权限",
     "users_search_clear": "清除",
     "users_search_placeholder": "搜索用户...",
+    "users_no_name": "无名称",
     "users_status": "状态",
     "users_user_id": "用户 ID",
     "users_wa_role": "WA:{role}",

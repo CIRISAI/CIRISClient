@@ -3891,6 +3891,7 @@
     "users_permissions": "Дозволи",
     "users_search_clear": "Очистити",
     "users_search_placeholder": "Пошук користувачів...",
+    "users_no_name": "Імені немає",
     "users_status": "Статус",
     "users_user_id": "ID користувача",
     "users_wa_role": "WA:{role}",

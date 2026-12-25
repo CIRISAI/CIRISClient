@@ -4301,6 +4301,7 @@
     "users_permissions": "الصلاحيات",
     "users_search_clear": "مسح",
     "users_search_placeholder": "البحث عن المستخدمين...",
+    "users_no_name": "لا يوجد اسم",
     "users_status": "الحالة",
     "users_user_id": "معرّف المستخدم",
     "users_wa_role": "WA:{role}",

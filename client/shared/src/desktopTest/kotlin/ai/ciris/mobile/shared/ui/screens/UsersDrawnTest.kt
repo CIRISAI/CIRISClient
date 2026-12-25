@@ -107,6 +107,22 @@ class UsersDrawnTest {
         assertEquals(listOf("open bob"), pressed)
     }
 
+    /** A row says a name, a role and whether the account is active. An address and a linked account's name are nobody's to read there. */
+    @Test
+    fun aRowNamesAnAccountAndShowsNoAddress() {
+        val drawn = draw(listed.copy(users = listOf(
+            ada.copy(oauthName = "Ada at her provider", oauthPicture = "https://example.org/ada.png"),
+            bob.copy(userId = "wa-2026-09-24-7F3A9C11", username = null),
+            bob.copy(userId = "blank", username = " "),
+            bob.copy(userId = "address", username = "bob@example.org"),
+        )))
+        assertEquals("Ada", drawn["txt_users_user_name.ada"])
+        assertFalse("txt_users_user_id.ada" in drawn)
+        for (id in listOf("wa-2026-09-24-7F3A9C11", "blank", "address")) assertEquals("No name", drawn["txt_users_user_name.$id"], id)
+        assertEquals("wa-2026-…9C11", drawn["txt_users_user_id.wa-2026-09-24-7F3A9C11"])
+        assertFalse(drawn.values.any { it.orEmpty().let { said -> "@" in said || "provider" in said || "png" in said } }, "$drawn")
+    }
+
     /** Side by side they were squeezed on a phone: the last chip had no width left, and made the row a page high. */
     @Test
     fun onAPhoneTheChipsOfARowWrap() {

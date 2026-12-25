@@ -3527,6 +3527,7 @@
     "users_permissions": "สิทธิ์",
     "users_search_clear": "ล้าง",
     "users_search_placeholder": "ค้นหาผู้ใช้...",
+    "users_no_name": "ไม่มีชื่อ",
     "users_status": "สถานะ",
     "users_user_id": "รหัสผู้ใช้",
     "users_wa_role": "WA:{role}",

@@ -4401,6 +4401,7 @@
     "users_permissions": "ခွင့်ပြုချက်များ",
     "users_search_clear": "ရှင်းလင်းပါ",
     "users_search_placeholder": "အသုံးပြုသူများ ရှာဖွေပါ...",
+    "users_no_name": "အမည် မရှိပါ",
     "users_status": "အခြေအနေ",
     "users_user_id": "အသုံးပြုသူ ID",
     "users_wa_role": "WA:{role}",

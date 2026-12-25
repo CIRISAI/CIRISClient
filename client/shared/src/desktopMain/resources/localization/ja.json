@@ -4182,6 +4182,7 @@
     "users_permissions": "権限",
     "users_search_clear": "クリア",
     "users_search_placeholder": "ユーザーを検索...",
+    "users_no_name": "名前がありません",
     "users_status": "ステータス",
     "users_user_id": "ユーザーID",
     "users_wa_role": "WA：{role}",

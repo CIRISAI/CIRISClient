@@ -3716,6 +3716,7 @@
     "users_permissions": "Permissions",
     "users_search_clear": "Clear",
     "users_search_placeholder": "Search users...",
+    "users_no_name": "No name",
     "users_status": "Status",
     "users_user_id": "User ID",
     "users_wa_role": "WA:{role}",

@@ -4458,6 +4458,7 @@
     "users_permissions": "Permissions",
     "users_search_clear": "Effacer",
     "users_search_placeholder": "Rechercher des utilisateurs...",
+    "users_no_name": "Aucun nom",
     "users_status": "Statut",
     "users_user_id": "ID Utilisateur",
     "users_wa_role": "WA:{role}",
