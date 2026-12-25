@@ -1,5 +1,8 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.localization.LocalLocalization
+import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.ChatItem
 import ai.ciris.mobile.shared.models.chat.chatPlaces
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
@@ -8,6 +11,10 @@ import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.ui.theme.Ground
+import ai.ciris.mobile.shared.ui.theme.TINT_APART
+import ai.ciris.mobile.shared.ui.theme.colourDistance
+import ai.ciris.mobile.shared.ui.theme.ownMessageGround
+import ai.ciris.mobile.shared.ui.theme.warningGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,23 +24,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 
 /**
  * The chat's messages drawn to be looked at (CSD-091 §2.5), on a phone and in a window, on both grounds. With
@@ -43,65 +60,162 @@ class ChatPreviewTest {
     @BeforeTest fun arm() = FirstRunKit.arm()
     @AfterTest fun disarm() = FirstRunKit.disarm()
 
+    /** What each picture shows of a page: its top, its rows, its field. */
     @Composable
-    private fun Page(title: String, line: String, field: String, rows: @Composable () -> Unit) {
+    private fun Page(title: String, line: List<String>, field: String, rows: @Composable () -> Unit) {
         val t = CirisTheme.tokens
         Column(Modifier.fillMaxSize().background(t.ground)) {
-            Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = t.ink)
-                    Text(line, fontSize = 12.sp, color = t.mute)
+                    WhoLine(line, "txt_chat_roster")
                 }
-                Text("Call", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
+                Spacer(Modifier.width(12.dp))
+                Glyph(GlyphName.ANSWER, size = 18.dp, tint = t.brand)
+                Spacer(Modifier.width(6.dp))
+                Text(said("mobile.chat_call"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
                 Spacer(Modifier.width(20.dp))
                 Glyph(GlyphName.MORE, tint = t.dim)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(t.hairline))
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Bottom) { rows() }
             Spacer(Modifier.height(6.dp))
-            ChatField(field, "Write a message", canSend = field.isNotEmpty(), off = null, onDraft = {}, onSend = {}, sendSays = "Send", attachSays = "Attach")
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                ChatField(field, said("mobile.chat_input_hint"), canSend = field.isNotEmpty(), off = null, onDraft = {}, onSend = {}, sendSays = said("mobile.chat_send"), attachSays = said("mobile.chat_attach"))
+            }
         }
     }
 
     @Composable
+    private fun said(key: String, vararg with: Pair<String, String>) = localizedString(key, with.toMap())
+
+    @Composable
+    private fun word(key: String) = Text(said(key), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CirisTheme.tokens.brand, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+
+    private val act = listOf(MessageAct("mi_chat_reply_x", "Reply") {})
+
+    @Composable
+    private fun Row(m: MessageLook, under: (@Composable () -> Unit)? = null) = MessageBubble(m, act, under = under)
+
+    @Composable
     private fun Group() {
-        DayLine("Yesterday", "a")
-        MessageBubble(MessageLook("1", false, "The tomatoes are ready. Who has time on Saturday?", who = "Ada Berg", circle = "ada", circleName = "Ada Berg", last = false), {})
-        MessageBubble(MessageLook("2", false, "I bring crates.", circle = "ada", circleName = "Ada Berg", first = false, time = "18:02"), {})
-        MessageBubble(MessageLook("3", true, "I can come at ten.", time = "18:40", also = "Edited"), {})
-        NoteLine("Sam started a call", "n")
-        DayLine("Today", "b")
-        MessageBubble(MessageLook("4", false, "It looks dry until noon. Water before nine and the soil keeps it.", who = "Ada's AI assistant", circle = "ai", circleName = "A", ai = true, time = "08:15"), {})
-        MessageBubble(MessageLook("5", false, null, who = "Sam Ito", moderates = "moderator", circle = "sam", circleName = "Sam Ito", instead = "Its author withdrew this message.", last = false), {})
-        MessageBubble(MessageLook("6", false, "Here is the plan for the beds.", circle = "sam", circleName = "Sam Ito", first = false, answers = "Who has time on Saturday?", time = "08:21",
-            file = FileLook("beds-2027.pdf", "340 KB", GlyphName.FILE, "Open")), {})
-        MessageBubble(MessageLook("7", true, "Perfect, see you there.", unsent = "Not sent. This device can't reach the others.", failed = true), {})
+        DayLine(said("mobile.chat_yesterday"), "a")
+        Row(MessageLook("1", false, "The tomatoes are ready. Who has time on Saturday?", who = "Ada Berg", circle = "ada", circleName = "Ada Berg", last = false))
+        Row(MessageLook("2", false, "I bring crates.", circle = "ada", circleName = "Ada Berg", first = false, time = "18:02"))
+        Row(MessageLook("3", true, "I can come at ten.", time = "18:40", also = said("mobile.chat_edited")))
+        NoteLine(said("mobile.call_notice", "who" to "Sam Ito"), "n")
+        DayLine(said("mobile.chat_today"), "b")
+        Row(MessageLook("4", false, "It looks dry until noon. Water before nine and the soil keeps it.", who = "Ada's AI assistant", ai = true, time = "08:15"))
+        Row(MessageLook("5", false, null, who = "Sam Ito", moderates = said("mobile.chat_moderator_badge"), circle = "sam", circleName = "Sam Ito", instead = said("mobile.chat_unopened_withdrawn"), last = false))
+        Row(MessageLook("6", false, "Here is the plan for the beds.", circle = "sam", circleName = "Sam Ito", first = false, answers = "Who has time on Saturday?", time = "08:21",
+            file = FileLook("beds-2027.pdf", "340 KB", GlyphName.FILE, said("mobile.files_open"))))
+        Row(MessageLook("7", true, "Perfect, see you there.", time = "08:30"))
     }
 
     @Composable
-    private fun Pair() {
-        DayLine("Today", "a")
-        MessageBubble(MessageLook("1", false, "Did the node come back up?", last = false), {})
-        MessageBubble(MessageLook("2", false, "I restarted it from here and it asked for nothing, so I think the update went through on its own. Tell me if anything looks different on your side, the lists should be the same as before.", first = false, time = "14:02"), {})
-        MessageBubble(MessageLook("3", true, "Yes, everything is there.", last = false), {})
-        MessageBubble(MessageLook("4", true, null, first = false, file = FileLook("garden.jpg", "2 MB", GlyphName.PHOTO, "Open"), time = "14:05"), {})
-        MessageBubble(MessageLook("5", false, null, alarm = "This message's seal doesn't match, so it was not opened.", time = "14:06"), {})
-        MessageBubble(MessageLook("6", true, "Strange. Send it again?", time = "14:07"), {})
+    private fun Two() {
+        DayLine(said("mobile.chat_today"), "a")
+        Row(MessageLook("1", false, "Did you get home well?", last = false))
+        Row(MessageLook("2", false, "The rain only began when I was on the stairs, so I was lucky. Your scarf is still here, I put it by the door. Tell me when you pass by, or I bring it on Saturday.", first = false, time = "14:02"))
+        Row(MessageLook("3", true, "Yes, and dry. Saturday is fine.", last = false))
+        Row(MessageLook("4", true, null, first = false, file = FileLook("garden.jpg", "2 MB", GlyphName.PHOTO, said("mobile.files_open")), time = "14:05"))
+        Row(MessageLook("5", false, null, alarm = said("mobile.chat_unopened_seal_mismatch"), time = "14:06"))
+        Row(MessageLook("6", true, "That one didn't open here. Send it again?", time = "14:07"))
     }
+
+    /** On its way, not sent, a picture that came, one that is coming, a flagged one, and the line about members not known yet. */
+    @Composable
+    private fun States() {
+        val t = CirisTheme.tokens
+        Text(said("mobile.block_members_unknown"), fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        DayLine(said("mobile.chat_today"), "a")
+        Row(MessageLook("1", false, "The beds this morning.", who = "Ada Berg", circle = "ada", circleName = "Ada Berg", picture = PictureLook("beds.jpg", 1.5f, garden), last = false))
+        Row(MessageLook("2", false, null, circle = "ada", circleName = "Ada Berg", first = false, picture = PictureLook("shed.jpg", 2.2f, null, said("mobile.state_loading")), time = "09:12"))
+        Row(MessageLook("3", false, null, who = "Sam Ito", circle = "sam", circleName = "Sam Ito", instead = said("mobile.moderation_held_flag", "class" to "potentially harmful"), time = "09:20")) { word("mobile.moderation_reveal") }
+        Row(MessageLook("4", true, "Nobody was there, I left the crates by the gate.", unsent = said("mobile.chat_sending")))
+        Row(MessageLook("5", true, "Is Saturday still on?", unsent = said("mobile.chat_not_sent") + ". " + said("mobile.chat_no_answer"), failed = true)) {
+            Row { word("mobile.common_try_again"); Text(said("mobile.common_remove"), fontSize = 14.sp, color = t.dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
+        }
+    }
+
+    @Composable
+    private fun Arabic() {
+        DayLine(said("mobile.chat_today"), "a")
+        Row(MessageLook("1", false, "الطماطم جاهزة. من لديه وقت يوم السبت؟", who = "ليلى حداد", circle = "ada", circleName = "ليلى حداد", last = false))
+        Row(MessageLook("2", false, "سأحضر الصناديق.", circle = "ada", circleName = "ليلى حداد", first = false, time = "09:02"))
+        Row(MessageLook("3", true, "يمكنني المجيء في العاشرة.", time = "09:05", also = said("mobile.chat_edited")))
+        Row(MessageLook("4", false, "سيبقى الجو جافًا حتى الظهر.", who = "مساعد الذكاء الاصطناعي", ai = true, time = "09:10"))
+        Row(MessageLook("5", false, "هذه خطة الأحواض.", who = "سامي", moderates = said("mobile.chat_moderator_badge"), circle = "sam", circleName = "سامي", answers = "من لديه وقت يوم السبت؟", time = "09:21",
+            file = FileLook("beds-2027.pdf", "340 KB", GlyphName.FILE, said("mobile.files_open"))))
+        Row(MessageLook("6", true, "رائع، أراكم هناك.", unsent = said("mobile.chat_sending")))
+    }
+
+    /** A made-up picture: a sky and beds. */
+    private val garden by lazy {
+        ImageBitmap(300, 200).also { b ->
+            Canvas(b).apply {
+                drawRect(0f, 0f, 300f, 200f, Paint().apply { color = Color(0xFFBFD7E6) })
+                drawRect(0f, 90f, 300f, 200f, Paint().apply { color = Color(0xFF6E8F4E) })
+                for (n in 0..3) drawRect(20f + n * 70, 120f, 65f + n * 70, 190f, Paint().apply { color = Color(0xFF5A4632) })
+            }
+        }
+    }
+
+    private val words = mutableMapOf<String, LocalizationManager>()
+    private fun wordsIn(lang: String) = if (lang == "en") FirstRunKit.english else words.getOrPut(lang) { CallPageRig.language(lang) }
+
+    private fun draw(name: String, w: Int, h: Int, density: Float, last: String, ground: Ground, lang: String = "en", font: Float = 1f, page: @Composable () -> Unit) {
+        val out = System.getenv("CIRIS_CHAT_PREVIEW")?.let { File(it) }
+        FirstRunKit.Scene(w, h, density, font) {
+            CompositionLocalProvider(LocalLocalization provides wordsIn(lang), LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                CirisTheme(ground, ColorTheme.DEFAULT, content = page)
+            }
+        }.use { s ->
+            s.frames(3)
+            assertTrue("card_menu_$last" in FirstRunKit.registered, "$name: ${FirstRunKit.registered.keys}")
+            out?.let { FirstRunKit.writePng(s.last!!, File(it, "$name.png")) }
+        }
+    }
+
+    private val who = listOf("3 people and Ada's AI assistant · Ada Berg, Sam Ito", "3 people and Ada's AI assistant", "4 members")
 
     @Test
     fun aPhoneAndAWindowOnBothGrounds() {
-        val out = System.getenv("CIRIS_CHAT_PREVIEW")?.let { File(it) }
         for (ground in Ground.entries) {
             val name = if (ground == Ground.PAPER) "light" else "dark"
-            FirstRunKit.Scene(390, 844, 2f) { CirisTheme(ground, ColorTheme.DEFAULT) { Page("The plot", "4 people: Ada, Sam, Ada's AI assistant and you", "") { Group() } } }.use { s ->
-                s.frames(3); assertTrue("card_message_7" in FirstRunKit.registered)
-                out?.let { FirstRunKit.writePng(s.last!!, File(it, "phone-$name.png")) }
+            draw("phone-$name", 390, 844, 2f, "7", ground) { Page("The plot", who, "") { Group() } }
+            draw("window-$name", 900, 640, 1.5f, "6", ground) { Page("Ada Berg", listOf("You and Ada Berg"), "On its way") { Two() } }
+            draw("states-$name", 390, 1000, 2f, "5", ground) { Page("The plot", who, "") { States() } }
+        }
+        draw("arabic", 390, 844, 2f, "6", Ground.PAPER, "ar") { Page("الحديقة", listOf("3 أعضاء · ليلى حداد, سامي", "3 أعضاء"), "") { Arabic() } }
+        draw("large-text", 390, 1500, 2f, "7", Ground.PAPER, font = 2f) { Page("The plot", who, "") { Group() } }
+    }
+
+    /** The names go before the line is cut, and the numbers stay. */
+    @Test
+    fun aLineThatDoesNotFitLosesTheNamesAndNotItsEnd() {
+        for ((w, line) in listOf(600 to who[0], 220 to who[1], 90 to who[2])) {
+            FirstRunKit.Scene(w, 60, 1f) { CirisTheme(Ground.PAPER, ColorTheme.DEFAULT) { WhoLine(who, "txt_chat_roster") } }.use { s ->
+                s.frames(2); assertEquals(line, FirstRunKit.registered["txt_chat_roster"]?.text, "at $w")
             }
-            FirstRunKit.Scene(900, 640, 1.5f) { CirisTheme(ground, ColorTheme.DEFAULT) { Page("Ada Berg", "You and Ada Berg", "On its way") { Pair() } } }.use { s ->
-                s.frames(3); assertTrue("card_message_6" in FirstRunKit.registered)
-                out?.let { FirstRunKit.writePng(s.last!!, File(it, "window-$name.png")) }
-            }
+        }
+    }
+
+    /** One's own message never looks like one that failed, whatever the theme. */
+    @Test
+    fun oneSOwnMessageIsNeverTheColourOfAWarning() {
+        for (ground in Ground.entries) for (theme in ColorTheme.entries) {
+            val t = ground.tokens
+            val own = t.ownMessageGround(theme.primary)
+            assertTrue(colourDistance(own, t.warningGround()) >= TINT_APART, "$theme on $ground: ${colourDistance(own, t.warningGround())}")
+            assertTrue(colourDistance(own, t.ground) >= 0.02f, "$theme on $ground can't be told from the page")
+            val (light, dark) = listOf(own.luminance(), t.ink.luminance()).let { maxOf(it[0], it[1]) to minOf(it[0], it[1]) }
+            assertTrue((light + 0.05f) / (dark + 0.05f) >= 7f, "$theme on $ground: the words don't read")
+        }
+        // The red theme is why the rule is there: its own tint would be taken for one.
+        for (ground in Ground.entries) {
+            val t = ground.tokens
+            assertTrue(colourDistance(ColorTheme.SCARLET.primary.copy(alpha = 0.16f).compositeOver(t.sunken), t.warningGround()) < TINT_APART)
         }
     }
 

@@ -249,6 +249,42 @@ Press_file_added_open ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_files_open_true(st)}}
 
+Press_select ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_message_more ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_picture_open ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_details_copy ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_details_close ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_picture_close ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_attachment_open ==
     /\ st.sheet = "none"
     /\ (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true"))
@@ -287,6 +323,12 @@ Next ==
     \/ Press_pick_file
     \/ Press_attachment_remove
     \/ Press_file_added_open
+    \/ Press_select
+    \/ Press_message_more
+    \/ Press_picture_open
+    \/ Press_details_copy
+    \/ Press_details_close
+    \/ Press_picture_close
     \/ Press_attachment_open
 Spec == Init /\ [][Next]_st
 
@@ -336,6 +378,8 @@ Inv_L3_invite_not_sent_honest_zero ==
     /\ (((st.r_room = "ok") /\ (st.c_room_invite_refused = "true")) => st.r_room = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
+    /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")
     /\ ((((((st.r_room = "ok") /\ (~(st.c_room_refused = "true"))) /\ (st.c_room_phase = "open")) /\ (st.c_room_any = "true")) /\ (st.c_room_extras = "true")) => st.r_room = "ok")

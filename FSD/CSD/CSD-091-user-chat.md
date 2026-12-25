@@ -328,7 +328,7 @@ are what the gate reads, and §5 has its lines):
    (`mobile.state_loading` on the first read of a visit, and `mobile.chat_refresh_reason_loading`, which says
    "again", on a later one; Refresh says the same); its read was refused, by that refusal's own sentence, or the
    room isn't open (`mobile.chat_send_reason_room_not_open`); there is nothing to send
-   (`mobile.chat_send_reason_empty`); the message is too long. A held message's Try again is off in the first
+   (`mobile.chat_input_hint`, which the empty field says itself); the message is too long. A held message's Try again is off in the first
    two cases, and says the same. The edit's Send reason
    (`txt_chat_save_replace_reason`) sits with Replace under the fence.
 5. **The contact is removed and the chat stays.** On a node that names
@@ -612,6 +612,8 @@ defs:
 flow: chat
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatMessages.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatDetails.kt
 instances:
   - id: room
     primitive: StateBlock
@@ -626,15 +628,15 @@ instances:
       empty:     "open_room and not room.any"
       populated: "open_room and room.any"
     was: {loading: chat_loading, error: chat_refusal, refused: chat_refusal, waiting: chat_pair_waiting, empty: chat_empty, populated: chat_transcript}
-  - {id: row, primitive: Transcript, of: room, per: message, present: populated, was: "chat_msg_${message.attestationId}"}
+  - {id: row, primitive: Transcript, of: room, per: message, present: populated, was: "chat_msg_$id"}
   - {id: system, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "chat_note_${message.attestationId}"}
   - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: "populated and room.extras", was: "note_chat_file_added.${row.entry.attestationId}"}
   # A `chat:call:v1` row: no words, drawn as the line "{who} started a call" (mobile.call_notice).
   - {id: call_note, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "note_chat_call.${message.attestationId}"}
   # 0.6: the file a message carries inside itself, by its name and size. Its bytes are not in the transcript.
-  - {id: inline_file, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_inline_file.${message.attestationId}"}
+  - {id: inline_file, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_inline_file.$id"}
   # 0.6: what a message answers, above its words: that message's words, or that it is an earlier one.
-  - {id: reply_to, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_reply_to.${message.attestationId}"}
+  - {id: reply_to, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_reply_to.$id"}
   # 0.6: the opener's invitation did not leave. The node's reason, by id, above the room's block.
   - id: invite_not_sent
     primitive: StateBlock
@@ -643,10 +645,13 @@ instances:
     states:
       refused: "room = ok and room.invite_refused"
     was: {refused: state_chat_invite_not_sent}
-  - {id: duty_badge, primitive: Chip, of: room, per: message, present: "populated and room.extras", was: "chat_msg_duty_badge_${message.attestationId}"}
-  - {id: unopened, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_msg_unopened_${message.attestationId}"}
-  - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_${message.attestationId}"}
+  - {id: duty_badge, primitive: Chip, of: room, per: message, present: "populated and room.extras", was: "chat_msg_duty_badge_${m.id}"}
+  - {id: unopened, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_msg_unopened_${m.id}"}
+  - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_$id"}
   # In the place of what somebody wrote whom this device refuses (CSD-152): one line, with Show and Hide.
+  # The day's own line, over its first message.
+  - {id: day, primitive: FieldRow, of: room, per: day, present: "populated and room.extras", was: "txt_chat_day.$it"}
+  - {id: time, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_chat_time.${m.id}"}
   - {id: blocked, primitive: FieldRow, of: room, per: row, present: "populated and room.extras", was: "txt_chat_blocked.$key"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
   # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
@@ -662,6 +667,9 @@ instances:
   - {id: revise_note, primitive: FieldRow, present: revise_note}
   # CSD-065's RevealConfirm, over a withheld row.
   - {id: reveal_confirm, primitive: CardShell, present: revealing}
+  # What proves a message, from its menu, and a picture's safe copy, whole. The model holds neither as open.
+  - {id: details, primitive: CardShell, was: sheet_chat_details}
+  - {id: picture, primitive: CardShell, was: sheet_chat_picture}
   - {id: length_counter, primitive: FieldRow, present: "draft != blank and not joining", was: chat_length_counter}
   - {id: body, primitive: Field, var: draft, present: "not joining"}
   - {id: room_files, primitive: CardShell, present: "files_open and room = ok", was: chat_room_files_panel}
@@ -716,7 +724,7 @@ acts:
   - id: send
     present: "not joining"
     enabled: "(draft != blank or attached) and open_room"
-    reason: mobile.chat_send_reason_empty
+    reason: mobile.chat_input_hint
     shows: [attached]
     effect:
       - issue: send
@@ -743,6 +751,7 @@ acts:
         on_fail: [{ask: room}]
   - {id: unsent_remove, per: held, was: "btn_chat_unsent_remove.$id", present: "unsent and not joining", effect: [{set: {unsent: false, send_result: none}}]}
   # One step, from the message's menu (mi_chat_withdraw_<code>_<id>, mi_chat_recant_<code>_<id>); the note says what it did.
+  # On one's own messages only: the menu of another's doesn't have it.
   - id: withdraw
     per: message
     present: populated
@@ -777,12 +786,12 @@ acts:
         on_fail: [{set: {revise_note: true}}, {ask: room}]
   # CSD-065 §2.4: see one withheld row. The sheet and its route are CSD-065's; on 0.6 since 0.7.7. Drawn only where the
   # node says this viewer may see it (`moderation.may_reveal`, absent on an older node).
-  - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_${message.attestationId}"}
+  - {id: reveal, per: message, present: "populated and room.extras", effect: [{set: {revealing: true}}], was: "btn_moderation_reveal_$id"}
   - {id: reveal_close, present: revealing, effect: [{set: {revealing: false}}]}
   # Take that choice back, one step: only on a message this viewer chose to see, on a device that names `room:moderation`.
   - id: hide_again
     per: message
-    was: "btn_chat_hide_again.${message.attestationId}"
+    was: "btn_chat_hide_again.$id"
     present: "populated and room.extras"
     effect:
       - issue: hide
@@ -800,7 +809,14 @@ acts:
   - {id: pick_file, present: "files_open and room = ok", effect: [{set: {attached: true, files_open: false}}]}
   - {id: attachment_remove, present: "attached and not joining", effect: [{set: {attached: false}}]}
   - {id: file_added_open, per: file, present: "populated and room.extras", effect: [{set: {files_open: true}}], was: "btn_chat_file_added_open.${row.entry.attestationId}"}
-  - {id: attachment_open, per: message, present: "populated and room.extras", effect: [{set: {files_open: true}}], was: "btn_chat_attachment_${message.attestationId}"}
+  # The message's menu: Copy and Select text ask nothing, and Details opens `sheet_chat_details`. Reply is under the fence.
+  - {id: select, per: message, present: "populated and room.extras", effect: []}
+  - {id: message_more, per: message, present: "populated and room.extras", effect: [], was: "btn_chat_message_more.${m.id}"}
+  - {id: picture_open, per: message, present: "populated and room.extras", effect: [], was: "media_chat_picture.${m.id}"}
+  - {id: details_copy, per: id, present: "populated and room.extras", effect: [], was: [btn_chat_details_copy_id, btn_chat_details_copy_author, btn_chat_details_copy_device]}
+  - {id: details_close, present: "populated and room.extras", effect: []}
+  - {id: picture_close, present: "populated and room.extras", effect: []}
+  - {id: attachment_open, per: message, present: "populated and room.extras", effect: [{set: {files_open: true}}], was: "btn_chat_attachment_$id"}
 ```
 
 **Draft, not gated: Replace.** This fence is not a `csd:` block, so `check_csd5.py`
@@ -821,6 +837,8 @@ writes:
 view:
   # The ids are the Kotlin tags, where the gate reads a drafted instance from the tag (no `_chat_` in the middle).
   - {id: chat_editing_banner, primitive: FieldRow, present: "editing and not joining"}
+  # What the next message answers. It only adds `reply_to` to `send`, and the model has no state for it yet.
+  - {id: replying, primitive: FieldRow}
   # What this person calls the room (CIRISClient#380): live, described in §2, not yet in the gated blocks.
   # `rename` is the top bar's control (`btn_chat_rename`) and the sheet it opens (`sheet_chat_rename`, `input_chat_rename`).
   - {id: rename, primitive: CardShell}
@@ -831,6 +849,8 @@ view:
 acts:
   - {id: save_replace, present: "not joining and editing", enabled: "draft != blank and open_room", reason: mobile.chat_replace_reason_empty,
      effect: [{issue: save_replace, on_ok: [{set: {draft: blank, editing: false}}, {ask: room}], on_refused: [{set: {write_refused: true}}], on_fail: [{set: {revise_note: true}}, {ask: room}]}]}
+  - {id: reply, per: message, present: "populated and open_room", effect: []}
+  - {id: reply_cancel, present: "not joining", effect: []}
   - {id: edit_cancel, present: "editing and not joining", effect: [{set: {editing: false, draft: blank}}]}
   - {id: replace, per: message, present: populated, enabled: "room.ops", reason: mobile.chat_op_not_permitted, effect: [{set: {editing: true}}]}
 ```
@@ -1105,22 +1125,25 @@ formal model (pinned in `packaging/model/`) and held to it by
 
 ### 2.5 How a message looks
 
-**Status:** designed 2026-12-24 at the owner's word: "make it look like a proper app". A first look is drawn
-(`ui/screens/ChatMessages.kt` from plain values, `models/chat/ChatLines.kt` decides what stands together,
-`ChatPreviewTest` draws it on a phone and in a window, light and dark). **Not in the chat yet:** `ChatScreen.kt` draws
-the old rows until the owner has seen this. Where an earlier paragraph says how a row is drawn, this section replaces it
-then; what each line says, and when, stays. The page with the pictures: `docs/design/chat/index.html`.
+**Status:** built 2026-12-24 at the owner's word: "make it look like a proper app". `ui/screens/ChatMessages.kt` draws
+it from plain values, `ChatScreen.kt` says what those are, and `models/chat/ChatLines.kt` decides what stands together.
+`ChatPreviewTest` draws it on a phone and in a window, light and dark, right to left and at twice the text size; the
+pictures are on `docs/design/chat/index.html`. Where an earlier paragraph says how a row is drawn, this section replaces
+it; what each line says, and when, stays.
 
 **A message is who, what and when.** Everything that proves it is one press away and not on it.
 
 | | |
 |---|---|
-| **Sides** | One's own at the end side, everybody else's at the start side, in the reading direction. One's own have the tint of the theme the person chose; the others the card's ground with a hairline |
+| **Sides** | One's own at the end side, everybody else's at the start side, in the reading direction. One's own have a soft tint of the theme the person chose, and Send has the same; the others the card's ground with a hairline |
+| **Colour** | Where a theme's tint comes near the ground of a warning, as in the red one, one's own messages are neutral instead: they must never look like one that failed. `ownMessageGround` decides it by how far apart the two look, and a test holds it for every theme on both grounds |
 | **Runs** | One person's messages with nothing between them, on one day and no more than five minutes apart, stand close together. The first has the name, the last the time and the circle with the initials (`chatPlaces`, with its own test). A message without a readable time stands by itself: it is never given a neighbour's |
 | **Who** | In a room of more than two, once for each run. In a chat of two not at all: the title says it. Whoever writes as an AI is always named, with the assistant's mark, in a chat of two as well |
 | **When** | "14:05" under a run, and the day in a line of its own: "Today", "Yesterday", or the date |
 | **Width** | At most four fifths of a phone and 520 dp in a window |
-| **The menu** | A press on the message. On a computer its three dots show while the mouse or the keyboard is on it. A long press selects the words, as before (CIRISClient#586). Details is its first item |
+| **The menu** | Not on a tap: people tap while they scroll and read. A long press opens it, and with a pointer a right click or the "…" beside the message, which shows under the mouse and on keyboard focus. A screen reader has it as an action of the message. In it: Reply, Copy, Select text, then what else may be done, and Details last. Withdraw, Recant and Replace stand only on one's own messages |
+| **A tap** | Opens what is a thing of its own: a file, a picture, the message that is quoted |
+| **An AI assistant** | Has its own mark where a person has a circle: another shape, a star in it, no letters, no shield. Its words say "AI assistant" beside it |
 
 **What stays on the message, because it changes what a person should think of it:** "Sending…", "Not sent" and why, with
 Try again and Remove; "Edited"; that its author withdrew it, or says it was false; that it is held, why, and Show it or
@@ -1154,7 +1177,17 @@ matches" only where the node said so.
 
 **The field.** An empty field has its own hint, "Write a message", and that is the reason Send is off (L5: a disabled act
 names its reason where a person sees it, `txt_chat_send_reason`). Any other reason stands under the field as before: the
-room isn't open, the message is too long. Send is a round button with its name for a screen reader.
+room isn't open, the message is too long. Send is a round button and Attach a paperclip, each with its name for a screen
+reader.
+
+**Reply.** From the menu, on a 0.6 node, on a live message. A line over the field says what is being answered
+(`txt_chat_replying`), with Cancel. It goes out as `reply_to` on the send route (`src/communities.rs`), and a message that
+didn't leave keeps what it answers when it is sent again.
+
+**The line under the title of a group** never counts an AI assistant as a person: "3 people and Ada's AI assistant", "3
+people, 2 AI assistants". It is never cut: where the names don't fit, only the numbers are said (`WhoLine`). A 0.6 node does
+not say which member is an AI (`author_kind` is `voice` for every member of a private room), so there the line says "4
+members", which is true of all of them. *Asked of CIRISServer:* the kind of each member on the room's row.
 
 **Pictures.** The place for a picture is there; the picture waits for the node. The client draws only bytes the person's
 own node encoded anew (CC 5.3.2.12, CSD-007 `picture-not-drawn`), and no released node serves them. So the place opens on

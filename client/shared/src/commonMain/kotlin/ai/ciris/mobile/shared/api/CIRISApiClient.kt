@@ -3478,6 +3478,7 @@ class CIRISApiClient internal constructor(
         contentType: String? = null,
         attachmentId: String? = null,
         nodeUrl: String = LOCAL_NODE_URL,
+        replyTo: String? = null,
     ): SendChatMessageResult {
         val method = "sendChatMessage"
         logInfo(method, "POST $nodeUrl/v1/chat/$communityId/messages bytes=${body.length}")
@@ -3487,6 +3488,7 @@ class CIRISApiClient internal constructor(
                 put("body", body)
                 contentType?.let { put("content_type", it) }
                 attachmentId?.let { put("attachment_attestation_id", it) }
+                replyTo?.let { put("reply_to", it) }
             }
             val response = client.post("$nodeUrl/v1/chat/$communityId/messages") {
                 authHeader()?.let { header("Authorization", it) }

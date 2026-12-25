@@ -88,6 +88,7 @@ class ChatScreenDrawnTest {
             readError?.let { throw it }
             return ChatTranscript(communityId = communityId, messages = rows, total = rows.size, ready = true, acceptsAttachments = true)
         }
+        override suspend fun reply(nodeUrl: String, communityId: String, body: String, replyTo: String) = send(nodeUrl, communityId, "$body>$replyTo")
         override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult {
             sent += body
             sendError?.let { throw it }
@@ -320,6 +321,44 @@ class ChatScreenDrawnTest {
             assertFalse("txt_chat_reply_to.m1" in seen)
             assertTrue(seen["txt_chat_inline_file.m4"]?.text.orEmpty().startsWith("peas.jpg"), "${seen["txt_chat_inline_file.m4"]?.text}")
             assertFalse("chat_msg_m5" in seen, "a reaction is no empty message")
+        }
+    }
+
+    /** Reply goes with the message it answers, and only that one; Copy, Select text and Details are on every message. */
+    @Test
+    fun aReplySaysWhatItAnswersAndTheMenuHoldsNoActThatIsNotOnes() {
+        val node = Node().apply { messages = listOf(said("m1", "Shall we plant peas?")) }
+        chat(node) { vm, look ->
+            press("card_menu_m1"); look()
+            assertTrue(listOf("mi_chat_reply_m1", "mi_op_copy_m1", "mi_chat_select_m1", "mi_op_view_m1").all { it in seen }, "${seen.keys.sorted()}")
+            assertFalse(seen.keys.any { it.startsWith("mi_op_withdraw") || it.startsWith("mi_op_supersede") || it.startsWith("mi_op_recant") }, "another's message is theirs to change")
+            press("mi_chat_reply_m1"); look()
+            assertEquals("In reply to: Shall we plant peas?", seen["txt_chat_replying"]?.text)
+            vm.setDraft("Yes"); look()
+            press("btn_chat_send"); look()
+            assertEquals(listOf("Yes>m1"), node.sent)
+            assertFalse("txt_chat_replying" in seen)
+            vm.setDraft("And beans"); look()
+            press("btn_chat_send"); look()
+            assertEquals(listOf("Yes>m1", "And beans"), node.sent, "the next one answers nothing")
+            press("card_menu_m1"); look(); press("mi_op_view_m1"); look()
+            assertTrue("sheet_chat_details" in seen && "txt_provenance_message_m1" in seen)
+            press("btn_chat_details_close"); look()
+        }
+    }
+
+    /** What didn't leave stands in the conversation, where it was written, with the way to send it again. */
+    @Test
+    fun aMessageThatWasNotSentStandsAtTheEndOfTheConversation() {
+        val node = Node().apply { sendError = NodeRefusal("chat.message_too_large", "too long", 413) }
+        chat(node) { vm, look ->
+            vm.setDraft("hello"); look(); press("btn_chat_send"); look()
+            val tag = seen.keys.single { it.startsWith("txt_chat_unsent.") }
+            assertTrue(seen.getValue(tag).y > seen.getValue("chat_msg_m1").y && seen.getValue(tag).y < seen.getValue("input_chat_body").y)
+            node.sendError = null
+            press(tag.replace("txt_chat_unsent.", "btn_chat_unsent_retry.")); look()
+            assertFalse(tag in seen)
+            assertEquals(listOf("hello", "hello"), node.sent)
         }
     }
 

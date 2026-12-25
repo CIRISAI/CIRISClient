@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.decodeToImageBitmap
 
 /** `size=info` of a picture's safe copy: enough to keep its room before it is there. */
 @Serializable
@@ -115,3 +116,8 @@ class ChatPictures(
         }
     }
 }
+
+/** The pictures of [room], from the person's own node. */
+@OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
+fun chatPicturesOf(room: String, client: ai.ciris.mobile.shared.api.CIRISApiClient, nodeUrl: String): ChatPictures =
+    ChatPictures(room, client.pictureSource(nodeUrl), decode = { it.decodeToImageBitmap() })
