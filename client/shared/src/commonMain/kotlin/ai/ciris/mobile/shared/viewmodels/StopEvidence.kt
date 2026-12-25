@@ -5,7 +5,7 @@ import ai.ciris.mobile.shared.api.NodeHealth
 
 /**
  * What one read says of an AI assistant that was asked to stop (CSD-145 section 2.1, where each answer has its place in
- * the server's and the assistant's source). Only [NOBODY] leads to "stopped", and only two in a row.
+ * the server's and the assistant's source). Only [NOBODY] leads to "stopped", and only over [STOP_REFUSALS_APART_MS].
  */
 internal enum class StopEvidence {
     /** It answers, so it runs. */
@@ -19,6 +19,45 @@ internal enum class StopEvidence {
 
     /** Nothing can be told from it. Never a sign of a stop, nor that it runs. */
     NOTHING,
+}
+
+/**
+ * How far apart the first and the last of the reads that found nobody lie before the assistant is said to have stopped.
+ * An embedded device closes its port before the assistant's process ends: measured on a computer (assistant 3.1.2, device
+ * 0.7.8), the port refused 5.2 s after the stop and the process ended at 6.5 s (CSD-145 section 2.1).
+ */
+internal const val STOP_REFUSALS_APART_MS = 3_000L
+
+/**
+ * Asks until it is known, or until [within] has passed. Stopped: every read over [apart] found nobody. One that is
+ * answered, or tells nothing, begins that anew. While it isn't settled whether somebody is there, the time is given.
+ */
+internal suspend fun whatBecameOfTheStop(
+    within: Long,
+    every: Long,
+    apart: Long,
+    now: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
+    ask: suspend () -> StopEvidence,
+): StopOutcome {
+    var nobodySince: Long? = null
+    val deadline = now() + within
+    while (true) {
+        val asked = now()
+        val found = ask()
+        if (found == StopEvidence.NOBODY) {
+            val since = nobodySince
+            // From the end of the first such read to the beginning of this one: a slow read counts for nothing.
+            if (since == null) nobodySince = now() else if (asked - since >= apart) return StopOutcome.STOPPED
+        } else {
+            nobodySince = null
+            if (now() >= deadline) return when (found) {
+                StopEvidence.ANSWERS -> StopOutcome.STILL_RUNNING
+                StopEvidence.ENDING -> StopOutcome.STILL_ENDING
+                else -> StopOutcome.UNCLEAR
+            }
+        }
+        kotlinx.coroutines.delay(every)
+    }
 }
 
 /**
