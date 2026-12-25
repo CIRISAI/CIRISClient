@@ -91,7 +91,7 @@ class ChatZeroSixTest {
     private fun named(at: Named) = UserChatViewModel(
         CIRISApiClient(baseUrl = "http://agent.invalid"), { "http://node.invalid" }, ZeroSixChat(), { NodeEdition.EDITION_2 },
         roomRow = { _, id -> at.rows++; ai.ciris.mobile.shared.models.federation.CommunityRoom(communityId = id, memberCount = 2, isPairRoom = true, chatWith = "peer") },
-        contactNames = { at.names }, driveAt = { node -> PagedDrive(node) }, // no network: a repeat waits for the files too
+        contactNames = { at.names },
     ).also { made += it; it.enter("room-1", "peer") }
     private fun UserChatViewModel.calls(): String? = (roster.value as? ai.ciris.mobile.shared.models.chat.RoomRosterRead.Known)?.aliases?.get("peer")
 

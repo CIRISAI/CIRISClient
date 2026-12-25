@@ -1,9 +1,4 @@
 {
- "state": "CIRISClient",
- "tests": [
-  "*ChatZeroSix*",
-  "*RoomFilesInChat*",
-  "*UserChatViewModel*",
-  "*ChatScreen*"
- ]
+ "state": "eng",
+ "tests": []
 }

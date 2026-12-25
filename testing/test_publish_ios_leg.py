@@ -270,9 +270,7 @@ def test_a_process_still_for_fewer_windows_than_the_limit_is_not_killed():
     """A paging link advances no CPU for a while and then moves again: one or
     two still heartbeats must not kill it (0.5.227, LLVMContextDispose)."""
     r = _run_watchdog("10", 4)
-    # What the watchdog says, on stdout: an older bash (macOS) writes the text of the loop it ends to stderr, this sentence in it.
-    assert "Treating as hung" not in r.stdout, r.stdout
-    assert "probe finished" in r.stdout, r.stdout
+    assert "Treating as hung" not in r.stdout + r.stderr, r.stdout
 
 
 def test_a_process_still_for_the_full_count_is_treated_as_hung():

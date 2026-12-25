@@ -44,7 +44,7 @@ private class OneRoomChat : ChatApi {
 }
 
 /** Two pages of one room's files; records which node it was made for and every `after` asked. */
-internal class PagedDrive(val node: String) : DriveApi {
+private class PagedDrive(val node: String) : DriveApi {
     val afters = mutableListOf<String?>()
     private fun file(id: String, at: String) = DriveEntry(
         cohort = "community", roomId = ROOM_A, attestationId = id, authorKeyId = "bob-key",

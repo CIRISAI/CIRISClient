@@ -160,8 +160,9 @@ class DelegationsViewModelTest {
 
     @Test
     fun anOwnerSessionFailureSaysSignInWhateverTheNodesSentence() {
-        val msg = DelegationsViewModel.failure(NodeRefusal(null, "missing bearer session token", 401), "revoke")
-        assertEquals("Sign in as the owner first.", msg)
+        // By the bundle's key: no words are loaded here.
+        assertEquals("auth.session_expired", DelegationsViewModel.failure(NodeRefusal(null, "missing bearer session token", 401)))
+        assertEquals("mobile.data_act_no_answer", DelegationsViewModel.failure(IllegalStateException("java.net.ConnectException: 10.0.0.1")))
     }
 
     @Test
