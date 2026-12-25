@@ -189,6 +189,7 @@ class BlockAndFlagDrawnTest {
             for (later in listOf<() -> CommunityRoom>({ unknown }, { throw ai.ciris.mobile.shared.api.NodeRefusal(null, null, 502) })) {
                 says = later
                 repeat(ai.ciris.mobile.shared.viewmodels.ROOM_ROW_EVERY + 1) { val p = chatVm!!.poll(); s.until("read again") { p?.isActive != true } }
+                assertTrue(chatVm!!.roster.value is ai.ciris.mobile.shared.models.chat.RoomRosterRead.Known, "a quiet read that failed takes nobody off the page: ${chatVm!!.roster.value}")
                 chatVm!!.refresh()
                 s.until("read by hand") { !chatVm!!.loading.value && chatVm!!.roster.value !is ai.ciris.mobile.shared.models.chat.RoomRosterRead.Loading && "chat_msg_m3" in drawn }
                 s.frames(6)
