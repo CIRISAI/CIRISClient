@@ -236,21 +236,23 @@ class LogsViewModel(
                     saveLocal(WHY_NOT_OWNER, LocalCause.NOT_OWNER) ?: LogsDownloadState.NotOwner
                 // The node is up and the agent behind it is not answering (#374).
                 ai.ciris.mobile.shared.api.LogsDownload.AgentNotAnswering ->
-                    saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
+                    saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(sentence("proxy.agent_not_answering"))
                 is ai.ciris.mobile.shared.api.LogsDownload.Failed -> if (got.status == 0) {
                     // No answer at all: the same as a silent agent, not a refusal with an exception for its reason.
-                    saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
+                    saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(sentence("proxy.agent_not_answering"))
                 } else {
-                    // The reason's own sentence, in the reader's language and without its full stop (the line goes on after it); else the answer's words.
-                    val why = got.reasonId?.let { id ->
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(id).takeIf { it != id }?.trimEnd('.', '。', '।', '۔', '።', '။')
-                    } ?: got.detail ?: "HTTP ${got.status}"
+                    // The reason's own sentence, in the reader's language; else the answer's words.
+                    val why = got.reasonId?.let { id -> sentence(id).takeIf { it != id } } ?: got.detail ?: "HTTP ${got.status}"
                     saveLocal(why, LocalCause.AGENT_REFUSED, shown = why) ?: LogsDownloadState.Failed(why)
                 }
             }
             logInfo("downloadLogs", "${_download.value}")
         }
     }
+
+    /** The bundle's sentence for [key] without its full stop, for a line that says more than this reason; [key] itself where there is none. */
+    private fun sentence(key: String): String =
+        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(key).trimEnd('.', '。', '।', '۔', '።', '။')
 
     /** The last file a download wrote, kept so Share hands over the same bytes. */
     private class SavedFile(val fileName: String, val mediaType: String, val bytes: ByteArray, val where: String)
