@@ -58,7 +58,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-016](CSD-016-services.md) | Services (what the AI assistant is running, under This AI assistant) | `building` | yes | 17 | 7 | 7 | **1** | none yet |
 | [CSD-020](CSD-020-adapters.md) | Adapters (the channels the agent acts through) | `building` | yes | 90,408 (4 parts) | 94 | 69 | **3** | none yet |
 | [CSD-021](CSD-021-llm-settings.md) | LLM (what the agent thinks with) | `building` | yes | 128,280 (4 parts) | 54 | 26 | **3** | none yet |
-| [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 2,377 (3 parts) | 24 | 20 | **4** | none yet |
+| [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 2,377 (3 parts) | 24 | 20 | **3** | none yet |
 | [CSD-023](CSD-023-config.md) | Config (what this node is running) | `building` | yes | 208 | 14 | 14 | **1** | none yet |
 | [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 85 | 25 | 25 | **1** | none yet |
 | [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 18 | **1** | none yet |
@@ -98,7 +98,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 10,354 | 14 | 14 | **1** | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 18 | **3** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 23,952 | 27 | 24 | **2** | `testing/flows/drafts/csd-081-login.yaml` |
-| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,575,464 | 27 | 26 | **6** | `testing/flows/drafts/` |
+| [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,575,464 | 27 | 26 | **7** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 734 | 22 | 17 | **2** | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 4,048 | 27 | 16 | **2** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | yes | 797 | 17 | 14 | **1** | none yet |

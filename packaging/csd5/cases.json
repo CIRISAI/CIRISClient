@@ -10401,7 +10401,8 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
-    "chip_setup_agent_adapters.<adapter>"
+    "chip_setup_agent_adapters.<adapter>",
+    "txt_setup_agent_adapters_later"
    ]
   },
   {

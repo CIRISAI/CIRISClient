@@ -13,10 +13,10 @@ Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
 | Owner | Keys |
 |---|---|
-| client | 6003 |
+| client | 6004 |
 | server | 520 |
 | agent | 28 |
-| unclaimed | 872 |
+| unclaimed | 871 |
 
 ## Held in the app
 
@@ -45,7 +45,7 @@ Sentences that differ, most languages first:
 | English | Keys | Languages |
 |---|---|---|
 | Your age range is set. Protective defaults are active. | 2 | 25 |
-| No answer: it isn't known whether this was recorded. | 2 | 24 |
+| No answer: it isn't known whether this was recorded. | 2 | 23 |
 | This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
@@ -84,7 +84,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `commons_surface` | 57 |
 | `surfaces` | 57 |
 | `admin` | 55 |
-| `setup` | 54 |
+| `setup` | 53 |
 | `adapters` | 43 |
 | `network` | 41 |
 | `drive` | 36 |

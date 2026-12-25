@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "fa471e598cb59ce196ea64d34e127ba5af7ca510",
+  "commit": "e294205c2ca707f367e3693dc49b5f04f2954d2a",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -1103,14 +1103,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "rerun-closes-on-desktop",
      "card": "once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone",
-     "code": "on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again: the act is offered only where it does (setup-again-with-an-owner)",
+     "code": "on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again and signed in",
      "issue": "CIRISClient#703"
-    },
-    {
-     "id": "setup-again-with-an-owner",
-     "card": "with an AI assistant a person can set it up again: `rerun` clears its settings and the wizard sets it up anew; and where it isn't set up yet, `set_up_agent` opens the wizard that does it",
-     "code": "on a device that has an owner, in practice every device whose settings a person can open, setup doesn't open at the next start (`checkFirstRunStatus`, CIRISApp.kt), and the wizard's Apply ends on the owner's sign-in without sending the AI assistant's setup (`settleOnOwnedNode`, SetupApply.kt; CSD-147 `r_agent`). `rerun` would take the AI assistant away for good, so it isn't offered there (`SettingsPlanes.offersSetUpAgain`); `set_up_agent` is, and ends on that sign-in. The assistant would take its setup there (section 2.3)",
-     "issue": "CIRISClient#743"
     }
    ],
    "flows": [],
@@ -2900,6 +2894,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "after a Start over the name is filled in and a line under it says what the name means for the CIRIS ID; the model has no setup before this one, so its name starts blank and it asks the person to type it",
      "code": "loadPreviousName fills the name and YouStep draws previousNameLine under it",
      "issue": "CIRISClient#735"
+    },
+    {
+     "id": "owner-steps-not-modelled",
+     "card": "every way into the wizard is one the model follows",
+     "code": "a signed-in owner opens it on Your agent, for the assistant alone (`IdentityPath.OWNER`, section 2.6); the model starts at step 1 and knows two paths. A third would come on top of 2,575,464 states of a bound of 3,000,000, and on top of CSD-147; what it takes was not measured. Your agent as a card of its own, which CIRISClient#615 names, would hold both ways in",
+     "issue": "CIRISClient#615"
     },
     {
      "id": "named-provider-rows-not-modelled",
@@ -4815,13 +4815,13 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "link-no-reread",
      "card": "a link that got no answer is read back before the line says it did not land",
-     "code": "OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing (the node has no route that lists an owner's linked sign-ins yet, CIRISServer#992). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)",
+     "code": "OwnerLinkAnswer.Unanswered sets the item to failed, with Try again, and reads nothing: the node (0.7.8) has no route that lists an owner's linked sign-ins (CIRISServer#1064). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)",
      "issue": "CIRISClient#739"
     },
     {
      "id": "options-no-reread",
      "card": "privacy options that got no answer are read back (GET /v1/setup/options) before the line says they did not land",
-     "code": "SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing",
+     "code": "SetupOptionsWrite.NoAnswer sets the item to failed (Try again) and reads nothing: the node (0.7.8, src/setup_options.rs) answers that read with what can be chosen and its defaults, before a choice and after one, and never with what it keeps. Sending the same options again is harmless: they take the place of the ones before",
      "issue": "CIRISClient#739"
     }
    ],
