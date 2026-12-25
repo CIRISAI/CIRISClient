@@ -676,13 +676,13 @@ another act (§2.3.1).
   answers of assistant 3.1.1's source). The routes and their answers above are
   the Agent's account, read from source.
 
-  **Where the code differs.** In one place: a tap on the live cell is read and
+  **Where the code differs.** In one place: a tap on the live cell is
   not answered (`live-cell-tap-unanswered`).
 
 ```yaml csd:code_gaps
 - id: live-cell-tap-unanswered
   card: 'a tap on the live cell says what was tapped: an adapter, a bus and its counts, a memory, the recent task completions (section 3), in the person''s language'
-  code: 'the app reads what was tapped, and the panel that says it (FgDetailPanel) is drawn only in the cell''s full-screen view. Nothing opens that view since its toggle left the status bar for want of room, so nothing is said. The panel''s own words are written in code, in English ("Agent core", "running", "No recent task completions"). Either the view gets a way in and the bundle''s words, or the view, the panel and these reads go'
+  code: 'the picture listens to taps, and the panel that says what was tapped (FgDetailPanel) is drawn, only in the cell''s full-screen view (CellVisualization.kt, showSignalChannels). Nothing opens that view since its toggle left the status bar for want of room, so nothing is heard or said. In the normal view the messages lie over the picture and take the taps, so a panel there could be reached only while the chat is empty. The panel''s own words are written in code, in English ("Agent core", "running", "No recent task completions"). Either the view gets a way in and the bundle''s words, or the view, the panel and these reads go'
   issue: 'CIRISClient#703'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/InteractScreen.kt
   open_while: '(?s)\A(?!.*[^=!]= VisualizationMode\.FOREGROUND\b)(?!.*= visualizationMode\.next\(\)).*"Agent core"'
