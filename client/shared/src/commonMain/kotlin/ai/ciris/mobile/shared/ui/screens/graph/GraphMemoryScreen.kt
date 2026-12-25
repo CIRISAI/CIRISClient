@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -87,6 +89,8 @@ fun GraphMemoryScreen(
     var showFilters by remember { mutableStateOf(false) }
     var showLayoutPicker by remember { mutableStateOf(false) }
 
+    // The bar over the picture is as high as its words: what opens under it starts where it ends.
+    var barEnd by remember { mutableStateOf(0) }
     // The state of the picture, as CSD-028 names it.
     val body = graphBody(state)
     val memoriesState = when (body) {
@@ -138,6 +142,7 @@ fun GraphMemoryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp),
+                .onSizeChanged { barEnd = it.height }
             color = GraphColors.BackgroundLight.copy(alpha = 0.9f),
             shape = RoundedCornerShape(8.dp)
         ) {
@@ -225,7 +230,7 @@ fun GraphMemoryScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 64.dp)
+                    .padding(top = with(LocalDensity.current) { barEnd.toDp() })
                     .padding(horizontal = 8.dp),
                 color = GraphColors.BackgroundLight.copy(alpha = 0.95f),
                 shape = RoundedCornerShape(8.dp)

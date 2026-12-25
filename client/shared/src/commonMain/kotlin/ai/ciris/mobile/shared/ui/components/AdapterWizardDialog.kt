@@ -28,6 +28,7 @@ import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.ui.screens.stateWord
 import ai.ciris.mobile.shared.viewmodels.AdaptersWizard
 import ai.ciris.mobile.shared.viewmodels.SignInWait
+import ai.ciris.mobile.shared.ui.shell.GrowingTopBar
 import ai.ciris.mobile.shared.viewmodels.WizardAt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -117,7 +118,7 @@ internal fun AdapterWizardCard(wizard: AdaptersWizard, actions: AdapterWizardAct
             modifier = Modifier.fillMaxSize()
         ) {
             // Top bar
-            TopAppBar(
+            GrowingTopBar(
                 title = {
                     val type = session?.adapterType ?: wizard.from
                     Text(
