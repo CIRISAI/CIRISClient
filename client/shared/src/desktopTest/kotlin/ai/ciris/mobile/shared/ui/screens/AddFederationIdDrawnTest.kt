@@ -338,7 +338,7 @@ class AddFederationIdDrawnTest {
     fun theAppDrawsTheSheetOverWhateverScreenIsThere() {
         val roots = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
         val app = roots.map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
-        val overAll = app.substringBefore("val showSidebar =")
+        val overAll = app.substringAfter("val showSidebar =").substringBefore("val mainScreenContent:")
         assertTrue("FedIdResultSheet(" in overAll, "after its page nothing says what an add came to")
         assertTrue("onItsPage = currentScreen is Screen.AddFederationId, onManageNodes = currentScreen is Screen.ManageNodes" in overAll)
     }

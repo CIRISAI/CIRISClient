@@ -131,7 +131,8 @@ Read from the Kotlin, not from a run: `ui/screens/SettingsScreen.kt` (the screen
 the assistant is set to and a button for each other one), `viewmodels/SettingsViewModel.kt` (every read and
 write the screen makes; the view model is the app's, so `enter` takes the last visit's search and outcomes
 away) and the Settings arm of `CIRISApp.kt` (what the shell hands the screen). `SettingsPageTest` draws the
-page against an assistant that answers by a script and brings each of its states and outcomes about. Where the
+page against an assistant that answers by a script and brings each of its states and outcomes about;
+`LookSettingsDrawnTest` draws the palettes and brightnesses in every language, and a store that refuses a pick. Where the
 code and this model differ, section 2.2 says so, one gap at a time.
 
 ```yaml csd:inputs
@@ -143,8 +144,8 @@ local:
   # The language menu is open (PreferencesSection, `languageExpanded`).
   language_open:   {type: bool}
   # This device's preferences, kept in SecureStorage and sent nowhere (SettingsViewModel `toggleLiveBackground`,
-  # `toggleForceClassicViz`, `setColorTheme`, `setBrightnessPreference`). Each starts at one value; a pick reaches
-  # the others.
+  # `toggleForceClassicViz`, `setColorTheme`, `setBrightnessPreference`, all four through `LookKeeper`). Each starts at
+  # one value; a pick reaches the others.
   live_background: {type: bool}
   classic_viz:     {type: bool}
   theme:           {type: enum, values: [scarlet, babydoll, vapor, gold, garden, forest, arctic, lapis, eggplant, lime, grim, elite, contrast]}
@@ -164,6 +165,17 @@ local:
   # Setting up the AI assistant again could not delete its configuration.
   reset_failed:    {type: bool}
 reads:
+  # Which of the four preferences above this device kept, asked by each pick (`LookKeeper.notKept`): its store can refuse
+  # one, a locked keyring for example. No route answers it. The app writes a pick as it is made and has the answer when
+  # the write has ended; the model's `failed` and the wait before the answer draw no line.
+  kept:
+    via: local
+    of: [live_background, classic_viz, theme, brightness]
+    carries:
+      live_background: {type: bool, facet: data}
+      classic_viz:     {type: bool, facet: data}
+      theme:           {type: bool, facet: data}
+      brightness:      {type: bool, facet: data}
   # Whether this device's assistant still needs setup. The shell asks at its gate (CIRISApp.kt `brainUnconfigured`)
   # and hands the answer to this screen, which draws false for a read that failed. On a node that names
   # `node:forwards-agent-routes` (server 0.7.4 and later, with an assistant) the assistant's own `cognitive_state`
@@ -310,11 +322,21 @@ instances:
   - {id: communities_card, primitive: CardShell, slots: [title], was: {title: txt_settings_local_communities_title}}
   - {id: communities, primitive: Choice, var: communities, was: "opt_settings_local_communities.${tagKey.first}"}
   - {id: communities_unanswered, primitive: FieldRow, present: "communities = unanswered", was: txt_settings_local_communities_unanswered}
-  # Display (DisplaySettingsSection). Classic visualization is offered only over the live background.
-  - {id: live_background, primitive: Choice, var: live_background, was: switch_live_background}
-  - {id: classic_viz, primitive: Choice, var: classic_viz, enabled: live_background, was: switch_force_classic_viz}
-  - {id: theme, primitive: Choice, var: theme, was: "chip_color_$theme"}
-  - {id: brightness, primitive: Choice, var: brightness, was: "chip_brightness_$pref"}
+  # Display (DisplaySettingsSection). Classic visualization is offered only over the live background. The palettes and the
+  # brightnesses are drawn by their names in the person's language (mobile.settings_palette_*, mobile.settings_brightness_*)
+  # and kept by their ids.
+  - {id: live_background, primitive: Choice, var: live_background, on_change: [{ask: kept}], was: switch_live_background}
+  - {id: classic_viz, primitive: Choice, var: classic_viz, enabled: live_background, on_change: [{ask: kept}], was: switch_force_classic_viz}
+  - {id: theme, primitive: Choice, var: theme, on_change: [{ask: kept}], was: "chip_color_$theme"}
+  - {id: brightness, primitive: Choice, var: brightness, on_change: [{ask: kept}], was: "chip_brightness_$pref"}
+  # Under a pick this device did not keep, with the setting's own name: "Some changes didn't save on this device (Color
+  # Palette). They'll go back to their previous values next time the app starts." (mobile.viz_settings_save_error, the
+  # sentence of CSD-026). A pick of the same setting that is kept takes it away. In the app the line outlives a visit: the
+  # device still holds the older value.
+  - {id: live_background_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.live_background"}
+  - {id: classic_viz_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.classic_viz"}
+  - {id: theme_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.theme"}
+  - {id: brightness_unsaved, primitive: FieldRow, of: kept, present: "kept = ok and not kept.brightness"}
   # Its confirmation: what it clears (the AI assistant's settings), what it keeps (conversations, memory, audit logs, the
   # key), and where clearing data is, from mobile.settings_ai_setup_again_confirm and _body. Its note is for a computer
   # only, where the app closes (mobile.settings_ai_setup_again_closes; gap rerun-closes-on-desktop).
@@ -440,9 +462,10 @@ parts:
     instances: [place_needs_agent, place_state, read_place, place_retry, search, search_now, places_state, pick_place,
       clear_search, place_not_saved, place_unknown]
   device:
-    inputs: [mode, language_open, live_background, classic_viz, theme, brightness, communities]
+    inputs: [mode, language_open, live_background, classic_viz, theme, brightness, kept, communities]
     instances: [page, language, pick_language, communities_card, communities, communities_unanswered,
-      live_background, classic_viz, theme, brightness, sign_out, data_management, consent, app_info, app_version]
+      live_background, live_background_unsaved, classic_viz, classic_viz_unsaved, theme, theme_unsaved, brightness,
+      brightness_unsaved, sign_out, data_management, consent, app_info, app_version]
 ```
 
 ### 2.2 Where the code differs from the card
@@ -665,7 +688,8 @@ the verified rung is a device test.
    CIRISClient#605). `GET /v1/setup/status` is about the node itself (CIRISServer
    `src/auth/bootstrap.rs` `setup_status`) and says no once the node is claimed; it
    is asked only where that name is missing, and an app with an assistant on such a
-   node is refused before anything is drawn (`NodeTooOldForAppScreen`).
+   node is refused before anything is drawn (`NodeTooOldForAppScreen`), as a node
+   of the 0.5 line is on every install (CSD-080 §2.4).
 
 ## 7. Open questions (who decides)
 

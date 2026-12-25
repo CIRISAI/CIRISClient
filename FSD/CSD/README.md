@@ -13,14 +13,14 @@ where the card is drafted or asked for. **To adopt a reserved card**, add its fi
 delete its row in the same commit; `--check` refuses a card on a number that is still
 reserved. **A retired number is never reused.**
 
-**104 cards** — 9 envisioned · 18 sketched · 71 building · 6 testable. **13 reserved**, **8 retired**.
+**105 cards** — 9 envisioned · 19 sketched · 71 building · 6 testable. **13 reserved**, **8 retired**.
 
 ## Cards
 
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **86 cards, 245 gaps** today.
+ahead of, or behind, its code: **87 cards, 247 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,13 +32,13 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**85 of 104 cards are modelled**, with **1925 cases, 1352 covered**.
+**85 of 105 cards are modelled**, with **1929 cases, 1356 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
 sit under `yaml csd5-draft:` fences. `packaging/check_csd5_drafts.py` walks them against the
 same laws with no baseline. A draft is not modelled: it has no TLA+ module and no cases.
-**19 cards are whole-card drafts**; 0 are neither.
+**20 cards are whole-card drafts**; 0 are neither.
 
 | CSD | Card | Stage | CSD/5 | States | Cases | Covered | Code gaps | Flow |
 |---|---|---|---|---|---|---|---|---|
@@ -58,7 +58,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-016](CSD-016-services.md) | Services (what the AI assistant is running, under This AI assistant) | `building` | yes | 17 | 7 | 7 | **1** | none yet |
 | [CSD-020](CSD-020-adapters.md) | Adapters (the channels the agent acts through) | `building` | yes | 90,408 (4 parts) | 94 | 69 | **3** | none yet |
 | [CSD-021](CSD-021-llm-settings.md) | LLM (what the agent thinks with) | `building` | yes | 128,280 (4 parts) | 54 | 26 | **3** | none yet |
-| [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 2,377 (3 parts) | 24 | 20 | **3** | none yet |
+| [CSD-022](CSD-022-agent-settings.md) | Settings (every build's, and the agent's, on one screen) | `building` | yes | 34,213 (3 parts) | 26 | 21 | **3** | none yet |
 | [CSD-023](CSD-023-config.md) | Config (what this node is running) | `building` | yes | 208 | 14 | 14 | **1** | none yet |
 | [CSD-024](CSD-024-runtime.md) | Runtime (the AI assistant's reasoning, stopped mid-thought) | `building` | yes | 85 | 25 | 25 | **1** | none yet |
 | [CSD-025](CSD-025-system.md) | System (is this node well, and how do I know) | `building` | yes | 30,326 | 18 | 18 | **1** | none yet |
@@ -96,10 +96,10 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-067](CSD-067-accord.md) | Accord (Trust Root) — the kill switch, its roster, and the five kinds | `building` | yes | 1,663,250 | 34 | 10 | **20** | none yet |
 | [CSD-070](CSD-070-commons.md) | Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes) | `building` | yes | 134,928 | 13 | 0 | — | none yet |
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 10,354 | 14 | 14 | **1** | none yet |
-| [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 398 | 18 | 18 | **3** | none yet |
+| [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 1,262 | 20 | 20 | **3** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 23,952 | 27 | 24 | **2** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,575,464 | 27 | 26 | **7** | `testing/flows/drafts/` |
-| [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 734 | 22 | 17 | **2** | none yet |
+| [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 734 | 22 | 18 | **3** | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 4,048 | 27 | 16 | **2** | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | yes | 797 | 17 | 14 | **1** | none yet |
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | yes | 12 | 6 | 5 | **2** | `testing/flows/drafts/csd-087-verify-agent.yaml` |
@@ -146,6 +146,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-147](CSD-147-setup-completion.md) | First run: Review and apply | `building` | yes | 1,661,510 | 226 | 174 | **2** | — |
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |
 | [CSD-150](CSD-150-direct-connect.md) | Direct connections (setup's last question, and the switch on This device) | `building` | yes | 489 | 20 | 20 | **1** | none yet |
+| [CSD-151](CSD-151-modules.md) | Modules (what this device runs beyond being a device, and the switch for each) | `sketched` | draft | — | — | — | **1** | none yet |
 
 ## Reserved
 
@@ -187,4 +188,4 @@ this directory yet.
 
 ## Unassigned
 
-Below CSD-150, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-150 are free too, up to the test range.
+Below CSD-151, these numbers are free: 009, 017–019, 038, 058–064, 072–079, 089, 097–099, 130. Numbers above CSD-151 are free too, up to the test range.

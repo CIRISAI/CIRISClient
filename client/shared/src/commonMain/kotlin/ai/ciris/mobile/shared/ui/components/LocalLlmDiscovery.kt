@@ -687,6 +687,7 @@ private fun ServerModelPicker(
                     val isSelected = picked == model
                     val key = modelTagKey(model)
                     Surface(
+                        selected = isSelected,
                         onClick = { onPick(model) },
                         shape = RoundedCornerShape(8.dp),
                         color = if (isSelected) primaryColor.copy(alpha = 0.15f) else Color.Transparent,
@@ -702,7 +703,8 @@ private fun ServerModelPicker(
                         ) {
                             RadioButton(
                                 selected = isSelected,
-                                onClick = { onPick(model) },
+                                onClick = null, // The row is the button.
+                                modifier = Modifier.minimumInteractiveComponentSize(),
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = primaryColor
                                 )

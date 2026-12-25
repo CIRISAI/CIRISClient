@@ -299,6 +299,11 @@ class CIRISApiClient internal constructor(
     var baseUrl: String = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(baseUrl)
         private set
 
+    private val _address = kotlinx.coroutines.flow.MutableStateFlow(this.baseUrl)
+
+    /** [baseUrl] for whoever has to hear of a move, by whatever it was moved ([askedElsewhere]). */
+    val address: kotlinx.coroutines.flow.StateFlow<String> get() = _address
+
     // ─── The node-vs-agent gate (see CIRISApiClientProtocol.setClientMode) ────
     // Held here so EVERY poller that shares this client benefits from one gate.
     // null = not probed yet (treated as agent — existing behavior unchanged).
@@ -352,6 +357,7 @@ class CIRISApiClient internal constructor(
             openReads.boundary()
         }
         baseUrl = base
+        _address.value = base
         // Recreate all SDK API instances with the new URL
         recreateApiInstances()
     }

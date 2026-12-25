@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -2517,6 +2518,7 @@ private fun StrategyOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .saysChosen(selected)
             .clickable(enabled = enabled) { onClick() }
             // Keyed by the strategy's name on the wire, which is its own in small letters.
             .testableWithHandler("btn_llm_settings_pick_strategy.${strategy.name.lowercase()}", enabled = enabled) { onClick() }
@@ -2527,7 +2529,8 @@ private fun StrategyOption(
         RadioButton(
             selected = selected,
             enabled = enabled,
-            onClick = onClick
+            onClick = null, // The row is the button.
+            modifier = Modifier.minimumInteractiveComponentSize()
         )
         Column {
             Text(
