@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.setup
 
+import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.viewmodels.ClientSetupNode
 import ai.ciris.mobile.shared.viewmodels.ItemOutcome
@@ -29,6 +30,8 @@ class SetupEndWireTest {
     @AfterTest fun tearDown() {
         server?.stop(0)
         CIRISApiClient.setLocalNodeUrl(saved)
+        // One 429 and the app holds back what it asks of any server on this computer, in later tests too.
+        runBlocking { AgentRateGovernor.resetForTests() }
     }
 
     /** This device as setup sees it, answering every call with [status] and [body]; signed in as the owner unless told otherwise. */

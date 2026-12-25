@@ -1,7 +1,18 @@
 {
- "state": "rv_x8",
+ "state": "cA",
  "tests": [
-  "*LogsOneStreamTest*",
-  "*RvLogsSessionTest*"
+  "*AccordPageDrawnTest*",
+  "*AccordReadsWireTest*",
+  "*AccordEditionGateTest*",
+  "*LargeAnswerTest*",
+  "*AttestationMenuDrawnTest*",
+  "*ChatRevisionsTest*",
+  "*NodeRefusalBodyTest*",
+  "*AccordInvocationKindTest*",
+  "*KillSwitchTest*",
+  "*AccordReadDrawTest*",
+  "*SensitiveInputTest*",
+  "*DebugBundleRedactionTest*",
+  "*TrustRootBundleWireTest*"
  ]
 }

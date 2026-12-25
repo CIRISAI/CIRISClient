@@ -367,6 +367,16 @@
    }
   },
   {
+   "id": "empty_kept",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "form and (frequency = blank or bandwidth = blank or spreading_factor = blank or coding_rate = blank or tx_power = blank)",
+   "tags": {
+    "root": "txt_transport_empty_kept"
+   }
+  },
+  {
    "id": "desktop_only",
    "primitive": "FieldRow",
    "bound_to": null,

@@ -46,28 +46,17 @@ import androidx.compose.ui.unit.sp
  *
  * The HUMANITY_ACCORD protocol has ONE noun — a `scores` attestation — and a
  * handful of composer verbs. So the UI is ONE card ([AttestationCard]) + ONE menu
- * ([AttestationHamburger]). Every list in the Trust Root (the family, the holder
- * roster, canonical servers, pending invocations, the withdrawn/superseded history)
- * renders as `items.forEach { AttestationCard(it, …) }` — collapsing the eight
- * hand-rolled sections the old AccordScreen re-derived.
- *
- * This is a PURE client re-composition: no server change. Each op the hamburger
- * offers maps back to an existing `AccordViewModel` method (Cosign→`concur`,
- * Supersede→`selectCanonicalForReplace`+`addCanonicalServer`, Withdraw→
- * `withdrawCanonical`, the mint sheet→`admitNode`/`addCanonicalServer`).
+ * ([AttestationHamburger]). Every list on the accord page (the family, the holder
+ * roster, what waits for another holder, the history) renders as
+ * `items.forEach { AttestationCard(it, …) }`, and so does every message of a chat.
  */
 
 /** The kind of CEG object a card renders. Drives [attestationStyle] + the badge. */
 enum class AttKind {
     AccordFamily,
     Holder,
-    Node,
-    Canonical,
-    /** A canonical co-scrub still accumulating cosignatures (CIRISServer#174). */
-    Coscrub,
     Invocation,
     Message,
-    Withdrawal,
 }
 
 /** The standing of an attestation at a glance. */
@@ -81,16 +70,13 @@ enum class AttStatus {
 }
 
 /**
- * The uniform op vocabulary — the 1 (Cosign) + 4 composers + the 3 read affordances.
- * The SHAPE never changes; `(kind, status, viewer)` only decides which are enabled.
+ * The op vocabulary of a card's menu: the two ways to read a row, and the three
+ * composers a chat message has. The SHAPE never changes; what the node says of the
+ * row only decides which are enabled, and [Attestation.hiddenOps] which are not drawn.
  */
 enum class AttOp {
     ViewDetails,
     History,
-    Evidence,
-    Copy,
-    Cosign,
-    Delegate,
     Supersede,
     Withdraw,
     Recant,
@@ -117,15 +103,16 @@ data class ViewerAuthority(
 )
 
 /**
- * A UI view of any CEG object. The screen maps each server DTO (family, holder,
- * canonical, invocation, withdrawal) into this shape; nothing here is a server type.
+ * A UI view of any CEG object. The screen maps each server DTO (the family, a holder,
+ * an invocation, a row of the history, a chat message) into this shape; nothing here
+ * is a server type.
  */
 data class Attestation(
     /** The subject / object id: used in test tags, and shown mono in the header unless [headline] is set. */
     val id: String,
     val kind: AttKind,
     val status: AttStatus,
-    /** Short kind badge label, already localized (e.g. "CANONICAL", "CONSTITUTIONAL"). */
+    /** Short kind badge label, already localized (e.g. "HOLDER", "CONSTITUTIONAL"). */
     val badge: String,
     /**
      * The style discriminator — for an [AttKind.Invocation] this is the invocation
@@ -133,7 +120,7 @@ data class Attestation(
      * null for other kinds (styled by [kind] alone).
      */
     val styleKey: String? = null,
-    /** The one metadata line that varies (e.g. "identity_type:node,canonical"). */
+    /** The one metadata line that varies (e.g. "accord:invocation"). */
     val dimension: String? = null,
     /**
      * "attested by …" — WHAT SIGNED the row (the signer / scrubber key_id), or
@@ -151,7 +138,7 @@ data class Attestation(
      * [attesterKeyId].
      *
      * Null for every kind where the signer IS the author (the accord family,
-     * holders, canonicals), and null on rows from a node that predates the
+     * holders), and null on rows from a node that predates the
      * split — in both cases the card says only "attested by", because inventing
      * a second name for one party would be a distinction the row does not carry.
      */
@@ -174,8 +161,6 @@ data class Attestation(
     val threshold: Int? = null,
     /** For [AttStatus.Superseded] the successor id, for context. */
     val supersededBy: String? = null,
-    /** Count of attached evidence refs (enables the Evidence menu item). */
-    val evidenceCount: Int = 0,
     /** True → replicated here from another holder's device (mesh gossip). */
     val arrivedViaGossip: Boolean = false,
     /**
@@ -186,12 +171,9 @@ data class Attestation(
      */
     val allowedOps: Set<AttOp>? = null,
     /**
-     * Ops this client withholds on this row whatever the kind would allow: a
-     * door the node's edition does not have (a canonical's withdraw and
-     * supersede on v62, `AccordEditionGate`). Checked before anything else.
+     * Ops the menu does not draw at all: the row has no such act (nothing is signed from an accord row's menu), or the
+     * route behind them is retired on this node's edition (chat history on 0.6).
      */
-    val withheldOps: Set<AttOp> = emptySet(),
-    /** Ops the menu does not draw at all: the route behind them is retired on this node's edition (chat history on 0.6). */
     val hiddenOps: Set<AttOp> = emptySet(),
     /** A record of something that no longer holds (a halt that isn't in force): its kind stays on the badge, its alarm colours don't. */
     val over: Boolean = false,
@@ -208,8 +190,8 @@ data class AttStyle(
 
 /**
  * The MANDATED per-kind visual treatment (CC 4.2.1), generalized from the old
- * `invocationStyle`. CONSTITUTIONAL keeps its emergency red; canonical a primary
- * chip; dead records (withdrawn / superseded / recanted, or [over]) a muted tone.
+ * `invocationStyle`. CONSTITUTIONAL keeps its emergency red; dead records
+ * (withdrawn / superseded / recanted, or [over]) take a muted tone.
  */
 @Composable
 fun attestationStyle(kind: AttKind, styleKey: String?, status: AttStatus, over: Boolean = false): AttStyle {
@@ -235,38 +217,16 @@ fun attestationStyle(kind: AttKind, styleKey: String?, status: AttStatus, over: 
             InvocationKind.UNKNOWN -> AttStyle(cs.surface, cs.onSurface, cs.outline, false)
         }
         AttKind.AccordFamily -> AttStyle(cs.primaryContainer, cs.onPrimaryContainer, cs.primary, false)
-        AttKind.Canonical -> AttStyle(cs.surfaceVariant, cs.onSurfaceVariant, cs.primary, false)
-        AttKind.Coscrub -> AttStyle(cs.secondaryContainer, cs.onSecondaryContainer, cs.primary, false)
         AttKind.Message -> AttStyle(cs.secondaryContainer, cs.onSecondaryContainer, cs.secondary, false)
-        else -> AttStyle(cs.surfaceVariant, cs.onSurfaceVariant, cs.outlineVariant, false)
+        AttKind.Holder -> AttStyle(cs.surfaceVariant, cs.onSurfaceVariant, cs.outlineVariant, false)
     }
 }
 
 /** Which hamburger ops light up for a given `(kind, status, viewer)`. */
-internal fun AttOp.enabledFor(att: Attestation, viewer: ViewerAuthority): Boolean =
-    this !in att.withheldOps && enabledForKind(att, viewer)
-
-private fun AttOp.enabledForKind(att: Attestation, viewer: ViewerAuthority): Boolean = when (this) {
+internal fun AttOp.enabledFor(att: Attestation, viewer: ViewerAuthority): Boolean = when (this) {
     AttOp.ViewDetails, AttOp.History -> true
-    AttOp.Evidence -> att.evidenceCount > 0
-    // Copy the co-scrub partial JSON to the clipboard so a holder can hand it to the
-    // next holder without touching the filesystem. Only co-scrubs carry a partial.
-    AttOp.Copy -> att.kind == AttKind.Coscrub
-    // Cosign advances a pending m-of-n — only while pending (server 403s a non-holder).
-    // Both an invocation (halt/drill/notify) and a canonical co-scrub accumulate scrubs.
-    AttOp.Cosign -> att.status == AttStatus.Pending &&
-        (att.kind == AttKind.Invocation || att.kind == AttKind.Coscrub)
-    // Supersede == "replace / update" a live canonical record (a 1-of-N re-mint),
-    // or a chat message (below).
-    AttOp.Supersede -> if (att.kind == AttKind.Message) att.nodeAllows(this)
-        else att.kind == AttKind.Canonical && att.status == AttStatus.Active
-    // Withdraw a live canonical record (2-of-3 destructive), or a chat message.
-    AttOp.Withdraw -> if (att.kind == AttKind.Message) att.nodeAllows(this)
-        else att.kind == AttKind.Canonical && att.status == AttStatus.Active
-    // Recant: a chat message only. Delegate has no in-app endpoint — surfaced in
-    // the uniform menu but never enabled.
-    AttOp.Recant -> att.kind == AttKind.Message && att.nodeAllows(this)
-    AttOp.Delegate -> false
+    // A chat message only.
+    AttOp.Supersede, AttOp.Withdraw, AttOp.Recant -> att.kind == AttKind.Message && att.nodeAllows(this)
 }
 
 /**
@@ -285,8 +245,8 @@ private fun Attestation.nodeAllows(op: AttOp): Boolean = allowedOps?.contains(op
  * "not your object" — chiefly a chat message's revocation ops, which are absent
  * for a reason the reader cannot infer from the card.
  *
- * Returns null when the op is enabled, or when its absence is self-evident from
- * the row (an already-withdrawn record, a non-threshold object's Cosign).
+ * Returns null when the op is enabled, and on a row that is no message, whose menu
+ * does not draw these ops.
  */
 internal fun AttOp.disabledReasonKey(att: Attestation): String? = when {
     att.kind != AttKind.Message -> null
@@ -302,10 +262,6 @@ internal fun AttOp.disabledReasonKey(att: Attestation): String? = when {
 private fun AttOp.labelKey(): String = when (this) {
     AttOp.ViewDetails -> "mobile.accord_op_view_details"
     AttOp.History -> "mobile.accord_op_history"
-    AttOp.Evidence -> "mobile.accord_op_evidence"
-    AttOp.Copy -> "mobile.accord_op_copy"
-    AttOp.Cosign -> "mobile.accord_op_cosign"
-    AttOp.Delegate -> "mobile.accord_op_delegate"
     AttOp.Supersede -> "mobile.accord_op_supersede"
     AttOp.Withdraw -> "mobile.accord_op_withdraw"
     AttOp.Recant -> "mobile.accord_op_recant"
@@ -314,10 +270,6 @@ private fun AttOp.labelKey(): String = when (this) {
 private fun AttOp.verb(): String = when (this) {
     AttOp.ViewDetails -> "view"
     AttOp.History -> "history"
-    AttOp.Evidence -> "evidence"
-    AttOp.Copy -> "copy"
-    AttOp.Cosign -> "cosign"
-    AttOp.Delegate -> "delegate"
     AttOp.Supersede -> "supersede"
     AttOp.Withdraw -> "withdraw"
     AttOp.Recant -> "recant"
@@ -326,9 +278,10 @@ private fun AttOp.verb(): String = when (this) {
 private fun AttOp.destructive(): Boolean = this == AttOp.Withdraw || this == AttOp.Recant
 
 /**
- * The uniform op menu (the 1 + 4, gated). Same items in the same order for every
- * card; items are shown-but-disabled by `(kind, status, viewer)` so the shape is
- * learnable once. Destructive ops carry the error tone.
+ * The uniform op menu. The same items in the same order on every card that has them;
+ * a message's three composers are shown-but-disabled, with the reason, where the node
+ * does not grant them, so the shape is learnable once. Destructive ops carry the error
+ * tone.
  */
 @Composable
 fun AttestationHamburger(
@@ -400,7 +353,7 @@ fun AttestationHamburger(
 /**
  * The one card for any CEG object. Header = kind badge · mono subject · trust badge ·
  * `⋮`. Then the single varying metadata line, the uniform "attested by / when", and
- * one optional kind-specific [inlineSlot] (canonical IP, invocation binding note).
+ * one optional kind-specific [inlineSlot] (an invocation's binding note).
  * Tapping the body opens details ([AttOp.ViewDetails]); the `⋮` is the only action
  * affordance.
  */
@@ -659,16 +612,17 @@ private fun QuorumPill(signed: Int, threshold: Int, met: Boolean, style: AttStyl
     }
 }
 
-/** One entry the `[+ New]` menu offers — a mint or governance op. */
+/** One entry the `[+ New]` menu offers: an act that puts a new row on the mesh. */
 data class NewAttestationAction(
     val id: String,
     val labelKey: String,
-    val enabled: Boolean = true,
+    /** Why the act isn't offered at this moment, by its key; the row is then off, with that sentence under it. */
+    val offBecauseKey: String? = null,
     val destructive: Boolean = false,
     val onSelect: () -> Unit,
 )
 
-/** The single `[+ New]` affordance (§3.3 / §3.5) that replaces the separate forms. */
+/** The single `[+ New]` affordance (§3.3 / §3.5). A row that is off says why; none is off in silence. */
 @Composable
 fun NewAttestationMenu(
     expanded: Boolean,
@@ -677,16 +631,28 @@ fun NewAttestationMenu(
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         actions.forEach { action ->
-            val tint = when {
-                !action.enabled -> Color.Unspecified
-                action.destructive -> MaterialTheme.colorScheme.error
-                else -> Color.Unspecified
-            }
+            val offered = action.offBecauseKey == null
             DropdownMenuItem(
-                enabled = action.enabled,
-                text = { Text(localizedString(action.labelKey), color = tint) },
+                enabled = offered,
+                text = {
+                    Column {
+                        Text(
+                            localizedString(action.labelKey),
+                            color = if (offered && action.destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
+                        )
+                        action.offBecauseKey?.let { key ->
+                            val why = localizedString(key)
+                            Text(
+                                why,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testable("mi_new_${action.id}__reason", why),
+                            )
+                        }
+                    }
+                },
                 onClick = { onDismiss(); action.onSelect() },
-                modifier = Modifier.testableClickable("mi_new_${action.id}", enabled = action.enabled) {
+                modifier = Modifier.testableClickable("mi_new_${action.id}", enabled = offered) {
                     onDismiss(); action.onSelect()
                 },
             )

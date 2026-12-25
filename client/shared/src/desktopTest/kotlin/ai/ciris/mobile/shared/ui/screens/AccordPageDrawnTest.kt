@@ -3,16 +3,17 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.models.federation.AccordHaltStatusResponse
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.OneThread
+import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.ui.screens.federation.ConstitutionalScreen
 import ai.ciris.mobile.shared.viewmodels.AccordRead
 import ai.ciris.mobile.shared.viewmodels.AccordViewModel
-import ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
+import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,15 +33,15 @@ import kotlin.test.assertTrue
 
 /**
  * **The accord page over a device that answers as CIRISServer 0.7.8 does** (CSD-067, `src/accord_waiting.rs`): what waits
- * for another holder and what is history, a refusal beside a failure, and why a holder's button is off. No act is ever
- * sent: a halt and a drill need a security key, and nothing here presses their button while it is on.
+ * for another holder and what is history, a refusal beside a failure, and why a holder's act or its button is off. A halt
+ * and a drill need a security key, and nothing here presses their button while it is on: where it matters how one ended,
+ * the view model is asked for it, and the stand-in for the device answers.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccordPageDrawnTest {
     private val answers = ConcurrentHashMap<String, Pair<Int, String>>()
     private val asked = CopyOnWriteArrayList<String>()
     private val made = mutableListOf<ViewModel>()
-    private val main = OneThread()
     private val threads = Executors.newCachedThreadPool()
     private val device = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = threads
@@ -64,6 +66,7 @@ class AccordPageDrawnTest {
     private fun event(id: String, kind: String, wire: String, at: String, more: String = "") =
         """"row_id":"$id","kind":"$kind","invocation_kind":"$wire","signer":"$one","signer_holder":true,"asserted_at_ms":1,"asserted_at":"$at","accord_root":"humanity-accord","withdrawn":false$more"""
 
+    private val notHalted = 200 to """{"halted":false,"lapsed":false,"halt":null,"record":null}"""
     private val halt = event(HALT, "halt", "CONSTITUTIONAL", "2026-12-20T07:00:00+00:00", ""","in_force_here":false,"standing_reading":"this_node"""")
     private val drill = event(DRILL, "drill", "drill", "2026-12-21T07:00:00+00:00")
     private val confirming = event(VOICE, "confirmed", "lifecycle:confirmed", "2026-12-22T07:00:00+00:00")
@@ -76,11 +79,11 @@ class AccordPageDrawnTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        Dispatchers.setMain(PageThread)
         FirstRunKit.arm()
         LocalizationHelper.setManager(FirstRunKit.english)
         CIRISApiClient.setLocalNodeUrl("http://127.0.0.1:${device.address.port}")
-        answers["GET /v1/accord/halt-status"] = 200 to """{"halted":false,"lapsed":false,"halt":null,"record":null}"""
+        answers["GET /v1/accord/halt-status"] = notHalted
         answers["GET /v1/accord/holders"] = 200 to """{"holders":[{"identity_ref":"$one","hardware_class":"YubiKey_5_FIPS","pq_custody":"removable_offline","record":"00"}]}"""
         answers["GET /v1/accord/invocations"] = 200 to """{"invocations":[],"halt_standing":"…"}"""
         answers["GET /v1/accord/events"] = events()
@@ -90,7 +93,6 @@ class AccordPageDrawnTest {
     fun tearDown() {
         FirstRunKit.disarm()
         LocalizationHelper.setManager(wordsBefore)
-        main.letGo()
         stopViewModels(made)
         CIRISApiClient.setLocalNodeUrl(before)
         device.stop(0)
@@ -117,16 +119,33 @@ class AccordPageDrawnTest {
     /** One press, once the control takes one: what turns it on again can be drawn a frame before it is on. */
     private fun FirstRunKit.Scene.press(tag: String) = until("$tag takes no press") { TestAutomation.triggerClick(tag) }
 
-    private fun page(edition: NodeEdition = NodeEdition.EDITION_2, use: (FirstRunKit.Scene, AccordViewModel) -> Unit) {
+    private fun page(use: (FirstRunKit.Scene, AccordViewModel) -> Unit) {
         val api = CIRISApiClient(CIRISApiClient.LOCAL_NODE_URL, "owner-token")
-        val vm = AccordViewModel(api, edition = { edition }).also { made += it }
-        val genesis = FinalGenesisViewModel(api).also { made += it }
-        FirstRunKit.Scene(1000, 2600, 1f, main = main) {
-            FirstRunKit.Themed { AccordScreen(vm, genesis, onBack = {}, nodeEdition = edition) }
+        val vm = AccordViewModel(api, edition = { NodeEdition.EDITION_2 }).also { made += it }
+        FirstRunKit.Scene(1000, 2600, 1f) {
+            FirstRunKit.Themed { AccordScreen(vm, onBack = {}, nodeEdition = NodeEdition.EDITION_2) }
         }.use { scene ->
-            scene.until("the page still loads") { !vm.loading.value && text("state_accord_pending") !in listOf(null, "loading") }
+            scene.until("the page still loads") {
+                !vm.loading.value && listOf("state_accord_pending", "state_accord_history").none { text(it) in listOf(null, "loading") }
+            }
             scene.frames(3)
             use(scene, vm)
+        }
+    }
+
+    /** The menu of [row] in [list], with these two answers, holds the two acts of a row, and its history opens. */
+    private fun theMenuOf(row: String, list: String, invocations: String, listed: Pair<Int, String>) {
+        answers["GET /v1/accord/invocations"] = 200 to invocations
+        answers["GET /v1/accord/events"] = listed
+        FirstRunKit.registered.clear()
+        page { scene, _ ->
+            assertEquals("populated", text(list))
+            scene.press("card_menu_$row")
+            scene.until("$list: no menu") { has("mi_op_view_$row") }
+            scene.frames(3)
+            assertEquals(setOf("mi_op_view_$row", "mi_op_history_$row"), FirstRunKit.registered.keys.filter { it.startsWith("mi_op_") }.toSet(), list)
+            scene.press("mi_op_history_$row")
+            scene.until("$list: no history") { has("dialog_att_history") }
         }
     }
 
@@ -153,24 +172,59 @@ class AccordPageDrawnTest {
             assertEquals(words("accord_history_halt_not_in_force"), text("txt_accord_history_standing.$HALT"))
             assertEquals(waits, text("txt_accord_history_standing.$VOICE"))
             assertFalse(has("txt_accord_history_standing.$DRILL"), "a drill has nothing to add")
-
-            // No device of today takes a second voice from here, so none is asked for.
-            scene.press("card_menu_$VOICE")
-            scene.until("the row has no menu") { has("mi_op_view_$VOICE") }
-            assertFalse(has("mi_op_cosign_$VOICE"))
             assertFalse(has("accord_error"), text("accord_error"))
         }
     }
 
+    /**
+     * A row is read and its history looked at. No device of today takes a second voice from here, or any other act on a row,
+     * so its menu has those two and no other, not even one that is off. A voice that waits is drawn in both lists and its
+     * two menus have one name, so each list is opened alone.
+     */
     // csd-case: CSD-067 invocations.kind=listed
     @Test
-    fun theEarlierMeshStillOffersCoSign() {
-        answers["GET /v1/accord-holders"] = 200 to """{"threshold":2,"holders":[{"key_id":"h1","pubkey_ed25519_base64":"AA"}]}"""
-        answers["GET /v1/accord/invocations"] = 200 to """{"invocations":[{"invocation_kind":"drill","invocation_id":"d1","quorum_met":false,"valid_signers":["h1"],"quorum_threshold":2}]}"""
-        page(NodeEdition.EDITION_1) { scene, _ ->
-            assertTrue(has("row_accord_invocation.d1"))
-            scene.press("card_menu_d1")
-            scene.until("the row has no menu") { has("mi_op_cosign_d1") }
+    fun aRowsMenuHoldsWhatCanBeDoneWithTheRowAndNothingElse() {
+        val none = """{"invocations":[],"halt_standing":"…"}"""
+        val waiting = """{"invocations":[${counted(confirming, VOICE, false, "\"$one\"", 2)}],"halt_standing":"…"}"""
+        theMenuOf(VOICE, "state_accord_pending", waiting, events())
+        theMenuOf(VOICE, "state_accord_history", none, events(confirming))
+        theMenuOf(HALT, "state_accord_history", none, events(halt))
+        theMenuOf(one, "state_accord_holders", none, events())
+    }
+
+    /** While nobody knows whether the last halt or drill was recorded neither is offered again, and each row says why. */
+    // csd-case: CSD-067 write.halt=failed
+    // csd-case: CSD-067 drill_node=failed
+    @Test
+    fun aHaltAndADrillThatAreHeldBackSayWhy() {
+        for ((act, answer, said) in listOf(
+            Triple("halt", 504 to "", "accord_halt_no_answer"),
+            Triple("drill", 504 to "", "accord_drill_no_answer"),
+            Triple("halt", 200 to "{}", "accord_halt_accepted_reading"), // accepted, and no word on whether it is in force
+        )) {
+            answers["GET /v1/accord/halt-status"] = notHalted
+            answers["POST /v1/accord/$act"] = answer
+            FirstRunKit.registered.clear()
+            page { scene, vm ->
+                answers["GET /v1/accord/halt-status"] = 500 to ""
+                vm.setHolderKeyLabel("A1")
+                if (act == "halt") vm.initiateHalt(one, "/media/usb", "dummy-pin") else vm.initiateDrill("", one, "/media/usb", "dummy-pin")
+                scene.until("$said: nothing is held back") { vm.haltOutcomeUnknown.value && !vm.busy.value }
+                scene.press("btn_accord_new")
+                for (row in listOf("drill", "halt")) {
+                    scene.until("$said: $row is off in silence") { text("mi_new_${row}__reason") == words(said) }
+                    assertFalse(TestAutomation.triggerClick("mi_new_$row"), "$said: $row takes a press")
+                }
+
+                // The halt is read: the menu, still open, offers both again and has nothing to explain.
+                answers["GET /v1/accord/halt-status"] = notHalted
+                vm.refresh()
+                scene.until("$said: still held back") { !has("mi_new_drill__reason") && !has("mi_new_halt__reason") }
+                scene.press("mi_new_halt")
+                scene.until("$said: no dialog") { has("btn_scrub_submit_halt") }
+            }
+            assertEquals(1, asked.count { it == "POST /v1/accord/$act" }, "$said: sent again: $asked")
+            asked.clear()
         }
     }
 
@@ -220,12 +274,40 @@ class AccordPageDrawnTest {
         }
     }
 
+    /** No sentence calls a device that isn't halted disarmed, or all of it nominal: the one that has the word says what an unread switch is not. */
+    @Test
+    fun noSentenceCallsADeviceThatIsNotHaltedDisarmed() {
+        val bundles = File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        assertEquals(emptyList(), bundles.filter { "\"constitutional_killswitch_disarmed\"" in it.readText() }.map { it.name })
+        val english = Regex("""(?i)"([a-z0-9_]+)": "[^"]*(?:disarmed|nominal)[^"]*"""").findAll(bundles.first { it.name == "en.json" }.readText())
+        assertEquals(listOf("constitutional_killswitch_unknown"), english.map { it.groupValues[1] }.toList())
+    }
+
+    /** The instant a lone halt ends is the person's own time of day, on both pages that say it, and never the wire's. */
+    @Test
+    fun theEndOfALoneHaltIsSaidInThePersonsOwnTime() {
+        val wire = "2026-12-27T05:00:00+00:00"
+        val body = """{"halted":true,"lapsed":false,"halt":{"invocation_id":"$HALT","received_at":"2026-12-20T07:00:00Z","confirmed":false,"lapses_at":"$wire"},"record":null}"""
+        val said = words("constitutional_halt_lone_lapses", "time" to rosterTimeText(wire))
+        assertFalse(wire in said || "T05" in said, said)
+        answers["GET /v1/accord/halt-status"] = 200 to body
+        page { _, _ -> assertEquals(said, text("txt_accord_halt_standing")) }
+        FirstRunKit.registered.clear()
+        val halted = Json { ignoreUnknownKeys = true }.decodeFromString(AccordHaltStatusResponse.serializer(), body)
+        FirstRunKit.Scene(1000, 2600, 1f) { FirstRunKit.Themed { ConstitutionalScreen(haltStatus = halted) } }.use { scene ->
+            scene.frames(5)
+            assertEquals(said, text("txt_killswitch_halted")?.substringAfter("\n"))
+        }
+    }
+
     // csd-case: CSD-067 roster=ok
     @Test
     fun aHoldersButtonSaysWhyItIsOff() = page { scene, _ ->
         for (act in listOf("drill", "halt")) {
             scene.press("btn_accord_new")
             scene.until("no menu") { has("mi_new_$act") }
+            assertFalse(has("mi_new_${act}__reason"), "an act that is on has nothing to explain")
             scene.press("mi_new_$act")
             scene.until("no dialog") { has("btn_scrub_submit_$act") }
             assertEquals(words("accord_sign_as_holder_needed"), text("btn_scrub_submit_${act}__reason"))
@@ -276,7 +358,7 @@ class AccordPageDrawnTest {
             NodeEdition.EDITION_1 to "constitutional_holders_none",
         )) {
             FirstRunKit.registered.clear()
-            FirstRunKit.Scene(1000, 2600, 1f, main = main) {
+            FirstRunKit.Scene(1000, 2600, 1f) {
                 FirstRunKit.Themed { ConstitutionalScreen(rosterRead = AccordRead.ANSWERED, nodeEdition = edition) }
             }.use { scene ->
                 scene.frames(5)

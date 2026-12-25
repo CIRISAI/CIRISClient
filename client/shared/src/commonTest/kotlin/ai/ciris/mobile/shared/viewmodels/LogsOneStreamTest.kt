@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LogOrigin
 import ai.ciris.mobile.shared.api.LogsAsk
@@ -8,7 +7,6 @@ import ai.ciris.mobile.shared.api.LogsDownload
 import ai.ciris.mobile.shared.api.LogsDownloadApi
 import ai.ciris.mobile.shared.api.LogsReadApi
 import ai.ciris.mobile.shared.api.LogsRoute
-import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.api.SystemLogApiData
 import ai.ciris.mobile.shared.api.SystemLogsData
 import ai.ciris.mobile.shared.api.logTimeMicros
@@ -19,7 +17,6 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.AppVisibility
 import ai.ciris.mobile.shared.ui.screens.LogsAfterDownload
 import ai.ciris.mobile.shared.ui.screens.LogsFilter
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.logsAfterDownload
 import ai.ciris.mobile.shared.ui.screens.logsDownloadEnabled
 import ai.ciris.mobile.shared.ui.screens.logsReadState
@@ -77,22 +74,17 @@ class LogsOneStreamTest {
         val asked = mutableListOf<String>()
         /** Set: the assistant's answer comes when this is completed. */
         var brainWaits: CompletableDeferred<Unit>? = null
-        /** Set: that route answers no, as the client throws it. */
-        var nodeSaysNo: AnsweredError? = null
-        var brainSaysNo: AnsweredError? = null
         private fun page(all: List<SystemLogApiData>, level: String?, service: String?, limit: Int): List<SystemLogApiData> =
             all.filter { level == null || it.level.equals(level, ignoreCase = true) }
                 .filter { service == null || service in it.service }.takeLast(limit)
         override suspend fun brainLogs(level: String?, service: String?, limit: Int): SystemLogsData {
             asked += "brain:${level ?: "*"}"
             brainWaits?.await()
-            brainSaysNo?.let { throw it }
             val got = page(brain ?: throw RuntimeException("API error: HTTP 502"), level, service, limit)
             return SystemLogsData(got, got.size, false)
         }
         override suspend fun nodeLogs(level: String?, service: String?, limit: Int): SystemLogsData {
             asked += "node:${level ?: "*"}"
-            nodeSaysNo?.let { throw it }
             val got = page(node ?: throw RuntimeException("API error: HTTP 401"), level, service, limit)
             return SystemLogsData(if (nodeNewestFirst) got.reversed() else got, got.size, false)
         }
@@ -317,126 +309,8 @@ class LogsOneStreamTest {
     // csd-case: CSD-029 agent=failed
     @Test fun when_nothing_answers_it_is_an_error_and_never_an_empty_list() = stream {
         val vm = vm(Host(node = null, brain = null)); open(vm)
-        assertEquals<ReadFailure?>(ReadFailure.Failed("API error: HTTP 401"), vm.state.value.error)
+        assertTrue(vm.state.value.error?.contains("401") == true, "${vm.state.value.error}")
         assertFalse(ai.ciris.mobile.shared.ui.screens.logsShowsEmpty(vm.state.value))
-    }
-
-    // ── A no is not a failure (CIRISClient#699) ───────────────────────────────
-
-    /** The owner's stop, as every route of the assistant but a few answers it (ciris_agent 3.1.1, `held_allowlist.py`). */
-    private val stopped = AnsweredError.of(
-        "API error: HTTP 423", 423, """{"detail":{"kind":"stopped_by_owner","message":"This agent was stopped","since":"2026-12-24T07:40:00Z"}}""", carriedSession = true,
-    )
-    private val tooMany = AnsweredError.of("API error: HTTP 429", 429, """{"error":"rate_limit_exceeded","retry_after":1}""", carriedSession = true)
-    /** The device's own route, asked from another computer without the owner's session (CIRISServer 0.7.8, `operator_gate.rs`). */
-    private val notTheOwner = AnsweredError.of(
-        "API error: HTTP 403", 403, """{"error":"federation peer sideband writes require the owner (SYSTEM_ADMIN) role"}""", carriedSession = true,
-    )
-    private val nodeOne = listOf(line("2026-12-14T08:00:01Z", "INFO", "node one"))
-    private val agentTwo = listOf(line("2026-12-14T08:00:02Z", "INFO", "agent two"))
-
-    // csd-case: CSD-029 agent.answer=refused
-    @Test fun a_stopped_assistant_is_said_as_that_and_hides_nothing_of_the_device() = stream {
-        val host = Host(node = nodeOne, brain = agentTwo).apply { brainSaysNo = stopped }
-        val vm = vm(host); open(vm)
-        assertEquals(listOf("node one"), vm.state.value.logs.map { it.message })
-        assertEquals(setOf(LogOrigin.AGENT), vm.state.value.unread, "whose lines are missing")
-        assertEquals(RefusedText.STOPPED, vm.state.value.refused[LogOrigin.AGENT]?.textKey, "and why")
-        assertNull(vm.state.value.error)
-        assertEquals("refused", logsReadState(vm.state.value, LogOrigin.AGENT))
-        assertEquals("populated", logsReadState(vm.state.value, LogOrigin.DEVICE))
-        // It can be resumed at any time, so it is asked again, and its lines come back by themselves.
-        host.asked.clear()
-        advanceTimeBy(LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertEquals(listOf("node:*", "brain:*"), host.asked)
-        host.brainSaysNo = null
-        advanceTimeBy(LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertEquals(listOf("node one", "agent two"), vm.state.value.logs.map { it.message })
-        assertTrue(vm.state.value.refused.isEmpty() && vm.state.value.unread.isEmpty())
-    }
-
-    // csd-case: CSD-029 agent.answer=limited
-    @Test fun too_many_requests_is_said_as_that_and_asked_again() = stream {
-        val host = Host(node = emptyList()).apply { brainSaysNo = tooMany }
-        val vm = vm(host); open(vm)
-        assertEquals(RefusedText.TOO_MANY_REQUESTS, vm.state.value.refused[LogOrigin.AGENT]?.textKey)
-        assertFalse(logsShowsEmpty(vm.state.value), "nothing here and one that said no is not an empty log")
-        host.asked.clear()
-        advanceTimeBy(LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertTrue("brain:*" in host.asked)
-    }
-
-    @Test fun a_no_that_asking_again_cannot_change_is_not_asked_by_the_timer_and_its_reason_stays() = stream {
-        val host = Host(node = nodeOne, brain = agentTwo).apply { nodeSaysNo = notTheOwner }
-        val vm = vm(host); open(vm)
-        assertEquals(listOf("agent two"), vm.state.value.logs.map { it.message })
-        assertEquals(RefusedText.NOT_THE_OWNER, vm.state.value.refused[LogOrigin.DEVICE]?.textKey)
-        host.asked.clear()
-        advanceTimeBy(3 * LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertEquals(listOf("brain:*", "brain:*", "brain:*"), host.asked, "the assistant's lines are still read again")
-        assertEquals("refused", logsReadState(vm.state.value, LogOrigin.DEVICE))
-        assertEquals(setOf(LogOrigin.DEVICE), vm.state.value.unread)
-        assertTrue(vm.state.value.refreshIntervalSeconds > 0)
-        // Refresh is the person asking.
-        host.nodeSaysNo = null
-        host.asked.clear()
-        vm.refresh(); runCurrent()
-        assertEquals(listOf("node:*", "brain:*"), host.asked)
-        assertEquals(listOf("node one", "agent two"), vm.state.value.logs.map { it.message })
-        assertTrue(vm.state.value.refused.isEmpty())
-    }
-
-    @Test fun where_everyone_said_a_no_that_stands_the_list_does_not_say_it_refreshes_itself() = stream {
-        val host = Host().apply { nodeSaysNo = notTheOwner }
-        val vm = vm(host, hasAgent = false); open(vm)
-        assertNull(vm.state.value.error, "nothing failed")
-        assertEquals("refused", logsReadState(vm.state.value, LogOrigin.DEVICE))
-        assertFalse(logsShowsEmpty(vm.state.value))
-        assertEquals(0, vm.state.value.refreshIntervalSeconds)
-        host.asked.clear()
-        advanceTimeBy(3 * LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertTrue(host.asked.isEmpty(), "${host.asked}")
-        // A changed filter is another question, and the person's.
-        vm.updateFilter(LogsFilter(level = "ERROR")); runCurrent()
-        assertEquals(listOf("node:*"), host.asked)
-        // So is the screen opened again.
-        host.nodeSaysNo = null; host.node = nodeOne
-        vm.stopPolling(); open(vm)
-        assertEquals(listOf("node one"), vm.state.value.logs.map { it.message })
-        assertTrue(vm.state.value.refreshIntervalSeconds > 0)
-    }
-
-    @Test fun one_that_says_no_and_one_that_does_not_answer_are_told_apart() = stream {
-        val host = Host(node = nodeOne, brain = agentTwo)
-        val vm = vm(host); open(vm)
-        assertEquals(2, vm.state.value.logs.size)
-        host.node = null
-        host.brainSaysNo = stopped
-        advanceTimeBy(LogsViewModel.POLL_INTERVAL_MS + 1)
-        // The device's lines were read before it fell silent and stay under the failure; the assistant answered, and its answer is no.
-        assertEquals(listOf("node one"), vm.state.value.logs.map { it.message })
-        assertEquals("error", logsReadState(vm.state.value, LogOrigin.DEVICE))
-        assertEquals("refused", logsReadState(vm.state.value, LogOrigin.AGENT))
-        assertEquals(setOf(LogOrigin.AGENT), vm.state.value.unread)
-        assertTrue(vm.state.value.error is ReadFailure.Failed)
-        // Nothing read before: both are missing, the one with a reason first.
-        vm.stopPolling(); open(vm)
-        assertTrue(vm.state.value.logs.isEmpty())
-        assertEquals(listOf(LogOrigin.AGENT, LogOrigin.DEVICE), vm.state.value.unread.toList())
-    }
-
-    @Test fun a_device_that_says_no_misses_nothing_where_the_assistant_hands_over_its_lines() = stream {
-        val host = Host(brain = bothAtTheAssistant).apply { nodeSaysNo = notTheOwner }
-        val vm = vm(host); open(vm)
-        assertEquals(listOf(LogOrigin.DEVICE, LogOrigin.AGENT), vm.state.value.logs.map { it.origin })
-        assertTrue(vm.state.value.unread.isEmpty(), "nothing is missing, so nothing is said to be")
-        // Narrowed to the device its lines come from there too, and go on coming.
-        vm.updateFilter(LogsFilter(origin = LogOrigin.DEVICE)); runCurrent()
-        assertEquals(listOf(LogOrigin.DEVICE), vm.state.value.logs.map { it.origin })
-        host.asked.clear()
-        advanceTimeBy(LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertEquals(listOf("brain:*"), host.asked)
-        assertTrue(vm.state.value.refreshIntervalSeconds > 0)
     }
 
     @Test fun an_install_with_no_agent_asks_the_device_only() = stream {
@@ -649,32 +523,5 @@ class LogsOneStreamTest {
         vm.downloadLogs(); runCurrent()
         assertTrue(vm.showInFolder())
         assertEquals(listOf("Downloads/ciris-logs.zip"), revealed)
-    }
-
-    // ── the second reader's two tries (thrown away afterwards) ──
-
-    @Test fun rv_after_the_session_was_replaced_the_timer_asks_again() = stream {
-        val ended = AnsweredError.of("API error: HTTP 401", 401, """{"detail":"Invalid session token"}""", carriedSession = true)
-        val host = Host(
-            node = listOf(line("2026-12-14T08:00:01Z", "INFO", "node one")),
-            brain = listOf(line("2026-12-14T08:00:02Z", "INFO", "agent two")),
-        ).apply { brainSaysNo = ended; nodeSaysNo = ended }
-        val vm = vm(host); open(vm)
-        assertEquals(RefusedText.SESSION_ENDED, vm.state.value.refused[LogOrigin.AGENT]?.textKey)
-        host.brainSaysNo = null; host.nodeSaysNo = null // the app holds a new session now
-        host.asked.clear()
-        advanceTimeBy(6 * LogsViewModel.POLL_INTERVAL_MS + 1)
-        assertEquals(
-            listOf("node one", "agent two"), vm.state.value.logs.map { it.message },
-            "a minute after the new session: asked ${host.asked}, still said ${vm.state.value.refused}, refresh every ${vm.state.value.refreshIntervalSeconds} s",
-        )
-    }
-
-    @Test fun rv_a_device_inside_the_assistants_process_is_named_missing_with_the_stopped_assistant() = stream {
-        val stopped = AnsweredError.of("API error: HTTP 423", 423, """{"detail":{"kind":"stopped_by_owner","message":"stopped"}}""", carriedSession = true)
-        val vm = vm(Host(node = emptyList()).apply { brainSaysNo = stopped }); open(vm)
-        assertEquals(RefusedText.STOPPED, vm.state.value.refused[LogOrigin.AGENT]?.textKey)
-        assertEquals(emptyList(), vm.state.value.logs)
-        assertEquals(setOf(LogOrigin.DEVICE, LogOrigin.AGENT), vm.state.value.unread, "whose lines the page says are missing")
     }
 }

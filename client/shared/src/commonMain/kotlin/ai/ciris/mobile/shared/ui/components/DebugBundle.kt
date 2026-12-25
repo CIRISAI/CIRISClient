@@ -14,10 +14,9 @@ import ai.ciris.mobile.shared.platform.getPlatform
  *
  * Three screens need it — login, startup, and interact — and each of them is a
  * screen a user reaches when something has already gone wrong, so each one had
- * every reason to grow its own slightly-different version. FailurePanel had
- * already grown the first one. This is that fetch, extracted, so a field report
- * from the login screen and one from the chat screen describe the same build in
- * the same words.
+ * every reason to grow its own slightly-different version. This is that fetch,
+ * once, so a field report from the login screen and one from the chat screen
+ * describe the same build in the same words.
  *
  * Every accessor is wrapped: a diagnostic that throws while collecting
  * diagnostics is worse than one that reports "unknown" for a single row.

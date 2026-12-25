@@ -46,6 +46,9 @@ data class NodeCodeShareResponse(
      * (CSD-005 §3.1). A person's code is `GET /v1/self/contact-code` only (CSD-092).
      */
     val shareCode: String get() = contactCode?.takeIf { it.isNotBlank() } ?: code
+
+    /** What a QR of [shareCode] says: the payload sent with that very code, or null when none was sent with it. */
+    val shareQrPayload: String? get() = (if (contactCode.isNullOrBlank()) qrPayload else contactQrPayload)?.takeIf { it.isNotBlank() }
 }
 
 /**

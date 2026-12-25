@@ -191,7 +191,7 @@ words when they are drawn, in the language the screen has turned to.
 populated: {tag: screen_startup, renders: "on a start: phase word, elapsed counter, and the lights the runtime reported: prep, attestation, and the AI assistant's services. Over a backend that was already serving (§2.1): phase word, elapsed counter and status line, and NO lights row — lit ones would be a count nobody made"}
 empty:     {tag: screen_startup, renders: "there is no empty state: every read of this screen answers yes, no or a refusal, never a list. Where the node says there is no AI assistant the service lights are ABSENT rather than drawn at 0/22 — a zero is a score, an absence is a fact — and nothing is drawn in their place (§2.2: `services`)"}
 loading:   {tag: screen_startup, renders: "on a start: the lights counting up, where the runtime reports them, with NO error block and NO retry control — loading is this screen's normal state, which is why error must look different. Then one line at a time while the app waits for the node, asks what kind of node it is and asks whether it has an owner. There is no loading state for the start over a backend that was already serving: nothing is loading"}
-error:     {tag: btn_startup_retry, renders: "'Engine Failed to Start', the reason (txt_startup_error_reason) and Retry, for a start that failed. A first-run check that got no answer, or that the node refused, is the setup read's own error with Retry (§2.2): 'Could not tell whether this device has an owner', with the lights as they were counted, because the start is up. The wait for the node and the kind-of-node question each have an error of their own, with their own Retry (btn_startup_node_retry, btn_startup_brain_retry)"}
+error:     {tag: btn_startup_retry, renders: "'Engine Failed to Start', the reason (txt_startup_error_reason) and Retry, for a start that failed; the rows of lights it had reported stay above them. A first-run check that got no answer, or that the node refused, is the setup read's own error with Retry (§2.2): 'Could not tell whether this device has an owner', with the lights as they were counted, because the start is up. The wait for the node and the kind-of-node question each have an error of their own, with their own Retry (btn_startup_node_retry, btn_startup_brain_retry)"}
 ```
 
 `error` and `loading` are the pair that must not look alike here, not `error`
@@ -262,9 +262,10 @@ used to say 8 of 8, which this rule read as lights counted), so a backend that
 answered their first check is no start there either, unless services were
 counted: iOS replays them from `service_status.json` where the agent wrote one,
 and a computer counts none. What is counted is this launch's on every platform:
-Android reads the log lines of its own process only (`startLogcatReader`), and
-on iOS the last launch's file is removed before the runtime starts
-(`PythonBridge.startRuntime`). iOS declares one scene
+Android reads the log lines of its own process only (`startLogcatReader`) and
+lets the counts of a start go when it ends (`PythonRuntimeService`), so a Retry
+counts anew, and on iOS the last launch's file is removed before the runtime
+starts (`PythonBridge.startRuntime`). iOS declares one scene
 (`UIApplicationSupportsMultipleScenes` false) and the desktop app opens one
 window, so neither has Android's second copy; a second desktop process is a
 second client with its own session. On iOS "healthy on the first check" is true
@@ -299,7 +300,8 @@ it is being asked, `failed` when the deadline passed with no usable answer,
 assistant is attached and has not answered the node yet
 (`data.agent = {folded: true, reachable: false}`) settles nothing: the read
 stays `pending` and is asked again, and past the deadline the error's last line
-is what the node said.
+says that the AI assistant on this device isn't answering. After any other
+silence there is no such line; what the app heard is in the log.
 
 **The session check is not modelled here.** Once the node has an owner, Startup
 stays drawn while the launch loads the kept session and asks the node about it
@@ -436,8 +438,8 @@ instances:
   - {id: language, primitive: FieldRow, present: "runtime = idle or runtime = pending"}
   # The start. While it is pending, the three rows of lights and their labels are its progress: each lit light is one line the
   # runtime printed, against a total the app knows (8, 11, and the runtime's own m of `[SERVICE n/m]`); a row is there from its
-  # first line on. `error` and `refused` are
-  # the error block: the title, `error_reason`, Retry, and under them the diagnostics block. `populated` is READY.
+  # first line on. `error` and `refused` are the error block: the title, `error_reason`, Retry, and under them the diagnostics
+  # block; the rows the start had reported stay above it until Retry, as its progress up to there. `populated` is READY.
   - id: runtime
     primitive: StateBlock
     of: runtime
@@ -449,7 +451,8 @@ instances:
       populated:     up
   # The counts that stay on screen once the start has answered. Each is drawn only when the runtime reported it (L4), so none is
   # drawn over a backend that was already serving. `services` counts the AI assistant's services, and is not drawn once the node
-  # has said there is none to draw for.
+  # has said there is none to draw for. While a start is awaited, and under its error, the same rows with the same tags are the
+  # start's own picture (`runtime`, above); these are the counts of a start that is up.
   - {id: prep, primitive: Metric, of: runtime, present: "up and runtime.prep", shown: "up and runtime.prep", sent: runtime.prep}
   - {id: verify, primitive: Metric, of: runtime, present: "up and runtime.verify", shown: "up and runtime.verify", sent: runtime.verify}
   - {id: services, primitive: Metric, of: runtime, present: "up and runtime.services and not no_agent", shown: "up and runtime.services and not no_agent", sent: runtime.services}
@@ -464,7 +467,8 @@ instances:
       error:   "node = failed"
     was: {loading: startup_waiting_node, error: startup_node_unreachable}
   # Asking what kind of node this is (`BrainWaitBlock`): a line while it is asked, and past the deadline an error with Retry that
-  # says no usable answer came, with what the node last said under it.
+  # says no usable answer came. Where the node last said that its AI assistant did not answer it, that is the error's last line, in
+  # the bundle's words (`proxy.agent_not_answering`).
   - id: brain
     primitive: StateBlock
     of: gate
@@ -533,6 +537,12 @@ tree, CIRISServer 0.7.5); they were not observed on a node or on an iPhone.
   issue: 'CIRISClient#723'
   where: client/iosApp/iosApp/ContentView.swift
   open_while: 'initError = "'
+- id: lines-garbled-in-eleven-languages
+  card: 'every line of this page and of Login is in the language of the person, and a sentence that names Retry calls it what the button does (section 1)'
+  code: 'in eleven languages some are not. Half English (most in mr, my, ta, te and th, some in am and vi): the title of a start that failed (`mobile.startup_engine_failed`; in am the engine could not start to a pumpkin), the labels of the lights (`startup_services`, `startup_services_count`, `startup_attestation_complete`, `startup_environment_ready`), the status line (`startup_starting_server`, `status_connecting_ciris`, `status_loading_services`, `status_refreshing_token`, `status_starting_python`) and on Login `login_back`, `login_local` and `login_username`. Garbled (am): `status_authenticating`, `login_error_google_config`. Arabic (fa): `startup_services`, `startup_starting_server`, `status_connecting_ciris`. With a Bengali ending (pa): `setup.welcome_title`. `startup_fatal_disk_space_hint` calls Retry something else than the button does (bn, hi, my, pa, te)'
+  issue: 'CIRISClient#723'
+  where: client/shared/src/desktopMain/resources/localization/*.json
+  open_while: '"(?:startup_|status_|login_(?!error_c))\w+": "(?:(?=[^"]*[\u0900-\u1fff])[^"]*(?:[A-Z][a-z]+ing |Engine |Platform |Environment |Local |Back to |Sign.in |to CIRIS|[\u0900-\u1fff](?:s|ing|name|ful)\b)|[^"]*(?:ወደ ዱባ|ሙሙትዎ|ግባቦ|Retry ကို|রিট্রাই|रीट्राई|రిట్రై))|CIRIS-তে ਜੀ|(?s:"language": "fa".*"startup_services": "\u0628\u062f\u0621)'
 ```
 
 ### 2.3 The first answer of a start (server 0.7.7)
@@ -785,8 +795,8 @@ saw a restart. **Ask (CIRISHarness#96)**: that step, on Android.
   it.
 
 **What is still open, and it is not in this document.** `flow_only:` has a
-second source that disagrees with it. `ui/nav/EpistemicNav.kt:431` lists five ids —
-`startup`, `login`, `setup`, `server-connection`, `accord-ceremony` — and its
+second source that disagrees with it. `FLOW_ONLY_SURFACES` (`ui/nav/EpistemicNav.kt`) lists four ids —
+`startup`, `login`, `setup`, `server-connection` — and its
 KDoc calls it "a single authoritative inventory for the no-orphans test in
 `ShellDestinationTest`" (`CirclesNavTest` before CIRISClient#547). It is not: `ClaimNode`, `AddFederationId` and `VerifyAgent`
 have **no `NavSurface` id at all**, so they are a third category the list cannot

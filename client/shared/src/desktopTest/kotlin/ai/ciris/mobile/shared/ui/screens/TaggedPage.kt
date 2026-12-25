@@ -3,10 +3,9 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
 import kotlin.test.assertTrue
 
 /**
