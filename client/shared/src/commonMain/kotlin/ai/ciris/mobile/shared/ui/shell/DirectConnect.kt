@@ -147,8 +147,9 @@ internal class DirectConnect(
         }
 
         /**
-         * The sentence for a refused press: this setting's own (`config.*`). The owner gate's ids say "contacts and chat",
-         * so each is read as the setting's id of the same name; an id with no sentence is "couldn't save that setting".
+         * The sentence for a refused press: this setting's own (`config.*`). The owner gate's are for any page, two of them
+         * about contacts and chat, so each is read as the setting's id of the same name; an id with no sentence is
+         * "couldn't save that setting".
          */
         fun refusalKey(reasonId: String?): String = when (val name = reasonId?.removePrefix("auth.owner_gate.")?.removePrefix("config.")) {
             "not_owner", "node_unowned", "missing_bearer", "invalid_session", "store_unavailable", "delegation_denied", "bad_request" -> "config.$name"

@@ -56,7 +56,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -186,7 +185,7 @@ internal fun PeopleDestinationBody(
                 onRetry = viewModel::loadGroups,
                 founding = host.founding,
                 invitations = host.invitations,
-                // A group founded from here is a row of this section: read the groups again once the node applied it, or gave no answer.
+                // A group founded from here is a row of this section: read the groups again once the node applied it.
                 onFounded = viewModel::loadGroups,
             )
         }
@@ -318,8 +317,7 @@ internal fun PeopleGroupsSection(
 ) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
-    // Kept like what the card holds: the section is one item of the page's list, and an item out of view is taken apart (CSD-102 §2.2).
-    var foundOpen by rememberSaveable { mutableStateOf(false) }
+    var foundOpen by remember { mutableStateOf(false) }
     val retry: @Composable () -> Unit = {
         CirisTextButton(localizedString("mobile.common_try_again"), tag = PeopleTags.GROUPS_RETRY, onClick = onRetry)
     }
@@ -410,8 +408,6 @@ private fun PeopleFounding(
     // The card's picker lists the person's contacts, and the card reads the edition: asked when it opens.
     LaunchedEffect(open) { if (open) founding.refresh() }
     LaunchedEffect(applied) { if (applied != null) onFounded() }
-    // No answer is not a no: the group may be there (CSD-102 §2.2).
-    LaunchedEffect(refusal) { if (refusal?.answered == false) onFounded() }
     if (open) {
         Column(Modifier.fillMaxWidth().testable(PeopleTags.FOUNDING)) {
             CreateCommunityCard(

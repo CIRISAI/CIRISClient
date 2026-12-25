@@ -108,7 +108,7 @@ class ModerationViewModel(
         _state.value = ModerationSubmitState(isSubmitting = true)
         viewModelScope.launch {
             if (selfIsRecordedMinor()) {
-                PlatformLogger.i(TAG, "propose moderation not sent")
+                PlatformLogger.i(TAG, "propose moderation refused: this person's age band is minor")
                 _state.value = ModerationSubmitState(refusedAsMinor = true)
                 return@launch
             }

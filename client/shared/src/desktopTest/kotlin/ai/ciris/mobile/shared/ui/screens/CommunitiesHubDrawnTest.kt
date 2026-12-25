@@ -4,7 +4,10 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientMembershipInvites
 import ai.ciris.mobile.shared.ceg.PersonNames
 import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.models.capability.NodeEdition
+import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.PageOnNode.Companion.english
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
@@ -21,7 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.CountDownLatch
@@ -30,13 +35,12 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * **A circle's groups, drawn over a node on that circle's hub** (CSD-102): the list, one group opened from it, and what only a
- * node of the 0.5 line offers to do with a group. What a person does on the pages the app opens is drawn on those: leaving a
- * group on its own page ([GroupPageDrawnTest]), founding one on People and on Chats ([NewGroupDrawnTest]), and answering an
- * invitation on Chats ([InvitationsInboxDrawnTest]).
+ * **A circle's groups, drawn over a node** (CSD-102), with the invitations addressed to the person above them (the
+ * invitee's half of CSD-106): the list, one group opened from it, founding one, and what each act came to.
  */
 class CommunitiesHubDrawnTest {
     private val made = mutableListOf<ViewModel>()
@@ -175,6 +179,147 @@ class CommunitiesHubDrawnTest {
         }
     }
 
+    // csd-case: CSD-102 leave=done
+    // csd-case: CSD-102 result=applied
+    @Test
+    fun leavingIsOnePressAndTheCardCloses() = onHub { node ->
+        openGroup()
+        says(CommunityTags.LEAVE_NOTE, "mobile.community_confirm_leave_what")
+        assertTrue(english("mobile.community_leave_means") in words(CommunityTags.DETAIL), "a heading says what the note is about: nobody has left yet")
+        node[GroupNode.LEAVE] = Says(body = GroupNode.LEFT, then = { node[GroupNode.ROOMS] = Says(body = GroupNode.rooms()) })
+        press(CommunityTags.LEAVE)
+        says(CommunityTags.APPLIED, CommunitiesViewModel.LEFT)
+        until("the card closes") { !drawn(CommunityTags.DETAIL) }
+        state(CommunityTags.ROOMS_STATE, "empty")
+        assertEquals(listOf(GroupNode.LEAVE), node.writes)
+        assertEquals(1, node.asked(GroupNode.GROUP), "the card is closed: the group is not asked for again")
+    }
+
+    /** Out of reach of the others, the leave is made on this device; the person's own notes are left by nobody. */
+    @Test
+    fun aLeaveIsToldByWhatItCameTo() {
+        for ((state, sentence) in listOf("left_here" to "mobile.community_left_here", "own_notes" to "mobile.community_own_notes")) onHub { node ->
+            openGroup()
+            node[GroupNode.LEAVE] = Says(body = GroupNode.left(state))
+            press(CommunityTags.LEAVE)
+            says(CommunityTags.APPLIED, sentence)
+        }
+    }
+
+    // csd-case: CSD-102 leave=refused
+    // csd-case: CSD-102 result=refused
+    @Test
+    fun aRefusedLeaveSaysWhyAndTheCardStays() = onHub { node ->
+        openGroup()
+        node[GroupNode.LEAVE] = GroupNode.NOT_IN_IT
+        press(CommunityTags.LEAVE)
+        says(CommunityTags.REFUSAL, "community.not_found")
+        assertEquals("populated", text(CommunityTags.DETAIL_STATE))
+        assertFalse(drawn(CommunityTags.APPLIED))
+    }
+
+    // csd-case: CSD-102 leave=failed
+    // csd-case: CSD-102 result=failed
+    @Test
+    fun aLeaveWithNoAnswerIsNotKnownAndTheListIsReadAgain() = onHub { node ->
+        openGroup()
+        val before = node.asked(GroupNode.ROOMS)
+        node[GroupNode.LEAVE] = Says(cut = true)
+        press(CommunityTags.LEAVE)
+        says(CommunityTags.WRITE_UNKNOWN, "mobile.community_write_unknown")
+        until("the list is read again") { node.asked(GroupNode.ROOMS) > before }
+        assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.REFUSAL))
+    }
+
+    // ── Founding one ─────────────────────────────────────────────────────────────────────────────
+
+    /** Open the founding card, give the name and press Found it: the sheet is up. */
+    private fun PageOnNode.found(name: String = "Choir") {
+        press(CommunityTags.CREATE_OPEN)
+        assertFalse(pressable(CommunityTags.CREATE_SUBMIT), "a group needs a name")
+        assertTrue(english("community.name_empty") in words(CommunityTags.CREATE_CARD))
+        type(CommunityTags.CREATE_NAME, name)
+        press(CommunityTags.CREATE_SUBMIT)
+    }
+
+    // csd-case: CSD-102 found_node=done
+    @Test
+    fun foundingAsksFirstAndOpensWhatWasFounded() = onHub { node ->
+        found()
+        val alone = english("membership.founding_member_unsigned")
+        PageOnNode.assertFacts(listOf("Choir", alone, english("mobile.community_found_signs")), this, "community_found")
+        says(InviteTags.FOUND_ALONE_COMMUNITY, "membership.founding_member_unsigned")
+        assertEquals(emptyList(), node.writes, "nothing is founded before the yes")
+
+        val new = GroupNode.group(GroupNode.ME, id = "e5f6", name = "Choir", needs = null)
+        node[GroupNode.FOUND] = Says(201, new, then = { node[GroupNode.ROOMS] = Says(body = GroupNode.rooms(GroupNode.group(), new)) })
+        node["GET /v1/communities/e5f6"] = Says(body = new)
+        confirm("community_found")
+        says(CommunityTags.APPLIED, "mobile.community_applied_create")
+        state(CommunityTags.DETAIL_STATE, "populated")
+        assertEquals("Choir", text(CommunityTags.DETAIL_NAME))
+        says("txt_community_removal_voices", "mobile.community_removal_cannot_conclude")
+        until("it is in the list") { drawn("community_row_e5f6") }
+        assertFalse(drawn(CommunityTags.CREATE_CARD))
+        val sent = node.sent(GroupNode.FOUND).single()
+        assertTrue(""""name":"Choir"""" in sent && """"members":[]""" in sent, sent)
+        assertFalse("consensus_protocol" in sent, "this edition has one rule and takes none: $sent")
+    }
+
+    /** Not now closes the sheet and leaves the card as it was typed. */
+    @Test
+    fun givingUpTheQuestionKeepsWhatWasTyped() = onHub { node ->
+        found("Choir")
+        press("btn_community_found_cancel")
+        until("the sheet is gone") { !drawn("sheet_community_found") }
+        assertTrue(pressable(CommunityTags.CREATE_SUBMIT), "the name is still there")
+        assertEquals(emptyList(), node.writes)
+    }
+
+    // csd-case: CSD-102 found_node=refused
+    // csd-case: CSD-102 found_node=failed
+    @Test
+    fun aGroupThatWasNotFoundedSaysSoOrThatItIsNotKnown() {
+        for ((says, tag) in listOf(GroupNode.no(403, "community.delegation_denied") to CommunityTags.REFUSAL, Says(cut = true) to CommunityTags.WRITE_UNKNOWN)) onHub { node ->
+            val before = node.asked(GroupNode.ROOMS)
+            node[GroupNode.FOUND] = says
+            found()
+            confirm("community_found")
+            until("it is said") { drawn(tag) }
+            settled(node)
+            assertEquals(if (tag == CommunityTags.REFUSAL) before else before + 1, node.asked(GroupNode.ROOMS), "the list is read again only where it isn't known")
+            assertFalse(drawn(CommunityTags.APPLIED) || drawn(CommunityTags.DETAIL))
+        }
+    }
+
+    /** What the node says of its gate is a developer's English: it stands under no sentence, and only where there is none. */
+    @Test
+    fun aGroupThatWasRefusedSaysWhyInThisAppsWordsAndNoOthers() {
+        val answers = listOf(
+            GroupNode.no(403, "auth.owner_gate.not_owner", "contacts and chat are owner (SYSTEM_ADMIN) surfaces") to listOf(english("auth.not_the_owner")),
+            GroupNode.no(401, "auth.owner_gate.invalid_session", "invalid or expired session") to listOf(english("auth.session_expired")),
+            // A reason newer than this app: what is known is that nothing was made, and what the node says to it.
+            GroupNode.no(409, "community.newer_than_this_app", "Rooms are closed today.") to listOf(english("mobile.community_act_failed"), "Rooms are closed today."),
+        )
+        for ((no, lines) in answers) onHub { node ->
+            node[GroupNode.FOUND] = no
+            found()
+            confirm("community_found")
+            until("it is said") { drawn(CommunityTags.REFUSAL) }
+            assertEquals(lines, said(CommunityTags.REFUSAL))
+            assertFalse(words().any { "SYSTEM_ADMIN" in it }, "${words()}")
+        }
+    }
+
+    /** The node takes 200 characters and answers a longer name as it does none, so the field holds no more. */
+    @Test
+    fun aNameIsNoLongerThanTheNodeTakes() = onHub { node ->
+        found("C".repeat(250))
+        confirm("community_found")
+        until("it is sent") { node.asked(GroupNode.FOUND) == 1 }
+        assertTrue("\"name\":\"${"C".repeat(200)}\"" in node.sent(GroupNode.FOUND).single(), node.sent(GroupNode.FOUND).single())
+    }
+
     // ── A node of the 0.5 line, whose groups have a rule of their own ────────────────────────────
 
     private fun older(invitations: Boolean = true) = GroupNode(edition = 1).also {
@@ -182,13 +327,6 @@ class CommunitiesHubDrawnTest {
         it[GroupNode.GROUP] = Says(body = group)
         it[GroupNode.ROOMS] = Says(body = GroupNode.rooms(group))
         if (!invitations) it[GroupNode.INBOX] = Says(404)
-    }
-
-    /** Open the founding card, give a name and press Found it: the sheet is up. */
-    private fun PageOnNode.found() {
-        press(CommunityTags.CREATE_OPEN)
-        type(CommunityTags.CREATE_NAME, "Choir")
-        press(CommunityTags.CREATE_SUBMIT)
     }
 
     // csd-case: CSD-102 found=done
@@ -391,22 +529,250 @@ class CommunitiesHubDrawnTest {
         }
     }
 
-    // ── An invitation, on the hub of its circle ──────────────────────────────────────────────────
+    // ── Invitations addressed to the person ──────────────────────────────────────────────────────
+
+    private fun invited(vararg rows: String = arrayOf(GroupNode.invitation("f607", "Choir"))) = GroupNode().also { it[GroupNode.INBOX] = Says(body = GroupNode.inbox(*rows)) }
+
+    // csd-case: CSD-106 inbox=ok
+    // csd-case: CSD-106 inbox.kind=listed
+    @Test
+    fun anInvitationSaysIntoWhatAndWhatDecliningMeans() = onHub(invited()) {
+        state(InviteTags.INBOX_STATE, "populated")
+        val row = words(InviteTags.row("f607"))
+        assertEquals(english("mobile.invites_row_unknown"), row.first())
+        assertTrue(english("mobile.invites_group_called", mapOf("group" to "\u201CChoir\u201D")) in row, "$row")
+        assertTrue(drawn(InviteTags.expires("f607")))
+        assertEquals(english("mobile.invites_decline_final"), text(InviteTags.DECLINE_MEANS), "said before it is pressed")
+    }
+
+    /**
+     * The node names who invited only outside a private group: there it is a key of that group, which no contact has. Then the
+     * row says that it can't be told, and never that somebody unnamed, or somebody who wants to connect, sent it.
+     */
+    @Test
+    fun whoInvitedIsSaidOnlyWhereItCanBeTold() {
+        val unknown = english("mobile.invites_row_unknown")
+        val cantTell = english("mobile.invites_who_unknown")
+        val known = english("mobile.invites_row_from_norole", mapOf("who" to "Bo"))
+        val claimed = english("mobile.invites_row_from_norole", mapOf("who" to english("mobile.invite_unproven_who", mapOf("who" to "Bo"))))
+        val rows = listOf(
+            Triple("a private group's", GroupNode.invitation("f607", "Choir"), unknown to cantTell),
+            Triple("a public group's", GroupNode.invitation("f607", "Choir", private = false), known to null),
+            Triple("a 0.5 node's", GroupNode.invitation("f607", "Choir", private = null), known to null),
+            Triple("one nobody proved", GroupNode.invitation("f607", "Choir", private = false, proven = false), unknown to cantTell),
+            Triple("one that claims to be Bo's", GroupNode.invitation("f607", "Choir", private = false, proven = null, claims = "bo"), claimed to english("mobile.invite_unproven_cannot_tell")),
+        )
+        // Names are learnt from the contacts, which the groups' read asks for.
+        PersonNames.learn(mapOf("bo" to "Bo"))
+        for ((case, row, says) in rows) onHub(invited(row)) {
+            state(InviteTags.INBOX_STATE, "populated")
+            val words = words(InviteTags.row("f607"))
+            assertEquals(says.first, words.first(), case)
+            for (line in listOf(cantTell, english("mobile.invite_unproven_cannot_tell"))) assertEquals(line == says.second, line in words, "$case: $words")
+            assertFalse(words.any { "key-in-" in it }, "$case: a key of the group tells nobody anything: $words")
+            for (wrong in listOf("mobile.person_unnamed_title", "mobile.contact_requests_title_someone")) assertFalse(words.any { english(wrong) in it }, "$case: $words")
+            press(InviteTags.accept("f607"))
+            val who = if (says.first == claimed) "${english("mobile.invite_unproven_who", mapOf("who" to "Bo"))}. ${english("mobile.invite_unproven_cannot_tell")}" else if (says.first == known) "Bo" else cantTell
+            assertEquals(who, facts(InviteTags.CONFIRM_ACCEPT).first(), case)
+        }
+    }
+
+    /** A 0.5 node shows a new invitation by the same person again; from 0.6 on a no holds for those as well. */
+    @Test
+    fun whatDecliningMeansIsWhatThisNodeMakesOfIt() = onHub(invited(GroupNode.invitation("f607", "Choir", private = null))) {
+        assertEquals(english("mobile.invites_decline_means") + " " + english("mobile.invite_decline_told"), text(InviteTags.DECLINE_MEANS))
+    }
+
+    @Test
+    fun noInvitationSaysNothing() = onHub {
+        state(InviteTags.INBOX_STATE, "empty")
+        assertEquals(emptyList(), words(InviteTags.INBOX_STATE))
+        assertFalse(drawn(InviteTags.DECLINE_MEANS))
+    }
+
+    // csd-case: CSD-106 inbox=failed
+    // csd-case: CSD-106 inbox.kind=refused
+    // csd-case: CSD-106 inbox.kind=not_mounted
+    @Test
+    fun invitationsThatDidntComeSayWhy() {
+        val answers = listOf(
+            Triple("error", Says(cut = true), InviteTags.INBOX_ERROR), Triple("error", Says(500), InviteTags.INBOX_ERROR),
+            Triple("refused", GroupNode.NOT_THE_OWNER, InviteTags.INBOX_ERROR),
+            Triple("not_on_this_node", Says(404), InviteTags.INBOX_NOT_ON_THIS_NODE),
+        )
+        for ((word, says, tag) in answers) {
+            val node = GroupNode()
+            node[GroupNode.INBOX] = says
+            onHub(node) {
+                state(InviteTags.INBOX_STATE, word)
+                val said = said(tag)
+                assertEquals(english(if (tag == InviteTags.INBOX_ERROR) "mobile.invites_read_failed" else "mobile.invites_not_on_this_node"), said.first(), word)
+                if (word == "refused") assertTrue(english("auth.owner_gate.not_owner") in said, "$said")
+                assertFalse(drawn(InviteTags.INBOX_EMPTY))
+            }
+        }
+    }
+
+    // csd-case: CSD-106 accept=done
+    @Test
+    fun acceptingAsksFirstAndIsNotYetBeingIn() = onHub(invited()) { node ->
+        press(InviteTags.accept("f607"))
+        assertEquals(listOf(english("mobile.invites_who_unknown"), english("mobile.invites_accept_means_community")), facts(InviteTags.CONFIRM_ACCEPT).let { listOf(it.first(), it.last()) })
+        assertEquals(emptyList(), node.writes)
+        node["POST /v1/self/invites/f607/accept"] = Says(body = answered("accepted"), then = { node[GroupNode.INBOX] = Says(body = GroupNode.inbox()) })
+        confirm(InviteTags.CONFIRM_ACCEPT)
+        says(InviteTags.INBOX_NOTICE, "mobile.invites_notice_accepted")
+        state(InviteTags.INBOX_STATE, "empty")
+        assertFalse(drawn(InviteTags.row("f607")))
+    }
+
+    // csd-case: CSD-106 decline=done
+    @Test
+    fun decliningIsOnePress() = onHub(invited()) { node ->
+        node["POST /v1/self/invites/f607/decline"] = Says(body = answered("declined"), then = { node[GroupNode.INBOX] = Says(body = GroupNode.inbox()) })
+        press(InviteTags.decline("f607"))
+        says(InviteTags.INBOX_NOTICE, "mobile.invites_notice_declined")
+        state(InviteTags.INBOX_STATE, "empty")
+        assertEquals(listOf("POST /v1/self/invites/f607/decline"), node.writes, "one press, and nothing asked in between")
+    }
+
+    /** Without a key to answer with, the node drops the invitation and tells nobody: no more than that is said. */
+    @Test
+    fun aNoThatNobodyHeardOfSaysSo() = onHub(invited()) { node ->
+        node["POST /v1/self/invites/f607/decline"] = Says(body = answered("declined_here"), then = { node[GroupNode.INBOX] = Says(body = GroupNode.inbox()) })
+        press(InviteTags.decline("f607"))
+        says(InviteTags.INBOX_NOTICE, "mobile.invites_notice_declined_here")
+    }
+
+    /** The next row comes to stand where the declined one stood. A second press meant for the first must not answer that one too. */
+    @Test
+    fun aSecondPressDeclinesNoOther() {
+        val (choir, garden, chess) = listOf("Choir", "Garden", "Chess").mapIndexed { i, name -> GroupNode.invitation("f60$i", name) }
+        onHub(invited(choir, garden, chess)) { node ->
+            node["POST /v1/self/invites/f600/decline"] = Says(body = answered("declined"), then = { node[GroupNode.INBOX] = Says(body = GroupNode.inbox(garden, chess)) })
+            press(InviteTags.decline("f600"))
+            var atOnce: Boolean? = null
+            until("the others are back") {
+                (drawn(InviteTags.row("f601")) && !drawn(InviteTags.row("f600"))).also { if (it && atOnce == null) atOnce = pressable(InviteTags.decline("f601")) }
+            }
+            assertEquals(false, atOnce, "the row under the finger took a no the moment it came there")
+            assertEquals(listOf("POST /v1/self/invites/f600/decline"), node.writes)
+            until("and takes one after a moment") { pressable(InviteTags.decline("f601")) && pressable(InviteTags.decline("f602")) }
+        }
+    }
+
+    /** What an answer came to is news for one visit: said when it came, also where it came while the page was away, and then gone. */
+    @Test
+    fun whatAnAnswerCameToIsSaidForOneVisit() = invited(GroupNode.invitation("f607", "Choir"), GroupNode.invitation("f608", "Garden")).use { node ->
+        val api = CIRISApiClient(node.url)
+        val rooms = CommunitiesViewModel(api, "community") { node.url }.also { made += it }
+        val mine = InvitationsViewModel(ClientMembershipInvites(api, node.url)).also { made += it }
+        var here by mutableStateOf(true)
+        PageOnNode { if (here) CommunityGovernanceSection(rooms, invitations = mine) }.use { page ->
+            fun away() { here = false; page.until("the page is away") { !page.drawn(InviteTags.INBOX_STATE) } }
+            fun back() { here = true; page.state(CommunityTags.ROOMS_STATE, "populated"); page.settled(node) }
+            node["POST /v1/self/invites/f607/decline"] = Says(body = answered("declined"), then = { node[GroupNode.INBOX] = Says(body = GroupNode.inbox(GroupNode.invitation("f608", "Garden"))) })
+            page.press(InviteTags.decline("f607"))
+            page.says(InviteTags.INBOX_NOTICE, "mobile.invites_notice_declined")
+            away()
+            back()
+            assertFalse(page.drawn(InviteTags.INBOX_NOTICE), "the visit it was given in is over")
+
+            val answer = CountDownLatch(1)
+            node["POST /v1/self/invites/f608/decline"] = Says(body = answered("declined"), until = answer, then = { node[GroupNode.INBOX] = Says(body = GroupNode.inbox()) })
+            page.press(InviteTags.decline("f608"))
+            away()
+            answer.countDown()
+            page.until("it is answered while nobody looks") { mine.answered.value != null && !mine.busy.value }
+            back()
+            page.says(InviteTags.INBOX_NOTICE, "mobile.invites_notice_declined")
+            away()
+            back()
+            assertFalse(page.drawn(InviteTags.INBOX_NOTICE), "said once")
+        }
+    }
+
+    /** On a small phone, in a language with long words, all of what the group is called and both answers can be read. */
+    @Test
+    fun aLongNameAndBothAnswersAreWholeOnASmallPhone() {
+        val german = LocalizationManager(CoroutineScope(Dispatchers.Default), SecureStorage(), LocalizationResourceLoader())
+        runBlocking { german.initialize(); german.preloadLanguages(listOf("de")) }
+        german.setTemporaryLanguage("de")
+        LocalizationHelper.setManager(german)
+        val name = "Nachbarschaftshilfe Kreuzberg und Freundeskreis Gemeinschaft"
+        invited(GroupNode.invitation("f607", name)).use { node ->
+            val api = CIRISApiClient(node.url)
+            val rooms = CommunitiesViewModel(api, "community") { node.url }.also { made += it }
+            val mine = InvitationsViewModel(ClientMembershipInvites(api, node.url)).also { made += it }
+            // 360 dp, less the page's own margins.
+            PageOnNode(width = 328, language = german) { CommunityGovernanceSection(rooms, invitations = mine) }.use { page ->
+                page.state(InviteTags.INBOX_STATE, "populated")
+                assertTrue(page.words(InviteTags.row("f607")).any { name in it }, "${page.words(InviteTags.row("f607"))}")
+                assertEquals(emptyList(), page.cut(InviteTags.row("f607")))
+                for ((tag, key) in listOf(InviteTags.decline("f607") to "mobile.invites_decline", InviteTags.accept("f607") to "mobile.invites_accept")) {
+                    val word = page.set(tag).single()
+                    assertEquals(german.getString(key), word.layoutInput.text.text)
+                    assertEquals(1, word.lineCount, "a button's word is broken: ${word.layoutInput.text}")
+                }
+            }
+            // The same row in half the width does lose text: the check above can fail.
+            PageOnNode(width = 150, language = german) { CommunityGovernanceSection(rooms, invitations = mine) }.use { page ->
+                page.state(InviteTags.INBOX_STATE, "populated")
+                assertTrue(page.cut(InviteTags.row("f607")).isNotEmpty())
+            }
+        }
+    }
+
+    // csd-case: CSD-106 accept=refused
+    // csd-case: CSD-106 accept=failed
+    // csd-case: CSD-106 decline=refused
+    // csd-case: CSD-106 decline=failed
+    @Test
+    fun anAnswerThatWasNotTakenSaysWhyAndTheInvitationIsReadAgain() {
+        for (act in listOf("accept", "decline")) for ((says, sentence) in listOf(
+            GroupNode.NOT_THE_OWNER to "auth.owner_gate.not_owner",
+            // What the device couldn't do, in words about an invitation and not about a message or a key record.
+            GroupNode.no(502, "chat.write_failed", "The invitation could not be answered.") to "mobile.invites_answer_not_saved",
+            GroupNode.no(503, "chat.store_unavailable", "The invitation could not be answered.") to "mobile.community_list_store_unavailable",
+            Says(cut = true) to "mobile.invites_no_answer",
+            Says(503) to "mobile.invites_no_answer",
+        )) onHub(invited()) { node ->
+            val before = node.asked(GroupNode.INBOX)
+            node["POST /v1/self/invites/f607/$act"] = says
+            press(if (act == "accept") InviteTags.accept("f607") else InviteTags.decline("f607"))
+            if (act == "accept") confirm(InviteTags.CONFIRM_ACCEPT)
+            says(InviteTags.INBOX_REFUSAL, sentence)
+            until("$act: the invitations are read again and it is still there") { node.asked(GroupNode.INBOX) > before && pressable(InviteTags.accept("f607")) }
+            assertFalse(drawn(InviteTags.INBOX_NOTICE), "$act: nothing was answered")
+            assertNull(text("sheet_${InviteTags.CONFIRM_ACCEPT}"))
+        }
+    }
+
+    /** With the device gone altogether the list wasn't read again either, and nothing says that it was. */
+    @Test
+    fun noAnswerAndNoListIsNotCalledReadAgain() = onHub(invited()) { node ->
+        node["POST /v1/self/invites/f607/decline"] = Says(cut = true, then = { node[GroupNode.INBOX] = Says(cut = true) })
+        press(InviteTags.decline("f607"))
+        state(InviteTags.INBOX_STATE, "error")
+        says(InviteTags.INBOX_REFUSAL, "mobile.data_act_no_answer")
+    }
 
     /** An affiliation's invitation stands on its own circle's hub, and its answer is asked there. */
     @Test
     fun anAffiliationsInvitationIsAnsweredOnItsOwnHub() {
         val row = GroupNode.invitation("f607", "Partners").replace(""""group_kind":"community"""", """"group_kind":"affiliations"""")
-        fun invited() = GroupNode().also { it[GroupNode.INBOX] = Says(body = GroupNode.inbox(row)) }
-        val node = invited()
+        val node = invited(row)
         node[GroupNode.ROOMS] = Says(body = GroupNode.rooms())
         onHub(node, state = "empty", tier = "affiliations") {
             state(InviteTags.INBOX_STATE, "populated")
             press(InviteTags.accept("f607"))
             until("the question comes") { drawn("sheet_${InviteTags.CONFIRM_ACCEPT}") }
         }
-        onHub(invited()) { assertEquals("empty", text(InviteTags.INBOX_STATE), "and not among the communities'") }
+        onHub(invited(row)) { assertEquals("empty", text(InviteTags.INBOX_STATE), "and not among the communities'") }
     }
+
+    private fun answered(state: String) =
+        """{"state":"$state","proposal_id":"f607","reply_id":"r1","group_kind":"community","group_id":"f607","awaiting":${if (state == "accepted") "\"the group's widening\"" else "null"}}"""
 
     private companion object {
         const val ROW = "community_row_$ID"

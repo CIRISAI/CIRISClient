@@ -198,7 +198,7 @@
      "shows": [],
      "sent_from": "action",
      "present": "cancellable",
-     "enabled": "cancel_line != unsure or live",
+     "enabled": "cancel_line != unsure",
      "per": null
     }
    ],
@@ -392,7 +392,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "cancel_line = unsure and live and cancellable",
+   "present": "cancel_line = unsure and live",
    "tags": {
     "root": "txt_add_device_cancel_still_live"
    }
