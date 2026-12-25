@@ -5244,7 +5244,7 @@
     "approve_device_show_code": "再次显示代码",
     "approve_device_shown": "{secs} 秒前显示",
     "files_other_devices": "此文件可能尚无法在其他设备上打开。",
-    "chat_no_answer": "本设备未作出响应。请检查 CIRIS 是否正在运行，然后刷新。",
+    "chat_no_answer": "本设备未作出响应。请检查 CIRIS 是否正在运行，然后重试。",
     "common_try_again": "重试",
     "step_position": "第 {n} 项，共 {total} 项",
     "step_more_below": "下方还有更多内容",

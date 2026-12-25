@@ -1709,7 +1709,7 @@
     "approve_device_show_code": "إظهار الرمز مرة أخرى",
     "approve_device_shown": "ظهر قبل {secs} ثانية",
     "files_other_devices": "قد لا يُفتح هذا الملف على أجهزة أخرى بعد.",
-    "chat_no_answer": "لم يُجب هذا الجهاز. تحقّق من أن CIRIS قيد التشغيل، ثم حدّث الصفحة.",
+    "chat_no_answer": "لم يُجب هذا الجهاز. تحقّق من أن CIRIS قيد التشغيل، ثم حاول مرة أخرى.",
     "common_try_again": "حاول مرة أخرى",
     "step_position": "{n} من {total}",
     "step_more_below": "المزيد أدناه",

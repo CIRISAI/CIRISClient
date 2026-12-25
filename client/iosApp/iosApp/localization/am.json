@@ -1382,7 +1382,7 @@
     "approve_device_show_code": "ኮዱን እንደገና አሳይ",
     "approve_device_shown": "ከ{secs} ሰከንድ በፊት ታይቷል",
     "files_other_devices": "ይህ ፋይል በሌሎች መሣሪያዎች ላይ ገና ላይከፈት ይችላል።",
-    "chat_no_answer": "ይህ መሣሪያ አልመለሰም። CIRIS እየሰራ መሆኑን ያረጋግጡ፣ ከዚያ ያድሱ።",
+    "chat_no_answer": "ይህ መሣሪያ አልመለሰም። CIRIS እየሰራ መሆኑን ያረጋግጡ፣ ከዚያ እንደገና ይሞክሩ።",
     "common_try_again": "እንደገና ይሞክሩ",
     "step_position": "{n} ከ{total}",
     "step_more_below": "ተጨማሪ ከታች",

@@ -1536,7 +1536,7 @@
     "approve_device_show_code": "Tampilkan kode lagi",
     "approve_device_shown": "Ditampilkan {secs} dtk yang lalu",
     "files_other_devices": "File ini mungkin belum dapat dibuka di perangkat lain.",
-    "chat_no_answer": "Perangkat ini tidak menjawab. Periksa apakah CIRIS berjalan, lalu segarkan.",
+    "chat_no_answer": "Perangkat ini tidak menjawab. Periksa apakah CIRIS berjalan, lalu coba lagi.",
     "common_try_again": "Coba lagi",
     "step_position": "{n} dari {total}",
     "step_more_below": "Selengkapnya di bawah",

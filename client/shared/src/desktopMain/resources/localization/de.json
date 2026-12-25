@@ -1569,7 +1569,7 @@
     "approve_device_show_code": "Code erneut anzeigen",
     "approve_device_shown": "Vor {secs} s angezeigt",
     "files_other_devices": "Diese Datei lässt sich auf anderen Geräten möglicherweise noch nicht öffnen.",
-    "chat_no_answer": "Dieses Gerät hat nicht geantwortet. Prüfen Sie, ob CIRIS ausgeführt wird, und aktualisieren Sie dann die Ansicht.",
+    "chat_no_answer": "Dieses Gerät hat nicht geantwortet. Prüfen Sie, ob CIRIS ausgeführt wird, und versuchen Sie es dann erneut.",
     "common_try_again": "Erneut versuchen",
     "step_position": "{n} von {total}",
     "step_more_below": "Mehr weiter unten",

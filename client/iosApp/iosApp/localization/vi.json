@@ -5341,7 +5341,7 @@
     "approve_device_show_code": "Hiển thị lại mã",
     "approve_device_shown": "Đã hiển thị {secs} giây trước",
     "files_other_devices": "Tập tin này có thể chưa mở được trên các thiết bị khác.",
-    "chat_no_answer": "Thiết bị này không trả lời. Hãy kiểm tra CIRIS đang chạy, rồi làm mới.",
+    "chat_no_answer": "Thiết bị này không trả lời. Hãy kiểm tra CIRIS đang chạy, rồi thử lại.",
     "common_try_again": "Thử lại",
     "step_position": "{n} trên {total}",
     "step_more_below": "Còn thêm bên dưới",

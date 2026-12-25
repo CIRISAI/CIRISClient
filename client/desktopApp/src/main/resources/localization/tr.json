@@ -1390,7 +1390,7 @@
     "approve_device_show_code": "Kodu yeniden göster",
     "approve_device_shown": "{secs} sn önce gösterildi",
     "files_other_devices": "Bu dosya diğer cihazlarda henüz açılmayabilir.",
-    "chat_no_answer": "Bu cihaz yanıt vermedi. CIRIS'in çalıştığını kontrol edin, ardından yenileyin.",
+    "chat_no_answer": "Bu cihaz yanıt vermedi. CIRIS'in çalıştığını kontrol edin, ardından tekrar deneyin.",
     "common_try_again": "Tekrar deneyin",
     "step_position": "{n} / {total}",
     "step_more_below": "Aşağıda daha fazlası var",

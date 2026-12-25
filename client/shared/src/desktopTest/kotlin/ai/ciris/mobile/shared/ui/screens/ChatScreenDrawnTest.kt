@@ -150,7 +150,7 @@ class ChatScreenDrawnTest {
         val node = Node().apply { readError = RuntimeException("connection reset") }
         chat(node) { vm, look ->
             vm.setDraft("hello"); look()
-            val line = "This device didn't answer. Check that CIRIS is running, then refresh."
+            val line = "This device didn't answer. Check that CIRIS is running, then try again."
             assertEquals("error", seen["state_chat_room"]?.text)
             assertEquals(line, seen["chat_refusal"]?.text)
             assertEquals(line, seen["txt_chat_send_reason"]?.text, "why Send is off")
@@ -185,7 +185,7 @@ class ChatScreenDrawnTest {
         chat(node) { vm, look ->
             assertTrue("chat_msg_m1" in seen, "${seen.keys.sorted()}")
             node.gate = CompletableDeferred()
-            press("btn_chat_refresh"); look()
+            press("btn_chat_more"); look(); press("btn_chat_refresh"); look()
             assertEquals("loading", seen["state_chat_room"]?.text)
             for (why in listOf("txt_chat_send_reason", "txt_chat_refresh_reason")) assertEquals("Reading the room again.", seen[why]?.text, why)
             assertFalse("chat_msg_m1" in seen, "the old answer is not drawn as this one's")
@@ -210,7 +210,7 @@ class ChatScreenDrawnTest {
             repeat(20) { look() }
             val there = inSight()
             assertTrue(there.isNotEmpty() && "chat_msg_m1" !in there && "chat_msg_m60" !in there, "somewhere in the middle: $there")
-            press("btn_chat_refresh"); look(); look()
+            press("btn_chat_more"); look(); press("btn_chat_refresh"); look(); look()
             assertEquals(there, inSight(), "still there after a Refresh")
             node.messages = node.messages + said("m61", "news")
             // The page's own quiet read may be out when this one is asked for: then that one is waited for, and the next brings it.
@@ -238,12 +238,12 @@ class ChatScreenDrawnTest {
     fun anUploadKeepsItsLineAndItsStopWhenTheFilesPanelClosesAndOpensAgain() {
         var files: FilesViewModel? = null
         chat(Node(), roomFiles = { room -> FilesViewModel(RoomDrive(), FilesCohort.COMMUNITY, room = room).also { made += it; files = it } }) { _, look ->
-            press("btn_chat_files"); look()
+            press("btn_chat_more"); look(); press("btn_chat_files"); look()
             files!!.addStream(PickedFileStream("plan.txt", "text/plain", 1_000, ByteArray(0)) { ByteReadChannel(ByteArray(0)) }); look()
             assertTrue("plan.txt" in seen[FilesTags.UPLOADING]?.text.orEmpty(), "${seen.keys.sorted()}")
             press("btn_chat_files_close"); look()
             assertFalse(FilesTags.UPLOADING in seen)
-            press("btn_chat_files"); look()
+            press("btn_chat_more"); look(); press("btn_chat_files"); look()
             assertTrue("plan.txt" in seen[FilesTags.UPLOADING]?.text.orEmpty(), "it is still on its way: ${seen.keys.sorted()}")
             press(FilesTags.ADD_CANCEL); look()
             assertFalse(FilesTags.UPLOADING in seen, "and its Stop stops it")
@@ -352,6 +352,18 @@ class ChatScreenDrawnTest {
         chat(node, picture = "real-details") { _, look -> press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() } }
     }
 
+    /** The bar has Call and the dots; the rest is in there, in one order, and Leave is the last. */
+    @Test
+    fun theChatsOtherActsAreInItsMenu() {
+        val room = { room: String -> FilesViewModel(RoomDrive(), FilesCohort.COMMUNITY, room = room).also { made += it } }
+        chat(Node(), roomFiles = room, picture = "real-bar-menu") { _, look ->
+            val inside = listOf("btn_chat_files", "btn_chat_refresh", "btn_chat_leave")
+            assertTrue(inside.none { it in seen }, "${seen.keys.sorted()}")
+            press("btn_chat_more"); look(); look()
+            assertEquals(inside, seen.filterKeys { it in inside }.entries.sortedBy { it.value.y }.map { it.key })
+        }
+    }
+
     /** What didn't leave stands in the conversation, where it was written, with the way to send it again. */
     @Test
     fun aMessageThatWasNotSentStandsAtTheEndOfTheConversation() {
@@ -387,7 +399,7 @@ class ChatScreenDrawnTest {
             val retry = "btn_chat_unsent_retry.${held.id}"
             assertTrue(seen["txt_chat_unsent.${held.id}"]?.text.orEmpty().startsWith("Not sent: hello"), "${seen["txt_chat_unsent.${held.id}"]?.text}")
             node.gate = CompletableDeferred()
-            press("btn_chat_refresh"); look()
+            press("btn_chat_more"); look(); press("btn_chat_refresh"); look()
             Thread.sleep(400); look(); look()
             assertEquals("Reading the room again.", seen["${retry}__reason"]?.text, "${seen.keys.sorted()}")
             TestAutomation.triggerClick(retry); look()

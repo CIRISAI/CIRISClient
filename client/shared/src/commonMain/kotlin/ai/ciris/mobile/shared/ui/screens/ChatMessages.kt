@@ -80,9 +80,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
@@ -135,6 +137,10 @@ data class FileLook(val name: String, val size: String, val glyph: GlyphName, va
 data class PictureLook(val name: String, val ratio: Float, val image: ImageBitmap?, val waiting: String? = null)
 
 private val CIRCLE = 28.dp
+
+/** A mark grows with the words beside it, up to half as much again: beside text twice as large it was hard to see. */
+@Composable
+internal fun grown(size: Dp): Dp = size * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 private val ROUND = 16.dp
 private val TIGHT = 5.dp
 
@@ -183,14 +189,15 @@ fun MessageBubble(
     var focused by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
     val more = localizedString("mobile.chat_more")
+    val circle = grown(CIRCLE)
     val pointer = remember { getPlatform() == Platform.DESKTOP || getPlatform() == Platform.WEB }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (m.first) 10.dp else 2.dp).hoverable(source)) {
         // A long line is hard to read: on a wide window a message is a column of its own, not the window's width.
         val most: Dp = minOf(maxWidth * 0.82f, 520.dp)
         Row(Modifier.align(if (m.own) Alignment.CenterEnd else Alignment.CenterStart), verticalAlignment = Alignment.Bottom) {
             if (!m.own && (m.circle != null || m.ai)) {
-                Box(Modifier.width(CIRCLE)) {
-                    if (m.last) { if (m.ai) AssistantMark(CIRCLE) else InitialsCircle(m.circle!!, m.circleName, CIRCLE) }
+                Box(Modifier.width(circle)) {
+                    if (m.last) { if (m.ai) AssistantMark(circle) else InitialsCircle(m.circle!!, m.circleName, circle) }
                 }
                 Spacer(Modifier.width(8.dp))
             }
@@ -207,10 +214,10 @@ fun MessageBubble(
                     val dots: @Composable () -> Unit = {
                         if (acts.isNotEmpty() && (pointer || hovered)) {
                             Box(
-                                Modifier.size(32.dp).alpha(if (hovered || focused || open) 1f else 0f).onFocusChanged { focused = it.isFocused }.clip(CircleShape)
+                                Modifier.size(grown(32.dp)).alpha(if (hovered || focused || open) 1f else 0f).onFocusChanged { focused = it.isFocused }.clip(CircleShape)
                                     .testableClickable("btn_chat_message_more.${m.id}", more) { open = true },
                                 contentAlignment = Alignment.Center,
-                            ) { Glyph(GlyphName.MORE, size = 18.dp, tint = t.dim, contentDescription = more) }
+                            ) { Glyph(GlyphName.MORE, size = grown(18.dp), tint = t.dim, contentDescription = more) }
                         }
                     }
                     if (m.own) dots()
@@ -369,11 +376,11 @@ private fun Carried(f: FileLook, id: String, onOpen: () -> Unit) {
     val t = CirisTheme.tokens
     val says = listOf(f.name, f.size).filter { it.isNotBlank() }.joinToString(" · ")
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.sizeIn(minHeight = 44.dp).testable("txt_chat_inline_file.$id", says)) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(t.sunken), contentAlignment = Alignment.Center) {
-            Glyph(f.glyph, size = 20.dp, tint = t.dim)
+        Box(Modifier.size(grown(36.dp)).clip(RoundedCornerShape(8.dp)).background(t.sunken), contentAlignment = Alignment.Center) {
+            Glyph(f.glyph, size = grown(20.dp), tint = t.dim)
         }
         Column(Modifier.padding(horizontal = 10.dp).weight(1f, fill = false)) {
-            if (f.name.isNotEmpty()) Text(f.name, fontSize = 14.sp, lineHeight = 19.sp, color = t.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (f.name.isNotEmpty()) FileName(f.name)
             // A number and its unit stay in their order in a line that runs the other way.
             if (f.size.isNotEmpty()) Text("\u2066${f.size}\u2069", fontSize = 12.sp, lineHeight = 16.sp, color = t.mute)
         }
@@ -383,6 +390,38 @@ private fun Carried(f: FileLook, id: String, onOpen: () -> Unit) {
             }
         }
     }
+}
+
+/** A file's name on two lines at most. One that is longer is cut in the middle: its ending says what it is. */
+@Composable
+private fun FileName(name: String) {
+    val style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, color = CirisTheme.tokens.ink)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        val room = constraints.maxWidth
+        val shown = remember(name, room, density) {
+            cutInTheMiddle(name) { !measurer.measure(it, style, maxLines = 2, constraints = Constraints(maxWidth = room)).hasVisualOverflow }
+        }
+        Text(shown, style = style, maxLines = 2)
+    }
+}
+
+/** [name] itself where it [fits], else as much of its beginning as does, a "…", and its ending with a few letters before it. */
+internal fun cutInTheMiddle(name: String, fits: (String) -> Boolean): String {
+    if (fits(name)) return name
+    val dot = name.lastIndexOf('.').takeIf { it > 0 && name.length - it <= 9 } ?: name.length
+    val from = (dot - 3).coerceAtLeast(0)
+    // Never through the middle of a character that takes two units, here and below.
+    val tail = name.substring(if (name[from].isLowSurrogate()) from + 1 else from)
+    var most = 0
+    var over = (name.length - tail.length).coerceAtLeast(0)
+    while (most < over) {
+        val n = (most + over + 1) / 2
+        if (fits(name.take(n) + "…" + tail)) most = n else over = n - 1
+    }
+    if (most > 0 && name[most - 1].isHighSurrogate()) most--
+    return name.take(most) + "…" + tail
 }
 
 /** The room it takes is the picture's from the first moment; until it is there, a calm ground and one word. */
@@ -412,8 +451,8 @@ fun ChatField(
         Row(verticalAlignment = Alignment.Bottom) {
             if (attachSays != null) {
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).testableClickable("btn_chat_attach", attachSays, enabled = enabled) { onAttach() }, contentAlignment = Alignment.Center,
-                ) { Glyph(GlyphName.PAPERCLIP, tint = t.dim, contentDescription = attachSays) }
+                    Modifier.size(grown(48.dp)).clip(CircleShape).testableClickable("btn_chat_attach", attachSays, enabled = enabled) { onAttach() }, contentAlignment = Alignment.Center,
+                ) { Glyph(GlyphName.PAPERCLIP, size = grown(22.dp), tint = t.dim, contentDescription = attachSays) }
             }
             BasicTextField(
                 draft, onDraft, enabled = enabled, textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = t.ink), cursorBrush = SolidColor(t.brand), maxLines = 6,
@@ -423,11 +462,11 @@ fun ChatField(
             )
             Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(48.dp).clip(CircleShape).background(if (canSend) t.ownMessageGround(MaterialTheme.colorScheme.primary) else t.sunken)
+                Modifier.size(grown(48.dp)).clip(CircleShape).background(if (canSend) t.ownMessageGround(MaterialTheme.colorScheme.primary) else t.sunken)
                     .semantics { stateDescription = if (canSend) "" else off ?: hint }
                     .testableClickable("btn_chat_send", sendSays, enabled = canSend) { onSend() },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(GlyphName.SEND, Modifier.scale(if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, 1f), tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
+            ) { Glyph(GlyphName.SEND, Modifier.scale(if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, 1f), size = grown(22.dp), tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
         }
         if (off != null) Text(off, fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).whySendIsOff(off, replacing))
     }

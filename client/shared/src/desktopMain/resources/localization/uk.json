@@ -1130,7 +1130,7 @@
     "approve_device_show_code": "Показати код знову",
     "approve_device_shown": "Показано {secs} с тому",
     "files_other_devices": "Цей файл може ще не відкриватися на інших пристроях.",
-    "chat_no_answer": "Цей пристрій не відповів. Перевірте, чи запущено CIRIS, потім оновіть.",
+    "chat_no_answer": "Цей пристрій не відповів. Перевірте, чи запущено CIRIS, потім спробуйте ще раз.",
     "common_try_again": "Спробувати ще раз",
     "step_position": "{n} з {total}",
     "step_more_below": "Більше нижче",

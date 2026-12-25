@@ -1542,7 +1542,7 @@
     "approve_device_show_code": "কোডটি আবার দেখান",
     "approve_device_shown": "{secs} সেকেন্ড আগে দেখানো হয়েছে",
     "files_other_devices": "এই ফাইলটি এখনও অন্যান্য ডিভাইসে নাও খুলতে পারে।",
-    "chat_no_answer": "এই ডিভাইসটি সাড়া দেয়নি। CIRIS চলছে কিনা পরীক্ষা করুন, তারপর রিফ্রেশ করুন।",
+    "chat_no_answer": "এই ডিভাইসটি সাড়া দেয়নি। CIRIS চলছে কিনা পরীক্ষা করুন, তারপর আবার চেষ্টা করুন।",
     "common_try_again": "আবার চেষ্টা করুন",
     "step_position": "{total}-এর মধ্যে {n}",
     "step_more_below": "নিচে আরও আছে",

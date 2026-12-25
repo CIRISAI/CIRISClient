@@ -1550,7 +1550,7 @@
     "approve_device_show_code": "نمایش دوبارهٔ کد",
     "approve_device_shown": "{secs} ثانیه پیش نمایش داده شد",
     "files_other_devices": "این پرونده ممکن است هنوز روی دستگاه‌های دیگر باز نشود.",
-    "chat_no_answer": "این دستگاه پاسخ نداد. بررسی کنید که CIRIS در حال اجراست، سپس صفحه را تازه‌سازی کنید.",
+    "chat_no_answer": "این دستگاه پاسخ نداد. بررسی کنید که CIRIS در حال اجراست، سپس دوباره تلاش کنید.",
     "common_try_again": "دوباره تلاش کنید",
     "step_position": "{n} از {total}",
     "step_more_below": "بیشتر در زیر",

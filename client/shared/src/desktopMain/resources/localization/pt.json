@@ -5389,7 +5389,7 @@
     "approve_device_show_code": "Mostrar o código novamente",
     "approve_device_shown": "Mostrado há {secs} s",
     "files_other_devices": "Este arquivo pode ainda não abrir em outros dispositivos.",
-    "chat_no_answer": "Este dispositivo não respondeu. Verifique se o CIRIS está executando, depois atualize.",
+    "chat_no_answer": "Este dispositivo não respondeu. Verifique se o CIRIS está executando, depois tente novamente.",
     "common_try_again": "Tentar novamente",
     "step_position": "{n} de {total}",
     "step_more_below": "Mais abaixo",

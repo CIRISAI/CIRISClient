@@ -463,60 +463,27 @@ fun ChatScreen(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
                         ) {
-                            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.ANSWER, size = 18.dp, tint = CirisTheme.tokens.brand)
+                            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.ANSWER, size = grown(18.dp), tint = CirisTheme.tokens.brand)
                             Spacer(Modifier.width(6.dp))
                             Text(localizedString("mobile.chat_call"), lineHeight = 18.sp, color = CirisTheme.tokens.brand)
                         }
                     }
-                    // What this person calls the room: only where the room's own row carries `label` (#380).
-                    if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) {
-                        TextButton(
-                            onClick = { viewModel.startRoomRename() },
-                            modifier = Modifier.testableClickable("btn_chat_rename") { viewModel.startRoomRename() },
-                        ) { Text(localizedString("mobile.own_id_rename")) }
-                    }
-                    // Leave: one step, on every room (CSD-091). Not once the node said the person is out of it.
-                    if (chatLeaveOffered(onLeft != null, community != null, roomGone)) {
-                        TextButton(
-                            onClick = { viewModel.leaveRoom() },
-                            enabled = !leaving,
-                            modifier = Modifier.testableWithHandler("btn_chat_leave", enabled = !leaving) {
-                                if (!leaving) viewModel.leaveRoom()
-                            },
-                        ) { Text(localizedString("mobile.community_leave")) }
-                    }
-                    if (roomFiles != null && community != null) {
-                        TextButton(
-                            onClick = { filesOpen = true },
-                            modifier = Modifier.testableClickable("btn_chat_files") { filesOpen = true },
-                        ) { Text(localizedString("mobile.chat_room_files")) }
-                    }
                     ChatMoreMenu(
+                        onFiles = if (roomFiles == null || community == null) null else ({ filesOpen = true }),
+                        // What this person calls the room: only where the room's own row carries `label` (#380).
+                        onRename = if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) ({ viewModel.startRoomRename() }) else null,
+                        // A second read on the same visit could finish first and let the older answer stand over the newer one.
+                        onRefresh = { if (!loading) viewModel.refresh() },
+                        whyNoRefresh = loadingWhy.takeIf { loading },
                         // The one other person of a two-person chat. In a group a person is blocked from their own message.
                         blockPerson = if (isRoom || blocking == null) null else contactKeyId,
                         onBlock = { key -> blocking?.ask(key, pairName?.takeIf { pairWho == it }) },
                         onFlagged = flagged?.takeIf {
                             viewModel.flagsHold && community != null && roomNames.showsDuties && isModerator(viewerDuties, messages)
                         }?.let { f -> { community?.let { f.open(it.communityId) }; Unit } },
+                        // Leave: one step, on every room (CSD-091). Not once the node said the person is out of it.
+                        onLeave = if (!chatLeaveOffered(onLeft != null, community != null, roomGone)) null else ({ if (!leaving) viewModel.leaveRoom() }),
                     )
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        enabled = !loading,
-                        // Same rule as the send button: testableClickable appends
-                        // an UNCONDITIONAL clickable, so a disabled refresh still
-                        // fired — and a second loadMessages on the same epoch can
-                        // finish first, letting the OLDER response overwrite the
-                        // newer transcript. The handler re-checks what enabled
-                        // gates.
-                        modifier = Modifier.testableWithHandler("btn_chat_refresh", enabled = !loading) {
-                            if (!loading) viewModel.refresh()
-                        },
-                    ) {
-                        Icon(
-                            CIRISIcons.refresh,
-                            contentDescription = localizedString("common_refresh"),
-                        )
-                    }
                 },
             )
         },
@@ -1512,7 +1479,7 @@ private fun roomWho(read: RoomRosterRead, messages: List<CegChatMessage>, listed
         else -> localizedString("mobile.chat_people_and_assistants", mapOf("people" to people, "count" to assistants.size.toString()))
     }
     val names = line.names.filter { it !in assistants.values }
-    return listOfNotNull(if (names.isEmpty()) null else "$numbers · ${names.joinToString(", ")}", numbers, members).distinct()
+    return listOfNotNull(if (names.isEmpty()) null else "$numbers · ${ai.ciris.mobile.shared.localization.inARow(names)}", numbers, members).distinct()
 }
 
 /** The members that wrote here as an AI: their key, and the name the node sent for them. */
@@ -1729,34 +1696,51 @@ internal fun chatBlockOps(message: CegChatMessage, person: String?, label: (Stri
     if (onBlock == null || person == null || message.mine || message.isSystemEntry) emptyList()
     else listOf(ExtraOp(label(person), "mi_chat_block_${message.attestationId}") { onBlock(person) })
 
-/** What a chat offers besides its main acts. Drawn only where there is something in it. */
+/**
+ * The chat's own "…", beside Call: Files, Rename, Refresh, what a moderator and a chat of two have besides, and Leave apart
+ * from them at the end (CSD-091 section 2.5). What isn't offered here is not in it.
+ */
 @Composable
-private fun ChatMoreMenu(blockPerson: String?, onBlock: (String) -> Unit, onFlagged: (() -> Unit)?) {
-    if (blockPerson == null && onFlagged == null) return
+private fun ChatMoreMenu(
+    onFiles: (() -> Unit)?, onRename: (() -> Unit)?, onRefresh: () -> Unit, whyNoRefresh: String?,
+    blockPerson: String?, onBlock: (String) -> Unit, onFlagged: (() -> Unit)?, onLeave: (() -> Unit)?,
+) {
     var open by remember { mutableStateOf(false) }
+    val close = { open = false }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.testableClickable("btn_chat_more") { open = true }) {
-            Icon(CIRISIcons.moreVert, contentDescription = localizedString("mobile.chat_more"))
+            ai.ciris.mobile.shared.ui.glyphs.Glyph(GlyphName.MORE, size = grown(22.dp), tint = CirisTheme.tokens.dim, contentDescription = localizedString("mobile.chat_more"))
         }
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            onFlagged?.let { act ->
-                val go = { open = false; act() }
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(localizedString("mobile.flagged_title")) },
-                    onClick = go,
-                    modifier = Modifier.testableClickable("btn_chat_flagged") { go() },
-                )
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = close) {
+            onFiles?.let { act -> MenuLine(localizedString("mobile.chat_room_files"), Modifier.testableClickable("btn_chat_files") { close(); act() }) { close(); act() } }
+            onRename?.let { act -> MenuLine(localizedString("mobile.own_id_rename"), Modifier.testableClickable("btn_chat_rename") { close(); act() }) { close(); act() } }
+            MenuLine(
+                localizedString("common_refresh"), Modifier.testableWithHandler("btn_chat_refresh", enabled = whyNoRefresh == null) { if (whyNoRefresh == null) { close(); onRefresh() } },
+                why = whyNoRefresh,
+            ) { close(); onRefresh() }
+            onFlagged?.let { act -> MenuLine(localizedString("mobile.flagged_title"), Modifier.testableClickable("btn_chat_flagged") { close(); act() }) { close(); act() } }
+            blockPerson?.let { p ->
+                MenuLine(ai.ciris.mobile.shared.ui.components.blockLabel(p), Modifier.testableClickable("btn_chat_block") { close(); onBlock(p) }) { close(); onBlock(p) }
             }
-            blockPerson?.let { person ->
-                val go = { open = false; onBlock(person) }
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(ai.ciris.mobile.shared.ui.components.blockLabel(person)) },
-                    onClick = go,
-                    modifier = Modifier.testableClickable("btn_chat_block") { go() },
-                )
+            onLeave?.let { act ->
+                androidx.compose.material3.HorizontalDivider(color = CirisTheme.tokens.hairline)
+                MenuLine(localizedString("mobile.community_leave"), Modifier.testableClickable("btn_chat_leave") { close(); act() }) { close(); act() }
             }
         }
     }
+}
+
+@Composable
+private fun MenuLine(says: String, tagged: Modifier, why: String? = null, act: () -> Unit) {
+    androidx.compose.material3.DropdownMenuItem(
+        enabled = why == null, onClick = act, modifier = tagged,
+        text = {
+            Column {
+                Text(says)
+                why?.let { Text(it, fontSize = 11.sp, color = CirisTheme.tokens.dim) }
+            }
+        },
+    )
 }
 
 /** A file's size for the line under a message: bytes, KB or MB, with no words to translate. */

@@ -1605,7 +1605,7 @@
     "approve_device_show_code": "कोड फिर से दिखाएँ",
     "approve_device_shown": "{secs} सेकंड पहले दिखाया गया",
     "files_other_devices": "यह फ़ाइल अभी अन्य डिवाइसों पर नहीं खुल सकती।",
-    "chat_no_answer": "इस डिवाइस ने उत्तर नहीं दिया। जांचें कि CIRIS चल रहा है, फिर रीफ्रेश करें।",
+    "chat_no_answer": "इस डिवाइस ने उत्तर नहीं दिया। जांचें कि CIRIS चल रहा है, फिर दोबारा प्रयास करें।",
     "common_try_again": "फिर से प्रयास करें",
     "step_position": "{total} में से {n}",
     "step_more_below": "नीचे और भी है",

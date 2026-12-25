@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.inARow
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.chat.ChatItem
 import ai.ciris.mobile.shared.models.chat.chatPlaces
@@ -71,11 +72,11 @@ class ChatPreviewTest {
                     WhoLine(line, "txt_chat_roster")
                 }
                 Spacer(Modifier.width(12.dp))
-                Glyph(GlyphName.ANSWER, size = 18.dp, tint = t.brand)
+                Glyph(GlyphName.ANSWER, size = grown(18.dp), tint = t.brand)
                 Spacer(Modifier.width(6.dp))
                 Text(said("mobile.chat_call"), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = t.brand)
                 Spacer(Modifier.width(20.dp))
-                Glyph(GlyphName.MORE, tint = t.dim)
+                Glyph(GlyphName.MORE, size = grown(22.dp), tint = t.dim)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(t.hairline))
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Bottom) { rows() }
@@ -187,7 +188,7 @@ class ChatPreviewTest {
             draw("window-$name", 900, 640, 1.5f, "6", ground) { Page("Ada Berg", listOf("You and Ada Berg"), "On its way") { Two() } }
             draw("states-$name", 390, 1060, 2f, "5", ground) { Page("The plot", who, "") { States() } }
         }
-        draw("arabic", 390, 844, 2f, "6", Ground.PAPER, "ar") { Page("الحديقة", listOf("3 أعضاء · ليلى حداد, سامي", "3 أعضاء"), "") { Arabic() } }
+        draw("arabic", 390, 844, 2f, "6", Ground.PAPER, "ar") { Page("الحديقة", listOf("3 أعضاء · ${inARow(listOf("ليلى حداد", "سامي"), "ar")}", "3 أعضاء"), "") { Arabic() } }
         draw("large-text", 390, 1720, 2f, "7", Ground.PAPER, font = 2f) { Page("The plot", who, "") { Group() } }
     }
 
@@ -199,6 +200,25 @@ class ChatPreviewTest {
                 s.frames(6); assertEquals(line, FirstRunKit.registered["txt_chat_roster"]?.text, "at $w")
             }
         }
+    }
+
+    @Test
+    fun aLongFileNameIsCutInTheMiddleAndKeepsItsEnding() {
+        fun cut(name: String, most: Int) = cutInTheMiddle(name) { it.length <= most }
+        assertEquals("beds-2027.pdf", cut("beds-2027.pdf", 13))
+        assertEquals("beds…027.pdf", cut("beds-2027.pdf", 12))
+        assertEquals("minutes of…day.docx", cut("minutes of the meeting on Saturday.docx", 19))
+        assertEquals("a name with no…ing", cut("a name with no ending", 18))
+        // Never half of a character that takes two units.
+        val plants = cut("🌱🌱🌱🌱🌱🌱🌱🌱🌱.png", 12)
+        assertEquals(plants, plants.encodeToByteArray().decodeToString())
+    }
+
+    @Test
+    fun namesStandInARowAsTheLanguageWritesThem() {
+        val two = listOf("A", "B")
+        assertEquals(listOf("A, B", "A، B", "A، B", "A、B", "A፣ B"), listOf("en", "ar", "ur", "zh", "am").map { inARow(two, it) })
+        assertEquals("A", inARow(listOf("A"), "ar"))
     }
 
     /** One's own message never looks like one that failed, whatever the theme. */

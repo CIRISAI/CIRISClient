@@ -5377,7 +5377,7 @@
     "approve_device_show_code": "Show the code again",
     "approve_device_shown": "Shown {secs} s ago",
     "files_other_devices": "This file may not open on other devices yet.",
-    "chat_no_answer": "This device didn't answer. Check that CIRIS is running, then refresh.",
+    "chat_no_answer": "This device didn't answer. Check that CIRIS is running, then try again.",
     "common_try_again": "Try again",
     "step_position": "{n} of {total}",
     "step_more_below": "More below",

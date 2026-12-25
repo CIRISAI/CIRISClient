@@ -1204,7 +1204,7 @@
     "approve_device_show_code": "कोड पुन्हा दाखवा",
     "approve_device_shown": "{secs} सेकंदांपूर्वी दाखवले",
     "files_other_devices": "ही फाइल इतर डिव्हाइसेसवर अजून उघडणार नाही.",
-    "chat_no_answer": "या डिव्हाइसने उत्तर दिले नाही. CIRIS चालू आहे का ते तपासा, मग रिफ्रेश करा.",
+    "chat_no_answer": "या डिव्हाइसने उत्तर दिले नाही. CIRIS चालू आहे का ते तपासा, मग पुन्हा प्रयत्न करा.",
     "common_try_again": "पुन्हा प्रयत्न करा",
     "step_position": "{total} पैकी {n}",
     "step_more_below": "खाली अधिक",

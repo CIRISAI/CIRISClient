@@ -2253,7 +2253,7 @@
     "approve_device_show_code": "ကုဒ်ကို ထပ်မံ ပြသပါ",
     "approve_device_shown": "{secs} စက္ကန့်အရင်က ပြသခဲ့သည်",
     "files_other_devices": "ဤဖိုင်သည် အခြား devices များတွင် ဖွင့်၍ မရသေးနိုင်ပါ။",
-    "chat_no_answer": "ဤ device သည် အဖြေမပေးခဲ့ပါ။ CIRIS အလုပ်လုပ်နေကြောင်း စစ်ဆေးပြီး Refresh လုပ်ပါ။",
+    "chat_no_answer": "ဤ device သည် အဖြေမပေးခဲ့ပါ။ CIRIS အလုပ်လုပ်နေကြောင်း စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။",
     "common_try_again": "ထပ်မံကြိုးစားပါ",
     "step_position": "{total} ၏ {n}",
     "step_more_below": "အောက်တွင် ထပ်မံ ရှိပါသည်",

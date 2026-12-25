@@ -1491,7 +1491,7 @@
     "approve_device_show_code": "コードをもう一度表示",
     "approve_device_shown": "{secs}秒前に表示",
     "files_other_devices": "このファイルは、他のデバイスではまだ開けない可能性があります。",
-    "chat_no_answer": "このデバイスは応答しませんでした。CIRISが実行されていることを確認してから、更新してください。",
+    "chat_no_answer": "このデバイスは応答しませんでした。CIRISが実行されていることを確認してから、もう一度お試しください。",
     "common_try_again": "再試行",
     "step_position": "{n} / {total}",
     "step_more_below": "さらに下に続きます",

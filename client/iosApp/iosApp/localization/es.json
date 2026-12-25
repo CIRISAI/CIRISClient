@@ -1356,7 +1356,7 @@
     "approve_device_show_code": "Mostrar el código de nuevo",
     "approve_device_shown": "Mostrado hace {secs} s",
     "files_other_devices": "Este archivo puede que todavía no se abra en otros dispositivos.",
-    "chat_no_answer": "Este dispositivo no respondió. Comprueba que CIRIS esté en funcionamiento y luego actualiza.",
+    "chat_no_answer": "Este dispositivo no respondió. Comprueba que CIRIS esté en funcionamiento y luego inténtalo de nuevo.",
     "common_try_again": "Intentar de nuevo",
     "step_position": "{n} de {total}",
     "step_more_below": "Más abajo",

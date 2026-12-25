@@ -1496,7 +1496,7 @@
     "approve_device_show_code": "Afficher à nouveau le code",
     "approve_device_shown": "Affiché il y a {secs} s",
     "files_other_devices": "Ce fichier pourrait ne pas encore s'ouvrir sur d'autres appareils.",
-    "chat_no_answer": "Cet appareil n'a pas répondu. Vérifiez que CIRIS est en cours d'exécution, puis actualisez.",
+    "chat_no_answer": "Cet appareil n'a pas répondu. Vérifiez que CIRIS est en cours d'exécution, puis réessayez.",
     "common_try_again": "Réessayer",
     "step_position": "{n} sur {total}",
     "step_more_below": "Plus bas",

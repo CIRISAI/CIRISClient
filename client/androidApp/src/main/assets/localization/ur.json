@@ -5244,7 +5244,7 @@
     "approve_device_show_code": "کوڈ دوبارہ دکھائیں",
     "approve_device_shown": "{secs} سیکنڈ پہلے دکھایا گیا",
     "files_other_devices": "ہو سکتا ہے یہ فائل ابھی دوسرے آلات پر نہ کھلے۔",
-    "chat_no_answer": "اس آلے نے جواب نہیں دیا۔ چیک کریں کہ CIRIS چل رہا ہے، پھر ریفریش کریں۔",
+    "chat_no_answer": "اس آلے نے جواب نہیں دیا۔ چیک کریں کہ CIRIS چل رہا ہے، پھر دوبارہ کوشش کریں۔",
     "common_try_again": "دوبارہ کوشش کریں",
     "step_position": "{total} میں سے {n}",
     "step_more_below": "مزید نیچے",

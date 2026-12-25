@@ -508,6 +508,8 @@ local:
   draft:         {type: text}
   attached:      {type: bool}
   files_open:    {type: bool}
+  # The chat's ⋮ is open. What it holds is pressed in there.
+  menu_open:     {type: bool}
   write_refused: {type: bool}
   # A message the node refused is held at the end of the conversation as "Not sent", with the node's reason,
   # "Try again" and "Remove" (CIRISClient#371). The code holds each refused message; the model holds whether any is.
@@ -682,7 +684,7 @@ acts:
   # 0.6: a public room has no call, and its header has no Call (`chatCallOffered`, CSD-134 §3). Which rooms are public
   # is on the room's own row, not in this card's `room` read, so the model does not hold it.
   - {id: call, present: "room = ok", effect: [{leave: true}]}
-  - {id: files, present: "room = ok", effect: [{set: {files_open: true}}]}
+  - {id: files, present: "room = ok and menu_open", effect: [{set: {files_open: true, menu_open: false}}]}
   - {id: files_close, present: files_open, effect: [{set: {files_open: false}}]}
   # The screen opens the room by itself when it is composed (`LaunchedEffect(communityId, contactKeyId)`,
   # `viewModel.enter` / `enterRoom`). It is not a control and no tag is drawn for it; the model writes it as a press,
@@ -690,7 +692,7 @@ acts:
   # overlays list it under `auto:`.
   - {id: load, present: "room = idle", effect: [{ask: room}]}
   # On the first read of a visit the reason reads `mobile.state_loading` (§2.3, point 4).
-  - {id: refresh, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}]}
+  - {id: refresh, present: menu_open, enabled: "room != pending", reason: mobile.chat_refresh_reason_loading, effect: [{ask: room}, {set: {menu_open: false}}]}
   # Try again, in the line that says the request did not leave or may not have, or that the room's read failed (CIRISClient#646).
   - {id: request_retry, present: "room = failed or (room = ok and not room_gone and (room.refused or room.invite_refused or room.phase != open))", effect: [{ask: room}]}
   # Two minutes pass. Not a control.
@@ -780,8 +782,9 @@ acts:
   # No answer: not known whether it went through; the note says so (mobile.chat_leave_unknown) and the room
   # is read again, which answers `community.left` if it did. Not offered on the chat beside a call (CSD-134).
   - id: leave
-    present: "room = ok and not room_gone"
+    present: "room = ok and not room_gone and menu_open"
     effect:
+      - set: {menu_open: false}
       - issue: leave
         on_ok: [{leave: true}]
         on_refused: [{set: {write_refused: true}}]
@@ -802,11 +805,13 @@ acts:
         on_fail: [{set: {revise_note: true}}, {ask: room}]
   # Show or hide one message of a blocked person, on this device. It asks and sends nothing.
   - {id: blocked_show, per: row, present: "populated and room.extras", effect: [], was: "btn_chat_blocked_show.$key"}
-  # The chat's ⋮ (`ChatMoreMenu`), drawn only where it holds something: Block… in a chat of two (CSD-152), and Flagged in this
-  # chat for a moderator in a larger one (CSD-153). The model says neither which kind of room it is nor who moderates.
-  - {id: more, present: "room = ok", effect: []}
-  - {id: flagged, present: "room = ok", effect: [{leave: true}]}
-  - {id: block, present: "room = ok", effect: [{leave: true}]}
+  # The chat's ⋮ (`ChatMoreMenu`), beside Call and always drawn: Files, Rename (under the fence), Refresh, then Flagged in this
+  # chat for a moderator in a group (CSD-153) and Block… in a chat of two (CSD-152), and Leave apart from them. The model says
+  # neither which kind of room it is nor who moderates. It closes by a press beside it, which is no control of the page.
+  - {id: more, present: "not menu_open", effect: [{set: {menu_open: true}}]}
+  - {id: more_close, present: menu_open, effect: [{set: {menu_open: false}}]}
+  - {id: flagged, present: "room = ok and menu_open", effect: [{leave: true}]}
+  - {id: block, present: "room = ok and menu_open", effect: [{leave: true}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
   - {id: pick_file, present: "files_open and room = ok", effect: [{set: {attached: true, files_open: false}}]}
   - {id: attachment_remove, present: "attached and not joining", effect: [{set: {attached: false}}]}
@@ -842,7 +847,7 @@ view:
   # What the next message answers. It only adds `reply_to` to `send`, and the model has no state for it yet.
   - {id: replying, primitive: FieldRow}
   # What this person calls the room (CIRISClient#380): live, described in §2, not yet in the gated blocks.
-  # `rename` is the top bar's control (`btn_chat_rename`) and the sheet it opens (`sheet_chat_rename`, `input_chat_rename`).
+  # `rename` is in the chat's ⋮ (`btn_chat_rename`) and the sheet it opens (`sheet_chat_rename`, `input_chat_rename`).
   - {id: rename, primitive: CardShell}
   - {id: rename_save, primitive: FieldRow}
   - {id: rename_cancel, primitive: FieldRow}
@@ -1148,6 +1153,7 @@ it; what each line says, and when, stays.
 | **When** | "14:05" under a run, and the day in a line of its own: "Today", "Yesterday", or the date |
 | **Width** | At most four fifths of a phone and 520 dp in a window |
 | **The menu** | Not on a tap: people tap while they scroll and read. A long press opens it, and with a pointer a right click or the "…" beside the message, which shows under the mouse and on keyboard focus. A screen reader has it as an action of the message. In it: Reply, Copy, Select text, then what else may be done, and Details last. Withdraw, Recant and Replace stand only on one's own messages |
+| **The bar** | Call, and the chat's own "…" (`btn_chat_more`). In there: Files, Rename, Refresh, what a moderator and a chat of two have besides, and Leave apart from them, at the end. Leave is one step, as before (CC 4.5.13): it can be taken back by an invitation, and nothing is deleted |
 | **A tap** | Opens what is a thing of its own: a file, a picture, the message that is quoted |
 | **An AI assistant** | Has its own mark where a person has a circle: another shape, a star in it, no letters, no shield. Its words say "AI assistant" beside it |
 
@@ -1293,7 +1299,7 @@ Sign in; open People, pick a contact, open the chat.
 ```yaml
 expect:
   state: populated
-  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_refresh]
+  visible: [chat_transcript, input_chat_body, btn_chat_send, btn_chat_more]
 ```
 
 On a room whose peer has never opened it, the transcript carries one system note

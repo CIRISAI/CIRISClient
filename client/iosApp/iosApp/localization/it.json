@@ -1177,7 +1177,7 @@
     "approve_device_show_code": "Mostra di nuovo il codice",
     "approve_device_shown": "Mostrato {secs} s fa",
     "files_other_devices": "Questo file potrebbe non aprirsi ancora su altri dispositivi.",
-    "chat_no_answer": "Questo dispositivo non ha risposto. Verifica che CIRIS sia in esecuzione, poi aggiorna.",
+    "chat_no_answer": "Questo dispositivo non ha risposto. Verifica che CIRIS sia in esecuzione, poi riprova.",
     "common_try_again": "Riprova",
     "setup_private_summary_shaping": "Attività: {choice}",
     "setup_apply_title_partial": "Quasi fatto",
