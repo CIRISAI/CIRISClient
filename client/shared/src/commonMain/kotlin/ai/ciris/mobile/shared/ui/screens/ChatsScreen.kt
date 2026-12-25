@@ -490,11 +490,11 @@ private fun RoomRow(
         ChatPeople.Two -> localizedString("mobile.community_chat_pair")
         ChatPeople.NotKnown -> localizedString("mobile.community_chat_roster_unknown")
         ChatPeople.One -> localizedString("mobile.community_chat_room_one")
-        is ChatPeople.Counted -> localizedString("mobile.community_chat_room", "count", p.count.toString())
+        is ChatPeople.Counted -> localizedString("households.members_count", "count", p.count.toString())
     }
     Box(Modifier.testable("row_community_chats_room.$key", row.title)) {
         ItemRow(
-            glyph = if (room.isTwoPersonChat) GlyphName.SEND else GlyphName.NEW_GROUP,
+            glyph = GlyphName.CHAT,
             title = row.title,
             chips = listOf(ChipSpec(people, tag = if (room.isTwoPersonChat) "txt_community_chats_two_people.$key" else "txt_community_chats_room_people.$key")),
             flags = when {

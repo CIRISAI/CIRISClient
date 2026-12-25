@@ -35,6 +35,7 @@ object BlockTags {
     const val SHEET = "sheet_block_person"
     /** Its text is the state's name. */
     const val STATE = "state_block_person_panel"
+    const val TITLE = "txt_block_person_title"
     const val STOPS = "txt_block_person_stops"
     const val NOT_STOPPED = "txt_block_person_not_stopped"
     const val TOGETHER = "txt_block_person_together"
@@ -137,7 +138,10 @@ internal fun BlockPersonCard(panel: BlockPanel, onAct: () -> Unit, onClose: () -
             Modifier.fillMaxWidth().testable(BlockTags.STATE, blockState(panel)),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(localizedString(if (panel.lifting) "mobile.block_title_unblock" else "mobile.block_title", "who", who), style = type.title, color = t.ink)
+            // A question until it is answered; then only whom it is about, over what came of it.
+            val asks = stage == BlockStage.Explained || stage == BlockStage.Sending
+            val title = if (!asks) panel.name else localizedString(if (panel.lifting) "mobile.block_title_unblock" else "mobile.block_title", "who", who)
+            title?.let { Text(it, style = type.title, color = t.ink, modifier = Modifier.testable(BlockTags.TITLE, it)) }
             when (stage) {
                 BlockStage.Explained, BlockStage.Sending -> if (panel.lifting) {
                     Line("mobile.block_unblock_means", BlockTags.WAY_BACK)

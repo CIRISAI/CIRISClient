@@ -1759,7 +1759,8 @@ mobile.add_device_edition_unreadable	client	client	dynamic	-	-	-	-
 mobile.add_device_expired	client	client	literal	-	-	-	-
 mobile.add_device_failed	client	client	literal	-	-	-	-
 mobile.add_device_interrupted	client	client	literal	-	-	-	-
-mobile.add_device_joining	client	client	literal	-	-	-	-
+mobile.add_device_joining	client	client	dynamic	-	-	-	-
+mobile.add_device_joining_other	client	client	literal	-	-	-	-
 mobile.add_device_match_title	client	client	dynamic	-	-	-	-
 mobile.add_device_match_title_6	client	client	literal	-	-	-	-
 mobile.add_device_name_hint	client	client	literal	-	-	-	-
@@ -1969,6 +1970,7 @@ mobile.block_elsewhere	client	client	literal	-	-	-	-
 mobile.block_held	client	client	literal	-	-	-	-
 mobile.block_hidden_file	client	client	literal	-	-	-	-
 mobile.block_hidden_message	client	client	literal	-	-	-	-
+mobile.block_hidden_messages	client	client	literal	-	-	-	-
 mobile.block_left	client	client	literal	-	-	-	-
 mobile.block_members_unknown	client	client	literal	-	-	-	-
 mobile.block_menu	client	client	literal	-	-	-	-
@@ -2081,7 +2083,7 @@ mobile.call_path_both_nats_random	client	client	literal	-	-	-	-
 mobile.call_path_budget_refused	client	client	literal	-	-	-	-
 mobile.call_path_budget_refused_shortly	client	client	literal	-	-	-	-
 mobile.call_path_details	client	client	literal	-	104	differs:12	-
-mobile.call_path_details_hide	client	client	dynamic	-	-	-	-
+mobile.call_path_details_hide	client	client	literal	-	-	-	-
 mobile.call_path_nat_undetermined	client	client	literal	-	-	-	-
 mobile.call_path_networks	client	client	literal	-	-	-	-
 mobile.call_path_networks_peer_unknown	client	client	literal	-	-	-	-
@@ -2218,7 +2220,7 @@ mobile.chat_people_and_assistant	client	client	literal	-	-	-	-
 mobile.chat_people_and_assistants	client	client	literal	-	-	-	-
 mobile.chat_reason_incorrect	client	client	dynamic	-	-	-	-
 mobile.chat_reason_outdated	client	client	dynamic	-	-	-	-
-mobile.chat_reason_privacy	client	client	dynamic	-	-	-	-
+mobile.chat_reason_privacy	client	client	literal	-	-	-	-
 mobile.chat_reason_sent_in_error	client	client	dynamic	-	-	-	-
 mobile.chat_reason_unspecified	client	client	dynamic	-	-	-	-
 mobile.chat_recant_as	client	client	literal	-	-	-	-

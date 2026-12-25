@@ -104,7 +104,7 @@ class BlockOnRealNodesTest {
             theyWrite(second)
         }
         page {
-            until("a page opened anew hides both, from what the server says") { hiddenLines() == 2 && tagOf(first) == null && tagOf(second) == null }
+            until("a page opened anew hides both, from what the server says") { hiddenLines() == 1 && tagOf(first) == null && tagOf(second) == null }
             drawn.keys.filter { it.startsWith("btn_chat_blocked_show.") }.forEach { press(it) }
             until("each opens") { tagOf(first) != null && tagOf(second) != null }
             val id = tagOf(first)!!.removePrefix("chat_msg_")

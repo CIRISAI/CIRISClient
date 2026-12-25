@@ -1218,7 +1218,7 @@ reader.
 didn't leave keeps what it answers when it is sent again.
 
 **The line under the title of a group** never counts an AI assistant as a person: "3 people and Ada's AI assistant", "3
-people, 2 AI assistants". It is never cut: where the names don't fit, only the numbers are said (`WhoLine`). A 0.6 node does
+people, 2 AI assistants". It names only members it has a name for, never by a piece of a key. It is never cut: where the names don't fit, only the numbers are said (`WhoLine`). A 0.6 node does
 not say which member is an AI (`author_kind` is `voice` for every member of a private room), so there the line says "4
 members", which is true of all of them. *Asked of CIRISServer:* the kind of each member on the room's row.
 
