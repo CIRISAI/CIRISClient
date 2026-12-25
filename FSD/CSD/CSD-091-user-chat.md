@@ -1073,6 +1073,66 @@ formal model (pinned in `packaging/model/`) and held to it by
   open_while: 'if \(canSend\) viewModel\.send\(\)'
 ```
 
+### 2.5 How a message looks
+
+**Status:** designed 2026-12-24 at the owner's word: "make it look like a proper app". A first look is drawn
+(`ui/screens/ChatMessages.kt` from plain values, `models/chat/ChatLines.kt` decides what stands together,
+`ChatPreviewTest` draws it on a phone and in a window, light and dark). **Not in the chat yet:** `ChatScreen.kt` draws
+the old rows until the owner has seen this. Where an earlier paragraph says how a row is drawn, this section replaces it
+then; what each line says, and when, stays. The page with the pictures: `docs/design/chat/index.html`.
+
+**A message is who, what and when.** Everything that proves it is one press away and not on it.
+
+| | |
+|---|---|
+| **Sides** | One's own at the end side, everybody else's at the start side, in the reading direction. One's own have the tint of the theme the person chose; the others the card's ground with a hairline |
+| **Runs** | One person's messages with nothing between them, on one day and no more than five minutes apart, stand close together. The first has the name, the last the time and the circle with the initials (`chatPlaces`, with its own test). A message without a readable time stands by itself: it is never given a neighbour's |
+| **Who** | In a room of more than two, once for each run. In a chat of two not at all: the title says it. Whoever writes as an AI is always named, with the assistant's mark, in a chat of two as well |
+| **When** | "14:05" under a run, and the day in a line of its own: "Today", "Yesterday", or the date |
+| **Width** | At most four fifths of a phone and 520 dp in a window |
+| **The menu** | A press on the message. On a computer its three dots show while the mouse or the keyboard is on it. A long press selects the words, as before (CIRISClient#586). Details is its first item |
+
+**What stays on the message, because it changes what a person should think of it:** "Sending…", "Not sent" and why, with
+Try again and Remove; "Edited"; that its author withdrew it, or says it was false; that it is held, why, and Show it or
+Hide again; that somebody the person blocked wrote it; that an AI wrote it; and that its seal doesn't match. That last one
+is drawn in the danger colour with a mark, and says so in words: it is never behind the menu. Every other reason a message
+did not open is one calm sentence in place of the words.
+
+**Where each thing on the old row went.** Nothing is lost:
+
+| Was | Now |
+|---|---|
+| The badge "MESSAGE" | gone; Details says what kind of entry it is |
+| "1-of-1" with its mark | Details |
+| "attested by …" and its device, `txt_provenance_message_<id>` | Details, "Signed by" and "Device" |
+| The time in that line | under the last message of a run, `txt_chat_time.<id>`; the full time in Details |
+| The name in the header of every row | over the first of a run, in a room of more than two |
+| "(moderator)", `chat_msg_duty_badge_<id>` | beside the name, the same tag |
+| "withdrawn", "superseded", "recanted" as a struck-through badge | in place of the words, or after the time |
+| The content type, where it is not text | Details |
+| The line of type, scope and status, the two keys, who revised it and the subjects, unfolded in the row | Details |
+| "In reply to: …", `txt_chat_reply_to.<id>` | over the words, beside a line of its own; the same tag |
+| The file's name and size, `txt_chat_inline_file.<id>`, and "Open attached file", `btn_chat_attachment_<id>` | one row in the message: a mark for the type, the name, the size, Open; the same tags |
+| `chat_moderation_note_<id>`, `btn_moderation_reveal_<id>`, `chat_msg_unopened_<id>` | on the message, the same tags |
+| `card_menu_<id>` | the menu, the same tag; opened by a press on the message |
+| The not-sent rows over the field, `txt_chat_unsent.<id>` | the last messages of the conversation, where they were written; the same tags |
+| "Write something to send." under the field | the field says it itself: "Write a message" (below) |
+
+**Details** (`sheet_chat_details`) is a sheet: signed by, the device that carried it, how many signatures it needs and has,
+the full time, the kind, who can see it, and its ids in the mono face, each to be copied. It says "The signature
+matches" only where the node said so.
+
+**The field.** An empty field has its own hint, "Write a message", and that is the reason Send is off (L5: a disabled act
+names its reason where a person sees it, `txt_chat_send_reason`). Any other reason stands under the field as before: the
+room isn't open, the message is too long. Send is a round button with its name for a screen reader.
+
+**Pictures.** The place for a picture is there; the picture waits for the node. The client draws only bytes the person's
+own node encoded anew (CC 5.3.2.12, CSD-007 `picture-not-drawn`), and no released node serves them. So the place opens on
+`renditions: true` in `GET /v1/media/policy`, and by nothing else. Then: the size is asked first and the message keeps that
+room from the start, so nothing jumps; while the picture is on its way there is a calm ground; its name is what a screen
+reader hears; a press shows it whole. Until then, and for every other file, the file's row. *Asked of CIRISServer
+(CIRISServer#1004):* `GET /v1/chat/{room}/files/{id}/rendition?size=thumb|display|info`.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
