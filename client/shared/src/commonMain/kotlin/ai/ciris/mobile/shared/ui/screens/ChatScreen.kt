@@ -676,7 +676,7 @@ fun ChatScreen(
                     "populated" -> {
                         val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
                         val copyKeys = remember { TranscriptCopyKeys() }
-                        val places = remember(rows, blocked, personsHere) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
+                        val places = remember(rows, blocked, peopleHere.toMap()) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
                         val today = remember(rows) { kotlinx.datetime.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
                         val copyAll: () -> Unit = {
                             val tr: (String, Map<String, String>) -> String = { k, p -> localization?.getString(k, p) ?: k }
