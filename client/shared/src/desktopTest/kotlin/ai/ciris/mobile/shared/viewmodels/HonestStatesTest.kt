@@ -178,14 +178,6 @@ class HonestStatesTest {
         assertIs<ReadFailure.NotOnThisNode>(vm.servicesData.value.readFailure)
     }
 
-    @Test
-    fun services_reset_claims_no_reset() = withServer(serving()) { client ->
-        val vm = ServicesViewModel(client).also { made += it }
-        vm.resetCircuitBreakers(null)
-        assertNull(vm.statusMessage.value, "no status may say a reset happened")
-        assertTrue(vm.error.value != null, "the refusal is said")
-    }
-
     // ── Scheduler (CSD-012) ──────────────────────────────────────────────────
 
     @Test

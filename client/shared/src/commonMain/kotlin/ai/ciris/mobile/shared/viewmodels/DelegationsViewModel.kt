@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientDelegations
 import ai.ciris.mobile.shared.api.DelegationsApi
@@ -56,19 +57,17 @@ class DelegationsViewModel(
     companion object {
         private const val TAG = "DelegationsVM"
 
-        /** The owner-facing sentence for a failed call: 401 means sign in; else the node's own words. */
-        internal fun failure(e: Exception, action: String): String {
-            val status = (e as? NodeRefusal)?.statusCode
+        /** The sentence for a failed call: the device's own no, in the person's words, else that it isn't known. */
+        internal fun failure(e: Exception): String {
             val id = (e as? NodeRefusal)?.reasonId
             return when {
                 // An ANSWERED refusal by id, in its own words, never "no answer".
                 id == "auth.delegation_unavailable" || id == "auth.attestation_unavailable" ->
-                    ai.ciris.mobile.shared.localization.LocalizationHelper.getString(
+                    LocalizationHelper.getString(
                         if (id == "auth.delegation_unavailable") "mobile.delegation_unavailable" else "mobile.attestation_unavailable",
                     )
-                status == 401 -> "Sign in as the owner first."
-                status == 403 -> ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_owner_only")
-                else -> "Couldn't $action: ${e.message}"
+                (e as? NodeRefusal)?.statusCode == 403 -> LocalizationHelper.getString("mobile.delegations_owner_only")
+                else -> ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("mobile.data_act_no_answer")
             }
         }
     }
@@ -135,7 +134,7 @@ class DelegationsViewModel(
                 _listError.value = null
             } catch (e: Exception) {
                 PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
-                _listError.value = failure(e, "read your delegations")
+                _listError.value = failure(e)
             } finally {
                 _loading.value = false
                 _loaded.value = true
@@ -158,16 +157,16 @@ class DelegationsViewModel(
         if (!offered()) return
         val name = label.trim()
         if (name.isEmpty()) {
-            _error.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_label_required")
+            _error.value = LocalizationHelper.getString("mobile.delegations_label_required")
             return
         }
         if (mode == "existing" && existingKeyId?.trim().isNullOrEmpty()) {
-            _error.value = "Enter the existing fed-ID key_id, or switch to creating a new one."
+            _error.value = LocalizationHelper.getString("mobile.delegations_id_required")
             return
         }
         act("create the delegation") {
             _lastCreated.value = api.create(name, mode, existingKeyId?.trim(), constraints)
-            _notice.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_created_notice")
+            _notice.value = LocalizationHelper.getString("mobile.delegations_created_notice")
             refresh()
         }
     }
@@ -185,12 +184,12 @@ class DelegationsViewModel(
         if (!offered()) return
         val code = userCode.trim()
         if (code.isEmpty()) {
-            _error.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_code_required")
+            _error.value = LocalizationHelper.getString("mobile.delegations_code_required")
             return
         }
         act("approve", unknownCode = true) {
             api.approve(code, constraints)
-            _notice.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_approved_notice")
+            _notice.value = LocalizationHelper.getString("mobile.delegations_approved_notice")
             refresh()
         }
     }
@@ -204,12 +203,12 @@ class DelegationsViewModel(
         if (!offered()) return
         val code = userCode.trim()
         if (code.isEmpty()) {
-            _error.value = "Enter the code you want to refuse (e.g. ABCD-1234)."
+            _error.value = LocalizationHelper.getString("mobile.delegations_refuse_code_required")
             return
         }
         act("refuse the code", unknownCode = true) {
             api.deny(code)
-            _notice.value = "Refused — the code $code can no longer be used to act for you."
+            _notice.value = LocalizationHelper.getString("mobile.delegations_refused_notice", mapOf("code" to code))
         }
     }
 
@@ -229,7 +228,7 @@ class DelegationsViewModel(
         if (!offered()) return
         act("revoke") {
             api.revoke(grant.clientId)
-            _notice.value = "Revoked ${grant.clientId}."
+            _notice.value = LocalizationHelper.getString("mobile.delegations_revoked_notice", mapOf("who" to grant.clientId))
             refresh()
         }
     }
@@ -251,9 +250,9 @@ class DelegationsViewModel(
                 PlatformLogger.w(TAG, "[$action] ${errorForLog(e)}")
                 _error.value =
                     if (unknownCode && (e as? NodeRefusal)?.statusCode == 404) {
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.delegations_code_unknown")
+                        LocalizationHelper.getString("mobile.delegations_code_unknown")
                     } else {
-                        failure(e, action)
+                        failure(e)
                     }
             } finally {
                 _busy.value = false
