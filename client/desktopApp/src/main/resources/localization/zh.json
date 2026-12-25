@@ -5018,6 +5018,7 @@
     "interact_runtime_unreadable": "此登录无法查看或更改 AI 助手是否处于暂停状态。",
     "interact_runtime_unconfirmed": "无法确定 AI 助手是否已收到该内容。其当前的应答显示在此处。",
     "interact_send_unconfirmed": "AI 助手尚未确认收到您的消息。如果已收到，其回复将显示在此处。",
+    "interact_send_stopped": "您停止了自己的 AI 助手，因此它没有完成对此的回复。",
     "interact_send_unconfirmed_mark": "未确认",
     "interact_send_needs_content": "请输入消息或附加文件后再发送。",
     "interact_attach_full": "此消息已包含所能携带的最多文件。",
@@ -6041,7 +6042,9 @@
       "nothing_body": "此设备上没有 AI 助手正在运行或执行动作，因此没有可以停止的内容。此按钮仍然位于同一位置，因为它一直都在这里。",
       "fact_keeps_desktop": "您的文件、圈子以及所有记录都将保留。在您再次打开应用之前，此设备将与您的 AI 助手一同离线。",
       "stopped": "您的 AI 助手已停止。请再次打开应用以启动它。",
-      "still_running": "已请求您的 AI 助手停止，但它仍在应答。如果它持续运行，请再次按下。"
+      "still_running": "已请求您的 AI 助手停止，但它仍在应答。如果它持续运行，请再次按下。",
+      "still_ending": "您的 AI 助手仍在关闭中。",
+      "unclear": "停止请求已被接受，但此设备无法判断您的 AI 助手是否已结束运行。"
     },
     "back": "返回",
     "destination": {
