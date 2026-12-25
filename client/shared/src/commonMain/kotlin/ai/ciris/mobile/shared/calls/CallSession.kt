@@ -632,8 +632,11 @@ class CallSession(
                     event.members.fold(call) { c, m -> c.named(c.voiceOf(m.member, m.person), m.person) }
                         .let { c ->
                             // The node says how the ring went once every device has answered it, which can be after
-                            // somebody has joined: whoever is in the call isn't ringing any more.
-                            val out = event.members.filterNot { it.member in c.here || it.person in c.here }
+                            // somebody has joined: whoever is in the call isn't ringing any more, and nobody else is either
+                            // ([CallState.InCall.inThisCall]).
+                            val out = event.members.filterNot {
+                                it.member in c.here || it.person in c.here || (it.state == RungState.RINGING && c.here.isNotEmpty())
+                            }
                             c.copy(rung = c.rung + out.associate { c.voiceOf(it.member, it.person) to it.state })
                         }
                 }
@@ -1146,10 +1149,12 @@ sealed interface CallState {
          * The people or devices [keys] are in this call, as the node says (they joined, or a link
          * to a device of theirs is up): whatever was said of their not being in it is over. A node
          * says "in another call" of someone no link could be made to; a link that is up ends that.
+         * And nobody rings any more, in a group either: the first answer ends the ring on every device
+         * (CIRISServer `call_ring.rs`, `answered`); whoever didn't take it joins by the call's row in the chat.
          */
         fun inThisCall(keys: Set<String>): InCall =
-            if (keys.all { it in here } && keys.none { it in mustUpdate || it in inOtherCall || it in waits || it in rung }) this
-            else copy(mustUpdate = mustUpdate - keys, inOtherCall = inOtherCall - keys, waits = waits - keys, rung = rung - keys, here = here + keys)
+            if (keys.isEmpty() || keys.all { it in here } && keys.none { it in mustUpdate || it in inOtherCall || it in waits || it in rung } && rung.values.none { it == RungState.RINGING }) this
+            else copy(mustUpdate = mustUpdate - keys, inOtherCall = inOtherCall - keys, waits = waits - keys, rung = (rung - keys).filterValues { it != RungState.RINGING }, here = here + keys)
 
         /** The key a person is told apart by in this call, from an event's `member` and `person`. */
         fun voiceOf(member: String, person: String?): String = if (roomKeyed) member else person ?: member

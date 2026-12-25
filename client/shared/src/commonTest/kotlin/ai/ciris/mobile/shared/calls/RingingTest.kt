@@ -184,7 +184,7 @@ class RingingTest {
      */
     @Test fun whoHasComeIntoTheCallIsNotRingingAnyMore() = runTest {
         val ring = """{"type":"ringing","members":[{"member":"native-bob","person":"bob","state":"ringing"},
-            {"member":"native-cat","person":"cat","state":"ringing"}]}"""
+            {"member":"native-cat","person":"cat","state":"ringing"},{"member":"native-dan","person":"dan","state":"declined"}]}"""
         val bob = """{"type":"attendee_joined","member":"native-bob","person":"bob","node":"n-bob"}"""
         for (order in listOf(listOf(ring, bob), listOf(bob, ring), listOf(bob, ring, ring))) {
             val t = FakeCall()
@@ -194,19 +194,22 @@ class RingingTest {
             order.forEach { t.socket.inbox.send(CallSocketMessage.Text(it)) }
             runCurrent()
             val both = assertIs<CallState.InCall>(s.state.value)
-            assertEquals(mapOf("cat" to RungState.RINGING), both.rung, "$order: cat still rings, bob is here")
+            // Bob's answer ended the ring at cat's too; what dan said stands.
+            assertEquals(mapOf("dan" to RungState.DECLINED), both.rung, "$order")
+            assertEquals(ai.ciris.mobile.shared.calls.stage.StatusLine.CLOCK, ai.ciris.mobile.shared.calls.stage.statusLine(both, others = 1, reconnecting = 0, slow = false))
             t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"native-cat","person":"cat","node":"n-cat"}"""))
             runCurrent()
             val all = assertIs<CallState.InCall>(s.state.value)
-            assertEquals(emptyMap(), all.rung, "$order")
+            assertEquals(mapOf("dan" to RungState.DECLINED), all.rung, "$order")
             assertEquals(ai.ciris.mobile.shared.calls.stage.StatusLine.CLOCK, ai.ciris.mobile.shared.calls.stage.statusLine(all, others = 2, reconnecting = 0, slow = false))
-            // Gone again: nothing says that they ring, and a new ring counts.
+            // Gone again, both: nothing says that they ring, and a new ring counts.
+            t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_left","member":"native-cat","person":"cat","node":"n-cat","reason":"left"}"""))
             t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_left","member":"native-bob","person":"bob","node":"n-bob","reason":"left"}"""))
             runCurrent()
-            assertEquals(emptyMap(), assertIs<CallState.InCall>(s.state.value).rung)
+            assertEquals(mapOf("dan" to RungState.DECLINED), assertIs<CallState.InCall>(s.state.value).rung)
             t.socket.inbox.send(CallSocketMessage.Text("""{"type":"ringing","members":[{"member":"native-bob","person":"bob","state":"ringing"}]}"""))
             runCurrent()
-            assertEquals(mapOf("bob" to RungState.RINGING), assertIs<CallState.InCall>(s.state.value).rung)
+            assertEquals(mapOf("dan" to RungState.DECLINED, "bob" to RungState.RINGING), assertIs<CallState.InCall>(s.state.value).rung)
         }
     }
 
