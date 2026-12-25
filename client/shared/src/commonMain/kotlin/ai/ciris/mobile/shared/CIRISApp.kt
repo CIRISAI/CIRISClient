@@ -2770,9 +2770,6 @@ private fun CIRISAppSession(
                 ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
                 return@CirisTheme
             }
-            ai.ciris.mobile.shared.ui.screens.FedIdResultSheet(
-                nodeSwitcherViewModel, onItsPage = currentScreen is Screen.AddFederationId, onManageNodes = currentScreen is Screen.ManageNodes,
-            )
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
             // shell and fill the window. After login the destinations shell
@@ -2783,6 +2780,9 @@ private fun CIRISAppSession(
                 currentScreen !is Screen.MeshUpgraded &&
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
+            ai.ciris.mobile.shared.ui.screens.FedIdResultSheet(
+                nodeSwitcherViewModel, onItsPage = currentScreen is Screen.AddFederationId, onManageNodes = currentScreen is Screen.ManageNodes,
+            )
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
             // HealthReputationScreen renders the same read that drives
             // the cell-viz dials. Anti-Goodhart constraint per FSD-002 §4.7:
