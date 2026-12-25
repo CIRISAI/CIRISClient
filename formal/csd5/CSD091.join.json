@@ -641,9 +641,11 @@
   {
    "id": "details",
    "primitive": "CardShell",
-   "bound_to": null,
+   "bound_to": {
+    "read": "room"
+   },
    "per": null,
-   "present": null,
+   "present": "populated and room.extras",
    "tags": {
     "root": "card_chat_details"
    }
@@ -651,9 +653,11 @@
   {
    "id": "picture",
    "primitive": "CardShell",
-   "bound_to": null,
+   "bound_to": {
+    "read": "room"
+   },
    "per": null,
-   "present": null,
+   "present": "populated and room.extras",
    "tags": {
     "root": "card_chat_picture"
    }
@@ -697,9 +701,11 @@
   {
    "id": "details_time",
    "primitive": "FieldRow",
-   "bound_to": null,
+   "bound_to": {
+    "read": "room"
+   },
    "per": null,
-   "present": null,
+   "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_details_time"
    }
@@ -707,9 +713,11 @@
   {
    "id": "details_encrypted",
    "primitive": "FieldRow",
-   "bound_to": null,
+   "bound_to": {
+    "read": "room"
+   },
    "per": null,
-   "present": null,
+   "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_details_encrypted"
    }
@@ -717,9 +725,11 @@
   {
    "id": "details_type",
    "primitive": "FieldRow",
-   "bound_to": null,
+   "bound_to": {
+    "read": "room"
+   },
    "per": null,
-   "present": null,
+   "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_details_type"
    }
@@ -727,9 +737,11 @@
   {
    "id": "details_status",
    "primitive": "FieldRow",
-   "bound_to": null,
+   "bound_to": {
+    "read": "room"
+   },
    "per": null,
-   "present": null,
+   "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_details_status"
    }
