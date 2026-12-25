@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.BlockAnswer
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
-import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.models.federation.calledHere
@@ -21,8 +20,11 @@ import kotlinx.coroutines.launch
 
 /** What blocking asks of the device. A seam, so the panel is driven by a fake in tests. */
 interface BlockPersonApi {
-    /** `GET /v1/federation/peers`: `refused` on a row is a block that stands. */
-    suspend fun peers(): List<LocalPeerState>
+    /**
+     * Whether this device refuses [person]: `refused` of `GET /v1/federation/peers/{key_id}`. One person at a time: the
+     * list of peers holds devices and services and no person, so nobody blocked is ever in it (seen on server 0.7.9).
+     */
+    suspend fun refuses(person: String): Boolean
     suspend fun rooms(): List<CommunityRoom>
     /** `PUT /v1/federation/peers/{key_id}/trust` with `{"trust": "blocked", "refuse": true}`. */
     suspend fun block(person: String): PeerTrustAnswer
@@ -40,7 +42,13 @@ class ClientBlockPerson(
     private val client: ai.ciris.mobile.shared.api.CIRISApiClient,
     private val nodeUrl: () -> String,
 ) : BlockPersonApi {
-    override suspend fun peers() = client.listFederationPeers().peers
+    override suspend fun refuses(person: String) = try {
+        client.getFederationPeer(person).peer.refused
+    } catch (e: Exception) {
+        // Somebody this device holds no key of is nobody it could have blocked.
+        val status = (e as? AnsweredError)?.status ?: (e as? NodeRefusal)?.statusCode
+        if (status == 404) false else throw e
+    }
     override suspend fun rooms() = client.listCommunities(nodeUrl()).communities
     override suspend fun block(person: String) = client.setFederationPeerTrust(person, PeerTrustState.BLOCKED, refuse = true)
     override suspend fun unblock(person: String) = client.setFederationPeerTrust(person, UNBLOCK_WORD)
@@ -98,26 +106,36 @@ class BlockPersonViewModel(
      */
     val blocked: StateFlow<Set<String>> = _blocked.asStateFlow()
 
+    /** The people somebody asked about, and the read that goes through them. */
+    private val toAsk = LinkedHashSet<String>()
     private var reading: Job? = null
-    private var asks = 0
 
-    /** Who is blocked, asked when a page that draws it opens and after every change. */
-    fun load(): Job {
+    /** Counts the changes to one person: an answer asked for before a change says nothing about it. */
+    private val changes = mutableMapOf<String, Int>()
+
+    /**
+     * Which of [people] this device refuses: a page asks about the ones it draws, when it opens and when they change. One
+     * after another, in the background; each answer counts by itself.
+     */
+    fun look(people: Collection<String>): Job? {
+        if (!served()) return null
+        toAsk += people.filter { it.isNotBlank() }
         reading?.takeIf { it.isActive }?.let { return it }
-        return viewModelScope.launch { read() }.also { reading = it }
+        return viewModelScope.launch {
+            while (true) read(toAsk.firstOrNull()?.also { toAsk -= it } ?: break)
+        }.also { reading = it }
     }
 
-    private suspend fun read() {
-        if (!served()) return
+    private suspend fun read(person: String) {
         val epoch = sessionEpoch
-        val ask = ++asks
+        val change = changes[person]
         try {
-            val now = api.peers().filter { it.refused }.map { it.keyId }.toSet()
-            if (epoch == sessionEpoch && ask == asks) _blocked.value = now
+            val refused = api.refuses(person)
+            if (epoch == sessionEpoch && change == changes[person]) _blocked.value = if (refused) _blocked.value + person else _blocked.value - person
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[load] ${e.message}")
+            PlatformLogger.w(TAG, "[look] ${e.message}")
         }
     }
 
@@ -169,11 +187,11 @@ class BlockPersonViewModel(
                 if (no == null || no.isNoAnswer()) BlockStage.NotKnown else BlockStage.Refused(no.reasonId)
             }
             if (epoch != sessionEpoch) return@launch
-            asks += 1
+            changes[asked.person] = (changes[asked.person] ?: 0) + 1
             when (stage) {
                 is BlockStage.Blocked -> _blocked.value += asked.person
                 BlockStage.Unblocked -> _blocked.value -= asked.person
-                else -> read()
+                else -> read(asked.person)
             }
             _panel.value = asked.copy(stage = stage)
             if (stage !is BlockStage.Refused) onChanged()
@@ -202,6 +220,7 @@ class BlockPersonViewModel(
     fun clearSessionState() {
         sessionEpoch += 1
         reading?.cancel()
+        toAsk.clear()
         _panel.value = null
         _blocked.value = emptySet()
     }

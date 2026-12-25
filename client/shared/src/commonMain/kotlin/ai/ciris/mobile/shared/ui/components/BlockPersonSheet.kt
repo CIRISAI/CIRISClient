@@ -60,11 +60,11 @@ val LocalBlockPerson = staticCompositionLocalOf<BlockPersonViewModel?> { null }
 @Composable
 fun blockingOffered(): BlockPersonViewModel? = LocalBlockPerson.current?.takeIf { it.served() }
 
-/** Whom this device refuses now, asked when the page that asks opens. Empty where blocking isn't served. */
+/** Whom this device refuses now. The page asks about the [people] it draws, once each time they change. Empty where blocking isn't served. */
 @Composable
-fun blockedPeople(): Set<String> {
+fun blockedPeople(people: Set<String>): Set<String> {
     val vm = blockingOffered() ?: return emptySet()
-    LaunchedEffect(vm) { vm.load() }
+    LaunchedEffect(vm, people) { vm.look(people) }
     return vm.blocked.collectAsState().value
 }
 

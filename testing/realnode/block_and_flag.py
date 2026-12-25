@@ -24,7 +24,7 @@ def say(x, room, words): return until("sent", lambda: (lambda r: r[1].get("attes
 def message(x, room, words=None, ident=None): return next((m for m in get(x, f"/v1/chat/{room}/messages").get("messages", []) if (words and m.get("body") == words) or (ident and m.get("attestation_id") == ident)), None)
 def reads_it(x, room, words): return until(f"{x.name} reads it", lambda: message(x, room, words), 120, 1)
 def people(x, room): r = get(x, f"/v1/communities/{room}"); return [names(x, m.get("person")) if m.get("person") else "?" for m in r.get("members", [])]
-def refused(x): return [names(x, p["key_id"]) for p in get(x, "/v1/federation/peers").get("peers", []) if p.get("refused")]
+def refused(x): return [y.name for y in everybody if y is not x and (get(x, f"/v1/federation/peers/{y.c['person']}").get("peer") or {}).get("refused")]
 def block(x, y): st, r = x.api("PUT", f"/v1/federation/peers/{y.c['person']}/trust", {"trust": "blocked", "refuse": True}, timeout=60); x.keep(f"block-{y.name}", r); k = (r or {}).get("block") or {}; return st, {n: k.get(n) for n in ("refused", "left_rooms", "rooms_not_left", "still_together", "held_invitations")}, r if st != 200 else ""
 def pair(x, y):
     add(x, y); add(y, x); r = until("chat", lambda: (lambda q: q[1] if q[0] in OK and q[1].get("community_id") else None)(x.api("POST", "/v1/chat", {"key_id": y.c["person"]}, timeout=90)), 120, 3); room = r["community_id"]; answer(y, room); seated(room, x, y); return room

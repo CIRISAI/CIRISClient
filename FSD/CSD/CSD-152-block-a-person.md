@@ -84,8 +84,15 @@ be left.
 hidden on this device.", with Show and Hide (CSD-091). A file they added
 stands behind the same kind of line, in the chat and in the room's files (CSD-007). It is hidden by this app, on this
 device; the server filters nothing in a larger group, and the message is there. **It can miss:** a member of a private
-group is known by a key of that group, and somebody blocked before both came into it may never be told apart from it.
-Then the group isn't named and what they write is drawn, so the sentence says "where it can tell" and never "all".
+group is known by a key of that group, and the device learns whose it is only after they join.
+
+* A member without a `person` is "not known yet", never "not blocked". The chat reads the group again while it is open, hides
+  what they wrote once it knows, and until then says that it doesn't know everybody yet (CSD-091).
+* **A known limit, measured by the server's session** (three servers of 0.7.9 on Linux, one run each, 2026-12-24). With no
+  block it took about 60 s after somebody joined. Blocked inside a shared group, the device goes on knowing which member it
+  is, and `still_together` named the group after half a second. Blocked BEFORE both came into the group, it had not learned
+  it within 40 s; whether it does with more time is being measured. After an unblock it knew after 20 s. The app doesn't
+  unblock by itself to find out, and the page doesn't suggest it: until the next block the person could reach the owner.
 
 **Unblocking** sends the neutral word, `unknown`: any word but `blocked` lifts the block, and for a person the server
 keeps none, so nothing is said of them that this person didn't choose (`UNBLOCK_WORD`).
@@ -122,8 +129,9 @@ error:     {tag: txt_block_person_outcome, renders: "refused: the device's reaso
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-One panel, two acts, one read. The read is who this device refuses (`refused` on a row of `GET /v1/federation/peers`): it
-decides whether the panel blocks or unblocks. It is asked by the page that opens the panel and after every change; one
+One panel, two acts, one read. The read is whether this device refuses the person (`refused` of
+`GET /v1/federation/peers/{key_id}`): it decides whether the panel blocks or unblocks. It is asked of each person a page
+draws: the list of peers holds devices and services and no person, so nobody blocked is in it (seen on a server of 0.7.9). It is asked by the page that opens the panel and after every change; one
 that fails keeps the last answer, so a slow device never brings a hidden message up. The opening press belongs to the
 page it is on; the act `ask` below is that press as far as this card is concerned.
 
@@ -134,10 +142,10 @@ local:
   # What the last act came to (`BlockStage`).
   result: {type: enum, values: [none, blocked, unblocked, refused, failed], keyed_on: reason_id}
 reads:
-  # GET /v1/federation/peers, src/federation_peers.rs: `refused` is a block that stands. The word `blocked` alone is not one.
+  # GET /v1/federation/peers/{key_id}, src/federation_peers.rs: `refused` is a block that stands. The word `blocked` alone is not one.
   peers:
     of: []
-    via: {verb: GET, path: /v1/federation/peers}
+    via: {verb: GET, path: "/v1/federation/peers/{key_id}"}
     carries:
       refused: {type: bool}
 writes:
@@ -208,7 +216,7 @@ Read from CIRISServer `1a967af6` (`src/peer_block.rs`), next/0.7.9. **None of it
 | value | endpoint | owner | state |
 |---|---|---|---|
 | whether a block stops anything | `GET /v1/federation/conformance` → `features` has `peer:block` | CIRISServer | in 0.7.9. The word decides, never a version |
-| who is blocked | `GET /v1/federation/peers` → `peers[].refused` | CIRISServer `src/federation_peers.rs` | since 0.7.7. `trust` reads `trusted` for a known key though nobody chose it, so it is never drawn as this person's judgment (`LocalPeerState.shownTrust`) |
+| who is blocked | `GET /v1/federation/peers/{key_id}` → `peer.refused`, for each person a page draws | CIRISServer `src/federation_peers.rs` | since 0.7.7. `trust` reads `trusted` for a known key though nobody chose it, so it is never drawn as this person's judgment (`LocalPeerState.shownTrust`) |
 | block | `PUT /v1/federation/peers/{key_id}/trust {"trust":"blocked","refuse":true}` → `{data, block: {refused, left_rooms, rooms_not_left, still_together, held_invitations, …}}` | CIRISServer `src/peer_block.rs` | without `refuse` it stays the mark it was. A block that is there already writes nothing |
 | unblock | the same route, `{"trust":"unknown"}` → `{data, block: {refused, withdrawn_rows, label_kept}}` | CIRISServer | `label_kept: false` for a person: the word is not kept, and the app says nothing of it |
 | refusals | `peer.block_self`, `peer.block_malformed`, `peer.block_store_unavailable`, `peer.trust_malformed`, `PEER_NOT_FOUND` | CIRISServer | each has its sentence in the bundle |

@@ -158,7 +158,8 @@ private fun ContactsScreenBody(
 ) {
     val pickerMode = onPeerPicked != null
     // Who is blocked on this device, and the panel that blocks or unblocks (CSD-152). Null where the device serves no block.
-    ai.ciris.mobile.shared.ui.components.blockedPeople()
+    val peopleHere = viewModel.contacts.collectAsState().value.filterNot { it.deviceOnly }.map { it.keyId }.toSet()
+    if (!pickerMode) ai.ciris.mobile.shared.ui.components.blockedPeople(peopleHere)
     val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered().takeIf { !pickerMode }
     val t = CirisTheme.tokens
     val type = CirisTheme.type

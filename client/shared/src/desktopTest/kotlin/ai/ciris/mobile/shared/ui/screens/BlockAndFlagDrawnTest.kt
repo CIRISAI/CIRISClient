@@ -85,7 +85,7 @@ class BlockAndFlagDrawnTest {
             keyId = key, pubkeyEd25519Base64 = "AA==", canonical = false, trust = PeerTrustState.TRUSTED,
             firstSeen = Instant.fromEpochMilliseconds(0), refused = key in refused,
         )
-        override suspend fun peers() = listOf(peer("urn:ann"), peer("urn:bob"))
+        override suspend fun refuses(person: String) = person in refused
         override suspend fun rooms() = listOf(room)
         override suspend fun block(person: String): PeerTrustAnswer {
             calls += "block $person"; refused = refused + person
@@ -97,13 +97,14 @@ class BlockAndFlagDrawnTest {
         }
     }
 
-    private fun page(chat: Chat, blocks: Blocks?, flagged: FlaggedItemsViewModel? = null, held: Boolean = false, use: (FirstRunKit.Scene) -> Unit) {
+    private var chatVm: UserChatViewModel? = null
+    private fun page(chat: Chat, blocks: Blocks?, flagged: FlaggedItemsViewModel? = null, held: Boolean = false, row: () -> CommunityRoom = { room }, use: (FirstRunKit.Scene) -> Unit) {
         val none = "http://127.0.0.1:1"
         val api = CIRISApiClient(none)
         val vm = UserChatViewModel(
             api, { none }, chat, edition = { NodeEdition.EDITION_2 }, driveAt = { ClientDrive(CIRISApiClient(it, "tok"), { NodeEdition.EDITION_2 }) { none } },
-            roomRow = { _, _ -> room }, contactNames = { mapOf("urn:ann" to "Ann", "urn:bob" to "Bob") }, moderationServed = { held },
-        ).also { made += it }
+            roomRow = { _, _ -> row() }, contactNames = { mapOf("urn:ann" to "Ann", "urn:bob" to "Bob") }, moderationServed = { held },
+        ).also { made += it; chatVm = it }
         val block = blocks?.let { b -> BlockPersonViewModel(b, { true }).also { made += it } }
         flagged?.let { made += it }
         FirstRunKit.Scene(420, 1400, 1f) {
@@ -174,6 +175,35 @@ class BlockAndFlagDrawnTest {
             s.press("btn_block_person_close")
             s.until("their message goes behind the line") { drawn.keys.any { it.startsWith("txt_chat_blocked.") } && "chat_msg_m1" !in drawn }
         }
+    }
+
+    /** A member the device can't tell yet is "not known yet", never "not blocked": once it knows, what they wrote is hidden. */
+    @Test
+    fun aMemberKnownLaterIsHiddenThenAndNotForgottenAgain() {
+        val unknown = room.copy(members = room.members.map { if (it.keyId == "room-ann") it.copy(person = null, servedName = null) else it })
+        var says: () -> CommunityRoom = { unknown }
+        val hidden = { drawn.keys.any { it.startsWith("txt_chat_blocked.") } && "chat_msg_m1" !in drawn }
+        page(Chat(talk), Blocks(setOf("urn:ann")), row = { says() }) { s ->
+            s.until("it says so") { "txt_chat_members_unknown" in drawn }
+            assertEquals(
+                "This device doesn't know yet who everyone here is. Messages from someone you blocked may show until it does.",
+                drawn["txt_chat_members_unknown"]?.text,
+            )
+            assertEquals("from Ann", drawn["chat_msg_m1"]?.text)
+            says = { room }
+            repeat(ai.ciris.mobile.shared.viewmodels.ROOM_ROW_EVERY + 1) { val p = chatVm!!.poll(); s.until("read again") { p?.isActive != true } }
+            s.until("their message is hidden, on the open page") { hidden() && "txt_chat_members_unknown" !in drawn }
+            for (later in listOf<() -> CommunityRoom>({ unknown }, { throw ai.ciris.mobile.shared.api.NodeRefusal(null, null, 502) })) {
+                says = later
+                repeat(ai.ciris.mobile.shared.viewmodels.ROOM_ROW_EVERY + 1) { val p = chatVm!!.poll(); s.until("read again") { p?.isActive != true } }
+                chatVm!!.refresh()
+                s.until("read by hand") { !chatVm!!.loading.value && chatVm!!.roster.value !is ai.ciris.mobile.shared.models.chat.RoomRosterRead.Loading && "chat_msg_m3" in drawn }
+                s.frames(6)
+                assertTrue(hidden(), "a later answer without it takes nothing away: ${drawn.keys}")
+            }
+        }
+        says = { unknown }
+        page(Chat(talk), Blocks(emptySet()), row = { says() }) { s -> s.frames(20); assertFalse("txt_chat_members_unknown" in drawn, "nobody is blocked: no line") }
     }
 
     // ── A moderator's flag ──

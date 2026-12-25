@@ -69,6 +69,10 @@ class Server079WireTest {
         assertTrue(said.peer.refused)
         api.unblock("k")
         assertEquals("""PUT /v1/federation/peers/k/trust {"trust":"unknown"}""", asked.last())
+        // The list of peers names no person: who is blocked is asked of each.
+        answers["GET /v1/federation/peers/k"] = 200 to """{"peer":${peer(true, "blocked")},"reachability":null}"""
+        assertTrue(api.refuses("k"))
+        assertFalse(api.refuses("unknown-here"), "somebody this device holds no key of")
         client.setFederationPeerTrust("k", PeerTrustState.BLOCKED)
         assertEquals("""PUT /v1/federation/peers/k/trust {"trust":"blocked"}""", asked.last(), "without the word it stays the mark it was")
     }

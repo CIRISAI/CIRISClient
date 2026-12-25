@@ -507,6 +507,18 @@
    }
   },
   {
+   "id": "members_unknown",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_members_unknown"
+   }
+  },
+  {
    "id": "write_refusal",
    "primitive": "FieldRow",
    "bound_to": null,

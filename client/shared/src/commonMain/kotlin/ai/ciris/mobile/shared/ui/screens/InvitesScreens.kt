@@ -146,6 +146,7 @@ fun InvitationsInbox(
                     // hub's own empty state speaks. The tag is for the flows.
                     Spacer(Modifier.height(0.dp).testable(InviteTags.INBOX_EMPTY))
                 } else {
+                    ai.ciris.mobile.shared.ui.components.blockedPeople(mine.mapNotNull { it.inviter }.toSet())
                     Text(localizedString("mobile.invites_inbox_title"), style = type.title, color = t.ink)
                     // Declining is a way out and takes one press (CC 4.5.13), so what it means stands here before it is pressed.
                     // From 0.6 on a no also holds for whatever the same person sends into that group later; before, a new
@@ -302,7 +303,7 @@ private fun InboxRow(
                 // Only the person the device proved: a claim is nobody to block. After a no they can ask again, and this ends it.
                 val person = invite.inviter
                 if (blocking != null && person != null) Chip(ChipSpec(
-                    localizedString("mobile.block_menu"), tag = InviteTags.block(invite.proposalId),
+                    ai.ciris.mobile.shared.ui.components.blockLabel(person), tag = InviteTags.block(invite.proposalId),
                     kind = ChipKind.CHOICE, tone = Tone.MUTE,
                     onClick = if (busy) null else ({ blocking.ask(person, inviter) }),
                 ))

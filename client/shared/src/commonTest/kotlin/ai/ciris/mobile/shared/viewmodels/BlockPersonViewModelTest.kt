@@ -46,10 +46,10 @@ class BlockPersonViewModelTest {
         var peersFail: Boolean = false,
     ) : BlockPersonApi {
         val calls = mutableListOf<String>()
-        override suspend fun peers(): List<LocalPeerState> {
-            calls += "peers"
+        override suspend fun refuses(person: String): Boolean {
+            calls += "refuses $person"
             if (peersFail) throw NodeRefusal(null, null, 503)
-            return listOf(peer(ANN, ANN in refuses), peer("urn:ben", false, PeerTrustState.BLOCKED))
+            return person in refuses
         }
         override suspend fun rooms(): List<CommunityRoom> { calls += "rooms"; return rooms }
         override suspend fun block(person: String): PeerTrustAnswer {
@@ -69,18 +69,23 @@ class BlockPersonViewModelTest {
     fun withoutTheWordNothingIsAskedAndNothingIsOffered() {
         val d = Device(refuses = setOf(ANN))
         val vm = vm(d, served = false)
-        vm.load(); vm.ask(ANN, "Ann"); vm.act()
+        vm.look(listOf(ANN)); vm.ask(ANN, "Ann"); vm.act()
         assertNull(vm.panel.value)
         assertTrue(vm.blocked.value.isEmpty() && d.calls.isEmpty(), "${d.calls}")
     }
 
-    /** The mark of the older app refuses nothing, so it is not a block. */
+    /** The list of peers holds no person, so each one a page draws is asked about by themselves. */
     // csd-case: CSD-152 peers=ok
     @Test
     fun onlyWhomTheDeviceRefusesIsBlocked() {
-        val vm = vm(Device(refuses = setOf(ANN)))
-        vm.load()
+        val d = Device(refuses = setOf(ANN))
+        val vm = vm(d)
+        vm.look(listOf(ANN, "urn:ben", ""))
         assertEquals(setOf(ANN), vm.blocked.value)
+        assertEquals(listOf("refuses $ANN", "refuses urn:ben"), d.calls)
+        d.refuses = emptySet()
+        vm.look(listOf(ANN))
+        assertTrue(vm.blocked.value.isEmpty(), "a later answer counts")
     }
 
     @Test
@@ -155,13 +160,14 @@ class BlockPersonViewModelTest {
         assertEquals(PeerTrustState.UNKNOWN, UNBLOCK_WORD, "nothing is said of a person that this person didn't choose")
         val d = Device(refuses = setOf(ANN), answer = { BlockAnswer(refused = false) })
         val vm = vm(d)
-        vm.load(); vm.ask(ANN, "Ann")
+        vm.look(listOf(ANN)); vm.ask(ANN, "Ann")
         assertTrue(vm.panel.value!!.lifting)
         vm.act()
         assertEquals(BlockStage.Unblocked, vm.panel.value?.stage)
         assertTrue(vm.blocked.value.isEmpty())
         d.answer = { BlockAnswer(refused = true) }
-        vm.load(); vm.ask(ANN, "Ann"); vm.act()
+        d.refuses = setOf(ANN)
+        vm.look(listOf(ANN)); vm.close(); vm.ask(ANN, "Ann"); vm.act()
         assertEquals(BlockStage.Refused(null), vm.panel.value?.stage)
         assertEquals(setOf(ANN), vm.blocked.value)
         d.answer = { throw NodeRefusal(null, null, 502) }
@@ -176,7 +182,7 @@ class BlockPersonViewModelTest {
     fun aReadThatFailsKeepsWhoIsBlockedAndASignOutForgetsThem() {
         val d = Device(refuses = setOf(ANN))
         val vm = vm(d)
-        vm.load(); d.peersFail = true; vm.load()
+        vm.look(listOf(ANN)); d.peersFail = true; vm.look(listOf(ANN))
         assertEquals(setOf(ANN), vm.blocked.value)
         vm.clearSessionState()
         assertTrue(vm.blocked.value.isEmpty())

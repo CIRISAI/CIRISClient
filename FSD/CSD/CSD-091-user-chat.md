@@ -648,6 +648,8 @@ instances:
   - {id: moderation_note, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "chat_moderation_note_${message.attestationId}"}
   # In the place of what somebody wrote whom this device refuses (CSD-152): one line, with Show and Hide.
   - {id: blocked, primitive: FieldRow, of: room, per: row, present: "populated and room.extras", was: "txt_chat_blocked.$key"}
+  # Somebody is blocked and a member here isn't known yet (CSD-152). The model says neither, as for `blocked`.
+  - {id: members_unknown, primitive: FieldRow, of: room, present: "populated and room.extras"}
   - {id: write_refusal, primitive: FieldRow, present: write_refused, was: chat_refusal}
   # A refused send, held: its words, "Not sent" (or "Sending…" while it is tried) and the node's reason.
   - {id: unsent, primitive: FieldRow, per: held, present: "unsent and not joining", was: "txt_chat_unsent.$id"}
@@ -989,12 +991,16 @@ below.
   refuses a chat with a non-contact by name" is a 0.5 sentence. So a chat opened after a
   removal must not ask it (§2.3, 5), and no opening does (§2.3.1).
 
-**Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks who is blocked when it opens
-(`refused` on `GET /v1/federation/peers`). What such a person wrote in a room both are still in stands behind one line, "A
+**Somebody this device refuses (CSD-152).** Where `peer:block` is in `features`, the chat asks about each person it knows in it, when it
+opens and when it learns of another (`refused` of `GET /v1/federation/peers/{key_id}`). What such a person wrote in a room both are still in stands behind one line, "A
 message from someone you blocked, hidden on this device.", with Show and Hide for each; a file they added stands behind the
 same line. Their words are not quoted above somebody's answer, and copying the chat leaves out what is not open. Whose a
-message is goes by the person the device names for it (`author_person`, else the room's own row): one whose author it can't
-name is drawn, since nobody can say that it is theirs. Without the word nothing is asked and nothing is hidden.
+message is goes by the person the device names for it (`author_person`, else the room's own row, read again every 30 seconds
+while the room is open): one whose author it can't name yet is drawn, and goes behind the line once the device knows, without
+the page being opened again. An answer that no longer names somebody, or a read that failed, takes nothing away. While
+somebody is blocked and a member here isn't known yet, one line says so (`txt_chat_members_unknown`): "This device doesn't
+know yet who everyone here is. Messages from someone you blocked may show until it does." Otherwise there is no such line.
+Without the word nothing is asked and nothing is hidden.
 
 **Open questions, with who decides.**
 
