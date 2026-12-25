@@ -1410,6 +1410,9 @@ class InteractViewModel(
     internal var stopRereadEveryMs: Long = 1_000
     internal var stopApartMs: Long = STOP_REFUSALS_APART_MS
 
+    /** A stop was accepted while this app runs. */
+    private var stopTaken = false
+
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
      * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: nobody is found by any
@@ -1463,6 +1466,7 @@ class InteractViewModel(
                 }
 
                 logInfo(method, if (emergency) "Emergency shutdown requested" else "Shutdown requested")
+                if (emergency) stopTaken = true
                 if (emergency && press == stopPress) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
@@ -1472,7 +1476,15 @@ class InteractViewModel(
                 throw e
             } catch (e: Exception) {
                 logError(method, "Shutdown failed: ${e::class.simpleName}: ${e.message}")
-                if (emergency && press == stopPress) _stopOutcome.value = StopOutcome.NOT_CONFIRMED
+                if (!emergency || press != stopPress) return@launch
+                // Pressed again, and nobody is there any more: the stop before it was accepted, so what became of that one is asked.
+                if (stopTaken && evidenceOf(e) == StopEvidence.NOBODY) {
+                    _stopOutcome.value = StopOutcome.SENT
+                    val after = rereadAfterStop()
+                    if (press == stopPress) _stopOutcome.value = after
+                } else {
+                    _stopOutcome.value = StopOutcome.NOT_CONFIRMED
+                }
             }
         }
     }

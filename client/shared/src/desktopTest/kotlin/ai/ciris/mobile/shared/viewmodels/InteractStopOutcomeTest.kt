@@ -223,6 +223,10 @@ class InteractStopOutcomeTest {
             assertEquals(StopOutcome.STOPPED, vm.outcome())
             vm.checkStopAgain()
             assertEquals(StopOutcome.STOPPED, vm.stopOutcome.value, "what is known isn't asked again")
+            // The sheet opened anew, long after: the assistant is gone, and that is what it says.
+            vm.clearStopOutcome()
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
         } finally { node.goes() }
     }
 
