@@ -64,7 +64,9 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
    * accepted, and the last read told nothing: **unclear** ("The stop was accepted,
      but this device can't tell whether your AI assistant has ended."), with
      *Look again*, which asks the health and sends nothing a second time.
-   Close is offered on all four. While it is being checked the sheet says
+   * accepted, and the last read says `SHUTDOWN`: **still ending** ("Your AI assistant
+     is still shutting down."), with *Look again* as well.
+   Close is offered on all five. While it is being checked the sheet says
    "Stopping..." over a moving line, and that the assistant was asked.
 
    **What each answer proves** (`StopEvidence.kt`; server at 0.7.8, assistant at
@@ -81,8 +83,17 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
    | 401, 403, 423, 429, an answer that can't be read | this sign-in, or this app's own pace | nothing |
    | no answer in time, no network, no name | the way there, or a port that something still holds | nothing |
    | 200 with a cognitive state, or `reachable: true` | the assistant answered the node | it runs |
-   | 200 with `SHUTDOWN` | `shutdown_processor.py`: it works through its shutdown as a task, up to 300 s, and may object | it runs (until 0.8 this was read as stopped) |
+   | 200 with `SHUTDOWN` | the assistant answered: it is ending, and has not ended. This stop is forced, so there is nothing to negotiate: `execute_shutdown` arms the emergency stop with a grace of 5 s (`routes/system/helpers.py`) | ending (until 0.8 this was read as stopped) |
    | 200 that says nothing of an assistant | `folded: false` | nothing |
+
+   **Two limits.** A refused connection proves that the device's own port is closed. On
+   a computer the assistant runs in that same process; if the device ran as a separate
+   process and fell over by itself, the sheet would still say "stopped". And an older
+   device without the reason id gives "can't tell" where the sheet used to say "stopped".
+
+   **It is always the forced one.** The confirm sends `force: true`, and nothing in the
+   app asks for a shutdown without it (`InteractStopOutcomeTest`): the unused bar on the
+   AI assistant's page that did is gone.
 4. **What a stop on a computer also stops.** On desktop the device's node runs in
    the assistant's process, so the node goes with it: the app loses this device
    as well as the assistant until it is opened again. The "what stays" fact says
@@ -116,6 +127,7 @@ Keys under `nav.stop.*`; English only until the pipeline runs.
 | `nav.stop.stopped` | Your AI assistant has stopped. Open the app again to start it. | built |
 | `nav.stop.still_running` | Your AI assistant was asked to stop and is still answering. Press again if it keeps running. | built |
 | `nav.stop.sent` | Your AI assistant was asked to shut down. Checking that it has… | built: the line while the health read is asked again, with no Close |
+| `nav.stop.still_ending` | Your AI assistant is still shutting down. | built |
 | `nav.stop.unclear` | The stop was accepted, but this device can't tell whether your AI assistant has ended. | built |
 | `nav.stop.not_confirmed` | This app could not confirm that your AI assistant was asked to shut down. It may still be running. | exists |
 | `nav.stop.nothing_body` | No assistant is thinking or acting on this device, so there is nothing to stop. … | exists |
@@ -151,8 +163,11 @@ reads:
       shut_down: {type: bool}
       # The last read told nothing: refused to this person, or failed on this side.
       unclear: {type: bool, facet: data}
+      # It answers that it is shutting down.
+      ending: {type: bool, facet: data}
     where:
       - "not (health.shut_down and health.unclear)"
+      - "not (health.ending and (health.shut_down or health.unclear))"
 writes:
   # The agent's own system shutdown, posted from the confirm with the session. No row on the node. A stop (registry draft 7):
   # its control is in the shell's top bar on every surface, so the person reaches it without choosing to go to it
@@ -190,7 +205,8 @@ instances:
   # still running (section 2.1's table). The Kotlin draws one line at a time: `sent` while the health is asked again, then one of
   # these two. The guard above keeps `sent` beside them.
   - {id: shut_down, primitive: FieldRow, present: "opened and mode = agent and stop = done and not refused and (health = failed or (health = ok and health.shut_down))", was: state_stop_stopped}
-  - {id: still_running, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down and not health.unclear", was: state_stop_still_running}
+  - {id: still_running, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down and not health.unclear and not health.ending", was: state_stop_still_running}
+  - {id: still_ending, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and health.ending", was: state_stop_still_ending}
   - {id: unclear, primitive: FieldRow, of: health, present: "opened and mode = agent and stop = done and not refused and health = ok and health.unclear", was: state_stop_unclear}
   - {id: nothing_running, primitive: FieldRow, present: "opened and mode = node", was: stop_nothing_running}
 ```
@@ -199,7 +215,7 @@ instances:
 acts:
   - {id: show, present: "not opened", effect: [{set: {opened: true}}, {open: confirm}]}
   - {id: close, present: "opened and mode = agent and stop in [done, failed]", effect: [{drop: [stop, health]}, {set: {opened: false}}], was: btn_stop_close}
-  - {id: check_again, present: "opened and mode = agent and stop = done and not refused and health = ok and health.unclear", effect: [{ask: health}]}
+  - {id: check_again, present: "opened and mode = agent and stop = done and not refused and health = ok and (health.unclear or health.ending)", effect: [{ask: health}]}
   - {id: nothing_close, present: "opened and mode = node", effect: [{set: {opened: false}}]}
 ```
 
@@ -246,7 +262,7 @@ different ways out; this control borrows neither (CC 4.2.1.2 keeps them apart).
 | # | value | endpoint | owner | state |
 |---|---|---|---|---|
 | 1 | stop the assistant | `POST {agent}/v1/system/shutdown`, body `{reason: "Emergency shutdown", confirm: true, force: true}`, with the session (`CIRISApiClient.emergencyShutdown`) | CIRISAgent | **measured on desktop** (CIRISAgent session, agent d2b65ab8 on the previous 0.6 server wheel, linux, mock model, scratch home, 2026-12-05): no session 401; an observer's session 403; the owner's session 200 with `shutdown_initiated: true`. The process ended 3.1 s after the 200 and the agent's port refused connections. In that layout the node runs in the agent's process, so the node's read API went down with it. A plain restart comes back with no conditions and answers: nothing holds. **Phones: not run** (the runtime is embedded; §6.3). |
-| 2 | is it still running | `GET {agent}/v1/system/health` (`getNodeHealth`), open with no session | CIRISAgent | served. After an accepted stop on desktop it stops answering within about 5 s (connection refused). A health answer whose cognitive state is `SHUTDOWN` comes from an assistant that still works through its shutdown. |
+| 2 | is it still running | `GET {agent}/v1/system/health` (`getNodeHealth`), open with no session | CIRISAgent | served. After an accepted stop on desktop it stops answering within about 5 s (connection refused). A health answer whose cognitive state is `SHUTDOWN` comes from an assistant that is ending and has not ended. |
 
 ### 3.2 Not day zero: the remote agent's signed stop (server feature)
 
@@ -339,7 +355,7 @@ measured (§3.1), phones not yet.**
 `commonTest`: the confirm sends nothing until pressed; a refused shutdown (403) and
 a thrown call draw `not_confirmed`, never `sent` or `stopped`; after an accepted
 press the health re-read draws `stopped` on nobody there twice,
-`still_running` on an answer of its own, `unclear` on the rest; the sheet never says stopped from the press
+`still_running` on an answer of its own, `still_ending` on `SHUTDOWN`, `unclear` on the rest; the sheet never says stopped from the press
 alone. `StopOfferedTest`: an observer's session has no control where an assistant
 runs, every other has, and so has one whose role isn't known. Live: CIRISAgent's gate (§4) on all five platforms, claiming only the
 platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,

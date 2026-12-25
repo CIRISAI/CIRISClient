@@ -6041,6 +6041,7 @@
       "fact_keeps_desktop": "Vos fichiers, vos cercles et chaque enregistrement restent. Cet appareil passe hors ligne avec votre assistant IA jusqu'à ce que vous rouvriez l'application.",
       "stopped": "Votre assistant IA s'est arrêté. Rouvrez l'application pour le démarrer.",
       "still_running": "Il a été demandé à votre assistant IA de s'arrêter et il répond encore. Appuyez à nouveau s'il continue de fonctionner.",
+      "still_ending": "Votre assistant IA est encore en train de s'arrêter.",
       "unclear": "L'arrêt a été accepté, mais cet appareil ne peut pas savoir si votre assistant IA s'est arrêté."
     },
     "back": "Retour",

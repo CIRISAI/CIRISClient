@@ -7,7 +7,7 @@
  "card": "CSD-145",
  "surface": "stop",
  "registry_draft": 7,
- "distinct_states": 21,
+ "distinct_states": 24,
  "context": [
   "mode"
  ],
@@ -31,10 +31,15 @@
     "unclear": {
      "type": "bool",
      "facet": "data"
+    },
+    "ending": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "not (health.shut_down and health.unclear)"
+    "not (health.shut_down and health.unclear)",
+    "not (health.ending and (health.shut_down or health.unclear))"
    ],
    "via": {
     "verb": "GET",
@@ -140,9 +145,21 @@
     "read": "health"
    },
    "per": null,
-   "present": "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down and not health.unclear",
+   "present": "opened and mode = agent and stop = done and not refused and health = ok and not health.shut_down and not health.unclear and not health.ending",
    "tags": {
     "root": "txt_stop_still_running"
+   }
+  },
+  {
+   "id": "still_ending",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "health"
+   },
+   "per": null,
+   "present": "opened and mode = agent and stop = done and not refused and health = ok and health.ending",
+   "tags": {
+    "root": "txt_stop_still_ending"
    }
   },
   {

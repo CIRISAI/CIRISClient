@@ -6041,6 +6041,7 @@
       "fact_keeps_desktop": "Tệp của bạn, các vòng kết nối của bạn và mọi bản ghi vẫn được giữ lại. Thiết bị này sẽ ngoại tuyến cùng với trợ lý AI của bạn cho đến khi bạn mở lại ứng dụng.",
       "stopped": "Trợ lý AI của bạn đã dừng lại. Hãy mở lại ứng dụng để khởi động nó.",
       "still_running": "Trợ lý AI của bạn đã được yêu cầu dừng lại nhưng vẫn đang trả lời. Hãy nhấn lại nếu nó vẫn tiếp tục chạy.",
+      "still_ending": "Trợ lý AI của bạn vẫn đang tắt.",
       "unclear": "Yêu cầu dừng đã được chấp nhận, nhưng thiết bị này không thể biết trợ lý AI của bạn đã dừng hay chưa."
     },
     "back": "Quay lại",

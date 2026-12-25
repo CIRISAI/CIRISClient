@@ -6041,6 +6041,7 @@
       "fact_keeps_desktop": "I tuoi file, i tuoi cerchi e ogni registrazione restano. Questo dispositivo va offline insieme al tuo assistente IA finché non riapri di nuovo l'app.",
       "stopped": "Il tuo assistente IA si è fermato. Riapri l'app per avviarlo di nuovo.",
       "still_running": "Al tuo assistente IA è stato chiesto di fermarsi, ma sta ancora rispondendo. Premi di nuovo se continua a funzionare.",
+      "still_ending": "Il tuo assistente IA si sta ancora arrestando.",
       "unclear": "L'arresto è stato accettato, ma questo dispositivo non può dire se il tuo assistente IA si è fermato."
     },
     "back": "Indietro",
