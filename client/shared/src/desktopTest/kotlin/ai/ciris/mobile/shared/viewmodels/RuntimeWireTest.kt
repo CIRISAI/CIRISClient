@@ -94,8 +94,11 @@ class RuntimeWireTest {
         assertEquals(true, (now.read as RuntimeRead.Answered).paused)
     }
 
+    /** What [act] presses gets no answer in between, however quick the AI assistant is, and then the one it came to. */
     private suspend fun press(act: () -> Unit) {
+        device.keeps = { true }
         act()
+        device.keeps = { false }
         answered()
     }
 
@@ -277,25 +280,45 @@ class RuntimeWireTest {
         assertNull(now.steps)
     }
 
+    /**
+     * After a Resume the AI assistant may have run on, even when the next read finds it paused: what the last step said of the
+     * next one is over, or that one would go out without the question and could carry out an action.
+     */
+    @Test
+    fun a_resume_ends_the_steps_even_when_it_is_paused_again() = runBlocking {
+        openPaused()
+        for (answer in listOf(runs("Processing resumed"), BROKEN, null)) {
+            acts = step("perform_dmas")
+            press { vm.singleStep() }
+            assertEquals(NextStep.Thinking, now.steps?.next)
+            acts = answer
+            press { vm.resumeRuntime() }
+            assertEquals(true to null, (now.read as RuntimeRead.Answered).paused to now.steps, "$answer")
+        }
+    }
+
     /** Two presses before the screen has drawn the first one: the second was sent as well, and Step ran two steps. */
     @Test
     fun one_press_is_one_act_and_only_where_it_applies() = runBlocking {
         vm.pauseRuntime()
-        vm.startPolling()
-        vm.pauseRuntime()
-        answered()
+        press {
+            vm.startPolling()
+            vm.pauseRuntime()
+        }
         vm.resumeRuntime()
         vm.singleStep()
         delay(200)
         assertEquals(emptyList(), pressed(), "nothing is sent before an answer, nor Resume and Step while it runs")
-        repeat(3) { vm.pauseRuntime() }
-        vm.resumeRuntime()
-        answered()
+        press {
+            repeat(3) { vm.pauseRuntime() }
+            vm.resumeRuntime()
+        }
         assertEquals(listOf("pause"), pressed())
-        repeat(3) { vm.singleStep() }
-        vm.resumeRuntime()
-        vm.pauseRuntime()
-        answered()
+        press {
+            repeat(3) { vm.singleStep() }
+            vm.resumeRuntime()
+            vm.pauseRuntime()
+        }
         assertEquals(listOf("pause", "step"), pressed())
         state = MAY_NOT
         vm.refresh()

@@ -40,7 +40,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
-import ai.ciris.mobile.shared.ui.primitives.saysTicked
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -114,10 +112,10 @@ fun PendingApprovalsCard(
             Spacer(Modifier.height(4.dp))
 
             Text(
-                text = if (budgetCount > 0) {
-                    localizedString("approval_summary_with_budget", "count", budgetCount.toString())
-                } else {
-                    localizedString("approval_summary")
+                text = when {
+                    budgetCount == 1 -> localizedString("approval_summary_with_budget_one")
+                    budgetCount > 1 -> localizedString("approval_summary_with_budget", "count", budgetCount.toString())
+                    else -> localizedString("approval_summary")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -605,7 +603,6 @@ fun ProposalApprovalDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .saysTicked(overGrantConfirmed)
                                     .testableClickable("chk_over_grant_confirm", enabled = !isSubmitting && !unavailable) {
                                         overGrantConfirmed = !overGrantConfirmed
                                     }
@@ -614,8 +611,7 @@ fun ProposalApprovalDialog(
                             ) {
                                 Checkbox(
                                     checked = overGrantConfirmed,
-                                    onCheckedChange = null, // The row is the button.
-                                    modifier = Modifier.minimumInteractiveComponentSize(),
+                                    onCheckedChange = { overGrantConfirmed = it },
                                     enabled = !isSubmitting && !unavailable,
                                 )
                                 Spacer(Modifier.width(4.dp))

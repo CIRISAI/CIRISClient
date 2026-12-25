@@ -45,7 +45,7 @@ internal fun AccordFamilyHistorySection(state: FamilyHistoryState) {
         Text(localizedString("mobile.accord_family_history_title"), style = type.title, color = t.ink)
         when (state) {
             FamilyHistoryState.Loading -> StateBlock(ListState.Loading, tag = "accord_family_history_loading", inline = true)
-            is FamilyHistoryState.Failed -> TrustRootFailureBlock(state.failure, tagPrefix = "accord_family_history", readFailure = false)
+            is FamilyHistoryState.Failed -> TrustRootFailureBlock(state.failure, tagPrefix = "accord_family_history")
             is FamilyHistoryState.Loaded -> {
                 if (state.versions.isEmpty()) {
                     StateBlock(

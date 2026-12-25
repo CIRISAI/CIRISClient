@@ -247,12 +247,8 @@ class GraphMemoryViewModel(
      */
     fun dragNode(nodeId: String, dx: Float, dy: Float) {
         val nodes = _displayState.value.nodes.map { node ->
-            if (node.id == nodeId) {
-                node.apply {
-                    x += dx
-                    y += dy
-                }
-            } else node
+            // A new object: the same one moved in place compares as equal, and no step would reach the screen
+            if (node.id == nodeId) node.copy(x = node.x + dx, y = node.y + dy) else node
         }
         _displayState.value = _displayState.value.copy(nodes = nodes)
     }

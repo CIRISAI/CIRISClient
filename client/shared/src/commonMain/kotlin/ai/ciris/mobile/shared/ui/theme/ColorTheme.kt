@@ -11,8 +11,7 @@ import androidx.compose.ui.graphics.Color
  * Colors: https://www.radix-ui.com/colors
  */
 enum class ColorTheme(
-    /** The palette's name in the person's language. A choice is kept and compared by the entry's own [name]. */
-    val nameKey: String,
+    val displayName: String,
     val description: String,
     /** Primary accent color for the theme */
     val primary: Color,
@@ -27,7 +26,7 @@ enum class ColorTheme(
 ) {
     // Radix-based themes
     SCARLET(
-        nameKey = "mobile.settings_palette_scarlet",
+        displayName = "Scarlet",
         description = "Red + Violet + Tomato",
         primary = Color(0xFFE5484D),      // red9
         secondary = Color(0xFF6E56CF),    // violet9
@@ -35,7 +34,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF6F6D78)      // mauve9
     ),
     BABYDOLL(
-        nameKey = "mobile.settings_palette_babydoll",
+        displayName = "Babydoll",
         description = "Crimson + Pink + Purple",
         primary = Color(0xFFE93D82),      // crimson9
         secondary = Color(0xFFD6409F),    // pink9
@@ -43,7 +42,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF6F6D78)      // mauve9
     ),
     VAPOR(
-        nameKey = "mobile.settings_palette_vapor",
+        displayName = "Vapor",
         description = "Pink + Cyan + Plum",
         primary = Color(0xFFD6409F),      // pink9
         secondary = Color(0xFF00A2C7),    // cyan9
@@ -51,7 +50,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF6F6D78)      // mauve9
     ),
     GOLD(
-        nameKey = "mobile.settings_palette_gold",
+        displayName = "Gold",
         description = "Yellow + Amber + Orange",
         primary = Color(0xFFFFE629),      // yellow9
         secondary = Color(0xFFFFC53D),    // amber9
@@ -60,7 +59,7 @@ enum class ColorTheme(
         primaryTextDark = true
     ),
     GARDEN(
-        nameKey = "mobile.settings_palette_garden",
+        displayName = "Garden",
         description = "Grass + Orange + Brown",
         primary = Color(0xFF46A758),      // grass9
         secondary = Color(0xFFF76B15),    // orange9
@@ -68,7 +67,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF687066)      // olive9
     ),
     FOREST(
-        nameKey = "mobile.settings_palette_forest",
+        displayName = "Forest",
         description = "Green + Brown + Amber",
         primary = Color(0xFF30A46C),      // green9
         secondary = Color(0xFFAD7F58),    // brown9
@@ -76,7 +75,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF63706B)      // sage9
     ),
     ARCTIC(
-        nameKey = "mobile.settings_palette_arctic",
+        displayName = "Arctic",
         description = "Sky + Teal + Violet",
         primary = Color(0xFF7CE2FE),      // sky9
         secondary = Color(0xFF12A594),    // teal9
@@ -85,7 +84,7 @@ enum class ColorTheme(
         primaryTextDark = true
     ),
     LAPIS(
-        nameKey = "mobile.settings_palette_lapis",
+        displayName = "Lapis",
         description = "Blue + Indigo + Mint",
         primary = Color(0xFF0090FF),      // blue9
         secondary = Color(0xFF3E63DD),    // indigo9
@@ -93,7 +92,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF696E77)      // slate9
     ),
     EGGPLANT(
-        nameKey = "mobile.settings_palette_eggplant",
+        displayName = "Eggplant",
         description = "Violet + Purple + Indigo",
         primary = Color(0xFF6E56CF),      // violet9
         secondary = Color(0xFF8E4EC6),    // purple9
@@ -101,7 +100,7 @@ enum class ColorTheme(
         grayBase = Color(0xFF6F6D78)      // mauve9
     ),
     LIME(
-        nameKey = "mobile.settings_palette_lime",
+        displayName = "Lime",
         description = "Lime + Yellow + Orange",
         primary = Color(0xFFBDEE63),      // lime9
         secondary = Color(0xFFFFE629),    // yellow9
@@ -110,7 +109,7 @@ enum class ColorTheme(
         primaryTextDark = true
     ),
     GRIM(
-        nameKey = "mobile.settings_palette_grim",
+        displayName = "Grim",
         description = "Gray + Purple + Brown",
         primary = Color(0xFF8D8D8D),      // gray9
         secondary = Color(0xFF8E4EC6),    // purple9
@@ -120,7 +119,7 @@ enum class ColorTheme(
 
     // Accessible themes
     ELITE(
-        nameKey = "mobile.settings_palette_elite",
+        displayName = "Elite",
         description = "Neon hacker style",
         primary = Color(0xFF00FF00),      // neon green
         secondary = Color(0xFF00FFFF),    // cyan
@@ -129,7 +128,7 @@ enum class ColorTheme(
         primaryTextDark = true
     ),
     CONTRAST(
-        nameKey = "mobile.settings_palette_contrast",
+        displayName = "Contrast",
         description = "High contrast for accessibility",
         primary = Color(0xFFFFFFFF),      // white
         secondary = Color(0xFFFFFFFF),    // white
@@ -151,10 +150,10 @@ enum class ColorTheme(
 /**
  * Brightness preference (separate from color theme).
  */
-enum class BrightnessPreference(val nameKey: String) {
-    SYSTEM("mobile.settings_brightness_system"),
-    LIGHT("mobile.settings_brightness_light"),
-    DARK("mobile.settings_brightness_dark");
+enum class BrightnessPreference(val displayName: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark");
 
     companion object {
         fun fromString(value: String?): BrightnessPreference {

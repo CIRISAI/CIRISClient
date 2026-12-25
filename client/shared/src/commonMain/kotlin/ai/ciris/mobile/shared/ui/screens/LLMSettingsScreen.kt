@@ -66,7 +66,6 @@ import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
-import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -469,17 +468,17 @@ private fun StatusOverviewCard(
     }
 }
 
-/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading. */
+/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading; nor is a number left out. */
 @Composable
 private fun BusFigures(bus: LlmBusStatus) {
-    val asked = bus.totalRequests > 0
+    val noneAsked = bus.totalRequests == 0
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StatusItem(
             label = localizedString("mobile.llm_settings_providers"),
-            value = healthyOf(bus.providersAvailable, bus.providersTotal),
+            value = if (bus.providersAvailable == null || bus.providersTotal == null) NOT_READ else healthyOf(bus.providersAvailable, bus.providersTotal),
             modifier = Modifier.weight(1f)
         )
         StatusItem(
@@ -494,12 +493,12 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.llm_average_time"),
-            value = if (asked) "${bus.averageLatencyMs.toInt()} ms" else NOT_READ,
+            value = if (noneAsked || bus.averageLatencyMs == null) NOT_READ else "${bus.averageLatencyMs.toInt()} ms",
             modifier = Modifier.weight(1f)
         )
         StatusItem(
             label = localizedString("mobile.llm_error_rate"),
-            value = if (asked) "${((bus.errorRate * 1000).toInt() / 10.0)}%" else NOT_READ,
+            value = if (noneAsked || bus.errorRate == null) NOT_READ else "${((bus.errorRate * 1000).toInt() / 10.0)}%",
             modifier = Modifier.weight(1f)
         )
     }
@@ -510,20 +509,20 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.system_uptime"),
-            value = shortTime(bus.uptimeSeconds.toLong()),
+            value = if (bus.uptimeSeconds == null) NOT_READ else shortTime(bus.uptimeSeconds.toLong()),
             modifier = Modifier.weight(1f)
         )
         Box(modifier = Modifier.weight(1f)) {
-            if (bus.providersTotal > 0) BreakersChip(bus)
+            val allHealthy = bus.allCircuitBreakersHealthy
+            if (allHealthy != null && (bus.providersTotal ?: 0) > 0) BreakersChip(bus, allHealthy)
         }
     }
 }
 
 /** Whether the bus holds any provider back: how many are paused, or that one is being tried again. */
 @Composable
-private fun BreakersChip(bus: LlmBusStatus) {
+private fun BreakersChip(bus: LlmBusStatus, allHealthy: Boolean) {
     val semantic = SemanticColors.Default
-    val allHealthy = bus.allCircuitBreakersHealthy
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = if (allHealthy) semantic.surfaceSuccess else semantic.surfaceWarning
@@ -542,7 +541,7 @@ private fun BreakersChip(bus: LlmBusStatus) {
             Text(
                 text = when {
                     allHealthy -> localizedString("mobile.llm_circuit_closed")
-                    bus.circuitBreakersOpen > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
+                    (bus.circuitBreakersOpen ?: 0) > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
                     else -> localizedString("mobile.llm_circuit_half_open")
                 },
                 fontSize = 11.sp,
@@ -2492,7 +2491,6 @@ private fun StrategyOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .saysChosen(selected)
             .clickable(enabled = enabled) { onClick() }
             // Keyed by the strategy's name on the wire, which is its own in small letters.
             .testableWithHandler("btn_llm_settings_pick_strategy.${strategy.name.lowercase()}", enabled = enabled) { onClick() }
@@ -2503,8 +2501,7 @@ private fun StrategyOption(
         RadioButton(
             selected = selected,
             enabled = enabled,
-            onClick = null, // The row is the button.
-            modifier = Modifier.minimumInteractiveComponentSize()
+            onClick = onClick
         )
         Column {
             Text(

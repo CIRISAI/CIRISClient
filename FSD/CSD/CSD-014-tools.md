@@ -411,10 +411,7 @@ of writing. A `where:` clause stays read from source until a flow has seen it.
 
 **Tests.** `ToolsBodyTest` reads the answer's body, `ToolsWireTest` gives the read
 each of its answers over a socket, and `ToolsScreenDrawnTest` draws the page for
-each. `StatusOnAPhoneTest` measures how far a category, a cost and the two numbers
-stand out from their ground, in both brightnesses and every palette, and draws the
-tiles, the two filters and a tool's name over its category at the width of a phone
-in every language.
+each.
 
 **Not tested here.** Whether a listed tool actually runs; this screen is an
 inventory and never invokes one. What unit `cost` counts (§6, question 1).

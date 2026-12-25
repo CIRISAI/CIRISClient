@@ -98,10 +98,7 @@ is the client's (`CSD5_GUIDE.md`, "The laws, by where each comes from").
 state, and peers only when the list named some. So the graph itself is not
 guarded; its vertices are, through the act that opens one (`open_peer`, present
 only with rows). The legend is drawn in every state too: it explains colours and
-does not depend on any answer. The names have room: a vertex's name stands
-under it, this device's between the vertices beside it, and none runs over a
-vertex or over this device's name, on a phone and with larger text too. Where
-the legend would leave the graph too little height for that, the page scrolls.
+does not depend on any answer.
 
 **A vertex opens the peer.** A tap on a vertex leaves this screen for the peer's
 detail (CSD-104). The view model also records the tapped peer
@@ -278,11 +275,11 @@ its entry in the same commit.
   blocked_on: 'section 6.1 question 1 (the client lead): whether an edge draws anything until a node sends a per-peer figure'
 ```
 
-Outside the model, and so not a gap of it: the legend says canonical peers are
-the ones that "ship with the AI assistant" (`network.trust_graph.legend.canonical_hint`),
-which is not what `canonical` means on the node (the directory's canonical
-identity type, not withdrawn, `src/federation_peers.rs:377-398`), and names an AI
-assistant on a screen that is the node's; and a vertex's label is six characters
+The legend says of a thicker ring that the peer is canonical, "one of the CIRIS
+public servers" (`network.trust_graph.legend.canonical_hint`): the directory's
+canonical identity type, not withdrawn (`src/federation_peers.rs:377-398`).
+
+Outside the model, and so not a gap of it: a vertex's label is six characters
 of the key id, taken after its scheme (`labelFor`), since the node sends no alias
 (`alias_override: None`, `src/federation_peers.rs:416`, `:482`).
 
@@ -360,9 +357,7 @@ not seen.
 
 **Unit tests.** `NetworkTrustGraphPageTest` (desktop) opens the screen on a
 device that answers over a socket: a vertex per peer, the count line and the
-centre's name, with room for the names between the vertices on a phone at every
-text size, and a page that scrolls where the legend would leave the graph too
-little for them; nothing of an
+centre's name, with room for the names between the vertices; nothing of an
 earlier answer while a refresh is out and after it failed; the empty, error and
 refused states apart; the graph drawn where the identity read failed or named no
 key; the legend's words, whole on a phone in every language and with larger

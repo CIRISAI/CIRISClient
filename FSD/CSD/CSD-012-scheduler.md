@@ -244,7 +244,9 @@ from the list that is read then.
   visit with nothing to say; the Kotlin says on the page, at the next visit, what
   it came to when it was not confirmed, under the same tags
   (`txt_scheduler_create_declined`, `txt_scheduler_create_unknown` and the two of
-  the cancel).
+  the cancel). It says it above the list also when a new form is open by then: that
+  form begins without it, since nothing was sent from it. The line stays until the
+  next Refresh, the next Create or until the page is left.
 * *Which task.* The sheet is one instance. The model does not carry which row
   opened it.
 * *Who may write.* Create and Cancel need ADMIN on the agent
@@ -718,9 +720,7 @@ claim of §3 is read from source.
 **Tests.** `SchedulerWireTest` answers the three reads, the create and the cancel
 over a socket as the sources say the agent does; `SchedulerScreenDrawnTest` draws
 and presses the page and the form for each; `SchedulerTimesTest` pins the words
-for a time and the time that is sent. `StatusOnAPhoneTest` measures how far each
-status, state and number stands out from its ground, in both brightnesses and
-every palette, and draws the tiles at the width of a phone in every language.
+for a time and the time that is sent.
 `HonestStatesTest.scheduler_a_500_is_not_No_Scheduled_Tasks` (a failed list read
 is kept, and the tiles' numbers stay unread) and `RuntimeGroupReviewTest` (the
 create body, the quarantined count) pin parts of it.

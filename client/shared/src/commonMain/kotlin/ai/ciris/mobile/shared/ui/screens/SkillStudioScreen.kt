@@ -436,7 +436,7 @@ private fun PreviewScreen(
                         onClick = onImport,
                         modifier = Modifier.testableWithHandler("btn_import_now") { onImport() }
                     ) {
-                        Icon(CIRISMaterialIcons.Filled.CIRISSearch, contentDescription = null)
+                        Icon(CIRISMaterialIcons.Filled.Download, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(localizedString("mobile.skill_validate"))
                     }

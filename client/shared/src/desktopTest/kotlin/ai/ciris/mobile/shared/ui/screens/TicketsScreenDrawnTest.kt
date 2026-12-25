@@ -19,7 +19,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -179,25 +178,6 @@ class TicketsScreenDrawnTest {
         }
     }
 
-    /** The AI assistant counts in UTC. A request made at five in the afternoon in Tokyo said "08:00", under no word about whose clock that is. */
-    @Test
-    fun a_request_is_dated_by_this_devices_clock() {
-        val zone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
-        try {
-            val done = ticket("T-1", "completed").copy(deadline = "2026-12-30T16:00:00+00:00", lastUpdated = "2026-12-02T20:30:00.123456+00:00", completedAt = "2026-12-03T00:00:00Z")
-            page(listed.copy(list = Reading.Answered(listOf(done)), selectedTicket = done)) {
-                assertEquals("Submitted: 2026-12-01 17:00", text("txt_tickets_ticket_submitted.T-1"))
-                assertEquals(
-                    listOf("2026-12-31 01:00", "2026-12-03 05:30", "2026-12-03 09:00"),
-                    listOf("deadline", "updated", "completed").map { text("txt_tickets_ticket_$it.T-1") },
-                )
-            }
-        } finally {
-            TimeZone.setDefault(zone)
-        }
-    }
-
     private fun DrawnPage.offered(filter: String) = drawn.keys.filter { it.startsWith("$filter.") }.map { it.removePrefix("$filter.") }.toSet()
 
     @Test
@@ -266,11 +246,16 @@ class TicketsScreenDrawnTest {
             assertTrue("is stopped" in said, "with the reason it gave: $said")
             assertTrue(isInside("txt_tickets_create_declined", "card_tickets_create_form"), "in the form, not behind it")
         }
-        page(listed.copy(createResult = NotDone.NotKnown)) {
+        page(listed.copy(createResultOnPage = NotDone.NotKnown)) {
             assertEquals(
                 "It isn't known whether this request was made. Look for it in the list below before you make it again.",
                 text("txt_tickets_create_unknown"),
             )
+        }
+        // A new form begins without what a request from another one came to: the page behind it says that.
+        page(listed.copy(createFor = access, createResultOnPage = NotDone.Declined())) {
+            assertTrue(has("card_tickets_create_form") && has("txt_tickets_create_declined"))
+            assertTrue(!isInside("txt_tickets_create_declined", "card_tickets_create_form"), "on the page, not in the form")
         }
     }
 

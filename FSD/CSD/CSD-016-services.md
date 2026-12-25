@@ -263,24 +263,9 @@ pacing holds the next timed read until that pause is over, for up to a minute
 background traffic). Its sentence is `mobile.state_too_many_requests`. A 5xx, the
 node's 502 and a timeout are `error`, never a refusal.
 
-**The back arrow is a draft.** The fence below is not checked by the gate, which
-reads only the `id:` it names.
-
-```yaml csd5-draft
-acts:
-  # ServicesScreen.kt:75-94: the arrow is ScreenTopBar's navigationIcon, on a window that is not compact. Inside the
-  # shell ScreenTopBar draws no navigationIcon (ui/shell/ScreenTopBar.kt:84-106), and this screen is drawn only inside
-  # the shell (CIRISApp.kt:6503-6507, :6556-6560; only Startup, Login, MeshUpgraded, Setup and ServerConnection are
-  # drawn without it, `showSidebar`, :2590-2594), so the arrow is never drawn. The shell's own back leaves.
-  - {id: back, effect: [{leave: true}]}
-```
-
-*Why it is a draft.* `btn_services_back` is in the Kotlin, so the model must
-account for it, and it is drawn in no state a person can reach: as a gated act
-it would be an instance that is never present. *Whose the mismatch is.* The
-client's: the arrow is code that cannot run. *What moves it.* Nothing moves it
-into the gated blocks. Deleting the arrow from `ServicesScreen.kt` deletes this
-fence with it.
+**Leaving.** The screen draws no arrow of its own. It is opened from one place,
+the AI assistant's list on More (`nav_more_agent`, CSD-149 §2.7), and the shell's
+back leads there (`destinationsBack`, `ShellDestination.kt`).
 
 ### 2.2 Where the code is behind the card
 
@@ -319,7 +304,7 @@ the agent does not send (§3).
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the service list | `GET /v1/system/services` | CIRISAgent (`routes/system/services.py:77`, OBSERVER; v3.0.13) | called: `getServices` (`CIRISApiClient.kt:14142`), from `ServicesViewModel.fetchServicesInternal` (`ServicesViewModel.kt:213`), on open, every 10 s and on Refresh. Reached through the node, which passes it to its AI assistant (CIRISServer v0.7.5, `src/compose.rs:1612-1626`) |
+| the service list | `GET /v1/system/services` | CIRISAgent (`routes/system/services.py:77`, OBSERVER; v3.0.13) | called: `getServices` (`CIRISApiClient.kt:14142`), from `ServicesViewModel.readServices` (`ServicesViewModel.kt:188`), on open, every 10 s and on Refresh. Reached through the node, which passes it to its AI assistant (CIRISServer v0.7.5, `src/compose.rs:1612-1626`) |
 | priority, priority group, strategy | `GET /v1/system/services/selection-logic` — "priority groups, priorities, strategies, and circuit breaker behavior" | CIRISAgent (`routes/system_extensions.py:475`, OBSERVER) | **not called**. Its answer (`ServiceSelectionExplanation`, `schemas/services/core/runtime.py:134-148`) explains the policy: priority groups, strategies, examples; whether it names each service's own priority was not settled for this card, which is why `config:{scope}` stays `unconfirmed` (§2) |
 | change a provider's priority / group / strategy | `PUT /v1/system/services/{provider_name}/priority` | CIRISAgent (`routes/system_extensions.py:386`, ADMIN) | **not called**; the screen offers no such control (§6, question 3) |
 | handler-specific services | **no route** | — | **missing**; `handlers = emptyMap()` (`getServices`, `CIRISApiClient.kt:14176-14181`), so `HandlerServicesCard` is never drawn |
