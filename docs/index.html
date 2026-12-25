@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "b3a824c3b3195b37762303d8aad623ebd7b045aa",
+  "commit": "a10b69391382e865ddcf093b636d36f4265715ed",
   "date": "2026-12-24",
   "client_version": "0.7.2"
  },
@@ -267,9 +267,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 85,
   "model_draft": 20,
-  "cases": 1925,
-  "cases_tested": 1352,
-  "gaps": 246,
+  "cases": 1929,
+  "cases_tested": 1356,
+  "gaps": 247,
   "cards_with_gaps": 87,
   "flows_running": 10,
   "flows_agent": 3,
@@ -1080,12 +1080,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2377,
+    "states": 34213,
     "parts": 3
    },
    "cases": {
-    "total": 24,
-    "tested": 20
+    "total": 26,
+    "tested": 21
    },
    "gaps": [
     {
@@ -2779,12 +2779,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 398,
+    "states": 1262,
     "parts": 0
    },
    "cases": {
-    "total": 18,
-    "tested": 18
+    "total": 20,
+    "tested": 20
    },
    "gaps": [
     {
@@ -2949,7 +2949,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "cases": {
     "total": 22,
-    "tested": 17
+    "tested": 18
    },
    "gaps": [
     {
@@ -2962,6 +2962,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "phone-node-not-ended",
      "card": "Stop ends the node this app runs on this device, and Restart ends it and starts it again: on a phone as on a desktop",
      "code": "on Android and iOS the node runs inside the app's own process, and the runtime's shutdown() only forgets it there, so neither press ends it. The app asks the address whether something still answers, and says that CIRIS is still running and that the app couldn't stop it. Android's own start can end a running node, through its local shutdown route (PythonRuntime.android.kt, shutdownExistingServer); neither press uses that",
+     "issue": "CIRISClient#714"
+    },
+    {
+     "id": "parts-stay-with-the-first-device",
+     "card": "this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do",
+     "code": "Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after \"Connected to ...\" the app's requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)",
      "issue": "CIRISClient#714"
     }
    ],

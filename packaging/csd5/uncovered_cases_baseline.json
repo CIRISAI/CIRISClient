@@ -95,6 +95,7 @@
   "CSD-021 set_strategy=refused"
  ],
  "CSD-022": [
+  "CSD-022 kept=failed",
   "CSD-022 rerun_setup=done",
   "CSD-022 rerun_setup=refused",
   "CSD-022 setup=failed",
@@ -436,8 +437,7 @@
   "CSD-084 forget=refused",
   "CSD-084 home=failed",
   "CSD-084 home=refused",
-  "CSD-084 recall=failed",
-  "CSD-084 recall=refused"
+  "CSD-084 recall=failed"
  ],
  "CSD-085": [
   "CSD-085 anchor=failed",

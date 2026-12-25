@@ -18,7 +18,7 @@
   "CSD-016": 7,
   "CSD-020": 94,
   "CSD-021": 54,
-  "CSD-022": 24,
+  "CSD-022": 26,
   "CSD-023": 14,
   "CSD-024": 25,
   "CSD-025": 18,
@@ -56,7 +56,7 @@
   "CSD-067": 34,
   "CSD-070": 13,
   "CSD-071": 14,
-  "CSD-080": 18,
+  "CSD-080": 20,
   "CSD-081": 27,
   "CSD-083": 27,
   "CSD-084": 22,
@@ -4058,6 +4058,29 @@
    "view_tags": [
     "txt_agent_settings_mode_unknown"
    ]
+  },
+  {
+   "id": "CSD-022 kept=ok",
+   "card": "CSD-022",
+   "member": "kept",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "txt_agent_settings_brightness_unsaved",
+    "txt_agent_settings_classic_viz_unsaved",
+    "txt_agent_settings_live_background_unsaved",
+    "txt_agent_settings_theme_unsaved"
+   ]
+  },
+  {
+   "id": "CSD-022 kept=failed",
+   "card": "CSD-022",
+   "member": "kept",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
   },
   {
    "id": "CSD-022 setup=ok",
@@ -9902,6 +9925,24 @@
     "state_startup_brain__error",
     "state_startup_brain__loading"
    ]
+  },
+  {
+   "id": "CSD-080 declared=ok",
+   "card": "CSD-080",
+   "member": "declared",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-080 declared=failed",
+   "card": "CSD-080",
+   "member": "declared",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
   },
   {
    "id": "CSD-080 setup=ok",

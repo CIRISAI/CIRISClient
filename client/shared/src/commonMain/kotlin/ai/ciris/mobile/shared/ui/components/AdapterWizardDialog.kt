@@ -1054,7 +1054,7 @@ private fun SelectStepContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)  // Minimum touch target height
-                            .saysTicked(checked)
+                            .let { if (one) it.saysChosen(checked) else it.saysTicked(checked) }
                             .testableClickable("opt_adapters_option.${option.id}", checked.toString()) { toggle(option.id) }
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
