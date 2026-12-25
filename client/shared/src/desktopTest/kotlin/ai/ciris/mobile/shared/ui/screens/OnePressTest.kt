@@ -32,7 +32,7 @@ class OnePressTest {
         val rows = listOf("api_1", "mcp_2", "home_3").map { AdapterItem(it, "Name of $it", "API", "running", isHealthy = true) }
         val stops = stops(9) {
             AdaptersScreen(
-                adapters = rows, isLoading = false, expandedAdapterIds = emptySet(), adapterDetails = emptyMap(), onReloadAdapter = {}, onRemoveAdapter = {},
+                adapters = rows, isLoading = false, expandedAdapterIds = emptySet(), adapterDetails = emptyMap(), onReloadAdapter = {}, onAskRemove = {}, onRemoveAdapter = {},
                 onToggleExpanded = {}, onEditConfig = {}, onAddAdapter = {}, onRefresh = {},
             )
         }
