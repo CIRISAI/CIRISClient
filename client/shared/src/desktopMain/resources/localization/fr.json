@@ -7471,7 +7471,7 @@
     "owner_route_pending": "l'adresse de votre autre appareil n'est pas encore parvenue à celui-ci — réessayez dans un instant. Si votre autre appareil n'est pas annoncé, il ne peut pas être atteint de cette façon : utilisez le QR d'appairage ou le même réseau local",
     "roster_change_held": "l'ajout d'un troisième appareil est retenu comme proposition : vos appareils doivent se mettre d'accord avant qu'il soit ajouté",
     "approval_held": "cet appareil détient déjà l'approbation de votre autre appareil — terminez sa configuration, ou annulez et demandez à nouveau",
-    "request_unknown": "Cette demande n'est plus en attente. Envoyez-en une nouvelle depuis le nouvel appareil.",
+    "request_unknown": "Cette demande n'est plus en attente. Pour ajouter l'autre appareil, utilisez-le pour envoyer une nouvelle demande.",
     "rng": "aucune source d'aléa pour le défi",
     "unexpected": "Cet appareil n'a pas pu lire la réponse de votre autre appareil. Mettez CIRIS à jour sur les deux appareils, puis réessayez.",
     "unknown_identity": "impossible de trouver cette identité",

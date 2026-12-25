@@ -7471,7 +7471,7 @@
     "owner_route_pending": "địa chỉ của thiết bị kia của bạn vẫn chưa đến được thiết bị này — hãy thử lại trong giây lát. Nếu thiết bị kia của bạn chưa được công bố, nó không thể được tiếp cận theo cách này: hãy dùng mã QR ghép đôi hoặc cùng mạng cục bộ",
     "roster_change_held": "việc thêm thiết bị thứ ba đang được giữ dưới dạng một đề xuất: các thiết bị của bạn phải đồng ý với nhau trước khi nó được thêm vào",
     "approval_held": "thiết bị này đã giữ sự chấp thuận của thiết bị khác của bạn — hãy hoàn tất thiết lập thiết bị này, hoặc hủy rồi gửi yêu cầu mới đến thiết bị khác",
-    "request_unknown": "Yêu cầu đó không còn đang chờ nữa. Hãy gửi một yêu cầu mới từ thiết bị mới.",
+    "request_unknown": "Yêu cầu đó không còn đang chờ nữa. Để thêm thiết bị đó, hãy gửi một yêu cầu mới từ chính thiết bị đó.",
     "rng": "không có độ ngẫu nhiên cho thử thách",
     "unexpected": "Thiết bị này không thể đọc phản hồi từ thiết bị khác của bạn. Hãy cập nhật CIRIS trên cả hai thiết bị, rồi thử lại.",
     "unknown_identity": "không thể tìm thấy danh tính đó",

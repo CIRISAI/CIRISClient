@@ -7471,7 +7471,7 @@
     "owner_route_pending": "la dirección de tu otro dispositivo todavía no ha llegado a este — inténtalo de nuevo en un momento. Si tu otro dispositivo no está anunciado, no se puede llegar a él de esta forma: usa el código QR de emparejamiento o la misma red local",
     "roster_change_held": "añadir un tercer dispositivo se mantiene como una propuesta: tus dispositivos deben estar de acuerdo antes de que se añada",
     "approval_held": "este dispositivo ya tiene la aprobación de tu otro dispositivo — finaliza la configuración, o cancela y vuelve a pedirla",
-    "request_unknown": "Esa solicitud ya no está en espera. Envía una nueva desde el dispositivo nuevo.",
+    "request_unknown": "Esa solicitud ya no está en espera. Para agregar ese dispositivo, envía una nueva solicitud desde él.",
     "rng": "no hay aleatoriedad para el desafío",
     "unexpected": "Este dispositivo no pudo leer la respuesta de tu otro dispositivo. Actualiza CIRIS en ambos dispositivos y vuelve a intentarlo.",
     "unknown_identity": "no se pudo encontrar esa identidad",
