@@ -168,7 +168,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
 
             val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->
                 if (error != null) {
-                    println("[PythonRuntime.iOS] checkHealth error: ${error.localizedDescription}")
+                    println("[PythonRuntime.iOS] checkHealth error: ${error.domain} ${error.code}")
                     continuation.resume(Result.success(false))
                     return@dataTaskWithRequest
                 }
@@ -210,7 +210,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     }
                     continuation.resume(Result.success(isReady))
                 } catch (e: Exception) {
-                    println("[PythonRuntime.iOS] checkHealth parse error: ${e.message}")
+                    println("[PythonRuntime.iOS] checkHealth parse error: ${errorForLog(e)}")
                     continuation.resume(Result.success(false))
                 }
             }
@@ -303,7 +303,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             println("[PythonRuntime.iOS] Read service status from file: $online/$total")
             return online to total
         } catch (e: Exception) {
-            println("[PythonRuntime.iOS] Error reading service status file: ${e.message}")
+            println("[PythonRuntime.iOS] Error reading service status file: ${errorForLog(e)}")
             return null
         }
     }

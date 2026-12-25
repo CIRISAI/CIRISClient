@@ -1,6 +1,7 @@
 package ai.ciris.mobile
 
 import ai.ciris.mobile.shared.backend.FirstStart
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -136,9 +137,6 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             Log.i(TAG, "a start is already under way — not starting a second node")
             return START_STICKY
         }
-        // It ended by itself and left `serverStarted` set: this command has to start it again. A node that still answers is
-        // found by isOrphanServerRunning().
-        if (mainEnded) serverStarted = false
         mainEnded = false
         answered = false
         startedAt = android.os.SystemClock.elapsedRealtime()
@@ -150,7 +148,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 lastStartupError = null
                 updateNotification("CIRIS running")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to start Python runtime", e)
+                Log.e(TAG, "Failed to start Python runtime: ${errorForLog(e)}")
                 // Keep the reason where something can reach it, not only in a
                 // notification the user cannot correlate with a login screen.
                 lastStartupError = e.message?.takeIf { it.isNotBlank() }
@@ -159,12 +157,6 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 mainEnded = true
                 updateNotification("Error: ${e.message}")
             } finally {
-                // What this start counted ends with it, before anybody can hear of the end: a Retry drew it as the new
-                // start's (CSD-080 section 2.2). One that still lives keeps its counts.
-                if (mainEnded) {
-                    ai.ciris.mobile.shared.platform.PythonRuntime.resetPrepCount()
-                    ai.ciris.mobile.shared.platform.PythonRuntime.resetServiceCount()
-                }
                 startUnderWay.set(false)
             }
         }
@@ -293,7 +285,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             serverStarted = true
             Log.i(TAG, "CIRIS server started (node read API on :4243)")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start CIRIS server", e)
+            Log.e(TAG, "Failed to start CIRIS server: ${errorForLog(e)}")
             throw e
         }
     }
@@ -343,7 +335,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             connection.disconnect()
             Log.i(TAG, "[SmartStartup] local-shutdown response: $responseCode")
         } catch (e: Exception) {
-            Log.w(TAG, "[SmartStartup] Failed to send shutdown: ${e.message}")
+            Log.w(TAG, "[SmartStartup] Failed to send shutdown: ${errorForLog(e)}")
         }
     }
 
@@ -372,7 +364,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
             multicastLock = lock
             Log.i(TAG, "Multicast lock acquired (held=${lock.isHeld}) - mDNS/RNS LAN discovery enabled")
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to acquire multicast lock: ${e.message}")
+            Log.w(TAG, "Failed to acquire multicast lock: ${errorForLog(e)}")
         }
     }
 
@@ -386,7 +378,7 @@ class PythonRuntimeService : Service(), DefaultLifecycleObserver {
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to release multicast lock: ${e.message}")
+            Log.w(TAG, "Failed to release multicast lock: ${errorForLog(e)}")
         } finally {
             multicastLock = null
         }

@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.ConfigStepResultData
 import ai.ciris.mobile.shared.models.DiscoveredItemData
 import ai.ciris.mobile.shared.models.LoadableAdaptersData
 import ai.ciris.mobile.shared.models.SelectOptionData
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -82,7 +83,7 @@ class AdapterSetupWizard(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "start: ${e.message}")
+                PlatformLogger.e(TAG, "start: ${errorForLog(e)}")
                 update { it.copy(error = "Failed to start wizard: ${e.message}", loading = false) }
             }
         }
@@ -131,7 +132,7 @@ class AdapterSetupWizard(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "fetchOptions: ${e.message}")
+            PlatformLogger.e(TAG, "fetchOptions: ${errorForLog(e)}")
         }
     }
 
@@ -197,7 +198,7 @@ class AdapterSetupWizard(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (attempts % 10 == 0) PlatformLogger.e(TAG, "OAuth poll #$attempts failed: ${e.message}")
+                    if (attempts % 10 == 0) PlatformLogger.e(TAG, "OAuth poll #$attempts failed: ${errorForLog(e)}")
                 }
             }
             if (_state.value.awaitingOAuthCallback) {
@@ -222,7 +223,7 @@ class AdapterSetupWizard(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "checkOAuthOnResume: ${e.message}")
+                PlatformLogger.e(TAG, "checkOAuthOnResume: ${errorForLog(e)}")
             }
         }
     }

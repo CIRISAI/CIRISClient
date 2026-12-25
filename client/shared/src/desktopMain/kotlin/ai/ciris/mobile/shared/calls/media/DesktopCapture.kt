@@ -31,6 +31,7 @@ import org.bytedeco.ffmpeg.global.avutil.av_dict_set
 import org.bytedeco.ffmpeg.global.avutil.av_frame_alloc
 import org.bytedeco.ffmpeg.global.avutil.av_frame_free
 import org.bytedeco.javacpp.PointerPointer
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import org.bytedeco.ffmpeg.global.avutil.av_strerror
 import org.bytedeco.javacpp.BytePointer
@@ -166,13 +167,15 @@ internal fun openDesktopCamera(): CameraOpen {
     }
     val tried = mutableListOf<String>()
     val codes = mutableListOf<List<Int>>()
-    for (url in urls) {
+    for ((i, url) in urls.withIndex()) {
+        // Windows names a camera, and a phone that serves as one is called after its owner: its place in the list says enough.
+        val which = if (url.startsWith("video=")) "camera ${i + 1}" else url
         val src = FfmpegCaptureSource(VideoKind.CAMERA, format, url, want, CAMERA_FPS)
         if (src.open()) {
-            if (tried.isNotEmpty()) PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] opened $url after: ${tried.joinToString("; ")}")
+            if (tried.isNotEmpty()) PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] opened $which after: ${tried.joinToString("; ")}")
             return CameraOpen(src, "")
         }
-        tried += "$url: ${src.failure}"
+        tried += "$which: ${src.failure}"
         codes += src.failureCodes
     }
     return CameraOpen(
@@ -416,7 +419,7 @@ internal class FfmpegCaptureSource(
                 av_packet_unref(pkt)
             }
         } catch (t: Throwable) {
-            System.err.println("[call] capture $format $url stopped: $t")
+            System.err.println("[call] capture $format ($kind) stopped: ${errorForLog(t)}")
         } finally {
             convert.close()
             av_frame_free(frame)

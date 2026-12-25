@@ -48,8 +48,6 @@ class AddFederationIdDrawnTest {
     private val rootBodies = CopyOnWriteArrayList<String>()
     /** The owner the device reads once the re-root landed, null before. */
     @Volatile private var owner: String? = null
-    /** What the list is answered with where it can't be read; null: it is read, and names [owner]. */
-    @Volatile private var unread: Pair<Int, String>? = null
     // What each write is answered with; null closes the connection without a word.
     @Volatile private var mint: Pair<Int, String>? = 200 to MINTED
     @Volatile private var root: Pair<Int, String>? = 200 to """{"owner":"mira-v1","node_key_id":"this-device","owner_binding_attestation_id":"b-1"}"""
@@ -67,7 +65,7 @@ class AddFederationIdDrawnTest {
                 asked += what
                 val body = ex.requestBody.readBytes().decodeToString()
                 val answer: Pair<Int, String>? = when (what) {
-                    "GET /v1/setup/owned-nodes" -> unread ?: 200 to """{"owner":${owner?.let { "\"$it\"" }},"nodes":[{"key_id":"this-device","is_self":true}]}"""
+                    "GET /v1/setup/owned-nodes" -> 200 to """{"owner":${owner?.let { "\"$it\"" }},"nodes":[{"key_id":"this-device","is_self":true}]}"""
                     "POST /v1/self/identity" -> { mintHeld.await(20, TimeUnit.SECONDS); mint }
                     "POST /v1/self/upgrade-owner" -> {
                         rootBodies += body
@@ -194,20 +192,17 @@ class AddFederationIdDrawnTest {
     // csd-case: CSD-086 owned=ok
     @Test
     fun noAnswerIsNotKnownAndTheDeviceIsAskedOnceMore() {
-        for ((silence, list) in listOf(null to null, (500 to """{"error":"store: disk"}""") to null, null to (503 to ""))) {
+        for (silence in listOf(null, 500 to """{"error":"store: disk"}""")) {
             mint = silence
-            unread = null
             page {
-                add(sheet = { unread = list })
-                val held = if (list == null) "mobile.add_fedid_no_answer_none" else "mobile.add_fedid_no_answer_unread"
-                assertEquals("mobile.add_fedid_no_answer $held", tags["txt_fedid_unknown"], "what the list held is said with it")
+                add()
+                assertEquals("mobile.add_fedid_no_answer", tags["txt_fedid_unknown"])
                 assertFalse("txt_fedid_error" in this, "silence is no refusal")
                 assertEquals(listOf("POST /v1/self/identity", "GET /v1/setup/owned-nodes"), asked.toList(), "asked once, and nothing sent twice")
                 assertEquals(0, left)
             }
         }
         // The re-root landed and its answer was lost: the device says so, and the form goes.
-        unread = null
         mint = 200 to MINTED
         root = null
         page {
@@ -218,47 +213,8 @@ class AddFederationIdDrawnTest {
             toItsEnd()
             assertTrue("txt_fedid_absent" in this, "drawn: ${tags.keys.sorted()}")
             assertFalse("input_fed_label" in this)
-            assertFalse("txt_fedid_notice" in this, "no announcement was asked for")
         }
         assertEquals(1, rootBodies.size)
-    }
-
-    /** The chain stopped before the announcement the person had said yes to: that it was never sent is said, whatever the list holds. */
-    @Test
-    fun anAnnouncementThatWasNeverSentIsSaid() {
-        mint = null
-        page {
-            add(join = true)
-            assertEquals("mobile.add_fedid_no_answer mobile.add_fedid_no_answer_none mobile.add_fedid_announce_not_sent", tags["txt_fedid_unknown"])
-            assertEquals(0, count("POST /v1/federation/announce"))
-        }
-        mint = 200 to MINTED
-        root = null
-        page(words = true) {
-            add(join = true, sheet = { owner = "mira-v1" })
-            assertEquals(
-                "The announcement wasn't sent, so nothing was made known. To check, or to try again: People › Share my code.",
-                tags["txt_fedid_notice"], "drawn: ${tags.keys.sorted()}",
-            )
-            assertTrue("txt_fedid_absent" in this, "the list says that the ID is there")
-            assertFalse("txt_fedid_unknown" in this)
-            assertEquals(0, count("POST /v1/federation/announce"))
-        }
-    }
-
-    /** What Devices says after a clean end: the federation sees the device from now on; the next start is only the contact code's. */
-    @Test
-    fun aCleanEndSaysThatTheFederationSeesTheDeviceNow() = withEnglishBundle {
-        fun said(join: Boolean, more: String = ""): String? {
-            owner = null
-            announce = 200 to """{"owner":"mira-v1","node_key_id":"this-device","cohort_scope":"federation","announce_ownership":true,"announce_takes_effect":"next_boot"$more}"""
-            return page { add(join); assertEquals(1, left); shown.notice.value }
-        }
-        val now = "Your federation ID is added. The whole federation can now see that this device is yours."
-        assertEquals("$now It doesn't go in a contact code yet.", said(join = true))
-        assertEquals("$now It doesn't go in a contact code yet.", said(join = true, more = ""","next_start_announced":false"""))
-        assertEquals("$now It goes in a contact code the next time CIRIS starts on it.", said(join = true, more = ""","next_start_announced":true"""))
-        assertEquals("Fed ID added. This device stays private (self-scoped).", said(join = false))
     }
 
     // csd-case: CSD-086 promote=refused

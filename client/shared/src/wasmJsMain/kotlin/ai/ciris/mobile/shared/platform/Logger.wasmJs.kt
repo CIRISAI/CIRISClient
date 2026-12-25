@@ -2,18 +2,16 @@ package ai.ciris.mobile.shared.platform
 
 actual object PlatformLogger {
     actual fun d(tag: String, message: String) {
-        println("[D][$tag] $message")
+        if (LogConfig.minLevel.priority <= LogLevel.DEBUG.priority) println("[D][$tag] ${lineForLog(message)}")
     }
     actual fun i(tag: String, message: String) {
-        println("[I][$tag] $message")
+        if (LogConfig.minLevel.priority <= LogLevel.INFO.priority) println("[I][$tag] ${lineForLog(message)}")
     }
     actual fun w(tag: String, message: String) {
-        println("[W][$tag] $message")
+        if (LogConfig.minLevel.priority <= LogLevel.WARN.priority) println("[W][$tag] ${lineForLog(message)}")
     }
     actual fun e(tag: String, message: String) {
-        println("[E][$tag] $message")
+        if (LogConfig.minLevel.priority <= LogLevel.ERROR.priority) println("[E][$tag] ${lineForLog(message)}")
     }
-    actual fun e(tag: String, message: String, throwable: Throwable) {
-        println("[E][$tag] $message: ${throwable.message}")
-    }
+    actual fun e(tag: String, message: String, throwable: Throwable) = e(tag, "$message\n${framesForLog(throwable).take(500)}")
 }

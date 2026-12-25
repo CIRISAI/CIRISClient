@@ -149,24 +149,6 @@ class StartupScreenDrawnTest {
         }
     }
 
-    /** The rows a start had lit are its own picture, as while it is awaited: they stay under its error, until Retry. */
-    @Test
-    fun whatAStartHadCountedStaysUnderItsError() {
-        val lines = listOf("[1/8] pydantic", "VERIFY STEP 3/5 COMPLETE: OK (manifest)", service(1))
-        var fails = true
-        val runtime = ReportingRuntime(lines = lines, start = { if (fails) Result.failure(IllegalStateException("ended")) else Result.success(URL) })
-        draw(runtime) {
-            after(2_000)
-            assertEquals("error", text("state_startup_runtime"))
-            assertEquals(listOf<String?>("1/8", "3/11", "1/22"), lights.map(::text))
-            fails = false
-            assertTrue(TestAutomation.triggerClick("btn_startup_retry"))
-            after(500)
-            assertEquals("loading_known", text("state_startup_runtime"))
-            for (row in lights) assertFalse(drawn(row), "$row: ${text(row)}, which the new start has not counted")
-        }
-    }
-
     /** CIRIS answered, and its process ended while the node's address was waited for: the same error, not the host's English. */
     @Test
     fun aHostThatEndsWhileTheNodeIsWaitedForIsAStartThatFailed() {

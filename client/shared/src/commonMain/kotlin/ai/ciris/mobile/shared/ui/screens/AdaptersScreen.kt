@@ -68,8 +68,6 @@ fun AdaptersScreen(
     expandedAdapterIds: Set<String>,
     adapterDetails: Map<String, AdapterDetailRead>,
     onReloadAdapter: (String) -> Unit,
-    /** The sheet in front of a removal opens: what the last reload or removal came to is no longer said. */
-    onAskRemove: () -> Unit,
     onRemoveAdapter: (String) -> Unit,
     onToggleExpanded: (String) -> Unit,
     onEditConfig: (String) -> Unit,
@@ -166,7 +164,7 @@ fun AdaptersScreen(
                                     details = adapterDetails[adapter.id],
                                     onToggleExpand = { onToggleExpanded(adapter.id) },
                                     onReload = { onReloadAdapter(adapter.id) },
-                                    onRemove = { onAskRemove(); showRemoveDialog = adapter },
+                                    onRemove = { showRemoveDialog = adapter },
                                     onEditConfig = { onEditConfig(adapter.type.lowercase()) },
                                     onReauth = { onReauthAdapter(adapter.type.lowercase(), adapter.authStepId) }
                                 )
@@ -380,7 +378,7 @@ private fun AdaptersCount(listed: Int?) {
     }
 }
 
-/** What the last reload or removal came to: it stays until the next reload, the question before a removal, or a refresh. */
+/** What the last reload or removal came to: it stays until the next one or a refresh. */
 @Composable
 private fun AdapterActLine(note: AdapterActNote) {
     val named = mapOf("name" to note.adapter)

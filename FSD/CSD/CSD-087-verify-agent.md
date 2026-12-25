@@ -26,9 +26,8 @@ outcomes, none of them a blank screen and none of them an error:
 `UNDECLARED` (the node predates the declaration — an upgrade is the fix),
 `ABSENT` (the node declared its capabilities and this was not among them),
 `UNDETERMINED` (the node said it does not know), `UNREACHABLE` (we could not
-ask). The remedies differ — upgrade, wait, retry, and another device only once a
-server serves the lookup (CIRISServer#669) — and folding any two of the four into
-one sentence is a false diagnosis.
+ask). Three different remedies — upgrade, use another node, retry — and folding
+any two of them into one sentence is a false diagnosis.
 
 ## 2. Surface (what)
 
@@ -37,7 +36,7 @@ surface: null
 screen: VerifyAgent
 flow_only: true
 entry: "two: ManageNodes `btn_manage_nodes_verify` (ManageNodesScreen.kt:501-503 → onVerifyAgent, CIRISApp.kt:4634), and a row's Check its build on AI assistants you own, `btn_owned_agent_verify_<key>` (OwnedAgentsScreen.kt:153-156 → onVerify, CIRISApp.kt:3855; CSD-132 models that act). Neither passes a hash"
-exit: "the screen that opened it, Manage nodes or AI assistants you own (CSD-132): the page's Back, the shell's and the system's alike (`verifyAgentReturnScreen`, CIRISApp.kt)"
+exit: "Screen.ManageNodes (CIRISApp.kt:4604, and the shell's back, :6383), whichever entry opened it; from CSD-132 that is not where the person came from (gap `back-ignores-entry`)"
 ```
 
 `screenToSurface` maps this Screen to `NavSurface.Nodes` (`CIRISApp.kt:7617-7620`),
@@ -105,7 +104,7 @@ ask.
 ```yaml csd:states
 populated: {tag: card_verify_result, renders: "the record: hash, type, version, status, registered-at, whether it carries an attestation"}
 empty:     {tag: card_verify_result, renders: "`LookupResult.NotFound` — 'No record of this build', 'The registry answered and holds nothing for this hash.' This is a RESULT, not an absence, and it must never be drawn as a blank card"}
-loading:   {tag: btn_verify_submit, renders: "the submit control disabled while `inFlight`, with 'Checking...' beside it; the previous result goes at the press and the moment the hash changes, so a stale verdict never sits under a new query. Until this device's declaration is answered, `state_verify_declared__loading` says that it is being asked"}
+loading:   {tag: btn_verify_submit, renders: "the submit control disabled while `inFlight`; the previous result is cleared the moment the hash changes, so a stale verdict never sits under a new query"}
 error:     {tag: card_verify_capability, renders: "the could-not-ask family — UNREACHABLE ('Could not reach this device'), UNDETERMINED ('This device could not determine what it can do'), UNDECLARED ('This device cannot say whether it verifies builds'), ABSENT ('This device does not verify builds'), each with its own sentence. Each gets btn_verify_retry_probe, because an operator can upgrade the node or install registry support at the SAME url"}
 ```
 
@@ -146,7 +145,7 @@ fence below, not in the model: no host sends them yet.
 ```yaml csd:inputs
 context: []
 local:
-  # The build hash typed into the field (VerifyAgentScreen.kt:271, :345-353). Kept per node URL, so it survives the
+  # The build hash typed into the field (VerifyAgentScreen.kt:229, :271-279). Kept per node URL, so it survives the
   # form going away and coming back; the model keeps one node (CSD5 section 6).
   hash: {type: text}
 reads:
@@ -190,16 +189,17 @@ reads:
   #               it is enabled (middleware/rate_limiter.py:300-323, :348-349; app.py:99-111), which runs before the
   #               catch-all. Its id is `error`. A node with no AI assistant has no limiter on this path.
   # `failed` is no answer: a timeout (10 s, CIRISApiClient.kt:12458-12461), a refused connect, the node's 502 when its
-  # AI assistant does not answer (src/proxy.rs:167, :281-284), any other 5xx. The client reads every non-2xx and every
-  # throw but the 404 and the 429 as one Unavailable (lookupAgentHash, CIRISApiClient.kt).
+  # AI assistant does not answer (src/proxy.rs:167, :281-284), any other 5xx. The client draws every non-2xx and every
+  # throw as one Unavailable (CIRISApiClient.kt:12466-12481): the 404 and the 429 among them (gap
+  # not-served-drawn-as-no-answer).
   lookup:
     via: {verb: GET, path: /v1/registry/lookup}
     of: [hash]
     carries:
       answer: {type: enum, values: [not_served, limited], keyed_on: error}
 defs:
-  # The node declared registry:lookup: the notice returns nothing and the form is drawn (VerifyAgentScreen.kt:70-71,
-  # :264, :341).
+  # The node declared registry:lookup: the notice returns nothing and the form is drawn (VerifyAgentScreen.kt:67-68,
+  # :222, :270).
   form: "caps = ok and caps.declared = present"
 ```
 
@@ -208,14 +208,12 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
 flow: verify
 instances:
-  # "Verify a build" (mobile.verify_title), always drawn (VerifyAgentScreen.kt:320-325).
+  # "Verify a build" (mobile.verify_title), always drawn (VerifyAgentScreen.kt:259-264).
   - {id: title, primitive: FieldRow}
   # What the declaration says, in exactly one state. `unknown` is the node's own "I could not read my record"
   # (undetermined); `not_on_this_node` is a node that said it does not do this (absent) and one too old to say
-  # (undeclared), each with its own title and sentence (mobile.verify_absent_title and mobile.verify_absent_cannot,
-  # mobile.verify_undeclared_*), because their remedies differ: an upgrade for the second, and for the first another
-  # device, which the sentence names only once a server serves the lookup (registry-lookup-not-served). `loading` is
-  # the app's question being out, the first and every one after it (mobile.verify_asking).
+  # (undeclared), each with its own title and sentence (mobile.verify_absent_*, mobile.verify_undeclared_*), because
+  # their remedies differ: another device, or an upgrade.
   - id: declared
     primitive: StateBlock
     of: caps
@@ -226,13 +224,14 @@ instances:
       unknown:          "caps = ok and caps.declared = undetermined"
       not_on_this_node: "caps = ok and caps.declared in [absent, undeclared]"
       populated:        form
-  # The notice: a title and a sentence for each of the four could-not-serve answers (VerifyAgentScreen.kt:64-133),
+  # The notice: a title and a sentence for each of the four could-not-serve answers (VerifyAgentScreen.kt:61-128),
   # drawn in place of the form. Under `failed` it says this device did not answer (mobile.verify_unreachable_*). It is
-  # the frame the `declared` block's states are drawn in, so it names no read of its own (L3 is the block's). It is not
-  # drawn while the declaration is out: what the device said before is no answer to this question.
+  # the frame the `declared` block's states are drawn in, so it names no read of its own (L3 is the block's). The
+  # code also draws it before the first answer and keeps the last one drawn while the probe is asked again (gap
+  # unanswered-drawn-as-unreachable).
   - {id: capability, primitive: CardShell, present: "caps = failed or (caps = ok and caps.declared != present)"}
-  # The form, only where the node declared the capability (VerifyAgentScreen.kt:341-365). An edit drops the answer and
-  # lets a check that is out go (`edit`).
+  # The form, only where the node declared the capability (VerifyAgentScreen.kt:270-290). An edit drops the answer
+  # (`result = null`, :271, :274).
   - {id: hash, primitive: Field, var: hash, present: form, on_change: [{drop: [lookup]}]}
   # What the lookup came to, in exactly one state, under the form. `refused` is the AI assistant's rate limiter,
   # keyed on its `error`.
@@ -246,11 +245,12 @@ instances:
       error:            "lookup = failed"
       refused:          "lookup = ok and lookup.answer = limited"
       not_on_this_node: "lookup = ok and lookup.answer = not_served"
-  # The result card (VerifyAgentResult, VerifyAgentScreen.kt:136-213, drawn at :364 once a check came back). For a
+  # The result card (VerifyAgentResult, VerifyAgentScreen.kt:131-195, drawn at :289 once a check came back). For a
   # 404 the card says this device does not verify builds (mobile.verify_absent_title, the notice's words for the
-  # same fact); for a 429 it says to wait and check again (mobile.state_too_many_requests); for no answer it
-  # says the check could not be made (mobile.verify_unavailable_*). Like the notice, it is the frame the `lookup`
-  # block's answered and failed states are drawn in.
+  # same fact); for a 429 it says to wait and check again (a sentence the bundle does not hold); for no answer it
+  # says the check could not be made (mobile.verify_unavailable_*). The code draws all three as the last (gap
+  # not-served-drawn-as-no-answer). Like the notice, it is the frame the `lookup` block's answered and failed states
+  # are drawn in.
   - {id: result, primitive: CardShell, present: "form and lookup in [ok, failed]"}
 ```
 
@@ -264,18 +264,16 @@ acts:
   # or `null` (api/NodeReprobe.kt:30-53; `answered`, CIRISApp.kt:1414).
   - {id: reprobe, present: "caps = failed or (caps = ok and caps.declared = undetermined)", effect: [{ask: caps}]}
   # Check again, in the notice, for every answer that is not the capability: an owner can upgrade the node or have
-  # the role conferred at the same address (VerifyAgentScreen.kt:115-131; capabilityProbeAttempt++, CIRISApp.kt:4599).
+  # the role conferred at the same address (VerifyAgentScreen.kt:110-125; capabilityProbeAttempt++, CIRISApp.kt:4599).
   - {id: retry_probe, present: "caps = failed or (caps = ok and caps.declared != present)", effect: [{ask: caps}]}
-  # Check. Disabled while the field is blank or a check is out (VerifyAgentScreen.kt:354-363, the same guard on the
-  # Button and on testableClickable), and it says which: `reason` for the blank field, mobile.trust_checking while a
-  # check is out.
+  # Check. Disabled while the field is blank or a check is out (VerifyAgentScreen.kt:280-288, the same guard on the
+  # Button and on testableClickable). The code draws no reason (gap submit-reason-not-drawn).
   - id: submit
     present: form
     enabled: "hash != blank and lookup != pending"
-    reason: mobile.verify_hash_needed
-    slots: [reason]
+    reason: mobile.common_required
     effect: [{ask: lookup}]
-  # Back (mobile.claim_node_back) leaves to the screen that opened this one (VerifyAgentScreen.kt:367-372; CIRISApp.kt).
+  # Back (mobile.claim_node_back) leaves to Manage nodes (VerifyAgentScreen.kt:292-297; CIRISApp.kt:4604).
   - {id: back, effect: [{leave: true}]}
 ```
 
@@ -285,13 +283,12 @@ did not answer and offers Check again, and the app asks again by itself on a
 backoff. A node that says it could not read its own record (`null`) is the
 `unknown` state, asked again the same way. A node that answered with a list
 without `registry:lookup`, or one too old to carry the list at all, is
-`not_on_this_node`, each with its own sentence, because only the second is mended
-by an upgrade. Check again is offered for every one of these,
+`not_on_this_node`, each with its own sentence, because one remedy is another
+device and the other an upgrade. Check again is offered for every one of these,
 since an owner can upgrade the node or have the role conferred at the same
 address. Only a list that names `registry:lookup` draws the form instead. Check
-is disabled until a hash is typed and while a check is out, and says which; it sends
-the hash, and the hash is in the field when it is pressed. Editing the hash drops the
-answer and lets a check that is out go, and pressing Check again drops the last
+is disabled until a hash is typed and while a check is out; it sends the hash,
+and the hash is in the field when it is pressed. Editing the hash drops the
 answer, so a verdict is never drawn under a hash it was not asked about. At the
 pins the lookup's answer is a 404, drawn as `not_on_this_node` with the
 notice's own words for that fact, or, on a node with an AI assistant, that AI
@@ -361,6 +358,12 @@ a gap means deleting its entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_while: 'client\.get\("\$nodeUrl/v1/registry/lookup"\)'
   blocked_on: 'CIRISServer#669'
+- id: unanswered-drawn-as-unreachable
+  card: 'until the declaration is answered the notice says it is being asked (CSD/5 L3), and a re-ask (Check again, or the backoff) drops the last answer while it is out'
+  code: 'the app''s probe starts as NodeCapabilities.UNREACHABLE, so before the first answer the notice says this device did not answer (mobile.verify_unreachable_*) and offers Check again; and every re-ask leaves the last answer drawn until the next one lands'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'var nodeCapabilities by remember\(effectiveNodeUrl\) \{\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
 - id: probe-answer-is-the-apps
   card: 'as modelled, the declaration is asked when the screen opens (`caps = idle`, then the probe)'
   code: 'the declaration is the app''s: asked at launch, on a node switch and until answered, and kept per node URL, so the screen opens on the last answer for this device. That is right for one question about one device; CSD/5 has no way to write a read the shell holds before a screen opens'
@@ -368,6 +371,48 @@ a gap means deleting its entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
   open_while: 'LaunchedEffect\(effectiveNodeUrl, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch\)'
   blocked_on: 'CIRISConstitution: a read held across visits cannot be written in CSD/5 yet'
+- id: not-served-drawn-as-no-answer
+  card: 'a 404 from the lookup is the node saying it does not serve it (`not_on_this_node`), drawn with the notice''s words for that fact (mobile.verify_absent_title); a 429 from the AI assistant''s rate limiter is its no (`refused`, keyed on error: rate_limit_exceeded), drawn as wait and check again (a sentence the bundle does not hold yet); only no answer is drawn as a check that could not be made'
+  code: 'lookupAgentHash turns every non-2xx into Unavailable("the node answered HTTP 404", or 429) without reading the body, and the card draws it as "Could not check" and "the registry did not answer" (mobile.verify_unavailable_*), with that English reason appended'
+  issue: 'CIRISClient#699'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
+  open_while: '"the node answered HTTP \$\{resp\.status\.value\}"'
+- id: resubmit-keeps-old-answer
+  card: 'pressing Check drops the last answer while the new check is out (CSD/5 L3)'
+  code: 'submit sets inFlight and launches without clearing `result`, so pressing Check again on the same hash leaves the last verdict drawn until the new one lands'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
+  open_while: 'inFlight = true\s*scope\.launch'
+- id: edit-while-checking-waits
+  card: 'editing the hash while a check is out lets that check go: its answer is dropped and Check is enabled for the new hash'
+  code: 'the edit clears the result, but inFlight stays set until the old check returns (up to its 10 s timeout), so Check stays disabled for the new hash; the old answer is then discarded'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
+  open_while: 'if \(hash\.trim\(\) == submitted\) result = r'
+- id: submit-reason-not-drawn
+  card: 'Check, disabled, says why: a build hash is needed, or a check is out (mobile.common_required stands in; the bundle has no sentence for either)'
+  code: 'the button is disabled with no words'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
+  open_until: 'mobile\.common_required'
+- id: words-built-in-code
+  card: 'every word the screen draws is in the person''s language, from the bundle, and says "this device", not "node" (the registry''s raw status token excepted: it is the registry''s, drawn as sent)'
+  code: 'a record''s date is drawn as the English "registered <date>", and Unavailable''s reasons are English sentences built in CIRISApiClient ("the node answered HTTP 404", "the node answered about a different build than the one asked about", "the node returned a record without the hash it verified", or an exception''s own message), appended to the bundle''s sentence'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VerifyAgentScreen.kt
+  open_while: 'Text\("registered \$\{r\.registeredAt\}"'
+- id: back-ignores-entry
+  card: 'Back returns to the screen that opened this one: Manage nodes (CSD-035), or AI assistants you own (CSD-132)'
+  code: 'Back, and the shell''s back, always go to Manage nodes, so a person who pressed Check its build on My devices lands on a screen under More they did not come from'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
+  open_while: 'Screen\.VerifyAgent -> Screen\.ManageNodes'
+- id: absent-names-another-node
+  card: 'the notice of a device without the registry says that it can''t check builds, and names another device only once a server serves the lookup (`registry-lookup-not-served`)'
+  code: 'mobile.verify_absent_body ends with Another node can, in every language, and no released server serves GET /v1/registry/lookup'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/desktopMain/resources/localization/en.json
+  open_while: '"verify_absent_body": "[^"]*Another node can\.'
 ```
 
 ## 3. Contracts (who)
@@ -460,13 +505,13 @@ UNDECLARED.
 **Not tested here.** Every PRESENT-capability state: there is no node that
 serves the route, so `Found` / `NotFound` and all four `AgentStatus` values are
 unreachable from a live fixture, and the form needs a node whose key carries a
-conferred `registry:lookup`, which no v0.7.5 code makes. They want a fake:
-`VerifyAgentDrawnTest` presses Check against one and covers the lookup's answers,
-the 404 and the 429 among them, and what is drawn while the device is asked. The
-four verdicts of a record and the discouraged colouring have no test yet.
+conferred `registry:lookup`, which no v0.7.5 code makes. They want a fake —
+`LookupResult` is a sealed interface over plain data, so a unit test over
+`VerifyAgentResult` would cover the four verdicts and the discouraged colouring
+without a node at all, and nothing does that today.
 
 **`input_verify_hash` is drivable now.** It registers a driver
-(`rememberTextInputDriver`, `VerifyAgentScreen.kt:345`), and
+(`rememberTextInputDriver`, `VerifyAgentScreen.kt:271`), and
 `client/tools/check_ui_drivable.py --list` no longer names it.
 
 **What is observed and what is read from source.** Everything in §2.1's

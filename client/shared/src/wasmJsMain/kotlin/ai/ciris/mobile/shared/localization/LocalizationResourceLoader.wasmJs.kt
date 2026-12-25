@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.localization
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -51,7 +52,7 @@ actual class LocalizationResourceLoader actual constructor() {
                 null
             }
         } catch (e: Exception) {
-            console.log("[LocalizationResourceLoader] Error loading $languageCode: ${e.message}")
+            console.log("[LocalizationResourceLoader] Error loading $languageCode: ${errorForLog(e)}")
             null
         }
     }

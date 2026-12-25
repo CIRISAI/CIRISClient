@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.viewmodels
 
-import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.FakeSessionNode
 import ai.ciris.mobile.shared.models.CompleteSetupRequest
@@ -8,6 +7,7 @@ import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import androidx.lifecycle.ViewModel
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -33,8 +33,6 @@ class TypedSecretsStayPutTest {
 
     @BeforeTest fun arm() { Dispatchers.setMain(Dispatchers.Unconfined); home.mkdirs() }
     @AfterTest fun disarm() {
-        // Told of a limit, the app holds back what it asks of any server on this computer, in later tests too.
-        runBlocking { AgentRateGovernor.resetForTests() }
         stopViewModels(made); Dispatchers.resetMain()
         runCatching { root.removeNode(); root.flush() }
         home.deleteRecursively()
@@ -122,6 +120,44 @@ class TypedSecretsStayPutTest {
         assertTrue(password !in result.error.orEmpty() && key !in result.error.orEmpty(), "typed into the page's error")
         assertEquals(emptyList(), loggedWith(password, key))
         assertTrue(DebugLogBuffer.entries.value.any { "body.admin_password: string_too_short" in it.message }, "the log says which field")
+    }
+
+    /**
+     * What fails repeats what was sent: a refused form the goal of a scheduled task, a refused skill the line the reader
+     * stopped at, a timeout the address with what was searched for, an answer nobody could read its own beginning. The
+     * page keeps what it was told; the log says what failed and why.
+     */
+    @Test
+    fun aCallThatFailsLogsNothingThatWasTyped() = runBlocking {
+        val typed = "lump-${UUID.randomUUID()}"
+        val node = FakeSessionNode(Dispatchers.Default) { hit ->
+            when (hit.path) {
+                "/v1/scheduler/tasks" -> FakeSessionNode.Reply(
+                    422, """{"detail":[{"type":"string_too_long","loc":["body","goal_description"],"msg":"at most 3000 characters","input":"$typed"}]}""",
+                )
+                "/v1/system/adapters/import-skill/preview" -> FakeSessionNode.Reply(400, """{"detail":"Invalid YAML frontmatter, line 2: description: $typed"}""")
+                "/v1/users" -> throw HttpRequestTimeoutException("http://fake-node.test:4243/v1/users?search=$typed&page_size=20", 30_000L)
+                "/v1/setup/location-search" -> FakeSessionNode.Reply(200, """{"results":"$typed"}""")
+                "/v1/accord/canonical/add" -> FakeSessionNode.Reply(409, """{"error":"$typed is on the list","reason_id":"accord.already_canonical"}""")
+                else -> null
+            }
+        }
+        val api = CIRISApiClient(node.url, "session-a", node.engine)
+        val acts = mapOf<String, suspend () -> Any>(
+            "createScheduledTask" to { api.createScheduledTask(typed, typed, typed) },
+            "previewSkillImport" to { api.previewSkillImport("description: $typed") },
+            "listUsers" to { api.listUsers(search = typed) },
+            "searchLocations" to { api.searchLocations(typed, null, 10) },
+            "addCanonicalServer" to { api.addCanonicalServer("holder", "/media/$typed", "target", typed, typed, userPin = typed, destination = typed, nodeUrl = node.url) },
+        )
+        val failed = acts.mapValues { (name, act) -> runCatching { act() }.exceptionOrNull() ?: error("$name did not fail") }
+        assertEquals(emptyList(), loggedWith(typed))
+        assertTrue(typed in failed.getValue("addCanonicalServer").message.orEmpty(), "the page keeps what the device said: ${failed["addCanonicalServer"]}")
+        val logged = DebugLogBuffer.entries.value.map { it.message }
+        for ((name, why) in mapOf(
+            "createScheduledTask" to "body.goal_description: string_too_long", "previewSkillImport" to "status=400", "listUsers" to "/v1/users?...",
+            "searchLocations" to "failed", "addCanonicalServer" to "accord.already_canonical",
+        )) assertTrue(logged.any { "[$name]" in it && why in it }, "$name: the log does not say why it failed: ${logged.filter { "[$name]" in it }}")
     }
 
     private fun loggedWith(vararg typed: String): List<String> =

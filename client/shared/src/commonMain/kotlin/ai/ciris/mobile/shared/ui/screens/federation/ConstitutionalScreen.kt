@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.ui.screens.federation
 import ai.ciris.mobile.shared.models.federation.AccordReadDraw
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import ai.ciris.mobile.shared.ui.screens.rosterTimeText
 import ai.ciris.mobile.shared.viewmodels.AccordRead
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 
@@ -67,8 +66,10 @@ fun ConstitutionalScreen(
     /** How the roster read went; an unread roster is never drawn as "none". */
     rosterRead: AccordRead = AccordRead.ASKING,
     onRefresh: () -> Unit = {},
+    onOpenAccordCeremony: () -> Unit = {},
+    onOpenProvisionHolder: () -> Unit = {},
     onIssueClick: (String) -> Unit = {},
-    /** Which mesh the node is on: what the family chip and the holders' line say of an empty answer, and the note. */
+    /** Which mesh the node is on; the in-app 0.5.x ceremonies are offered only on edition 1. */
     nodeEdition: NodeEdition = NodeEdition.UNKNOWN,
 ) {
     val scroll = rememberTestableScrollState()
@@ -218,7 +219,7 @@ fun ConstitutionalScreen(
                                 } ?: localizedString("mobile.constitutional_halt_active")
                                 val tail = when (st) {
                                     is HaltStanding.Lone -> st.lapsesAt?.let {
-                                        localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
+                                        localizedString("mobile.constitutional_halt_lone_lapses", "time", it)
                                     } ?: localizedString("mobile.constitutional_halt_lone")
                                     else -> localizedString("mobile.constitutional_halt_confirmed")
                                 }
@@ -240,7 +241,7 @@ fun ConstitutionalScreen(
                                 fontFamily = if (standingTag == KillSwitchTags.HALTED) FontFamily.Default else FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable(standingTag, standingKey),
+                                    .testable(standingTag),
                             )
                         }
                         Text(
@@ -286,6 +287,36 @@ fun ConstitutionalScreen(
                                 modifier = Modifier.testable("note_constitutional_edition"),
                             )
                         }
+                        if (AccordEditionGate.offersInAppCeremony(nodeEdition)) Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Button(
+                                onClick = onOpenAccordCeremony,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testableWithHandler("btn_open_accord_ceremony") { onOpenAccordCeremony() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                ),
+                            ) {
+                                Text(
+                                    text = localizedString("nav.surface.accord_ceremony"),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenProvisionHolder,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testableWithHandler("btn_open_provision_holder") { onOpenProvisionHolder() },
+                            ) {
+                                Text(
+                                    text = localizedString("nav.surface.provision_accord_holder"),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -317,27 +348,26 @@ fun ConstitutionalScreen(
                         ) {
                             // The threshold is the node's (`GET /v1/accord-holders`
                             // `threshold`), printed only beside a real roster.
-                            val holdersLine = if (holders.isNotEmpty() && holderThreshold != null) {
-                                localizedString(
-                                    "mobile.constitutional_holders_count",
-                                    mapOf("m" to holderThreshold.toString(), "n" to holders.size.toString()),
-                                )
-                            } else if (holders.isNotEmpty()) {
-                                localizedString(
-                                    "mobile.constitutional_holders_count_m_unknown",
-                                    mapOf("n" to holders.size.toString()),
-                                )
-                            } else {
-                                localizedString(AccordReadDraw.holdersLineKey(rosterRead, nodeEdition))
-                            }
                             Text(
-                                text = holdersLine,
+                                text = if (holders.isNotEmpty() && holderThreshold != null) {
+                                    localizedString(
+                                        "mobile.constitutional_holders_count",
+                                        mapOf("m" to holderThreshold.toString(), "n" to holders.size.toString()),
+                                    )
+                                } else if (holders.isNotEmpty()) {
+                                    localizedString(
+                                        "mobile.constitutional_holders_count_m_unknown",
+                                        mapOf("n" to holders.size.toString()),
+                                    )
+                                } else {
+                                    localizedString(AccordReadDraw.holdersLineKey(rosterRead))
+                                },
                                 color = CIRISColors.TextPrimary,
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable("txt_constitutional_threshold", holdersLine)
+                                    .testable("txt_constitutional_threshold")
                                     .then(
                                         if (holders.isNotEmpty() && holderThreshold == null) Modifier.testable(
                                             "txt_constitutional_threshold_unknown",

@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.NodeStateReadout
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.SystemChannelInfo
@@ -146,7 +147,7 @@ class SystemViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to load health: ${e.message}")
+            logWarn(method, "Failed to load health: ${errorForLog(e)}")
             _systemData.update { it.copy(health = null, healthFailure = ReadFailure.of(e).servedEverywhere(), healthLoading = false) }
         }
         if (!attached) return
@@ -163,7 +164,7 @@ class SystemViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to load telemetry: ${e.message}")
+            logWarn(method, "Failed to load telemetry: ${errorForLog(e)}")
             _systemData.update {
                 it.copy(overview = null, agentReadFailure = ReadFailure.of(e), agentLoading = false, cognitiveState = healthState)
             }
@@ -184,7 +185,7 @@ class SystemViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logWarn(method, "Failed to load channels: ${e.message}")
+            logWarn(method, "Failed to load channels: ${errorForLog(e)}")
             _systemData.update { it.copy(channels = emptyList(), channelsFailure = ReadFailure.of(e), channelsLoading = false) }
         }
     }
@@ -226,7 +227,7 @@ class SystemViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logError("askAgainInTime", "Error during auto-refresh: ${e.message}")
+                    logError("askAgainInTime", "Error during auto-refresh: ${errorForLog(e)}")
                 }
             }
         }
@@ -252,10 +253,10 @@ class SystemViewModel(
                     "ingest=${readout.state.ingest?.standing} " +
                     "unknown=${readout.state.unknown.size}"
             )
-            is NodeStateReadout.Unreachable -> logWarn(method, "unreachable: ${readout.detail}")
+            is NodeStateReadout.Unreachable -> logWarn(method, "unreachable: ${readout.detail.substringBefore(':')}")
             is NodeStateReadout.Refused -> logWarn(method, "refused: ${readout.textKey}")
-            is NodeStateReadout.Failed -> logWarn(method, "failed: ${readout.detail}")
-            is NodeStateReadout.Malformed -> logWarn(method, "malformed: ${readout.detail}")
+            is NodeStateReadout.Failed -> logWarn(method, "failed: ${readout.detail.substringBefore(':')}")
+            is NodeStateReadout.Malformed -> logWarn(method, "malformed: ${readout.detail.substringBefore(':')}")
             is NodeStateReadout.Loading -> Unit
         }
     }

@@ -213,8 +213,7 @@ owner's stop carries a `kind`, which is what the reads' `refused` is keyed on.
 The line of a declined write says in the person's language what was not done,
 and why where the app has a sentence for the reason (`NotDone`): the owner's
 stop, a caller who is not one of the AI assistant's administrators, an ended
-session, too many requests, a step of the wizard that was taken before with
-something else. For any other reason the agent's own sentence
+session, too many requests. For any other reason the agent's own sentence
 stands under the line and is said to be its own words
 (`mobile.adapter_own_words`); in the wizard every password and key that was
 typed is masked in it. A 200 with `success: false` is a refusal although its
@@ -227,8 +226,7 @@ local:
   expanded:     {type: bool}
   # What is over the page: the add menu (AdaptersScreen `showAddMenu`) or the wizard (AdapterWizardDialog).
   dialog:       {type: enum, values: [closed, menu, wizard]}
-  # What the last reload or removal came to, drawn until the next reload starts, the sheet of a removal opens or the
-  # person refreshes.
+  # What the last reload or removal came to, drawn until the next one starts or the person refreshes.
   #   *_declined: the AI assistant answered no. Its answers carry a sentence and no id: a 200 with success false
   #     ("Unable to unload last adapter providing COMM service: <id>", adapter_manager.py:400; "Reload failed: ..."),
   #     404 "Adapter '<id>' not found", 400 "Failed to unload adapter: ...", 403 "Insufficient permissions. Requires
@@ -241,7 +239,7 @@ local:
   #     found" (:429-432), or the owner's stop. unknown: no answer, or a 5xx.
   tested:       {type: enum, values: [none, passed, failing, skipped, declined, unknown]}
   # The last connector removal that did not happen: declined (403 :566-569, 404 :573-576, the owner's stop) or
-  # unknown (no answer, a 5xx). Drawn until the sheet of its next removal opens.
+  # unknown (no answer, a 5xx).
   conn_removal: {type: enum, values: [none, declined, unknown]}
   # Where the wizard is. `catalog`: the list of what can be added, before any configuration session. `none`: a session
   # asked for from a row (Re-authenticate, Edit) did not start, and there is nothing to show but why. Otherwise the
@@ -263,8 +261,7 @@ local:
   value:        {type: text, lives_while: "dialog = wizard and at = input"}
   # What the wizard's last call came to: declined (the AI assistant said no, in a sentence: a 200 with success false
   # and its `error` or `message`, 403 "Requires ADMIN role", 404 "Adapter '<type>' not found" or "Session '<id>' not
-  # found", the owner's stop) or unknown (no answer, a 5xx, or no sign-in in time). `declined` also says that a step was
-  # taken before with something else than the person gives now ("Outcomes in the wizard").
+  # found", the owner's stop) or unknown (no answer, a 5xx, or no sign-in in time).
   wizard_error: {type: enum, values: [none, declined, unknown], lives_while: "dialog = wizard"}
 reads:
   # GET /v1/system/adapters (CIRISAgent v3.0.13, routes/system/adapters.py:164; require_observer, so any signed-in
@@ -414,8 +411,7 @@ writes:
   # (`afterStep`): the kind of the next step, or `finished` when the session is past its last step, upon which
   # the client sends `complete`. A step the agent did not take is a 200 with success false and its `error` (:416-423).
   # After no answer the session is read as well: where it has moved on the step was taken, and only where it has not is
-  # it unknown. Then the next press reads the session before it sends anything, so a step is not sent to the one after it:
-  # what the person gives at that press is sent only when the step was not taken ("Outcomes in the wizard").
+  # it unknown. Then the next press reads the session before it sends anything, so a step is not sent to the one after it.
   # What it sends is not in `sends:`, which is one list for a write (L12), and each press of a step sends something else:
   # the address typed or the item picked, the fields of the form by name (a switch as true or false, a number as a number:
   # `formValues`), the ids of the options ticked ("skip" for an optional step with none: `selectionOf`), or nothing.
@@ -993,8 +989,7 @@ which the agent sends once the adapter has handled a message or had an error
 *Reload and removal.* Each reads the list again whatever its outcome: after a
 decline the list that offered it may be old, and after no answer it is not
 known whether anything changed. Each outcome is one line (`act_result`), drawn
-until the next reload, the sheet of a removal or a refresh. The removal is
-confirmed (L6): no
+until the next reload, removal or refresh. The removal is confirmed (L6): no
 route this screen calls puts the adapter back (the write's comment). No write
 on this screen signs a row, so no family of CC's `manifests/transitions.json`
 answers for its confirm; each confirm here follows from the write's
@@ -1009,9 +1004,8 @@ again at Refresh (`connectors_again`). A test runs past its press
 (`connector_test`, `in_flight: true`): while it is out the row says so and Test
 is off, with `mobile.setup_testing` as its reason. Its three answers are told
 apart as §7 says, so a test the agent says it skipped is drawn as not run,
-never as passed. A connector's removal is confirmed like an adapter's, its sheet
-takes the line of its last removal away as well, and a removal the agent made
-clears the test line.
+never as passed. A connector's removal is confirmed like an adapter's, and a
+removal the agent made clears the test line.
 
 *The wizard.* "Add adapter" opens the wizard on the catalog and asks for the
 types (`add_adapter`). A type with a configuration wizard starts a session
@@ -1066,17 +1060,6 @@ from the catalog reads the catalog again instead. The step may have been taken
 all the same, so the next press reads the session first and goes on from where
 it stands.
 
-A step is taken once, and nothing takes it back. So where the step was taken and
-that press gives something else than was sent (another address or found device,
-another password or tick, or a new scan), it is not sent. The wizard goes to
-where the session stands and says there that what was given the first time still
-counts, and that the setup has to be begun again to give something else
-(`declined`, `mobile.adapter_step_taken`). That press applies nothing: where no
-step is left the wizard waits for Apply (`at = ready`). Where the options of the
-next choice don't come the wizard can't go there; it stays, and says the same
-unless it knows why (the owner's stop and the like), with the agent's own words
-under it.
-
 **What the model leaves out** (`CSD5.md` §6, and these):
 
 * *One of each.* One adapter, one connector, one type and one discovered item
@@ -1105,8 +1088,7 @@ under it.
   for where it is (`afterStep`), after no answer as well, and runs a discovery or
   select step it lands on at once with no data, for its scan or its options
   (`arrive`). The model has the pair as one write whose answer is the step the
-  session landed on. It lands with no line beside it: that the wizard goes on and
-  says at once that another answer came too late is not in the model.
+  session landed on.
 * *What a step sends.* The address, the form, the ticks, the item picked, or
   nothing: a write has one list of what it sends, so `step` has none and the gate
   does not hold it to L12. Each is sent from what is drawn: a field the person

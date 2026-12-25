@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.localization
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.folderForLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -20,7 +22,7 @@ actual class LocalizationResourceLoader {
          */
         fun init(directory: File) {
             localizationDir = directory
-            PlatformLogger.i(TAG, "Initialized with directory: ${directory.absolutePath}")
+            PlatformLogger.i(TAG, "Initialized with directory: ${folderForLog(directory.absolutePath)}")
         }
     }
 
@@ -33,7 +35,7 @@ actual class LocalizationResourceLoader {
             localizationDir?.let { dir ->
                 val file = File(dir, "$languageCode.json")
                 if (file.exists()) {
-                    PlatformLogger.d(TAG, "Loading from file: ${file.absolutePath}")
+                    PlatformLogger.d(TAG, "Loading from file: ${folderForLog(file.absolutePath)}")
                     return@withContext file.readText()
                 }
             }
@@ -59,12 +61,12 @@ actual class LocalizationResourceLoader {
                     }
                 }
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "Failed to load from classpath: ${e.message}")
+                PlatformLogger.w(TAG, "Failed to load from classpath: ${errorForLog(e)}")
             }
 
             // Try file system paths (development mode)
             val cwd = System.getProperty("user.dir")
-            PlatformLogger.d(TAG, "Trying file system, cwd: $cwd")
+            PlatformLogger.d(TAG, "Trying file system, cwd: ${folderForLog(cwd)}")
 
             val devPaths = listOf(
                 File(cwd, "localization/$languageCode.json"),           // From repo root
@@ -74,7 +76,7 @@ actual class LocalizationResourceLoader {
 
             for (devFile in devPaths) {
                 if (devFile.exists()) {
-                    PlatformLogger.i(TAG, "Loaded $languageCode from: ${devFile.absolutePath}")
+                    PlatformLogger.i(TAG, "Loaded $languageCode from: ${folderForLog(devFile.absolutePath)}")
                     return@withContext devFile.readText()
                 }
             }
@@ -87,7 +89,7 @@ actual class LocalizationResourceLoader {
 
             for (homeFile in homePaths) {
                 if (homeFile.exists()) {
-                    PlatformLogger.i(TAG, "Loaded $languageCode from: ${homeFile.absolutePath}")
+                    PlatformLogger.i(TAG, "Loaded $languageCode from: ${folderForLog(homeFile.absolutePath)}")
                     return@withContext homeFile.readText()
                 }
             }

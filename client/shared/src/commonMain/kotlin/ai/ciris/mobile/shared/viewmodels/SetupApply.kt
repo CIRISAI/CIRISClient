@@ -19,6 +19,7 @@ import ai.ciris.mobile.shared.models.SetupOptions
 import ai.ciris.mobile.shared.models.SetupOptionsWrite
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.errorForLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -198,10 +199,6 @@ data class ApplyState(
     val identityRefused: Boolean
         get() = phase == ApplyPhase.STOPPED && outcome(ApplyItem.IDENTITY) is ItemOutcome.Refused
 
-    /** The request to the other device ended and this device didn't join: nothing was written here before it, so Back leads to its code. */
-    val joinEnded: Boolean
-        get() = phase == ApplyPhase.STOPPED && outcome(ApplyItem.JOIN).let { it.terminal && it !is ItemOutcome.Done }
-
     /** The claim (or the join) landed: the node is the person's. */
     val claimed: Boolean
         get() = outcome(ApplyItem.CLAIM) is ItemOutcome.Done || outcome(ApplyItem.JOIN) is ItemOutcome.Done
@@ -220,8 +217,7 @@ fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOp
     if (changes.privacyBody(privacyOptions, adult = !joining && changes.age == AgeAnswer.ADULT) != null ||
         changes.privacy.localCommunity != LocalCommunityIntent.UNANSWERED || changes.deviceName.isNotBlank()
     ) add(ApplyItem.PRIVACY)
-    // Without an assistant there is one key here, and a key never scores itself: the device refuses every grant (`consent.single_key_node`).
-    if (changes.traces.scored && build.hasAgent) add(ApplyItem.SCORING)
+    if (changes.traces.scored) add(ApplyItem.SCORING)
     if (changes.traces.share == true) add(ApplyItem.TRACES)
     if (build.hasAgent) { add(ApplyItem.AGENT_SETUP); add(ApplyItem.ANCHOR) }
 }
@@ -451,14 +447,15 @@ class SetupApplyRunner(
         }
         if (settled == null) {
             PlatformLogger.w(TAG, "[ORDER] $item did not settle in ${itemTimeoutMs}ms")
-            when {
-                // The device has the claim and is still looking into it: that, and not "no answer", is what is known.
-                outcome(item) == ItemOutcome.Working(CLAIM_WAITS) -> set(item, ItemOutcome.Refused(CLAIM_WAITS))
-                // No answer in time is no answer: who owns the device is asked before anything is said.
-                item == ApplyItem.CLAIM -> claimNotKnown(null)
-                item == ApplyItem.IDENTITY -> identityFailed(ItemOutcome.Failed(SetupViewModel.STEP_TIMED_OUT))
-                else -> set(item, ItemOutcome.Failed(SetupViewModel.STEP_TIMED_OUT, retryable = item != ApplyItem.SCORING && item != ApplyItem.TRACES))
-            }
+            set(
+                item,
+                when {
+                    // The device has the claim and is still looking into it: that, and not "no answer", is what is known.
+                    outcome(item) == ItemOutcome.Working(CLAIM_WAITS) -> ItemOutcome.Refused(CLAIM_WAITS)
+                    item == ApplyItem.CLAIM -> ItemOutcome.Failed(SetupViewModel.CLAIM_SETTLE_TIMEOUT, retryable = true)
+                    else -> ItemOutcome.Failed(SetupViewModel.STEP_TIMED_OUT, retryable = item != ApplyItem.SCORING && item != ApplyItem.TRACES)
+                },
+            )
         }
     }
 
@@ -538,18 +535,17 @@ class SetupApplyRunner(
         val probe = probe()
         val outcome = OwnedNodeClaim.outcomeFor(probe) ?: return false
         PlatformLogger.w(TAG, "[ORDER] $item settled on an owned node ($outcome; probe=$probe)")
-        // Without an owner to sign in as (too old to say), another try is the way on, and its sentence says so.
-        set(item, ItemOutcome.Refused(outcome, retryable = !OwnedNodeClaim.needsOwnerSignIn(outcome)))
+        set(item, ItemOutcome.Refused(outcome, retryable = false))
         if (OwnedNodeClaim.needsOwnerSignIn(outcome)) host.updateApply { it.copy(ownerSignIn = outcome) }
         return true
     }
 
     private suspend fun probe(): NodeOwnershipProbe = try {
-        withTimeoutOrNull(itemTimeoutMs) { node.ownerProbe() } ?: NodeOwnershipProbe.Unknown("no answer in ${itemTimeoutMs}ms")
+        node.ownerProbe()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        NodeOwnershipProbe.Unknown(e.message ?: "exception")
+        NodeOwnershipProbe.Unknown(errorForLog(e))
     }
 
     // ── Claim ──────────────────────────────────────────────────────────────────────────────────
@@ -678,7 +674,7 @@ class SetupApplyRunner(
 
     /** The owner read settled the claim: the owned-node outcome, and the owner's sign-in where there is an owner. */
     private fun claimOwned(owned: String?) {
-        set(ApplyItem.CLAIM, ItemOutcome.Refused(owned, retryable = !OwnedNodeClaim.needsOwnerSignIn(owned)))
+        set(ApplyItem.CLAIM, ItemOutcome.Refused(owned, retryable = false))
         if (OwnedNodeClaim.needsOwnerSignIn(owned)) host.updateApply { it.copy(ownerSignIn = owned) }
     }
 
@@ -1004,13 +1000,10 @@ class SetupApplyRunner(
             flow.send()
         }
         set(ApplyItem.JOIN, ItemOutcome.Working(JOIN_WAITING))
-        // Not a word about it for as long as any item may take: nothing is sent again, and Try again asks on.
-        val phase = flow.awaitSettled(itemTimeoutMs) ?: return set(ApplyItem.JOIN, ItemOutcome.Failed())
+        val phase = flow.awaitSettled()
         if (phase != AddDevicePhase.APPLIED) {
             val st = flow.state
-            // Resting is what a request is after the person's own cancel: nobody refused it.
-            val end = if (phase == AddDevicePhase.IDLE) JOIN_CANCELLED else "add_device.${phase.name.lowercase()}"
-            set(ApplyItem.JOIN, ItemOutcome.Refused(st.refusalReasonId ?: end, st.refusalStatus, retryable = true))
+            set(ApplyItem.JOIN, ItemOutcome.Refused(st.refusalReasonId ?: "add_device.${phase.name.lowercase()}", st.refusalStatus, retryable = true))
             return
         }
         set(ApplyItem.JOIN, ItemOutcome.Done())
@@ -1020,7 +1013,6 @@ class SetupApplyRunner(
 
     /** The owner session the seat earned, collected with the pickup the request answered with; Try again collects once more. */
     private suspend fun collectJoinSession() {
-        if (present(ApplyItem.OWNER_SESSION)) set(ApplyItem.OWNER_SESSION, ItemOutcome.Working())
         val flow = host.addDevice
         val ad = flow.state
         var answer = flow.collectSession()
@@ -1041,9 +1033,9 @@ class SetupApplyRunner(
                     node.dropSession()
                     host.updateApply { it.copy(session = null) }
                     ItemOutcome.Failed(ADD_DEVICE_SIGN_IN_WITH_KEY, retryable = false)
-                } else if (withTimeoutOrNull(itemTimeoutMs) { joinedAgeBand() } in MINOR_BANDS) {
+                } else if (joinedAgeBand() in MINOR_BANDS) {
                     // The other device checks this before it approves; one that doesn't yet still seats this device.
-                    PlatformLogger.w(TAG, "[ORDER] add_device_session not kept")
+                    PlatformLogger.w(TAG, "[ORDER] add_device_session not kept: an adult is required")
                     node.dropSession()
                     host.updateApply { it.copy(session = null) }
                     ItemOutcome.Refused(ADD_DEVICE_ADULT_REQUIRED, retryable = false)
@@ -1065,21 +1057,15 @@ class SetupApplyRunner(
 
     /**
      * The age on record for the CIRIS ID this device joined (CC 3.2, CIRISClient#684): the row is about the person, so it
-     * holds here too, and only their session can read it. The seat brings the person's keys and not this row, which comes
-     * over the mesh a moment later: until it is here the device says "none on record", so it is asked again each second,
-     * for at most [JOIN_AGE_WINDOW_MS]. Null when it isn't known, which says nothing against them.
+     * holds here too, and only their session can read it. Null when it isn't known, which says nothing against them.
      * Never logged: it is their own answer.
      */
-    private suspend fun joinedAgeBand(): String? {
-        var waited = 0L
-        val gap = ownerStandingAskMs.coerceAtMost(JOIN_AGE_ASK_MS)
-        val window = ownerStandingWindowMs.coerceAtMost(JOIN_AGE_WINDOW_MS)
-        while (true) {
-            val band = try { node.ageOnRecord() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            if ((band != null && band != AGE_NOT_ON_RECORD) || waited >= window) return band
-            delay(gap)
-            waited += gap
-        }
+    private suspend fun joinedAgeBand(): String? = try {
+        node.ageOnRecord()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /**
@@ -1295,8 +1281,6 @@ class SetupApplyRunner(
         const val PRIVACY_DEVICE_ONLY = "privacy.device_only"
         const val TRACES_NO_AGENT = "traces.no_agent_on_this_build"
         const val JOIN_NO_CONTACT = "add_device.no_contact"
-        /** The request was cancelled here, by the person. */
-        const val JOIN_CANCELLED = "add_device.cancelled"
         const val JOIN_WAITING = "waiting_for_other_device"
         /** The provider sign-in now reaches the owner (CIRISClient#436). */
         const val LINK_LINKED = "link.linked"
@@ -1306,9 +1290,6 @@ class SetupApplyRunner(
         val HOLD_GONE = setOf(OwnerLinkRefusal.HOLD_EXPIRED, OwnerLinkRefusal.HOLD_UNKNOWN)
         /** The longest the joined session is asked about before it is judged (CIRISClient#408). */
         const val JOIN_OWNER_WINDOW_MS = 60_000L
-        /** How often, and how long, the joined person's age is asked for while the device has none (CIRISClient#684): it came 0.7 to 2.5 s after the seat. */
-        const val JOIN_AGE_ASK_MS = 1_000L
-        const val JOIN_AGE_WINDOW_MS = 20_000L
         const val COMPLETE_WAITING = "owner_standing"
         const val COMPLETE_NOT_KNOWN = "setup.complete_not_known"
         const val COMPLETE_READ_BACK = "setup.complete_read_back"
