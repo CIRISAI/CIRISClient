@@ -88,14 +88,10 @@ fun ClaimNodeScreen(
     // The person's own age band, read on entry BEFORE anything is typed or sent (CIRISClient#357). A minor band
     // on record draws the refusal in place of the form; until the read has answered, the form is not drawn.
     val claimAge by viewModel.claimAge.collectAsState()
-    val cohortScopes by viewModel.cohortScopes.collectAsState()
 
     var codeInput by remember { mutableStateOf("") }
     var pinInput by remember { mutableStateOf("") }
     var displayNameInput by remember { mutableStateOf("") }
-    // CIRISServer v0.4.3: who this node is being added to (self/family/community).
-    // Default to "self" but make the founder pick before claiming.
-    var cohortScope by remember { mutableStateOf("self") }
 
     // ASK THE PRECONDITION FIRST. The claim is signed by this device's OWN node
     // (the app does no crypto), so without it running there is nothing to type a
@@ -227,19 +223,6 @@ fun ClaimNodeScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // ── Cohort-scope picker (CIRISServer v0.4.3) ──────────────────────
-            // "Part of adding a node is specifying whether you are adding it to
-            // yourself, your family, or a community." Required by the node or the
-            // claim 400s. The selection rides inside the signed body.
-            CohortScopeSelector(
-                scopes = cohortScopes,
-                selected = cohortScope,
-                onSelect = { cohortScope = it },
-                enabled = !inFlight && !claimed,
-            )
-
-            Spacer(Modifier.height(20.dp))
-
             // ── Claim button: connectByNodeCode → (PINNED) → claimAdmin ───────
             // One predicate for the button and /click. Off until this device's own node has said that it can sign.
             val filledIn = codeInput.isNotBlank() && pinInput.isNotBlank()
@@ -312,7 +295,6 @@ fun ClaimNodeScreen(
                     viewModel.claimAdmin(
                         profile = target,
                         claimPin = pinInput.trim(),
-                        cohortScope = cohortScope,
                     )
                 }
             }
@@ -467,88 +449,6 @@ private fun MinorClaimRefusal(openBrowser: (String) -> Unit) {
             )
         }
     }
-}
-
-/**
- * Cohort-scope picker — who this node is being added to.
- *
- * A claim is normally `self`: the node is yours, and announcing it later
- * re-signs it at `federation` (CC 3.2). A group scope is for an unannounced node
- * joining that group. So `self` is the default and the only option shown; the
- * rest of what the node accepts ([scopes], from its `data.cohort_scopes` —
- * CIRISServer#666; the three older nodes accept otherwise) sits behind "More
- * options". The chosen value rides inside the signed claim body's
- * `cohort_scope`.
- */
-@Composable
-private fun CohortScopeSelector(
-    scopes: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit,
-    enabled: Boolean,
-) {
-    var advanced by remember { mutableStateOf(false) }
-    val showAll = advanced || selected != "self"
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = localizedString("mobile.claim_node_cohort_label"),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(6.dp))
-        scopes.filter { it == "self" || showAll }.forEach { value ->
-            val isSel = value == selected
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp)
-                    .testableClickable("radio_cohort_$value", enabled = enabled) {
-                        onSelect(value)
-                    },
-            ) {
-                RadioButton(
-                    selected = isSel,
-                    onClick = { if (enabled) onSelect(value) },
-                    enabled = enabled,
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = cohortLabel(value),
-                    fontSize = 14.sp,
-                    color = if (enabled) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
-        if (scopes.size > 1 && selected == "self") {
-            TextButton(
-                onClick = { advanced = !advanced },
-                enabled = enabled,
-                modifier = Modifier.testableClickable("btn_cohort_advanced", enabled = enabled) { advanced = !advanced },
-            ) {
-                Text(localizedString(if (advanced) "mobile.claim_node_cohort_fewer" else "mobile.claim_node_cohort_more"))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = localizedString(if (showAll) "mobile.claim_node_cohort_advanced_note" else "mobile.claim_node_cohort_note"),
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** A scope's label; one this client does not know is shown as the node named it. */
-@Composable
-private fun cohortLabel(scope: String): String = when (scope) {
-    "self", "family", "community", "affiliations", "species", "biosphere", "federation" ->
-        localizedString("mobile.claim_node_cohort_$scope")
-    else -> scope
 }
 
 /** Compact ordered step list reflecting the bootstrap phase + claim. */
