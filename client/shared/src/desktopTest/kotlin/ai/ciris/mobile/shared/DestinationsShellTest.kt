@@ -44,6 +44,8 @@ class DestinationsShellTest {
         assertEquals(Screen.MyDevices, openEntry(ShellEntry.ME_DEVICES, hasAgent = true), "My devices opens on the device list (§6.3, 12)")
         assertEquals(Screen.IdentityManagement, openEntry(ShellEntry.ME_ID, hasAgent = true), "the key roster is the ID entry's")
         assertEquals(Screen.MePage("privacy"), openEntry(ShellEntry.ME_PRIVACY, hasAgent = true))
+        assertEquals(Screen.MePage("privacy"), openEntry(ShellEntry.ME_PRIVACY, hasAgent = false), "who is blocked stands on that page, so one card doesn't skip it")
+        assertEquals(listOf(NavSurface.ManageConsent), ShellEntry.ME_PRIVACY.cards(hasAgent = false), "what an AI assistant may do, only where there is one")
         assertEquals(Screen.MePage("preferences"), openEntry(ShellEntry.ME_PREFERENCES, hasAgent = true))
         assertEquals(
             surfaceToScreen(NavSurface.AgentSettings), openEntry(ShellEntry.ME_PREFERENCES, hasAgent = false),

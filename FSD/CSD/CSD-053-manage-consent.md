@@ -1,4 +1,4 @@
-# CSD-053 — Manage Consent (a grant, and the way back)
+# CSD-053 — Sharing between your devices (a grant, and the way back)
 
 **CSD**: CSD-053 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.2) · **Origin**: the Locked Spec, Rules tab
 **Flow**: `testing/flows/drafts/csd-053-manage-consent.yaml` (`client: unreleased`) drives the
@@ -211,10 +211,12 @@ CSD-005 §3 files for `GET /v1/contacts`.
 * CC calls a node-to-node replication grant "consent" and immediately fences it:
   it names *"a fabric **node's** standing grant to replicate a class of its own
   attestations to a **named peer node**, **as distinct from a subject's consent
-  over a target Contribution**"* (CC 3.3.7). This screen renders it under the
-  bare title "Manage Consent" and points at the *other* consent — the subject's
-  — through `btn_open_user_consent` as a secondary card. A person reading the
-  tab sees one word covering two things CC's own drafters kept apart.
+  over a target Contribution**"* (CC 3.3.7). This screen says "Sharing
+  between your devices" and points at the *other* consent — the subject's —
+  through `btn_open_user_consent`, "What your AI assistant may do with your data"
+  (CSD-054), drawn only where an AI assistant is attached. Until 2026-12-25 the
+  two were "Manage Consent" and "Consent": one word for two things CC's own
+  drafters kept apart.
 * **`consent:community_trust:v1` does not exist.** CC 3.3.1's catalogue is
   `state / stream / deletion_sla / deletion_complete / decay / partnership_grant
   / partnership_accept / scope / replication`, and `community_trust` is not
@@ -244,7 +246,7 @@ answer is about the device the app is switched to. Every other route the page ca
 members on both editions, apart from what §2.3 lists, so no other guard names it.
 
 ```yaml csd:inputs
-context: [window]
+context: [window, mode]
 local:
   # The person's own bookkeeping of this session: node A has granted B a grant
   # this screen saw named (ConsentObjectsState.aToBGrantId). The node serves no
@@ -383,7 +385,7 @@ acts:
         on_fail:    [{set: {revoke_result: failed}}, {ask: nodes}, {ask: edition}]
     was: {root: btn_consent_revoke_peering}
   - {id: message_dismiss, present: "setup_result != none", effect: [{set: {setup_result: none}}]}
-  - {id: open_user_consent, effect: [{leave: true}], was: btn_open_user_consent}
+  - {id: open_user_consent, when: "mode = agent", effect: [{leave: true}], was: btn_open_user_consent}
   - {id: open_data_sharing, effect: [{leave: true}], was: btn_open_data_sharing}
 ```
 

@@ -72,9 +72,16 @@ class ManageConsentScreenDrawnTest {
         Dispatchers.resetMain()
     }
 
-    private fun draw(initial: ConsentObjectsState = ConsentObjectsState(), look: (FirstRunKit.Scene) -> Unit) {
+    /** What an AI assistant may do is said only where one is attached (CSD-054): the routes behind the door are its own. */
+    @Test
+    fun withoutAnAssistantItsDoorIsNotDrawn() = draw(hasAgent = false) { scene ->
+        scene.frames(4)
+        assertTrue(drawn("btn_open_data_sharing") && !drawn("btn_open_user_consent"), "${FirstRunKit.registered.keys}")
+    }
+
+    private fun draw(initial: ConsentObjectsState = ConsentObjectsState(), hasAgent: Boolean = true, look: (FirstRunKit.Scene) -> Unit) {
         vm = ConsentObjectsViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), withdraw = device, peering = device, initialState = initial)
-        FirstRunKit.Scene(900, 2400, 1f) { FirstRunKit.Themed { ManageConsentScreen(vm, onBack = {}) } }.use { scene ->
+        FirstRunKit.Scene(900, 2400, 1f) { FirstRunKit.Themed { ManageConsentScreen(vm, onBack = {}, hasAgent = hasAgent) } }.use { scene ->
             scene.frames(4)
             look(scene)
         }

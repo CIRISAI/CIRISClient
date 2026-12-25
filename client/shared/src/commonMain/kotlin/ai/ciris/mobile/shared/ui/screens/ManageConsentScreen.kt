@@ -94,6 +94,8 @@ fun ManageConsentScreen(
     onOpenUserConsent: () -> Unit = {},
     /** Navigate to the Data card (CSD-039), which owns the reasoning-traces opt-in. */
     onOpenDataSharing: () -> Unit = {},
+    /** The door to what the AI assistant may do (CSD-054) is drawn only where one is attached. */
+    hasAgent: Boolean = true,
 ) {
     val state by viewModel.state.collectAsState()
     // The question before a set-up is open. It goes when the page no longer offers the set-up.
@@ -274,7 +276,7 @@ fun ManageConsentScreen(
             Spacer(Modifier.height(4.dp))
 
             // ── user-data consent pointer ────────────────────────────────────
-            PointerCard(
+            if (hasAgent) PointerCard(
                 title = localizedString("mobile.manage_consent_userdata_title"),
                 desc = localizedString("mobile.manage_consent_userdata_desc"),
                 button = localizedString("mobile.manage_consent_open_userdata"),

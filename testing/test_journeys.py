@@ -265,9 +265,11 @@ def _kotlin_shell(text: str | None = None) -> dict:
             dest[s] = (m.group(2) or "none").lower()
     entries = []
     for m in re.finditer(r'^\s+(?:ME|MORE)_\w+\(\s*ShellDestination\.(\w+),\s*"(\w+)",\s*"[\w.]+",\s*listOf\(([^)]*)\)'
-                         r'(?:,\s*opensOn = NavSurface\.(\w+))?', src, re.M):
+                         r'(?:,\s*opensOn = NavSurface\.(\w+))?(?:,\s*agentOnly = (null|setOf\([^)]*\)))?(,\s*pageOfItsOwn = true)?', src, re.M):
         entries.append({"destination": m.group(1).lower(), "tag": m.group(2),
-                        "surfaces": re.findall(r"NavSurface\.(\w+)", m.group(3)), "opens_on": m.group(4)})
+                        "surfaces": re.findall(r"NavSurface\.(\w+)", m.group(3)), "opens_on": m.group(4),
+                        "agent_only": re.findall(r"NavSurface\.(\w+)", m.group(5) or ""), "all_agent": m.group(5) == "null",
+                        "own_page": bool(m.group(6))})
     first = dict(re.findall(r"ShellDestination\.(\w+) -> Screen\.(\w+)", src[src.index("fun firstPage"):]))
     if len(dest) < 80 or len(entries) < 10 or len(first) != 5:
         raise AssertionError(f"ShellDestination.kt parsed to {len(dest)} screens, {len(entries)} entries, {len(first)} "
@@ -284,9 +286,11 @@ def _kotlin_chain(k: dict, screen: str, surface: str | None, has_agent: bool) ->
     shape = nav_map.structure()["surfaces"]
     ids = nav_map._surface_ids(nav_map.NAV.read_text(encoding="utf-8"))
     entry = next(e for e in k["entries"] if surface in e["surfaces"])
+    for s in entry["surfaces"]:
+        assert shape[s]["agent_only"] == (entry["all_agent"] or s in entry["agent_only"]), f"{s}: agent only in one of card and Kotlin"
     cards = [s for s in entry["surfaces"] if has_agent or not shape[s]["agent_only"]]
     chain.append(entry["tag"])
-    if (entry["opens_on"] and surface != entry["opens_on"]) or (not entry["opens_on"] and len(cards) > 1):
+    if (entry["opens_on"] and surface != entry["opens_on"]) or (not entry["opens_on"] and (len(cards) > 1 or entry["own_page"])):
         chain.append(nav_map.nav_tag(ids[surface]))
     return chain
 
