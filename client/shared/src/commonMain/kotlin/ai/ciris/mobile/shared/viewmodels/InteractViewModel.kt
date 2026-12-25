@@ -358,6 +358,14 @@ class InteractViewModel(
         isFirstLoad = true
         pollingJob?.cancel()
         pollingJob = null
+        // These went on asking with nobody signed in, and the next sign-in started a second status and health poll
+        // beside them.
+        statusJob?.cancel()
+        statusJob = null
+        healthJob?.cancel()
+        healthJob = null
+        trustPollJob?.cancel()
+        trustPollJob = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
@@ -954,14 +962,16 @@ class InteractViewModel(
 
     /**
      * An AI assistant is known to be here and no answer of its is held: ask now rather than in 15 minutes (CSD-004's
-     * `entry`). The round that ran before the mode was known may have asked a device with none, or one still starting;
-     * and after a switch what is held is the last device's.
+     * `entry`, and the person's `retry`). The round that ran before the mode was known may have asked a device with none,
+     * or one still starting; and after a switch what is held is the last device's.
      */
     fun askCapacityUnlessHeld() {
         if (capacityAskedOf != apiClient.baseUrl) _capacity.value = CapacityReading.Idle
         if (!pollingStarted || _capacity.value is CapacityReading.Answered) return
         capacityRefreshJob?.cancel()
         capacityRefreshJob = null
+        // Why the last read gave none is not this one's answer: while it is out the page says that it is out.
+        _capacity.value = CapacityReading.Idle
         startCapacityRefresh()
     }
 
@@ -1548,6 +1558,7 @@ class InteractViewModel(
                         logDebug(method, "Status poll #$pollCount: connected=${_isConnected.value}, state=${_agentStatus.value}")
                     }
                 } catch (e: Exception) {
+                    if (!isActive) break  // A sign-out cut this read off: it says nothing about the AI assistant.
                     if (_isConnected.value) {
                         logError(method, "Status poll failed: ${e::class.simpleName}: ${e.message}")
                     }

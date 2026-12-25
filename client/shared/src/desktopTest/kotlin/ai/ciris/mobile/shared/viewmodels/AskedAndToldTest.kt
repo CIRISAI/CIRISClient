@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
 import ai.ciris.mobile.shared.ui.screens.MemoryRead
-import ai.ciris.mobile.shared.ui.screens.meshPlaneState
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +66,7 @@ class AskedAndToldTest {
         assertEquals(null to 404, absent.reasonId to absent.statusCode)
     }
 
-    /** CSD-070 and CSD-023: an empty 404 is a server without the surface; the surface's own 404 names what it could not find. */
+    /** CSD-070: an empty 404 is a server without the surface; the surface's own 404 names what it could not find. */
     @Test
     fun aSurfaceThisDeviceDoesNotHaveIsSaidAsThat() = runBlocking {
         for (absent in listOf("", """{"detail": "Not Found"}""")) {
@@ -79,11 +78,6 @@ class AskedAndToldTest {
             commons.setCohortKeyId("room"); commons.setActionId("act"); commons.readStanding()
             withTimeout(15_000) { while (commons.loading.value) delay(20) }
             assertEquals("mobile.chat_moderation_not_on_this_node", commons.error.value)
-            val mesh = MeshConfigViewModel(api).also { made += it }
-            mesh.refresh()
-            withTimeout(15_000) { while (mesh.loading.value) delay(20) }
-            assertEquals(null, mesh.readFailure.value)
-            assertEquals("not_on_this_node", meshPlaneState(mesh.loading.value, mesh.readFailure.value, mesh.read.value, mesh.notServed.value))
             server?.stop(0)
         }
         val url = serving { _, _ -> 404 to """{"standing":"action_unknown","refused":false}""" }

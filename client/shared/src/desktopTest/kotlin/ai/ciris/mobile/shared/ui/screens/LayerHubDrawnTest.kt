@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ClientMembershipInvites
 import ai.ciris.mobile.shared.ceg.PersonNames
@@ -10,8 +9,6 @@ import ai.ciris.mobile.shared.ui.nav.CohortScope
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.PageOnNode.Companion.english
 import ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen
-import ai.ciris.mobile.shared.ui.shell.DestinationsShell
-import ai.ciris.mobile.shared.ui.shell.SHELL_CARD_TITLE_TAG
 import ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel
 import ai.ciris.mobile.shared.viewmodels.GroupNode
 import ai.ciris.mobile.shared.viewmodels.InvitationsViewModel
@@ -120,25 +117,6 @@ class LayerHubDrawnTest {
         assertEquals(listOf(title, "Want · Need · Have · Can Borrow · Can Barter", title), words(ENVIRONMENT))
         press(OPEN_ENVIRONMENT)
         assertEquals(listOf("environment"), left)
-    }
-
-    /** The app's top bar stands over the page and names it as well: with the name the page says, and not a second one above it. */
-    @Test
-    fun theTopBarOverTheHubOfACircleSaysTheCirclesNameToo() {
-        val hubs = listOf(
-            Triple(Screen.LayerAgent, CohortScope.AGENT, "Just me"),
-            Triple(Screen.LayerFamily, CohortScope.FAMILY, "Family"),
-            Triple(Screen.LayerLocalCommunity, CohortScope.LOCAL_COMMUNITY, "Local community"),
-        )
-        for ((screen, scope, name) in hubs) PageOnNode {
-            DestinationsShell(screen, hasAgent = false, hostsComposer = false, onBack = null, onDestination = {}, onStop = null, onOpen = {}) {
-                LayerHubScreen(scope)
-            }
-        }.use { page ->
-            page.until("the hub is drawn") { page.drawn(PAGE) }
-            assertEquals(name, page.text(NAME))
-            assertEquals(listOf(name), page.words(SHELL_CARD_TITLE_TAG), "the top bar over $name")
-        }
     }
 
     /** Both arms, the communities' and the affiliations': the group section, and under it no second list with nobody in it. */

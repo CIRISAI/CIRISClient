@@ -79,6 +79,8 @@ fun AdapterConnectorsSection(
     tests: Map<String, AgentRead<ConnectorTestOutcome>?>,
     removeRefused: Map<String, AgentRead<Nothing>>,
     onTest: (String) -> Unit,
+    /** The sheet in front of a removal opens: what the last one of this connector came to is no longer said. */
+    onAskRemove: (String) -> Unit,
     onRemove: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -118,7 +120,7 @@ fun AdapterConnectorsSection(
                             test = tests[c.connectorId], testing = c.connectorId in tests && tests[c.connectorId] == null,
                             refused = removeRefused[c.connectorId],
                             onTest = { onTest(c.connectorId) },
-                            onRemove = { confirmRemove = c },
+                            onRemove = { onAskRemove(c.connectorId); confirmRemove = c },
                         )
                     }
                 }

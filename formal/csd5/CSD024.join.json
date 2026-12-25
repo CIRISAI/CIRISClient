@@ -7,7 +7,7 @@
  "card": "CSD-024",
  "surface": "runtime",
  "registry_draft": 7,
- "distinct_states": 130,
+ "distinct_states": 85,
  "context": [],
  "locals": {
   "act_note": {
