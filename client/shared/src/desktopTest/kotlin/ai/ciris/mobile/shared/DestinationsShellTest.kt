@@ -187,7 +187,7 @@ class DestinationsShellTest {
             assertEquals("circles", UxVariants.reported()["CIRIS_VARIANT_SHELL"])
             assertFalse("CIRIS_VARIANT_SHELL" in UxVariants.KNOWN.map { UxVariants.PREFIX + it })
         } finally {
-            UxVariants.load(emptyMap(), testMode = true)
+            UxVariants.load(emptyMap(), testMode = false)
         }
     }
 }

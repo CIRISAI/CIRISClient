@@ -202,6 +202,32 @@ class ApprovalsDrawnTest {
         assertTrue(en.getString("mobile.wa_approved").startsWith("Approved."), "the bundle was read")
     }
 
+    /** Yes needs no words, and a no takes none: it says beforehand that nobody is told, and there is no third answer. */
+    @Test
+    fun aYesMayBeWithoutWordsAndANoSaysThatNobodyIsTold() {
+        for ((press, went) in listOf("approve" to "approve d1: ", "reject" to "reject d1: ")) {
+            sent.clear()
+            val seen = draw {
+                assertTrue(TestAutomation.triggerClick("btn_wise_authority_open_deferral.d1"))
+                frames(5)
+                assertTrue(TestAutomation.triggerClick("btn_resolution_$press"), "$press is on with an empty field")
+                frames(5)
+            }
+            assertEquals(listOf(went), sent)
+            assertFalse("btn_resolution_modify" in seen)
+        }
+        sent.clear()
+        draw {
+            assertTrue(TestAutomation.triggerClick("btn_wise_authority_open_deferral.d1"))
+            frames(5)
+            TestAutomation.requestTextInput("input_wisdom_guidance", "I won't have it", clearFirst = true)
+            frames(5)
+            TestAutomation.triggerClick("btn_resolution_reject")
+            frames(5)
+        }
+        assertEquals(listOf("reject d1: "), sent, "words nobody would read are not sent as if somebody did")
+    }
+
     /** CIRISClient#629: the second press of a decision threw, with the dialog already on its way out. */
     @Test
     fun aDecisionPressedTwiceIsSentOnce() {

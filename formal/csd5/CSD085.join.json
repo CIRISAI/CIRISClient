@@ -218,6 +218,16 @@
    }
   },
   {
+   "id": "code_leads",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "open and node_code != blank",
+   "tags": {
+    "root": "txt_claim_node_code_leads"
+   }
+  },
+  {
    "id": "pin",
    "primitive": "Field",
    "bound_to": {
