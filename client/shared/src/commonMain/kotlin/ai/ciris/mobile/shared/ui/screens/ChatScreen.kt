@@ -339,7 +339,8 @@ fun ChatScreen(
     // What the page draws: a row with nothing to show for itself has no place in it. The messages that didn't leave stand last.
     val rows = remember(timeline) { timeline.filterNot { it is RoomRow.Message && it.message.isWordless } }
     val theEnd = (rows.size + unsent.size - 1).coerceAtLeast(0)
-    LaunchedEffect(keyboardUp) { listState.scrollToItem(theEnd) }
+    // Nothing to go to before there are rows: the list would wait for its first ones and go to the top of them.
+    LaunchedEffect(keyboardUp) { if (rows.isNotEmpty()) listState.scrollToItem(theEnd) }
     LaunchedEffect(unsent.lastOrNull()?.id) { if (unsent.isNotEmpty()) listState.scrollToItem(theEnd) }
     // Only a row that is new at the BOTTOM moves the list. A late one that belongs further up (a message from an older
     // room of the same chat) is put in its place, and the rows that come back with a Refresh are not new: the person
