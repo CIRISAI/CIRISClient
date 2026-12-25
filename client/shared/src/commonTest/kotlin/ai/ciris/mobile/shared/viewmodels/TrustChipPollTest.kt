@@ -56,6 +56,13 @@ class TrustChipPollTest {
         assertEquals(4, node.reads)
     }
 
+    /** Beside an AI assistant before 3.1 the device answers for itself, with a level nobody checked: not the assistant's. */
+    @Test
+    fun aLevelThisDeviceGaveForItselfIsNotDrawnAsTheAssistants() {
+        assertEquals(TrustStatus(), TrustChipPoll.statusFrom(answered(2).copy(deviceAnswer = true)))
+        assertEquals(2, TrustChipPoll.statusFrom(answered(2)).maxLevel)
+    }
+
     @Test
     fun aNodeThatNeverAnswersIsAskedForTheWholeSessionMoreSlowly() = runTest {
         val node = Node(then = timedOut())

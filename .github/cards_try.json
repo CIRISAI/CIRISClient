@@ -1,19 +1,6 @@
 {
- "state": "x7",
+ "state": "cH",
  "tests": [
-  "*LayerHubDrawnTest*",
-  "*DestinationsShellTest*",
-  "*ShellDestinationTest*",
-  "*ShellPlacementTest*",
-  "*ScreenToSurfaceTest*",
-  "*ScreenResumeTest*",
-  "*ShellCopyTest*",
-  "*StopOfferedTest*",
-  "*ChatComposerOnPhoneTest*",
-  "*BottomBarNarrowTest*",
-  "*NoticeStopTest*",
-  "*CommunitiesLogicTest*",
-  "*CommunitiesHubDrawnTest*",
-  "*CirisTokensContrastTest*"
+  "*NewGroupDrawnTest*"
  ]
 }

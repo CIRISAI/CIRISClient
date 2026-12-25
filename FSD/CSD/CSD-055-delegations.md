@@ -801,9 +801,5 @@ the moderate duty" link open `Screen.Delegations`.
 `btn_delegation_manage_grants`. It should open `Screen.Delegations`, press
 `btn_delegation_pane_manage`, and assert `card_delegation_outbound`,
 `card_delegation_inbound`, `txt_delegation_inbound_unavailable` and
-`btn_delegation_refresh`. It also starts and ends on the Family hub, which no
-press reaches (CSD-050 §1), waits there for `card_family_delegations` and
-`btn_open_delegations`, and presses the second. They are
-`card_layer_hub_delegations` and `btn_layer_hub_open_delegations` now, and a
-person's way in is Me (§2). The canonical CSD-001 is CIRISAgent's and this repo
-carries no copy; it and CIRISAgent's `FSD/CSD_STANDARD.md` say the old names too.
+`btn_delegation_refresh`. The canonical CSD-001 is CIRISAgent's; this repo
+carries no copy.
