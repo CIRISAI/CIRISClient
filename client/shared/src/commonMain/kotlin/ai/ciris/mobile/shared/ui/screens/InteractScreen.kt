@@ -1234,7 +1234,6 @@ private fun NodeSwitcherBadge(
             }
         }
     }
-    if (pressedHere) NodesWrongLine(viewModel)
 }
 
 /**

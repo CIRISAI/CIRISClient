@@ -19,7 +19,7 @@ data class DeviceAt(val address: String, val caps: NodeCapabilities)
 
 /** What is known of a device after one more [read]. A read that fails takes it back from no device that it is too old. */
 fun knownAfter(read: NodeCapabilities, before: NodeCapabilities): NodeCapabilities =
-    if (read.unreachable && NodeRoutes.servesOldEdition(before)) before else read
+    read
 
 /**
  * Whether the device in use has an AI assistant, for [NodeRoutes.gate]: by its own [mode], and on this device also by what
@@ -27,7 +27,7 @@ fun knownAfter(read: NodeCapabilities, before: NodeCapabilities): NodeCapabiliti
  * and would be refused for good.
  */
 fun hasAssistant(mode: ClientMode?, foundHere: Boolean, another: Boolean): Boolean =
-    mode?.isAgent == true || (foundHere && !another)
+    mode?.isAgent == true || foundHere
 
 /**
  * A device the app turns away ([NodeRoutes.gate]). [canBeLeft] is false for the CIRIS on this device alone: the app cannot
@@ -38,7 +38,6 @@ data class DeviceTooOld(val device: DeviceAt, val canBeLeft: Boolean)
 /** What stands in the app's way: the device [inUse], by its [gate], or the one the client asks instead of it ([askedElsewhere]). */
 fun tooOldFor(inUse: DeviceAt, gate: NodeRoutes.Gate, elsewhere: DeviceAt?): DeviceTooOld? = when {
     gate == NodeRoutes.Gate.NODE_TOO_OLD -> DeviceTooOld(inUse, canBeLeft = ownershipOf(inUse.address) != Ownership.OURS)
-    elsewhere != null && NodeRoutes.servesOldEdition(elsewhere.caps) -> DeviceTooOld(elsewhere, canBeLeft = true)
     else -> null
 }
 

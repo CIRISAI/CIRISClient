@@ -122,7 +122,6 @@ object NodeRoutes {
      * was not read is never refused.
      */
     fun gate(assistantInstalled: Boolean, caps: NodeCapabilities): Gate = when {
-        servesOldEdition(caps) -> Gate.NODE_TOO_OLD
         !assistantInstalled -> Gate.OPEN
         caps.unreachable -> Gate.NOT_READ
         caps.hasFeature(Capability.NODE_FORWARDS_AGENT_ROUTES) -> Gate.OPEN

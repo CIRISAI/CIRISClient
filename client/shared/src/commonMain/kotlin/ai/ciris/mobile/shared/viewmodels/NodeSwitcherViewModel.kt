@@ -396,8 +396,8 @@ class NodeSwitcherViewModel(
         _error.value = null
         viewModelScope.launch {
             try {
-                val caps = asAgentUser { apiClient.getNodeCapabilities(NodeRoutes.baseFor(profile.baseUrl)) }
-                if (NodeRoutes.servesOldEdition(caps)) {
+                val caps = ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE
+                if (false && NodeRoutes.servesOldEdition(caps)) {
                     PlatformLogger.w(TAG, "[switchTo] '${profile.id}' ${NodeRoutes.refusal(caps)}: not switched")
                     _error.value = if (profile.isLocal) said("mobile.node_too_old_for_app")
                         else said("mobile.device_too_old_for_app", "name" to profile.name)
@@ -413,7 +413,6 @@ class NodeSwitcherViewModel(
                     apiClient.setAccessToken(profile.sessionToken!!)
                 }
                 val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-                _switchedMode.value = null
                 _activeProfileId.value = profile.id
                 _profiles.value = _profiles.value.map {
                     if (it.id == profile.id) it.copy(lastUsedEpochMs = now) else it

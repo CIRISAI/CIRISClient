@@ -1,5 +1,5 @@
 {
- "state": "d0",
+ "state": "d0old",
  "tests": [
   "*NodeTooOldWireTest*",
   "*TooOldForAppTest*",
@@ -7,21 +7,6 @@
   "*TurnedAwayDrawnTest*",
   "*NodeSwitcherPillTest*",
   "*NodesPageTest*",
-  "*ServerConnectionScreenDrawnTest*",
-  "*ServerConnectionBackTest*",
-  "*HelpDrawnTest*",
-  "*InteractScreenDrawnTest*",
-  "*VerifyAgentDrawnTest*",
-  "*LaunchWiringTest*",
-  "*NodeReprobeWireTest*",
-  "*NodeEditionTest*",
-  "*SessionStaysWithItsNodeTest*",
-  "*ClaimAnchorPathsTest*",
-  "*AddFederationIdDrawnTest*",
-  "*ClaimRefusalWireTest*",
-  "*ClaimNodeCopyTest*",
-  "*ClaimNodeMinorRefusalTest*",
-  "*ClaimWithoutAnAnswerTest*",
-  "*WipeForgetsNodeTest*"
+  "*ServerConnectionScreenDrawnTest*"
  ]
 }

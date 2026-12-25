@@ -2037,7 +2037,7 @@ private fun CIRISAppSession(
         // The gate's answer too: the start goes on from here to Setup or Login, and the read above, which waits between
         // its attempts, could say half a minute later that this device is too old for them.
         if (!declared.unreachable && ai.ciris.mobile.shared.viewmodels.sameAddress(CIRISApiClient.LOCAL_NODE_URL, effectiveNodeUrl)) {
-            nodeCapabilities = declared
+
         }
         val forwards = declared.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
         brainUnconfigured = ai.ciris.mobile.shared.models.brainUnconfiguredFrom(

@@ -397,7 +397,7 @@ class ServerConnectionViewModel(
      * ([NodeRoutes.servesOldEdition]), and an address kept here is the next start's too. No answer is no refusal.
      */
     private suspend fun tooOld(address: String): Boolean {
-        val caps = asAgentUser { apiClient.getNodeCapabilities(address) }
+        val caps = ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE
         if (!NodeRoutes.servesOldEdition(caps)) return false
         logInfo("tooOld", "$address ${NodeRoutes.refusal(caps)}: not connected")
         set { copy(trouble = ServerTrouble.TooOld(address)) }

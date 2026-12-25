@@ -55,7 +55,7 @@ fun NodeTooOldForAppScreen(modifier: Modifier = Modifier, elsewhere: String? = n
         Column(
             // Large text in a small window is higher than the window: it scrolls, clear of the system's own bars.
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberTestableScrollState(name = "node_too_old_for_app")),
+                ,
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
