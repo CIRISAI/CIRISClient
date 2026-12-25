@@ -2985,6 +2985,7 @@
     "identity_portable_made": "Taşınabilir anahtar oluşturuldu. {folder} içinde bulunuyor.",
     "identity_associate_folder": "Önce taşınabilir anahtarın bulunduğu klasörü seçin.",
     "identity_associated": "Bu cihaz artık {id} kimliğini kullanıyor.",
+    "identity_associated_software": "Bu cihaz artık {id} kimliğini kullanıyor. Kendi anahtarı donanımında değil, yazılımda tutuluyor.",
     "identity_revoke": "İptal et",
     "identity_revoke_confirm": "Bu anahtar iptal edilsin mi?",
     "identity_revoke_confirm_body": "Bu, cihazı benliğinizden kaldırır. Artık sizin olarak hareket edemez. Çalınan bir cihaz için imzayı elinizde kalan bir cihazla atın — asla kaybolanla değil.",

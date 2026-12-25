@@ -2984,6 +2984,7 @@
     "identity_portable_made": "La chiave portatile è stata creata. Si trova in {folder}.",
     "identity_associate_folder": "Prima scegli la cartella con la chiave portatile.",
     "identity_associated": "Questo dispositivo ora usa l'ID {id}.",
+    "identity_associated_software": "Questo dispositivo ora usa l'ID {id}. La sua chiave è custodita nel software, non nel suo hardware.",
     "identity_revoke": "Revoca",
     "identity_revoke_confirm": "Revocare questa chiave?",
     "identity_revoke_confirm_body": "Questo rimuove il dispositivo dal tuo sé. Non potrà più agire come te. Per un dispositivo rubato, firma con un dispositivo superstite — mai con quello perso.",

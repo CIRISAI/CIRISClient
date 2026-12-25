@@ -2428,6 +2428,7 @@
     "identity_portable_made": "便携密钥已创建，位于 {folder}。",
     "identity_associate_folder": "请先选择存放便携密钥的文件夹。",
     "identity_associated": "此设备现在使用 ID {id}。",
+    "identity_associated_software": "此设备现在使用 ID {id}。它自己的密钥保存在软件中，而不是硬件中。",
     "identity_revoke": "撤销",
     "identity_revoke_confirm": "要撤销此密钥吗？",
     "identity_revoke_confirm_body": "此操作会将该设备从您的自我身份中移除，它将无法再以您的身份行事。若设备被盗，请用仍在手中的设备签名 — 绝不要用丢失的那台。",

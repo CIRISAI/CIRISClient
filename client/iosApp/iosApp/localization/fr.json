@@ -3222,6 +3222,7 @@
     "identity_portable_made": "La clé portable a été créée. Elle se trouve dans {folder}.",
     "identity_associate_folder": "Choisissez d'abord le dossier contenant la clé portable.",
     "identity_associated": "Cet appareil utilise maintenant l'ID {id}.",
+    "identity_associated_software": "Cet appareil utilise maintenant l'ID {id}. Sa propre clé est conservée dans un logiciel, pas dans son matériel.",
     "identity_revoke": "Révoquer",
     "identity_revoke_confirm": "Révoquer cette clé ?",
     "identity_revoke_confirm_body": "Ceci retire l'appareil de votre soi. Il ne pourra plus agir en votre nom. Pour un appareil volé, signez avec un appareil survivant — jamais avec l'appareil perdu.",

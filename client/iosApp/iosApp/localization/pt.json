@@ -2446,6 +2446,7 @@
     "identity_portable_made": "A chave portátil foi criada. Ela está em {folder}.",
     "identity_associate_folder": "Primeiro escolha a pasta com a chave portátil.",
     "identity_associated": "Este dispositivo agora usa o ID {id}.",
+    "identity_associated_software": "Este dispositivo agora usa o ID {id}. A chave dele fica guardada em software, não no hardware.",
     "identity_revoke": "Revogar",
     "identity_revoke_confirm": "Revogar esta chave?",
     "identity_revoke_confirm_body": "Isto remove o dispositivo do seu eu. Ele não poderá mais agir como você. Em caso de dispositivo roubado, assine com um dispositivo remanescente — nunca com o perdido.",

@@ -3029,6 +3029,7 @@
     "identity_portable_made": "أُنشئ المفتاح المحمول. وهو في {folder}.",
     "identity_associate_folder": "اختر أولًا المجلد الذي فيه المفتاح المحمول.",
     "identity_associated": "يستخدم هذا الجهاز الآن المعرّف {id}.",
+    "identity_associated_software": "يستخدم هذا الجهاز الآن المعرّف {id}. مفتاحه الخاص محفوظ في البرمجيات، لا في عتاده.",
     "identity_revoke": "إلغاء",
     "identity_revoke_confirm": "إبطال هذا المفتاح؟",
     "identity_revoke_confirm_body": "هذا يزيل الجهاز من ذاتك. لن يعود بإمكانه التصرف بصفتك. في حال سرقة جهاز، وقّع من جهاز سليم متبقٍ — وليس من الجهاز المفقود أبداً.",

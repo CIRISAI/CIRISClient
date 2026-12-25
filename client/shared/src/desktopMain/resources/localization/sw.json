@@ -3020,6 +3020,7 @@
     "identity_portable_made": "Ufunguo unaobebeka umeundwa. Uko katika {folder}.",
     "identity_associate_folder": "Kwanza chagua folda yenye ufunguo unaobebeka.",
     "identity_associated": "Kifaa hiki sasa kinatumia kitambulisho {id}.",
+    "identity_associated_software": "Kifaa hiki sasa kinatumia kitambulisho {id}. Ufunguo wake wenyewe umehifadhiwa kwenye programu, si kwenye maunzi yake.",
     "identity_revoke": "Batilisha",
     "identity_revoke_confirm": "Ubatilishe ufunguo huu?",
     "identity_revoke_confirm_body": "Hii huondoa kifaa kutoka kwa nafsi yako. Hakiwezi tena kutenda kama wewe. Kwa kifaa kilichoibwa, tia saini kwa kifaa kilichosalia — kamwe si kile kilichopotea.",

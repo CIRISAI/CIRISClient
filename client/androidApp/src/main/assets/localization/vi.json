@@ -2323,6 +2323,7 @@
     "identity_portable_made": "Đã tạo khóa di động. Khóa nằm trong {folder}.",
     "identity_associate_folder": "Trước tiên hãy chọn thư mục chứa khóa di động.",
     "identity_associated": "Thiết bị này hiện dùng ID {id}.",
+    "identity_associated_software": "Thiết bị này hiện dùng ID {id}. Khóa riêng của thiết bị được giữ trong phần mềm, không phải trong phần cứng.",
     "identity_revoke": "Thu hồi",
     "identity_revoke_confirm": "Thu hồi khóa này?",
     "identity_revoke_confirm_body": "Thao tác này gỡ thiết bị khỏi bản thân bạn. Nó không còn có thể hành động với tư cách bạn. Với thiết bị bị đánh cắp, hãy ký bằng một thiết bị còn lại — không bao giờ dùng thiết bị đã mất.",

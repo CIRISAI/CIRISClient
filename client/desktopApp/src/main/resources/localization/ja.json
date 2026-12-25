@@ -2789,6 +2789,7 @@
     "identity_portable_made": "持ち運べる鍵を作成しました。{folder}にあります。",
     "identity_associate_folder": "まず持ち運べる鍵のあるフォルダーを選んでください。",
     "identity_associated": "このデバイスは現在、ID {id}を使用しています。",
+    "identity_associated_software": "このデバイスは現在、ID {id}を使用しています。このデバイス自身の鍵は、ハードウェアではなくソフトウェアに保管されています。",
     "identity_revoke": "取り消す",
     "identity_revoke_confirm": "この鍵を失効させますか？",
     "identity_revoke_confirm_body": "このデバイスをあなたの自己（セルフ）から削除します。以後、あなたとして行動できなくなります。盗難されたデバイスの場合は、手元に残っているデバイスで署名してください — 紛失したデバイスでは決して署名しないでください。",

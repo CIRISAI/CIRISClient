@@ -2859,6 +2859,7 @@
     "identity_portable_made": "Der tragbare Schlüssel wurde erstellt. Er liegt in {folder}.",
     "identity_associate_folder": "Wählen Sie zuerst den Ordner mit dem tragbaren Schlüssel.",
     "identity_associated": "Dieses Gerät verwendet jetzt die ID {id}.",
+    "identity_associated_software": "Dieses Gerät verwendet jetzt die ID {id}. Sein eigener Schlüssel liegt in Software, nicht in seiner Hardware.",
     "identity_revoke": "Widerrufen",
     "identity_revoke_confirm": "Diesen Schlüssel widerrufen?",
     "identity_revoke_confirm_body": "Dies entfernt das Gerät aus Ihrem Selbst. Es kann nicht mehr als Sie handeln. Bei einem gestohlenen Gerät signieren Sie mit einem verbliebenen Gerät — niemals mit dem verlorenen.",

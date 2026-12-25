@@ -3282,6 +3282,7 @@
     "identity_portable_made": "An ƙirƙiri maɓallin da ake iya ɗauka. Yana cikin {folder}.",
     "identity_associate_folder": "Da farko ku zaɓi foldar da maɓallin da ake iya ɗauka ke ciki.",
     "identity_associated": "Wannan na'ura yanzu tana amfani da ID {id}.",
+    "identity_associated_software": "Wannan na'ura yanzu tana amfani da ID {id}. Maɓallinta na kanta yana cikin software, ba cikin hardware ɗinta ba.",
     "identity_revoke": "Soke",
     "identity_revoke_confirm": "Soke wannan maɓalli?",
     "identity_revoke_confirm_body": "Wannan yana cire na'urar daga kanku. Ba za ta ƙara iya aiki a matsayinku ba. Ga na'urar da aka sace, ku sa hannu da na'urar da ta rage — kada ku taɓa amfani da wadda ta ɓace.",

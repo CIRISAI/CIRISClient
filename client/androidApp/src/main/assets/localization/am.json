@@ -3128,6 +3128,7 @@
     "identity_portable_made": "ተንቀሳቃሹ ቁልፍ ተፈጥሯል። በ{folder} ውስጥ ነው።",
     "identity_associate_folder": "መጀመሪያ ተንቀሳቃሹ ቁልፍ ያለበትን አቃፊ ይምረጡ።",
     "identity_associated": "ይህ መሣሪያ አሁን መታወቂያ {id} ይጠቀማል።",
+    "identity_associated_software": "ይህ መሣሪያ አሁን መታወቂያ {id} ይጠቀማል። የራሱ ቁልፍ በሃርድዌሩ ሳይሆን በሶፍትዌር ውስጥ ተቀምጧል።",
     "identity_revoke": "ሻር",
     "identity_revoke_confirm": "ይህን ቁልፍ ይሰርዙ?",
     "identity_revoke_confirm_body": "ይህ መሣሪያውን ከራስህ ያስወግዳል። ከእንግዲህ እንደ አንተ መስራት አይችልም። ለተሰረቀ መሣሪያ በተረፈ መሣሪያ ፈርም — ፈጽሞ በጠፋው አይደለም።",

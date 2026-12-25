@@ -2895,6 +2895,7 @@
     "identity_portable_made": "Kunci portabel telah dibuat. Letaknya di {folder}.",
     "identity_associate_folder": "Pilih folder berisi kunci portabel terlebih dahulu.",
     "identity_associated": "Perangkat ini sekarang memakai ID {id}.",
+    "identity_associated_software": "Perangkat ini sekarang memakai ID {id}. Kuncinya sendiri disimpan dalam perangkat lunak, bukan di perangkat kerasnya.",
     "identity_revoke": "Cabut",
     "identity_revoke_confirm": "Cabut kunci ini?",
     "identity_revoke_confirm_body": "Ini menghapus perangkat tersebut dari diri Anda. Ia tidak lagi dapat bertindak sebagai Anda. Untuk perangkat yang dicuri, tandatangani dengan perangkat yang masih ada — jangan pernah dengan yang hilang.",

@@ -599,7 +599,9 @@ class IdentityManagementViewModel(
         viewModelScope.launch {
             try {
                 val result = devices.associate(sourceDir, device)
-                _notice.value = LocalizationHelper.getString("mobile.identity_associated", mapOf("id" to ai.ciris.mobile.shared.ceg.shortKey(result.associatedKeyId ?: result.alias.orEmpty())))
+                _notice.value = LocalizationHelper.getString(
+                    // Where the key was not sealed in the hardware, which the person chose after it could not be, that is said.
+                    if (result.deviceCustody == "software") "mobile.identity_associated_software" else "mobile.identity_associated", mapOf("id" to ai.ciris.mobile.shared.ceg.shortKey(result.associatedKeyId ?: result.alias.orEmpty())))
                 load()
             } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[associateFedId] ${errorForLog(e)}")

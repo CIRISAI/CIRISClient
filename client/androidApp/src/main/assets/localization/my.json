@@ -3176,6 +3176,7 @@
     "identity_portable_made": "သယ်ဆောင်နိုင်သော key ကို ဖန်တီးပြီးပါပြီ။ ၎င်းသည် {folder} တွင် ရှိပါသည်။",
     "identity_associate_folder": "ဦးစွာ သယ်ဆောင်နိုင်သော key ပါသည့် ဖိုင်တွဲကို ရွေးပါ။",
     "identity_associated": "ဤ device သည် ယခု ID {id} ကို အသုံးပြုနေပါသည်။",
+    "identity_associated_software": "ဤ device သည် ယခု ID {id} ကို အသုံးပြုနေပါသည်။ ၎င်း၏ ကိုယ်ပိုင် key ကို hardware တွင်မဟုတ်ဘဲ software တွင် သိမ်းထားပါသည်။",
     "identity_revoke": "ရုပ်သိမ်းပါ",
     "identity_revoke_confirm": "ဤ key ကို ရုပ်သိမ်းမည်လော။",
     "identity_revoke_confirm_body": "ဤသည်က စက်ကို သင်၏ self မှ ဖယ်ရှားသည်။ ၎င်းသည် သင်အဖြစ် လုပ်ဆောင်၍ မရတော့ပါ။ ခိုးခံရသော စက်အတွက် ကျန်ရှိသော စက်ဖြင့် လက်မှတ်ရေးထိုးပါ — ပျောက်ဆုံးသွားသည့်စက်ဖြင့် ဘယ်တော့မှ မလုပ်ပါနှင့်။",

@@ -2535,6 +2535,7 @@
     "identity_portable_made": "Se creó la clave portátil. Está en {folder}.",
     "identity_associate_folder": "Primero elige la carpeta con la clave portátil.",
     "identity_associated": "Este dispositivo usa ahora el ID {id}.",
+    "identity_associated_software": "Este dispositivo usa ahora el ID {id}. Su propia clave se guarda en software, no en su hardware.",
     "identity_revoke": "Revocar",
     "identity_revoke_confirm": "¿Revocar esta clave?",
     "identity_revoke_confirm_body": "Esto elimina el dispositivo de tu yo. Ya no podrá actuar como tú. Para un dispositivo robado, firma con un dispositivo superviviente — nunca con el perdido.",

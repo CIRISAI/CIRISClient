@@ -2504,6 +2504,7 @@
     "identity_portable_made": "The portable key was made. It is in {folder}.",
     "identity_associate_folder": "Choose the folder with the portable key first.",
     "identity_associated": "This device now uses the ID {id}.",
+    "identity_associated_software": "This device now uses the ID {id}. Its own key is kept in software, not in its hardware.",
     "identity_revoke": "Revoke",
     "identity_revoke_confirm": "Revoke this key?",
     "identity_revoke_confirm_body": "This removes the device from your self. It can no longer act as you. For a stolen device, sign with a surviving device — never the lost one.",
