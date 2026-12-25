@@ -722,7 +722,7 @@ private fun AdapterFacts(key: String, details: AdapterDetailsData) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = DisplayNames.humanizeConfigKey(name),
+                        text = name, // as the assistant names it, and as it is typed when an adapter is added
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
