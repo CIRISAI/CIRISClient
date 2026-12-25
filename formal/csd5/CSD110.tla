@@ -149,12 +149,6 @@ Press_refresh ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_devices(Ask_inbox(Ask_notes(Ask_rooms(st))))}}
 
-Press_left_dismiss ==
-    /\ st.sheet = "none"
-    /\ TRUE
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_load_agent ==
     /\ st.sheet = "none"
     /\ (st.x_mode = "agent")
@@ -269,7 +263,6 @@ Next ==
     \/ Cancel_start
     \/ Pick_filter
     \/ Press_refresh
-    \/ Press_left_dismiss
     \/ Press_load_agent
     \/ Press_found_open
     \/ Press_found_cancel

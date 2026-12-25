@@ -162,16 +162,7 @@ row does not say what the room is (CIRISServer#1027). Its group page, with its
 rule, its members and Leave, is CSD-103's, the one page of every group
 (CSD-149 §6.3, 5). A person reaches it from the chat's details (CSD-091) and
 from the group's row on People (CSD-005), not from this list: a row here opens
-the conversation.
-
-**After leaving**, the list says so once (`txt_community_chats_left`), until it is dismissed or
-the person goes on, because leaving is one step and a slip needs a way back. What is true was read in
-the server's source (0.7.8, `src/communities.rs`): in a group that somebody is still in, every member
-may invite, whoever founded it: "You left {name}. Someone there can invite you again." Where the
-person was alone in it, or how many isn't known here, only "You left {name}." Into a chat of two
-nobody can be invited (`community.pair_room_fixed`): "You left the chat with {name}."
-
-**Leave is on every row's conversation** (CSD-091 `leave`,
+the conversation. **Leave is on every row's conversation** (CSD-091 `leave`,
 `btn_chat_leave`): a two-person chat, a group's room, a community's and an
 affiliation's alike, because a person can always leave a room (the owner's
 ruling, CIRISServer#1071).
@@ -677,9 +668,6 @@ instances:
   - {id: room_people, primitive: FieldRow, of: rooms, per: room, present: "room_row and not rooms.two", was: "txt_community_chats_room_people.$key"}
   - {id: unfinished, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.unfinished", was: "txt_community_chats_unfinished.$key"}
   - {id: remove_result, primitive: FieldRow, present: "remove_result != none"}
-  # A chat was just left (CSD-091 `leave`): what, and how to come back, once. It comes from that page, and the model has no
-  # state for it: it stands beside everything else, asks nothing and changes nothing here.
-  - {id: left, primitive: FieldRow}
   - {id: not_a_contact, primitive: FieldRow, of: rooms, per: room, present: "room_row and rooms.pair and not rooms.contact and not rooms.stays and not rooms.unfinished", was: "txt_community_chats_not_a_contact.$key"}
   - id: notes
     primitive: StateBlock
@@ -777,7 +765,6 @@ acts:
   # read keeps the rows, and one that fails keeps them under a line that says so (gap `poll-keeps-answer`; a model
   # limit, CSD5 section 6, as CSD-005 has it). Not a control when the list opens or reads itself.
   - {id: refresh, effect: [{ask: rooms}, {ask: notes}, {ask: inbox}, {ask: devices}], was: btn_community_chats_refresh}
-  - {id: left_dismiss, effect: []}
   # The agent's conversation is asked only where an agent is attached. Not a control.
   - {id: load_agent, present: "mode = agent", effect: [{ask: agent}]}
   - {id: found_open, present: "not founding and not picking", effect: [{set: {founding: true}}], was: btn_community_create_open}

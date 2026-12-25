@@ -299,14 +299,6 @@ class ChatsViewModel(
     private val _rooms = MutableStateFlow<ChatsRead<List<CommunityRoom>>>(ChatsRead.NotAsked)
     val rooms: StateFlow<ChatsRead<List<CommunityRoom>>> = _rooms.asStateFlow()
 
-    private val _left = MutableStateFlow<ai.ciris.mobile.shared.models.chat.LeftChat?>(null)
-
-    /** The chat that was just left: the list says so once, until it is dismissed or the person goes on. */
-    val left: StateFlow<ai.ciris.mobile.shared.models.chat.LeftChat?> = _left.asStateFlow()
-
-    fun tellLeft(chat: ai.ciris.mobile.shared.models.chat.LeftChat) { _left.value = chat }
-    fun leftSeen() { _left.value = null }
-
     private val _notes = MutableStateFlow<ChatsRead<NoteListing>>(ChatsRead.NotAsked)
     val notes: StateFlow<ChatsRead<NoteListing>> = _notes.asStateFlow()
 
@@ -692,7 +684,6 @@ class ChatsViewModel(
         epoch++
         polling?.cancel()
         pollingBeside?.cancel()
-        _left.value = null
         _rooms.value = ChatsRead.NotAsked
         _notes.value = ChatsRead.NotAsked
         _agent.value = ChatsRead.NotAsked
