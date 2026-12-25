@@ -84,13 +84,13 @@ class NetworkContentFetchTest {
             runBlocking {
                 val vm = NetworkContentViewModel(CIRISApiClient(url)).also { made += it }
                 vm.loadPeers()
-                assertEquals(true, vm.peersLoading.value)
-                awaitThat("the peers' read to end") { !vm.peersLoading.value }
+                assertEquals(Reading.Pending, vm.peers.value)
+                awaitThat("the peers' read to end") { vm.peers.value != Reading.Pending }
                 vm.selectPeer(peer)
                 vm.setContentId(cid)
                 vm.fetch()
-                assertEquals(listOf(true, false), listOf(vm.fetching.value, vm.peersLoading.value), "going back to the peers shows them")
-                awaitThat("the fetch to end") { !vm.fetching.value }
+                assertEquals(listOf(true, false), listOf(vm.content.value, vm.peers.value).map { it == Reading.Pending }, "going back to the peers shows them")
+                awaitThat("the fetch to end") { vm.content.value != Reading.Pending }
             }
         } finally {
             server.stop(0)
@@ -109,12 +109,12 @@ class NetworkContentFetchTest {
                 vm.setContentId(cid)
                 vm.fetch()
                 vm.fetch()
-                awaitThat("the fetch to end") { !vm.fetching.value }
+                awaitThat("the fetch to end") { vm.content.value != Reading.Pending }
                 assertEquals(1, hits.count { it == "POST /v1/federation/content/$cid" }, "requests seen: $hits")
 
                 // Once it has ended, a new tap is a new fetch.
                 vm.fetch()
-                awaitThat("the second fetch to end") { !vm.fetching.value }
+                awaitThat("the second fetch to end") { vm.content.value != Reading.Pending }
                 assertEquals(2, hits.count { it == "POST /v1/federation/content/$cid" })
             }
         } finally {

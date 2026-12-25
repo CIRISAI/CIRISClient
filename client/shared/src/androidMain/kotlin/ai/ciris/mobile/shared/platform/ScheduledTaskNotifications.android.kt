@@ -544,7 +544,7 @@ class TaskExecutionWorker(
         val taskId = inputData.getString("task_id") ?: return Result.failure()
         val title = inputData.getString("title") ?: "Scheduled Task"
 
-        PlatformLogger.i("TaskExecutionWorker", "Executing scheduled task: $taskId - $title")
+        PlatformLogger.i("TaskExecutionWorker", "Executing scheduled task: $taskId")
 
         // Show notification that task is starting
         ScheduledTaskNotifications.showImmediateNotification(

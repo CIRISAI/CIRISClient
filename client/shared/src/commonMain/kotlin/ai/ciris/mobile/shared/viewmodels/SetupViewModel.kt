@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -258,7 +257,9 @@ class SetupViewModel(
 
     private val node: SetupNode = nodeOverride ?: ClientSetupNode(apiClient, nodeEditionProvider)
 
-    private fun update(f: (SetupUiState) -> SetupUiState) = _state.update(f)
+    private fun update(f: (SetupUiState) -> SetupUiState) {
+        _state.value = f(_state.value)
+    }
 
     // ═════════════════════════════════════ Editing ═════════════════════════════════════════════
 
@@ -319,7 +320,7 @@ class SetupViewModel(
         val url = node.heldSignInUrl(provider, nonce)
         update { it.copy(held = HeldSignInState(HeldSignInPhase.WAITING, provider, url)) }
         val opened = try { openBrowser(url) } catch (e: Exception) { false }
-        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"}, url=$url)")
+        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"})")
         if (!opened) update { it.copy(held = it.held.copy(browserOpened = false)) }
         heldJob = viewModelScope.launch {
             val result = ai.ciris.mobile.shared.auth.collectBrowserSignIn(
@@ -470,11 +471,10 @@ class SetupViewModel(
     fun back() {
         val s = _state.value
         if (s.apply.phase == ApplyPhase.RUNNING) return
-        // From a stopped Apply only to step 1, and only where the CIRIS ID was refused (its name) or the request to the
-        // other device ended without joining (its code). Every answer stays; the next Apply is a first one, because this
-        // one did nothing on the node.
-        if (s.apply.identityRefused || s.apply.joinEnded) {
-            PlatformLogger.i(TAG, "${if (s.apply.joinEnded) "the join ended" else "the CIRIS ID was refused on this device"}; back to step 1")
+        // From a stopped Apply only to the name, and only where the CIRIS ID was refused. Every answer stays; the next
+        // Apply is a first one, because this one did nothing on the node.
+        if (s.apply.identityRefused) {
+            PlatformLogger.i(TAG, "the CIRIS ID was refused on this device; back to step 1")
             update { it.copy(step = WizardStep.YOU, markMissing = false, apply = ApplyState()) }
             return
         }
@@ -1023,6 +1023,8 @@ class SetupViewModel(
         const val PREF_DEVICE_NAME = "device_friendly_name"
         /** A claim got no answer and the owner read got none either. */
         const val CLAIM_NOT_KNOWN = "claim.not_known"
+        /** The claim did not settle within the item's wait. */
+        const val CLAIM_SETTLE_TIMEOUT = "claim.settle_timeout"
         /** An item not sent for want of an owner session. */
         const val NO_OWNER_SESSION = "setup.no_owner_session"
         /** A follow-up that did not answer within the item's wait. */
@@ -1034,8 +1036,6 @@ class SetupViewModel(
         const val ADD_DEVICE_JOIN_IN_FLIGHT = "add_device.join_in_flight"
         const val ADD_DEVICE_UNREACHABLE = "add_device.unreachable"
         const val ADD_DEVICE_OWNER_ROUTE_PENDING = "add_device.owner_route_pending"
-        /** This device runs without its mesh, so it can hold no request. */
-        const val ADD_DEVICE_NO_TRANSPORT = "add_device.no_transport"
         // The held sign-in's ends (CIRISServer#980). The node's ids are English on the wire (KNOWN_UNLOCALIZED), so
         // each has the client's own sentence under `mobile.auth_oauth_*`.
         const val HOLD_EXPIRED = "auth.oauth.hold_expired"

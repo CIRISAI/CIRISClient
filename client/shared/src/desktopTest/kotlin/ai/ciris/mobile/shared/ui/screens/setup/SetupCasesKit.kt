@@ -13,7 +13,6 @@ import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.PageThread
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
 import ai.ciris.mobile.shared.viewmodels.ApplyItem
 import ai.ciris.mobile.shared.viewmodels.FakeCIRISApiClientForBilling
@@ -35,15 +34,16 @@ import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.scene.ComposeSceneContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.Json
 import org.jetbrains.skia.Surface
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -93,22 +93,17 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
             override fun onLayoutChange(semanticsOwner: SemanticsOwner, semanticsNodeId: Int) = Unit
         }
     }
-    private val scene = PageThread.run {
-        CanvasLayersComposeScene(
-            density = Density(1f),
-            size = IntSize(width, height),
-            coroutineContext = PageThread,
-            composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
-        ).also { it.setContent(content) }
-    }
+    private val scene = CanvasLayersComposeScene(
+        density = Density(1f),
+        size = IntSize(width, height),
+        composeSceneContext = object : ComposeSceneContext { override val platformContext: PlatformContext get() = platform },
+    ).also { it.setContent(content) }
     private var at = 0L
 
     /** Draw on, about 16 ms of the page's own clock a frame. */
     fun frames(n: Int) = repeat(n) {
-        PageThread.run {
-            surface.canvas.clear(0)
-            scene.render(surface.canvas.asComposeCanvas(), at)
-        }
+        surface.canvas.clear(0)
+        scene.render(surface.canvas.asComposeCanvas(), at)
         at += 16_000_000L
     }
 
@@ -122,6 +117,16 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
         owners.forEach { read(it.unmergedRootSemanticsNode, within = tag == null) }
     }
 
+    /** How each text inside [tag] was laid out, from top to bottom. */
+    fun layouts(tag: String): List<TextLayoutResult> = buildList {
+        fun read(node: SemanticsNode, within: Boolean) {
+            val here = within || node.config.getOrNull(SemanticsProperties.TestTag) == tag
+            if (here) node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(this)
+            node.children.forEach { read(it, here) }
+        }
+        owners.forEach { read(it.unmergedRootSemanticsNode, within = false) }
+    }
+
     /** The tags that start with [prefix], in the page's own order: a row scrolled out of sight has no place to sort it by. */
     fun tagged(prefix: String): List<String> = buildList {
         fun read(node: SemanticsNode) {
@@ -132,7 +137,7 @@ internal class ReadableScene(width: Int, height: Int, content: @Composable () ->
     }
 
     override fun close() {
-        PageThread.run { scene.close() }
+        scene.close()
         surface.close()
     }
 }
@@ -147,11 +152,8 @@ internal class SetupCase(
     disclosure: (suspend () -> ConsentDisclosure)? = null,
     adapters: (suspend () -> List<CommunicationAdapter>)? = null,
     pollMs: Long = 5,
-    /** How long a step may stay without an answer: far more than any of it takes, but in a test about just that. */
-    itemTimeoutMs: Long = 5_000,
 ) : AutoCloseable {
-    // The add-a-device poll records from its own thread, the test from this one.
-    val node = RecordingSetupNode(CopyOnWriteArrayList())
+    val node = RecordingSetupNode()
     val join = ScriptedJoin(node.calls)
     /** What a look into a keyset folder answers; null is no answer. */
     var keyset: suspend (String) -> KeysetInspection? = { null }
@@ -179,7 +181,7 @@ internal class SetupCase(
         signInAlwaysRequired = false,
         nativeProviderSignIn = nativeProvider,
         addDevicePollMs = pollMs,
-        itemTimeoutMs = itemTimeoutMs,
+        itemTimeoutMs = 5_000,
         ownerStandingAskMs = 1,
         ownerStandingMaxAskMs = 2,
         ownerStandingWindowMs = 6,
@@ -197,7 +199,7 @@ internal class SetupCase(
         }
     }
 
-    /** The calls so far, copied: the add-a-device poll goes on writing. */
+    /** The calls so far, copied: the add-a-device poll writes into the list from its own thread. */
     val calls: List<String> get() = node.calls.toList()
     /** What was sent, in order: the calls that are not reads. */
     val sent: List<String> get() = calls.filter { it !in RecordingSetupNode.READS && it != ScriptedJoin.JOIN_READ }
@@ -217,13 +219,10 @@ internal class SetupCase(
     /** The provider's sign-in, kept on this device as the platform's control does it. */
     fun holdProvider() = vm.holdProviderSignIn("google", "id-token", "sub-1", "ada@example.com", "Ada Lovelace")
 
-    /**
-     * The other device's code typed ([code]; null types none, as after a request that was already out) and nothing sent
-     * yet, the other questions answered, and Review open.
-     */
-    fun joining(traces: Boolean = false, code: String? = CODE) {
+    /** The other device's code typed and nothing sent yet, the other questions answered, and Review open. */
+    fun joining(traces: Boolean = false) {
         vm.chooseIdentityPath(IdentityPath.EXISTING)
-        code?.let { vm.setAddDeviceContact(it) }
+        vm.setAddDeviceContact("CIRIS-V4-OTHER")
         rest(traces)
     }
 
@@ -309,8 +308,6 @@ internal class SetupCase(
         const val APPLY = "step_setup_review__next.review"
         const val OPEN = APPLY
         const val BACK = "step_setup_review__back.review"
-        /** The code of the other device, as [joining] types it. */
-        const val CODE = "CIRIS-V4-OTHER"
         /** Far more than any of it takes: a busy machine is no failure. */
         private const val LIMIT_NS = 20_000_000_000L
         /** The word beside each line, by the line's state. */

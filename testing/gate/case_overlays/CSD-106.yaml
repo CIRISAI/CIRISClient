@@ -16,7 +16,7 @@ merge:
   inputs:
     reads:
       inbox:
-        asked: [open]                 # InvitesScreens.kt:87, as the page opens
+        asked: [open]                 # InvitationsInbox, as the page opens
         answers:
           populated: {real: invite, carries: {kind: listed, place: both, affil: false, expires: true}}
           empty:     {absent: invite, carries: {kind: listed, place: none, affil: false, expires: false}}
@@ -25,10 +25,8 @@ merge:
     writes:
       accept:
         refused: {status: 409, keyed_on: reason_id, reasons: [membership.answered_on_another_device]}      # membership_invites.rs:226
-      # the app still asks first where the card has one press (gap `decline-confirmed`, CIRISClient#719)
       decline:
         refused: {status: 404, keyed_on: reason_id, reasons: [membership.invite_not_found]}                # rooms.rs:7758
-        then_press: [btn_invitation_answer_decline_confirm]
         # a home has one invitation to a group, and `accept` = done takes it: so the yes to a decline is said for the node (232-240)
         done:
           status: 200

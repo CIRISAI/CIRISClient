@@ -30,9 +30,11 @@ import androidx.compose.ui.Modifier
  * render it without its caller threading a second parameter through.
  */
 sealed interface ReadFailure {
+    /** What the system said, in its own words: for the log, and never drawn on a page (CSD-149 §2.2). */
     val detail: String?
 
-    data class NotOnThisNode(override val detail: String? = null) : ReadFailure
+    /** [because]: the sentence for the reason the device gave, when it gave one. */
+    data class NotOnThisNode(override val detail: String? = null, val because: String? = null) : ReadFailure
 
     /** [because]: the sentence for a cause the device named itself (a 5xx with a reason id), when there is one. */
     data class Failed(override val detail: String?, val because: String? = null) : ReadFailure
@@ -90,9 +92,20 @@ fun ReadFailure.listState(notOnThisNode: String, failedTitle: String, failedBody
         is ReadFailure.NotOnThisNode -> ListState.Empty(notOnThisNode, glyph = GlyphName.INFO)
         is ReadFailure.Refused -> ListState.Empty(said, glyph = GlyphName.LOCK)
         is ReadFailure.Failed ->
-            if (because != null) ListState.Error(title = said, detail = detail)
-            else ListState.Error(title = failedTitle, body = failedBody, detail = detail)
+            if (because != null) ListState.Error(title = said)
+            else ListState.Error(title = failedTitle, body = failedBody)
     }
+
+/**
+ * A read that gave nothing, for a page that names the tag itself: the sentence for the reason the device gave, else that
+ * it couldn't be read.
+ */
+@Composable
+fun ReadFailure.inWords(): ListState {
+    val reason = (this as? ReadFailure.Refused)?.textKey ?: (this as? ReadFailure.Failed)?.because
+    return if (reason != null) ListState.Error(localizedString(reason))
+    else ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body"))
+}
 
 /**
  * Renders a [ReadFailure]. Tags: `<tagPrefix>_not_on_this_node` for an absent
@@ -124,7 +137,7 @@ fun ReadFailureBlock(
     val reason = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
     StateBlock(
         state = failure.listState(
-            notOnThisNode = notOnThisNode,
+            notOnThisNode = (failure as? ReadFailure.NotOnThisNode)?.because?.let { localizedString(it) } ?: notOnThisNode,
             failedTitle = localizedString("mobile.state_read_failed"),
             failedBody = failedBody,
             said = reason?.let { localizedString(it) }.orEmpty(),

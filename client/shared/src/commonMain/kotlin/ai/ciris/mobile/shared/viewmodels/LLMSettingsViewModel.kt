@@ -1,17 +1,25 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.RuntimeActionDeclined
 import ai.ciris.mobile.shared.models.DistributionStrategy
 import ai.ciris.mobile.shared.models.LlmBusStatus
 import ai.ciris.mobile.shared.models.LlmProviderStatus
 import ai.ciris.mobile.shared.models.ProviderPriority
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -23,35 +31,50 @@ data class LlmAdapterItem(
     val adapterType: String,
     val isRunning: Boolean,
     val servicesRegistered: List<String>,
-    val description: String
 )
+
+/** Whether an adapter brings a model: a service of it is the LLM one (`LLM`, or `global:llm:<class>` for all handlers). */
+internal fun bringsModel(servicesRegistered: List<String>): Boolean =
+    servicesRegistered.any { service -> service.split(':').any { it.equals("LLM", ignoreCase = true) } }
+
+/**
+ * One read of this screen, as far as it has come (CSD-021 §2.1). Asking again drops the old answer first, so nothing is
+ * drawn from an answer that is not there: not a figure, not "none", not a switch.
+ */
+sealed interface LlmRead<out T> {
+    data object Idle : LlmRead<Nothing>
+    data object Loading : LlmRead<Nothing>
+    data class Ok<T>(val value: T) : LlmRead<T>
+    data class Failed(val failure: ReadFailure) : LlmRead<Nothing>
+}
+
+/** What was answered; null before it, while the read is out, and after it failed. */
+fun <T> LlmRead<T>.answer(): T? = (this as? LlmRead.Ok)?.value
+
+/** The word of the block's state tag. A list that ANSWERED with nothing is `empty`, and no other. */
+fun LlmRead<*>.stateWord(): String = when (this) {
+    LlmRead.Idle -> "idle"
+    LlmRead.Loading -> "loading"
+    is LlmRead.Failed -> "error"
+    is LlmRead.Ok<*> -> if ((value as? List<*>)?.isEmpty() == true) "empty" else "populated"
+}
+
+/** The parts of the page that each say what their last write came to, in a line of their own. */
+enum class LlmPart { SECTIONS, ADD, ADVANCED }
 
 /**
  * LLM Settings ViewModel
  *
  * Manages LLM Bus runtime configuration:
  * - Bus status and provider list
- * - LLM-capable adapters with CRUD
+ * - LLM-capable adapters: reload and remove
  * - Distribution strategy
  * - Circuit breaker management
  * - Provider priority management
- * - Local server discovery
+ * - CIRIS hosted AI, off and on again
  *
- * Follows the Adapters page patterns:
- * - Operation coalescing (prevent concurrent ops)
- * - Transient status messages with auto-dismiss
- * - Lazy detail loading with caching
+ * One write at a time. A write that is not done says so in the part of the page it was made in.
  */
-/** What a list read on this screen came back as. Error is never drawn as empty. */
-enum class LlmReadState { POPULATED, EMPTY, ERROR }
-
-/** CSD-021 §2: a failed read is ERROR even though it left the list empty. */
-fun llmReadState(isEmpty: Boolean, error: String?): LlmReadState = when {
-    error != null -> LlmReadState.ERROR
-    isEmpty -> LlmReadState.EMPTY
-    else -> LlmReadState.POPULATED
-}
-
 class LLMSettingsViewModel(
     private val apiClient: CIRISApiClient,
     /** `GET /v1/auth/owner-hint`: how this node's owner signs in. Null is a failed read or no owner. */
@@ -62,7 +85,9 @@ class LLMSettingsViewModel(
 
     companion object {
         private const val TAG = "LLMSettingsViewModel"
-        private const val MESSAGE_DISMISS_DELAY_MS = 3000L
+
+        /** How long a line on a write stays: it is a sentence or two, and names a reason. */
+        const val SAID_FOR_MS = 10_000L
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -76,55 +101,28 @@ class LLMSettingsViewModel(
         }
     }
 
-    private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
     private fun logWarn(method: String, message: String) = log("WARN", method, message)
-    private fun logError(method: String, message: String) = log("ERROR", method, message)
 
     // ========== State Flows ==========
 
-    // LLM Bus aggregate status
-    private val _llmBusStatus = MutableStateFlow<LlmBusStatus?>(null)
-    val llmBusStatus: StateFlow<LlmBusStatus?> = _llmBusStatus.asStateFlow()
-
-    // LLM-capable adapters
-    private val _llmAdapters = MutableStateFlow<List<LlmAdapterItem>>(emptyList())
-    val llmAdapters: StateFlow<List<LlmAdapterItem>> = _llmAdapters.asStateFlow()
-
-    // LLM Providers with metrics and circuit breaker state
-    private val _llmProviders = MutableStateFlow<List<LlmProviderStatus>>(emptyList())
-    val llmProviders: StateFlow<List<LlmProviderStatus>> = _llmProviders.asStateFlow()
-
-    // Why the last adapter / provider read FAILED, or null when it answered.
-    // An empty list with a reason is not "none" (CSD-021 §2).
-    private val _llmAdaptersError = MutableStateFlow<String?>(null)
-    val llmAdaptersError: StateFlow<String?> = _llmAdaptersError.asStateFlow()
-    private val _llmProvidersError = MutableStateFlow<String?>(null)
-    val llmProvidersError: StateFlow<String?> = _llmProvidersError.asStateFlow()
-
-    // Loading state
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    // The page's reads. Hosted AI's own is whether it is allowed (`disabled: false`).
+    private val _busRead = MutableStateFlow<LlmRead<LlmBusStatus>>(LlmRead.Idle)
+    val busRead: StateFlow<LlmRead<LlmBusStatus>> = _busRead.asStateFlow()
+    private val _adaptersRead = MutableStateFlow<LlmRead<List<LlmAdapterItem>>>(LlmRead.Idle)
+    val adaptersRead: StateFlow<LlmRead<List<LlmAdapterItem>>> = _adaptersRead.asStateFlow()
+    private val _providersRead = MutableStateFlow<LlmRead<List<LlmProviderStatus>>>(LlmRead.Idle)
+    val providersRead: StateFlow<LlmRead<List<LlmProviderStatus>>> = _providersRead.asStateFlow()
+    private val _hostedRead = MutableStateFlow<LlmRead<Boolean>>(LlmRead.Idle)
+    val hostedRead: StateFlow<LlmRead<Boolean>> = _hostedRead.asStateFlow()
 
     // Operation in progress (prevents concurrent operations)
     private val _operationInProgress = MutableStateFlow(false)
     val operationInProgress: StateFlow<Boolean> = _operationInProgress.asStateFlow()
 
-    // Error message
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
-
-    // Success/status message (transient, auto-dismisses)
-    private val _successMessage = MutableStateFlow<String?>(null)
-    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
-
-    // Discovered local servers
-    private val _discoveredServers = MutableStateFlow<List<DiscoveredLlmServer>>(emptyList())
-    val discoveredServers: StateFlow<List<DiscoveredLlmServer>> = _discoveredServers.asStateFlow()
-
-    // Discovery in progress
-    private val _isDiscovering = MutableStateFlow(false)
-    val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
+    /** What the last write of each part came to, while its line stays: declined, or not known. A done one says nothing. */
+    private val _said = MutableStateFlow<Map<LlmPart, AssistantSaid>>(emptyMap())
+    val said: StateFlow<Map<LlmPart, AssistantSaid>> = _said.asStateFlow()
 
     // Section expansion states
     private val _statusExpanded = MutableStateFlow(true)
@@ -145,10 +143,6 @@ class LLMSettingsViewModel(
     private val _advancedExpanded = MutableStateFlow(false)
     val advancedExpanded: StateFlow<Boolean> = _advancedExpanded.asStateFlow()
 
-    // CIRIS Services enabled state (loaded from config)
-    private val _cirisServicesEnabled = MutableStateFlow(true)
-    val cirisServicesEnabled: StateFlow<Boolean> = _cirisServicesEnabled.asStateFlow()
-
     /**
      * Whether hosted AI may be turned on here (CIRISClient#389): only for an owner who signed in with
      * Google or Apple. UNKNOWN until the node says how its owner signs in.
@@ -158,6 +152,7 @@ class LLMSettingsViewModel(
 
     /** Ask the node how its owner signs in. A failed read leaves UNKNOWN: nothing offered, nothing claimed. */
     suspend fun readHostedAiOffer() {
+        _hostedAiOffer.value = HostedAiOffer.UNKNOWN
         _hostedAiOffer.value = try {
             hostedAiOfferFor(ownerHint())
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -167,103 +162,30 @@ class LLMSettingsViewModel(
         }
     }
 
-    // Provider pending delete confirmation (for system providers)
+    // The adapter, and the provider, whose removal is being asked about
+    private val _adapterPendingRemoval = MutableStateFlow<LlmAdapterItem?>(null)
+    val adapterPendingRemoval: StateFlow<LlmAdapterItem?> = _adapterPendingRemoval.asStateFlow()
     private val _providerPendingDelete = MutableStateFlow<String?>(null)
     val providerPendingDelete: StateFlow<String?> = _providerPendingDelete.asStateFlow()
 
     // ========== Initialization ==========
 
     /**
-     * Load LLM Bus status, adapters, and provider list.
+     * The page is opened (CIRISClient#701): nothing is read yet, nothing half asked about, no outcome of the last visit.
+     * What was opened stays open (CSD-021), and a write that is still out goes on.
      */
-    fun loadStatus() {
-        val method = "loadStatus"
-        logInfo(method, "Loading LLM Bus status...")
-
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                readHostedAiOffer()
-                // Load CIRIS services enabled state from backend
-                val cirisEnabled = try {
-                    apiClient.getCirisServicesStatus()
-                } catch (e: Exception) {
-                    logWarn(method, "Failed to fetch CIRIS services status: ${e.message}")
-                    true // Default to enabled if we can't check
-                }
-                _cirisServicesEnabled.value = cirisEnabled
-                logInfo(method, "CIRIS services enabled: $cirisEnabled")
-
-                // Load adapters that provide LLM services
-                // Filter by services_registered containing "LLM" (dynamic detection)
-                _llmAdaptersError.value = null
-                _llmProvidersError.value = null
-                val adapters = try {
-                    val allAdapters = apiClient.listAdapters()
-                    // Filter to adapters that have registered LLM service
-                    allAdapters.adapters
-                        .filter { adapter ->
-                            adapter.servicesRegistered.any { service ->
-                                service.equals("LLM", ignoreCase = true)
-                            }
-                        }
-                        .map { adapter ->
-                            LlmAdapterItem(
-                                adapterId = adapter.adapterId,
-                                adapterType = adapter.adapterType,
-                                isRunning = adapter.isRunning,
-                                servicesRegistered = adapter.servicesRegistered,
-                                description = getAdapterDescription(adapter.adapterType)
-                            )
-                        }
-                } catch (e: Exception) {
-                    logWarn(method, "Failed to fetch adapters: ${e.message}")
-                    _llmAdaptersError.value = e.message ?: "unknown error"
-                    emptyList()
-                }
-                _llmAdapters.value = adapters
-                logInfo(method, "Loaded ${adapters.size} LLM adapters (filtered by LLM service)")
-
-                val busStatus = try {
-                    apiClient.getLlmBusStatus()
-                } catch (e: Exception) {
-                    logWarn(method, "Failed to fetch LLM Bus status: ${e.message}")
-                    null
-                }
-
-                val providers = try {
-                    apiClient.getLlmProviders()
-                } catch (e: Exception) {
-                    logWarn(method, "Failed to fetch LLM providers: ${e.message}")
-                    _llmProvidersError.value = e.message ?: "unknown error"
-                    emptyList()
-                }
-
-                _llmBusStatus.value = busStatus
-                _llmProviders.value = providers
-
-                logInfo(method, "Loaded LLM Bus: strategy=${busStatus?.distributionStrategyLabel}, " +
-                        "providers=${providers.size}")
-            } catch (e: Exception) {
-                logError(method, "Failed to load LLM Bus status: ${e.message}")
-                _errorMessage.value = "Failed to load LLM status: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+    fun enter() {
+        LlmPart.entries.forEach { say(it, null) }
+        loadStatus()
     }
 
-    /**
-     * Get a human-readable description for an adapter type.
-     */
-    private fun getAdapterDescription(adapterType: String): String {
-        return when (adapterType.lowercase()) {
-            "mobile_local_llm" -> "On-device inference"
-            "api" -> "CIRIS API endpoint"
-            "discord" -> "Discord bot integration"
-            "cli" -> "Command-line interface"
-            else -> adapterType
-        }
+    /** Ask everything this view model reads: how the owner signs in, hosted AI, the adapters, the bus and the providers. */
+    fun loadStatus() {
+        askOwner()
+        askHosted()
+        askAdapters()
+        askBus()
+        askProviders()
     }
 
     /**
@@ -271,17 +193,100 @@ class LLMSettingsViewModel(
      */
     fun refresh() = loadStatus()
 
-    /**
-     * Show a transient success message that auto-dismisses.
-     */
-    private fun showTransientMessage(message: String) {
-        _successMessage.value = message
-        viewModelScope.launch {
-            delay(MESSAGE_DISMISS_DELAY_MS)
-            if (_successMessage.value == message) {
-                _successMessage.value = null
+    // The question that is out for each read; asking again lets the older one go, its answer included.
+    private val asking = mutableMapOf<String, Job>()
+
+    private fun <T> ask(what: String, into: MutableStateFlow<LlmRead<T>>, read: suspend () -> T) {
+        asking.remove(what)?.cancel()
+        into.value = LlmRead.Loading
+        asking[what] = viewModelScope.launch {
+            into.value = try {
+                LlmRead.Ok(read())
+            } catch (e: CancellationException) {
+                failedUnlessLetGo(e)
+            } catch (e: Exception) {
+                logWarn("ask", "$what was not answered: ${e::class.simpleName}: ${e.message}")
+                LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
             }
         }
+    }
+
+    /** A time limit inside a call looks like a cancellation too, and is a call that got no answer. */
+    private suspend fun failedUnlessLetGo(e: CancellationException): LlmRead.Failed {
+        if (!currentCoroutineContext().isActive) throw e
+        return LlmRead.Failed(ReadFailure.Failed(null))
+    }
+
+    private fun askOwner() {
+        asking.remove("owner")?.cancel()
+        asking["owner"] = viewModelScope.launch { readHostedAiOffer() }
+    }
+
+    private fun askHosted() = ask("hosted", _hostedRead) { apiClient.getCirisServicesStatus() }
+
+    // A row goes with the answer it came from, and what was being asked about it goes with the row.
+    private fun askAdapters() {
+        _adapterPendingRemoval.value = null
+        ask("adapters", _adaptersRead) {
+            apiClient.listAdapters().adapters
+                .filter { bringsModel(it.servicesRegistered) }
+                .map { LlmAdapterItem(it.adapterId, it.adapterType, it.isRunning, it.servicesRegistered) }
+        }
+    }
+
+    private fun askBus() = ask("bus", _busRead) { apiClient.getLlmBusStatus() }
+
+    private fun askProviders() {
+        _providerPendingDelete.value = null
+        ask("providers", _providersRead) { apiClient.getLlmProviders() }
+    }
+
+    // ========== Writes ==========
+
+    private val linesUp = mutableMapOf<LlmPart, Job>()
+
+    /** Put up the line of [part], for as long as it stays; null takes it down. */
+    private fun say(part: LlmPart, what: AssistantSaid?) {
+        linesUp.remove(part)?.cancel()
+        _said.update { if (what == null) it - part else it + (part to what) }
+        if (what != null) linesUp[part] = viewModelScope.launch {
+            delay(SAID_FOR_MS)
+            _said.update { it - part }
+        }
+    }
+
+    /**
+     * One write, sent once. [send] returns when the AI assistant said that it is done, and everything is read again;
+     * otherwise [part] says that it was declined, or that this isn't known, and what it may have changed is read again
+     * ([observe]). While one write is out no other starts.
+     */
+    private fun write(method: String, part: LlmPart, observe: () -> Unit, send: suspend () -> Unit) {
+        if (_operationInProgress.value) {
+            logWarn(method, "Operation already in progress")
+            return
+        }
+        _operationInProgress.value = true
+        say(part, null)
+        viewModelScope.launch {
+            try {
+                send()
+                logInfo(method, "Done")
+                loadStatus()
+            } catch (e: Exception) {
+                if (e is CancellationException && !currentCoroutineContext().isActive) throw e
+                val came = AssistantSaid.of(e)
+                logWarn(method, "Not done: ${came::class.simpleName}")
+                say(part, came)
+                observe()
+            } finally {
+                _operationInProgress.value = false
+            }
+        }
+    }
+
+    /** An answer that says it was not done is a no, with its own reason. */
+    private fun doneOrDeclined(success: Boolean, message: String?) {
+        if (!success) throw RuntimeActionDeclined(message.orEmpty())
     }
 
     // ========== Adapter CRUD ==========
@@ -289,64 +294,25 @@ class LLMSettingsViewModel(
     /**
      * Reload an adapter with its current configuration.
      */
-    fun reloadAdapter(adapterId: String) {
-        val method = "reloadAdapter"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Reloading adapter: $adapterId")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.reloadAdapter(adapterId)
-                if (result.success) {
-                    logInfo(method, "Adapter reloaded: $adapterId")
-                    showTransientMessage("Adapter reloaded")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to reload adapter: ${result.message}")
-                    _errorMessage.value = result.message ?: "Failed to reload adapter"
-                }
-            } catch (e: Exception) {
-                logError(method, "Error reloading adapter: ${e.message}")
-                _errorMessage.value = "Failed to reload adapter: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    fun reloadAdapter(adapterId: String) = write("reloadAdapter", LlmPart.SECTIONS, ::askAdapters) {
+        apiClient.reloadAdapter(adapterId).let { doneOrDeclined(it.success, it.message) }
     }
 
-    /**
-     * Remove/unload an adapter.
-     */
-    fun removeAdapter(adapterId: String) {
-        val method = "removeAdapter"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
+    /** Remove was pressed: it is asked about first, because nothing on this page puts an adapter back. */
+    fun requestRemoveAdapter(adapter: LlmAdapterItem) {
+        say(LlmPart.SECTIONS, null)
+        _adapterPendingRemoval.value = adapter
+    }
 
-        logInfo(method, "Removing adapter: $adapterId")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.removeAdapter(adapterId)
-                if (result.success) {
-                    logInfo(method, "Adapter removed: $adapterId")
-                    showTransientMessage("Adapter removed")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to remove adapter: ${result.message}")
-                    _errorMessage.value = result.message ?: "Failed to remove adapter"
-                }
-            } catch (e: Exception) {
-                logError(method, "Error removing adapter: ${e.message}")
-                _errorMessage.value = "Failed to remove adapter: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
+    fun cancelRemoveAdapter() {
+        _adapterPendingRemoval.value = null
+    }
+
+    fun confirmRemoveAdapter() {
+        val adapter = _adapterPendingRemoval.value ?: return
+        _adapterPendingRemoval.value = null
+        write("removeAdapter", LlmPart.SECTIONS, ::askAdapters) {
+            apiClient.removeAdapter(adapter.adapterId).let { doneOrDeclined(it.success, it.message) }
         }
     }
 
@@ -355,33 +321,8 @@ class LLMSettingsViewModel(
     /**
      * Update the distribution strategy for the LLM Bus.
      */
-    fun updateDistributionStrategy(strategy: DistributionStrategy) {
-        val method = "updateDistributionStrategy"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Updating distribution strategy to ${strategy.name}")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.updateLlmDistributionStrategy(strategy)
-                if (result.success) {
-                    logInfo(method, "Strategy updated: ${result.previousStrategy} -> ${result.newStrategy}")
-                    showTransientMessage("Distribution strategy updated")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to update strategy: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error updating strategy: ${e.message}")
-                _errorMessage.value = "Failed to update strategy: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    fun updateDistributionStrategy(strategy: DistributionStrategy) = write("updateDistributionStrategy", LlmPart.ADVANCED, ::askBus) {
+        apiClient.updateLlmDistributionStrategy(strategy).let { doneOrDeclined(it.success, it.message) }
     }
 
     // ========== Circuit Breaker Management ==========
@@ -389,33 +330,8 @@ class LLMSettingsViewModel(
     /**
      * Reset a circuit breaker for a specific provider.
      */
-    fun resetCircuitBreaker(providerName: String, force: Boolean = false) {
-        val method = "resetCircuitBreaker"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Resetting circuit breaker for $providerName (force=$force)")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.resetLlmCircuitBreaker(providerName, force)
-                if (result.success) {
-                    logInfo(method, "Circuit breaker reset: ${result.previousState} -> ${result.newState}")
-                    showTransientMessage("Protection reset for $providerName")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to reset circuit breaker: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error resetting circuit breaker: ${e.message}")
-                _errorMessage.value = "Failed to reset protection: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    fun resetCircuitBreaker(providerName: String, force: Boolean = false) = write("resetCircuitBreaker", LlmPart.ADVANCED, ::askProviders) {
+        apiClient.resetLlmCircuitBreaker(providerName, force).let { doneOrDeclined(it.success, it.message) }
     }
 
     /**
@@ -427,39 +343,14 @@ class LLMSettingsViewModel(
         recoveryTimeoutSeconds: Float? = null,
         successThreshold: Int? = null,
         timeoutDurationSeconds: Float? = null
-    ) {
-        val method = "updateCircuitBreakerConfig"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Updating CB config for $providerName")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.updateLlmCircuitBreakerConfig(
-                    providerName = providerName,
-                    failureThreshold = failureThreshold,
-                    recoveryTimeoutSeconds = recoveryTimeoutSeconds,
-                    successThreshold = successThreshold,
-                    timeoutDurationSeconds = timeoutDurationSeconds
-                )
-                if (result.success) {
-                    logInfo(method, "Circuit breaker config updated for $providerName")
-                    showTransientMessage("Protection settings updated")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to update CB config: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error updating CB config: ${e.message}")
-                _errorMessage.value = "Failed to update config: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    ) = write("updateCircuitBreakerConfig", LlmPart.ADVANCED, ::askProviders) {
+        apiClient.updateLlmCircuitBreakerConfig(
+            providerName = providerName,
+            failureThreshold = failureThreshold,
+            recoveryTimeoutSeconds = recoveryTimeoutSeconds,
+            successThreshold = successThreshold,
+            timeoutDurationSeconds = timeoutDurationSeconds
+        ).let { doneOrDeclined(it.success, it.message) }
     }
 
     // ========== Provider Priority Management ==========
@@ -470,52 +361,17 @@ class LLMSettingsViewModel(
      * @param providerName Name of the provider to update
      * @param priority New priority level
      */
-    fun updateProviderPriority(providerName: String, priority: ProviderPriority) {
-        val method = "updateProviderPriority"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Updating priority for $providerName to ${priority.name}")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.updateLlmProviderPriority(providerName, priority)
-                if (result.success) {
-                    logInfo(method, "Priority updated: ${result.previousPriority} -> ${result.newPriority}")
-                    showTransientMessage("Priority updated")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to update priority: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error updating priority: ${e.message}")
-                _errorMessage.value = "Failed to update priority: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    fun updateProviderPriority(providerName: String, priority: ProviderPriority) = write("updateProviderPriority", LlmPart.ADVANCED, ::askProviders) {
+        apiClient.updateLlmProviderPriority(providerName, priority).let { doneOrDeclined(it.success, it.message) }
     }
 
     /**
-     * Check if a provider is a system provider that requires confirmation to delete.
-     */
-    fun isSystemProvider(providerName: String): Boolean {
-        return providerName in listOf("ciris_primary", "local_primary")
-    }
-
-    /**
-     * Request deletion of a provider. For system providers, this sets the pending
-     * delete state to show a confirmation dialog.
+     * Remove was pressed on a provider. Every one is asked about first (CIRISClient#690): its key is not kept here, and one
+     * made by setup comes back only by setting up again.
      */
     fun requestDeleteProvider(providerName: String) {
-        if (isSystemProvider(providerName)) {
-            _providerPendingDelete.value = providerName
-        } else {
-            deleteProvider(providerName)
-        }
+        say(LlmPart.SECTIONS, null)
+        _providerPendingDelete.value = providerName
     }
 
     /**
@@ -526,218 +382,55 @@ class LLMSettingsViewModel(
     }
 
     /**
-     * Confirm deletion of a system provider.
+     * Confirm deletion of the provider that was asked about.
      */
     fun confirmDeleteProvider() {
         val providerName = _providerPendingDelete.value ?: return
         _providerPendingDelete.value = null
-        deleteProvider(providerName)
-    }
-
-    /**
-     * Delete/unregister a provider from the LLM Bus.
-     *
-     * @param providerName Name of the provider to delete
-     */
-    fun deleteProvider(providerName: String) {
-        val method = "deleteProvider"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Deleting provider $providerName")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = apiClient.deleteLlmProvider(providerName)
-                if (result.success) {
-                    logInfo(method, "Provider deleted: ${result.message}")
-                    showTransientMessage("Provider removed")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to delete provider: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error deleting provider: ${e.message}")
-                _errorMessage.value = "Failed to delete provider: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
-    }
-
-    // ========== Local Server Discovery ==========
-
-    /**
-     * Discover local LLM inference servers on the network.
-     */
-    fun discoverLocalServers() {
-        val method = "discoverLocalServers"
-        if (_isDiscovering.value) {
-            logWarn(method, "Discovery already in progress")
-            return
-        }
-
-        logInfo(method, "Starting local LLM server discovery...")
-        viewModelScope.launch {
-            _isDiscovering.value = true
-            try {
-                val servers = apiClient.discoverLocalLlmServers(
-                    timeoutSeconds = 5.0f,
-                    includeLocalhost = true
-                )
-                _discoveredServers.value = servers
-                logInfo(method, "Discovered ${servers.size} local LLM servers")
-                if (servers.isNotEmpty()) {
-                    showTransientMessage("Found ${servers.size} server${if (servers.size > 1) "s" else ""}")
-                } else {
-                    showTransientMessage("No local servers found")
-                }
-            } catch (e: Exception) {
-                logError(method, "Discovery failed: ${e.message}")
-                _errorMessage.value = "Discovery failed: ${e.message}"
-            } finally {
-                _isDiscovering.value = false
-            }
+        write("deleteProvider", LlmPart.SECTIONS, ::askProviders) {
+            apiClient.deleteLlmProvider(providerName).let { doneOrDeclined(it.success, it.message) }
         }
     }
 
     // ========== Add Provider ==========
 
     /**
-     * Add a discovered local server as an LLM provider.
-     *
-     * @param server The discovered server to add
-     * @param priority Priority level for the new provider
+     * Add a discovered local server as an LLM provider: its address, its label as the name, and [selectedModel] (or its
+     * only one). Every server speaks the OpenAI-compatible API (`local`), and none needs a key.
      */
     fun addDiscoveredServerAsProvider(
         server: DiscoveredLlmServer,
         priority: ProviderPriority = ProviderPriority.FALLBACK,
         selectedModel: String? = null
-    ) {
-        val method = "addDiscoveredServerAsProvider"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Adding ${server.label} as ${priority.name} provider with model: ${selectedModel ?: "auto"}")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                // Map server type to provider ID
-                val providerId = when (server.serverType.lowercase()) {
-                    "ollama" -> "local"  // Ollama uses OpenAI-compatible API
-                    "llama_cpp" -> "local"
-                    "vllm" -> "local"
-                    "lmstudio" -> "local"
-                    "localai" -> "local"
-                    else -> "local"  // Default to local (OpenAI-compatible)
-                }
-
-                // Use selected model, or fall back to first available model
-                val model = selectedModel ?: server.models.firstOrNull()
-
-                val result = apiClient.addLlmProvider(
-                    providerId = providerId,
-                    providerBaseUrl = server.url,
-                    name = server.label.replace(":", "_").replace(" ", "_"),
-                    model = model,
-                    apiKey = null,  // Local servers don't need API keys
-                    priority = priority
-                )
-
-                if (result.success) {
-                    logInfo(method, "Provider added: ${result.providerName}")
-                    showTransientMessage("Added ${server.label}")
-                    // Refresh to show the new provider
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to add provider: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error adding provider: ${e.message}")
-                _errorMessage.value = "Failed to add provider: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    ) = write("addDiscoveredServerAsProvider", LlmPart.ADD, ::askProviders) {
+        apiClient.addLlmProvider(
+            providerId = "local",
+            providerBaseUrl = server.url,
+            name = server.label.replace(":", "_").replace(" ", "_"),
+            model = selectedModel ?: server.models.firstOrNull(),
+            apiKey = null,  // Local servers don't need API keys
+            priority = priority
+        ).let { doneOrDeclined(it.success, it.message) }
     }
 
     /**
-     * Add a cloud provider with API key.
-     *
-     * @param providerId Provider type (openai, anthropic, openrouter, etc.)
-     * @param apiKey The API key for the provider
-     * @param baseUrl Optional custom base URL (uses default for provider if not specified)
-     * @param model Optional specific model to use (fetched via listModels API)
-     * @param priority Priority level for the new provider
+     * Add a cloud provider with the person's key and the model they chose, at the provider's own address. The key is sent
+     * once and kept nowhere here.
      */
     fun addCloudProvider(
-        providerId: String,
+        provider: CloudProvider,
         apiKey: String,
-        baseUrl: String? = null,
-        model: String? = null,
+        model: String,
         priority: ProviderPriority = ProviderPriority.FALLBACK
-    ) {
-        val method = "addCloudProvider"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Adding $providerId as ${priority.name} provider${model?.let { " with model $it" } ?: ""}")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                // Default base URLs for known providers
-                val providerBaseUrl = baseUrl ?: when (providerId.lowercase()) {
-                    "openai" -> "https://api.openai.com/v1"
-                    "anthropic" -> "https://api.anthropic.com/v1"
-                    "openrouter" -> "https://openrouter.ai/api/v1"
-                    "deepseek" -> "https://api.deepseek.com/v1"
-                    "together" -> "https://api.together.xyz/v1"
-                    "groq" -> "https://api.groq.com/openai/v1"
-                    // vLLM-backed. The engine already knows this endpoint and
-                    // sends `chat_template_kwargs.enable_thinking=false` for it
-                    // (llm_service/service.py); without that, thinking-mode
-                    // models burn max_tokens before emitting visible output.
-                    "deepinfra" -> "https://api.deepinfra.com/v1/openai"
-                    else -> ""
-                }
-
-                if (providerBaseUrl.isEmpty()) {
-                    _errorMessage.value = "Unknown provider: $providerId"
-                    return@launch
-                }
-
-                val result = apiClient.addLlmProvider(
-                    providerId = providerId,
-                    providerBaseUrl = providerBaseUrl,
-                    name = "${providerId}_byok",
-                    model = model,  // Use selected model or provider's default
-                    apiKey = apiKey,
-                    priority = priority
-                )
-
-                if (result.success) {
-                    logInfo(method, "Provider added: ${result.providerName}")
-                    showTransientMessage("Added $providerId provider")
-                    loadStatus()
-                } else {
-                    logError(method, "Failed to add provider: ${result.message}")
-                    _errorMessage.value = result.message
-                }
-            } catch (e: Exception) {
-                logError(method, "Error adding provider: ${e.message}")
-                _errorMessage.value = "Failed to add provider: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    ) = write("addCloudProvider", LlmPart.ADD, ::askProviders) {
+        apiClient.addLlmProvider(
+            providerId = provider.id,
+            providerBaseUrl = provider.baseUrl,
+            name = "${provider.id}_byok",
+            model = model,
+            apiKey = apiKey,
+            priority = priority
+        ).let { doneOrDeclined(it.success, it.message) }
     }
 
     // ========== Section Toggle Methods ==========
@@ -748,10 +441,12 @@ class LLMSettingsViewModel(
 
     fun toggleAdaptersExpanded() {
         _adaptersExpanded.value = !_adaptersExpanded.value
+        _adapterPendingRemoval.value = null
     }
 
     fun toggleProvidersExpanded() {
         _providersExpanded.value = !_providersExpanded.value
+        _providerPendingDelete.value = null
     }
 
     fun toggleAddProviderExpanded() {
@@ -769,129 +464,24 @@ class LLMSettingsViewModel(
     // ========== CIRIS Services ==========
 
     /**
-     * Disable CIRIS services (switch to BYOK mode).
-     *
-     * This uses standard provider CRUD to delete CIRIS providers:
-     * 1. Delete ciris_primary provider (if exists)
-     * 2. Delete local_primary provider (if exists)
-     * 3. Persist disabled state for restart
+     * Turn CIRIS hosted services off: the one route for it, which unregisters CIRIS's own providers and sets the flag. No
+     * provider is removed one by one here: `local_primary` is the person's own server (CIRISClient#690).
      */
-    fun disableCirisServices() {
-        val method = "disableCirisServices"
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-
-        logInfo(method, "Disabling CIRIS services via provider CRUD")
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val providers = _llmProviders.value
-                var deletedCount = 0
-
-                // 1. Delete ciris_primary provider via standard CRUD
-                val cirisProvider = providers.find { it.name == "ciris_primary" }
-                if (cirisProvider != null) {
-                    logInfo(method, "Deleting ciris_primary provider")
-                    try {
-                        val result = apiClient.deleteLlmProvider("ciris_primary")
-                        if (result.success) {
-                            deletedCount++
-                            logInfo(method, "Deleted ciris_primary")
-                        } else {
-                            logWarn(method, "Failed to delete ciris_primary: ${result.message}")
-                        }
-                    } catch (e: Exception) {
-                        logWarn(method, "Error deleting ciris_primary: ${e.message}")
-                    }
-                }
-
-                // 2. Delete local_primary provider via standard CRUD
-                val localProvider = providers.find { it.name == "local_primary" }
-                if (localProvider != null) {
-                    logInfo(method, "Deleting local_primary provider")
-                    try {
-                        val result = apiClient.deleteLlmProvider("local_primary")
-                        if (result.success) {
-                            deletedCount++
-                            logInfo(method, "Deleted local_primary")
-                        } else {
-                            logWarn(method, "Failed to delete local_primary: ${result.message}")
-                        }
-                    } catch (e: Exception) {
-                        logWarn(method, "Error deleting local_primary: ${e.message}")
-                    }
-                }
-
-                // 3. Persist disabled state for restart
-                logInfo(method, "Persisting CIRIS services disabled state")
-                val result = apiClient.disableCirisServices()
-                if (result.success) {
-                    _cirisServicesEnabled.value = false
-                    showTransientMessage("CIRIS services disabled ($deletedCount providers removed)")
-                    logInfo(method, "CIRIS services disabled successfully")
-                    // Refresh to reflect changes
-                    loadStatus()
-                } else {
-                    _errorMessage.value = result.message ?: "Failed to persist disabled state"
-                    logError(method, "Failed to persist: ${result.message}")
-                }
-            } catch (e: Exception) {
-                _errorMessage.value = "Failed to disable CIRIS services: ${e.message}"
-                logError(method, "Error: ${e.message}")
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
+    fun disableCirisServices(part: LlmPart = LlmPart.ADVANCED) = write("disableCirisServices", part, ::askHosted) {
+        doneOrDeclined(apiClient.disableCirisServices().success, null)
     }
 
     /**
-     * Show info about re-enabling CIRIS services (requires wizard).
+     * Turn CIRIS hosted services back on (CSD-021 §6.4). The flag is cleared at once, so the status read again says that
+     * they are allowed; the providers themselves come back at the AI assistant's next restart.
      */
-    /**
-     * Turn CIRIS hosted services back on (CSD-021 §6.4). Takes effect on the
-     * agent's next restart; until then the switch reads on and the message says
-     * when it will apply.
-     */
-    fun enableCirisServices() {
+    fun enableCirisServices(part: LlmPart = LlmPart.ADVANCED) {
         val method = "enableCirisServices"
         if (_hostedAiOffer.value != HostedAiOffer.OFFERED) {
             // Hosted AI needs a Google or Apple owner (CIRISClient#389); nothing is sent for anyone else.
             logWarn(method, "Not sent: hosted AI is ${_hostedAiOffer.value} for this owner")
             return
         }
-        if (_operationInProgress.value) {
-            logWarn(method, "Operation already in progress")
-            return
-        }
-        viewModelScope.launch {
-            _operationInProgress.value = true
-            try {
-                val result = enableHosted()
-                if (result.success) {
-                    _cirisServicesEnabled.value = true
-                    showTransientMessage(result.message ?: "CIRIS services enabled — they return after a restart")
-                    loadStatus()
-                } else {
-                    _errorMessage.value = result.message ?: "Failed to enable CIRIS services"
-                }
-            } catch (e: Exception) {
-                logError(method, "Error enabling CIRIS services: ${e.message}")
-                _errorMessage.value = "Failed to enable CIRIS services: ${e.message}"
-            } finally {
-                _operationInProgress.value = false
-            }
-        }
-    }
-
-    // ========== Message Clearing ==========
-
-    fun clearErrorMessage() {
-        _errorMessage.value = null
-    }
-
-    fun clearSuccessMessage() {
-        _successMessage.value = null
+        write(method, part, ::askHosted) { doneOrDeclined(enableHosted().success, null) }
     }
 }

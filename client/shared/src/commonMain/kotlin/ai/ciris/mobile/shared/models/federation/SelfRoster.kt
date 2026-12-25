@@ -67,6 +67,8 @@ data class RosterProposalsResponse(
     val roster: List<String> = emptyList(),
     @SerialName("w_self_secs") val wSelfSecs: Long = ROSTER_W_SELF_DEFAULT_SECS,
     val proposals: List<RosterStanding> = emptyList(),
+    /** The nodes a removal that landed let go of, finished by this very read (`finish_landed_releases`). Each erases itself. */
+    @SerialName("released_nodes") val releasedNodes: List<String> = emptyList(),
 )
 
 /** `POST /v1/self/roster/proposals/{id}/assent|object` (`answer_proposal`, `:1478-1541`). */
@@ -79,6 +81,8 @@ data class RosterAnswerResponse(
     /** Gone from the open set: landed, or cancelled by objections. */
     val settled: Boolean = false,
     val proposal: RosterStanding? = null,
+    /** As in [RosterProposalsResponse]: the nodes this answer's removal let go of. */
+    @SerialName("released_nodes") val releasedNodes: List<String> = emptyList(),
 )
 
 /** persist `self_roster::W_SELF_SECS` at v59: the lone path's window, one day. */

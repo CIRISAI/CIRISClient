@@ -206,7 +206,7 @@ class CirisVerify {
         }
         return try {
             val result = nativeGetIntegrityNonce(handle)
-            Log.d(TAG, "Got integrity nonce: ${result?.take(50)}...")
+            Log.d(TAG, "Got integrity nonce: ${result?.length} characters")
             result
         } catch (e: Exception) {
             Log.e(TAG, "Failed to get integrity nonce: ${e.message}")
@@ -227,7 +227,7 @@ class CirisVerify {
         }
         return try {
             val result = nativeVerifyIntegrityToken(handle, token, nonce)
-            Log.d(TAG, "Verify integrity result: ${result?.take(100)}...")
+            Log.d(TAG, "Verify integrity result: ${result?.length} characters")
             result
         } catch (e: Exception) {
             Log.e(TAG, "Failed to verify integrity token: ${e.message}")
@@ -249,7 +249,7 @@ class CirisVerify {
         }
         return try {
             val result = nativeRunAttestation(handle, challenge, agentVersion, agentRoot)
-            Log.d(TAG, "Attestation result: ${result?.take(200)}...")
+            Log.d(TAG, "Attestation result: ${result?.length} characters")
             result
         } catch (e: Exception) {
             Log.e(TAG, "Failed to run attestation: ${e.message}")

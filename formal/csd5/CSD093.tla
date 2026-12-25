@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 26392 distinct states with this model; TLC
+   The Python explorer reaches 21188 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -104,19 +104,19 @@ Press_paste ==
 Press_send ==
     /\ st.sheet = "none"
     /\ (((~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ (st.r_join # "pending")) /\ ((st.l_result = "refused") \/ (((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"}))))))
-    /\ TRUE
+    /\ (st.l_contact # "blank")
     /\ st' \in {Norm(t) : t \in {Start_send(Set_cancel_line_none(Set_unsure_false(Set_result_none(st))))}}
 
 Press_new_request ==
     /\ st.sheet = "none"
     /\ ((st.l_result = "none") /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true"))))
-    /\ TRUE
+    /\ (st.l_contact # "blank")
     /\ st' \in {Norm(t) : t \in {Start_send(Set_cancel_line_none(Set_unsure_false(Set_result_none(st))))}}
 
 Press_cancel ==
     /\ st.sheet = "none"
     /\ ((((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) \/ (((st.l_result = "none") /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase \in {"dialling", "waiting"})))
-    /\ ((st.l_cancel_line # "unsure") \/ (((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})))
+    /\ (st.l_cancel_line # "unsure")
     /\ st' \in {Norm(t) : t \in ({Ask_join(Set_cancel_line_unsure(st))} \cup {Ask_join(Set_cancel_line_answered(Set_sent_false(st)))} \cup {Set_cancel_line_refused(st)})}
 
 Press_next ==
@@ -150,11 +150,11 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_join # "idle" => Match_join(st))
     /\ (st.r_scanner # "idle" => Match_scanner(st))
 Inv_L12_send_from_send_shown_is_sent ==
-    (st.sheet = "none" /\ (((~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ (st.r_join # "pending")) /\ ((st.l_result = "refused") \/ (((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})))))) /\ TRUE) =>
+    (st.sheet = "none" /\ (((~(((((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})) /\ (st.l_result = "none")) \/ (st.w_send = "pending")) \/ ((st.r_join = "pending") /\ (st.l_sent = "true"))) \/ (((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))))) /\ (st.r_join # "pending")) /\ ((st.l_result = "refused") \/ (((~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"}))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})))))) /\ (st.l_contact # "blank")) =>
     /\ (TRUE)
     /\ (TRUE)
 Inv_L12_send_from_new_request_shown_is_sent ==
-    (st.sheet = "none" /\ ((st.l_result = "none") /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ TRUE) =>
+    (st.sheet = "none" /\ ((st.l_result = "none") /\ ((((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"denied", "expired", "failed"})) \/ (((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) /\ (st.l_contact # "blank")) =>
     /\ (TRUE)
     /\ (TRUE)
 Inv_L3_drawn_only_when_answered ==

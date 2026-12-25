@@ -110,7 +110,7 @@ def _why_login_failed(drv: TestAutomationServer) -> str:
     if required is True:
         return (f"; the node at {node_url} says setup_required=true (it has no owner), yet the "
                 f"client offered a login form instead of the wizard: the client's first-run "
-                f"check is wrong, not these credentials (CIRISApp.checkFirstRunStatus, NODE-only branch)")
+                f"check is wrong, not these credentials (FirstRunCheck.kt, askOwnerOnce)")
     if required is False:
         return f"; the node at {node_url} has an owner, and these are not its credentials"
     return f"; the node at {node_url} could not say whether it has an owner"

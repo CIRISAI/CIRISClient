@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.ui.primitives.ApplyStatus
 import ai.ciris.mobile.shared.ui.primitives.CardShell
 import ai.ciris.mobile.shared.ui.primitives.CirisButton
 import ai.ciris.mobile.shared.ui.primitives.ReviewLine
+import ai.ciris.mobile.shared.ui.screens.AddDeviceProgressBlock
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
 import ai.ciris.mobile.shared.viewmodels.ApplyItem
@@ -175,8 +176,7 @@ private fun AnchorFacts(a: ApplyState) {
 
 /**
  * Apply in flight, stopped, or done. The bar keeps no Back while the node is being written to, nor after, but for a
- * CIRIS ID that was refused ([ApplyState.identityRefused]), where it leads to the name, and for a request to the other
- * device that ended ([ApplyState.joinEnded]), where it leads to the code.
+ * CIRIS ID that was refused ([ApplyState.identityRefused]): there it leads to the name.
  */
 @Composable
 private fun Applying(s: SetupUiState, env: SetupEnv) {
@@ -210,7 +210,7 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
         nextLabel = localizedString("mobile.setup_apply_open"),
         showNext = finished,
         onNext = { env.onFinished(env.vm.takeOwnerSession()) },
-        backEnabled = a.identityRefused || a.joinEnded,
+        backEnabled = a.identityRefused,
     ) {
         Column {
             a.items.forEach { item ->
@@ -219,6 +219,11 @@ private fun Applying(s: SetupUiState, env: SetupEnv) {
                     SetupTags.APPLY, item.key, applyLabel(item, s), applyStatus(item, o, s),
                     onRetry = if (o.retryable && a.phase != ApplyPhase.RUNNING) ({ env.vm.retry(item) }) else null,
                 )
+                // The digits and words both screens show, for as long as this device waits for the other one (CSD-093).
+                // Only while the request is alive: an end is the line's own, with the one Try again there is.
+                if (item == ApplyItem.JOIN && o is ItemOutcome.Working && s.addDevice.pathLocked) {
+                    Column(Modifier.padding(start = 34.dp, bottom = 10.dp)) { AddDeviceProgressBlock(s.addDevice, onNewRequest = {}) }
+                }
             }
             // The last item there is, so this stands under its line.
             if (ApplyItem.ANCHOR in a.items) AnchorFacts(a)

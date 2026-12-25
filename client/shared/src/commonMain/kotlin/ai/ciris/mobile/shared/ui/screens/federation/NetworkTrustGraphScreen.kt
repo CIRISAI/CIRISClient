@@ -1,12 +1,19 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.ceg.keyBody
+import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.screens.NOT_READ
+import ai.ciris.mobile.shared.viewmodels.Reading
+import ai.ciris.mobile.shared.viewmodels.answer
+import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.federation.NetworkTrustGraphViewModel
 import ai.ciris.mobile.shared.viewmodels.federation.PeerWithReachability
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
@@ -17,6 +24,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,16 +58,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -95,17 +110,40 @@ fun NetworkTrustGraphScreen(
     apiClient: CIRISApiClient,
     onPeerClick: (String) -> Unit = {},
     onIssueClick: (String) -> Unit = {},
+    vm: NetworkTrustGraphViewModel = remember { NetworkTrustGraphViewModel(apiClient) },
 ) {
-    val vm = remember { NetworkTrustGraphViewModel(apiClient) }
     val identity by vm.identity.collectAsState()
-    val peers by vm.peers.collectAsState()
-    val loading by vm.loading.collectAsState()
-    val error by vm.error.collectAsState()
-    val readFailure by vm.readFailure.collectAsState()
+    val read by vm.peers.collectAsState()
     val selectedPeerId by vm.selectedPeerId.collectAsState()
 
     LaunchedEffect(vm) { vm.load() }
 
+    TrustGraphPage(
+        read = read,
+        identity = identity,
+        selectedPeerId = selectedPeerId,
+        onRefresh = { vm.refresh() },
+        onPeerTap = { keyId ->
+            vm.selectPeer(keyId)
+            onPeerClick(keyId)
+        },
+    )
+}
+
+/**
+ * The graph for what the two reads came to (CSD-046): a vertex and the count line only of an answered list, and this
+ * device at the centre in every state, with its key only where it answered one.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TrustGraphPage(
+    read: Reading<List<PeerWithReachability>>,
+    identity: Reading<String>,
+    selectedPeerId: String?,
+    onRefresh: () -> Unit,
+    onPeerTap: (String) -> Unit,
+) {
+    val peers = read.answer().orEmpty()
     val canonicalCount = peers.count { it.peer.canonical }
     val summary = localizedString(
         key = "network.trust_graph.summary",
@@ -133,8 +171,8 @@ fun NetworkTrustGraphScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = { vm.refresh() },
-                        modifier = Modifier.testableClickable("btn_trust_graph_refresh") { vm.refresh() },
+                        onClick = onRefresh,
+                        modifier = Modifier.testableClickable("btn_trust_graph_refresh") { onRefresh() },
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -157,103 +195,133 @@ fun NetworkTrustGraphScreen(
             // peers. Loading/empty/error states overlay the same canvas so
             // the test-automation tree stays stable across state transitions
             // — matches the rendering-eagerness pattern T-T2 used on the hub.
-            // The peer read's state (CSD-046 `peers`). First frame and an empty answer read the same here: `empty`.
-            val peersState = when {
-                loading -> "loading"
-                readFailure != null -> "error"
-                peers.isEmpty() -> "empty"
-                else -> "populated"
-            }
-            Column(modifier = Modifier.fillMaxSize().testable("state_federation_trust_graph_peers", peersState)) {
-                error?.takeUnless { peers.isEmpty() && readFailure != null }?.let { msg -> InlineError(msg) }
-                val onPeerTap: (String) -> Unit = { keyId ->
-                    vm.selectPeer(keyId)
-                    onPeerClick(keyId)
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val peersState = read.stateWord { if (it.isEmpty()) "empty" else "populated" }
+            val names = rememberNameSizes(identity, peers)
+            GraphOverLegend(
+                // Both rings, and the names that stand one under the other between them at the person's text size.
+                least = with(LocalDensity.current) { 240.dp + (names.line * 6).toDp() },
+                modifier = Modifier.fillMaxSize().testable("state_federation_trust_graph_peers", peersState),
+                graph = {
                     TrustGraphCanvas(
                         peers = peers,
+                        names = names,
                         selectedPeerId = selectedPeerId,
                         onPeerTap = onPeerTap,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    TrustGraphVertexTags(peers, onPeerTap)
-                }
-                TrustGraphLegend()
-            }
-            // Overlay loading or empty-state hints when there are no peers.
-            // These don't suppress the canvas; they sit on top so the testTag
-            // tree (canvas_trust_graph, screen_federation_trust_graph) is
-            // unconditionally present.
-            when {
-                peers.isEmpty() && loading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize().testable("state_federation_trust_graph_peers__loading"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
+                    TrustGraphCentreLabel(identity)
+                    TrustGraphVertexTags(peers, names, onPeerTap)
+                },
+                legend = { TrustGraphLegend() },
+            )
+            // What the peer read came to, over the canvas where it named no
+            // peer. These don't suppress the canvas; they sit on top so the
+            // testTag tree (canvas_trust_graph, screen_federation_trust_graph)
+            // is unconditionally present.
+            when (read) {
+                Reading.Idle -> Box(Modifier.fillMaxSize().testable("state_federation_trust_graph_peers__idle"))
+                Reading.Pending -> Box(
+                    modifier = Modifier.fillMaxSize().testable("state_federation_trust_graph_peers__loading"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
                 }
                 // The peer list could not be read: say which failure, never
                 // "no peers" with an error line under it (CSD-046).
-                peers.isEmpty() && readFailure != null -> {
-                    ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
-                        failure = readFailure!!,
-                        tagPrefix = "federation_trust_graph",
-                        refusedTag = "state_federation_trust_graph_peers__refused",
-                        modifier = Modifier.padding(32.dp),
-                    )
-                }
-                peers.isEmpty() -> {
-                    EmptyOrErrorState(error = null)
-                }
-                else -> Unit
+                is Reading.NotAnswered -> ai.ciris.mobile.shared.ui.screens.ReadFailureBlock(
+                    failure = read.failure,
+                    tagPrefix = "federation_trust_graph",
+                    refusedTag = "state_federation_trust_graph_peers__refused",
+                    modifier = Modifier.padding(32.dp),
+                )
+                is Reading.Answered -> if (peers.isEmpty()) NoPeersOnTheGraph()
+            }
+        }
+    }
+}
+
+/**
+ * The graph over its legend, the two as high as the page. Large text makes the legend high, and on a phone it left the graph
+ * a strip: the graph keeps [least], and where the two are then higher than the page, they scroll.
+ */
+@Composable
+private fun GraphOverLegend(least: Dp, modifier: Modifier, graph: @Composable () -> Unit, legend: @Composable () -> Unit) {
+    BoxWithConstraints(modifier) {
+        val page = constraints.maxHeight
+        Layout(
+            content = { Box { graph() }; legend() },
+            modifier = Modifier.testableVerticalScroll("trust_graph"),
+        ) { (canvas, card), space ->
+            val under = card.measure(space.copy(minHeight = 0))
+            val over = canvas.measure(Constraints.fixed(space.maxWidth, maxOf(page - under.height, least.roundToPx())))
+            layout(space.maxWidth, over.height + under.height) {
+                over.place(0, 0)
+                under.place(0, over.height)
             }
         }
     }
 }
 
 @Composable
-private fun EmptyOrErrorState(error: String?) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+private fun NoPeersOnTheGraph() {
+    val sentence = localizedString("network.trust_graph.empty")
+    Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(
-            text = localizedString("network.trust_graph.empty"),
+            text = sentence,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testable("empty_trust_graph"),
+            modifier = Modifier.testable("empty_trust_graph", sentence),
         )
-        if (error != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = error,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
     }
 }
 
+/** How big this device's own vertex is, in the middle of a canvas of [w] by [h]. */
+private fun centreRadius(w: Float, h: Float): Float = (min(w, h) / 2f * 0.075f).coerceAtMost(34f)
+
+/** How far under this device's own vertex its name starts. */
+private const val CENTRE_NAME_GAP = 8f
+
+/** What the ring around a canonical vertex adds to its size, and what stays free around a name, so that nothing touches it. */
+private const val CANONICAL_RING = 5.5f
+private const val NAME_ROOM = 4f
+
+/** How every name on the canvas is written. */
 @Composable
-private fun InlineError(message: String) {
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-        ),
-    ) {
+private fun nameStyle() = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
+
+/** What the names on the canvas measure at the person's text size: this device's own, how wide the canonical ones are, and one line of any. */
+private class NameSizes(val own: IntSize, val canonical: Int, val line: Int)
+
+/** Measured before this device has answered its key too, as for a key of the usual length: no vertex moves when it does. */
+@Composable
+private fun rememberNameSizes(identity: Reading<String>, peers: List<PeerWithReachability>): NameSizes {
+    val measurer = rememberTextMeasurer()
+    val style = nameStyle()
+    val own = shortKey(identity.answer() ?: "0".repeat(43))
+    return remember(measurer, style, own, peers) {
+        val canonical = peers.filter { it.peer.canonical }.maxOfOrNull { measurer.measure(labelFor(it), style).size.width } ?: 0
+        measurer.measure(own, style).size.let { NameSizes(it, canonical, it.height) }
+    }
+}
+
+/**
+ * This device's name under its own vertex: its key id, shortened, and the not-read glyph while it has answered none.
+ * The tag is the reading's (CSD-046 `centre`), so the glyph goes without it.
+ */
+@Composable
+private fun TrustGraphCentreLabel(identity: Reading<String>) {
+    val key = identity.answer()
+    val label = if (key == null) NOT_READ else shortKey(key)
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
         Text(
-            text = message,
-            modifier = Modifier.padding(12.dp),
-            color = MaterialTheme.colorScheme.onErrorContainer,
-            style = MaterialTheme.typography.bodySmall,
+            text = label,
+            // As the canvas writes the names of the other vertices.
+            style = nameStyle(),
+            modifier = Modifier
+                .offset { IntOffset(0, (h / 2f + centreRadius(w, h) + CENTRE_NAME_GAP).roundToInt()) }
+                .then(if (key == null) Modifier else Modifier.testable("txt_federation_trust_graph_centre", label)),
         )
     }
 }
@@ -265,8 +333,8 @@ private class PeerVertex(val peer: PeerWithReachability, val center: Offset, val
  * Where the vertices stand on a canvas of [w] by [h]: self at center, canonical ring inside, organic ring outside.
  *
  * Layout math:
- *  - innerRadius = 0.28 * min(w, h) / 2   → canonical ring
- *  - outerRadius = 0.46 * min(w, h) / 2   → organic ring
+ *  - innerRadius = 0.36 * min(w, h) / 2   → canonical ring; turned or further out where the name under self needs it ([innerRing])
+ *  - outerRadius = 0.62 * min(w, h) / 2   → organic ring; further out where a name does not fit between the two rings
  *  - Canonical peers are spread uniformly around the inner ring.
  *  - Organic peers are bucketed by trust state and laid out around the
  *    outer ring in fixed angular sectors:
@@ -276,26 +344,29 @@ private class PeerVertex(val peer: PeerWithReachability, val center: Offset, val
  *      BLOCKED   centered at 180° (left)
  *    so a quick glance reveals which direction trouble is in.
  */
-private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float): List<PeerVertex> {
+private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float, names: NameSizes): List<PeerVertex> {
     val vertices = mutableListOf<PeerVertex>()
     val cx = w / 2f
     val cy = h / 2f
     val half = min(w, h) / 2f
-    val innerRadius = half * 0.28f
-    val outerRadius = half * 0.46f
     val nodeRadius = (half * 0.06f).coerceAtMost(28f)
 
     val canonical = peers.filter { it.peer.canonical }
     val organic = peers.filter { !it.peer.canonical }
 
+    // From one vertex to the next one straight below it: half of each, and the upper one's name between them.
+    val between = 2 * nodeRadius + CANONICAL_RING + names.line + 2 * NAME_ROOM
+    val outermost = min(w / 2f - nodeRadius, h / 2f - nodeRadius - NAME_ROOM - names.line).coerceAtLeast(half * 0.62f)
+    val inner = innerRing(canonical.size, w, h, nodeRadius, names, farthest = outermost - between)
+    val outerRadius = (inner.radius + between).coerceIn(half * 0.62f, outermost)
+
     // ── Canonical ring layout ────────────────────────────────────
     if (canonical.isNotEmpty()) {
         val step = (2.0 * PI) / canonical.size
         canonical.forEachIndexed { idx, p ->
-            // Offset by -PI/2 so the first canonical peer sits at the top.
-            val angle = -PI / 2.0 + step * idx
-            val px = cx + (innerRadius * cos(angle)).toFloat()
-            val py = cy + (innerRadius * sin(angle)).toFloat()
+            val angle = inner.start + step * idx
+            val px = cx + (inner.radius * cos(angle)).toFloat()
+            val py = cy + (inner.radius * sin(angle)).toFloat()
             vertices += PeerVertex(p, Offset(px, py), nodeRadius)
         }
     }
@@ -330,15 +401,47 @@ private fun peerVertices(peers: List<PeerWithReachability>, w: Float, h: Float):
     return vertices
 }
 
+/** The ring of canonical vertices: the angle its first one stands at, and how far out it is. */
+private class InnerRing(val start: Double, val radius: Float)
+
+/**
+ * The first of [count] vertices stands at the top, and the ring 0.36 of half the canvas out. Where that leaves this device's
+ * own name no room, the ring is turned by half a step, or moves out as far as [farthest], whichever needs less: with three,
+ * two stood beside the name, and with larger text on a phone it ran over them; with four or six it ran over their names.
+ */
+private fun innerRing(count: Int, w: Float, h: Float, nodeRadius: Float, names: NameSizes, farthest: Float): InnerRing {
+    val top = centreRadius(w, h) + CENTRE_NAME_GAP
+
+    /** What is free between the name and the vertex next to it, or that vertex's own name, where [NAME_ROOM] is all that is wanted. */
+    fun free(ring: InnerRing): Float = (0 until count).minOfOrNull { at ->
+        val angle = ring.start + 2.0 * PI / count * at
+        val aside = abs(ring.radius * cos(angle)).toFloat() - names.own.width / 2f
+        val below = (ring.radius * sin(angle)).toFloat() - top
+        val itsName = below + nodeRadius + NAME_ROOM
+        minOf(
+            hypot(maxOf(aside, 0f), maxOf(-below, below - names.own.height, 0f)) - nodeRadius - CANONICAL_RING,
+            hypot(maxOf(aside - names.canonical / 2f, 0f), maxOf(-itsName - names.line, itsName - names.own.height, 0f)),
+            NAME_ROOM,
+        )
+    } ?: NAME_ROOM
+
+    fun from(start: Double): InnerRing {
+        var ring = InnerRing(start, min(w, h) / 2f * 0.36f)
+        while (ring.radius < farthest && free(ring) < NAME_ROOM) ring = InnerRing(start, ring.radius + 1f)
+        return ring
+    }
+    return listOf(from(-PI / 2.0), from(-PI / 2.0 + PI / count)).minWith(compareBy({ it.radius }, { -free(it) }))
+}
+
 /**
  * The name of every vertex, on the spot where the canvas draws it (CSD-046 `open_peer`). Draws nothing and takes no
  * touch: a tap there still lands on the canvas below, which finds the vertex itself.
  */
 @Composable
-private fun TrustGraphVertexTags(peers: List<PeerWithReachability>, onPeerTap: (String) -> Unit) {
+private fun TrustGraphVertexTags(peers: List<PeerWithReachability>, names: NameSizes, onPeerTap: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val vertices = remember(peers, constraints) {
-            peerVertices(peers, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val vertices = remember(peers, names, constraints) {
+            peerVertices(peers, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), names)
         }
         val density = LocalDensity.current
         vertices.forEach { v ->
@@ -358,6 +461,7 @@ private fun TrustGraphVertexTags(peers: List<PeerWithReachability>, onPeerTap: (
 @Composable
 private fun TrustGraphCanvas(
     peers: List<PeerWithReachability>,
+    names: NameSizes,
     selectedPeerId: String?,
     onPeerTap: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -416,10 +520,9 @@ private fun TrustGraphCanvas(
         val h = size.height
         val cx = w / 2f
         val cy = h / 2f
-        val half = min(w, h) / 2f
-        val selfRadius = (half * 0.075f).coerceAtMost(34f)
+        val selfRadius = centreRadius(w, h)
 
-        for (v in peerVertices(peers, w, h)) {
+        for (v in peerVertices(peers, w, h, names)) {
             positions += NodePosition(
                 keyId = v.peer.peer.keyId,
                 center = v.center,
@@ -483,8 +586,9 @@ private fun TrustGraphCanvas(
             drawText(
                 textLayoutResult = labelLayout,
                 topLeft = Offset(
-                    node.center.x - labelLayout.size.width / 2f,
-                    node.center.y + node.radius + 4f,
+                    // Under its vertex, and whole: at the edge of the canvas it moves in.
+                    (node.center.x - labelLayout.size.width / 2f).coerceIn(0f, maxOf(w - labelLayout.size.width, 0f)),
+                    node.center.y + node.radius + NAME_ROOM,
                 ),
             )
         }
@@ -509,13 +613,14 @@ private fun TrustGraphCanvas(
     }
 }
 
-/** Compact node label — alias override wins if present, else short key id. */
-private fun labelFor(peer: PeerWithReachability): String {
+/** Compact node label — alias override wins if present, else short key id, cut from the part that tells two keys apart. */
+internal fun labelFor(peer: PeerWithReachability): String {
     val alias = peer.peer.aliasOverride
     if (!alias.isNullOrBlank()) return alias.take(10)
-    return peer.peer.keyId.take(6)
+    return keyBody(peer.peer.keyId).take(6)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrustGraphLegend() {
     val primary = MaterialTheme.colorScheme.primary
@@ -540,10 +645,10 @@ private fun TrustGraphLegend() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // Wraps: on a phone the four words don't fit one row in every language, nor with large text.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 LegendDot(primary, localizedString("network.trust_graph.legend.trusted"))
                 LegendDot(outline, localizedString("network.trust_graph.legend.unknown"))
