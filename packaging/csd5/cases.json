@@ -6288,6 +6288,7 @@
    "outcome": "refused",
    "confirm_before": true,
    "view_tags": [
+    "txt_data_delete_not_sent",
     "txt_data_delete_refused"
    ]
   },

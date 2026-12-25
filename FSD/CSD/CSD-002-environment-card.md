@@ -489,6 +489,10 @@ fallback, `src/compose.rs:1612-1627`).
 | **remove an item** | `DELETE /v1/memory/{node_id}?scope=environment` | CIRISAgent `routes/memory.py:441` (ADMIN) | **the AI assistant's,** as for add. It deletes the node and its edges, and nothing restores it; a delete that failed is a 200 with `status: denied` (`memory_service.py:235`) |
 | context enrichment | `GET /v1/system/adapters/context-enrichment?refresh=true` | CIRISAgent `routes/system/adapters.py:758` (any session) | **the AI assistant's,** asked only with one attached (`EnvironmentInfoViewModel.readEnrichment`); a bare node has no such route. `refresh=true` runs every enrichment tool again before it answers (§6, question 2) |
 
+Since assistant 3.1.3 a store that did not do it says so by an id and no longer by a 200 (`routes/memory.py`,
+`_done_or_refused`): 404 `memory.not_found`, 500 `memory.not_forgotten`, 500 `memory.not_stored`. All three are a no, with a
+sentence of the app's; any other 5xx is not known.
+
 **Refusals carry sentences.** The AI assistant's are FastAPI's `{"detail":
 "<sentence>"}` with no id, but for the owner's stop: a 423 with `detail.kind`
 (`middleware/held_allowlist.py`). The node's operator gate answers `{"error":

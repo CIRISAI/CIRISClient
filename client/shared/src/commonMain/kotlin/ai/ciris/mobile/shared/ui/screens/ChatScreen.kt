@@ -213,7 +213,7 @@ fun ChatScreen(
      * because a person can always leave a room (the owner's ruling, CIRISServer#1071). Called once the
      * node answered the leave, to go back to the list. Null hides Leave (the chat beside a call).
      */
-    onLeft: (() -> Unit)? = null,
+    onLeft: ((ai.ciris.mobile.shared.models.chat.LeftChat) -> Unit)? = null,
     /** What is flagged in this chat (CSD-153), a moderator's list. Null draws no way to it. */
     flagged: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel? = null,
     /** The safe copies of a room's pictures ([ChatPictures]). Null leaves every picture its file's row. */
@@ -254,7 +254,6 @@ fun ChatScreen(
     val myRoomKey = (rosterRead as? RoomRosterRead.Known)?.room?.myKeyId
     val leaving by viewModel.leaving.collectAsState()
     val left by viewModel.left.collectAsState()
-    LaunchedEffect(left) { if (left != null) onLeft?.invoke() }
     val isRoom = contactKeyId == null || contactEnded
     // Who is who, from the room's own row (CSD-110 section 2.3): a pair's other person is the contact, a room's
     // members are named where this device knows the person, and a key with no name is "Member {key}".
@@ -335,6 +334,8 @@ fun ChatScreen(
 
     // The transcript is OLDEST FIRST, so the newest row is the last one — that
     // is what a reader entering a conversation wants under their thumb.
+    val leftName = (pairName ?: liveRoomName ?: contactLabel).ifBlank { localizedString("mobile.chat_title_fallback") }
+    LaunchedEffect(left) { if (left != null) onLeft?.invoke(ai.ciris.mobile.shared.models.chat.leftChat(leftName, isRoom, rosterRead, memberCount ?: roomMembers)) }
     val listState = rememberTestableLazyListState(name = "chat_list")
     // The keyboard coming up shrinks the transcript from below; bring the
     // newest message back above the composer when it does (CIRISClient#186).

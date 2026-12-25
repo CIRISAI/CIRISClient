@@ -685,6 +685,25 @@ another act (§2.3.1).
   go by that. Where it says nothing (an older one, a sign-in it refuses, no provider that can answer) the first address
   in its settings decides, as before.
 
+### 2.4 What the assistant warns of
+
+`warnings` of `GET /v1/system/health` carries a `code`, a `message` and a severity. The banner says it in the app's own
+words, by the code (`models/HealthWarningWords.kt`, 29 languages); a code the app doesn't know keeps its `message`. Read in
+CIRISAgent at `release/3.1.3` (`routes/system/health.py`):
+
+| code | what it says |
+|---|---|
+| `store_not_writable` (error, 3.1.3) | nothing can be saved on this device, so what the assistant learns or does isn't kept |
+| `disk_almost_full` (error, below 200 MB, 3.1.3), `disk_space_low` (warning, below 1 GB, 3.1.3) | how little is free |
+| `adapter_needs_reauth`, `adapters_config_stale`, `adapters_failed_to_load` | an adapter needs a sign-in, is gone, or didn't start |
+| `hardware_trust_degraded` | the hardware's security is reduced |
+| `wakeup_step_rejected` | the assistant declined to start its work; waiting doesn't change that |
+| `node_unclaimed` | the device has no owner yet |
+| `occurrence_identity`, `shared_claim_not_persisted`, `shared_task_stranded` | an assistant that runs as several copies |
+
+Not in the table: the warnings about its AI provider (`llm_*`, `no_llm_provider`). The assistant writes those in the person's
+language, for the person's role, with the provider and the model in them, so its `message` stands.
+
 ## 3. Contracts (who)
 
 Every row names what 0.5 serves and what 0.6 serves. **"provisional (CIRISAgent)"
