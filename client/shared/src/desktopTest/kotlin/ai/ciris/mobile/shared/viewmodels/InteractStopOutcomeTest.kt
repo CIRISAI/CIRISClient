@@ -248,6 +248,38 @@ class InteractStopOutcomeTest {
         } finally { node.goes() }
     }
 
+    /** The second of two quick presses is dropped by a device that is going, while the answer to the first is still on its way. */
+    @Test
+    fun aSecondPressThatIsDroppedWaitsForTheAnswerToTheFirst() = runBlocking {
+        val calls = AtomicInteger()
+        val dropped = java.util.concurrent.CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = java.util.concurrent.Executors.newCachedThreadPool()
+        server.createContext("/") { ex ->
+            ex.requestBody.use { it.readBytes() }
+            if (ex.requestURI.path == "/v1/system/shutdown" && calls.incrementAndGet() == 1) {
+                dropped.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                Thread.sleep(400)
+                val bytes = """{"data":{"status":"ok"}}""".toByteArray()
+                ex.responseHeaders.add("Content-Type", "application/json")
+                ex.sendResponseHeaders(200, bytes.size.toLong())
+                ex.responseBody.use { it.write(bytes) }
+                kotlin.concurrent.thread { server.stop(0) }
+            } else {
+                ex.close() // taken, and dropped without an answer
+                if (ex.requestURI.path == "/v1/system/shutdown") dropped.countDown()
+            }
+        }
+        server.start()
+        try {
+            val vm = InteractViewModel(CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok")).fast().also { made += it }
+            vm.shutdown(emergency = true)
+            withContext(Dispatchers.Default) { withTimeout(10_000) { while (calls.get() < 1) kotlinx.coroutines.delay(5) } }
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
+        } finally { server.stop(0); (server.executor as java.util.concurrent.ExecutorService).shutdownNow() }
+    }
+
     /** SHUTDOWN says that it is ending, not that it has ended. */
     // csd-case: CSD-145 health=ok
     @Test

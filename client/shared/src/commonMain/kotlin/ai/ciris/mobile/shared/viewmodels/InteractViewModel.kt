@@ -1455,6 +1455,9 @@ class InteractViewModel(
     /** The stops that were accepted while this app runs. */
     private var stopsTaken = 0
 
+    /** The presses whose answer may still be out. */
+    private var stopPresses: List<kotlinx.coroutines.Job> = emptyList()
+
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
      * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: nobody is found by any
@@ -1496,8 +1499,9 @@ class InteractViewModel(
         logInfo(method, "Initiating shutdown: emergency=$emergency")
         val press = if (emergency) ++stopPress else stopPress
         if (emergency) _stopOutcome.value = StopOutcome.SENDING
+        val earlier = stopPresses.filter { it.isActive }
 
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 if (emergency) {
                     logWarn(method, "Emergency shutdown triggered")
@@ -1520,7 +1524,10 @@ class InteractViewModel(
                 logError(method, "Shutdown failed: ${errorForLog(e)}")
                 if (!emergency || press != stopPress) return@launch
                 // Pressed again with no answer to it, after a stop that was accepted: that one may have ended the assistant
-                // meanwhile, so it is asked. Where it hasn't, this press is what isn't confirmed.
+                // meanwhile, so it is asked. Where it hasn't, this press is what isn't confirmed. The answer to a press just
+                // before can still be out when this one is dropped: it is waited for, because it may say that the stop was taken.
+                if (stopsTaken == 0) earlier.forEach { it.join() }
+                if (press != stopPress) return@launch
                 if (stopsTaken > 0 && e !is ai.ciris.mobile.shared.api.NodeRefusal && e !is AnsweredError) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
@@ -1530,6 +1537,7 @@ class InteractViewModel(
                 }
             }
         }
+        if (emergency) stopPresses = earlier + job
     }
 
     /**
