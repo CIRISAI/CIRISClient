@@ -566,6 +566,8 @@ class SetupApplyRunner(
         }
         val local = c.signIn as? SignInChoice.Local
         val provider = c.signIn as? SignInChoice.Provider
+        // The claim that finishes a held one is on its way: the node reads an owner already, and has none to sign in as yet.
+        var finishing = false
         try {
             val code = nodeCodeSource()?.takeIf { it.isNotBlank() } ?: node.nodeCode()
             suspend fun send() = node.claim(
@@ -588,6 +590,7 @@ class SetupApplyRunner(
                 // Not sent again while it is held: each claim signs one more owner binding that never goes away. Once the
                 // node reads this person as its owner, the same claim finishes the first run and writes nothing (CIRISServer#1043).
                 if (!ownerReadWhileHeld()) return set(ApplyItem.CLAIM, ItemOutcome.Refused(CLAIM_WAITS, e.statusCode))
+                finishing = true
                 send()
             }
             if (resp.role == null) {
@@ -611,11 +614,26 @@ class SetupApplyRunner(
             when {
                 claimWaitOf(e) != null -> set(ApplyItem.CLAIM, ItemOutcome.Refused(CLAIM_WAITS, e.statusCode))
                 // A 5xx with no reason is not a refusal: the claim may have landed (CIRISClient#642).
-                e.statusCode >= 500 && e.reasonId == null -> claimNotKnown(e.statusCode)
+                e.statusCode >= 500 && e.reasonId == null -> if (finishing) finishNotKnown() else claimNotKnown(e.statusCode)
                 else -> claimRefused(e)
             }
         } catch (e: Exception) {
-            claimNotKnown(null)
+            if (finishing) finishNotKnown() else claimNotKnown(null)
+        }
+    }
+
+    /**
+     * The claim that finishes a held one got no answer. Who owns the node is no news here: it read this owner before that
+     * claim was sent. Whether its last step was done is, and the node says it: with its first run over there is an owner to
+     * sign in as. The same claim again writes nothing more, so the person may try it.
+     */
+    private suspend fun finishNotKnown() {
+        val open = try { node.nodeFirstRunOpen() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        PlatformLogger.i(TAG, "[ORDER] the claim that finishes a held one got no answer: first run open = $open")
+        when (open) {
+            false -> claimNotKnown(null)
+            true -> set(ApplyItem.CLAIM, ItemOutcome.Refused(CLAIM_WAITS, retryable = true))
+            null -> set(ApplyItem.CLAIM, ItemOutcome.Failed(SetupViewModel.CLAIM_NOT_KNOWN, retryable = true))
         }
     }
 
@@ -898,7 +916,9 @@ class SetupApplyRunner(
                     delay(ownerStandingAskMs)
                     continue
                 }
-                endedAs(e) { readBackAnnounce() }.also { PlatformLogger.w(TAG, "[ORDER] announce $it (non-fatal)") }
+                // The owner's statement waits for a key the device doesn't have yet: a wait, and no no. Not asked again by itself.
+                val held = (e as? NodeRefusal)?.takeIf { claimWaitOf(it) != null }?.let { ItemOutcome.Refused(CLAIM_WAITS, it.statusCode) }
+                (held ?: endedAs(e) { readBackAnnounce() }).also { PlatformLogger.w(TAG, "[ORDER] announce $it (non-fatal)") }
             }
             set(ApplyItem.VISIBILITY, outcome)
             return
@@ -1133,11 +1153,6 @@ class SetupApplyRunner(
                 completion(SetupCompletePhase.DONE, null, asks)
                 set(ApplyItem.AGENT_SETUP, ItemOutcome.Done())
                 agentSetupLanded()
-                host.changes.privacy.location?.let { loc ->
-                    try { node.persistLocation(loc) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                        PlatformLogger.w(TAG, "agent setup: the place was not kept: ${e::class.simpleName}")
-                    }
-                }
                 return
             }
             val reason = result.refusalReason

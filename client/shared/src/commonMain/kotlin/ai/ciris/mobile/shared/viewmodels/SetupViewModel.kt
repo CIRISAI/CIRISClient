@@ -57,9 +57,6 @@ data class SetupReads(
     val keysetDir: String? = null,
     val keysetRead: ReadStatus = ReadStatus.IDLE,
     val keyset: KeysetInspection? = null,
-    val locationQuery: String = "",
-    val locationResults: List<LocationSearchResult> = emptyList(),
-    val locationLoading: Boolean = false,
     val llmValidating: Boolean = false,
     val llmValidation: LlmValidationResult? = null,
     /** The bound the running check is drawn with, in seconds (CSD-083 `agent_check_wait`; [llmCheckBoundSeconds]). */
@@ -621,40 +618,6 @@ class SetupViewModel(
         edit { c -> c.copy(agent = c.agent.copy(enabledAdapterIds = if (enabled) c.agent.enabledAdapterIds + adapterId else c.agent.enabledAdapterIds - adapterId)) }
     }
 
-    private var locationJob: Job? = null
-
-    /** Place search for "rough location" (a read, debounced 300 ms, two characters at least). */
-    fun searchLocations(query: String) {
-        reads { it.copy(locationQuery = query) }
-        locationJob?.cancel()
-        if (query.length < 2) return reads { it.copy(locationResults = emptyList(), locationLoading = false) }
-        locationJob = viewModelScope.launch {
-            reads { it.copy(locationLoading = true) }
-            delay(300)
-            val results = try {
-                apiClient.searchLocations(query = query, limit = 10).results.map { r ->
-                    LocationSearchResult(r.city, r.region, r.country, r.countryCode, r.latitude, r.longitude, r.population, r.timezone, r.displayName)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList()
-            }
-            reads { it.copy(locationResults = results, locationLoading = false) }
-        }
-    }
-
-    fun selectLocation(location: LocationSearchResult) {
-        edit { c -> c.copy(privacy = c.privacy.copy(location = location)) }
-        reads { it.copy(locationQuery = location.displayName, locationResults = emptyList()) }
-    }
-
-    fun clearLocation() {
-        locationJob?.cancel()
-        edit { c -> c.copy(privacy = c.privacy.copy(location = null)) }
-        reads { it.copy(locationQuery = "", locationResults = emptyList(), locationLoading = false) }
-    }
-
     /**
      * Look at a keyset folder WITHOUT importing it (CIRISServer#404): "we could not look" and "we looked and it
      * is empty" are kept apart. Choosing it for Apply is [edit] of `hardware.importDir`.
@@ -830,18 +793,6 @@ class SetupViewModel(
         loadModelsOnce(llm, listModels)
     }
 
-    /** An adapter's own setup wizard (agent step, Advanced). Its collected configuration lands in the change set. */
-    val adapterWizard = AdapterSetupWizard(viewModelScope) { type, config ->
-        edit { c ->
-            c.copy(
-                agent = c.agent.copy(
-                    configuredAdapterData = c.agent.configuredAdapterData + (type to config),
-                    enabledAdapterIds = c.agent.enabledAdapterIds + type,
-                )
-            )
-        }
-    }
-
     // ═══════════════════════ Allowed before Apply: adding this device ═════════════════════════
 
     private fun addDeviceApi(): AddDeviceSetupApi? =
@@ -1011,7 +962,6 @@ class SetupViewModel(
         heldJob?.cancel()
         heldJob = null
         addDeviceFlow.stop()
-        adapterWizard.close()
         _state.value = SetupUiState(build = _state.value.build)
     }
 

@@ -73,23 +73,6 @@ val SUPPORTED_LANGUAGES = listOf(
     SupportedLanguage("yo", "Yorùbá", "Yoruba")
 )
 
-/**
- * Location search result from GeoNames database.
- * Used for typeahead autocomplete in the PREFERENCES step.
- */
-data class LocationSearchResult(
-    val city: String,
-    val region: String?,
-    val country: String,
-    val countryCode: String,
-    val latitude: Double,
-    val longitude: Double,
-    val population: Int,
-    val timezone: String?,
-    val displayName: String  // Pre-formatted "City, Region, Country"
-)
-
-
 /** How a step asked of the node ended. */
 @Serializable
 enum class StepOutcomeKind {

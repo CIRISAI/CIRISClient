@@ -106,6 +106,8 @@ object SetupTags {
     const val MODELS = "chip_setup_agent_models"
     const val AGENT_ADVANCED = "btn_setup_agent_advanced"
     const val ADAPTERS = "chip_setup_agent_adapters"
+    /** Which of the chosen ones ask questions of their own, after setup. */
+    const val ADAPTERS_LATER = "txt_setup_agent_adapters_later"
 
     /** Traces, on the agent step or (no agent) under Private's Advanced; scoring only where there is an agent to score. */
     const val AGENT_TRACES = "opt_setup_agent_traces"

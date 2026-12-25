@@ -179,8 +179,6 @@ data class PrivacyAnswers(
     val anonymousAsked: Boolean = false,
     /** "Rough location": local communities tied to where you are. Kept on this device only. */
     val localCommunity: LocalCommunityIntent = LocalCommunityIntent.UNANSWERED,
-    /** A place picked from the search, sent to the agent with its setup (agent builds). */
-    val location: LocationSearchResult? = null,
 )
 
 /** The traces question and, only after a Yes, "be scored". Both start unanswered (CC 4.5.13); unanswered sends nothing. */
@@ -238,8 +236,6 @@ data class AgentAnswers(
     val templateId: String = DEFAULT_TEMPLATE_ID,
     /** Adapters to enable; `api` is always in the set. */
     val enabledAdapterIds: Set<String> = setOf("api"),
-    /** Configuration an adapter's own wizard collected, by adapter type. */
-    val configuredAdapterData: Map<String, Map<String, String>> = emptyMap(),
     /** Navigation and weather tools; [publicApiEmail] goes in their User-Agent. */
     val publicApiServices: Boolean = false,
     val publicApiEmail: String = "support@ciris.ai",

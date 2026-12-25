@@ -507,6 +507,9 @@ instances:
   - {id: agent_scored, primitive: Choice, var: scored, present: "mode = agent and step = agent and trace_asked and traces = yes", was: opt_setup_agent_scored}
   - {id: agent_adapters, primitive: Chip, per: adapter, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
      was: [chip_setup_agent_adapters, "${SetupTags.ADAPTERS}.${a.id}"]}
+  # Which of the chosen ones have questions of their own (`requires_config`): "<names>: Configure after setup". Which are chosen is not
+  # followed, so the line is drawn here wherever the chips are (section 2.3).
+  - {id: agent_adapters_later, primitive: FieldRow, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any"}
 ```
 
 ```yaml csd:acts
@@ -688,6 +691,10 @@ destinations check passes with no entry for any of them in `other_ends`.
   (`llm_validation.py`). Picking another provider starts with an empty key, address and model (Ollama with
   its usual address and model); going back to the one before brings nothing back. With no assistant wanted,
   a key that was typed before is not handed over.
+* **An adapter's own questions are asked after setup.** Setup turns adapters on and asks nothing for them: a sign-in, an
+  address or a consent of an adapter belongs to the Adapters page (CSD-020), which has the wizard for it. A chosen adapter
+  that has such questions (`requires_config`) is named under the chips with "Configure after setup"
+  (`agent_adapters_later`); the code draws that line only while one is chosen.
 * The check's last points: A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 

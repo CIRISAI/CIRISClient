@@ -4526,9 +4526,7 @@ class CIRISApiClient internal constructor(
             if (!status.status.isSuccess()) {
                 return NodeOwnershipProbe.Unknown("setup/status ${status.status.value}")
             }
-            // A narrow read: the generated setup model is the BRAIN's, and this is the node.
-            val setupRequired = Regex("\"setup_required\"\\s*:\\s*(true|false)")
-                .find(status.bodyAsText())?.groupValues?.get(1)?.toBooleanStrictOrNull()
+            val setupRequired = setupRequiredIn(status.bodyAsText())
                 ?: return NodeOwnershipProbe.Unknown("setup/status carried no setup_required")
             val state = nodeOwnershipFrom(ownerBinding = null, nodeSetupRequired = setupRequired)
             logInfo(method, "$state (owner_binding=<none>, setup_required=$setupRequired)")
@@ -4538,6 +4536,20 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logWarn(method, "ownership probe got no answer from $nodeUrl: ${e.message}")
             NodeOwnershipProbe.Unknown(e.message ?: e::class.simpleName ?: "exception")
+        } finally {
+            client.close()
+        }
+    }
+
+    /** A narrow read of `GET /v1/setup/status`: the generated setup model is the BRAIN's, and this is the node. */
+    private fun setupRequiredIn(body: String): Boolean? =
+        Regex("\"setup_required\"\\s*:\\s*(true|false)").find(body)?.groupValues?.get(1)?.toBooleanStrictOrNull()
+
+    /** `GET {nodeUrl}/v1/setup/status`: is the node's first run still open? Null when it doesn't say. */
+    suspend fun nodeSetupRequired(nodeUrl: String = LOCAL_NODE_URL): Boolean? {
+        val client = federationHttpClient(requestTimeoutMillis = 10_000)
+        return try {
+            client.get("$nodeUrl/v1/setup/status").let { if (it.status.isSuccess()) setupRequiredIn(it.bodyAsText()) else null }
         } finally {
             client.close()
         }

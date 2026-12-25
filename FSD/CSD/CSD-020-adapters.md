@@ -1288,13 +1288,14 @@ plain-text 502 of `src/proxy.rs:167` when the agent does not answer.
 
 ### 3.1 The other doors to these routes, and why each is one
 
-The route gate lists four adapter writes that another card also makes. Each
+The route gate lists adapter writes that another card also makes. Setup is not
+such a door: it turns adapters on and leaves their questions to this page
+(CSD-083 §2.3). Each
 pair is one act with two doors, decided rather than drifted into:
 
 | route | other card | why it is a second door, not a second card |
 |---|---|---|
 | `DELETE /v1/system/adapters/{id}`, `PUT …/{id}/reload` | LLM settings (CSD-021) | That card lists only the adapters whose `services_registered` includes `LLM`, so a person fixing "what is my agent thinking with" need not find the brain's adapter among the channels. Same act, narrower list; it keeps those two controls and grows no others. **This card owns adapter management** — load, configure, re-authorise and every adapter. CSD-021 §3 records the same agreement from its side. |
-| `POST …/{adapter_type}/configure/start`, `…/configure/{session}/step`, `…/configure/{session}/complete` | Setup (CSD-082, the with-AI first run) | The same wizard, run once during setup to give a new agent its first channel. Setup is a one-way path that ends; this card is where the channel is changed afterwards. Neither lists or removes the other's adapters. |
 | `POST /v1/system/adapters/{adapter_type}` | Data management (CSD-039) | `DataManagementViewModel.enableAccordMetrics` loads exactly one adapter, `ciris_accord_metrics` with `consent_given: true` and `persist: true`, as the act of opting in — it is a consent control that happens to be carried by an adapter load. That card loads that one type and manages nothing; this card is where it is then seen, and removed. The route is uncited on CSD-039 (its owner's gap, in the baseline). |
 
 **Nothing under `/v1/system/adapters` is the node's own.** CIRISServer

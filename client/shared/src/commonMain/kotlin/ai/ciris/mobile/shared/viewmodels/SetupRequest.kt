@@ -139,9 +139,7 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
             put("CIRIS_ACCORD_METRICS_TRACE_LEVEL", "detailed")
         }
         if (agent.publicApiServices && agent.publicApiEmail.isNotBlank()) put("PUBLIC_API_CONTACT_EMAIL", agent.publicApiEmail)
-        for ((_, config) in agent.configuredAdapterData) putAll(config)
     }
-    val place = changes.privacy.location
     val oauthProvider = when {
         build.haAddon -> "home_assistant"
         provider != null -> provider.provider
@@ -180,12 +178,6 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
         oauth_external_id = provider?.subject,
         oauth_email = provider?.email,
         preferred_language = agent.preferredLanguage,
-        location_country = place?.country,
-        location_region = place?.region,
-        location_city = place?.city,
-        location_latitude = place?.latitude,
-        location_longitude = place?.longitude,
-        timezone = place?.timezone,
         trace_analyze = changes.traces.scored,
         run_without_ai = agent.runWithoutAi,
         signing_key_provisioned = false,

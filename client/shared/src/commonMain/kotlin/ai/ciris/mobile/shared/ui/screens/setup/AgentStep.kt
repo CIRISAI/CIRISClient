@@ -396,6 +396,11 @@ private fun Adapters(s: SetupUiState, env: SetupEnv) {
                     )
                 }
             }
+            // One with questions of its own does nothing before they are answered, and setup doesn't ask them: Adapters does.
+            offered.filter { it.requires_config && it.id in s.changes.agent.enabledAdapterIds }.takeIf { it.isNotEmpty() }?.let { later ->
+                val line = "${later.joinToString(", ") { it.name }}: ${localizedString("setup.adapters_later")}"
+                StepNote(line, Modifier.testable(SetupTags.ADAPTERS_LATER, line))
+            }
         }
     }
 }

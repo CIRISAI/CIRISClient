@@ -34,6 +34,7 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     var editionAnswer: () -> NodeEdition = { NodeEdition.EDITION_2 }
     var probe: () -> NodeOwnershipProbe = { NodeOwnershipProbe.Known(NodeOwnership.FRESH) }
     var setupRequiredAnswer: () -> Boolean? = { false }
+    var firstRunOpen: () -> Boolean? = { null }
     var mint: (String?, String?, Boolean?) -> MintedIdentity = { _, _, _ -> MintedIdentity(keyId = "k-1", fedcode = "CIRIS-V2-X") }
     var claimAnswer: () -> ClaimRemoteResponse = {
         ClaimRemoteResponse(waId = "wa-1", identityKeyId = "k-1", role = "SYSTEM_ADMIN", accessToken = "tok-owner")
@@ -66,6 +67,7 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     override suspend fun ownerProbe(): NodeOwnershipProbe { calls += "owner-probe"; return probe() }
     override suspend fun inspectKeyset(dir: String): KeysetInspection? { calls += "inspect"; return null }
     override suspend fun setupRequired(): Boolean? { calls += "setup-status"; return setupRequiredAnswer() }
+    override suspend fun nodeFirstRunOpen(): Boolean? { calls += "node-first-run"; return firstRunOpen() }
     override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity {
         calls += "mint"; return mint(label, backend, provision)
     }
@@ -107,7 +109,6 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     override suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
         calls += "anchor"; lastAnchorLookMs = lookForMs; return anchor(onApproving)
     }
-    override suspend fun persistLocation(location: LocationSearchResult) { calls += "location" }
     override fun heldSignInUrl(provider: String, nonce: String): String =
         "http://127.0.0.1:4243/v1/auth/oauth/$provider/login?app_nonce=$nonce&intent=hold"
     override suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll {
@@ -136,7 +137,7 @@ class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : Set
     companion object {
         val READS = setOf(
             "signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface",
-            "read-age", "read-announce", "read-capture",
+            "read-age", "read-announce", "read-capture", "node-first-run",
         )
         fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
             NodeRefusal(id, id?.let { "english for $it" }, status, body)
