@@ -706,6 +706,10 @@ instances:
   - {id: delete_no_answer, primitive: FieldRow, present: "agent_loaded and delete_result = no_answer"}
   # Its reason in words, once: the bundle's sentence, else what the AI assistant said itself; never a status.
   - {id: delete_refused, primitive: FieldRow, present: "agent_loaded and delete_result = refused", was: data_lens_deletion_refused}
+  # Assistant 3.1.3 answers 200 `success: false`, `status: not_sent`: it asks nobody, because it can't ask other machines
+  # (`routes/my_data.py`). Drawn in place of the line above, which would say that it failed: nothing was sent, this version
+  # can't ask, and the owner can erase what is on this device. The model counts both as `refused`.
+  - {id: delete_not_sent, primitive: FieldRow, present: "agent_loaded and delete_result = refused", was: txt_data_lens_not_sent}
   - id: delete_sheet
     primitive: ConfirmSheet
     while: "agent_loaded"
