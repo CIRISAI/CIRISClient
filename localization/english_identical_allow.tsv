@@ -404,7 +404,3 @@ vi	mobile.accord_detail_id	the field's literal name id, kept lowercase as this l
 vi	network.mode_card.proxy_label	Vietnamese uses the same word ('Proxy' is written this way in Vietnamese UI)
 yo	mobile.trust_hash	hash is the term this language's shipped strings use (27 of 28 values that render it keep it)
 zh	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
-de	mobile.delegations_link	the German word for it
-it	mobile.delegations_link	the Italian word for it
-pt	mobile.delegations_link	the Portuguese word for it
-fr	mobile.service_incidents	the French word is spelled the same

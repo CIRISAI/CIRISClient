@@ -1,5 +1,11 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.chat.WithdrawEffect
@@ -75,15 +81,23 @@ sealed interface FileHoldersState {
  * What a withdraw does with the file's contents, as the device says it (`withdraw_effect.file`, CSD-007 section 2.1): the
  * sheet says [beforeKey] before the press, and the line after the act says [afterKey].
  */
-enum class ContentsAfterWithdraw(val beforeKey: String, val afterKey: String) {
-    /** Every device but the signer's removes them. The signer's keeps its copy and shows it to no one. */
-    REMOVED_EXCEPT_SIGNER("mobile.files_withdraw_contents_removed", "mobile.files_act_withdrawn_bytes_removed"),
+enum class ContentsAfterWithdraw(
+    val beforeKey: String, val afterKey: String,
+    /** The same two for a file of the person's own that nobody else has: it was never shared, so nothing is withdrawn from anybody. */
+    val ownBeforeKey: String, val ownAfterKey: String,
+) {
+    /**
+     * The others' devices remove them; the signer's keep their copy and show it to no one. So a file of the person's own stays
+     * on every device of theirs, out of sight, and "Delete" would be untrue (persist 63.4 `own_copy::decide`: a device holding a
+     * key of the author's device list keeps it).
+     */
+    REMOVED_EXCEPT_SIGNER("mobile.files_withdraw_contents_removed", "mobile.files_act_withdrawn_bytes_removed", "mobile.files_remove_contents_kept", "mobile.files_act_removed_contents_kept"),
 
     /** This device's own copy is deleted, unless another file here has the same contents. */
-    CUT_HERE("mobile.files_withdraw_contents_cut_here", "mobile.files_act_withdrawn"),
+    CUT_HERE("mobile.files_withdraw_contents_cut_here", "mobile.files_act_withdrawn", "mobile.files_withdraw_contents_cut_here", "mobile.files_act_removed"),
 
     /** The device didn't say, or said a word this app doesn't know: nothing is claimed of the contents. */
-    NOT_KNOWN("mobile.files_withdraw_contents_unknown", "mobile.files_act_withdrawn_unknown");
+    NOT_KNOWN("mobile.files_withdraw_contents_unknown", "mobile.files_act_withdrawn_unknown", "mobile.files_withdraw_contents_unknown", "mobile.files_act_removed_unknown");
 
     companion object {
         /** An answer without the member is read as `bytes_cut_at_author` (CSD-091 section 2.3.1). */
@@ -231,7 +245,17 @@ class FilesViewModel(
      * circle's Files tab.
      */
     val room: String? = null,
+    /** The rooms this person is in, for the page of the groups' files: which groups there are, and what they are called. */
+    private val groupsOf: (suspend () -> List<CommunityRoom>)? = null,
 ) : ViewModel() {
+
+    private val _groups = MutableStateFlow<List<CommunityRoom>>(emptyList())
+    /** The groups whose files this page lists, and that a file can be added to: those without a file too. */
+    val groups: StateFlow<List<CommunityRoom>> = _groups.asStateFlow()
+
+    private val _unreadGroups = MutableStateFlow<List<CommunityRoom>>(emptyList())
+    /** The groups whose files didn't come with the last list. */
+    val unreadGroups: StateFlow<List<CommunityRoom>> = _unreadGroups.asStateFlow()
 
     private val _act = MutableStateFlow<FileActState>(FileActState.Idle)
     /** The last withdraw or moderation act and how it ended. */
@@ -535,10 +559,6 @@ class FilesViewModel(
     /** The list's read that is out. The next one takes its place, so an older answer never lands on a newer one. */
     private var listJob: Job? = null
 
-    /** The rooms this circle's files are in, for choosing where a new community file goes. */
-    val rooms: List<String>
-        get() = (_state.value as? FilesState.Listed)?.groups?.map { it.roomId } ?: emptyList()
-
     /**
      * Re-read the listing. [roomId] is the household for a family tab — with
      * none the tab is [FilesState.NoRoom] and nothing is asked of the node —
@@ -557,6 +577,7 @@ class FilesViewModel(
             }
         }
         _state.value = FilesState.Loading
+        _unreadGroups.value = emptyList()
         listJob = viewModelScope.launch {
             readPolicyOnce()
             _state.value = try {
@@ -568,19 +589,14 @@ class FilesViewModel(
                 } else when (cohort) {
                     FilesCohort.SELF -> api.readDrive(cohort = cohort.wire).also { listedEffect = it.withdrawEffect }.entries
                     FilesCohort.FAMILY -> api.readDrive(cohort = cohort.wire, roomId = roomId).also { listedEffect = it.withdrawEffect }.entries
-                    // `cohort=community` with no room is refused by the node
-                    // (`400 drive.community_id_required`, 0.5.217 and 0.5.218),
-                    // and this tab spans EVERY community room. So it reads the
-                    // whole drive — the rooms persist admits this person to —
-                    // and keeps the community rows. The limit is one budget
-                    // across all rooms, self first, so it walks `resume`.
-                    FilesCohort.COMMUNITY -> wholeDrive()
+                    FilesCohort.COMMUNITY -> groupFiles()
                 }
                 val groups = entries
                     .filter { it.cohort == cohort.wire && !it.isNote } // notes live in Chats, not here
                     .groupBy { it.roomId }
                     .map { (room, entries) -> FileGroup(room, entries.sortedByDescending { it.assertedAt }) }
-                    .sortedBy { it.roomId }
+                    // The groups in the order People has them.
+                    .sortedBy { g -> _groups.value.indexOfFirst { it.communityId == g.roomId } }
                 if (groups.isEmpty()) FilesState.Empty else FilesState.Listed(groups)
             } catch (e: CancellationException) {
                 throw e
@@ -599,18 +615,36 @@ class FilesViewModel(
     /** What the last list said a withdraw does; null where it didn't say. */
     private var listedEffect: ai.ciris.mobile.shared.models.chat.WithdrawEffect? = null
 
-    /** Every page of the unfiltered drive, up to [MAX_PAGES] (a cursor that never ends is the node's bug, not a hang here). */
-    private suspend fun wholeDrive(): List<DriveEntry> {
-        val out = mutableListOf<DriveEntry>()
-        var after: String? = null
-        repeat(MAX_PAGES) {
-            val page = api.readDrive(cohort = null, roomId = null, limit = PAGE, after = after)
-            out += page.entries
-            listedEffect = page.withdrawEffect
-            after = page.resume ?: return out
+    /**
+     * Every group's files, asked of the group itself: `GET /v1/drive` is the person's own rooms and nothing else since
+     * 0.6. A group that didn't answer is named ([unreadGroups]) and never counted as one without files; where none did,
+     * the read failed.
+     */
+    private suspend fun groupFiles(): List<DriveEntry> {
+        val all = peopleGroups(groupsOf?.invoke().orEmpty())
+        _groups.value = all
+        val gate = Semaphore(4)
+        val read = coroutineScope {
+            all.map { g ->
+                async {
+                    gate.withPermit {
+                        try {
+                            Result.success(api.readDrive(cohort = cohort.wire, roomId = g.communityId))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            PlatformLogger.w(TAG, "a group's files not read: ${(e as? NodeRefusal)?.reasonId ?: errorForLog(e)}")
+                            Result.failure(e)
+                        }
+                    }
+                }
+            }.awaitAll()
         }
-        PlatformLogger.w(TAG, "drive still had pages after $MAX_PAGES; listing what was read")
-        return out
+        val got = read.mapNotNull { it.getOrNull() }
+        read.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { if (got.sumOf { l -> l.entries.size } == 0) throw it }
+        listedEffect = got.firstNotNullOfOrNull { it.withdrawEffect }
+        _unreadGroups.value = all.filterIndexed { n, _ -> read[n].isFailure }
+        return got.flatMap { it.entries }
     }
 
     /**
@@ -832,8 +866,5 @@ class FilesViewModel(
         /** How long the withdraw sheet waits to be told what happens to the contents, before it says that it isn't known. */
         const val WITHDRAW_EFFECT_WAIT_MS = 10_000L
         const val OCTET = "application/octet-stream"
-        /** The node's `MAX_PAGE` (`src/drive.rs`); a larger limit is clamped to it. */
-        const val PAGE = 500
-        const val MAX_PAGES = 20
     }
 }

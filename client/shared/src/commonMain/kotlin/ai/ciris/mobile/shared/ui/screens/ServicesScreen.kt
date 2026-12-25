@@ -53,10 +53,13 @@ fun ServicesScreen(
     onToggleServiceExpanded: (String) -> Unit = {},
     onRefresh: () -> Unit,
     onDiagnose: () -> Unit,
+    onResetCircuitBreakers: (serviceType: String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // `onDiagnose` is still accepted so the caller compiles, and is no longer
-    // offered: there is no diagnostics route (the old one re-counted this list). CSD-016.
+    // `onDiagnose` and `onResetCircuitBreakers` are still accepted so the
+    // caller compiles, and are no longer offered: there is no diagnostics route
+    // (the old one re-counted this list) and no breaker-reset route (the old
+    // one reported a reset it never made). CSD-016.
 
     Scaffold(
         topBar = {

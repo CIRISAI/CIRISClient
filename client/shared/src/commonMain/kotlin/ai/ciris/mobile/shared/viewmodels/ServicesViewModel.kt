@@ -171,6 +171,20 @@ class ServicesViewModel(
         refresh()
     }
 
+    /**
+     * Kept for its caller; there is no circuit-breaker reset route.
+     *
+     * This used to set a status reading "Circuit breakers ... reset (API not yet
+     * implemented)" and report success. It resets nothing, so it says so: the
+     * refusal goes to [error], and nothing claims a reset happened. The screen
+     * no longer offers the control (CSD-016).
+     */
+    fun resetCircuitBreakers(serviceType: String?) {
+        val method = "resetCircuitBreakers"
+        logWarn(method, "No circuit-breaker reset route; nothing was reset (serviceType=$serviceType)")
+        _error.value = "Circuit breakers cannot be reset from here: no reset route exists"
+    }
+
     /** One read of the list: its answer, or why there is none. */
     private suspend fun readServices() {
         val method = "readServices"

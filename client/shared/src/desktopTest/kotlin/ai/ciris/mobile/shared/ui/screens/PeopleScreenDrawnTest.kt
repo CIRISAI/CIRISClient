@@ -387,6 +387,23 @@ class PeopleScreenDrawnTest {
         }
     }
 
+    // ── What a row says of a person (CSD-005 section 2) ──────────────────────
+
+    /** Beside "Open chat" there is no "Chat open", nobody has a question mark for a face, and their key's state is in the details. */
+    @Test
+    fun aRowShowsWhoItIsAndWhatIsNewAndTheKeysStateIsInTheDetails() {
+        val node = Node().apply {
+            rows = listOf(rows[0].copy(chatStarted = true), rows[1].copy(chatStarted = false, trust = ai.ciris.mobile.shared.models.federation.PeerTrustState.TRUSTED))
+        }
+        val (vm, _) = model(node)
+        people(vm) {
+            press("btn_receipt_$ANN")
+            assertEquals("This was not provided.", drawn[PeopleTags.KEY_STATE])
+            press("btn_receipt_close"); press("btn_receipt_$BEN")
+            assertEquals("Key accepted", drawn[PeopleTags.KEY_STATE])
+        }
+    }
+
     private fun fromBen() = InboxInvite(proposalId = "prop-ben", groupId = "room-ben", isPairRoom = true, claimedChatWith = BEN)
 
     @Test

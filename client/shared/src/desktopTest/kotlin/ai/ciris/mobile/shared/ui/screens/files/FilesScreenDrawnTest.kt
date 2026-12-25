@@ -15,6 +15,8 @@ import ai.ciris.mobile.shared.models.drive.FileWritten
 import ai.ciris.mobile.shared.models.drive.MediaPolicy
 import ai.ciris.mobile.shared.models.drive.NoteListing
 import ai.ciris.mobile.shared.models.drive.OpenedFile
+import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.FamilyChangeProposal
 import ai.ciris.mobile.shared.models.federation.FamilyCosignResponse
@@ -26,6 +28,7 @@ import ai.ciris.mobile.shared.models.federation.InviteSent
 import ai.ciris.mobile.shared.models.federation.InviteWithdrawn
 import ai.ciris.mobile.shared.platform.PickedFileStream
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.testing.TestAutomationState
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.FilesCohort
@@ -66,9 +69,13 @@ class FilesScreenDrawnTest {
         val uploads = mutableListOf<CompletableDeferred<FileWritten>>()
         /** Which circle and room each read of the list asked for. */
         val asked = mutableListOf<Pair<String?, String?>>()
+        /** What each group holds; null: every room holds the one file. */
+        var rooms: Map<String, List<DriveEntry>>? = null
+        val wrote = mutableListOf<Pair<String?, String>>()
         override suspend fun readDrive(cohort: String?, roomId: String?, limit: Int, after: String?): DriveListing {
             asked += cohort to roomId
             listError?.let { throw it }
+            rooms?.let { r -> return DriveListing(entries = r[roomId] ?: throw NodeRefusal(null, null, 502)) }
             return DriveListing(entries = listOf(DriveEntry(cohort ?: "self", roomId ?: "room-me", "f1", "me", "2026-12-24T10:00:00Z", "plan.txt", "text/plain", "here", "")))
         }
         override suspend fun readFile(attestationId: String, cohort: String, roomId: String?): OpenedFile = throw openError ?: IllegalStateException("closed")
@@ -84,6 +91,7 @@ class FilesScreenDrawnTest {
             FileDetails(attestationId, size = 5, format = "text/plain", sha256 = "2cf2", status = "live", assertedAt = "2026-12-24T10:00:00Z", unopenedReason = null)
         override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer = throw NodeRefusal(null, null, 404)
         override suspend fun writeFileStreamed(cohort: String, roomId: String?, mediaType: String, file: PickedFileStream, onProgress: (Long, Long) -> Unit): FileWritten {
+            wrote += roomId to file.name
             onProgress(file.sizeBytes / 2, file.sizeBytes)
             return CompletableDeferred<FileWritten>().also { uploads += it }.await()
         }
@@ -245,9 +253,10 @@ class FilesScreenDrawnTest {
             { d: Drive -> d.effectError = NodeRefusal("community.seating", "wait", 409) } to unknown,
             { d: Drive -> d.effectError = java.net.ConnectException("Connection refused") } to unknown,
         )
+        // In a group, where others have it.
         for ((given, says) in cases) {
             val drive = Drive().apply(given)
-            page(drive) { _, press, _ ->
+            page(drive, FilesViewModel(drive, FilesCohort.COMMUNITY, room = "room-me")) { _, press, _ ->
                 assertTrue(press("btn_receipt_f1") && press("btn_file_act_withdraw_f1"), "${drawn.keys}")
                 assertEquals(says, drawn[FilesTags.WITHDRAW_CONTENTS])
                 assertEquals("A copy of the file outside this app stays where it is.", drawn[FilesTags.WITHDRAW_OWN_COPY])
@@ -258,6 +267,108 @@ class FilesScreenDrawnTest {
                 assertTrue("dialog_file_act_result" in drawn, "${drawn.keys}")
             }
         }
+    }
+
+    /** Nobody else has it, so it isn't withdrawn from anybody; and the devices keep its contents, so it isn't deleted. */
+    @Test
+    fun aFileOfOnesOwnIsRemovedAndTheSheetSaysThatItsContentsStay() {
+        for ((given, says, after) in listOf<Triple<WithdrawEffect?, String, String>>(
+            Triple(WithdrawEffect(null, "bytes_removed_except_signer"), "Your devices keep its contents, but the app shows them to no one, not to you either.",
+                "Removed from your files. Your devices keep its contents, but the app shows them to no one, not to you either."),
+            Triple(WithdrawEffect(null, "bytes_cut_at_author"), "This device deletes its own copy of the contents, unless another file here has the same contents.", "Removed from your files."),
+            Triple(WithdrawEffect(null, "something_new"), "It isn't known what happens to the file's contents.", "Removed from your files. It isn't known what happens to the file's contents."),
+        )) {
+            val drive = Drive().apply { effect = given }
+            page(drive) { _, press, _ ->
+                press("btn_receipt_f1")
+                assertEquals("Only on your devices", drawn[FilesTags.DETAILS_STATUS])
+                press("btn_file_act_withdraw_f1")
+                assertEquals(says, drawn[FilesTags.WITHDRAW_CONTENTS])
+                assertTrue(press(FilesTags.WITHDRAW_CONFIRM))
+                assertEquals(after, drawn["dialog_file_act_result"])
+                assertTrue(drawn.values.none { "others here" in it.orEmpty() || "ithdraw" in it.orEmpty() || "elete it" in it.orEmpty() }, "$drawn")
+            }
+        }
+        page(Drive().apply { withdrawError = java.net.ConnectException("x") }) { _, press, _ ->
+            press("btn_receipt_f1"); press("btn_file_act_withdraw_f1"); press(FilesTags.WITHDRAW_CONFIRM)
+            assertEquals("No answer came back, so it isn't known whether plan.txt was removed. The list is read again.", drawn["dialog_file_act_result"])
+        }
+    }
+
+    // ── Whose files these are ─────────────────────────────────────────────────
+
+    private fun group(id: String, name: String, people: Int, founded: String? = null) = CommunityRoom(
+        communityId = id, name = name, memberCount = people, foundedAt = founded, isNotesRoom = false, myKeyId = "me-$id",
+        members = listOf(CommunityRoomMember("me-$id", isMe = true), CommunityRoomMember("k-ann", servedName = "Ann"), CommunityRoomMember("k-who")),
+    )
+    private fun file(id: String, room: String, author: String) =
+        DriveEntry("community", room, id, author, "2026-12-21T10:00:00Z", "$id.pdf", "application/pdf", "here", "")
+    private val three = listOf(
+        group("room-aaaaaaaa-1111", "Hill walkers", 5, "2026-11-02T10:00:00Z"), group("room-bbbbbbbb-2222", "Hill walkers", 3, "2026-12-01T10:00:00Z"),
+        group("room-cccccccc-3333", "", 2),
+    )
+
+    @Test
+    fun aGroupIsCalledByItsNameAndARowSaysWho() {
+        val (a, b, c) = three.map { it.communityId }
+        val drive = Drive().apply { rooms = mapOf(a to listOf(file("map", a, "k-ann"), file("list", a, "me-$a"), file("old", a, "k-who")), c to listOf(file("x", c, "k-ann"))) }
+        page(drive, FilesViewModel(drive, FilesCohort.COMMUNITY) { three }) { _, press, _ ->
+            assertEquals("Hill walkers · founded 2026-11-02", drawn[FilesTags.room(a)], "two have the name")
+            assertEquals("A group whose name isn't known here · room-ccc…3333", drawn[FilesTags.room(c)])
+            assertEquals("The files of these groups couldn't be read: Hill walkers · founded 2026-12-01", drawn[FilesTags.GROUPS_UNREAD])
+            val en = FirstRunKit.english
+            assertEquals("Ann", said(drive.rooms!![a]!![0], three[0])); assertEquals("You", said(drive.rooms!![a]!![1], three[0]))
+            assertEquals(en.getString("mobile.person_unnamed_title"), said(drive.rooms!![a]!![2], three[0]), "never a piece of a key")
+            press("btn_receipt_map")
+            assertEquals("Shared with Hill walkers", drawn[FilesTags.DETAILS_STATUS])
+            press("btn_receipt_x"); assertEquals("Shared", drawn[FilesTags.DETAILS_STATUS], "with whom isn't known by name")
+        }
+    }
+    private fun said(e: DriveEntry, g: CommunityRoom): String {
+        var out = ""
+        ImageComposeScene(100, 100, Density(1f)) { FirstRunKit.Themed { out = fileAuthor(e, g, null) } }.use { it.render(0).close() }
+        return out
+    }
+
+    /** What is added to a group reaches the people in it at once: its name is read before, for one group too. */
+    @Test
+    fun whichGroupIsAlwaysAskedWithItsPeopleAndWhatTellsTwoApart() {
+        val (a, b, c) = three.map { it.communityId }
+        for (groups in listOf(three, three.take(1))) {
+            val drive = Drive().apply { rooms = groups.associate { it.communityId to emptyList() } }
+            page(drive, FilesViewModel(drive, FilesCohort.COMMUNITY) { groups }) { _, press, _ ->
+                TestAutomationState.armDriveFile(stream("route.gpx"))
+                assertTrue(press(FilesTags.ADD), "a group without a file takes one too: ${drawn.keys}")
+                assertTrue(drive.wrote.isEmpty(), "nothing goes before the group is chosen")
+                assertEquals("Hill walkers", drawn[FilesTags.pickRoom(a)])
+                if (groups.size > 1) assertEquals("A group whose name isn't known here", drawn[FilesTags.pickRoom(c)])
+                assertTrue(press(FilesTags.pickRoom(if (groups.size > 1) b else a)))
+                assertEquals(listOf<Pair<String?, String>>((if (groups.size > 1) b else a) to "route.gpx"), drive.wrote)
+            }
+        }
+        var tells = emptyList<String?>()
+        ImageComposeScene(100, 100, Density(1f)) { FirstRunKit.Themed { tells = three.map { groupLabel(it, three).tells } + groupLabel(three[0], three.take(1)).tells } }.use { it.render(0).close() }
+        assertEquals(listOf("founded 2026-11-02", "founded 2026-12-01", "room-ccc…3333", null), tells)
+        val same = listOf(three[0], three[1].copy(foundedAt = three[0].foundedAt))
+        ImageComposeScene(100, 100, Density(1f)) { FirstRunKit.Themed { tells = same.map { groupLabel(it, same).tells } } }.use { it.render(0).close() }
+        assertEquals(2, tells.toSet().size, "founded on one day: $tells")
+    }
+
+    /** The shell's bar says "Files"; the page doesn't say it a second time. */
+    @Test
+    fun thePageHasNoTitleOfItsOwnUnderTheShells() {
+        val title = androidx.compose.runtime.mutableStateOf<(@androidx.compose.runtime.Composable () -> Unit)?>(null)
+        fun under(vm: FilesViewModel) {
+            made += vm
+            ImageComposeScene(1080, 2400, Density(2f)) {
+                FirstRunKit.Themed {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        ai.ciris.mobile.shared.ui.shell.LocalInsideShell provides true, ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle provides title,
+                    ) { FilesScreen(vm) }
+                }
+            }.use { s -> repeat(5) { s.render(it * 100_000_000L).close() }; assertEquals(vm.room != null, title.value != null) }
+        }
+        under(FilesViewModel(Drive(), FilesCohort.SELF)); under(FilesViewModel(Drive(), FilesCohort.COMMUNITY, room = "r"))
     }
 
     @Test

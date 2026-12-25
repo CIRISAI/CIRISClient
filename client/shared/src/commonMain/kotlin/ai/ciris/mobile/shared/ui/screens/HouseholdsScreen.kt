@@ -232,7 +232,7 @@ fun HouseholdMembersScreen(
                         ListState.Empty(localizedString("households.no_household"), glyph = GlyphName.HOME),
                         tag = HouseholdTags.MEMBERS_NO_HOUSEHOLD,
                         action = {
-                            CirisTextButton(localizedString("households.go_rules"), tag = HouseholdTags.MEMBERS_GO_RULES, onClick = onOpenHousehold)
+                            CirisTextButton(localizedString("households.create_title"), tag = HouseholdTags.MEMBERS_GO_RULES, onClick = onOpenHousehold)
                         },
                     )
                     return@Column

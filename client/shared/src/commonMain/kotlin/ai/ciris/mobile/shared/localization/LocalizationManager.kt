@@ -32,9 +32,7 @@ import kotlinx.serialization.json.*
 class LocalizationManager(
     private val scope: CoroutineScope,
     private val secureStorage: SecureStorage,
-    private val resourceLoader: LocalizationResourceLoader,
-    /** What the device is set to, read each time: a person can change it while the app runs. */
-    private val wanted: () -> List<String> = ::deviceLanguages,
+    private val resourceLoader: LocalizationResourceLoader
 ) {
     companion object {
         private const val TAG = "LocalizationManager"
@@ -89,9 +87,9 @@ class LocalizationManager(
             savedLanguage
         } else {
             if (savedLanguage != null) {
-                PlatformLogger.w(TAG, "Invalid saved language '$savedLanguage', taking the device's")
+                PlatformLogger.w(TAG, "Invalid saved language '$savedLanguage', defaulting to English")
             }
-            languageFor(wanted()) // nothing is saved by it: it stays the device's word until the person picks one
+            DEFAULT_LANGUAGE
         }
 
         // Load target language strings synchronously during init to prevent timing race
@@ -234,7 +232,7 @@ class LocalizationManager(
             val targetLanguage = if (savedLanguage != null && SUPPORTED_LANGUAGES.any { it.code == savedLanguage }) {
                 savedLanguage
             } else {
-                languageFor(wanted())
+                DEFAULT_LANGUAGE
             }
 
             // Only reset if we're not already at the target
