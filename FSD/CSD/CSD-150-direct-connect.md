@@ -291,9 +291,8 @@ error:     {tag: "txt_direct_connect_what", renders: "no route, not the owner, o
 | turn it on or off | `PUT /v1/self/network/port-mapping {enabled}` → the same body | CIRISServer, owner only; a delegate may not write config | served since 0.6.14. Read from source at 0.7.6 |
 
 The refusals are drawn with this device's settings' sentences (`config.*`, CSD-023). The
-owner gate's own ids (`auth.owner_gate.*`) carry sentences for any page, two of them about
-contacts and chat (`node_unowned`, `no_self_identity`), so each that has a `config.*` id of
-the same name is read as that one.
+owner gate's own ids (`auth.owner_gate.*`) carry sentences about contacts and chat, so
+each is read as the `config.*` id of the same name.
 
 **What the node does with a yes.** At its next start, and since 0.7.7 at once, the
 mesh asks the router by PCP, then NAT-PMP, then UPnP, for its own connections and

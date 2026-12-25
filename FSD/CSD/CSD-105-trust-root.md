@@ -667,7 +667,7 @@ acts:
   # The top bar's back arrow, drawn only on a wide window.
   - {id: back, present: "window = wide", effect: [{leave: true}]}
   # The top bar's refresh; disabled while the listing is out, and testable with the same `enabled`.
-  - {id: refresh, enabled: "roots != pending", reason: mobile.state_loading, effect: [{ask: roots}, {ask: bundle}]}
+  - {id: refresh, enabled: "roots != pending", reason: mobile.state_loading, slots: [reason], effect: [{ask: roots}, {ask: bundle}]}
   # Un-trust, on each root whose acceptance is not reported false. One step: a way out (L6), no sheet. The three
   # facts the code puts in its sheet are this button's words (section 2.1). The code still opens a sheet (gap
   # untrust-behind-confirm; the fence below holds its tags).

@@ -4,8 +4,7 @@ import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.UxVariants
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -133,6 +132,9 @@ class DestinationsShellTest {
                 assertTrue("nav_epistemic_health_reputation" in rows && "nav_epistemic_environment_graph" in rows, "$edition: $rows")
             }
         }
+        // Untold, the list takes the device for one that serves none, so the app has to say which it is.
+        val app = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt").readText()
+        assertTrue("edition = nodeCapabilities.edition," in app.substringAfter("destination = ShellDestination.MORE,").substringBefore("deviceSetting ="), "the list isn't told")
     }
 
     @Test

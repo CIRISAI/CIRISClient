@@ -388,7 +388,7 @@ acts:
   - {id: poll, present: "(verify = ok and (verify.manifest = waiting or (mode = agent and verify.pending))) or (mode = agent and verify = failed)", effect: [{ask: verify}]}
   # The top bar's refresh: one GET with ?refresh=true, and what comes back is drawn. Disabled while a refresh or retry
   # is out.
-  - {id: refresh, enabled: "verify != pending", reason: mobile.state_loading, effect: [{ask: verify}], was: btn_trust_refresh}
+  - {id: refresh, enabled: "verify != pending", reason: mobile.state_loading, effect: [{ask: verify}], slots: [reason], was: {root: btn_trust_refresh, reason: btn_trust_refresh__reason}}
   # The error card's retry.
   - {id: retry, present: "verify = failed", effect: [{ask: verify}], was: btn_trust_retry}
   # A tier's header opens it, or closes it (ExpandableTierCard).

@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.ui.primitives.saysTicked
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -603,6 +605,7 @@ fun ProposalApprovalDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .saysTicked(overGrantConfirmed)
                                     .testableClickable("chk_over_grant_confirm", enabled = !isSubmitting && !unavailable) {
                                         overGrantConfirmed = !overGrantConfirmed
                                     }
@@ -611,7 +614,8 @@ fun ProposalApprovalDialog(
                             ) {
                                 Checkbox(
                                     checked = overGrantConfirmed,
-                                    onCheckedChange = { overGrantConfirmed = it },
+                                    onCheckedChange = null, // The row is the button.
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
                                     enabled = !isSubmitting && !unavailable,
                                 )
                                 Spacer(Modifier.width(4.dp))

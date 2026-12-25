@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1872 distinct states with this model; TLC
+   The Python explorer reaches 33708 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,8 +14,10 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
+Ask_kept(s) == [s EXCEPT !.r_kept = "pending", !.c_kept_live_background = "-", !.c_kept_classic_viz = "-", !.c_kept_theme = "-", !.c_kept_brightness = "-", !.q_kept_live_background = s.l_live_background, !.q_kept_classic_viz = s.l_classic_viz, !.q_kept_theme = s.l_theme, !.q_kept_brightness = s.l_brightness]
 Set_language_open_false(s) == [s EXCEPT !.l_language_open = "false"]
 Toggle_language_open(s) == [s EXCEPT !.l_language_open = IF @ = "true" THEN "false" ELSE "true"]
+Match_kept(s) == (s.q_kept_live_background = s.l_live_background) /\ (s.q_kept_classic_viz = s.l_classic_viz) /\ (s.q_kept_theme = s.l_theme) /\ (s.q_kept_brightness = s.l_brightness)
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -29,8 +31,24 @@ Init == st \in {
          l_theme |-> "scarlet",
          l_brightness |-> "system",
          l_communities |-> "unanswered",
+         r_kept |-> "idle",
+         c_kept_live_background |-> "-",
+         c_kept_classic_viz |-> "-",
+         c_kept_theme |-> "-",
+         c_kept_brightness |-> "-",
+         q_kept_live_background |-> "-",
+         q_kept_classic_viz |-> "-",
+         q_kept_theme |-> "-",
+         q_kept_brightness |-> "-",
          sheet |-> "none"] :
         mode0 \in {"node", "agent"}}
+
+Answers_kept == {a \in [live_background : {"false", "true"}, classic_viz : {"false", "true"}, theme : {"false", "true"}, brightness : {"false", "true"}] : TRUE}
+
+Answer_kept ==
+    /\ st.r_kept = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_kept = "failed"])
+       \/ \E a \in Answers_kept : st' = Norm([st EXCEPT !.r_kept = "ok", !.c_kept_live_background = a.live_background, !.c_kept_classic_viz = a.classic_viz, !.c_kept_theme = a.theme, !.c_kept_brightness = a.brightness])
 
 Pick_communities ==
     /\ st.sheet = "none"
@@ -44,28 +62,28 @@ Pick_live_background ==
     /\ TRUE
     /\ TRUE
     /\ \E v \in {"false", "true"} \ {st.l_live_background} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_live_background = v]}}
+         st' \in {Norm(t) : t \in {Ask_kept([st EXCEPT !.l_live_background = v])}}
 
 Pick_classic_viz ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ (st.l_live_background = "true")
     /\ \E v \in {"false", "true"} \ {st.l_classic_viz} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_classic_viz = v]}}
+         st' \in {Norm(t) : t \in {Ask_kept([st EXCEPT !.l_classic_viz = v])}}
 
 Pick_theme ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
     /\ \E v \in {"scarlet", "babydoll", "vapor", "gold", "garden", "forest", "arctic", "lapis", "eggplant", "lime", "grim", "elite", "contrast"} \ {st.l_theme} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_theme = v]}}
+         st' \in {Norm(t) : t \in {Ask_kept([st EXCEPT !.l_theme = v])}}
 
 Pick_brightness ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
     /\ \E v \in {"system", "light", "dark"} \ {st.l_brightness} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_brightness = v]}}
+         st' \in {Norm(t) : t \in {Ask_kept([st EXCEPT !.l_brightness = v])}}
 
 Press_language ==
     /\ st.sheet = "none"
@@ -98,6 +116,7 @@ Press_consent ==
     /\ st' \in {Norm(t) : t \in {st}}
 
 Next ==
+    \/ Answer_kept
     \/ Pick_communities
     \/ Pick_live_background
     \/ Pick_classic_viz
@@ -110,4 +129,11 @@ Next ==
     \/ Press_consent
 Spec == Init /\ [][Next]_st
 
+Inv_L11_answer_is_about_its_question ==
+    (st.r_kept # "idle" => Match_kept(st))
+Inv_L3_drawn_only_when_answered ==
+    (((st.r_kept = "ok") /\ (~(st.c_kept_live_background = "true"))) => st.r_kept = "ok")
+    /\ (((st.r_kept = "ok") /\ (~(st.c_kept_classic_viz = "true"))) => st.r_kept = "ok")
+    /\ (((st.r_kept = "ok") /\ (~(st.c_kept_theme = "true"))) => st.r_kept = "ok")
+    /\ (((st.r_kept = "ok") /\ (~(st.c_kept_brightness = "true"))) => st.r_kept = "ok")
 =======================================================================

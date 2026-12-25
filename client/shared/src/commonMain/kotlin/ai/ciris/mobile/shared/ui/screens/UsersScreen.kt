@@ -448,7 +448,7 @@ private fun UserListItem(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .testableClickable("btn_users_open.${user.userId}") { onClick() }
+            .testableWithHandler("btn_users_open.${user.userId}") { onClick() }
             .testable("row_users_user.${user.userId}"),
         onClick = onClick,
         colors = CardDefaults.cardColors(

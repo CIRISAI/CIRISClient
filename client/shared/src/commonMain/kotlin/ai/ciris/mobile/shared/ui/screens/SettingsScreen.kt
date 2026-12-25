@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LocationResultData
+import ai.ciris.mobile.shared.backend.Ownership
+import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.CLIENT_VERSION
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
@@ -19,10 +21,13 @@ import ai.ciris.mobile.shared.viewmodels.DiscoveredLlmServer
 import ai.ciris.mobile.shared.viewmodels.KeptPlace
 import ai.ciris.mobile.shared.viewmodels.LlmRead
 import ai.ciris.mobile.shared.viewmodels.ModeOutcome
+import ai.ciris.mobile.shared.viewmodels.LookChoice
 import ai.ciris.mobile.shared.viewmodels.SettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.viewmodels.stateWord
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
+import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.platform.getPlatform
 import ai.ciris.mobile.shared.platform.isDesktop
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -30,7 +35,6 @@ import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -49,6 +53,7 @@ import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -98,6 +104,8 @@ fun SettingsScreen(
     // The probed ClientMode (CIRISServer#479: there is no build flavor). Gates
     // the agent's plane so a node build is not offered doors the rail closed.
     hasAgent: Boolean = true,
+    /** Setup opens by itself when the app starts again: this device has no owner yet ([SettingsPlanes.offersSetUpAgain]). */
+    setupOpensAtStart: Boolean = false,
     /** "Require sign-in every time" (CIRISClient#387), drawn in the sign-in section; CIRISApp binds it. */
     securityRow: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
@@ -236,7 +244,6 @@ fun SettingsScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSetUpAgent() }
                         .testableClickable("btn_set_up_agent") { onSetUpAgent() },
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -317,7 +324,6 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToVizSettings() }
                     .testableClickable("btn_viz_settings") { onNavigateToVizSettings() },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -418,7 +424,7 @@ fun SettingsScreen(
 
             // Set up the AI assistant again: clears its settings and keeps all data. Not Start over and not Erase
             // everything (CSD-039 section 1.1). With no AI assistant there is nothing to set up again (CSD-022).
-            if (hasAgent) {
+            if (SettingsPlanes.offersSetUpAgain(hasAgent, apiClient.baseUrl, setupOpensAtStart)) {
                 SetUpAgainCard(viewModel = viewModel, onAsk = {
                     viewModel.forgetResetFailure()
                     showResetConfirmDialog = true
@@ -431,7 +437,6 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToDataManagement() }
                     .testableClickable("btn_data_management") { onNavigateToDataManagement() },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -471,7 +476,6 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToConsent() }
                     .testableClickable("btn_consent") { onNavigateToConsent() },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -592,7 +596,6 @@ private fun AiConfigSection(viewModel: SettingsViewModel, onNavigateToLLMSetting
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onNavigateToLLMSettings() }
                 .testableClickable("btn_llm_settings") { onNavigateToLLMSettings() },
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -774,12 +777,14 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
  * Theme settings section - all appearance options in one card.
  * Changes apply immediately to the app.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
     val liveBackgroundEnabled by viewModel.liveBackgroundEnabled.collectAsState()
     val colorTheme by viewModel.colorTheme.collectAsState()
     val brightnessPreference by viewModel.brightnessPreference.collectAsState()
     val forceClassicViz by viewModel.forceClassicViz.collectAsState()
+    val notKept by viewModel.lookNotKept.collectAsState()
 
     Text(
         text = localizedString("mobile.settings_theme"),
@@ -819,6 +824,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     modifier = Modifier.testableWithHandler("switch_live_background") { viewModel.toggleLiveBackground(!liveBackgroundEnabled) }
                 )
             }
+            LookNotKept(LookChoice.LIVE_BACKGROUND, notKept, "txt_agent_settings_live_background_unsaved")
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -848,6 +854,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     modifier = Modifier.testableWithHandler("switch_force_classic_viz", enabled = liveBackgroundEnabled) { viewModel.toggleForceClassicViz(!forceClassicViz) }
                 )
             }
+            LookNotKept(LookChoice.CLASSIC_VIZ, notKept, "txt_agent_settings_classic_viz_unsaved")
 
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider()
@@ -872,7 +879,8 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
 
             chunkedThemes.forEach { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    // One height for the three of a row: a name on two lines makes its neighbours as high.
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     row.forEach { theme ->
@@ -880,7 +888,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                             theme = theme,
                             isSelected = colorTheme == theme,
                             onClick = { viewModel.setColorTheme(theme) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
                     // Fill remaining space if row is incomplete
@@ -890,6 +898,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
+            LookNotKept(LookChoice.THEME, notKept, "txt_agent_settings_theme_unsaved")
 
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider()
@@ -903,7 +912,8 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
+            // Not a row: the third chip was cut on a phone where the words are longer than in English.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -911,7 +921,7 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     FilterChip(
                         selected = brightnessPreference == pref,
                         onClick = { viewModel.setBrightnessPreference(pref) },
-                        label = { Text(brightnessName(pref)) },
+                        label = { Text(localizedString(pref.nameKey), modifier = Modifier.wholeWords()) },
                         // testableClickable so /click can toggle the chip
                         // programmatically from QA / automation. testable()
                         // alone only registers position and doesn't invoke
@@ -924,15 +934,22 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     )
                 }
             }
+            LookNotKept(LookChoice.BRIGHTNESS, notKept, "txt_agent_settings_brightness_unsaved")
         }
     }
 }
 
+/** Under a choice about the look that this device did not keep: it is drawn now, and gone at the next start of the app. */
 @Composable
-private fun brightnessName(pref: BrightnessPreference): String = when (pref) {
-    BrightnessPreference.SYSTEM -> localizedString("mobile.settings_brightness_system")
-    BrightnessPreference.LIGHT -> localizedString("mobile.settings_brightness_light")
-    BrightnessPreference.DARK -> localizedString("mobile.settings_brightness_dark")
+private fun LookNotKept(choice: LookChoice, notKept: Set<LookChoice>, tag: String) {
+    if (choice !in notKept) return
+    val said = localizedString("mobile.viz_settings_save_error", mapOf("what" to localizedString(choice.nameKey)))
+    Text(
+        text = said,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 4.dp).testable(tag, said)
+    )
 }
 
 /**
@@ -959,7 +976,7 @@ private fun ColorThemeChip(
             .testableClickable("chip_color_${theme.name.lowercase()}") { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Color swatches (3 circles showing primary, secondary, tertiary)
@@ -1014,13 +1031,15 @@ private fun ColorThemeChip(
 
             // Theme name
             Text(
-                text = theme.displayName,
+                text = localizedString(theme.nameKey),
                 fontSize = 10.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) MaterialTheme.colorScheme.primary
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                        else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wholeWords()
             )
         }
     }
@@ -1356,6 +1375,19 @@ private fun PreferencesSection() {
 internal object SettingsPlanes {
     fun showsAgentPlane(hasAgent: Boolean): Boolean = hasAgent
     fun showsGroundSearch(hasAgent: Boolean): Boolean = hasAgent
+
+    /**
+     * "Set up the AI assistant again" clears a file in this device's own home. So it is offered for this device's own
+     * AI assistant only ([deviceUrl]: the device this page reads), and not in a browser, which has no such file. And only
+     * where setup opens at the next start: on a device with an owner it doesn't, and the wizard sets up no assistant
+     * there, so the act would take the assistant away for good (CSD-022, gap `setup-again-with-an-owner`).
+     */
+    fun offersSetUpAgain(
+        hasAgent: Boolean,
+        deviceUrl: String,
+        setupOpensAtStart: Boolean,
+        platform: Platform = getPlatform(),
+    ): Boolean = hasAgent && setupOpensAtStart && platform != Platform.WEB && ownershipOf(deviceUrl) == Ownership.OURS
 }
 
 /**
@@ -1476,7 +1508,9 @@ private fun LocalCommunitiesSection(secureStorage: ai.ciris.mobile.shared.platfo
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Not a row: beside a long first answer the second was one letter wide on a phone.
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.YES to ("yes" to "mobile.setup_place_yes"),
                 ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.NO to ("no" to "mobile.setup_place_no"),

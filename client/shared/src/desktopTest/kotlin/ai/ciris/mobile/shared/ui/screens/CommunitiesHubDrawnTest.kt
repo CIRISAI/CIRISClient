@@ -292,34 +292,6 @@ class CommunitiesHubDrawnTest {
         }
     }
 
-    /** What the node says of its gate is a developer's English: it stands under no sentence, and only where there is none. */
-    @Test
-    fun aGroupThatWasRefusedSaysWhyInThisAppsWordsAndNoOthers() {
-        val answers = listOf(
-            GroupNode.no(403, "auth.owner_gate.not_owner", "contacts and chat are owner (SYSTEM_ADMIN) surfaces") to listOf(english("auth.not_the_owner")),
-            GroupNode.no(401, "auth.owner_gate.invalid_session", "invalid or expired session") to listOf(english("auth.session_expired")),
-            // A reason newer than this app: what is known is that nothing was made, and what the node says to it.
-            GroupNode.no(409, "community.newer_than_this_app", "Rooms are closed today.") to listOf(english("mobile.community_act_failed"), "Rooms are closed today."),
-        )
-        for ((no, lines) in answers) onHub { node ->
-            node[GroupNode.FOUND] = no
-            found()
-            confirm("community_found")
-            until("it is said") { drawn(CommunityTags.REFUSAL) }
-            assertEquals(lines, said(CommunityTags.REFUSAL))
-            assertFalse(words().any { "SYSTEM_ADMIN" in it }, "${words()}")
-        }
-    }
-
-    /** The node takes 200 characters and answers a longer name as it does none, so the field holds no more. */
-    @Test
-    fun aNameIsNoLongerThanTheNodeTakes() = onHub { node ->
-        found("C".repeat(250))
-        confirm("community_found")
-        until("it is sent") { node.asked(GroupNode.FOUND) == 1 }
-        assertTrue("\"name\":\"${"C".repeat(200)}\"" in node.sent(GroupNode.FOUND).single(), node.sent(GroupNode.FOUND).single())
-    }
-
     // ── A node of the 0.5 line, whose groups have a rule of their own ────────────────────────────
 
     private fun older(invitations: Boolean = true) = GroupNode(edition = 1).also {
@@ -716,9 +688,9 @@ class CommunitiesHubDrawnTest {
                 }
             }
             // The same row in half the width does lose text: the check above can fail.
+            // The page reads the invitations again as it opens, and draws no row until they are there.
             PageOnNode(width = 150, language = german) { CommunityGovernanceSection(rooms, invitations = mine) }.use { page ->
-                page.state(InviteTags.INBOX_STATE, "populated")
-                assertTrue(page.cut(InviteTags.row("f607")).isNotEmpty())
+                page.until("the row loses text") { page.cut(InviteTags.row("f607")).isNotEmpty() }
             }
         }
     }

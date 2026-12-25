@@ -363,7 +363,7 @@ acts:
   - {id: delete_open, per: setting, present: "setting_rows and not editing", effect: [{set: {write_result: none}}, {open: delete}], was: "btn_config_delete_$tagKey"}
   # The mesh plane's header folds and unfolds it; its Refresh asks the plane again.
   - {id: mesh_toggle, present: "list != pending and not editing", effect: [{toggle: mesh_open}], was: item_mesh_config_header}
-  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], was: btn_mesh_config_refresh}
+  - {id: mesh_refresh, present: "list != pending and not editing", enabled: "mesh != pending", reason: mobile.state_loading, effect: [{ask: mesh}], slots: [reason], was: {root: btn_mesh_config_refresh, reason: btn_mesh_config_refresh__reason}}
   - {id: mesh_key_unfold, per: key, present: "mesh_drawn and mesh_answered and mesh.keys and not editing", effect: [{toggle: mesh_key_open}], was: "item_mesh_config_key_${setting.key}"}
 ```
 
