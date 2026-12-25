@@ -111,6 +111,22 @@ again. Pass `--agent-ref <sha>` to hold the agent still across an A/B.
 
 Delete the directory to start cold. macOS may clear `$TMPDIR` after a reboot.
 
+## Every main page opens: a must before a release
+
+A desktop test passed where the app ended on an iPhone (`ui/primitives/ReadOr.kt`: a chat, on 3 of 7 openings). So before a
+release each main page is opened in the simulator, from the framework that ships:
+
+1. **The app as it ships.** Take the simulator slice of the release's `ciris-client-<VERSION>.xcframework.zip`, put its
+   `shared.framework` where the build looks for the linked one (`<cache>/stage/client/shared/build/bin/iosSimulatorArm64/debugFramework/`),
+   write the key of that tree (`python3 packaging/xcframework_key.py`) as `simfw_key` in `<cache>/stamp.json`, and run `--build-only`
+   from a checkout of the tag. Only the Swift shell is built then. The debug framework alone proves nothing for the store.
+2. **An owned app.** `python3 -m testing.gate.local_ios ux_after_chat_agent --model mock:llm --capture stills --keep-simulator`, then start
+   the app again in test mode (`testing/gate/bringup.py` has the variables). `simctl launch --console-pty` returns only when the app
+   ends: start it in the background, with its output in a file. A crash of Kotlin says its reason there and nowhere else, or
+   leaves a report in `~/Library/Logs/DiagnosticReports`.
+3. `python3 testing/realnode/ios_pages.py <folder>`: every page of the bar, of Me and of More, with a picture of each.
+4. `testing/realnode/case.sh ios_calls.py <round> <label> <port>`: a chat opened five times, two calls that come in, one that goes out.
+
 ## What differs from the CI leg
 
 | | CI (`macos-15` hosted runner) | here |
