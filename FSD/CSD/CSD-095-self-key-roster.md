@@ -227,6 +227,9 @@ A node without CIRISServer#794 answers the list with a bare 404: the card says
 unexpected, and the sentence would be wrong for it (no update exists to take);
 **open (CIRISServer):** whether a 0.6 build can answer the list with a bare 404.
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 The three blocks below are the card of changes as a function of one read, the

@@ -44,7 +44,7 @@ class FinalGenesisWireTest {
     private val nodes = mutableListOf<Node>()
     private fun node(status: Int, body: String) = Node(status, body).also { nodes += it }
     @AfterTest fun stop() { nodes.forEach { it.server.stop(0) } }
-    private val client = CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner") }
+    private val client = CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner", from = it.baseUrl) }
 
     private fun parse(s: String) = Json.parseToJsonElement(s)
 

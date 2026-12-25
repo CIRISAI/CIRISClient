@@ -126,6 +126,28 @@ class CommunitiesViewModelTest {
         } finally { node.stop(0) }
     }
 
+    /** Signed in to another device, this page asks its own without a session, and says that; the groups from before are gone (CSD-084). */
+    @Test
+    fun a_page_of_a_device_nobody_is_signed_in_to_says_so_and_shows_nothing() = runBlocking<Unit> {
+        val first = "https://first.example"
+        val said = ai.ciris.mobile.shared.api.FakeSessionNode.Reply(401, """{"error":"missing or malformed bearer token","reason_id":"auth.session.missing_bearer"}""")
+        val devices = ai.ciris.mobile.shared.api.FakeSessionNode(Dispatchers.Default) { hit ->
+            if (hit.bearer == null) said else ai.ciris.mobile.shared.api.FakeSessionNode.Reply(200, """{"communities":[$room],"total":1}""")
+        }
+        val client = CIRISApiClient(first, "of-the-first", devices.engine)
+        val vm = CommunitiesViewModel(client, "community") { first }.also { made += it }
+        vm.refresh().join()
+        assertEquals("Allotment", assertIs<CommunityListRead.Loaded>(vm.rooms.value).rooms.single().name)
+
+        client.updateBaseUrl("https://second.example"); client.setAccessToken("of-the-second", from = "https://second.example")
+        vm.clearSessionState()
+        assertEquals(CommunityListRead.NotAsked, vm.rooms.value)
+        vm.refresh().join()
+        val refused = assertIs<CommunityReadFailure.Refused>(assertIs<CommunityListRead.Failed>(vm.rooms.value).failure)
+        assertEquals("auth.session.missing_bearer", refused.reasonId)
+        assertTrue(devices.answered.none { it.hit.bearer == "of-the-second" })
+    }
+
     @Test
     fun every_call_goes_to_the_node_url_not_the_base_url() {
         val (node, nodeLog) = serving(mapOf("GET /v1/communities" to (200 to """{"communities":[$room],"total":1}""")))

@@ -7,10 +7,14 @@
  "card": "CSD-081",
  "surface": "login",
  "registry_draft": 7,
- "distinct_states": 23952,
+ "distinct_states": 31336,
  "context": [],
  "locals": {
   "after_setup": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "elsewhere": {
    "type": "bool",
    "lives_while": null
   },
@@ -148,7 +152,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "chooser",
+     "present": "chooser and not elsewhere",
      "enabled": "providers != ok or providers.offered",
      "per": null
     },
@@ -160,7 +164,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "chooser and result = provider_refused",
+     "present": "chooser and not elsewhere and result = provider_refused",
      "enabled": null,
      "per": null
     }
@@ -200,7 +204,7 @@
      "opened_by": [
       {
        "id": "card_reset",
-       "present": "chooser and result = provider_refused",
+       "present": "chooser and not elsewhere and result = provider_refused",
        "enabled": null,
        "per": null,
        "tags": {
@@ -209,7 +213,7 @@
       },
       {
        "id": "reset_device",
-       "present": "chooser",
+       "present": "chooser and not elsewhere",
        "enabled": null,
        "per": null,
        "tags": {
@@ -235,15 +239,35 @@
    }
   },
   {
+   "id": "device",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "elsewhere",
+   "tags": {
+    "root": "txt_login_device"
+   }
+  },
+  {
    "id": "owner",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "hint"
    },
    "per": null,
-   "present": "not busy and hint = ok and (form or result != provider_refused)",
+   "present": "not busy and not elsewhere and hint = ok and (form or result != provider_refused)",
    "tags": {
     "root": "txt_login_owner"
+   }
+  },
+  {
+   "id": "whom",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "not busy and elsewhere",
+   "tags": {
+    "root": "txt_login_whom"
    }
   },
   {
@@ -253,7 +277,7 @@
     "read": "signin"
    },
    "per": null,
-   "present": "chooser and signin = ok and result = none",
+   "present": "chooser and not elsewhere and signin = ok and result = none",
    "tags": {
     "root": "txt_login_signin_outcome"
    }
@@ -363,7 +387,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "chooser",
+   "present": "chooser and not elsewhere",
    "tags": {
     "root": "txt_login_start_over_hint"
    }
@@ -373,7 +397,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "chooser and result = provider_refused",
+   "present": "chooser and not elsewhere and result = provider_refused",
    "tags": {
     "root": "card_login_wrong_account"
    }

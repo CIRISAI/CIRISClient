@@ -248,8 +248,8 @@ class VerifyAgentDrawnTest {
     fun theAppSaysThatItIsAsking() {
         val app = File("src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt").readText()
         assertTrue("asking = capabilitiesAsked," in app.substringAfter("VerifyAgentScreen(").substringBefore("onBack ="), "the page isn't told")
-        assertTrue("var capabilitiesAsked by remember(effectiveNodeUrl) { mutableStateOf(true) }" in app, "nothing is answered yet when the app starts")
-        val asks = Regex("""(capabilitiesAsked = true\s*)?apiClient\.getNodeCapabilities\(effectiveNodeUrl\)""").findAll(app).toList()
+        assertTrue("var capabilitiesAsked by remember(inUse) { mutableStateOf(true) }" in app, "nothing is answered yet when the app starts")
+        val asks = Regex("""(capabilitiesAsked = true\s*)?apiClient\.getNodeCapabilities\(inUse\)""").findAll(app).toList()
         assertTrue(asks.isNotEmpty() && asks.all { it.groupValues[1].isNotEmpty() }, "asked without a word: ${asks.map { it.value }}")
         assertTrue(Regex("""nodeCapabilities = ai\.ciris\.mobile\.shared\.api\.knownAfter\(caps, nodeCapabilities\)\s*capabilitiesAsked = false""").containsMatchIn(app), "an answer came and it is still said to be asked")
     }

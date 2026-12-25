@@ -16,6 +16,9 @@ class SessionRetryConfig {
 
     /** The base URL of the node whose sessions the client holds, read at each 401 (it moves on a node switch). */
     var node: () -> String = { "" }
+
+    /** Whether a session may go to an address ([ai.ciris.mobile.shared.auth.SessionOrigins]). Unless somebody says so, it may not. */
+    var mayGoTo: (session: String, url: String) -> Boolean = { _, _ -> false }
 }
 
 private const val BEARER = "Bearer "
@@ -50,13 +53,18 @@ internal fun sessionRetryApplies(path: String, host: String, nodeBaseUrl: String
 val SessionRetry = createClientPlugin("SessionRetry", ::SessionRetryConfig) {
     val gate = pluginConfig.gate
     val node = pluginConfig.node
+    val mayGoTo = pluginConfig.mayGoTo
     on(Send) { request ->
+        // The last place before a request leaves, each step of a redirect and a web socket's first request included.
+        bearerOf(request.headers[HttpHeaders.Authorization])?.let { session ->
+            if (!mayGoTo(session, request.url.buildString())) request.headers.remove(HttpHeaders.Authorization)
+        }
         val call = proceed(request)
         if (gate == null || call.response.status != HttpStatusCode.Unauthorized) return@on call
         val refused = bearerOf(request.headers[HttpHeaders.Authorization]) ?: return@on call
         val url = request.url.build()
         if (!sessionRetryApplies(url.encodedPath, url.host, node())) return@on call
-        val session = gate.afterRefusal(refused) ?: return@on call
+        val session = gate.afterRefusal(refused)?.takeIf { mayGoTo(it, request.url.buildString()) } ?: return@on call
         request.headers[HttpHeaders.Authorization] = BEARER + session
         proceed(request)
     }

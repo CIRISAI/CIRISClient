@@ -211,12 +211,16 @@ the erase did not complete.
 ```yaml csd:inputs
 context: []
 # Set before this screen is drawn and not changed while it is: so the screen is explored both ways.
-takes: [after_setup]
+takes: [after_setup, elsewhere]
 local:
   # This screen was opened by a finished setup: `justCompletedSetup` (`CIRISApp.kt:2275`, the node restarted and the session
-  # went with it, CIRISServer#393) or `setupNoticeKey` (`:6133`, a setup that ended with no owner session here, #408). Both are
+  # went with it, CIRISServer#393) or `setupNoticeKey` (`:6133`, a setup that ended with no owner session here, #408, or a
+  # session kept by a version that didn't note its device, section 4.2). Both are
   # set back when the screen goes, so no later visit draws the sentence (CIRISClient#701).
   after_setup: {type: bool}
+  # The app is connected to another device than the one in the person's hand (CSD-084 section 2.0). That one's session is asked
+  # for, by name and password: a device answers a provider's sign-in to nobody but the app on it.
+  elsewhere:   {type: bool}
   # The local form is open (`showLoginForm`, `LoginScreen.kt:140`). It starts closed on all five platforms:
   # `showLocalLoginForm` is true only on the web build (`CIRISApp.kt:5833-5837`).
   form:        {type: bool}
@@ -312,12 +316,16 @@ flow: login
 instances:
   # "Setup is complete. CIRIS restarted on this device, ..." (or the sentence #408 names), above everything else.
   - {id: setup_done, primitive: FieldRow, present: after_setup, was: banner_setup_complete_relogin}
+  # "Sign in to {name}", above the ways in.
+  - {id: device, primitive: FieldRow, present: elsewhere, was: txt_login_device}
   # The owner line, above the buttons or the form: the owner's name and masked email, or that the node named nobody. Drawn
   # beside a refusal and a missing answer, over the form as over the chooser; in the chooser, inside the recovery card when
   # that is drawn (the card names the owner itself), so the form opened after a refused provider sign-in still draws it.
-  - {id: owner, primitive: FieldRow, of: hint, present: "not busy and hint = ok and (form or result != provider_refused)", was: txt_owner_hint}
+  - {id: owner, primitive: FieldRow, of: hint, present: "not busy and not elsewhere and hint = ok and (form or result != provider_refused)", was: txt_owner_hint}
+  # At another device, in its place: whom to sign in as there.
+  - {id: whom, primitive: FieldRow, present: "not busy and elsewhere", was: txt_login_device_whom}
   # What an account this node has never seen would get, said before anyone tries; not drawn over an attempt's outcome.
-  - {id: signin_outcome, primitive: FieldRow, of: signin, present: "chooser and signin = ok and result = none"}
+  - {id: signin_outcome, primitive: FieldRow, of: signin, present: "chooser and not elsewhere and signin = ok and result = none"}
   # The progress of a sign-in: "Logging in...", then the wait for the assistant; "Signing in with Google...", or on a computer
   # "Finish signing in with Google in your browser, then come back here." (with the address when no browser opened).
   - {id: signing_in, primitive: FieldRow, of: login, present: "login = pending"}
@@ -333,10 +341,10 @@ instances:
   - {id: not_linked, primitive: FieldRow, present: "not busy and result = not_linked"}
   - {id: reset_failed, primitive: FieldRow, present: "not busy and result = reset_failed"}
   # Start over is not offered here, and this line says where it is (CSD-039 section 1.1).
-  - {id: start_over_hint, primitive: FieldRow, present: chooser}
+  - {id: start_over_hint, primitive: FieldRow, present: "chooser and not elsewhere"}
   # The recovery card: "Wrong account", who owns this device (or "This device belongs to a different account." when the node
   # named nobody), and its two ways out (acts `other_account`, `card_reset`).
-  - {id: wrong_account, primitive: CardShell, present: "chooser and result = provider_refused", was: card_observer_blocked}
+  - {id: wrong_account, primitive: CardShell, present: "chooser and not elsewhere and result = provider_refused", was: card_observer_blocked}
   # "Erase everything on this device?": what goes, the key too, and that it can't be undone (CSD-039 section 1.1). Opened from
   # the footer link and from the card.
   - id: reset
@@ -366,12 +374,14 @@ acts:
   - {id: server, present: "reset != pending", effect: [{leave: true}], was: btn_server_status}
   # "This device has no federation identity", and Create: the catch-up (CSD-086) on a device with an owner. Over the form and
   # the chooser, never under a sign-in in flight.
-  - {id: create_id, present: "not busy and federation = ok and not federation.held", effect: [{leave: true}], was: btn_federation_create}
+  - {id: create_id, present: "not busy and not elsewhere and federation = ok and not federation.held", effect: [{leave: true}], was: btn_federation_create}
   # The provider's button. Off, with its reason drawn, only when the node answered and does not offer the provider.
   # Each branch of a sign-in ends by letting it go (`drop`): once its outcome is drawn the screen keeps nothing of it
   # but `result`, as the code keeps nothing but `LoginSignIn.outcome` once its `progress` is null.
+  # Connected to another device: back to the one in the person's hand, also where the other says nothing.
+  - {id: this_device, present: "elsewhere and not busy", effect: [{leave: true}], was: btn_login_this_device}
   - id: with_provider
-    present: chooser
+    present: "chooser and not elsewhere"
     slots: [reason]
     enabled: "providers != ok or providers.offered"
     reason: mobile.login_google_unavailable
@@ -389,7 +399,7 @@ acts:
   - {id: local, present: chooser, effect: [{set: {form: true}}], was: btn_local_login}
   # The card's first way out: the provider's sign-in again, with its account chooser open.
   - id: other_account
-    present: "chooser and result = provider_refused"
+    present: "chooser and not elsewhere and result = provider_refused"
     effect:
       - set: {result: none}
       - issue: provider
@@ -400,7 +410,7 @@ acts:
         on_fail:    [{set: {result: failed}}, {ask: hint}, {drop: [provider]}]
     was: btn_choose_different_account
   # The card's second way out: the same confirmation as the footer link.
-  - {id: card_reset, present: "chooser and result = provider_refused", effect: [{open: reset}], was: btn_reset_setup}
+  - {id: card_reset, present: "chooser and not elsewhere and result = provider_refused", effect: [{open: reset}], was: btn_reset_setup}
   # The form's Back, and its Login: off until both fields hold something, with the line under them that says what to enter.
   - {id: back, present: "form and not busy", effect: [{set: {form: false}}]}
   - id: submit
@@ -417,7 +427,7 @@ acts:
   # The footer: the privacy policy (it opens in the browser; the screen stays), Erase everything, and (a line, in the view)
   # where Start over is.
   - {id: privacy, present: chooser, effect: [], was: btn_privacy_policy}
-  - {id: reset_device, present: chooser, effect: [{open: reset}]}
+  - {id: reset_device, present: "chooser and not elsewhere", effect: [{open: reset}]}
 ```
 
 **What the model leaves out.**
@@ -468,6 +478,20 @@ CSD-081`); the rest has its derived name already, the outcomes of a sign-in and
 of an erase included, each on a line of its own (`txt_login_refusal`,
 `txt_login_no_answer`, `txt_login_not_linked`, `txt_login_reset_failed`; one tag
 used to stand for all four). The model walks 23,952 states.
+
+**Which device.** A sign-in goes to the device the app is connected to, by every way this screen offers, and the session is
+that device's (CSD-084 section 2). While it isn't this one, the screen says so above the ways in: "Sign in to {name}."
+(`txt_login_device`). A provider's sign-in is offered only on the device itself: a device answers those routes to nobody
+else (CIRISServer `src/auth/oauth.rs`, `require_loopback`), so elsewhere there is the name and password alone,
+and a button back to this device (`btn_login_this_device`): the other may be silent, and on a phone this screen has no other
+way to Server Connection.
+
+**Nothing on that page is about the device in the person's hand.** Erase everything erases this one, so it is not there while
+the page is another's, neither in the footer nor after a refusal, and neither is the line about Start over: whoever wants
+either goes back to this device first. One sentence says whom to sign in as: "That device belongs to {owner}.", or, where
+it names nobody or says nothing, "Sign in with an account on that device." The lines on what an account it has never seen
+would get, on hosted AI services and on a new CIRIS ID, and what the chosen language applies to, are this device's own and
+are left out.
 
 ### 2.2 Where the code differs from this card
 
@@ -602,7 +626,9 @@ expect:
 node, a loopback URL) is a phone with a local node: "Require sign-in every
 time" is off by default on a new install, on for an install from before #407,
 and turning it off takes one sign-in. A computer pointed at a node on another
-machine stays fixed on (`REMOTE_NODE`); web stays fixed. Hosted AI still asks
+machine stays fixed on (`REMOTE_NODE`); web stays fixed. The setting is this device's, and
+where the person turned it on it locks the app wherever it stands: back after more than five minutes, it asks for a
+sign-in at the other device too, and at this one after it. Where it is off nobody is asked anew. Hosted AI still asks
 for the provider's sign-in when its credential is stale (#389): opening the app
 without asking opens the node session, not the provider's.
 
@@ -637,14 +663,25 @@ the claim), and the computer does not ask for a sign-in every time.
 
 * **After any session** the app holds (the claim's, the add-device session, a password, a provider
   sign-in that reached the owner, a renewal, a resume) it asks `POST /v1/auth/remember` once and keeps
-  the 90-day token in `SecureStorage` (per CIRIS home on a computer, #413). A kept token younger than
-  30 days is not replaced; an older one is, and the old one is forgotten at the node.
+  the 90-day token in `SecureStorage` (per CIRIS home on a computer, #413). A setup and a sign-in by hand ask for one
+  whatever is kept: a phone's keychain outlives the app, and what it kept can be a token of a home that is gone. The new
+  one replaces the old one when it is there, and the old one is forgotten where it was issued; where asking fails the old
+  one stays, and the next session asks again. For a session that only goes on (the kept one, a renewal, a resume) a token
+  younger than 30 days stays and an older one is replaced.
+* **It goes to the address that issued it and to no other**: scheme, host and port, with this device's loopback names as
+  one (`addressOf`). Another CIRIS on the same computer, at another port, is not asked, and its no ends nothing: the token
+  stays, until somebody signs in there by hand. One without a note, from before 0.8, goes to the app's own node, and the new one it brings
+  is noted.
 * **The launch order** (`StaySignedIn.launchSession`): the stored session; when it is missing, or the
   node refuses it (`GET /v1/auth/me` 401), `POST /v1/auth/remember/session`, whose NEW token is kept
   at once (the old one is spent) and whose session is adopted; only then the sign-in screen. A 401
   `auth.remember.unknown` or `auth.remember.account_inactive` clears the token. No answer keeps it. A
   session the node refused still goes down the old path (the provider's silent renewal, the phone's
   sheet): the remember token adds a way in and removes none.
+* **Only the session of the device the app asks** is opened at launch (CSD-084 section 2). One kept by a version before
+  0.8 has no note of its device, so it isn't used: the remember token answers where there is one, and the person notices
+  nothing. Where there is none, Login says once why it asks: `mobile.login_once_more`, in
+  `banner_setup_complete_relogin`'s place.
 * **While the app runs** (CIRISClient#443) the same exchange answers a session that has ended. When the
   node answers 401 to a request that carried the session the app holds, the API client calls
   `StaySignedIn.launchSession` (the launch's own call, so every rule in this section is its rule) once:
@@ -660,7 +697,8 @@ the claim), and the computer does not ask for a sign-in every time.
   `owner_signin.remember`, the 401 reaches the screen as before. The auth routes (`/v1/auth/*`) and
   requests to any other node are never retried. One place: `SessionRetry` on every HttpClient
   `CIRISApiClient` makes, and `SessionGate` (CSD-080 §3 for the renewal it also settles).
-* **Sign-out** forgets it (`POST /v1/auth/remember/forget`) and clears it before the session goes.
+* **Sign-out** forgets it (`POST /v1/auth/remember/forget`) and clears it before the session goes: at the address that
+  issued it, also while the app is connected to another.
 * **Only where the person signs in once** (`SignInLockState.signInOnce`), and only to a loopback node:
   "Require sign-in every time" means what it says, and a computer whose store another account could
   read keeps no 90-day token. A node whose `signin-state` has no `owner_signin` (an older node), or

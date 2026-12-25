@@ -181,6 +181,9 @@ loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Cla
 error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned' — never folded into one sentence; after no answer, or a target that wasn't reached, what this device's own list holds"}
 ```
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 What the screen models (CSD/5)
 
 The block below is what the screen does today, no more: it reads whether this

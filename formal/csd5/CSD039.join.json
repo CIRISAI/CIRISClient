@@ -7,11 +7,15 @@
  "card": "CSD-039",
  "surface": "data",
  "registry_draft": 7,
- "distinct_states": 713435,
+ "distinct_states": 837747,
  "context": [
   "mode"
  ],
  "locals": {
+  "elsewhere": {
+   "type": "bool",
+   "lives_while": null
+  },
   "erase_id": {
    "type": "text",
    "lives_while": "drawn"
@@ -267,7 +271,7 @@
      "opened_by": [
       {
        "id": "reset_open",
-       "present": "drawn",
+       "present": "drawn and not elsewhere",
        "enabled": "act_error != no_answer or (after_act = ok and not after_act.happened)",
        "per": null,
        "tags": {
@@ -311,7 +315,7 @@
      "opened_by": [
       {
        "id": "wipe_open",
-       "present": "drawn",
+       "present": "drawn and not elsewhere",
        "enabled": "act_error != no_answer or (after_act = ok and not after_act.happened)",
        "per": null,
        "tags": {
@@ -398,6 +402,16 @@
     "loading": "page = pending",
     "error": "page = failed",
     "populated": "page = ok"
+   }
+  },
+  {
+   "id": "reset_elsewhere",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "drawn and elsewhere",
+   "tags": {
+    "root": "txt_data_reset_elsewhere"
    }
   },
   {

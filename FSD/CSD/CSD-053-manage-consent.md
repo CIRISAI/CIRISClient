@@ -120,6 +120,9 @@ architecture: `btn_consent_setup_peering` asks the node to author a grant
 (`POST /v1/federation/peering`), `btn_consent_revoke_peering` asks it to
 withdraw one, and the app holds no keys and mints nothing.
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it pairs the device in the person's hand with another of theirs.
+
 ### 2.1 The two controls' states
 
 **Set up** puts a grant at the federation in both directions, so a press opens a question

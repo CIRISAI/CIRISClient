@@ -464,6 +464,8 @@ kotlin {
         val desktopTest by getting {
             dependencies {
                 implementation(kotlin("test"))
+                // EveryCallsSessionTest calls every function of the API client, a new one without being told of it.
+                implementation(kotlin("reflect"))
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
                 // An INDEPENDENT QR decoder, test-only: QrEncoderTest decodes
                 // what platform/util/QrEncoder draws. Apache-2.0, pure Java.

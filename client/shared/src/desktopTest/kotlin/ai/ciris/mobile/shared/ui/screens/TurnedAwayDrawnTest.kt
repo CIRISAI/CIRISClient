@@ -228,7 +228,7 @@ class TurnedAwayDrawnTest {
         start {
             page.await("it is turned away") { PAGE in page }
             assertEquals(said("mobile.node_too_old_for_app"), page[SENTENCE])
-            assertFalse(BUTTON in page || APP in page)
+            assertFalse(BUTTON in page || HOME in page || APP in page)
             assertTrue("btn_help_open" in page)
 
             // Updated, it is let in at the next question; until then a read that fails takes nothing back.
@@ -241,6 +241,46 @@ class TurnedAwayDrawnTest {
             here.answers[Declares.ROUTE] = 200 to Declares.TODAY
             PageThread.run { again++ }
             page.await("the app") { page[APP] == here.url }
+        }
+    }
+
+    /**
+     * A second CIRIS on this computer, or a tunnel to another machine: the address is this computer's and the CIRIS isn't the
+     * app's own. Kept, it closed the app at every start, with Help and nothing else.
+     */
+    @Test
+    fun anotherPortOfThisComputerLeadsBackToTheAppsOwnCirisForGood() {
+        cabin.answers[Declares.ROUTE] = 200 to Declares.OLD
+        keep(cabin.url)
+        val client = here.client().also { it.updateBaseUrl(cabin.url) }
+        start(client, inUse = cabin.url) {
+            page.await("it is turned away") { PAGE in page }
+            assertEquals(said("mobile.device_too_old_for_app", "name" to cabin.url), page[SENTENCE], "not a word of this device's own CIRIS")
+            assertTrue(BUTTON in page, "Server Connection, as for any other device")
+            page.press(HOME)
+            page.await("the app asks its own CIRIS") { client.baseUrl == "http://localhost:${NodeRoutes.nodePort}" }
+            page.await("and keeps that") { keptAddress() == "http://localhost:${NodeRoutes.nodePort}" }
+        }
+        val asked = cabin.count(Declares.ROUTE)
+        start {
+            page.await("the next start opens") { page[APP] == here.url }
+            later()
+            assertFalse(PAGE in page)
+        }
+        assertEquals(asked, cabin.count(Declares.ROUTE), "the next start knows nothing of it")
+    }
+
+    /** What the app asked at another port was another CIRIS's: with its own it begins anew, and it is not asked to from its own. */
+    @Test
+    fun goingHomeFromAnotherPortBeginsTheAppAnew() {
+        for ((from, began) in listOf(cabin.url to 1, here.url to 0)) {
+            val at = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val connection = ServerConnectionViewModel(here.client().also { it.updateBaseUrl(from) }, null, storage, beginAt = { at += it }).also { made += it }
+            assertEquals(began == 1, connection.awayFromOwn(from))
+            PageThread.run { connection.disconnect() }
+            val end = System.nanoTime() + 10_000_000_000L
+            while (connection.state.value.press != null || keptAddress() != "http://localhost:${NodeRoutes.nodePort}") { check(System.nanoTime() < end) { "from $from" }; Thread.sleep(20) }
+            assertEquals(List(began) { "http://localhost:${NodeRoutes.nodePort}" }, at.toList(), from)
         }
     }
 
@@ -339,8 +379,9 @@ class TurnedAwayDrawnTest {
             words.setTemporaryLanguage(language)
             for (address in listOf(null, "http://192.168.178.120:4243")) {
                 var pressed = 0
+                var home = 0
                 val page = DevicePageOnScreen(words, width = 360, height = 640, textScale = 2f) {
-                    HelpDoor(null) { NodeTooOldForAppScreen(elsewhere = address, onConnection = { pressed++ }) }
+                    HelpDoor(null) { NodeTooOldForAppScreen(elsewhere = address, onHome = { home++ }, onConnection = { pressed++ }) }
                 }
                 page.use {
                     val sentence = if (address == null) words.getString("mobile.node_too_old_for_app")
@@ -353,10 +394,14 @@ class TurnedAwayDrawnTest {
                     page.scrollToEnd("node_too_old_for_app")
                     page.box("btn_help_open").let { assertTrue(it.h >= 40 && it.y + it.h <= 640, "$at: Help: $it") }
                     assertEquals(address != null, BUTTON in page, at)
+                    assertEquals(address != null, HOME in page, at)
                     if (address != null) {
                         page.box(BUTTON).let { assertTrue(it.h >= 40 && it.x >= 0 && it.x + it.w <= 360, "$at: the button: $it") }
                         page.press(BUTTON)
                         assertEquals(1, pressed, at)
+                        page.box(HOME).let { assertTrue(it.h >= 40 && it.x >= 0 && it.x + it.w <= 360, "$at: the way home: $it") }
+                        page.press(HOME)
+                        assertEquals(1, home, at)
                     }
                 }
             }
@@ -375,17 +420,19 @@ class TurnedAwayDrawnTest {
         assertTrue(gate > 0, "the app doesn't ask")
         val call = app.substring(gate).substringBefore("return@CirisTheme")
         for (part in listOf(
-            "inUse = ai.ciris.mobile.shared.api.DeviceAt(effectiveNodeUrl, nodeCapabilities)",
+            "inUse = ai.ciris.mobile.shared.api.DeviceAt(inUse, nodeCapabilities)",
             "gate = agentRoutesGate",
             "again = nodeReprobeEpoch",
-            "if (inUse) hasSwitchedNode = true",
             "nodeReprobeEpoch++",
         )) assertTrue(part in call, "missing: $part in $call")
         for (drawn in listOf("showSidebar", "DestinationsShell(", "ServerConnectionScreen(")) {
             assertTrue(app.indexOf(drawn) > gate, "$drawn comes before the gate")
         }
         assertEquals(1, Regex("""NodeRoutes\.gate\(""").findAll(app).count())
-        assertTrue("another = switched && nodeSwitcherViewModel.activeProfile?.isLocal != true" in app, "the first device's assistant is counted for another device")
+        assertTrue("val awayFromOwn = !inBrowser && serverConnectionViewModel.awayFromOwn(inUse)" in app)
+        assertTrue("takeIf {\n                            awayFromOwn\n" in app, "Login has the way back too")
+        assertTrue("connectedTo = if (elsewhere || awayFromOwn) nameInUse else null" in app, "Data offers what can't be undone at the app's own CIRIS alone")
+        assertTrue("another = elsewhere" in app, "the first device's assistant is counted for another device")
 
         // Three places write what is known of the device in use: its start value, the read, and the start's own question.
         val writes = Regex("""(?<![\w.])nodeCapabilities = ([^\n]+)""").findAll(app).map { it.groupValues[1] }.toList()
@@ -400,6 +447,7 @@ class TurnedAwayDrawnTest {
         const val PAGE = "screen_node_too_old_for_app"
         const val SENTENCE = "txt_node_too_old_for_app"
         const val BUTTON = "btn_node_too_old_connection"
+        const val HOME = "btn_node_too_old_home"
         const val APP = "the_app"
     }
 }

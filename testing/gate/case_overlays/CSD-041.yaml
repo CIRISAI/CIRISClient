@@ -68,13 +68,13 @@ merge:
       proposals:
         only_with: agent
         answers:
-          empty: {absent: proposal, carries: {answer: listed, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
-          populated: {real: proposal, carries: {answer: listed, rows: true, asks: false, issued: false, exceeded: false, unsigned: false}}
-          empty_written: {status: 200, body: [], carries: {answer: listed, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}   # for a home that holds one
-          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
-          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
-          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
-          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false, asks: false, issued: false, exceeded: false, unsigned: false}}
+          empty: {absent: proposal, carries: {answer: listed, rows: false, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}
+          populated: {real: proposal, carries: {answer: listed, rows: true, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}
+          empty_written: {status: 200, body: [], carries: {answer: listed, rows: false, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}   # for a home that holds one
+          stopped: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: refused, rows: false, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}
+          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined, rows: false, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}
+          limited: {status: 429, body: {detail: "Too many requests. Please wait 1 seconds before trying again.", error: rate_limit_exceeded, retry_after: 1, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: limited, rows: false, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here, rows: false, asks: false, issued: false, exceeded: false, unsigned: false, outside: false}}
       budget: {only_with: agent}
     writes:
       # The node will not sign for somebody who is not the device's owner (wa.py:309-323, :373-382; srv078 src/agent_deferral.rs:86).

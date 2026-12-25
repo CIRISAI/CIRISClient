@@ -73,6 +73,7 @@ class ReasoningStreamClient(
         val token = getToken() ?: return@flow
 
         val config: HttpClientConfig<*>.() -> Unit = {
+            followRedirects = false // the session is this address's (CSD-084)
             install(HttpTimeout) {
                 requestTimeoutMillis = Long.MAX_VALUE
                 socketTimeoutMillis = Long.MAX_VALUE

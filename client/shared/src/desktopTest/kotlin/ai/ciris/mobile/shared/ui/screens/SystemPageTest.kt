@@ -68,7 +68,7 @@ class SystemPageTest {
     private val state = "/v1/node/state" to (200 to """{"data":{"band":"green"}}""")
 
     private fun reading(device: PageDevice, agent: Boolean = true, session: String? = null, block: suspend (SystemViewModel) -> Unit) = device.use {
-        val client = CIRISApiClient(device.url).also { c -> session?.let(c::setAccessToken) }
+        val client = CIRISApiClient(device.url).also { c -> session?.let { c.setAccessToken(it, from = device.url) } }
         val vm = SystemViewModel(client).also { made += it }
         vm.setAgentAttached(agent)
         runBlocking { block(vm) }
@@ -189,7 +189,7 @@ class SystemPageTest {
         val device = PageDevice(well, "/v1/node/state" to (401 to """{"detail":"missing bearer"}"""))
         fun read(session: String?, answer: Pair<Int, String>): NodeStateReadout = runBlocking {
             device.routes["/v1/node/state"] = answer
-            CIRISApiClient(device.url).also { c -> session?.let(c::setAccessToken) }.getNodeOperatorState()
+            CIRISApiClient(device.url).also { c -> session?.let { c.setAccessToken(it, from = device.url) } }.getNodeOperatorState()
         }
         device.use {
             val no = 401 to """{"detail":"missing bearer"}"""

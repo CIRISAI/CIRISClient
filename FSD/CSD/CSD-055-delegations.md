@@ -137,6 +137,9 @@ list's own failure, `DelegationsViewModel.listError`, kept apart from `error`
 delegations" about a read that never happened
 (`DelegationsViewModelTest.aListThatFailedToLoadIsNotAnEmptyList`).
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 What the screen draws is decided by two reads (the node's edition, and the

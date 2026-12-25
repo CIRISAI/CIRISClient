@@ -8,7 +8,7 @@ description: >-
   claimed and its device is reachable, so the populated card is REQUIRED; the
   no-reachable-device state and the stale-pick refusal cannot be produced on
   this node and stay optional. Every call goes to the NODE URL
-  (contactsNodeUrl), never the agent's.
+  (the device the app is connected to), never the agent's.
 # Floor: `>=0.5.225` — the client that carries the card. The tags
 # (card_contact_code, qr_contact_code, text_contact_code, btn_contact_code_copy,
 # opt_contact_code_nodes_*, row_contact_code_node_*, text_contact_code_included,

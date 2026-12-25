@@ -243,7 +243,9 @@ class MainActivity : ComponentActivity() {
                     onTokenUpdated = { token ->
                         // Update the billing API client with the new token
                         Log.i(TAG, "Token updated, setting on billing apiClient")
-                        apiClient?.setAccessToken(token)
+                        // The app tells it of this device's sessions alone, and this client asks this device: said here,
+                        // because a client sends no session it doesn't know the device of (CSD-084).
+                        apiClient?.let { it.setAccessToken(token, from = it.baseUrl) }
                     }
                 )
             } else {

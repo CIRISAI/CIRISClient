@@ -209,6 +209,7 @@ private fun pressWord(press: ServerPress?): String = localizedString((press ?: S
 private fun TroubleLine(trouble: ServerTrouble, onClose: () -> Unit) {
     val text = when (trouble) {
         is ServerTrouble.NoAnswer -> localizedString("mobile.server_no_answer", "address", trouble.address)
+        is ServerTrouble.NotThere -> localizedString("mobile.server_not_there", "address", trouble.address)
         ServerTrouble.NotAnAddress -> localizedString("mobile.server_not_an_address", "example", EXAMPLE_ADDRESS)
         is ServerTrouble.TooOld -> localizedString("mobile.device_too_old_for_app", "name", trouble.address)
         is ServerTrouble.Unencrypted -> localizedString("mobile.address_not_encrypted", mapOf("address" to trouble.address, "example" to HOME_ADDRESS_EXAMPLE))

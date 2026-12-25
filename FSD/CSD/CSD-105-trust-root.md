@@ -308,6 +308,9 @@ leg asserts the loopback block *and the absence of* `card_trust_posture` and
 `trust_root_empty`, because a phone rendering "no roots" for a node that trusts
 the accord is the precise lie CIRISServer#652 exists to prevent.
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 The two confirms, three facts each
 
 * **Adopt** (`sheet_trust_root_import`): *which node* — this node, by URL;

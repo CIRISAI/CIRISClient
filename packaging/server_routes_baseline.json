@@ -120,13 +120,6 @@
         "ClientCommons.standing"
       ]
     },
-    "GET /v1/federation/peers/{}/sas": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.getFederationPeerSAS"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
     "GET /v1/registry/lookup": {
       "category": "ungated",
       "methods": [
@@ -379,13 +372,6 @@
       ],
       "note": "0.6 has no households: CIRISServer v0.7.5 mounts none of the family writes (compose.rs:1561, 'not mounted'); only GET/POST /v1/families, GET /v1/families/{id} and its invites answer 501 families.not_in_0_6, so the household screens stop at the list. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-100/101/106."
     },
-    "POST /v1/federation/content/{}": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.fetchFederationContent"
-      ],
-      "note": "Not mounted on 0.6 (compose.rs:1587-1592 'rev 20: not mounted'; federation_surface.rs drops fetch_content from the advertised capabilities). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. The Content tile still offers it: follow-up. CSD-047/051: 0.6: pending (CIRISServer)."
-    },
     "POST /v1/mesh/relay": {
       "category": "unclassified",
       "methods": [
@@ -424,13 +410,6 @@
       "category": "ungated",
       "methods": [
         "CIRISApiClient.setWatchlist"
-      ],
-      "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
-    },
-    "PUT /v1/federation/peers/{}/sas": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.setFederationPeerSASVerified"
       ],
       "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     }

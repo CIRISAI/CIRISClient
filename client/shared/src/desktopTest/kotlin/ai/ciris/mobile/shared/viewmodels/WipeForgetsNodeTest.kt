@@ -114,7 +114,7 @@ class WipeForgetsNodeTest {
     @Test
     fun aSuccessfulWipeClearsTheTokenAndForgetsTheNodeByTheKeyReadBeforehand() {
         val order = mutableListOf<String>()
-        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead") }
+        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead", from = baseUrl) }
         var forgotten: WipedNode? = null
         var storedDeleted = false
         val vm = DataManagementViewModel(
@@ -134,7 +134,7 @@ class WipeForgetsNodeTest {
 
     @Test
     fun aRefusedWipeForgetsNothing() {
-        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-live") }
+        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-live", from = baseUrl) }
         var forgotten: WipedNode? = null
         var storedDeleted = false
         val vm = DataManagementViewModel(
@@ -152,7 +152,7 @@ class WipeForgetsNodeTest {
 
     @Test
     fun aResetForgetsTheSessionsButKeepsTheIdentity() {
-        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead") }
+        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead", from = baseUrl) }
         var forgotten: WipedNode? = null
         val vm = DataManagementViewModel(
             api, SecureStorage(), EnvFileUpdater(),

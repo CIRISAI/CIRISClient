@@ -246,21 +246,32 @@ class SignInLock(
         publish(pending = false)
     }
 
+    /**
+     * The last [onForeground] came after longer than [BACKGROUND_GRACE_MS] and a sign-in is required, by the setting or
+     * because the app is connected to another device: a session kept in memory for the way back is not one any more.
+     */
+    var wasAwayLong: Boolean = false
+        private set
+
     /** The app went to the background. */
     fun onBackground() {
         backgroundedAt = now()
     }
 
     /**
-     * The app came back. True when Login must show: the setting is on, this
-     * device may honour it, and the app was away longer than [BACKGROUND_GRACE_MS].
-     * Web and a fixed computer never answer true: their sign-in is unchanged.
+     * The app came back. True when Login must show: the person turned the setting on, and the app was away longer than
+     * [BACKGROUND_GRACE_MS]. It is this device's setting, and it locks the app wherever it stands: connected to another
+     * device too, where [SignInLockState.required] is fixed on for everybody and says nothing of what this person chose.
+     * Web and a computer whose store others can read never answer true: their sign-in is unchanged.
      */
     fun onForeground(): Boolean {
+        wasAwayLong = false
         val at = backgroundedAt ?: return false
         backgroundedAt = null
         val s = _state.value
-        return s.loaded && s.changeable && s.required && now() - at > BACKGROUND_GRACE_MS
+        val long = s.loaded && now() - at > BACKGROUND_GRACE_MS
+        wasAwayLong = keepsAnswer && s.required && long
+        return keepsAnswer && storeIsPrivate && stored && long
     }
 }
 

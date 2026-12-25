@@ -498,21 +498,53 @@ class ServerConnectionScreenDrawnTest {
 
     // csd-case: CSD-084 home=done
     @Test
-    fun anAddressWhereNothingListensIsSaidByTheAddress() {
+    fun anAddressWhereNothingAnswersIsNotConnectedTo() {
         val here = node()
         val gone = Node().run { elsewhere.also { close() } }
         page(model(client(here.url), Runtime(here.url))) {
+            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
             type(gone)
             press("btn_connect")
-            isIn("error", ConnectionStatus.ERROR)
-            assertEquals("CIRIS doesn't answer at $gone. The app keeps trying.", text("txt_server_error"))
-            assertFalse(drawn("txt_server_outcome"))
-            assertEquals(gone, text("txt_server_url"), "it is the one set, and it is kept")
+            until("why it stays") { text("txt_server_error") == "CIRIS doesn't answer at $gone, so everything stays as it was." }
+            rounds(here)
+            assertEquals(here.url, text("txt_server_url")); assertEquals(gone, text("input_server_url"), "what was typed can be mended")
+            assertFalse(drawn("txt_server_outcome") || drawn("btn_disconnect"))
+        }
+    }
 
-            press("btn_disconnect")
-            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
-            assertEquals(here.url, text("txt_server_url"), "this device's own")
-            assertFalse(drawn("txt_server_error") || drawn("btn_disconnect"))
+    /** Another device begins a session of its own (CSD-084 section 2.0): this one's client is never pointed at it. */
+    @Test
+    fun anotherDeviceIsKeptAndBegunAtAndThisClientStays() {
+        val here = node(); val other = node(); val begun = CopyOnWriteArrayList<String>()
+        val client = client(here.url)
+        val vm = ServerConnectionViewModel(client, Runtime(here.url), storage, beginAt = { begun += it }).also { made += it; it.roundMs = 50 }
+        page(vm) {
+            type(other.elsewhere); press("btn_connect")
+            until("begun there") { begun.toList() == listOf(other.elsewhere) }
+            assertEquals(here.url, client.baseUrl.trimEnd('/'))
+            // What the next session reads first.
+            assertEquals(other.elsewhere, runBlocking { storage.get("current_server_url").getOrThrow() })
+        }
+        // In that session the way back is one press, and begins again too.
+        val there = client(here.url)
+        val next = ServerConnectionViewModel(there, Runtime(here.url), storage, beginAt = { begun += it }).also { made += it; it.roundMs = 50 }
+        runBlocking { next.awaitRestored() }
+        assertEquals(other.elsewhere, there.baseUrl)
+        page(next) { press("btn_disconnect"); until("back") { begun.size == 2 }; assertEquals(other.elsewhere, there.baseUrl) }
+    }
+
+    @Test
+    fun aPersonInACallIsAskedAndANoLeavesEverythingAsItWas() {
+        val here = node(); val other = node(); val asked = CopyOnWriteArrayList<String>(); val begun = CopyOnWriteArrayList<String>()
+        var answer = false
+        val vm = ServerConnectionViewModel(client(here.url), Runtime(here.url), storage, mayLeave = { asked += it; answer }, beginAt = { begun += it })
+            .also { made += it; it.roundMs = 50 }
+        page(vm) {
+            type(other.elsewhere); press("btn_connect")
+            until("asked") { asked.size == 1 }; later()
+            assertTrue(begun.isEmpty()); assertNull(runBlocking { storage.get("current_server_url").getOrNull() }, "nothing is kept")
+            answer = true
+            until("yes") { if (begun.isEmpty()) TestAutomation.triggerClick("btn_connect"); begun.toList() == listOf(other.elsewhere) }
         }
     }
 

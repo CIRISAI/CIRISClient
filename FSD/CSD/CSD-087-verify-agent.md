@@ -367,7 +367,7 @@ a gap means deleting its entry in the same commit.
   code: 'the declaration is the app''s: asked at launch, on a node switch and until answered, and kept per node URL, so the screen opens on the last answer for this device. That is right for one question about one device; CSD/5 has no way to write a read the shell holds before a screen opens'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'LaunchedEffect\(effectiveNodeUrl, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch\)'
+  open_while: 'LaunchedEffect\(inUse, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch\)'
   blocked_on: 'CIRISConstitution: a read held across visits cannot be written in CSD/5 yet'
 ```
 

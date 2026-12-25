@@ -44,6 +44,8 @@ fun LanguageSelector(
     modifier: Modifier = Modifier,
     compact: Boolean = true,
     centered: Boolean = false,
+    /** What the language is for, under it: the app and this device's AI assistant. */
+    saysScope: Boolean = centered,
     onLanguageChanged: ((String) -> Unit)? = null
 ) {
     val localization = LocalLocalization.current
@@ -91,7 +93,7 @@ fun LanguageSelector(
                     )
                 }
                 // Hint text showing this affects agent reasoning too
-                if (centered) {
+                if (saysScope) {
                     Text(
                         text = ai.ciris.mobile.shared.localization.localizedString("mobile.language_selector_hint"),
                         fontSize = 10.sp,

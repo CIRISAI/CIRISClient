@@ -921,7 +921,7 @@ When a gap closes, its entry is deleted in the same commit.
   code: 'the app''s node capabilities start as NodeCapabilities.UNREACHABLE, the value a failed probe leaves, so before the first answer the hub draws "Couldn''t read this" (households_error)'
   issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'var nodeCapabilities by remember\(effectiveNodeUrl\) \{\s*\n\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
+  open_while: 'var nodeCapabilities by remember\(inUse\) \{\s*\n\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
 ```
 
 The card cites the model; it does not restate it.

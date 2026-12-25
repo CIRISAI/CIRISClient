@@ -659,16 +659,20 @@ scrolls, for large text on a small screen. Its sentence
 
 | which device | the sentence | what the person can do here |
 |---|---|---|
-| this one | `mobile.node_too_old_for_app`: this app needs a newer CIRIS on this device; update it here, then open the app again | nothing: the app can't do without this device's own CIRIS, so no button is drawn |
-| another one | `mobile.device_too_old_for_app`: CIRIS on that device is too old for this app; update it there, then try again. The device is called by its name on the Devices page, else by its address | "Connect to another device" (`btn_node_too_old_connection`): Server Connection (CSD-084) opens in the page's place |
+| this one | `mobile.node_too_old_for_app`: this app needs a newer CIRIS on this device; update it here, then open the app again | nothing: the app can't do without this device's own CIRIS, so no button is drawn. This one is the CIRIS the app starts itself, at its own port |
+| another one | `mobile.device_too_old_for_app`: CIRIS on that device is too old for this app; update it there, then try again. The device is called by its name on the Devices page, else by its address | "Back to this device" (`btn_node_too_old_home`): the app begins again with its own CIRIS and keeps that for the next start; not in a browser, where it has none. "Connect to another device" (`btn_node_too_old_connection`): Server Connection (CSD-084) opens in the page's place |
+
+**Another port of this computer is another one here.** It can be a second CIRIS or a tunnel to another machine, and nobody may
+be locked out of the app by it. Login has the same way back for it (CSD-081), so a CIRIS there that doesn't answer locks
+nobody out either.
 
 **The way out.** While Server Connection is up in the page's place the app stays
 closed. Its Disconnect goes back to this device, and a connect goes to the device
 chosen; that page asks it first, and refuses one that is too old as well. Closing
 it opens the app where its start stood, or draws this page again while the device
 set is still too old. That one is asked again at each closing, so one that was
-updated meanwhile is let in. Where the device in use was the one left, the
-one connected to takes its place (`NodeSwitcherViewModel.movedTo`). A session
+updated meanwhile is let in. Connecting to another begins the app there anew
+(CSD-084 section 2.0). A session
 stays with the device that issued it, so a person who was signed in signs in
 there again.
 

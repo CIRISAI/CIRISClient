@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "960e194a79d0ba93816f4458f54996a37af34af7",
+  "commit": "7e3758ae33ecc97b15b3ad4a2397f07f3133eb78",
   "date": "2026-12-25",
   "client_version": "0.7.2"
  },
@@ -269,7 +269,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_draft": 20,
   "cases": 1936,
   "cases_tested": 1382,
-  "gaps": 235,
+  "gaps": 234,
   "cards_with_gaps": 84,
   "flows_running": 10,
   "flows_agent": 3,
@@ -1640,7 +1640,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 713435,
+    "states": 837747,
     "parts": 0
    },
    "cases": {
@@ -1735,7 +1735,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 178205,
+    "states": 188105,
     "parts": 4
    },
    "cases": {
@@ -2786,7 +2786,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 23952,
+    "states": 31336,
     "parts": 0
    },
    "cases": {
@@ -2919,12 +2919,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "the five-second read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the status block is loading for every quiet read",
      "code": "the round asks every POLL_INTERVAL_MS (5 s) and keeps the old word until the next answer or failure lands; nothing says a read is out. The code is right for a timed read; the model cannot say so (CSD5 §6, item 1, the reading CSD-005 carries)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "parts-stay-with-the-first-device",
-     "card": "this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do",
-     "code": "Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after \"Connected to ...\" the app's requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)",
-     "issue": "CIRISClient#714"
     }
    ],
    "flows": [],

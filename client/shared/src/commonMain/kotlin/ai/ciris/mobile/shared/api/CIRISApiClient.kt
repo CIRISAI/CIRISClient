@@ -249,6 +249,9 @@ class CIRISApiClient internal constructor(
      */
     val sessionGate = ai.ciris.mobile.shared.auth.SessionGate().also { it.sessionIs(this.accessToken) }
 
+    /** Whose each session is, written down where its answer is read (CSD-084). */
+    private val origins = ai.ciris.mobile.shared.auth.SessionOrigins()
+
     /** The list reads that are open, shared by whoever asks for the same list meanwhile (CIRISClient#647). */
     internal val openReads = OpenReads()
 
@@ -259,6 +262,7 @@ class CIRISApiClient internal constructor(
         install(SessionRetry) {
             gate = sessionGate
             node = { this@CIRISApiClient.baseUrl }
+            mayGoTo = { session, url -> origins.mayGo(session, url) }
         }
     }
 
@@ -279,6 +283,8 @@ class CIRISApiClient internal constructor(
      */
     private fun agentHttpClient(block: HttpClientConfig<*>.() -> Unit = {}): io.ktor.client.HttpClient {
         val withLimit: HttpClientConfig<*>.() -> Unit = {
+            // A redirect is not followed: a password in its body would go along, and a browser follows it by itself.
+            followRedirects = false
             installSessionRetry(); install(AppVisibilityGate); install(AgentRateLimit); block()
         }
         return engine?.let { io.ktor.client.HttpClient(it, withLimit) } ?: io.ktor.client.HttpClient(withLimit)
@@ -461,31 +467,19 @@ class CIRISApiClient internal constructor(
     fun getAccessToken(): String? = accessToken
 
     /**
-     * The session to send with a request to where this client points now, or null: [accessToken], unless the person
-     * moved the client to another node by hand ([keepSessionWithCurrentNode]), where it is not sent. For a stream
+     * The session to send with a request to [url], or null: [accessToken], where the device there issued it. For a stream
      * that sends a session itself (the reasoning stream, the federation event stream).
      */
-    fun sessionToSend(): String? = accessToken?.takeIf { sessionMayGoTo(baseUrl) }
+    fun sessionToSend(url: String = baseUrl): String? = accessToken?.takeIf { sessionMayGoTo(url) }
 
-    /**
-     * The node this client's session belongs to, once the person has moved the client to another node by hand
-     * (Server Connection's Connect, the node switcher), or null. A session is the node's that issued it: carried on,
-     * the first read after Connect (health, every five seconds on Server Connection) handed it to a typed, possibly
-     * mistyped, address (CSD-084, the review of 2026-12-21). Pinned, it is kept, not sent elsewhere, and sent again
-     * once the client is back on its node; whether such a move should END the session is the card's open question 2,
-     * the client lead's. A start's own moves between this machine's addresses pin nothing. A new session is the
-     * current node's ([setAccessToken]) and clears the pin.
-     */
-    private var sessionPinnedTo: String? = null
+    /** [token] is the session of [device] ([sessionDevice]): one that was kept from an earlier start. */
+    fun knowSession(token: String, device: String) = origins.knowsAs(token, device)
 
-    /** Keep the session with the node the client points to now, before the person moves it to another node. */
-    fun keepSessionWithCurrentNode() {
-        if (accessToken != null && sessionPinnedTo == null) sessionPinnedTo = ai.ciris.mobile.shared.platform.nodeKeyOf(baseUrl)
-    }
+    /** The device that issued [token], or null when that isn't known: then it goes nowhere. */
+    fun sessionDevice(token: String): String? = origins.deviceOf(token)
 
-    /** Whether the held session may be sent to [url]: always, unless it is pinned to another node. */
-    internal fun sessionMayGoTo(url: String): Boolean =
-        sessionPinnedTo.let { it == null || it == ai.ciris.mobile.shared.platform.nodeKeyOf(url) }
+    /** Whether [token], the held session unless another is named, may be sent to [url]: only to the device that issued it. */
+    fun sessionMayGoTo(url: String, token: String? = accessToken): Boolean = token != null && origins.mayGo(token, url)
 
     companion object {
         /** The trust read with an AI assistant: its merged answer, passed through by the node (CIRISAgent 3.1). */
@@ -745,6 +739,7 @@ class CIRISApiClient internal constructor(
     }
 
     private val httpClientConfig: (HttpClientConfig<*>) -> Unit = {
+        it.followRedirects = false
         it.installSessionRetry()
         it.install(AppVisibilityGate)
         it.install(AgentRateLimit)
@@ -849,15 +844,17 @@ class CIRISApiClient internal constructor(
     )
 
     init {
+        this.accessToken?.let { origins.issued(it, this.baseUrl) } // its host's word: a session of the address it names
         logInfo("init", "CIRISApiClient initialized with baseUrl=$baseUrl")
     }
 
-    override fun setAccessToken(token: String) {
+    override fun setAccessToken(token: String, from: String?) {
         val method = "setAccessToken"
+        // Before it is held: there is no moment in which it is held and nobody knows whose it is.
+        from?.let { origins.issued(token, it) }
         logInfo(method, "Setting access token: ${maskToken(token)}, length=${token.length}")
         if (token != accessToken) openReads.boundary()
         accessToken = token
-        sessionPinnedTo = null
         sessionGate.sessionIs(token)
         // Set bearer token on all API instances
         try {
@@ -888,7 +885,6 @@ class CIRISApiClient internal constructor(
         logInfo(method, "Clearing in-memory access token")
         openReads.boundary()
         accessToken = null
-        sessionPinnedTo = null
         sessionGate.sessionIs(null)
     }
 
@@ -928,10 +924,7 @@ class CIRISApiClient internal constructor(
     }
 
     private fun authHeader(): String? {
-        if (accessToken != null && !sessionMayGoTo(baseUrl)) {
-            logDebug("authHeader", "Session kept with the node that issued it; not sent to $baseUrl")
-            return null
-        }
+        // Whether it may go where the request goes is decided there ([SessionRetryConfig.mayGoTo]).
         val header = accessToken?.let { "Bearer $it" }
         logDebug("authHeader", "Auth header present: ${header != null}, token: ${maskToken(accessToken)}")
         return header
@@ -1649,7 +1642,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun adminPreview(
         selection: AdminSelectionDto,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): AdminPreviewOutcome {
         val method = "adminPreview"
@@ -1694,7 +1687,7 @@ class CIRISApiClient internal constructor(
     suspend fun adminLadderCommit(
         op: ai.ciris.mobile.shared.models.LadderRung,
         request: AdminLadderCommitRequest,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): AdminOpOutcome {
         val method = "adminLadderCommit"
@@ -1740,7 +1733,7 @@ class CIRISApiClient internal constructor(
 
     /** `GET {nodeUrl}/v1/operations` — the graded-act ladder, as the node states it. */
     suspend fun getOperations(
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.OperationsCatalogue {
         val method = "getOperations"
         val client = federationHttpClient()
@@ -1768,10 +1761,10 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getFederationIdentity(): FederationIdentity {
         val method = "getFederationIdentity"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/identity")
+        logDebug(method, "GET $baseUrl/v1/federation/identity")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$LOCAL_NODE_URL/v1/federation/identity") {
+            val response = client.get("$baseUrl/v1/federation/identity") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
@@ -1779,7 +1772,7 @@ class CIRISApiClient internal constructor(
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationIdentity.serializer())
         } catch (e: Exception) {
-            logException(method, e, "url=$LOCAL_NODE_URL")
+            logException(method, e, "url=$baseUrl")
             throw e
         } finally {
             client.close()
@@ -1793,10 +1786,10 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getFederationSignerKeyId(): String? {
         val method = "getFederationSignerKeyId"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/identity")
+        logDebug(method, "GET $baseUrl/v1/federation/identity")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$LOCAL_NODE_URL/v1/federation/identity") {
+            val response = client.get("$baseUrl/v1/federation/identity") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
@@ -1805,7 +1798,7 @@ class CIRISApiClient internal constructor(
             val named = decodeFederationEnvelope(response.bodyAsText(), JsonObject.serializer()).getValue("signer_key_id")
             named.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
-            logException(method, e, "url=$LOCAL_NODE_URL")
+            logException(method, e, "url=$baseUrl")
             throw e
         } finally {
             client.close()
@@ -1827,7 +1820,7 @@ class CIRISApiClient internal constructor(
         trust: PeerTrustState? = null,
     ): FederationPeerListResponse {
         // The filters are this app's, so every caller shares the one request (OpenReads) and filters its own copy.
-        var peers = openReads.join("GET /v1/federation/peers", LOCAL_NODE_URL, accessToken) { readFederationPeers() }
+        var peers = openReads.join("GET /v1/federation/peers", baseUrl, accessToken) { readFederationPeers() }
         if (canonicalOnly == true) peers = peers.filter { it.canonical }
         if (trust != null) peers = peers.filter { it.shownTrust == trust }
         return FederationPeerListResponse(peers = peers, total = peers.size)
@@ -1835,10 +1828,10 @@ class CIRISApiClient internal constructor(
 
     private suspend fun readFederationPeers(): List<LocalPeerState> {
         val method = "listFederationPeers"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers")
+        logDebug(method, "GET $baseUrl/v1/federation/peers")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$LOCAL_NODE_URL/v1/federation/peers") {
+            val response = client.get("$baseUrl/v1/federation/peers") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
@@ -1846,7 +1839,7 @@ class CIRISApiClient internal constructor(
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationPeerListResponse.serializer()).peers
         } catch (e: Exception) {
-            logException(method, e, "url=$LOCAL_NODE_URL")
+            logException(method, e, "url=$baseUrl")
             throw e
         } finally {
             client.close()
@@ -1867,10 +1860,10 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getFederationPeer(keyId: String): FederationPeerDetailResponse {
         val method = "getFederationPeer"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers/$keyId")
+        logDebug(method, "GET $baseUrl/v1/federation/peers/$keyId")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$LOCAL_NODE_URL/v1/federation/peers/$keyId") {
+            val response = client.get("$baseUrl/v1/federation/peers/$keyId") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
@@ -1894,10 +1887,10 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getFederationPeerSAS(keyId: String): FederationPeerSASResponse {
         val method = "getFederationPeerSAS"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers/$keyId/sas")
+        logDebug(method, "GET $baseUrl/v1/federation/peers/$keyId/sas")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$LOCAL_NODE_URL/v1/federation/peers/$keyId/sas") {
+            val response = client.get("$baseUrl/v1/federation/peers/$keyId/sas") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
@@ -1932,10 +1925,10 @@ class CIRISApiClient internal constructor(
         refuse: Boolean = false,
     ): PeerTrustAnswer {
         val method = "setFederationPeerTrust"
-        logInfo(method, "PUT $LOCAL_NODE_URL/v1/federation/peers/$keyId/trust → ${trust.wire}")
+        logInfo(method, "PUT $baseUrl/v1/federation/peers/$keyId/trust → ${trust.wire}")
         val client = federationHttpClient()
         return try {
-            val response = client.put("$LOCAL_NODE_URL/v1/federation/peers/$keyId/trust") {
+            val response = client.put("$baseUrl/v1/federation/peers/$keyId/trust") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(jsonConfig.encodeToString(
@@ -1974,10 +1967,10 @@ class CIRISApiClient internal constructor(
         appearance: PeerAppearance,
     ): LocalPeerState {
         val method = "setFederationPeerAppearance"
-        logInfo(method, "PUT $LOCAL_NODE_URL/v1/federation/peers/$keyId/appearance")
+        logInfo(method, "PUT $baseUrl/v1/federation/peers/$keyId/appearance")
         val client = federationHttpClient()
         return try {
-            val response = client.put("$LOCAL_NODE_URL/v1/federation/peers/$keyId/appearance") {
+            val response = client.put("$baseUrl/v1/federation/peers/$keyId/appearance") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(jsonConfig.encodeToString(
@@ -2014,10 +2007,10 @@ class CIRISApiClient internal constructor(
         verified: Boolean,
     ): ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse {
         val method = "setFederationPeerSASVerified"
-        logInfo(method, "PUT $LOCAL_NODE_URL/v1/federation/peers/$keyId/sas → verified=$verified")
+        logInfo(method, "PUT $baseUrl/v1/federation/peers/$keyId/sas → verified=$verified")
         val client = federationHttpClient()
         return try {
-            val response = client.put("$LOCAL_NODE_URL/v1/federation/peers/$keyId/sas") {
+            val response = client.put("$baseUrl/v1/federation/peers/$keyId/sas") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(jsonConfig.encodeToString(
@@ -2093,7 +2086,7 @@ class CIRISApiClient internal constructor(
      *
      * Callers that ask while a request for it is open share that request ([OpenReads]).
      */
-    suspend fun listContacts(nodeUrl: String = LOCAL_NODE_URL): ContactListResponse =
+    suspend fun listContacts(nodeUrl: String = baseUrl): ContactListResponse =
         openReads.join("GET /v1/contacts", nodeUrl, accessToken) { readContacts(nodeUrl) }
 
     private suspend fun readContacts(nodeUrl: String): ContactListResponse {
@@ -3152,7 +3145,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getContactCode(
         nodes: String?,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.ContactCodeResponse {
         val method = "getContactCode"
         val url = contactCodeUrl(nodeUrl, nodes)
@@ -3205,7 +3198,7 @@ class CIRISApiClient internal constructor(
      * Every other non-2xx throws [NodeRefusal]; a 404 with no `reason_id` is a
      * node that predates the route.
      */
-    suspend fun removeContact(keyId: String, nodeUrl: String = LOCAL_NODE_URL): RemoveContactResponse {
+    suspend fun removeContact(keyId: String, nodeUrl: String = baseUrl): RemoveContactResponse {
         val method = "removeContact"
         val url = "$nodeUrl/v1/contacts/${keyId.encodeURLPathPart()}"
         logInfo(method, "DELETE $url")
@@ -3243,7 +3236,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun revokePeeringGrant(
         attestationId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         /** The session for [nodeUrl]. Defaults to this client's, which is the ACTIVE node's — not [nodeUrl]'s after a switch. */
         token: String? = accessToken,
     ): RevokeGrantResponse {
@@ -3316,7 +3309,7 @@ class CIRISApiClient internal constructor(
      * whose messages cannot replicate to the other member is one nothing ever
      * leaves, so [addContact] is the prerequisite, not a nicety.
      */
-    suspend fun startChat(keyId: String, nodeUrl: String = LOCAL_NODE_URL, requestId: String? = null, connectRequest: Boolean = false): ChatCommunity {
+    suspend fun startChat(keyId: String, nodeUrl: String = baseUrl, requestId: String? = null, connectRequest: Boolean = false): ChatCommunity {
         // The chat routes are the NODE's (`src/contacts_chat.rs`, CSD-091):
         // the caller names the node, never `baseUrl` (CIRISAgent#1213).
         val method = "startChat"
@@ -3368,7 +3361,7 @@ class CIRISApiClient internal constructor(
      * between a non-member and the content, and owning the node is NOT
      * membership in the cohort.
      */
-    suspend fun listChatMessages(communityId: String, nodeUrl: String = LOCAL_NODE_URL): ChatTranscript {
+    suspend fun listChatMessages(communityId: String, nodeUrl: String = baseUrl): ChatTranscript {
         // A pair room OR an N-member room (CIRISServer#594): the route reads
         // either by id, so this is also how a room of more than two is entered.
         val method = "listChatMessages"
@@ -3402,7 +3395,7 @@ class CIRISApiClient internal constructor(
     suspend fun getChatMessageHistory(
         communityId: String,
         attestationId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ChatMessageHistory? {
         val method = "getChatMessageHistory"
         val url = "$nodeUrl/v1/chat/$communityId/messages/$attestationId/history"
@@ -3442,7 +3435,7 @@ class CIRISApiClient internal constructor(
         op: String,
         body: String? = null,
         reason: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): String {
         require(op == "supersede" || op == "withdraw" || op == "recant") { "unknown revision $op" }
         val method = "reviseChatMessage"
@@ -3486,7 +3479,7 @@ class CIRISApiClient internal constructor(
         body: String,
         contentType: String? = null,
         attachmentId: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         replyTo: String? = null,
     ): SendChatMessageResult {
         val method = "sendChatMessage"
@@ -3534,7 +3527,7 @@ class CIRISApiClient internal constructor(
      * `moderation.nothing_to_clear`. The node answers the item's moderation view;
      * the caller re-reads the listing.
      */
-    suspend fun moderateRoomItem(communityId: String, itemId: String, contentClass: String?, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun moderateRoomItem(communityId: String, itemId: String, contentClass: String?, nodeUrl: String = baseUrl) {
         val method = if (contentClass == null) "clearRoomItem" else "flagRoomItem"
         val room = communityId.encodeURLPathPart()
         val item = itemId.encodeURLPathPart()
@@ -3568,7 +3561,7 @@ class CIRISApiClient internal constructor(
      * review holder only. Exactly one is given. [itemId] is the version that
      * carries the flag (`moderation.item_attestation_id`).
      */
-    suspend fun appealRoomItem(communityId: String, itemId: String, grounds: String?, outcome: String?, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun appealRoomItem(communityId: String, itemId: String, grounds: String?, outcome: String?, nodeUrl: String = baseUrl) {
         require((grounds == null) != (outcome == null)) { "an appeal files with grounds or rules with an outcome, not both" }
         val method = if (grounds != null) "reconsiderRoomItem" else "ruleRoomItem"
         val room = communityId.encodeURLPathPart()
@@ -3598,7 +3591,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** Every flagged item of a room, each with its flags (server 0.7.9). Hits ``GET /v1/chat/{communityId}/flags``. */
-    suspend fun listRoomFlags(communityId: String, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.chat.RoomFlags {
+    suspend fun listRoomFlags(communityId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.chat.RoomFlags {
         val method = "listRoomFlags"
         val room = communityId.encodeURLPathPart()
         val client = federationHttpClient()
@@ -3617,7 +3610,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** Everybody this device refuses. Hits ``GET /v1/self/blocked``; [RouteNotOnThisHost] on a node without the route. */
-    suspend fun listBlockedPeople(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.BlockedPeople {
+    suspend fun listBlockedPeople(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.BlockedPeople {
         val method = "listBlockedPeople"
         val client = federationHttpClient()
         return try {
@@ -3636,7 +3629,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** Take back this viewer's choice to see one held item: held again, for them alone. Hits ``POST …/items/{itemId}/hide``. */
-    suspend fun hideRoomItem(communityId: String, itemId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun hideRoomItem(communityId: String, itemId: String, nodeUrl: String = baseUrl) {
         val method = "hideRoomItem"
         val room = communityId.encodeURLPathPart()
         val item = itemId.encodeURLPathPart()
@@ -3654,7 +3647,7 @@ class CIRISApiClient internal constructor(
         }
     }
 
-    suspend fun revealRoomItem(communityId: String, itemId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun revealRoomItem(communityId: String, itemId: String, nodeUrl: String = baseUrl) {
         val method = "revealRoomItem"
         val client = federationHttpClient()
         try {
@@ -3685,10 +3678,10 @@ class CIRISApiClient internal constructor(
         // metrics_snapshot key formats; the verified-feed receiver count is
         // served under the old `inline_text_subscriber_count` key (CSD-049).
         val method = "getFederationMetrics"
-        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/metrics")
+        logDebug(method, "GET $baseUrl/v1/federation/metrics")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$LOCAL_NODE_URL/v1/federation/metrics") {
+            val response = client.get("$baseUrl/v1/federation/metrics") {
                 authHeader()?.let { header("Authorization", it) }
             }
             if (!response.status.isSuccess()) {
@@ -3696,7 +3689,7 @@ class CIRISApiClient internal constructor(
             }
             decodeFederationEnvelope(response.bodyAsText(), FederationMetricsResponse.serializer())
         } catch (e: Exception) {
-            logException(method, e, "url=$LOCAL_NODE_URL")
+            logException(method, e, "url=$baseUrl")
             throw e
         } finally {
             client.close()
@@ -3763,10 +3756,10 @@ class CIRISApiClient internal constructor(
         // agent's 400/404/503 envelopes; multimedia ContentResult::External
         // surfaces as 503 FETCH_FAILED for now (already localized in the UI).
         val method = "fetchFederationContent"
-        logInfo(method, "POST $LOCAL_NODE_URL/v1/federation/content/$contentId from peer=$peerKeyId timeout=${timeoutMs}ms")
+        logInfo(method, "POST $baseUrl/v1/federation/content/$contentId from peer=$peerKeyId timeout=${timeoutMs}ms")
         val client = federationHttpClient()
         return try {
-            val response = client.post("$LOCAL_NODE_URL/v1/federation/content/$contentId") {
+            val response = client.post("$baseUrl/v1/federation/content/$contentId") {
                 authHeader()?.let { header("Authorization", it) }
                 contentType(ContentType.Application.Json)
                 setBody(jsonConfig.encodeToString(
@@ -3822,7 +3815,7 @@ class CIRISApiClient internal constructor(
         action: String,
         reason: String? = null,
         targetKeyId: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ModerationProposalResult {
         val method = "proposeModeration"
         logInfo(method, "POST $nodeUrl/v1/safety/reports target=$targetId action=$action reason=${reason?.length ?: 0} characters")
@@ -4018,7 +4011,7 @@ class CIRISApiClient internal constructor(
                 throw answered(response, "Self-login failed: ${response.status}")
             }
             val parsed = decodeFederationEnvelope(response.bodyAsText(), SelfLoginResponse.serializer())
-            parsed.accessToken?.let { setAccessToken(it) }
+            parsed.accessToken?.let { setAccessToken(it, from = nodeUrl) }
             parsed
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
@@ -4048,7 +4041,7 @@ class CIRISApiClient internal constructor(
      * not to this client's [baseUrl] (which addresses the Python brain).
      */
     suspend fun getSelfKeyRecord(
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): SignedKeyRecord {
         val method = "getSelfKeyRecord"
@@ -4150,7 +4143,7 @@ class CIRISApiClient internal constructor(
             OAuthHandoffPoll.classify(
                 response.status.value,
                 if (response.status.value == 204) "" else response.bodyAsText(),
-            )
+            ).also { if (it is OAuthHandoffPoll.Ready) origins.issued(it.handoff.accessToken, localNodeUrl) }
         } catch (_: Exception) {
             OAuthHandoffPoll.Unclear
         } finally {
@@ -4238,7 +4231,7 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw NodeRefusal.fromBody(response.status.value, raw)
             val tokenValue = Json.parseToJsonElement(raw).jsonObject["access_token"]?.jsonPrimitive?.content
             if (tokenValue.isNullOrBlank()) throw RuntimeException("held sign-in: no access_token in the answer")
-            tokenValue
+            tokenValue.also { origins.issued(it, localNodeUrl) }
         } catch (e: Exception) {
             logException(method, e, "localNodeUrl=$localNodeUrl")
             throw e
@@ -4765,7 +4758,7 @@ class CIRISApiClient internal constructor(
             jsonConfig.decodeFromString(
                 ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant.serializer(),
                 raw,
-            )
+            ).also { origins.issued(it.accessToken, nodeUrl) }
         } catch (e: NodeRefusal) {
             throw e
         } catch (e: Exception) {
@@ -4871,6 +4864,7 @@ class CIRISApiClient internal constructor(
         // Never the pickup in the log line: addDeviceCall logs only the verb and the path.
         val raw = addDeviceCall("collectAddDeviceSession", HttpMethod.Post, nodeUrl, "/v1/setup/add-device/session", body, withSession = false)
         return decodeFederationEnvelope(raw, ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant.serializer())
+            .also { origins.issued(it.accessToken, nodeUrl) }
     }
 
     /**
@@ -5012,7 +5006,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun setAgeSelf(
         band: String,
-        localNodeUrl: String = LOCAL_NODE_URL,
+        localNodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): String {
         val method = "setAgeSelf"
@@ -5056,7 +5050,7 @@ class CIRISApiClient internal constructor(
      * it. The band is not logged: it is the person's answer.
      */
     suspend fun getAgeSelf(
-        localNodeUrl: String = LOCAL_NODE_URL,
+        localNodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): String {
         val method = "getAgeSelf"
@@ -5088,7 +5082,7 @@ class CIRISApiClient internal constructor(
      * CIRISServer#964). Answers `{display_name, source, of}`; the name is null
      * when none is stated. Returns (key id, name). A 0.6.6 node answers 404.
      */
-    suspend fun getSelfName(localNodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): Pair<String?, String?> {
+    suspend fun getSelfName(localNodeUrl: String = baseUrl, token: String? = accessToken): Pair<String?, String?> {
         val client = federationHttpClient()
         return try {
             val response = client.get("$localNodeUrl/v1/self/name") { token?.let { header("Authorization", "Bearer $it") } }
@@ -5103,7 +5097,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** **State the owner's own name** — `PUT {localNodeUrl}/v1/self/name {"display_name"}` (server 0.6.7). */
-    suspend fun putSelfName(name: String, localNodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken) {
+    suspend fun putSelfName(name: String, localNodeUrl: String = baseUrl, token: String? = accessToken) {
         val client = federationHttpClient()
         try {
             val response = client.put("$localNodeUrl/v1/self/name") {
@@ -5159,7 +5153,7 @@ class CIRISApiClient internal constructor(
      * (public). A node that can't say answers `federation.people_nodes_not_in_62` or `federation.people_nodes_unavailable`,
      * thrown as a [NodeRefusal]: that is "not known", never "none".
      */
-    suspend fun getAnnouncedNodes(fedId: String, nodeUrl: String = LOCAL_NODE_URL): List<String> {
+    suspend fun getAnnouncedNodes(fedId: String, nodeUrl: String = baseUrl): List<String> {
         val method = "getAnnouncedNodes"
         logDebug(method, "GET $nodeUrl/v1/federation/people/{fed_id}/nodes")
         val client = federationHttpClient()
@@ -5877,7 +5871,7 @@ class CIRISApiClient internal constructor(
         cohortKeyId: String,
         actionId: String,
         now: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.surfaces.CommonsStanding {
         val method = "getCommonsStanding"
@@ -5911,7 +5905,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun postCommonsObjection(
         request: ai.ciris.mobile.shared.models.surfaces.CommonsObjectionRequest,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.surfaces.CommonsWriteResult {
         val method = "postCommonsObjection"
@@ -5950,7 +5944,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun postCommonsBallot(
         request: ai.ciris.mobile.shared.models.surfaces.CommonsBallotRequest,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.surfaces.CommonsWriteResult {
         val method = "postCommonsBallot"
@@ -5991,7 +5985,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun postCommonsDismissal(
         request: ai.ciris.mobile.shared.models.surfaces.CommonsDismissalRequest,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.surfaces.CommonsWriteResult {
         val method = "postCommonsDismissal"
@@ -6260,7 +6254,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun resumeOwnerStop(
         targetAgentId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ) {
         val method = "resumeOwnerStop"
@@ -7731,6 +7725,8 @@ class CIRISApiClient internal constructor(
      */
     suspend fun sessionLiveness(token: String, nodeUrl: String = baseUrl): Boolean? {
         val method = "sessionLiveness"
+        // Another device can't say it, and isn't asked: without a session its answer would read as a no to this one.
+        if (!sessionMayGoTo(nodeUrl, token)) return null
         val client = federationHttpClient(requestTimeoutMillis = 10_000)
         return try {
             val status = client.get("$nodeUrl/v1/auth/me") {
@@ -7753,6 +7749,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun refreshSession(token: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.auth.SessionRefreshAnswer {
         val method = "refreshSession"
+        if (!sessionMayGoTo(nodeUrl, token)) return ai.ciris.mobile.shared.auth.SessionRefreshAnswer.Unanswered
         val client = federationHttpClient(requestTimeoutMillis = 15_000)
         return try {
             val response = client.post("$nodeUrl/v1/auth/refresh") {
@@ -7762,7 +7759,7 @@ class CIRISApiClient internal constructor(
             val access = if (status == 200) {
                 runCatching {
                     Json.parseToJsonElement(response.bodyAsText()).jsonObject["access_token"]?.jsonPrimitive?.contentOrNull
-                }.getOrNull()
+                }.getOrNull()?.also { origins.issued(it, nodeUrl) }
             } else null
             ai.ciris.mobile.shared.auth.sessionRefreshAnswer(status, access)
                 .also { logInfo(method, "refresh → HTTP $status (${it::class.simpleName})") }
@@ -7778,8 +7775,12 @@ class CIRISApiClient internal constructor(
     // Loopback only on the node, advertised as `auth_remember` / `auth_link`; 404 on an older node, which each
     // classifier reads as NotServed. Tokens are never logged.
 
-    /** One POST to an auth route: (status, body), or null when there was no answer. */
-    private suspend fun authPost(method: String, url: String, bearer: String?, body: String?): Pair<Int, String>? {
+    /**
+     * One POST to an auth route: (status, body), or null when there was no answer. [onlyHere]: about the remember token,
+     * which this device's own node issues and which is in the body; it is sent to no other.
+     */
+    private suspend fun authPost(method: String, url: String, bearer: String?, body: String?, onlyHere: Boolean = false): Pair<Int, String>? {
+        if (onlyHere && !ai.ciris.mobile.shared.platform.isLoopbackUrl(url)) return null
         val client = federationHttpClient(requestTimeoutMillis = 15_000)
         return try {
             val response = client.post(url) {
@@ -7802,19 +7803,23 @@ class CIRISApiClient internal constructor(
 
     /** `POST {nodeUrl}/v1/auth/remember` (Bearer = the session) → a 90-day remember token. */
     suspend fun issueRememberToken(session: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.auth.RememberIssue =
-        authPost("issueRememberToken", "$nodeUrl/v1/auth/remember", session, null)
+        authPost("issueRememberToken", "$nodeUrl/v1/auth/remember", session, null, onlyHere = true)
             ?.let { (s, b) -> ai.ciris.mobile.shared.auth.rememberIssueFrom(s, b) }
             ?: ai.ciris.mobile.shared.auth.RememberIssue.Unanswered
 
     /** `POST {nodeUrl}/v1/auth/remember/session {remember_token}` → a session and a NEW remember token. */
     suspend fun sessionFromRememberToken(rememberToken: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.auth.RememberedSessionAnswer =
-        authPost("sessionFromRememberToken", "$nodeUrl/v1/auth/remember/session", null, buildJsonObject { put("remember_token", rememberToken) }.toString())
+        authPost("sessionFromRememberToken", "$nodeUrl/v1/auth/remember/session", null, buildJsonObject { put("remember_token", rememberToken) }.toString(), onlyHere = true)
             ?.let { (s, b) -> ai.ciris.mobile.shared.auth.rememberedSessionFrom(s, b) }
+            ?.also { if (it is ai.ciris.mobile.shared.auth.RememberedSessionAnswer.Session) origins.issued(it.accessToken, nodeUrl) }
             ?: ai.ciris.mobile.shared.auth.RememberedSessionAnswer.Unanswered
 
-    /** `POST {nodeUrl}/v1/auth/remember/forget {remember_token}`. Best effort. */
-    suspend fun forgetRememberToken(rememberToken: String, bearer: String?, nodeUrl: String = baseUrl) {
-        authPost("forgetRememberToken", "$nodeUrl/v1/auth/remember/forget", bearer, buildJsonObject { put("remember_token", rememberToken) }.toString())
+    /**
+     * `POST {nodeUrl}/v1/auth/remember/forget {remember_token}`. Best effort, at the address that issued it, also while
+     * the app is connected to another.
+     */
+    suspend fun forgetRememberToken(rememberToken: String, bearer: String?, nodeUrl: String) {
+        authPost("forgetRememberToken", "$nodeUrl/v1/auth/remember/forget", bearer, buildJsonObject { put("remember_token", rememberToken) }.toString(), onlyHere = true)
     }
 
     /**
@@ -8130,7 +8135,7 @@ class CIRISApiClient internal constructor(
      * shown as "nothing in force".
      */
     suspend fun getSelfStanding(
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfStandingOutcome {
         val method = "getSelfStanding"
@@ -8220,7 +8225,7 @@ class CIRISApiClient internal constructor(
                 "node owner session established (role=${obj["role"]?.jsonPrimitive?.content} " +
                     "user_id=${obj["user_id"]?.jsonPrimitive?.content})",
             )
-            tokenValue
+            tokenValue.also { origins.issued(it, localNodeUrl) }
         } catch (e: Exception) {
             logException(method, e, "localNodeUrl=$localNodeUrl")
             throw e
@@ -8255,7 +8260,7 @@ class CIRISApiClient internal constructor(
         peerKeyId: String? = null,
         attestationPrefixes: List<String> = FederationConsentScopes.TO_CANONICAL,
         analyze: Boolean = true,
-        localNodeUrl: String = LOCAL_NODE_URL,
+        localNodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): String {
         val method = "authorFederationConsent"
@@ -8359,7 +8364,7 @@ class CIRISApiClient internal constructor(
     suspend fun selfShedLoad(
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfActOutcome = postSelfAct(
         method = "selfShedLoad",
@@ -8376,7 +8381,7 @@ class CIRISApiClient internal constructor(
     suspend fun selfResumeLoad(
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfActOutcome = postSelfAct(
         method = "selfResumeLoad",
@@ -8397,7 +8402,7 @@ class CIRISApiClient internal constructor(
     suspend fun selfStopAccepting(
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfActOutcome = postSelfAct(
         method = "selfStopAccepting",
@@ -8414,7 +8419,7 @@ class CIRISApiClient internal constructor(
     suspend fun selfResumeAccepting(
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfActOutcome = postSelfAct(
         method = "selfResumeAccepting",
@@ -8440,7 +8445,7 @@ class CIRISApiClient internal constructor(
         delegationId: String,
         reason: String,
         compelledBy: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfActOutcome = postSelfAct(
         method = "selfDeclareCompelled",
@@ -8462,7 +8467,7 @@ class CIRISApiClient internal constructor(
     suspend fun selfCompulsionLifted(
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.SelfActOutcome = postSelfAct(
         method = "selfCompulsionLifted",
@@ -8486,7 +8491,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun readerFold(
         subjectKeyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.ReaderFoldOutcome {
         val method = "readerFold"
@@ -8580,7 +8585,7 @@ class CIRISApiClient internal constructor(
         judgementId: String,
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.ReaderDecisionOutcome = postReaderDecision(
         method = "readerHonour",
@@ -8608,7 +8613,7 @@ class CIRISApiClient internal constructor(
         judgementId: String,
         delegationId: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.selfreader.ReaderDecisionOutcome = postReaderDecision(
         method = "readerDecline",
@@ -8646,7 +8651,7 @@ class CIRISApiClient internal constructor(
         subjectKeyId: String,
         band: AgeBand,
         level: AssuranceLevel? = null,
-        localNodeUrl: String = LOCAL_NODE_URL,
+        localNodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): SetAgeResponse {
         val method = "setAgeAssurance"
@@ -8680,7 +8685,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getAgeAssurance(
         keyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): AgeStatusResponse {
         val method = "getAgeAssurance"
@@ -8710,7 +8715,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getSafetyStatus(
         keyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): SafetyStatusResponse {
         val method = "getSafetyStatus"
@@ -8749,7 +8754,7 @@ class CIRISApiClient internal constructor(
         allegationType: String,
         targetKeyIds: List<String> = emptyList(),
         note: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ModerationResponse {
         val method = "fileModeration"
@@ -8802,7 +8807,7 @@ class CIRISApiClient internal constructor(
         subjectKeyId: String,
         contentClass: String,
         action: String = "flag",
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): String {
         val method = "flagSubject"
@@ -8833,7 +8838,7 @@ class CIRISApiClient internal constructor(
 
     suspend fun getNamedModerator(
         communityKeyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): NamedModeratorResponse {
         val method = "getNamedModerator"
@@ -8864,7 +8869,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun getWatchlist(
         groupKeyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): WatchlistListResponse {
         val method = "getWatchlist"
@@ -8904,7 +8909,7 @@ class CIRISApiClient internal constructor(
         enabled: Boolean,
         mode: WatchlistMode,
         routeToModerator: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): WatchlistResponse {
         val method = "setWatchlist"
@@ -9112,6 +9117,7 @@ class CIRISApiClient internal constructor(
 
     override suspend fun login(username: String, password: String): AuthResponse {
         val method = "login"
+        val asked = baseUrl
         logInfo(method, "Signing in with a name and a password")
 
         return try {
@@ -9131,6 +9137,7 @@ class CIRISApiClient internal constructor(
             }
 
             val body = readSession { response.body() }
+            origins.issued(body.accessToken, asked)
             logInfo(method, "Login successful: userId=${body.userId}, role=${body.role}")
 
             AuthResponse(
@@ -9189,6 +9196,7 @@ class CIRISApiClient internal constructor(
 
     override suspend fun googleAuth(idToken: String, userId: String?): AuthResponse {
         val method = "googleAuth"
+        val asked = baseUrl
         logInfo(method, "Attempting Google auth: userId=$userId, idToken=${maskToken(idToken)}")
 
         return try {
@@ -9243,6 +9251,7 @@ class CIRISApiClient internal constructor(
                     "Token exchange returned ${response.status} with a body this client cannot read (content-type=$contentType)",
                 )
             }
+            origins.issued(body.accessToken, asked)
             logInfo(method, "Google auth successful: userId=${body.userId}, role=${body.role}")
 
             AuthResponse(
@@ -9264,6 +9273,7 @@ class CIRISApiClient internal constructor(
 
     override suspend fun appleAuth(idToken: String, userId: String?): AuthResponse {
         val method = "appleAuth"
+        val asked = baseUrl
         logInfo(method, "Attempting Apple auth: userId=$userId, idToken=${maskToken(idToken)}")
 
         return try {
@@ -9286,7 +9296,7 @@ class CIRISApiClient internal constructor(
             )
 
             logDebug(method, "POST $baseUrl/v1/auth/native/apple")
-            val response: HttpResponse = client.post("$baseUrl/v1/auth/native/apple") {
+            val response: HttpResponse = client.post("$asked/v1/auth/native/apple") {
                 contentType(ContentType.Application.Json)
                 setBody(requestBody)
             }
@@ -9304,6 +9314,7 @@ class CIRISApiClient internal constructor(
             val body: NativeTokenResponseBody = readSession {
                 Json { ignoreUnknownKeys = true; isLenient = true }.decodeFromString(NativeTokenResponseBody.serializer(), rawApple)
             }
+            origins.issued(body.accessToken, asked)
             logInfo(method, "Apple auth successful: userId=${body.userId}, role=${body.role}")
 
             client.close()
@@ -15831,7 +15842,7 @@ class CIRISApiClient internal constructor(
      * else, or no answer, is NOT_KNOWN. Logs the status only.
      */
     suspend fun getTraceCapture(
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): CaptureSetting {
         val method = "getTraceCapture"
@@ -15861,7 +15872,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun putTraceCapture(
         value: Boolean,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): CaptureWrite {
         val method = "putTraceCapture"
@@ -15931,15 +15942,15 @@ class CIRISApiClient internal constructor(
     }
 
     /** Grant analysis of this agent's traces: POST to [CAPACITY_ANALYSIS_PATH] with `{}`. */
-    suspend fun grantCapacityAnalysis(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): CapacityAnswer =
+    suspend fun grantCapacityAnalysis(nodeUrl: String = baseUrl, token: String? = accessToken): CapacityAnswer =
         capacityCall(io.ktor.http.HttpMethod.Post, nodeUrl, token)
 
     /** Withdraw it: DELETE on [CAPACITY_ANALYSIS_PATH]. */
-    suspend fun withdrawCapacityAnalysis(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): CapacityAnswer =
+    suspend fun withdrawCapacityAnalysis(nodeUrl: String = baseUrl, token: String? = accessToken): CapacityAnswer =
         capacityCall(io.ktor.http.HttpMethod.Delete, nodeUrl, token)
 
     /** Read the stance: GET on [CAPACITY_ANALYSIS_PATH]. */
-    suspend fun readCapacityAnalysis(nodeUrl: String = LOCAL_NODE_URL, token: String? = accessToken): CapacityAnswer =
+    suspend fun readCapacityAnalysis(nodeUrl: String = baseUrl, token: String? = accessToken): CapacityAnswer =
         capacityCall(io.ktor.http.HttpMethod.Get, nodeUrl, token)
 
     // ===== Data Management API (Admin-protected) =====
@@ -16780,7 +16791,7 @@ class CIRISApiClient internal constructor(
         )
 
     /** `GET /v1/families?after=` — one page; `resume` names the next. */
-    suspend fun listFamilies(after: String?, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.FamilyListResponse {
+    suspend fun listFamilies(after: String?, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.FamilyListResponse {
         val raw = familyCall("listFamilies", HttpMethod.Get, nodeUrl, "/v1/families", query = after?.let { mapOf("after" to it) } ?: emptyMap())
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.FamilyListResponse.serializer(), raw)
     }
@@ -16790,7 +16801,7 @@ class CIRISApiClient internal constructor(
         name: String,
         consensusProtocol: String?,
         members: List<String>,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.FamilyDto {
         val body = buildJsonObject {
             put("name", name)
@@ -16802,7 +16813,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** `DELETE /v1/families/{id}`. */
-    suspend fun dissolveFamily(familyId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun dissolveFamily(familyId: String, nodeUrl: String = baseUrl) {
         familyCall("dissolveFamily", HttpMethod.Delete, nodeUrl, familyPath(familyId))
     }
 
@@ -16816,7 +16827,7 @@ class CIRISApiClient internal constructor(
         familyId: String,
         keyId: String,
         role: String?,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.InviteSent? {
         val body = buildJsonObject { put("key_id", keyId); role?.let { put("role", it) } }
         val raw = familyCall("addFamilyMember", HttpMethod.Post, nodeUrl, familyPath(familyId, "/members"), body)
@@ -16826,18 +16837,18 @@ class CIRISApiClient internal constructor(
     }
 
     /** `DELETE /v1/families/{id}/members/{key_id}`. */
-    suspend fun removeFamilyMember(familyId: String, keyId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun removeFamilyMember(familyId: String, keyId: String, nodeUrl: String = baseUrl) {
         familyCall("removeFamilyMember", HttpMethod.Delete, nodeUrl, familyPath(familyId, "/members/${keyId.encodeURLPathPart()}"))
     }
 
     /** `POST /v1/families/{id}/members/{key_id}/role` `{role}`. */
-    suspend fun changeFamilyRole(familyId: String, keyId: String, role: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun changeFamilyRole(familyId: String, keyId: String, role: String, nodeUrl: String = baseUrl) {
         val body = buildJsonObject { put("role", role) }
         familyCall("changeFamilyRole", HttpMethod.Post, nodeUrl, familyPath(familyId, "/members/${keyId.encodeURLPathPart()}/role"), body)
     }
 
     /** `POST /v1/families/{id}/leave`. */
-    suspend fun leaveFamily(familyId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun leaveFamily(familyId: String, nodeUrl: String = baseUrl) {
         familyCall("leaveFamily", HttpMethod.Post, nodeUrl, familyPath(familyId, "/leave"), buildJsonObject { })
     }
 
@@ -16847,7 +16858,7 @@ class CIRISApiClient internal constructor(
         action: String,
         keyId: String?,
         role: String?,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.FamilyChangeProposal {
         val body = buildJsonObject {
             put("action", action)
@@ -16863,7 +16874,7 @@ class CIRISApiClient internal constructor(
         familyId: String,
         envelope: JsonObject,
         signatures: List<ai.ciris.mobile.shared.models.federation.FamilySignatureDto>,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.FamilyCosignResponse {
         val body = buildJsonObject { put("change_envelope", envelope); put("signatures", familySignatures(signatures)) }
         val raw = familyCall("cosignFamilyChange", HttpMethod.Post, nodeUrl, familyPath(familyId, "/changes/cosign"), body)
@@ -16875,7 +16886,7 @@ class CIRISApiClient internal constructor(
         familyId: String,
         envelope: JsonObject,
         signatures: List<ai.ciris.mobile.shared.models.federation.FamilySignatureDto>,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ) {
         val body = buildJsonObject { put("change_envelope", envelope); put("signatures", familySignatures(signatures)) }
         familyCall("assembleFamilyChange", HttpMethod.Post, nodeUrl, familyPath(familyId, "/changes/assemble"), body)
@@ -16891,7 +16902,7 @@ class CIRISApiClient internal constructor(
         familyId: String,
         keyId: String,
         role: String?,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.InviteSent {
         val body = buildJsonObject { put("key_id", keyId); role?.let { put("role", it) } }
         val raw = familyCall("inviteFamilyMember", HttpMethod.Post, nodeUrl, familyPath(familyId, "/invites"), body)
@@ -16901,7 +16912,7 @@ class CIRISApiClient internal constructor(
     /** `GET /v1/families/{id}/invites` — every invitation into the household and its state. */
     suspend fun listFamilyInvites(
         familyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.GroupInviteList {
         val raw = familyCall("listFamilyInvites", HttpMethod.Get, nodeUrl, familyPath(familyId, "/invites"))
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.GroupInviteList.serializer(), raw)
@@ -16911,7 +16922,7 @@ class CIRISApiClient internal constructor(
     suspend fun withdrawFamilyInvite(
         familyId: String,
         proposalId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.InviteWithdrawn {
         val raw = familyCall(
             "withdrawFamilyInvite", HttpMethod.Delete, nodeUrl,
@@ -16927,7 +16938,7 @@ class CIRISApiClient internal constructor(
     // delegate may read the inbox; only the owner's own session answers.
 
     /** `GET /v1/self/invites` — every live, unanswered invitation naming this node's owner. */
-    suspend fun listMyInvites(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteInbox =
+    suspend fun listMyInvites(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.InviteInbox =
         // People, its requests, the groups' inbox and every request to a person ask this one: one open at a time (OpenReads).
         openReads.join("GET /v1/self/invites", nodeUrl, accessToken) { readMyInvites(nodeUrl) }
 
@@ -16937,7 +16948,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** `POST /v1/self/invites/{proposal_id}/accept` — signed with the invitee's own key. Accepted is not joined. */
-    suspend fun acceptInvite(proposalId: String, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteAnswer {
+    suspend fun acceptInvite(proposalId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.InviteAnswer {
         val raw = familyCall(
             "acceptInvite", HttpMethod.Post, nodeUrl,
             "/v1/self/invites/${proposalId.encodeURLPathPart()}/accept", buildJsonObject { },
@@ -16946,7 +16957,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** `GET /v1/contacts/connect-requests`: the requests this node keeps, both directions. */
-    suspend fun listConnectRequests(nodeUrl: String = LOCAL_NODE_URL): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> =
+    suspend fun listConnectRequests(nodeUrl: String = baseUrl): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> =
         openReads.join("GET /v1/contacts/connect-requests", nodeUrl, accessToken) { readConnectRequests(nodeUrl) }
 
     private suspend fun readConnectRequests(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.ConnectRequest> {
@@ -16955,17 +16966,17 @@ class CIRISApiClient internal constructor(
     }
 
     /** `POST /v1/contacts/connect-requests/{request_id}/try`: try now, before the node's own next try. */
-    suspend fun tryConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun tryConnectRequest(requestId: String, nodeUrl: String = baseUrl) {
         familyCall("tryConnectRequest", HttpMethod.Post, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}/try", buildJsonObject { })
     }
 
     /** `DELETE /v1/contacts/connect-requests/{request_id}`: the node stops trying. What a mail node already has is not called back. */
-    suspend fun cancelConnectRequest(requestId: String, nodeUrl: String = LOCAL_NODE_URL) {
+    suspend fun cancelConnectRequest(requestId: String, nodeUrl: String = baseUrl) {
         familyCall("cancelConnectRequest", HttpMethod.Delete, nodeUrl, "/v1/contacts/connect-requests/${requestId.encodeURLPathPart()}")
     }
 
     /** `POST /v1/self/invites/{proposal_id}/decline` — final: joining later takes a new invitation. */
-    suspend fun declineInvite(proposalId: String, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.InviteAnswer {
+    suspend fun declineInvite(proposalId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.InviteAnswer {
         val raw = familyCall(
             "declineInvite", HttpMethod.Post, nodeUrl,
             "/v1/self/invites/${proposalId.encodeURLPathPart()}/decline", buildJsonObject { },
@@ -17036,7 +17047,7 @@ class CIRISApiClient internal constructor(
         level: String? = null,
         service: String? = null,
         limit: Int = 100,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): SystemLogsData {
         val query = buildMap {
             level?.let { put("level", it) }
@@ -17066,7 +17077,7 @@ class CIRISApiClient internal constructor(
     // (`POST /v1/contacts`), so it is not repeated here.
 
     /** `GET /v1/contacts/requests` — who added this owner and has not been added back, and who was ignored. */
-    suspend fun listContactRequests(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestList =
+    suspend fun listContactRequests(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestList =
         openReads.join("GET /v1/contacts/requests", nodeUrl, accessToken) { readContactRequests(nodeUrl) }
 
     private suspend fun readContactRequests(nodeUrl: String): ai.ciris.mobile.shared.models.federation.ContactRequestList {
@@ -17075,7 +17086,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** `POST /v1/contacts/requests/{grant_attestation_id}/ignore` — private: the requester is never told. */
-    suspend fun ignoreContactRequest(grantAttestationId: String, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer {
+    suspend fun ignoreContactRequest(grantAttestationId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer {
         val raw = familyCall(
             "ignoreContactRequest", HttpMethod.Post, nodeUrl,
             "/v1/contacts/requests/${grantAttestationId.encodeURLPathPart()}/ignore", buildJsonObject { },
@@ -17084,7 +17095,7 @@ class CIRISApiClient internal constructor(
     }
 
     /** `DELETE /v1/contacts/requests/{grant_attestation_id}/ignore` — back into the requests. */
-    suspend fun unignoreContactRequest(grantAttestationId: String, nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer {
+    suspend fun unignoreContactRequest(grantAttestationId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer {
         val raw = familyCall(
             "unignoreContactRequest", HttpMethod.Delete, nodeUrl,
             "/v1/contacts/requests/${grantAttestationId.encodeURLPathPart()}/ignore",
@@ -17113,7 +17124,7 @@ class CIRISApiClient internal constructor(
     suspend fun eraseAgentTraces(
         agentIdHash: String,
         reason: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
         token: String? = accessToken,
     ): ai.ciris.mobile.shared.models.TraceErasureResult {
         val method = "eraseAgentTraces"
@@ -17261,7 +17272,7 @@ class CIRISApiClient internal constructor(
      * Callers that ask while a request for it is open share that request ([OpenReads]).
      */
     suspend fun listCommunities(
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityRoomList =
         openReads.join("GET /v1/communities", nodeUrl, accessToken) { readCommunities(nodeUrl, after = null) }
 
@@ -17285,7 +17296,7 @@ class CIRISApiClient internal constructor(
      * 0.6.7, `src/names.rs`). It stays on this node and wins over the person's own name for this owner; null or
      * blank clears it. Refusals: `names.not_a_name`, `names.not_a_person` (400), `names.store_unavailable` (503).
      */
-    suspend fun putContactName(keyId: String, name: String?, nodeUrl: String = LOCAL_NODE_URL) =
+    suspend fun putContactName(keyId: String, name: String?, nodeUrl: String = baseUrl) =
         putName("putContactName", "$nodeUrl/v1/contacts/${keyId.encodeURLPathPart()}/name", name)
 
     /**
@@ -17293,7 +17304,7 @@ class CIRISApiClient internal constructor(
      * (server 0.6.7). It stays on this node; the room's shared name is the one its founding states, and there
      * is no shared rename. Null or blank clears it.
      */
-    suspend fun putRoomName(communityId: String, name: String?, nodeUrl: String = LOCAL_NODE_URL) =
+    suspend fun putRoomName(communityId: String, name: String?, nodeUrl: String = baseUrl) =
         putName("putRoomName", "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/name", name)
 
     private suspend fun putName(method: String, url: String, name: String?) {
@@ -17319,7 +17330,7 @@ class CIRISApiClient internal constructor(
     /** `GET {nodeUrl}/v1/communities/{id}` — record + effective roster + roles + appointed moderators. */
     suspend fun getCommunity(
         communityId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityRoom =
         // An open chat and its group's page ask for the same room: one open at a time (OpenReads).
         openReads.join("GET /v1/communities/$communityId", nodeUrl, accessToken) { readCommunity(communityId, nodeUrl) }
@@ -17349,7 +17360,7 @@ class CIRISApiClient internal constructor(
         members: List<String> = emptyList(),
         consensusProtocol: String? = null,
         cohortSubkind: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityRoom {
         val method = "createCommunity"
         val url = "$nodeUrl/v1/communities"
@@ -17378,7 +17389,7 @@ class CIRISApiClient internal constructor(
         communityId: String,
         keyId: String,
         role: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome {
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/members"
         val body = buildJsonObject {
@@ -17398,7 +17409,7 @@ class CIRISApiClient internal constructor(
     suspend fun removeCommunityMember(
         communityId: String,
         keyId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome {
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/members/${keyId.encodeURLPathPart()}"
         return communityChange("removeCommunityMember", url) { client ->
@@ -17411,7 +17422,7 @@ class CIRISApiClient internal constructor(
         communityId: String,
         keyId: String,
         role: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome {
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/members/${keyId.encodeURLPathPart()}/role"
         val body = buildJsonObject { put("role", role) }
@@ -17427,7 +17438,7 @@ class CIRISApiClient internal constructor(
     /** `POST {nodeUrl}/v1/communities/{id}/leave` — always your own act, never put to a quorum. */
     suspend fun leaveCommunity(
         communityId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityChangeApplied {
         val method = "leaveCommunity"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/leave"
@@ -17441,7 +17452,7 @@ class CIRISApiClient internal constructor(
     /** `DELETE {nodeUrl}/v1/communities/{id}` — every active member revoked; nobody left who can change it. */
     suspend fun dissolveCommunity(
         communityId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome {
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}"
         return communityChange("dissolveCommunity", url) { client ->
@@ -17457,7 +17468,7 @@ class CIRISApiClient internal constructor(
     suspend fun cosignCommunityChange(
         communityId: String,
         changeEnvelope: kotlinx.serialization.json.JsonObject,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityCosignature {
         val method = "cosignCommunityChange"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/changes/cosign"
@@ -17482,7 +17493,7 @@ class CIRISApiClient internal constructor(
         communityId: String,
         changeEnvelope: kotlinx.serialization.json.JsonObject,
         signatures: List<kotlinx.serialization.json.JsonElement>,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome {
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/changes/assemble"
         val body = buildJsonObject {
@@ -17581,7 +17592,7 @@ class CIRISApiClient internal constructor(
         communityId: String,
         keyId: String,
         role: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.InviteSent {
         val method = "inviteCommunityMember"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/invites"
@@ -17603,7 +17614,7 @@ class CIRISApiClient internal constructor(
     /** `GET {nodeUrl}/v1/communities/{id}/invites` — every invitation into the room and its state. */
     suspend fun listCommunityInvites(
         communityId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.GroupInviteList {
         val method = "listCommunityInvites"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/invites"
@@ -17618,7 +17629,7 @@ class CIRISApiClient internal constructor(
     suspend fun withdrawCommunityInvite(
         communityId: String,
         proposalId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.InviteWithdrawn {
         val method = "withdrawCommunityInvite"
         val url = "$nodeUrl/v1/communities/${communityId.encodeURLPathPart()}/invites/${proposalId.encodeURLPathPart()}"
@@ -17637,7 +17648,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun listMyDecisions(
         circle: String? = null,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.NodeDecisionList {
         val method = "listMyDecisions"
         val url = "$nodeUrl/v1/self/decisions" +
@@ -17658,7 +17669,7 @@ class CIRISApiClient internal constructor(
     suspend fun answerDecision(
         decisionId: String,
         approve: Boolean,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.DecisionAnswered {
         val method = "answerDecision"
         val url = "$nodeUrl/v1/self/decisions/${decisionId.encodeURLPathPart()}/answer"
@@ -17682,7 +17693,7 @@ class CIRISApiClient internal constructor(
      */
     suspend fun listRoomPending(
         communityId: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.RoomPendingList {
         val method = "listRoomPending"
         val url = "$nodeUrl/v1/chat/${communityId.encodeURLPathPart()}/pending"
@@ -17701,7 +17712,7 @@ class CIRISApiClient internal constructor(
     suspend fun voiceRoomPending(
         communityId: String,
         row: String,
-        nodeUrl: String = LOCAL_NODE_URL,
+        nodeUrl: String = baseUrl,
     ): ai.ciris.mobile.shared.models.federation.RoomVoiced {
         val method = "voiceRoomPending"
         val url = "$nodeUrl/v1/chat/${communityId.encodeURLPathPart()}/pending/${row.encodeURLPathPart()}/voice"

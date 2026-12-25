@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.services
 
+import ai.ciris.mobile.shared.auth.deviceAt
+import ai.ciris.mobile.shared.auth.keptSession
 import ai.ciris.mobile.shared.platform.createSecureStorage
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
@@ -81,5 +83,6 @@ actual suspend fun platformHttpPostWithAuth(url: String, body: String, token: St
 }
 
 actual suspend fun platformGetAuthToken(): String? {
-    return createSecureStorage().getAccessToken().getOrNull()
+    // For the node on this device, so only a session it issued.
+    return createSecureStorage().keptSession()?.takeIf { it.from == deviceAt("http://127.0.0.1") }?.token
 }

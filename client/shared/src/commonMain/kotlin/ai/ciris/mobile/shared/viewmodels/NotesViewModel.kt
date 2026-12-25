@@ -85,6 +85,12 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
     private val _editing = MutableStateFlow<NoteEditing?>(null)
     val editing: StateFlow<NoteEditing?> = _editing.asStateFlow()
 
+    /** The words the open edit began with. */
+    private var editedFrom: String? = null
+
+    /** An open edit has other words than the note. */
+    val hasUnsent: Boolean get() = _editing.value?.let { it.text != editedFrom } == true
+
     private val _editResult = MutableStateFlow<NoteEdit>(NoteEdit.None)
     val editResult: StateFlow<NoteEdit> = _editResult.asStateFlow()
 
@@ -166,6 +172,7 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
      */
     fun startEdit(note: Note): Boolean {
         if (!note.canEdit || _changing.value) return false
+        editedFrom = note.body.orEmpty()
         _editing.value = NoteEditing(note.attestationId, note.body.orEmpty())
         _editResult.value = NoteEdit.None
         return true

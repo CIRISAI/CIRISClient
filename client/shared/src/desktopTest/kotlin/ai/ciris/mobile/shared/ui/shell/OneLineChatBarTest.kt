@@ -26,13 +26,13 @@ class OneLineChatBarTest {
     @BeforeTest fun setUp() { Dispatchers.setMain(ai.ciris.mobile.shared.ui.primitives.PageThread); FirstRunKit.arm() }
     @AfterTest fun tearDown() { FirstRunKit.disarm(); Dispatchers.resetMain() }
 
-    private fun chat(width: Int, band: LayoutBand, font: Float = 1f, oneLine: Boolean = true, read: () -> Unit) {
+    private fun chat(width: Int, band: LayoutBand, font: Float = 1f, oneLine: Boolean = true, device: String? = null, onDevice: () -> Unit = {}, read: () -> Unit) {
         FirstRunKit.registered.clear()
         FirstRunKit.Scene(width, 800, 1f, font) {
             FirstRunKit.Themed {
                 CompositionLocalProvider(LocalLayoutBand provides band) {
                     DestinationsShell(
-                        screen = Screen.UserChat(null, "room-1", "Garden"), hasAgent = false, hostsComposer = true, onBack = {}, onDestination = {}, onStop = {}, onOpen = {},
+                        screen = Screen.UserChat(null, "room-1", "Garden"), hasAgent = false, hostsComposer = true, onBack = {}, onDestination = {}, onStop = {}, onOpen = {}, device = device, onDevice = onDevice,
                     ) {
                         CompositionLocalProvider(LocalInsideShell provides true) {
                             ScreenTopBar(
@@ -59,6 +59,27 @@ class OneLineChatBarTest {
             assertTrue(drawn["shell_card_title"]!!.w >= width / 4, "$width $font: the name keeps a place: ${drawn["shell_card_title"]}")
             assertTrue(drawn["btn_stop_everything"]!!.let { it.x + it.w } <= width, "$width $font: the stop is on the window")
         }
+    }
+
+    /** Connected to another device: its name stands under the line on every page, and takes nothing from the name, the call and the stop. */
+    @Test
+    fun theOtherDevicesNameStandsUnderTheLineAndTakesNothingFromIt() {
+        val line = listOf("btn_nav_back", "shell_card_title", "call", "more", "btn_stop_everything")
+        for ((width, font) in listOf(360 to 1f, 360 to 1.3f, 360 to 2f, 412 to 1f)) for (name in listOf("Cabin", "https://a-very-long-name-of-a-device.somewhere.example:4243")) {
+            var places = emptyList<Any?>()
+            chat(width, LayoutBand.PHONE, font) { places = line.map { drawn[it] }; assertTrue("txt_shell_device" !in drawn) }
+            var opened = 0
+            chat(width, LayoutBand.PHONE, font, device = name, onDevice = { opened++ }) {
+                val at = drawn.getValue("txt_shell_device")
+                kotlin.test.assertEquals("Connected to $name", at.text)
+                kotlin.test.assertEquals(places, line.map { drawn[it] }, "$width $font: the line above is as it was")
+                assertTrue(at.x == 0 && at.w == width && at.h >= 32 && at.y >= drawn["shell_card_title"]!!.let { it.y + it.h } - 1, "$width $font: $at")
+                assertTrue(at.h <= 24 * 2 * font + 8, "$width $font: it stays thin: $at")
+                assertTrue(ai.ciris.mobile.shared.platform.TestAutomation.triggerClick("txt_shell_device"))
+                kotlin.test.assertEquals(1, opened)
+            }
+        }
+        chat(1200, LayoutBand.RAIL, device = "Cabin") { assertTrue("txt_shell_device" in drawn, "beside the rail too") }
     }
 
     /** What isn't a chat, and any page on a wide window, keeps the lines it had. */

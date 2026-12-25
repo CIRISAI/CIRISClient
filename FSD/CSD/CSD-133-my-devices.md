@@ -85,6 +85,9 @@ error:     {tag: state_my_devices_list__error, renders: "a read of the owned nod
 `25e82372`; absent from the wheel's route list), so the card has no View and the code does not
 offer it. Row: `0.6: pending (CIRISServer)`; §6.3 asks.
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 The blocks below are the list of devices as a function of two reads: the owned nodes and the

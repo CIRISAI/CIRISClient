@@ -76,6 +76,10 @@ fun DataManagementScreen(
     resetClearsAssistantFiles: Boolean = false,
     /** This app did not start the CIRIS it talks to (a device someone else runs, in a container), CSD-039. */
     hostedElsewhere: Boolean = false,
+    /** Another device the app is connected to, by name: starting over and erasing are for the one in the person's hand. */
+    connectedTo: String? = null,
+    /** Back to the one in the person's hand, drawn beside that. */
+    onHome: (() -> Unit)? = null,
     /** The node lists `node:reset-ends-ownership`: both acts also sign the end of the ownership (CSD-039 section 1.1). */
     resetEndsOwnership: Boolean = false,
     /** Is a halt in force on this device? Asked when either confirm opens (CSD-039 section 1.1). */
@@ -331,7 +335,11 @@ fun DataManagementScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 // Start over, or erase everything: both, together, in one section.
-                StartOverOrEraseSection(
+                if (connectedTo != null) {
+                    val said = localizedString("mobile.data_reset_elsewhere", "name", connectedTo)
+                    Text(said, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testable("txt_data_reset_elsewhere", said))
+                    if (onHome != null) ai.ciris.mobile.shared.ui.primitives.CirisButton(localizedString("mobile.this_device_only_back"), tag = "btn_data_this_device", onClick = onHome)
+                } else StartOverOrEraseSection(
                     startOverStays = resetSaid.note,
                     eraseStays = wipeSaid.note,
                     isStartingOver = isResetting,

@@ -304,7 +304,7 @@ a gap means deleting its entry in the same commit.
   code: 'fetchFederationContent posts to /v1/federation/content/{content_id} on every node without asking the edition, and no node on 0.6 or later serves it: CIRISServer v0.7.5 does not mount it (routes.tsv; capabilities() drops fetch_content, src/federation_surface.rs:36-52), and a node with an AI assistant passes it there and gets it back (src/compose.rs:1612-1626, CIRISAgent v3.0.13 routes/node_proxy.py:102-103 and :218-287, src/proxy.rs:126-129). So content.answer is not_served on every current node'
   issue: 'CIRISClient#717'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'client\.post\("\$LOCAL_NODE_URL/v1/federation/content/\$contentId"\)'
+  open_while: 'client\.post\("\$baseUrl/v1/federation/content/\$contentId"\)'
   blocked_on: 'CIRISServer: mount POST /v1/federation/content/{content_id} on edition 2, or say it will not return (FSD/SERVER_0_6_REV22_FEDERATION_SURFACE.md section 7 lists fetch_content under "Server, later"; no issue filed yet)'
 ```
 

@@ -66,7 +66,7 @@ class LoginWiringTest {
     @Test
     fun whoOwnsTheDeviceIsAskedAgainAfterASignInWithNoAnswer() {
         val asked = between(arm, "\n                LaunchedEffect(loginSignIn.unanswered) {", "\n                }")
-        assertTrue("ownerSaid = null" in asked && "apiClient.readOwnerHint(nodeRoutes.value)" in asked, asked)
+        assertTrue("ownerSaid = null" in asked && "apiClient.readOwnerHint(apiClient.baseUrl)" in asked, asked)
     }
 
     @Test

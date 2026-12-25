@@ -44,7 +44,7 @@ class ApprovalsWireTest {
         }
         start()
     }
-    private val client = CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok").apply { setAccessToken("tok") }
+    private val client = CIRISApiClient("http://127.0.0.1:${server.address.port}", "tok").apply { setAccessToken("tok", from = baseUrl) }
 
     private val savedWords = LocalizationHelper.getManager()
 

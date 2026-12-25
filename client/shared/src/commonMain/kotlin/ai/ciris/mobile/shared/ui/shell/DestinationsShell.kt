@@ -97,6 +97,9 @@ internal fun DestinationsShell(
      * screen for every group, and the top bar reads that group's name (CSD-103 §1). Null is the card's name.
      */
     openedName: String? = null,
+    /** The other device the app is connected to, by its name; null on this one and in a browser (§2.1, 3). A press opens Server Connection. */
+    device: String? = null,
+    onDevice: () -> Unit = {},
     /** The notice under the top bar (CSD-146): drawn by the caller, absent when nothing holds. */
     notice: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
@@ -125,6 +128,8 @@ internal fun DestinationsShell(
         val chat = oneLine.value?.takeIf { !band.rail && !stage.value }
         if (chat != null) OneLineBar(chat, onBack, onStop)
         else if (!stage.value) TopBar(open, opened, onStop, compact = !band.rail)
+        // Whose everything is that stands below. A line of its own, so an open chat's one line keeps its name, its Call and the stop.
+        if (device != null && !stage.value) DeviceInUse(device, onDevice)
         // THE CONDITIONS NOTICE'S PLACE (CSD-149 §2.1, 2): shown under the top bar when it has something to say, and
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), drawn by CSD-146 (NoticePlace.kt).

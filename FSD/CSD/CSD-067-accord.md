@@ -431,6 +431,16 @@ tell us about its accord" are, on a kill switch, opposite facts), `txt_accord_ho
 section's empty sentence while the read is in flight (`:330`, `:404`) — and each
 section's `state_accord_*` tag says `loading`.
 
+### 2.0 While the app is connected to another device (0.8)
+
+**The halt is never hidden.** The page belongs to the device in the person's hand (CSD-084 section 2.0): the holder's key is
+plugged in here, and this device signs. While the app is connected to another device, the page stays open and says first
+which device it acts on: "This halts from this device." (`note_accord_elsewhere`). The halt and what stands in force are
+drawn as ever, and the halt is offered as ever: no step back is asked for first. The drill, the announcement, the
+confirmations and everything else of the page aren't offered, and the line has a button back to this device
+(`btn_this_device_only_back`), where they are. In a browser there is no key and no device in hand: the page says that it
+needs the app on the device itself, and offers nothing.
+
 ### 2.1 What the halt banner already gets right
 
 `accord_halt_banner` (`AccordScreen.kt:1790`) is a real tag on a real

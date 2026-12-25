@@ -22,21 +22,28 @@ class TooOldForAppTest {
     @Test
     fun onlyTheCirisOnThisDeviceCannotBeLeft() {
         for (own in listOf(here, "http://localhost:4243", "http://[::1]:4243")) {
-            assertEquals(DeviceTooOld(DeviceAt(own, old), canBeLeft = false), tooOldFor(DeviceAt(own, old), Gate.NODE_TOO_OLD, null))
+            assertEquals(DeviceTooOld(DeviceAt(own, old), canBeLeft = false), tooOldFor(DeviceAt(own, old), Gate.NODE_TOO_OLD, null, own = true))
         }
-        assertEquals(DeviceTooOld(DeviceAt(cabin, old), canBeLeft = true), tooOldFor(DeviceAt(cabin, old), Gate.NODE_TOO_OLD, null))
+        assertEquals(DeviceTooOld(DeviceAt(cabin, old), canBeLeft = true), tooOldFor(DeviceAt(cabin, old), Gate.NODE_TOO_OLD, null, own = false))
+        // Another port of this computer: a second CIRIS, or a tunnel to another machine. Nobody is locked out there.
+        for (second in listOf("http://127.0.0.1:6261", "http://localhost:6261", "http://[::1]:6261")) {
+            assertEquals(true, tooOldFor(DeviceAt(second, today), Gate.NODE_TOO_OLD, null, own = false)?.canBeLeft, second)
+        }
+        // In a browser the app has no CIRIS of its own: what it had is unchanged.
+        assertEquals(false, tooOldFor(DeviceAt(here, old), Gate.NODE_TOO_OLD, null, own = true)?.canBeLeft)
+        assertEquals(true, tooOldFor(DeviceAt(cabin, old), Gate.NODE_TOO_OLD, null, own = true)?.canBeLeft)
         // Too old for its AI assistant only: another device can be left then, too.
-        assertEquals(DeviceTooOld(DeviceAt(cabin, today), canBeLeft = true), tooOldFor(DeviceAt(cabin, today), Gate.NODE_TOO_OLD, null))
+        assertEquals(DeviceTooOld(DeviceAt(cabin, today), canBeLeft = true), tooOldFor(DeviceAt(cabin, today), Gate.NODE_TOO_OLD, null, own = true))
     }
 
     @Test
     fun theDeviceServerConnectionWentToCanAlwaysBeLeft() {
         for (gate in listOf(Gate.OPEN, Gate.NOT_READ)) {
-            assertEquals(DeviceTooOld(DeviceAt(cabin, old), canBeLeft = true), tooOldFor(DeviceAt(here, today), gate, DeviceAt(cabin, old)))
+            assertEquals(DeviceTooOld(DeviceAt(cabin, old), canBeLeft = true), tooOldFor(DeviceAt(here, today), gate, DeviceAt(cabin, old), own = true))
         }
         // A second CIRIS on this computer is not the one the app runs on.
         val second = DeviceAt("http://127.0.0.1:4343", old)
-        assertEquals(DeviceTooOld(second, canBeLeft = true), tooOldFor(DeviceAt(here, today), Gate.OPEN, second))
+        assertEquals(DeviceTooOld(second, canBeLeft = true), tooOldFor(DeviceAt(here, today), Gate.OPEN, second, own = true))
     }
 
     /** Leaving the other one would open an app whose own CIRIS is too old: that is what is said. */
@@ -44,15 +51,15 @@ class TooOldForAppTest {
     fun theDeviceInUseComesFirst() {
         assertEquals(
             DeviceTooOld(DeviceAt(here, old), canBeLeft = false),
-            tooOldFor(DeviceAt(here, old), Gate.NODE_TOO_OLD, DeviceAt(cabin, old)),
+            tooOldFor(DeviceAt(here, old), Gate.NODE_TOO_OLD, DeviceAt(cabin, old), own = true),
         )
     }
 
     @Test
     fun aDeviceThatWasNotReadOrIsOfTodayStandsInNobodysWay() {
         for (elsewhere in listOf(null, DeviceAt(cabin, unread), DeviceAt(cabin, today), DeviceAt(cabin, today.copy(edition = NodeEdition.UNKNOWN)))) {
-            assertNull(tooOldFor(DeviceAt(here, unread), Gate.NOT_READ, elsewhere), "$elsewhere")
-            assertNull(tooOldFor(DeviceAt(here, today), Gate.OPEN, elsewhere), "$elsewhere")
+            assertNull(tooOldFor(DeviceAt(here, unread), Gate.NOT_READ, elsewhere, own = true), "$elsewhere")
+            assertNull(tooOldFor(DeviceAt(here, today), Gate.OPEN, elsewhere, own = true), "$elsewhere")
         }
     }
 

@@ -78,6 +78,8 @@ fun PendingApprovalsCard(
     if (approvals.isEmpty()) return
 
     val budgetCount = approvals.count { it.needsBudgetDecision }
+    // One that somebody else asks for holds up no AI assistant: the card says so of none, and each row says whose it is.
+    val outside = approvals.any { it.fromOutside }
     val accent = if (approvals.any { it.isHighPriority } || budgetCount > 0) {
         SemanticColors.Default.warning
     } else {
@@ -102,7 +104,7 @@ fun PendingApprovalsCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = localizedString("approval_blocked_on_you"),
+                    text = localizedString(if (outside) "mobile.approval_waiting" else "approval_blocked_on_you"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -113,7 +115,7 @@ fun PendingApprovalsCard(
 
             Spacer(Modifier.height(4.dp))
 
-            Text(
+            if (budgetCount > 0 || !outside) Text(
                 text = when {
                     budgetCount == 1 -> localizedString("approval_summary_with_budget_one")
                     budgetCount > 1 -> localizedString("approval_summary_with_budget", "count", budgetCount.toString())
@@ -164,10 +166,10 @@ private fun ApprovalRow(
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = approval.title,
+                    text = asksFor(approval),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 2,
+                    maxLines = if (approval.fromOutside) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -203,17 +205,43 @@ private fun ApprovalRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            approval.dataRequest?.from?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(localizedString("mobile.wa_from", "user", it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (approval.fromUnknownSender) {
+                Spacer(Modifier.height(4.dp))
+                Unproven("txt_approval_unproven.${approval.id}")
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = when (approval.kind) {
                     ApprovalKind.DEFERRAL -> localizedString("approval_kind_deferral")
-                    ApprovalKind.TICKET_PROPOSAL -> localizedString("approval_kind_proposal")
+                    ApprovalKind.TICKET_PROPOSAL -> localizedString(
+                        when {
+                            approval.fromUnknownSender -> "mobile.approval_kind_outside"
+                            approval.fromOutside -> "mobile.approval_kind_other"
+                            else -> "approval_kind_proposal"
+                        },
+                    )
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
+
+/** What is asked for: a request about personal data in the person's language, anything else in the words that came. */
+@Composable
+private fun asksFor(approval: PendingApproval): String =
+    approval.dataRequest?.let { localizedString(it.key, "who", it.who) } ?: approval.title
+
+/** Whoever asks said themselves who they are. Before a yes this is the sentence that counts. */
+@Composable
+private fun Unproven(tag: String) {
+    val says = localizedString("mobile.approval_outside_unproven")
+    Text(says, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testable(tag, says))
 }
 
 @Composable
@@ -355,6 +383,7 @@ fun ProposalApprovalDialog(
                 modifier = Modifier.testableVerticalScroll().fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (approval.fromUnknownSender) Unproven("txt_proposal_unproven")
                 // ─── What the agent asked for ───────────────────────────────
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -385,7 +414,13 @@ fun ProposalApprovalDialog(
                                 LabelledLine(localizedString("approval_budget_justification"), it)
                             }
                         }
-                        approval.proposal?.goalDescription?.takeIf { it.isNotBlank() }?.let {
+                        if (approval.fromOutside) {
+                            LabelledLine(localizedString("mobile.approval_outside_wants"), asksFor(approval))
+                            approval.dataRequest?.from?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(localizedString("mobile.wa_from", "user", it), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else approval.proposal?.goalDescription?.takeIf { it.isNotBlank() }?.let {
                             Spacer(Modifier.height(4.dp))
                             LabelledLine(localizedString("approval_budget_intent"), it)
                         }

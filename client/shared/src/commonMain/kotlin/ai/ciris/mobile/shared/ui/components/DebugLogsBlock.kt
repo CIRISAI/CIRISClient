@@ -70,6 +70,8 @@ fun DebugLogsBlock(
      * keep the bundle's 32 KiB tails, which need no session.
      */
     fetchLogsZip: (suspend () -> ai.ciris.mobile.shared.api.LogsDownload)? = null,
+    /** The button's words on a page with a ground of its own; unspecified is the theme's. */
+    ink: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
 ) {
     // Desktop and mobile only. On web there is nothing to export — the node is
     // remote and the log buffer is deliberately not populated there — and under
@@ -97,6 +99,7 @@ fun DebugLogsBlock(
         ) {
             Text(
                 text = if (expanded) localizedString("mobile.debug_logs_hide") else localizedString("mobile.logs_download"),
+                color = ink,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
             )

@@ -312,7 +312,7 @@ class FakePythonRuntimeGradual : PythonRuntimeProtocol {
 class FakeCIRISApiClient : CIRISApiClientProtocol {
     private var token: String? = null
 
-    override fun setAccessToken(token: String) {
+    override fun setAccessToken(token: String, from: String?) {
         this.token = token
     }
 

@@ -59,6 +59,7 @@ class LoginScreenDrawnTest {
         identity: String? = null,
         afterSetup: Boolean = false,
         notice: String? = null,
+        elsewhere: ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere? = null,
         onGoogleSignIn: () -> Unit = {},
         onChooseDifferentAccount: () -> Unit = {},
         onPrivacyPolicy: () -> Unit = {},
@@ -74,12 +75,75 @@ class LoginScreenDrawnTest {
                     progress = progress, outcome = outcome, ownerSaid = owner, showLocalLoginForm = form, isFirstRun = false,
                     googleOAuthAvailable = offered, newIdentityOutcome = newAccount,
                     federationProbed = identityRead, federationIdentityKeyId = identity,
-                    justCompletedSetup = afterSetup, setupNoticeKey = notice,
+                    justCompletedSetup = afterSetup, setupNoticeKey = notice, elsewhere = elsewhere,
                 )
             }
         }.use { scene ->
             scene.frames(30)
             check(scene)
+        }
+    }
+
+    /** A sign-in at another device names it, and offers what that one answers to an app that isn't on it (CSD-084 section 2.0). */
+    @Test
+    fun atAnotherDeviceItsNameAndThePasswordAloneAreOffered() {
+        var back = 0
+        draw(elsewhere = ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere("Study") { back++ }) {
+            assertTrue(TestAutomation.triggerClick("btn_login_this_device")); assertEquals(1, back, "a silent device is no dead end")
+            assertEquals("Sign in to Study", FirstRunKit.registered["txt_login_device"]?.text)
+            assertFalse(drawn("btn_google_signin") || drawn("btn_apple_signin") || drawn("txt_google_unavailable"))
+            assertTrue(drawn("btn_local_login"))
+        }
+        draw { assertFalse(drawn("txt_login_device")); assertTrue(drawn("btn_google_signin")) }
+    }
+
+    /**
+     * The page is about another device, and Erase everything erases the one in the person's hand: it stood in the footer under
+     * "Sign in to http://192…", and in the card of a refusal. At home it is where it was.
+     */
+    @Test
+    fun atAnotherDeviceNothingIsAboutTheOneInThePersonsHand() {
+        val study = ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere("Study") {}
+        val outcomes = listOf(
+            null, LoginOutcome.Refused(Words(NO_LOCAL_IDENTITY), NO_LOCAL_IDENTITY), LoginOutcome.Refused(Words("auth.login.invalid_credentials"), "auth.login.invalid_credentials"),
+            LoginOutcome.NoAnswer(), LoginOutcome.NotLinked, LoginOutcome.ResetFailed(Words("mobile.login_erase_all_still_running", mapOf("address" to "x"))),
+        )
+        val ofThisOne = listOf("btn_login_reset_device", "btn_reset_setup", "txt_login_start_over_hint", "card_observer_blocked", "txt_login_signin_outcome", "btn_federation_create", "txt_owner_hint")
+        for (outcome in outcomes) for (form in listOf(true, false)) for (owner in listOf(null, OwnerSaid(null), OwnerSaid(OwnerHint(first_name = "Ada")))) {
+            var erased = 0
+            draw(outcome, owner = owner, form = form, elsewhere = study, newAccount = NewIdentityOutcome("refused"), identityRead = true, onResetSetup = { erased++ }) {
+                val at = "$outcome, form=$form, $owner"
+                assertEquals(emptyList(), ofThisOne.filter(::drawn), at)
+                for (erase in listOf("btn_login_reset_device", "btn_reset_setup")) TestAutomation.triggerClick(erase)
+                assertFalse(drawn("sheet_login_reset"), at); assertEquals(0, erased, at)
+                assertEquals(if (owner?.hint == null) "Sign in with an account on that device." else "That device belongs to Ada.", text("txt_login_device_whom"), at)
+                assertTrue(drawn("btn_login_this_device"), at)
+            }
+        }
+        draw(newAccount = NewIdentityOutcome("refused"), identityRead = true) {
+            assertEquals(listOf("btn_reset_setup", "card_observer_blocked"), ofThisOne.filterNot(::drawn), "at home, before a refusal")
+            assertFalse(drawn("txt_login_device_whom"))
+        }
+        draw(outcomes[1]) { assertTrue(drawn("btn_reset_setup") && drawn("btn_login_reset_device"), "at home, after one") }
+        // What the language and the hosted services are for is said of this device's own AI assistant.
+        for ((where, there) in listOf(null to true, study to false)) ai.ciris.mobile.shared.ui.primitives.WordScene(420, 1500) {
+            FirstRunKit.Themed { LoginScreen(onGoogleSignIn = {}, onLocalLogin = {}, onPrivacyPolicy = {}, isFirstRun = false, elsewhere = where) }
+        }.use { page ->
+            page.frames(30)
+            for (key in listOf("mobile.language_selector_hint", "mobile.login_ciris_hosted_info")) {
+                val begins = said(key).substringBefore("{").take(20)
+                assertEquals(there, page.words().any { it.startsWith(begins) }, "$key, ${where?.name}")
+            }
+        }
+    }
+
+    /** Green and pink stood on this page's violet-blue at less than 2 to 1. */
+    @Test
+    fun theFootersLinksCanBeRead() = draw { scene ->
+        val image = scene.frames()
+        for (tag in listOf("btn_privacy_policy", "btn_debug_logs_toggle").filter(::drawn)) {
+            val ratio = contrast(image, FirstRunKit.registered.getValue(tag))
+            println("[measured] $tag $ratio"); assertTrue(ratio >= 3.0, "$tag: $ratio to 1")
         }
     }
 

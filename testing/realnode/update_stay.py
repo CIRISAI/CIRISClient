@@ -8,10 +8,13 @@ Then it is closed as each case says, and opened with the new app:
   spoiled  off, but what is kept can't be read: sign in again, and the sentence that says so
   out      off, and signed out in the old app: sign in again
   away     off, and the first start of the new app is connected to another device; the start after it is at home again: signed in there
+With `NEWVER=<ver>` the new app brings that server for this home, as a release of both does; the other person keeps the old one, and a new message goes each way.
 Not played: a sign-in with Google or Apple (nobody can sign in with one here)."""
 import base64, shutil
 from legs import *
 leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); cases = (sys.argv[5] if len(sys.argv) > 5 else "stay,every,session,none,spoiled,out,away").split(","); OLD = os.environ["APPJAR_OLD"]; NEW = os.environ["APPJAR"]; OK = (200, 201, 202); hub = [f"127.0.0.1:{base}"]; bad = []
+NEWVER = os.environ.get("NEWVER")          # the server that comes with the new app; the others keep theirs. No way back to the old one, so one case.
+if NEWVER and len(cases) > 1: sys.exit("NEWVER: one case at a time")
 s = Dev(leg, "s", base, ver=ver); a = Dev(leg, "a", base + 4, tp, ver=ver, dial=hub); b = Dev(leg, "b", base + 8, ver=ver, dial=hub)
 OF_OLD = ("access_token", "legacy_slot_read", "own_fed_id_name", "remember_token", "remember_token_issued_at", "require_sign_in_every_time", "setup_name_typed", "sign_in_method")
 CHOSEN = {"ciris_language": "de", "brightness_preference": "DARK", "color_theme": "FOREST", "live_background_enabled": "false"}
@@ -32,6 +35,7 @@ def snap():
 
 def opened(jar, tag):
     """Starts the app, says where it came to and what it said on the way there. The page, or None."""
+    if NEWVER and jar == NEW: a.setver(NEWVER)
     a.jar = jar; settle(a); said = []; a.app_up(); t = time.monotonic(); page = None
     while time.monotonic() - t < 150:
         try: tr = a.d.tree(); page = a.d.screen()
@@ -63,6 +67,15 @@ def there(tag):
     for page, name in (("destination_chats", "chats"), ("destination_people", "people"), ("destination_me", "me")): a.tap(page); time.sleep(3); a.still(f"{tag}-{name}")
 
 
+def talk_by_node():
+    """A new message each way after the update, over the nodes: the seconds until it is there, None where it never came."""
+    took = {}
+    for x, y in ((a, b), (b, a)):
+        w = f"new from {x.name} {uuid.uuid4().hex[:5]}"; until("sent", lambda: x.api("POST", f"/v1/chat/{room}/messages", {"body": w}, timeout=60)[0] in OK, 90, 2); t = time.monotonic()
+        got = until("it arrives", lambda: w in [m.get("body") for m in (y.api("GET", f"/v1/chat/{room}/messages")[1] or {}).get("messages", [])], 90, .3, soft=True); took[f"{x.name} to {y.name}"] = round(time.monotonic() - t, 1) if got else None
+    a.say(f"RESULT new messages, seconds: {took}"); return took
+
+
 try:
     s.node_up(); s.claim_cli(); b.node_up(); b.claim_cli(); b.api("PUT", "/v1/self/name", {"display_name": "Noor Haddad"}); a.jar = OLD; settle(a); w = reopen(a); assert w != "Setup" or a.setup("new_id") == 0; a.login(); a.api("PUT", "/v1/self/name", {"display_name": "Maya Chen"})
     for x, y in ((a, b), (b, a)): until("added", lambda: x.api("POST", "/v1/contacts", {"key_id": code_of(y)["code"]}, timeout=60)[0] in OK, 60, 2)
@@ -92,6 +105,9 @@ try:
         there(case); now = kept(); lost = sorted(k for k in had if k not in now); moved = sorted(k for k in had if k in now and had[k] != now[k]); a.say(f"{case}: settings gone {lost}, changed {moved}, new {sorted(k for k in now if k not in had)}")
         for k in CHOSEN:
             if k not in now or had.get(k) != now[k]: bad.append(f"{case}: {k} {'gone' if k not in now else 'written anew'}")
+        if NEWVER:
+            a.say(f"RESULT {case}: servers now {[(x.name, (http('GET', x.url + '/health', timeout=5)[1] or {}).get('version')) for x in (a, b)]}"); ways = talk_by_node()
+            if None in ways.values(): bad.append(f"{case}: a new message")
         close_all(a); page = opened(NEW, f"{case}-again"); a.say(f"RESULT {case}: the start after that opens on {page}"); bad.extend([f"{case}: again {page}"] if (page == "Login") != (case == "every") else [])
         if page == "Login": signin(a)
         if case != cases[-1]: close_all(a); opened(OLD, f"{case}-old-again"); [signin(a) for _ in range(1) if a.d.screen() == "Login"]

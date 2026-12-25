@@ -147,7 +147,7 @@ class SignOutOnEveryInstallTest {
         val src = app()
         assertEquals(1, Regex("""ai\.ciris\.mobile\.shared\.auth\.SignOut\(""").findAll(src).count(), "more than one SignOut in CIRISApp")
         assertTrue("logout = { done -> settingsViewModel.logout(done) }" in src, "the SignOut is not over SettingsViewModel.logout")
-        assertTrue("SignOutConfirm(signOut)" in src, "the confirm is not hosted over the one sign-out")
+        assertTrue("SignOutConfirm(signOut, elsewhere = elsewhere || awayFromOwn)" in src, "the confirm is not hosted over the one sign-out")
         val callbacks = Regex("""(onLogout|onLogoutClick) = \{([\s\S]*?)\n\s*\},""").findAll(src).toList()
         assertTrue(callbacks.size >= 3, "expected Settings', My Identity's and the menu's logout callbacks; parsed ${callbacks.size}")
         for (m in callbacks) {

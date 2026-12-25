@@ -79,7 +79,7 @@ class NetworkIdentityViewModel(
             // the signer key above. It was the agent's
             // `/v1/system/peers/my-node-code`, which carries the AGENT's
             // key on a with-AI install and 404s on a bare node (CSD-032).
-            val code = pageReadOf(tag, "getNodeCode") { apiClient.getNodeCode(CIRISApiClient.LOCAL_NODE_URL) }.servedEverywhere()
+            val code = pageReadOf(tag, "getNodeCode") { apiClient.getNodeCode(apiClient.baseUrl) }.servedEverywhere()
             _federationId.value = PageRead.Loading
             _nodeCode.value = code
             val aggregate = pageReadOf(tag, "getFederationIdentityAggregate") { apiClient.getFederationIdentityAggregate() }

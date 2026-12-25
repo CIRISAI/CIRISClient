@@ -203,7 +203,11 @@ class ClientSetupNode(
         ownerUsername = ownerUsername,
         ownerOauthProvider = ownerOauthProvider,
         ownerOauthExternalId = ownerOauthSubject,
-    )
+    ).also { claimed ->
+        // This device claims itself here, so the session in the answer is its own. A claim of another device passes that one's on.
+        val session = claimed.accessToken?.takeIf { it.isNotBlank() }
+        if (session != null) ai.ciris.mobile.shared.auth.deviceAt(node)?.let { need().knowSession(session, it) }
+    }
 
     override suspend fun loginOwner(username: String, password: String): String = need().loginToNode(username, password, node)
 

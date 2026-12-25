@@ -165,6 +165,9 @@ loading:   {tag: state_identity_management_device_requests, renders: "the card f
 error:     {tag: state_identity_management_device_requests, renders: "a list that got no answer, or an answer with no reason id (a bare 404 or a 5xx): the card frame, 'This list could not be read.' and Try again (`btn_identity_management_device_retry`); no rows, no window line (gap `failed-read-keeps-rows`). Every node serves these routes, so a bare 404 is never drawn as a fact about the node. A list read that the node refused by reason id is the `refused` state: the reason's sentence and Try again. A refused or unanswered decision does not hide the list"}
 ```
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 One read of the list, a few local values, and the presses. `packaging/check_csd5.py`
@@ -399,10 +402,8 @@ the source cited beside them.
 **Who may call.** Every route of this card is `/v1/self/add-device…`, the owner's own
 surface: a `SYSTEM_ADMIN` session with `FullAccess` on a node that has a responsible
 party (`require_owner`, `src/contacts_chat.rs:299`), with the bearer, on the node the
-card is showing. `ClientDeviceRequests` reads the ACTIVE node's URL on every call
-(`effectiveNodeUrl`, as contacts do), because the view model outlives a node-profile
-switch and a URL captured at construction would confirm on the previous node
-(`AddDeviceWireTest.afterANodeSwitchTheApprovalGoesToTheNewNode`). A **delegated**
+card is showing. That is always the device in the person's hand, which
+answers these routes to nobody but the app on it (section 2; `require_loopback`). A **delegated**
 session passes `require_owner` but is refused 403 `add_device.delegated_session` on
 open, confirm and deny; list and close take it (`list` and `close` call only
 `require_owner`, `:1378`, `:1390`). A refusal body is `{error, reason_id}` from the

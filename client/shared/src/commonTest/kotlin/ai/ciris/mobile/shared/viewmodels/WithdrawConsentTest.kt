@@ -393,7 +393,7 @@ class WithdrawConsentTest {
 
     @Test
     fun logoutForgetsTheSessionsGrantOutcomeAndToken() {
-        val client = agentClient().apply { setAccessToken("tok-owner-a") }
+        val client = agentClient().apply { setAccessToken("tok-owner-a", from = baseUrl) }
         val vm = consentVm(FakeWithdraw(), client = client, initial = afterARevoke.copy(aToB = GrantDirectionState.GRANTED, aToBGrantId = GRANT))
         assertEquals("tok-owner-a", vm.state.value.nodeA?.sessionToken, "loadNodes recorded this owner's token on node A")
 
@@ -417,13 +417,13 @@ class WithdrawConsentTest {
 
     @Test
     fun theNextSessionLoadsItsOwnNodePairOnce() {
-        val client = agentClient().apply { setAccessToken("tok-owner-a") }
+        val client = agentClient().apply { setAccessToken("tok-owner-a", from = baseUrl) }
         val vm = consentVm(FakeWithdraw(), client = client)
         vm.resetSession()
         val reads = ownedReads
 
         // The next owner signs in: CIRISApp's token effect fires sessionStarted.
-        client.setAccessToken("tok-owner-b")
+        client.setAccessToken("tok-owner-b", from = client.baseUrl)
         vm.sessionStarted()
         val s = vm.state.value
         assertEquals(reads + 1, ownedReads, "the pair is re-read for the new session")
@@ -533,7 +533,7 @@ class WithdrawConsentTest {
         assertNull(vm.state.value.nodeA, "the first owner's load is still out")
 
         vm.resetSession()
-        client.setAccessToken("tok-next")
+        client.setAccessToken("tok-next", from = client.baseUrl)
         vm.sessionStarted()
         gate.complete(Unit)
         assertEquals("tok-next", vm.state.value.nodeA?.sessionToken, "the next owner's pair never loaded: the stale job was taken for a live one")
@@ -566,13 +566,13 @@ class WithdrawConsentTest {
 
     @Test
     fun theReReadAfterARevokeKeepsNodeAsOwnSession() {
-        val client = agentClient().apply { setAccessToken("tok-A" ) }
+        val client = agentClient().apply { setAccessToken("tok-A", from = baseUrl) }
         val fake = FakeWithdraw()
         val vm = consentVm(fake, client = client)
 
         // Switched: the client now carries B's session. The revoke goes out as
         // A (PR #115) — and the re-read that follows must not rebuild A with B's.
-        client.setAccessToken("tok-B")
+        client.setAccessToken("tok-B", from = client.baseUrl)
         vm.revokeAToB()
         assertEquals("tok-A", vm.state.value.nodeA?.sessionToken, "loadNodes rebuilt node A with the ACTIVE node's token")
     }
@@ -612,13 +612,13 @@ class WithdrawConsentTest {
 
     @Test
     fun aRevokeGoesOutAsNodeAsOwnSessionNotTheActiveNodes() {
-        val client = agentClient().apply { setAccessToken("tok-A") }
+        val client = agentClient().apply { setAccessToken("tok-A", from = baseUrl) }
         val fake = FakeWithdraw()
         val vm = consentVm(fake, client = client)
 
         // A node switch: the client now carries another node's session. Node
         // A's profile still records the token minted for A.
-        client.setAccessToken("tok-B")
+        client.setAccessToken("tok-B", from = client.baseUrl)
         vm.revokeAToB()
         assertEquals(listOf<String?>("tok-A"), fake.revokeTokens, "the revoke must go out as the session recorded for node A")
         assertEquals(listOf(CIRISApiClient.LOCAL_NODE_URL to GRANT), fake.revokeCalls)

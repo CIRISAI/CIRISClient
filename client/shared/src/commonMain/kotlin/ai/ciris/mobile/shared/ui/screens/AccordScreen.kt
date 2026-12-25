@@ -220,7 +220,10 @@ fun AccordScreen(
      * [AccordEditionGate]. No default: a caller that does not know must say so.
      */
     nodeEdition: NodeEdition,
+    /** Connected to another device, the halt alone is offered, and it goes from the one in the person's hand (CSD-067 section 2.0). */
+    inHand: ai.ciris.mobile.shared.ui.shell.InHand = ai.ciris.mobile.shared.ui.shell.InHand.Connected,
 ) {
+    val haltAlone = inHand != ai.ciris.mobile.shared.ui.shell.InHand.Connected
     val family by viewModel.family.collectAsState()
     val holders by viewModel.holders.collectAsState()
     val invocations by viewModel.invocations.collectAsState()
@@ -322,7 +325,7 @@ fun AccordScreen(
                 destructive = true,
             ) { sheet = AccordSheet.Halt },
         )
-    }.filter { AccordEditionGate.offersNewAction(it.id, nodeEdition) }
+    }.filter { AccordEditionGate.offersNewAction(it.id, nodeEdition) && (!haltAlone || it.id == "halt") }
 
     Scaffold(
         topBar = {
@@ -367,6 +370,8 @@ fun AccordScreen(
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            if (haltAlone) ai.ciris.mobile.shared.ui.shell.ThisDeviceOnly(inHand, says = localizedString("mobile.accord_halts_here"))
 
             // ── Messages ─────────────────────────────────────────────────────
             AccordEditionGate.noteKey(nodeEdition)?.let { key ->
@@ -451,6 +456,8 @@ fun AccordScreen(
                 is HaltStanding.Lone, HaltStanding.Confirmed -> HaltBanner(haltStatus?.halt, haltStanding)
             }
             }
+
+            if (haltAlone) return@Column
 
             // ── §1 The accord (family + holder roster) ───────────────────────
             SectionHeader(localizedString("mobile.accord_section_accord"), loading)

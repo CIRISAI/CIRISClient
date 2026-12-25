@@ -30,14 +30,20 @@ fun hasAssistant(mode: ClientMode?, foundHere: Boolean, another: Boolean): Boole
     mode?.isAgent == true || (foundHere && !another)
 
 /**
- * A device the app turns away ([NodeRoutes.gate]). [canBeLeft] is false for the CIRIS on this device alone: the app cannot
- * do without it, so it is updated here. From any other the app has to have a way out.
+ * A device the app turns away ([NodeRoutes.gate]). [canBeLeft] is false for the app's own CIRIS alone, at the address the
+ * app starts it at: the app cannot do without it, so it is updated here. From any other the app has to have a way out, from
+ * one at another port of this computer too: that can be a second CIRIS, or a tunnel to another machine.
  */
 data class DeviceTooOld(val device: DeviceAt, val canBeLeft: Boolean)
 
-/** What stands in the app's way: the device [inUse], by its [gate], or the one the client asks instead of it ([askedElsewhere]). */
-fun tooOldFor(inUse: DeviceAt, gate: NodeRoutes.Gate, elsewhere: DeviceAt?): DeviceTooOld? = when {
-    gate == NodeRoutes.Gate.NODE_TOO_OLD -> DeviceTooOld(inUse, canBeLeft = ownershipOf(inUse.address) != Ownership.OURS)
+/**
+ * What stands in the app's way: the device [inUse], by its [gate], or the one the client asks instead of it
+ * ([askedElsewhere]). [own]: the device in use is the app's own CIRIS, or the app has none.
+ */
+fun tooOldFor(inUse: DeviceAt, gate: NodeRoutes.Gate, elsewhere: DeviceAt?, own: Boolean): DeviceTooOld? = when {
+    gate == NodeRoutes.Gate.NODE_TOO_OLD -> DeviceTooOld(
+        inUse, canBeLeft = ownershipOf(inUse.address) != Ownership.OURS || !own,
+    )
     elsewhere != null && NodeRoutes.servesOldEdition(elsewhere.caps) -> DeviceTooOld(elsewhere, canBeLeft = true)
     else -> null
 }

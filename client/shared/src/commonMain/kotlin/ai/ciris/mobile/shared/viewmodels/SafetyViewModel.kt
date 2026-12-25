@@ -134,7 +134,7 @@ internal fun postureLineKey(band: AgeBand?, ownStatementOnly: Boolean): String =
 /** [SafetyApi] over the real client. */
 class ClientSafetyApi(private val client: CIRISApiClient) : SafetyApi {
     override suspend fun ownedNodes(): OwnedNodesDto = client.getOwnedNodes()
-    override suspend fun selfKeyId(): String = client.getSelfKeyRecord(CIRISApiClient.LOCAL_NODE_URL).keyId
+    override suspend fun selfKeyId(): String = client.getSelfKeyRecord().keyId
     /**
      * The 0.5 aggregate read first. A 0.6 node serves none of the safety routes, but it
      * does hold the owner's own stated band at `GET /v1/self/age` (0.6.4+), so a

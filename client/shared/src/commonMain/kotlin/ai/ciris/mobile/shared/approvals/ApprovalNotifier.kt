@@ -149,7 +149,7 @@ class ApprovalNotifier(
         _notificationsBlocked.value = false
 
         val notifiedNow = if (fresh.size > burstThreshold) {
-            emit(SUMMARY_ID, strings.summaryTitle(fresh.size), strings.summaryBody(fresh.size))
+            emit(SUMMARY_ID, strings.summaryTitle(fresh.size), strings.summaryBody(fresh))
             fresh.map { it.id }
         } else {
             fresh.forEach { emit(it.id, strings.title(it), strings.body(it)) }
@@ -322,15 +322,21 @@ open class ApprovalNotificationStrings {
             // shown; the amount must still reach the person without opening the app.
             if (text == key) "Budget approval needed: $amount $currency" else text
         }
+        approval.fromUnknownSender -> LocalizationHelper.getString("mobile.approval_kind_outside")
+        approval.fromOutside -> LocalizationHelper.getString("mobile.approval_kind_other")
         approval.kind == ApprovalKind.TICKET_PROPOSAL -> LocalizationHelper.getString("mobile.approval_notify_proposal")
         else -> LocalizationHelper.getString("mobile.approval_notify_waiting")
     }
 
-    open fun body(approval: PendingApproval): String = approval.title.take(180)
+    /** What a stranger wrote, a name and an address among it, is on the page and not on a locked screen. */
+    open fun body(approval: PendingApproval): String =
+        if (approval.fromOutside) LocalizationHelper.getString("mobile.approval_waiting") else approval.title.take(180)
 
     open fun summaryTitle(count: Int): String =
         LocalizationHelper.getString("mobile.approval_notify_summary_title", mapOf("count" to count.toString()))
 
-    open fun summaryBody(count: Int): String =
-        LocalizationHelper.getString("mobile.approval_notify_summary_body", mapOf("count" to count.toString()))
+    /** The AI assistant waits for all of them only where all of them are its own. */
+    open fun summaryBody(approvals: List<PendingApproval>): String =
+        if (approvals.any { it.fromOutside }) LocalizationHelper.getString("mobile.approval_notify_review")
+        else LocalizationHelper.getString("mobile.approval_notify_summary_body", mapOf("count" to approvals.size.toString()))
 }

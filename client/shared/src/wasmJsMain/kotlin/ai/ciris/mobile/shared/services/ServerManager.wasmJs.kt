@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.services
 
 import ai.ciris.mobile.shared.platform.createSecureStorage
-import kotlinx.browser.localStorage
 
 /**
  * WASM/JS implementation of platform HTTP operations.
@@ -42,6 +41,6 @@ actual suspend fun platformHttpPostWithAuth(url: String, body: String, token: St
 }
 
 actual suspend fun platformGetAuthToken(): String? {
-    // Return token from localStorage if available
-    return localStorage.getItem("ciris_access_token")
+    // Nothing here says which device issued one, and the page has no node of its own to stop.
+    return null
 }

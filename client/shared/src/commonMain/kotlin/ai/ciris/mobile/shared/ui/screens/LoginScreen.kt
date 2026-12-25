@@ -113,6 +113,8 @@ fun LoginScreen(
     // credentials to sign back in "with the same" ones). Replaces the banner
     // above's text when set; a bundle key, never a sentence.
     setupNoticeKey: String? = null,
+    /** The device a sign-in goes to, where it isn't this one. It answers a provider's sign-in only on itself. */
+    elsewhere: ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere? = null,
     // Federation-ID-first startup (CIRISAgent#887). The owner's federation
     // identity lives in the LOCAL node's keyring, not the app. CIRISApp probes
     // the node's self-key-record once and passes the result here: absent ->
@@ -170,6 +172,8 @@ fun LoginScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // Clear of the clock and of a phone's camera, which the language stood under.
+                    .statusBarsPadding()
                     .testableVerticalScroll()
                     .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -179,7 +183,8 @@ fun LoginScreen(
                 LanguageSelector(
                     modifier = Modifier.testable("login_language_selector"),
                     compact = false,
-                    centered = true
+                    centered = true,
+                    saysScope = elsewhere == null,
                 )
 
                 // CIRIS Signet — slow rotation + gentle pulse for ambient motion
@@ -261,6 +266,19 @@ fun LoginScreen(
                     }
                 }
 
+                elsewhere?.let {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    val line = localizedString("mobile.login_device", "name", it.name)
+                    Text(
+                        line, color = LoginColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                        modifier = Modifier.width(300.dp).testable("txt_login_device", line),
+                    )
+                    // Without it a person whose other device is silent had no way on from here, on a phone.
+                    if (progress == null) TextButton(onClick = it.back, modifier = Modifier.testableClickable("btn_login_this_device", onClick = it.back)) {
+                        Text(localizedString("mobile.this_device_only_back"), color = LoginColors.White, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // NOTE: there is deliberately NO federation-identity sign-in option
@@ -275,7 +293,7 @@ fun LoginScreen(
                 // long-lived identity is the primary way in. Only once the probe
                 // has landed, and never while a login is in flight, so it does
                 // not compete with the progress indicator.
-                if (progress == null && federationProbed) {
+                if (progress == null && federationProbed && elsewhere == null) {
                     Spacer(modifier = Modifier.height(16.dp))
                     FederationIdentitySection(
                         keyId = federationIdentityKeyId,
@@ -327,8 +345,9 @@ fun LoginScreen(
                 // WHO OWNS THIS DEVICE, beside whatever the last sign-in left, over the form as over the buttons: it is
                 // the whole difference between a wrong door and a broken lock (CSD-081 section 1). The recovery card
                 // names the owner itself.
-                val recoveryCard = !showLoginForm && (outcome as? LoginOutcome.Refused)?.wrongAccount == true
-                if (ownerSaid != null && !recoveryCard) OwnerLine(ownerSaid)
+                val recoveryCard = elsewhere == null && !showLoginForm && (outcome as? LoginOutcome.Refused)?.wrongAccount == true
+                if (elsewhere != null) OwnerLine(ownerNamed(ownerSaid?.hint)?.let { Words("mobile.login_device_owner", mapOf("owner" to it)) } ?: Words("mobile.login_device_account"), "txt_login_device_whom")
+                else if (ownerSaid != null && !recoveryCard) OwnerLine(ownerLine(ownerSaid))
                 if (outcome != null) OutcomeLine(outcome)
 
                 if (showLoginForm) {
@@ -370,7 +389,7 @@ fun LoginScreen(
                     // Said BEFORE the attempt, from the node's own predicate
                     // (signin-state), not inferred from the provider list and
                     // the owner hint: "a new account would be refused here".
-                    if (outcome == null) {
+                    if (outcome == null && elsewhere == null) {
                         newIdentityOutcome?.let { o ->
                             val line = preAttemptLineKey(o)?.let { localizedString(it) }
                             line?.let {
@@ -388,7 +407,8 @@ fun LoginScreen(
                         }
                     }
 
-                    if (isIOS() && ai.ciris.mobile.shared.platform.hasNativeAppleSignInButton) {
+                    if (elsewhere != null) Unit
+                    else if (isIOS() && ai.ciris.mobile.shared.platform.hasNativeAppleSignInButton) {
                         // APPLE'S OWN CONTROL, NOT OURS. App Review rejected
                         // 3.0.2 (399) under Guideline 4: the generic button
                         // below — brand-blue text, no Apple logo — was not
@@ -439,7 +459,7 @@ fun LoginScreen(
                     }
 
                     // Explain the greyed button rather than leaving a dead control.
-                    if (!googleOAuthAvailable) {
+                    if (!googleOAuthAvailable && elsewhere == null) {
                         Text(
                             // The string is "Sign-in with {provider} isn't available
                             // on this install." — and this call passed no params, so
@@ -501,8 +521,8 @@ fun LoginScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Info text - compact for small screens
-                    Text(
+                    // Info text - compact for small screens. Of this device's AI assistant and its ways to sign in.
+                    if (elsewhere == null) Text(
                         text = hostedInfo,
                         color = LoginColors.White.copy(alpha = 0.7f),
                         fontSize = 11.sp,
@@ -525,7 +545,7 @@ fun LoginScreen(
                     ) {
                         Text(
                             text = privacyText,
-                            color = LoginColors.Accent,
+                            color = LoginColors.White,
                             fontSize = 12.sp,
                             // `testableClickable`, NOT `clickable` + `testable`
                             // (CIRISClient#30). The latter registers the element's
@@ -542,7 +562,8 @@ fun LoginScreen(
                                     onPrivacyPolicy()
                                 }
                         )
-                        Text(
+                        // It erases the device in the person's hand, and this page is then about another one: go back first.
+                        if (elsewhere == null) Text(
                             text = localizedString("mobile.data_erase_all"),
                             color = LoginColors.White.copy(alpha = 0.55f),
                             fontSize = 12.sp,
@@ -568,7 +589,7 @@ fun LoginScreen(
                     // Only Erase everything is here. Start over would leave the owner's key on the device for someone
                     // who has not proved who they are, so it is on the Data page, behind the sign-in; said here.
                     val startOverHint = localizedString("mobile.login_start_over_hint")
-                    Text(
+                    if (elsewhere == null) Text(
                         text = startOverHint,
                         color = LoginColors.White.copy(alpha = 0.7f),
                         fontSize = 11.sp,
@@ -577,7 +598,7 @@ fun LoginScreen(
                         modifier = Modifier.width(280.dp).padding(top = 8.dp).testable("txt_login_start_over_hint", startOverHint),
                     )
 
-                    HelpLink(color = LoginColors.Accent)
+                    HelpLink(color = LoginColors.White)
 
                     // Log export lives in the footer, NOT behind an error branch.
                     //
@@ -593,6 +614,7 @@ fun LoginScreen(
                             "screen" to "login",
                             "error (full)" to (outcome?.now() ?: "(none on screen)"),
                         ),
+                        ink = LoginColors.White,
                         modifier = Modifier
                             .width(280.dp)
                             .padding(top = 12.dp),
@@ -620,7 +642,7 @@ fun LoginScreen(
                 )
             }
 
-            if (showResetConfirm) {
+            if (showResetConfirm && elsewhere == null) {
                 EraseEverythingDialog(
                     // Android and iOS delete the whole CIRIS home, imported skills with it. A computer keeps them.
                     skillsStay = isDesktopMode,
@@ -879,17 +901,17 @@ private fun ConnectionStatusBadge(
 // Privacy: what is said of the owner was returned by the node's /v1/auth/owner-hint, which only ever serialises a masked
 // email and a first name. We never concatenate or de-mask client-side.
 
-/** Who [said] this device belongs to: its owner by name and masked email, either alone, or that it does not say. */
+/** Who the device belongs to: its owner by name and masked email, either alone, or that it does not say; of another device its own words. */
 @Composable
-private fun OwnerLine(said: OwnerSaid) {
-    val line = ownerLine(said).drawn()
+private fun OwnerLine(words: Words, tag: String = "txt_owner_hint") {
+    val line = words.drawn()
     Text(
         text = line,
         color = LoginColors.White.copy(alpha = 0.7f),
         fontSize = 12.sp,
         textAlign = TextAlign.Center,
         lineHeight = 16.sp,
-        modifier = Modifier.width(280.dp).padding(bottom = 12.dp).testable("txt_owner_hint", line),
+        modifier = Modifier.width(280.dp).padding(bottom = 12.dp).testable(tag, line),
     )
 }
 

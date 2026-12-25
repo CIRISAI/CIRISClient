@@ -42,7 +42,7 @@ class TransportViewModel(
      * agent, so on a with-agent install writing them at `$baseUrl` stored them
      * where nothing reads them (CSD-031). Overridable for tests.
      */
-    private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
+    private val nodeUrl: () -> String = { apiClient.baseUrl },
 ) : ViewModel() {
 
     companion object {

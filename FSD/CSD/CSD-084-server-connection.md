@@ -115,6 +115,50 @@ error:     {tag: txt_server_error, renders: "the line under the title saying why
 two words differ, and `ServerConnectionScreenDrawnTest` that a read with no
 answer gets the first and only a node the person stopped the second.
 
+### 2.0 One device answers (0.8)
+
+**Everything the app shows and does goes to the device it is connected to.** People, chats, files, groups, invitations,
+calls, blocking, the AI assistant and its stop, settings, the sign-in: one address, the one this screen draws, whether it
+was set here or on the Devices page (CSD-035). There is no second one behind it.
+
+**Some pages stay with the device in the person's hand.** Its CIRIS answers them to nobody but the app on the same device,
+or they need a key plugged in here:
+
+| Page | Why it can't be another device's |
+|---|---|
+| Trust root (CSD-105) | the device answers it only on itself (CIRISServer `src/trust_root_api.rs`, `require_loopback`) |
+| My devices with release, and adding or approving a device (CSD-133, CSD-094, CSD-095) | the list and the approval are answered only on the device itself (`src/auth/bootstrap.rs`, `src/add_device.rs`) |
+| Claiming a device, a federation ID, keys on a USB stick (CSD-085, CSD-086, CSD-037) | the device in hand signs, with its own key or the one plugged in |
+| Sharing between your devices (CSD-053) | it pairs the device in hand with another of the person's |
+| Who may act for you (CSD-055) | decided for 0.8: a right given on the wrong device is hard to see |
+| Accord (CSD-067) | the holder's key is plugged in here, and the device answers it only on itself (`src/accord_invoke.rs`) |
+
+While the app is connected to another device, each of them draws two things in place of its content: "This page is about
+this device. The app is connected to {name}." (`txt_this_device_only`) and a button back (`btn_this_device_only_back`),
+which connects to this device again. **One is excepted: the halt.** Accord stays open with the halt alone and says which
+device it goes to (CSD-067 section 2.0). A way to stop is never behind a way back.
+
+In a browser there is no device in hand. The page's address is somebody's server, and the app there has no CIRIS of its
+own. These pages say that they need the app on the device itself, and offer nothing.
+
+**Start over and Erase everything** (CSD-039) are offered only while the app is connected to this device.
+
+**What a switch does.** Connect, a remembered address, Disconnect and Set active on the Devices page do the same:
+
+1. Where something would end, the person is asked first, in one question that names what applies (`sheet_connect_leaves`):
+   the call this device is in, and what is typed and not sent (a message to a person, a room or the AI assistant, a changed
+   message or note, a file picked for one, a message that didn't leave). Where there is nothing of it, nobody is asked.
+2. What the first device showed is gone at once: rooms, people, what was typed and not sent, and whatever was on its way.
+   It isn't kept hidden: the parts of the app that held it are ended, as on Start over (`AppSession.kt`), so the other
+   device can never send or show it. A message that had already left is the first device's to deliver.
+3. The app goes on with its session at the new device, if it has one from this run. If not, Login says so and names the
+   device: "Sign in to {name}" (CSD-081). It never goes on with another device's session (section 2, "Whose a session is").
+   Signing out ends the sessions of this run at every device. Where the app asks for a sign-in again after being away
+   (CSD-081, "Require sign-in every time"), going to another device and back is no way round it, and neither is this page:
+   its way back leads to Login until somebody has signed in.
+   Going back to the app's own CIRIS from another port of this computer begins anew as well.
+4. Every page names the device under its bar while it isn't this one (CSD-149 section 2.1).
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 **Where the screen begins, and what was read.** The view model is made when the
@@ -182,7 +226,7 @@ reads:
 writes:
   # `connect` and `recall` first ask the device at that address what it is (GET /v1/federation/conformance, no session, five
   # seconds at most). One that names no `edition` is of the 0.5 line, on which the app doesn't open (CSD-080 section 2.4):
-  # nothing is kept, nothing is moved, and the write has failed. No answer, an error and a number the app doesn't know refuse
+  # nothing is kept, nothing is moved, and the write has failed. Nor where nothing answers at all. An error and a number the app doesn't know refuse
   # nothing. `home` asks nothing: the way back to this device's own node is always open.
   connect: {via: local, sends: [address], row: null, confirm: false}
   recall:  {via: local, sends: [], row: null, confirm: false}
@@ -321,10 +365,29 @@ the five-second round goes on when the press has ended.
 **Which address.** The one the app asks: the drawn address, the badge and the
 status word follow a move made elsewhere (the node switcher, the endpoint
 probe). A press that moves it saves it first, and one that couldn't be saved
-moves nothing. The health read carries no session, and a move the person makes
-by hand keeps the session with the node that issued it, so a typed address is
-not handed it. Disconnect goes to this device's own node; on the web, where the
+moves nothing. The health read carries no session. Disconnect goes to this device's own node; on the web, where the
 app runs none, to the address the page came from.
+
+**Whose a session is.** Every request with an `Authorization` header carries the session that the addressed device
+itself issued; a request to any other address carries none. Many routes name their device themselves, whatever address the
+app asks, so it is decided in the one place every request passes last (`api/SessionRetry.kt`), against the address the
+request really goes to: scheme, host and port, and this device under its loopback names as one. Who issued a session is
+written down where its answer is read, by the address that answered (`auth/SessionOrigins.kt`), and is kept beside it over
+a restart. One nobody wrote down goes nowhere: a session kept by a version before 0.8 is not used, and Login says why it
+asks once more (CSD-081 section 4.2). A redirect is not followed. The token that keeps somebody signed in goes to this
+device alone. `EveryCallsSessionTest` calls every function of the client with the addresses of two devices;
+`SessionGoesToItsDeviceTest` holds the same on every platform, the browser's too, where the first device is the page's own
+address.
+
+**The first device is not a link's to name.** A phone and a computer start with their own node, or with the address whoever
+starts the program gives it (`CIRIS_NODE_URL`). In a browser it is the device that served the page. `?api=<address>` in the
+page's address names another for whoever builds and tests the app, and counts only on a page this computer itself served
+(`localhost`, `127.0.0.1`, `[::1]`) and for an address the app may connect to; anywhere else it is left alone and said once
+in the log, by kind (`platform/PageDevice.kt`, `PageDeviceTest`). That Home Assistant signs the person in is
+known by the ingress path it opens the page under; `?ha=1`, `?addon=1` and `?ingress=1` say it on such a page of this
+computer alone, and where somebody came from says nothing (`openedByHomeAssistant`). A link that opens the Android app (`ciris://oauth`) brings a sign-in's
+code or its error, and the iPhone app takes none (`EntryPointsTest`). A device code does name an address: it is asked only
+at the person's press, without a session, and has to answer with the key that is in the code (CSD-085).
 
 **Unencrypted only at home (CIRISClient#746).** `http://` sends everything readable for whoever is on the way, the
 sign-in first. At home a device is reached by its number, without a certificate. So `http://` goes to this device and to
@@ -349,9 +412,9 @@ start asks. So Connect and a remembered address first ask the device there what
 it is, by its own answer and never by a version (`ServerConnectionViewModel.tooOld`).
 A too old one is neither moved to nor kept: the address set, its status and the
 list stay, what was typed stays in its field, and the line says that the CIRIS
-at that address is too old and is to be updated there. A device that doesn't
-answer is not called old: the app moves to it as before, and its silence is
-said. Disconnect asks nothing. An address an earlier version kept can still be
+at that address is too old and is to be updated there. One where nothing
+answers isn't moved to either, and the line says that everything stays as it was:
+the app would stand there with nothing to show and nobody to sign in to. Disconnect asks nothing. An address an earlier version kept can still be
 such a device's; the next start then draws the page of CSD-080 §2.4, whose
 button opens this screen.
 
@@ -377,9 +440,8 @@ Hausa and Yoruba, which describe it). On an iPhone (`apps/ios`): swiping the app
 `client/androidApp` and `client/iosApp` are its own hosts and do otherwise. *Asked of CIRISAgent (CIRISClient#714):* one stop at the node's address that ends both,
 and a `main()` that can be called again.
 
-**Where the code differs.** In two places: the model can't say that a timed read
-keeps its last answer (`poll-keeps-answer`), and after a connect a part of
-the app stays with the device it was with (`parts-stay-with-the-first-device`).
+**Where the code differs.** The model can't say that a timed read keeps its last
+answer (`poll-keeps-answer`).
 
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
@@ -388,12 +450,6 @@ the app stays with the device it was with (`parts-stay-with-the-first-device`).
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'while \(watched\) \{\s*\n\s*readNode\(\)\s*\n\s*pace\.pause\(roundMs\)'
-- id: parts-stay-with-the-first-device
-  card: 'this screen says which node the app talks to (section 1): after a connect every page asks that one, and offers what that one can do'
-  code: 'Connect moves the address the API client asks, and nothing else. People, chats, files, calls, groups and the sign-in lock, and the answer that says what the node can do (its edition and features), stay with the device in use: the one the app started with, or the one picked on the Devices page (`effectiveNodeUrl`, `nodeRoutes` in CIRISApp.kt). So after "Connected to ..." the app''s requests go to two devices, and a page can offer what only the first one can do. A device too old for the app is refused all the same, since both are asked (CSD-080 section 2.4)'
-  issue: 'CIRISClient#714'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'val effectiveNodeUrl = if \(switched\) \{\s*\n[^\n]*\n[^\n]*\?: nodeRoutes\.value\s*\n\s*\} else \{\s*\n\s*nodeRoutes\.value\s*\n\s*\}'
 ```
 
 ## 3. Contracts (who)
@@ -531,9 +587,9 @@ wants the node's identity — is unchanged.
    the card should say why one press is enough here. Decides: the owner, with
    CIRISConstitution for the registry.
 2. **Should connecting to another node end the session made with the old
-   one?** Today the session stays on the API client, kept with the node that
-   issued it: nothing is sent to the new address, and it is sent again if the
-   person comes back (since 2026-12-21). Decides: the client lead.
+   one?** Today the session stays on the API client: nothing is sent to the new
+   address, and it is sent again if the person comes back. Decides: the client
+   lead.
 3. **A reason for Connect while the field is blank.** The bundle has no
    sentence that says to type an address first, so the card draws Connect only
    once one is typed. A new key, through the translate lane, would let Connect

@@ -107,6 +107,9 @@ projection answered, `nodesDrawn()` decides which rows and `nodesListBody()`
 which of the four bodies draws (both pure, `NodesListBodyTest`), and the list is
 tagged with which one it is.
 
+**Set active is Connect.** It moves the whole app to that device, exactly as Server Connection does (CSD-084 section 2.0),
+and asks first where a call would end. This list itself stays with the device in the person's hand.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 Two questions are asked of a node. The list is the answer of this device's own
@@ -202,7 +205,7 @@ writes:
   # Set active (switchTo): asks the node first what it is (GET /v1/federation/conformance, no session, five seconds at
   # most). On one that names no `edition` the app doesn't open (CSD-080 section 2.4): the write has failed, nothing has
   # moved, and the banner names the device. No answer, an error and an edition the app doesn't know refuse nothing.
-  # Then it repoints this app at the node (keepSessionWithCurrentNode, updateBaseUrl, the
+  # Then it repoints this app at the node (updateBaseUrl, the
   # profile's session token), and asks that node how it serves (deriveModeFor: conformance, setup status, health),
   # whose failure is swallowed and keeps the previous mode. Those reads run after the row is already active and
   # decide the app's mode (switchedMode, read by CIRISApp), not anything this screen draws, so they are left out of

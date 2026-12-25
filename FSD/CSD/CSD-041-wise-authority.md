@@ -332,7 +332,11 @@ reads:
   #   `failed`: 500, the node's 502, a timeout.
   # Carried: `rows`, a proposal is waiting; of the modelled proposal, `asks`, it carries a requested budget (the money
   # section of the dialog), and, drawn only, `issued` (a budget was granted), `exceeded` (that grant is above the
-  # request, the agent's own marking), `unsigned` (the grant carries no signature).
+  # request, the agent's own marking), `unsigned` (the grant carries no signature), `outside` (`proposed_by` is
+  # `unknown_sender`: somebody without a session asks, by `POST /v1/dsar`, CIRISAgent 3.1.3). It is read by its value,
+  # never by a version. The assistant's own say `agent`, and an older one without a value is its own. Of any other value
+  # nothing is claimed about who asks ("Request, not opened by the AI assistant"). Only the assistant asks for a budget:
+  # one on any other ticket is not drawn and can't be granted here.
   proposals:
     via: {verb: GET, path: /v1/tickets}
     of: []
@@ -343,8 +347,10 @@ reads:
       issued:   {type: bool, facet: data}
       exceeded: {type: bool, facet: data}
       unsigned: {type: bool, facet: data}
+      outside:  {type: bool, facet: data}
     where:
       - "proposals.answer = listed or not proposals.rows"
+      - "not proposals.outside or (proposals.rows and not proposals.asks and not proposals.issued)"
       - "proposals.rows or (not proposals.asks and not proposals.issued)"
       - "proposals.issued or (not proposals.exceeded and not proposals.unsigned)"
   # GET /v1/tickets/{ticket_id}/budget (tickets.py:846-893; any signed-in session), asked when a proposal's dialog
@@ -502,10 +508,16 @@ instances:
   - {id: alerts_off, primitive: FieldRow, of: alerts, present: "alerts = ok and alerts.blocked", was: wa_alerts_blocked}
   # "The AI assistant is blocked waiting on you", above the status and the list (PendingApprovalsCard): every pending
   # deferral and every waiting proposal, with their count, drawn when there is at least one. The list is the two
-  # answers together.
+  # answers together. Where one of them is from outside the card is headed "Waiting for your decision" and doesn't say
+  # that they hold up the AI assistant; the row says "Request from somebody who isn't signed in", and so does its
+  # notification. What is asked for is said in the person's language by the ticket's `sop`, `user_identifier` and `email`
+  # (`DataRequest`); a `sop` the app has no words for keeps the ticket's own text. What a stranger wrote is drawn as plain
+  # text of a bounded length, and is in no log and no notification.
   - {id: blocked_on_you, primitive: CardShell, present: approvals, was: card_pending_approvals}
   - {id: blocked_count, primitive: Metric, of: deferrals, present: approvals, shown: approvals, was: pill_approval_count}
   - {id: approval, primitive: ItemRow, per: approval, present: approvals, was: "row_wise_authority_approval.${approval.id}"}
+  # The same sentence on the row of a request from outside: the most important one there.
+  - {id: row_unproven, primitive: FieldRow, of: proposals, per: approval, present: "approvals and p_rows and proposals.outside", was: "txt_approval_unproven.${approval.id}"}
   - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_wise_authority_approval_budget.${approval.id}"}
   # Why no proposal is listed, under the card above, where their requests would stand (ProposalsFailure, headed
   # mobile.wa_proposals): a request for money that waits is gone from that card while this read gives none. There is
@@ -583,6 +595,8 @@ instances:
   - {id: approve_blocked, primitive: FieldRow, of: deferrals, present: "id_open and not deferrals.approvable", was: note_identity_approve_blocked}
   # The proposal dialog (ProposalApprovalDialog, PendingApprovalsCard.kt:281-747).
   - {id: proposal_dialog, primitive: CardShell, present: prop_open, was: dialog_budget_approval}
+  # First in it, over every button: "Nobody has shown that they are this person. Find out before you approve."
+  - {id: unproven, primitive: FieldRow, of: proposals, present: "prop_open and proposals.outside", was: txt_proposal_unproven}
   - {id: requested, primitive: FieldRow, of: proposals, present: asks_open, was: txt_budget_requested_amount}
   - {id: headroom, primitive: FieldRow, of: budget, present: "asks_open and budget = ok and budget.answer = read and budget.headroom", was: row_budget_headroom}
   # A budget already issued, and what is left of it (granted minus spent).
@@ -744,7 +758,7 @@ parts:
   proposals:
     inputs: [proposals, deferrals, deferral_open, proposal_open, budget, amount, expiry, reason, decision_result, grant, grant_start,
       start, decline, not_now]
-    instances: [approval_budget, proposals, open_approval_proposal, decision_declined, decision_unknown, proposal_dialog, requested,
+    instances: [approval_budget, proposals, open_approval_proposal, decision_declined, decision_unknown, proposal_dialog, unproven, row_unproven, requested,
       headroom, issued, remaining, exceeded, unsigned, amount, expiry, reason, grant, grant_start, start, decline, not_now, proposal_cancel]
 ```
 

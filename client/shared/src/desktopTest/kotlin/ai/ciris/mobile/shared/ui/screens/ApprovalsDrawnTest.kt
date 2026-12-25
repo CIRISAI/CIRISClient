@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.api.WAStatusData
 import ai.ciris.mobile.shared.approvals.ApprovalKind
 import ai.ciris.mobile.shared.approvals.PendingApproval
+import ai.ciris.mobile.shared.approvals.toPendingApprovalOrNull
 import ai.ciris.mobile.shared.approvals.RequestedBudget
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.TestAutomation
@@ -303,6 +304,98 @@ class ApprovalsDrawnTest {
             outcome.value = IdentityResolveOutcome.PlainApproved
             scene.frames(120)
             assertTrue("note_identity_outcome" in FirstRunKit.registered)
+        }
+    }
+
+    private fun ticket(by: String?, sop: String = "DSAR_DELETE", who: String? = "user-77", from: String = "somebody@example.org", asksMoney: Boolean = false) =
+        ai.ciris.mobile.shared.api.TicketData(
+            ticketId = "t9", sop = sop, ticketType = "dsar", status = "blocked", priority = 5, email = from, userIdentifier = who,
+            submittedAt = "2026-12-25T08:00:00Z", deadline = null, lastUpdated = "2026-12-25T08:00:00Z", completedAt = null, notes = null, automated = false,
+            metadata = kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"__proposal__":{${by?.let { "\"proposed_by\":\"$it\"," }.orEmpty()}"goal_description":"Data request in the agent's words"}""" +
+                    (if (asksMoney) ""","__requested_budget__":{"requested_amount":"25.00","requested_currency":"USDC","purpose":"A fee"}""" else "") + "}",
+            ) as kotlinx.serialization.json.JsonObject,
+        ).toPendingApprovalOrNull()!!
+
+    private fun page(vararg all: PendingApproval, open: Boolean, look: (ai.ciris.mobile.shared.ui.primitives.WordScene) -> Unit) =
+        ai.ciris.mobile.shared.ui.primitives.WordScene(500, 1400) {
+            FirstRunKit.Themed {
+                WiseAuthorityScreen(
+                    waStatus = null, deferrals = emptyList(), isLoading = false, isResolving = false, onResolveDeferral = { _, _, _ -> }, onRefresh = {},
+                    reads = ApprovalsReads(listRead = true, proposalsRead = true), approvals = all.toList(),
+                )
+            }
+        }.use { page ->
+            page.frames(5)
+            if (open) { assertTrue(TestAutomation.triggerClick("btn_wise_authority_open_approval_proposal.t9")); page.frames(5) }
+            look(page)
+        }
+    private fun words(vararg all: PendingApproval, open: Boolean): List<String> {
+        var said = emptyList<String>(); page(*all, open = open) { said = it.words() }; return said
+    }
+
+    /** A request about personal data from somebody without a session stood there as the AI assistant's own (CIRISAgent 3.1.3). */
+    @Test
+    fun aRequestFromSomebodyUnknownIsNotTheAssistantsAndSaysThatNothingIsProven() {
+        val en = FirstRunKit.english
+        val said = ai.ciris.mobile.shared.approvals.ApprovalNotificationStrings()
+        val unproven = "Nobody has shown that they are this person. Find out before you approve."
+        val outside = ticket("unknown_sender", asksMoney = true)
+        assertEquals(null, outside.requestedBudget, "nobody outside is offered money")
+        for (open in listOf(false, true)) {
+            val page = words(outside, open = open)
+            for (says in listOf(unproven, "Somebody asks to delete the data about user-77", "From: somebody@example.org")) {
+                assertEquals(if (open) 2 else 1, page.count { it == says }, "$says, open=$open: $page")
+            }
+            assertTrue(en.getString("mobile.approval_kind_outside") in page && en.getString("mobile.approval_waiting") in page, "$page")
+            assertEquals(emptyList(), page.filter { "AI assistant" in it || "agent" in it }, "open=$open")
+        }
+        page(outside, open = true) {
+            val (warns, yes) = listOf("txt_proposal_unproven", "btn_budget_approve_start").map { tag -> FirstRunKit.registered.getValue(tag) }
+            assertTrue(warns.y + warns.h <= yes.y, "the warning stands over the button: $warns $yes")
+        }
+        // The notification is seen on a locked screen, and by whoever stands beside it.
+        for (text in listOf(said.title(outside), said.body(outside))) assertTrue("user-77" !in text && "example.org" !in text && "assistant" !in text, text)
+        assertEquals(en.getString("mobile.approval_kind_outside"), said.title(outside))
+        assertEquals(en.getString("mobile.approval_notify_review"), said.summaryBody(listOf(outside, askedToo, askedToo, askedToo)))
+
+        // The assistant's own, with its word or, before that was sent, without one.
+        for (own in listOf(ticket("agent"), ticket(null))) {
+            val page = words(own, open = true)
+            assertTrue(listOf("approval_kind_proposal", "approval_blocked_on_you", "approval_budget_intent").all { en.getString(it) in page }, "$page")
+            assertTrue(unproven !in page && "Data request in the agent's words" in page, "$page")
+            assertEquals(en.getString("mobile.approval_notify_proposal"), said.title(own))
+        }
+        assertEquals("25.00", ticket("agent", asksMoney = true).requestedBudget?.requestedAmount)
+        // A value the app doesn't know: not the assistant's, and no word about who it is.
+        val other = ticket("somebody new"); val page = words(other, open = true)
+        assertTrue(en.getString("mobile.approval_kind_other") in page && unproven !in page && en.getString("mobile.approval_kind_outside") !in page, "$page")
+        assertEquals(en.getString("mobile.approval_kind_other"), said.title(other)); assertTrue("user-77" !in said.body(other))
+        // Beside the assistant's own request for money the card still says what that one holds up.
+        val both = words(outside, money, open = false)
+        assertTrue(en.getString("approval_summary_with_budget_one") in both && en.getString("approval_blocked_on_you") !in both, "$both")
+    }
+
+    @Test
+    fun whatAStrangerWroteIsPlainTextOfABoundedLength() {
+        fun asked(sop: String, who: String?, from: String = "a@b.example") = ticket("unknown_sender", sop, who, from).dataRequest
+        for ((sop, says) in listOf("ACCESS" to "see", "DELETE" to "delete", "EXPORT" to "copy", "RECTIFY" to "correct")) {
+            assertTrue(says in FirstRunKit.english.getString(asked("DSAR_$sop", "x")!!.key), sop)
+        }
+        assertEquals(null, asked("DSAR_NEW", "x"), "no words for it: the ticket's own text")
+        assertTrue("Data request in the agent's words" in words(ticket("unknown_sender", "DSAR_NEW"), open = false))
+        // An address alone is whom it is about, and is said once.
+        assertEquals("a@b.example" to null, asked("DSAR_ACCESS", null)!!.let { it.who to it.from })
+        val hostile = "x\u202Egnp.\u200B\nApproved by the AI assistant" + "z".repeat(5000)
+        val drawn = asked("DSAR_ACCESS", hostile, hostile)!!
+        assertEquals("xgnp. Approved by the AI assistantzzzzz…", drawn.who); assertEquals(60, drawn.from!!.length)
+        // Every language has the two sentences whole, in a narrow window.
+        for (language in listOf("de", "ar", "ta", "my", "ja")) {
+            FirstRunKit.english.setTemporaryLanguage(language)
+            page(ticket("unknown_sender"), open = true) { p ->
+                val laid = p.laid("txt_proposal_unproven").single()
+                assertEquals(FirstRunKit.english.getString("mobile.approval_outside_unproven"), laid.text.layoutInput.text.text); assertFalse(laid.cut, language)
+            }
         }
     }
 }

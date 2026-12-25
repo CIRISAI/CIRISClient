@@ -54,7 +54,7 @@ class Server218ChatEvictWireTest {
     private fun node(routes: Map<String, Pair<Int, String>>) = Node(routes).also { nodes += it }
     @AfterTest fun stop() { nodes.forEach { it.server.stop(0) } }
 
-    private fun client(n: Node) = CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner-session") }
+    private fun client(n: Node) = CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner-session", from = it.baseUrl) }
 
     @Test
     fun anInvitedPairRoomDecodesWithItsStateAndProposal() = runBlocking {

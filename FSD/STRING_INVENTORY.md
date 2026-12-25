@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7515 keys in 29 languages.**
+**7546 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6091 |
+| client | 6121 |
 | server | 520 |
 | agent | 28 |
-| unclaimed | 876 |
+| unclaimed | 877 |
 
 ## Held in the app
 
@@ -25,17 +25,17 @@ bound: the node serves that screen once it answers.
 
 | Set | Keys |
 |---|---|
-| connect | 32 |
+| connect | 33 |
 | startup | 19 |
 
 ## Duplicates
 
-408 English strings sit under 1108 keys.
+409 English strings sit under 1110 keys.
 
 - **Same in every language:** 92 groups, 198 keys.
   Candidates to share a key, for a person to confirm.
 - **Short, and differ in at least one language:** 291 groups, 856 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 25 groups, 54 keys.
+- **Sentences that differ:** 26 groups, 56 keys.
   Identical English, translated differently: drift until read.
 - **Confirmation facts:** 137 keys, 44 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
@@ -56,6 +56,7 @@ Sentences that differ, most languages first:
 | Waiting for {who} to accept | 2 | 15 |
 | The request couldn't be read. | 3 | 14 |
 | You left the call. | 2 | 14 |
+| Waiting for your decision | 2 | 14 |
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
 | someone in this room | 2 | 13 |
@@ -94,8 +95,8 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `final_genesis` | 22 |
 | `call` | 21 |
 | `errors` | 20 |
+| `moderation` | 19 |
 | `accord` | 18 |
-| `moderation` | 18 |
 | `family` | 17 |
 | `emergency` | 15 |
 | `membership` | 14 |

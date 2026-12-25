@@ -154,6 +154,9 @@ loading:   {tag: txt_fedid_progress, renders: "a spinner inside the confirm butt
 error:     {tag: txt_fedid_error, renders: "why the node said no, in an error container, with the button re-armed; no answer is txt_fedid_unknown"}
 ```
 
+**While the app is connected to another device** this page draws one sentence and a button back to this device in place of
+its content (CSD-084 section 2.0): it is about the device in the person's hand.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 One read and three writes, all on this device's own node at `LOCAL_NODE_URL`,

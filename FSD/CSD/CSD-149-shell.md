@@ -102,7 +102,16 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    card's; it draws `notice_stop` under the destinations shell. Three
    things the ruling leaves open are §6.3, 13. The frame's model (§2.10)
    declares no notice: a notice is drawn outside every card.
-3. **Destinations.** The five of §2.2, always in the same order, and after
+3. **The device, when it isn't this one.** While the app is connected to another
+   device, a line under the top bar names it on every page: "Connected to
+   {name}" (`txt_shell_device`), by its name on the Devices page, else by its
+   address. It opens Server Connection (CSD-084). It is a strip of its own, one
+   thin line across the page (`ui/shell/OneDevice.kt` `DeviceInUse`), under an
+   open chat's one line too, so the name, the call and the stop keep their
+   places at 360 dp. On this device, and in a browser, nothing is drawn: the
+   person knows where they are. A call's picture, which fills the page, has no
+   strip; what one leaves to switch is asked first (CSD-084 §2.0).
+4. **Destinations.** The five of §2.2, always in the same order, and after
    them, where an AI assistant is attached, its own item (§2.2, "The AI
    assistant has an item of its own"). On a
    `compact` window they are a bottom bar; on a `wide` window, a side rail
@@ -113,7 +122,7 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    grid's `btn_rail_toggle` went with it, CIRISClient#547).
    Chats has the speech bubble, on the bar and on every row of a chat or a group; "a person with a plus" means adding
    somebody and nothing else. A row of Me or More has the sign of the card it begins with, the same as on the page behind it.
-4. **My things is gone.** What was behind the avatar is under Me (what is
+5. **My things is gone.** What was behind the avatar is under Me (what is
    about the person) or More (what is about this device and the system). §2.7
    places each row.
 

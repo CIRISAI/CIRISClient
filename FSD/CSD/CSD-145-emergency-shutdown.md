@@ -139,6 +139,9 @@ needed, and a refused press is still drawn as not stopped. On an install with no
 assistant the sheet says nothing is running for you (`stop_nothing_running`),
 and the button stays where it always is, for every session.
 
+**Which assistant.** The stop goes to the device the app is connected to. While that isn't this one, the sheet names it
+in its first fact: "The AI assistant on {name} shuts down now." (`stop_fact_1`).
+
 ### 2.2 What the person is told
 
 Keys under `nav.stop.*`; English only until the pipeline runs.

@@ -91,7 +91,7 @@ class SessionRecoveryTest {
         Dispatchers.setMain(dispatcher)
         var known = nodeKnows
         var minted = 0
-        val node = FakeSessionNode(dispatcher) { hit ->
+        val node = FakeSessionNode(dispatcher, url = "http://127.0.0.1:4243") { hit -> // a remember token is for this device only
             when (hit.path) {
                 "/v1/auth/signin-state" -> FakeSessionNode.Reply(200, signinState)
                 EXCHANGE -> {
@@ -113,23 +113,23 @@ class SessionRecoveryTest {
             }
         }
         val client = CIRISApiClient(node.url, "sess:expired", node.engine)
-        val store = MemoryStore(kept?.let { KeptRemember(it, 1L) })
+        val store = MemoryStore(kept?.let { KeptRemember(it, 1L, null) })
         // As CIRISApp builds it (CIRISClient#436): the client's own routes, and the node's own word as the gate.
         val stay = StaySignedIn(
             routes = object : RememberRoutes {
-                override suspend fun remember(bearer: String) = client.issueRememberToken(bearer)
-                override suspend fun session(rememberToken: String) = client.sessionFromRememberToken(rememberToken)
-                override suspend fun forget(rememberToken: String, bearer: String?) = client.forgetRememberToken(rememberToken, bearer)
+                override suspend fun remember(bearer: String, at: String) = client.issueRememberToken(bearer, at)
+                override suspend fun session(rememberToken: String, at: String) = client.sessionFromRememberToken(rememberToken, at)
+                override suspend fun forget(rememberToken: String, bearer: String?, at: String) = client.forgetRememberToken(rememberToken, bearer, at)
             },
             store = store,
-            allowed = { signInOnce },
+            allowed = { signInOnce }, at = { client.baseUrl }, own = { client.baseUrl },
             gate = { authRouteGate(client.getSigninState(client.baseUrl), OwnerSigninRoute.REMEMBER) },
         )
         val adopted = mutableListOf<String>()
         val ended = mutableListOf<String?>()
         client.sessionGate.recovery = SessionRecovery(
             launch = { refused -> stay.launchSession(refused) { t -> client.sessionLiveness(t) } },
-            adopt = { session -> client.setAccessToken(session); adopted += session },
+            adopt = { session -> client.setAccessToken(session, from = client.baseUrl); adopted += session },
             ended = { ended += it },
         )
         return Device(node, client, store, adopted, ended)

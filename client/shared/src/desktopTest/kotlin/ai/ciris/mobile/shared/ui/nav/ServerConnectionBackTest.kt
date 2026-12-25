@@ -25,7 +25,7 @@ class ServerConnectionBackTest {
     fun theArrowAndTheSystemsBackBothTakeIt() {
         val app = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
             .map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
-        val way = """serverConnectionBack\(hasSession = currentAccessToken != null, home = homeTarget\(\)\)"""
+        val way = """serverConnectionBack\(hasSession = currentAccessToken != null && !appSession\.elsewhere\.asks, home = homeTarget\(\)\)"""
         val system = app.substringAfter("PlatformBackHandler(enabled =").substringBefore("placedBackTarget(")
         assertTrue(Regex("""is Screen\.ServerConnection -> $way""").containsMatchIn(system), "the system's back takes another way")
         val page = app.substringAfter("ServerConnectionScreen(\n").substringBefore("\n                )")

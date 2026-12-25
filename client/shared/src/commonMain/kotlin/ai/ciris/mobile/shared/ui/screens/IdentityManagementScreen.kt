@@ -149,6 +149,8 @@ fun IdentityManagementScreen(
     securityRow: @Composable () -> Unit = {},
     /** The person's federation ID by name, with its copy buttons and rename (CIRISClient#405); CIRISApp binds it. */
     ownIdentity: (@Composable () -> Unit)? = null,
+    /** The keys and the devices are the ones of the device in the person's hand (CSD-084 section 2.0). */
+    inHand: ai.ciris.mobile.shared.ui.shell.InHand = ai.ciris.mobile.shared.ui.shell.InHand.Connected,
 ) {
     // The view model lives as long as the app: the page reads when it opens, never what was read at app start.
     LaunchedEffect(Unit) { viewModel.enter() }
@@ -249,9 +251,14 @@ fun IdentityManagementScreen(
                 }
             }
 
-            ThisDeviceSignIn(identityKeyId = identityKeyId, reading = loading, signInMethod = signInMethod, onLogout = onLogout)
+            ThisDeviceSignIn(identityKeyId = identityKeyId, reading = loading, signInMethod = signInMethod, there = (inHand as? ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere)?.name, onLogout = onLogout)
             Spacer(Modifier.height(8.dp))
             securityRow()
+            if (inHand != ai.ciris.mobile.shared.ui.shell.InHand.Connected) {
+                Spacer(Modifier.height(16.dp))
+                ai.ciris.mobile.shared.ui.shell.ThisDeviceOnly(inHand)
+                return@Column
+            }
 
             // ── Notice / error banners ────────────────────────────────────────
             notice?.let { msg ->
@@ -1147,10 +1154,13 @@ private fun ThisDeviceSignIn(
     /** The owner is being read: who is signed in is not known yet, which is not that this device names nobody. */
     reading: Boolean,
     signInMethod: ai.ciris.mobile.shared.models.SignInMethod?,
+    /** The device the app is signed in at, where it isn't this one. */
+    there: String?,
     onLogout: () -> Unit,
 ) {
     // How, only when the login flow recorded it — never the platform's guess. With no known ID that is all there is to say.
-    val line = identityKeyId?.let { ai.ciris.mobile.shared.models.signedInLine(truncMid(it), signInMethod) }
+    val line = there?.let { name -> ai.ciris.mobile.shared.models.signedInThereLine(identityKeyId?.let(::truncMid), name) }
+        ?: identityKeyId?.let { ai.ciris.mobile.shared.models.signedInLine(truncMid(it), signInMethod) }
         ?: ai.ciris.mobile.shared.models.signedInWithoutIdLine(signInMethod)
     Spacer(Modifier.height(12.dp))
     Surface(
@@ -1160,7 +1170,7 @@ private fun ThisDeviceSignIn(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Text(
-                localizedString("mobile.identity_this_device_title"),
+                there ?: localizedString("mobile.identity_this_device_title"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

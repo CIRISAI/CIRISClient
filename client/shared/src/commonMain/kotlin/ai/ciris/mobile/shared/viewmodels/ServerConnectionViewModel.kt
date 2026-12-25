@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.asAgentUser
+import ai.ciris.mobile.shared.auth.deviceAt
 import ai.ciris.mobile.shared.backend.BackendHold
 import ai.ciris.mobile.shared.backend.Ownership
 import ai.ciris.mobile.shared.backend.ownershipOf
@@ -106,6 +107,9 @@ sealed interface ServerTrouble {
     /** Nothing at [address] answered as CIRIS. */
     data class NoAnswer(val address: String) : ServerTrouble
 
+    /** Nothing answered at [address], so the app stays where it is. */
+    data class NotThere(val address: String) : ServerTrouble
+
     /** What was typed is no address. */
     data object NotAnAddress : ServerTrouble
 
@@ -131,7 +135,8 @@ sealed interface ServerTrouble {
     fun isOver(said: NodeSaid): Boolean = when (this) {
         LeftRunning, StillRunning -> said == NodeSaid.Silent
         is NoAnswer, NotStarted -> said is NodeSaid.Answered
-        NotAnAddress, NotSaved, is TooOld, is Unencrypted -> false
+        // [NotThere] is another device than the one that is asked: an answer of that one says nothing of it.
+        NotAnAddress, NotSaved, is TooOld, is Unencrypted, is NotThere -> false
     }
 }
 
@@ -219,7 +224,11 @@ internal fun addressOf(typed: String): String? {
 class ServerConnectionViewModel(
     private val apiClient: CIRISApiClient,
     private val runtime: PythonRuntimeProtocol?,
-    private val secureStorage: SecureStorage
+    private val secureStorage: SecureStorage,
+    /** Asks the person before the app leaves its device for the one at an address, where something would end (a call). */
+    private val mayLeave: suspend (String) -> Boolean = { true },
+    /** The address is kept, and another device's: the app begins again there, with nothing of this one (CSD-084 section 2.0). */
+    private val beginAt: ((String) -> Unit)? = null,
 ) : ViewModel() {
 
     companion object {
@@ -265,6 +274,16 @@ class ServerConnectionViewModel(
             if (runtime?.runsNode == false) startedAt else runtime?.serverUrl?.takeIf(::isThisDevice) ?: THIS_DEVICE,
         )
 
+    /** Where the app's own node is, port included; null for an app that runs none. */
+    val ownAddress: String? get() = if (runtime?.runsNode == false) null else home
+
+    /** Whether [address] is the app's own node's, by whichever of this device's names: where Disconnect goes, or where the app was told its node is. */
+    private fun atHome(address: String): Boolean =
+        listOf(home, CIRISApiClient.LOCAL_NODE_URL).any { ai.ciris.mobile.shared.auth.addressOf(it) == ai.ciris.mobile.shared.auth.addressOf(address) }
+
+    /** The app is at another CIRIS than its own, one at another port of this computer included. False where it has none. */
+    fun awayFromOwn(address: String): Boolean = ownAddress != null && !atHome(address)
+
     /** The address kept on this device that the app doesn't connect to ([mayConnect]), until it moves to another. It stays kept. */
     private var keptRefused: String? = null
 
@@ -281,6 +300,9 @@ class ServerConnectionViewModel(
 
     /** The address saved on this device becomes the app's, once, when the app starts. */
     private val restored: Job = viewModelScope.launch { restoreSavedAddress() }
+
+    /** From here on the client is where it stays for this session. */
+    suspend fun awaitRestored() = restored.join()
 
     /** This visit's reads: the record, then a round every [roundMs]. */
     private var visit: Job? = null
@@ -418,8 +440,11 @@ class ServerConnectionViewModel(
     /** Connect to a remembered address. */
     fun connectTo(address: String) = press(ServerPress.CONNECTING) { if (!unencrypted(address) && !tooOld(address)) moveTo(address) }
 
-    /** Leave the other device's node: back to this device's own. The way back is never refused. */
-    fun disconnect() = press(ServerPress.CONNECTING) { moveTo(home) }
+    /**
+     * Leave the other device's node: back to this device's own. The way back is never refused. From another port of this
+     * computer the app begins anew too: what it asked and showed there was another CIRIS's.
+     */
+    fun disconnect() = press(ServerPress.CONNECTING) { moveTo(home, anew = !atHome(apiClient.baseUrl)) }
 
     /** Before the first request to [address]: `http://` goes to this device and to addresses at home only. */
     private fun unencrypted(address: String): Boolean {
@@ -431,10 +456,16 @@ class ServerConnectionViewModel(
 
     /**
      * Asks the node at [address] before anything is kept or moved. The app does not open on one that is too old for it
-     * ([NodeRoutes.servesOldEdition]), and an address kept here is the next start's too. No answer is no refusal.
+     * ([NodeRoutes.servesOldEdition]), and an address kept here is the next start's too. One where nothing answers isn't
+     * moved to either: the app would stand there with nothing to show and nobody to sign in to.
      */
     private suspend fun tooOld(address: String): Boolean {
         val caps = asAgentUser { apiClient.getNodeCapabilities(address) }
+        if (caps.unreachable && !apiClient.isEndpointAnswering("$address/v1/federation/conformance")) {
+            logInfo("tooOld", "nothing answers at the address asked for: not connected")
+            set { copy(trouble = ServerTrouble.NotThere(address)) }
+            return true
+        }
         if (!NodeRoutes.servesOldEdition(caps)) return false
         logInfo("tooOld", "the address asked for: ${NodeRoutes.refusal(caps)}: not connected")
         set { copy(trouble = ServerTrouble.TooOld(address)) }
@@ -442,7 +473,9 @@ class ServerConnectionViewModel(
     }
 
     /** Keeps [address] on this device, asks it from now on, and reads it. Nothing changes when it couldn't be kept. */
-    private suspend fun moveTo(address: String, moved: () -> Unit = {}) {
+    private suspend fun moveTo(address: String, anew: Boolean = false, moved: () -> Unit = {}) {
+        val leaves = anew || deviceAt(address) != deviceAt(apiClient.baseUrl)
+        if (leaves && !mayLeave(address)) return
         val saved = listLock.withLock {
             // A list that couldn't be read is left as it is, not replaced by this one address.
             val known = remembered().toChange()
@@ -458,8 +491,7 @@ class ServerConnectionViewModel(
         }
         logInfo("moveTo", "the app asks ${wordsForLog(address)} from now on")
         keptRefused = null
-        // The session stays with the node that issued it: a typed address is not handed it (CSD-084).
-        apiClient.keepSessionWithCurrentNode()
+        if (leaves && beginAt != null) return beginAt.invoke(address)
         apiClient.updateBaseUrl(address)
         moved()
         set { copy(address = apiClient.baseUrl, said = NodeSaid.Asked, stopped = false) }

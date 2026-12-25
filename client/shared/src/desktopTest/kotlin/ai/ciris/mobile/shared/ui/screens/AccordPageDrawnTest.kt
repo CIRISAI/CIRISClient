@@ -118,18 +118,34 @@ class AccordPageDrawnTest {
     /** One press, once the control takes one: what turns it on again can be drawn a frame before it is on. */
     private fun FirstRunKit.Scene.press(tag: String) = until("$tag takes no press") { TestAutomation.triggerClick(tag) }
 
-    private fun page(edition: NodeEdition = NodeEdition.EDITION_2, use: (FirstRunKit.Scene, AccordViewModel) -> Unit) {
+    private fun page(edition: NodeEdition = NodeEdition.EDITION_2, inHand: ai.ciris.mobile.shared.ui.shell.InHand = ai.ciris.mobile.shared.ui.shell.InHand.Connected, use: (FirstRunKit.Scene, AccordViewModel) -> Unit) {
         val api = CIRISApiClient(CIRISApiClient.LOCAL_NODE_URL, "owner-token")
         val vm = AccordViewModel(api, edition = { edition }).also { made += it }
         val genesis = FinalGenesisViewModel(api).also { made += it }
         FirstRunKit.Scene(1000, 2600, 1f) {
-            FirstRunKit.Themed { AccordScreen(vm, genesis, onBack = {}, nodeEdition = edition) }
+            FirstRunKit.Themed { AccordScreen(vm, genesis, onBack = {}, nodeEdition = edition, inHand = inHand) }
         }.use { scene ->
-            scene.until("the page still loads") {
+            if (inHand == ai.ciris.mobile.shared.ui.shell.InHand.Connected) scene.until("the page still loads") {
                 !vm.loading.value && listOf("state_accord_pending", "state_accord_history").none { text(it) in listOf(null, "loading") }
             }
             scene.frames(3)
             use(scene, vm)
+        }
+    }
+
+    /** The halt is never hidden (CSD-067 section 2.0): connected to another device it is the one act left, and says where it goes from. */
+    @Test
+    fun connectedToAnotherDeviceTheHaltStaysAndSaysWhereItGoesFrom() {
+        var back = 0
+        page(inHand = ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere("Study") { back++ }) { scene, _ ->
+            assertEquals(words("accord_halts_here"), text("note_accord_elsewhere"))
+            assertTrue(has("state_accord_halt"), "what stands in force is drawn")
+            assertTrue(!has("state_accord_family") && !has("state_accord_history"))
+            scene.press("btn_accord_new")
+            scene.until("the halt") { has("mi_new_halt") }
+            assertTrue(FirstRunKit.registered.keys.none { it.startsWith("mi_new_") && it != "mi_new_halt" }, FirstRunKit.registered.keys.toString())
+            scene.press("mi_new_halt"); scene.until("its sheet") { has("btn_scrub_submit_halt") }
+            assertEquals(0, back, "no step back is asked for first")
         }
     }
 

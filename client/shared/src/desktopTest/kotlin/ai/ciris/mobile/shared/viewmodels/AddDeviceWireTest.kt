@@ -170,7 +170,7 @@ class AddDeviceWireTest {
         ))
         try {
             val api = CIRISApiClient(node.url, null)
-            api.setAccessToken("tok-owner")
+            api.setAccessToken("tok-owner", from = api.baseUrl)
             val vm = ApproveDeviceViewModel(ClientAddDeviceOwner(api) { node.url }).also { made += it }
 
             vm.open()
@@ -209,7 +209,7 @@ class AddDeviceWireTest {
             ))
             try {
                 val api = CIRISApiClient(node.url, null)
-                api.setAccessToken("tok-owner")
+                api.setAccessToken("tok-owner", from = api.baseUrl)
                 val vm = ApproveDeviceViewModel(ClientAddDeviceOwner(api) { node.url }).also { made += it }
                 vm.refreshNow()
                 vm.askApprove(vm.state.value.requests.single())
@@ -240,7 +240,7 @@ class AddDeviceWireTest {
         val second = owner()
         try {
             val api = CIRISApiClient(first.url, null)
-            api.setAccessToken("tok-owner")
+            api.setAccessToken("tok-owner", from = api.baseUrl)
             var active = first.url
             val vm = ApproveDeviceViewModel(ClientAddDeviceOwner(api) { active }).also { made += it }
             vm.refreshNow()

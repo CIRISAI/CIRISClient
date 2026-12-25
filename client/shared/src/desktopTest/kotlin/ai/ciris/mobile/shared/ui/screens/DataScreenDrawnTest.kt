@@ -101,10 +101,22 @@ class DataScreenDrawnTest {
         }) { null },
     ).also { made += it }
 
-    private fun draw(vm: DataManagementViewModel = vm(), look: (FirstRunKit.Scene) -> Unit) =
+    private fun draw(vm: DataManagementViewModel = vm(), connectedTo: String? = null, onHome: (() -> Unit)? = null, look: (FirstRunKit.Scene) -> Unit) =
         FirstRunKit.Scene(900, 3600, 1f) {
-            FirstRunKit.Themed { DataManagementScreen(vm, onNavigateBack = {}, onResetSetup = {}, hasAgent = true, edition = edition) }
+            FirstRunKit.Themed { DataManagementScreen(vm, onNavigateBack = {}, onResetSetup = {}, hasAgent = true, edition = edition, connectedTo = connectedTo, onHome = onHome) }
         }.use { scene -> scene.frames(4); look(scene) }
+
+    /** Starting over and erasing are for the device in the person's hand (CSD-084 section 2.0). */
+    @Test
+    fun connectedToAnotherDeviceNeitherStartOverNorEraseIsOffered() {
+        var home = 0
+        draw(connectedTo = "Study", onHome = { home++ }) {
+            assertTrue(TestAutomation.triggerClick("btn_data_this_device")); assertEquals(1, home)
+            assertEquals("Starting over and erasing everything work only on this device. The app is connected to Study.", text("txt_data_reset_elsewhere"))
+            assertFalse(drawn("btn_reset_account") || drawn("btn_wipe_signing_key"))
+        }
+        draw { assertTrue(drawn("btn_reset_account") && drawn("btn_wipe_signing_key")); assertFalse(drawn("txt_data_reset_elsewhere") || drawn("btn_data_this_device")) }
+    }
 
     private fun drawn(tag: String) = tag in FirstRunKit.registered
     private fun text(tag: String): String = assertNotNull(FirstRunKit.registered[tag], "no $tag; drawn: ${FirstRunKit.registered.keys.sorted()}").text.orEmpty()

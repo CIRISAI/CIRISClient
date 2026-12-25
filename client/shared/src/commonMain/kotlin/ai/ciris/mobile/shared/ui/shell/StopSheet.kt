@@ -46,16 +46,20 @@ internal fun stopOffered(hasAgent: Boolean, role: String?): Boolean = !hasAgent 
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, outcome: StopOutcome? = null, onCheckAgain: () -> Unit = {}) {
+fun StopSheet(hasAgent: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit, outcome: StopOutcome? = null, onCheckAgain: () -> Unit = {}, device: String? = null) {
     if (hasAgent) {
         ConfirmSheet(
             title = localizedString("nav.stop.title"),
             facts = listOf(
-                ConfirmFact(localizedString("nav.stop.fact_ask_label"), localizedString("nav.stop.fact_what_ask")),
+                ConfirmFact(
+                    localizedString("nav.stop.fact_ask_label"),
+                    // The assistant of another device the app is connected to is named.
+                    if (device == null) localizedString("nav.stop.fact_what_ask") else localizedString("mobile.stop_on_device", "name", device),
+                ),
                 ConfirmFact(
                     localizedString("nav.stop.fact_keeps_label"),
                     // On desktop the node runs in the assistant's process and goes offline with it (CSD-145 §2.1, 4).
-                    localizedString(if (getPlatform() == Platform.DESKTOP) "nav.stop.fact_keeps_desktop" else "nav.stop.fact_keeps"),
+                    localizedString(if (getPlatform() == Platform.DESKTOP && device == null) "nav.stop.fact_keeps_desktop" else "nav.stop.fact_keeps"),
                 ),
             ),
             confirmLabel = localizedString("nav.stop.confirm"),

@@ -328,7 +328,8 @@ suspend fun syncBackendFrom(
             ai.ciris.mobile.shared.api.CIRISApiClient.setInferredLocalNodeUrl(url)
             // updateBaseUrl recreates every SDK instance, so this reaches the
             // ~13 generated APIs as well as the direct HTTP calls.
-            if (apiClient.baseUrl != url) apiClient.updateBaseUrl(url)
+            // Not away from another device the person connected to (CSD-084).
+            if (apiClient.baseUrl != url && isLoopbackUrl(apiClient.baseUrl)) apiClient.updateBaseUrl(url)
         }
         AGENT_ENDPOINT -> {
             // NEVER TOWARD THE ASSISTANT (CIRISServer#1041; server 0.7.4). This branch used to move the

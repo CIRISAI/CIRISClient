@@ -90,9 +90,15 @@ class LaunchWiringTest {
         val missing = sets.filter { m ->
             val arg = m.groupValues[1]
             val near = code.substring((m.range.first - 600).coerceAtLeast(0), (m.range.last + 2600).coerceAtMost(code.length))
-            "onTokenUpdated?.invoke($arg)" !in near
+            "tellHost($arg)" !in near
         }.map { it.groupValues[1] }
         assertTrue(missing.isEmpty(), "a session is put on the client and never given to the host: $missing")
+        // The host asks the device it started with, so it is told of that device's sessions and of no other's (CSD-084).
+        assertEquals(
+            listOf("\"\"", "session"), Regex("""onTokenUpdated\?\.invoke\(([^)]*)\)""").findAll(code).map { it.groupValues[1] }.toList(),
+            "that a session is over, and otherwise nothing past tellHost",
+        )
+        assertTrue("if (apiClient.sessionMayGoTo(nodeRoutes.value, session)) onTokenUpdated?.invoke(session)" in code)
     }
 
     @Test
@@ -105,5 +111,25 @@ class LaunchWiringTest {
         val leaves = handOff.indexOf("currentScreen = Screen.Startup")
         assertTrue(held > 0 && leaves > held, "the hand-off after setup did not parse: the test is wrong, not the app")
         assertTrue(reset in held..leaves, "the app leaves setup and the wizard keeps its finished run")
+    }
+
+    /** Sessions of other devices are kept in memory for the way back (CSD-084 section 2.0): never past a sign-out or a lock. */
+    @Test
+    fun theWayBackToADeviceIsNoWayRoundASignIn() {
+        val kept = ai.ciris.mobile.shared.AppSessions().current.elsewhere
+        kept.left("a", "s-a"); assertEquals(mapOf("a" to "s-a"), kept.signIns.toMap())
+        kept.left("a", null); assertTrue(kept.signIns.isEmpty(), "signed out there")
+        kept.left("a", "s-a"); kept.signedOut(); assertTrue(kept.signIns.isEmpty())
+        // Login is up because the app was away, and the session is still in hand: leaving takes neither along.
+        kept.left("b", "s-b"); assertFalse(kept.asks); kept.asksAgain(); kept.left("a", "s-a"); assertTrue(kept.signIns.isEmpty()); assertTrue(kept.asks)
+        kept.signedIn(); kept.left("b", "s-b2"); assertEquals(mapOf("b" to "s-b2"), kept.signIns.toMap())
+
+        val signOut = code.substringAfter("auth.SignOut(").substringBefore("toLogin = {")
+        assertTrue(signOut.indexOf("elsewhere.signedOut()") in 0 until signOut.indexOf("staySignedIn.forget("), signOut)
+        val back = code.substringAfter("Lifecycle.Event.ON_START -> {").substringBefore("else -> Unit")
+        assertTrue("if (signInLock.wasAwayLong) appSession.elsewhere.signedOut()" in back && "appSession.elsewhere.asksAgain()" in back, back)
+        assertEquals(2, Regex("""signInLock\.onInteractiveSignIn\(\)\s+appSession\.elsewhere\.signedIn\(\)""").findAll(code).count())
+        assertTrue("if (asks && currentAccessToken != null) {" in back && "if (isSignedInSurface(currentScreen)) currentScreen = Screen.Login" in back, "Server connection open is no way round it: $back")
+        assertEquals(1, Regex("""elsewhere\.signIns\[[^\]]+\] = """).findAll(code).count(), "a session is put there by left(), but for one entered with a device")
     }
 }

@@ -39,6 +39,11 @@ fun signedInLine(identity: String, method: SignInMethod?): SignedInLine = when (
     null -> SignedInLine("mobile.identity_signed_in_as", mapOf("identity" to identity))
 }
 
+/** The sign-in at another device, called [name]. How it was made is this device's record, of whichever sign-in was last here. */
+fun signedInThereLine(identity: String?, name: String): SignedInLine =
+    if (identity != null) SignedInLine("mobile.identity_signed_in_there", mapOf("identity" to identity, "name" to name))
+    else SignedInLine("mobile.device_in_use", mapOf("name" to name))
+
 /** The same where no federation ID is known for the person: how they signed in, and never "sign in first" to somebody who has. */
 fun signedInWithoutIdLine(method: SignInMethod?): SignedInLine = when (method) {
     SignInMethod.GOOGLE -> SignedInLine("mobile.settings_auth_oauth_session", mapOf("provider" to "Google"))

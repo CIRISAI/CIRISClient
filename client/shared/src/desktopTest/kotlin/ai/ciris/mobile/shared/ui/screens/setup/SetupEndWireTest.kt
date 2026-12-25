@@ -52,7 +52,7 @@ class SetupEndWireTest {
         server = s
         val url = "http://127.0.0.1:${s.address.port}"
         CIRISApiClient.setLocalNodeUrl(url)
-        return ClientSetupNode(CIRISApiClient(url, null)).also { node -> session?.let(node::useSession) }
+        return ClientSetupNode(CIRISApiClient(url, session))
     }
 
     private fun signIn(node: ClientSetupNode): ItemOutcome? = runBlocking {

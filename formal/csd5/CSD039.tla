@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 713435 distinct states with this model; TLC
+   The Python explorer reaches 837747 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -54,7 +54,8 @@ Norm(s) ==
     IN  n5
 
 Init == st \in {
-        [x_mode |-> mode0,
+        Norm([x_mode |-> mode0,
+         l_elsewhere |-> elsewhere0,
          l_erase_id |-> "blank",
          l_erase_reason |-> "blank",
          l_pasted |-> "blank",
@@ -75,8 +76,8 @@ Init == st \in {
          c_check_not_current |-> "-",
          q_check_pasted |-> "-",
          w_erase |-> "idle",
-         sheet |-> "none"] :
-        mode0 \in {"node", "agent"}}
+         sheet |-> "none"]) :
+        mode0 \in {"node", "agent"}, elsewhere0 \in {"false", "true"}}
 
 Answers_page == {a \in [accord : {"settings", "not_loaded", "failed"}, capture : {"known", "unknown"}, edition : {"one", "two", "unread"}] : ((a.accord = "settings") \/ ((a.capture = "unknown") /\ (a.edition = "unread"))) /\ ((a.edition # "one") \/ (a.capture = "known"))}
 
@@ -214,15 +215,21 @@ Press_check_receipt ==
     /\ ((st.l_pasted # "blank") /\ (st.r_check # "pending"))
     /\ st' \in {Norm(t) : t \in {Ask_check(st)}}
 
+Press_this_device ==
+    /\ st.sheet = "none"
+    /\ (((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (st.l_elsewhere = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_reset_open ==
     /\ st.sheet = "none"
-    /\ ((st.r_page = "ok") \/ (st.r_page = "failed"))
+    /\ (((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (~(st.l_elsewhere = "true")))
     /\ ((st.l_act_error # "no_answer") \/ ((st.r_after_act = "ok") /\ (~(st.c_after_act_happened = "true"))))
     /\ st' \in {Norm(t) : t \in {Open_reset_sheet(st)}}
 
 Press_wipe_open ==
     /\ st.sheet = "none"
-    /\ ((st.r_page = "ok") \/ (st.r_page = "failed"))
+    /\ (((st.r_page = "ok") \/ (st.r_page = "failed")) /\ (~(st.l_elsewhere = "true")))
     /\ ((st.l_act_error # "no_answer") \/ ((st.r_after_act = "ok") /\ (~(st.c_after_act_happened = "true"))))
     /\ st' \in {Norm(t) : t \in {Open_wipe_sheet(st)}}
 
@@ -251,6 +258,7 @@ Next ==
     \/ Press_delete_open
     \/ Press_erase_open
     \/ Press_check_receipt
+    \/ Press_this_device
     \/ Press_reset_open
     \/ Press_wipe_open
 Spec == Init /\ [][Next]_st

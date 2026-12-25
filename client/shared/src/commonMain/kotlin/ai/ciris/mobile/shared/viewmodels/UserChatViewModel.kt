@@ -394,6 +394,11 @@ class UserChatViewModel(
     private val _draft = MutableStateFlow("")
     val draft: StateFlow<String> = _draft.asStateFlow()
 
+    /** Something here is typed, picked or held and not sent: a draft, a changed message, a file, a message that did not leave. */
+    val hasUnsent: Boolean
+        get() = _draft.value.let { it.isNotBlank() && it != _editing.value?.body } || _attached.value != null ||
+            _unsentAll.value.isNotEmpty() || undoneEdits.isNotEmpty()
+
     /** The chats a message is on its way in, by room id: one at a time in each, and no other chat waits for it. */
     private val _sendingIn = MutableStateFlow<Set<String>>(emptySet())
 

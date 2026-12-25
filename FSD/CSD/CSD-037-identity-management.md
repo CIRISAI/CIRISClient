@@ -164,6 +164,10 @@ failure; the two banners share a frame and differ only by container colour, whic
 is the `errorNeverLooksLikeEmpty` rule applied to the wrong pair — a notice and
 an error also must not look alike.
 
+**While the app is connected to another device** the keys and the devices on this page, and every way to add or evict one,
+give way to one sentence and a button back to this device (CSD-084 section 2.0). Signing out stays: it ends the session at
+the device the app is connected to.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 The blocks below are My keys as a function of two reads: who owns this device and the
@@ -333,7 +337,8 @@ instances:
   - {id: self_card, primitive: CardShell, was: identity_self_card}
   - {id: self_key, primitive: FieldRow, was: identity_self_key_id}
   # This device: 'Signed in on this device as ...', and how, when the login recorded it (models/SignInMethod.kt).
-  # With no known owner only that and how, with no ID.
+  # With no known owner only that and how, with no ID. At another device it names that one, 'Signed in on {name} as ...',
+  # and not how: the way of the last sign-in is this device's record.
   - {id: this_device, primitive: CardShell, was: identity_this_device}
   - {id: signed_in_as, primitive: FieldRow, was: identity_signed_in_as}
   # The error banner. The drafted writes of section 2.4 draw their refusals and failures in it too.

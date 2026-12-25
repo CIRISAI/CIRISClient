@@ -554,7 +554,7 @@ Each entry is checked against the tree by `packaging/check_csd_code_gaps.py`.
   code: 'the app''s node capabilities start as NodeCapabilities.UNREACHABLE, the value a failed probe leaves, so before the first answer the roster draws "Couldn''t read this" (household_members_error)'
   issue: 'CIRISClient#733'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'var nodeCapabilities by remember\(effectiveNodeUrl\) \{\s*\n\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
+  open_while: 'var nodeCapabilities by remember\(inUse\) \{\s*\n\s*mutableStateOf\(ai\.ciris\.mobile\.shared\.models\.capability\.NodeCapabilities\.UNREACHABLE\)'
 - id: limits-said-on-every-node
   card: 'the limits sentence and the removal''s "can''t be added back" are said only on a node that adds directly (0.5.216 and 0.5.217, section 3.2), which the invitations route answering an id-less 404 tells (section 2.2, the FieldRow limits)'
   code: 'the roster draws households.limits under every roster, and the removal confirm says households.remove_what ("they can''t be added back") on every node, a node that carries invitations included'

@@ -423,6 +423,12 @@ loading:   {tag: data_loading, renders: "mobile.data_loading beside a progress a
 error:     {tag: data_error, renders: "the page's read failed — a StateBlock at the top of the card that stays until the next refresh, in words only: the sentence for the reason the device gave, else 'Couldn't read this'. An act that failed is never this line but its own, beside its control: a refused Start over or Erase everything (txt_data_act_refused), a deletion (data_lens_deletion_refused, txt_data_delete_no_answer), Enable and the capture change (txt_data_capture_write). It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place, in words only as well; when the page's own read failed it says the same as data_error"}
 ```
 
+**Only for this device.** While the app is connected to another device, Start over and Erase everything aren't offered: in
+their place the page says that they are for the device in the person's hand, and names the one the app is connected to
+(`txt_data_reset_elsewhere`), with a button back to this device. The rest of the page is about that other device. A CIRIS at
+another port of this computer counts as another one here: what can't be undone stands only on a page that is surely about
+the app's own.
+
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 The three blocks below are the Data screen as built today, written the way
@@ -516,7 +522,11 @@ complete, but a tag added to them would not fail the scan.
 
 ```yaml csd:inputs
 context: [mode]
+# Set before this screen is drawn and not changed while it is.
+takes: [elsewhere]
 local:
+  # The app is connected to another device: starting over and erasing are for the one in the person's hand (CSD-084 section 2.0).
+  elsewhere:     {type: bool}
   # What the person typed. The delete reason lives on the screen above the content, so it
   # outlives a refresh; the erase fields and the pasted receipt live in their sections, which
   # are not drawn while the page loads, so they go with them.
@@ -669,6 +679,7 @@ instances:
       populated: "page = ok"
     was: {loading: data_loading, populated: data_loaded, error: data_error}
   # A reset or a wipe the node refused, with its reason, beside the two buttons: nothing was erased (section 1.1).
+  - {id: reset_elsewhere, primitive: FieldRow, present: "drawn and elsewhere"}
   - {id: act_refused, primitive: FieldRow, present: "act_error = refused"}
   # A wipe or reset nobody answered: title and line, then what the read of what it left says (being read, it happened, it
   # did not, couldn't be read).
@@ -870,14 +881,16 @@ acts:
     reason: mobile.data_receipts_paste_placeholder
     effect: [{ask: check}]
     was: btn_check_receipt
+  # Connected to another: back to the one in the person's hand, where both are.
+  - {id: this_device, present: "drawn and elsewhere", effect: [{leave: true}], was: btn_data_this_device}
   - id: reset_open
-    present: drawn
+    present: "drawn and not elsewhere"
     enabled: "act_error != no_answer or (after_act = ok and not after_act.happened)"
     reason: mobile.data_act_no_answer
     effect: [{open: reset_sheet}]
     was: btn_reset_account
   - id: wipe_open
-    present: drawn
+    present: "drawn and not elsewhere"
     enabled: "act_error != no_answer or (after_act = ok and not after_act.happened)"
     reason: mobile.data_act_no_answer
     effect: [{open: wipe_sheet}]

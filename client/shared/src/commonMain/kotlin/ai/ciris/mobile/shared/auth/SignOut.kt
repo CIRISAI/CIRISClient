@@ -68,7 +68,7 @@ interface SessionStore {
 }
 
 /** The session's keys besides the access token. Settings, language and the node profiles are NOT here: they stay. */
-val SESSION_KEYS: List<String> = listOf("refresh_token", "user_id", "user_email", SignInMethod.STORAGE_KEY)
+val SESSION_KEYS: List<String> = listOf("refresh_token", "user_id", "user_email", SESSION_FROM_KEY, SignInMethod.STORAGE_KEY)
 
 /**
  * Clear this device's session from [store]. The access token must go — a

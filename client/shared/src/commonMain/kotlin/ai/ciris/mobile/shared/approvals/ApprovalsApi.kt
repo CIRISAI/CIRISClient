@@ -256,26 +256,30 @@ fun DeferralData.toPendingApproval(): PendingApproval = PendingApproval(
 fun TicketData.toPendingApprovalOrNull(): PendingApproval? {
     if (!BudgetApprovalSeam.isProposal(status, metadata)) return null
     val proposal = BudgetApprovalSeam.parseProposal(metadata)
-    val requested = BudgetApprovalSeam.parseRequestedBudget(metadata)
+    val from = proposal?.proposedBy?.trim()?.takeIf { it.isNotEmpty() } ?: ASSISTANT_ITSELF
+    val own = from == ASSISTANT_ITSELF
+    // Only the AI assistant asks for a budget. From anybody else money is neither drawn nor granted here.
+    val requested = BudgetApprovalSeam.parseRequestedBudget(metadata)?.takeIf { own }
     return PendingApproval(
         id = ticketId,
         kind = ApprovalKind.TICKET_PROPOSAL,
-        title = proposal?.goalDescription?.takeIf { it.isNotBlank() }
+        title = (proposal?.goalDescription?.takeIf { it.isNotBlank() }
             ?: notes?.takeIf { it.isNotBlank() }
-            ?: "$displayType proposal",
-        detail = notes.orEmpty(),
+            ?: "$displayType proposal").let { if (own) it else it.asPlainWords(300) },
+        detail = notes.orEmpty().let { if (own) it else it.asPlainWords(300) },
         createdAt = submittedAt,
         priority = when {
             priority >= 8 -> "high"
             priority >= 5 -> "medium"
             else -> "normal"
         },
-        requestedBy = proposal?.proposedBy ?: "agent",
+        requestedBy = from,
         status = status,
         requestedBudget = requested,
         grantedBudget = BudgetApprovalSeam.parseGrantedBudget(metadata),
         budgetSpend = BudgetApprovalSeam.parseBudgetSpend(metadata),
         proposal = proposal,
+        dataRequest = if (own) null else DataRequest.of(sop, userIdentifier, email),
     )
 }
 

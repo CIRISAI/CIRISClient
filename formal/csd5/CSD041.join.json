@@ -7,13 +7,13 @@
  "card": "CSD-041",
  "surface": "wise_authority",
  "registry_draft": 7,
- "sum_of_part_states": 178205,
+ "sum_of_part_states": 188105,
  "distinct_states": null,
  "parts": {
   "alerts": 5,
-  "deferrals": 29700,
-  "proposals": 116820,
-  "status": 31680
+  "deferrals": 31350,
+  "proposals": 123310,
+  "status": 33440
  },
  "crossings": [
   "deferral_open",
@@ -218,10 +218,15 @@
     "unsigned": {
      "type": "bool",
      "facet": "data"
+    },
+    "outside": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
     "proposals.answer = listed or not proposals.rows",
+    "not proposals.outside or (proposals.rows and not proposals.asks and not proposals.issued)",
     "proposals.rows or (not proposals.asks and not proposals.issued)",
     "proposals.issued or (not proposals.exceeded and not proposals.unsigned)"
    ],
@@ -608,6 +613,18 @@
    "present": "approvals",
    "tags": {
     "root": "row_wise_authority_approval.<approval>"
+   }
+  },
+  {
+   "id": "row_unproven",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": "approval",
+   "present": "approvals and p_rows and proposals.outside",
+   "tags": {
+    "root": "txt_wise_authority_row_unproven.<approval>"
    }
   },
   {
@@ -1050,6 +1067,18 @@
    "present": "prop_open",
    "tags": {
     "root": "card_wise_authority_proposal_dialog"
+   }
+  },
+  {
+   "id": "unproven",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "proposals"
+   },
+   "per": null,
+   "present": "prop_open and proposals.outside",
+   "tags": {
+    "root": "txt_wise_authority_unproven"
    }
   },
   {

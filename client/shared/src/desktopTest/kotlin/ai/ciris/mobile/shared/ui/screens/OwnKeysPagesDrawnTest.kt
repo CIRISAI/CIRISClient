@@ -104,14 +104,15 @@ class OwnKeysPagesDrawnTest {
         IdentityManagementViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), "http://127.0.0.1:9", device).also { made += it }
 
     private fun <T> myKeys(
-        device: Device, vm: IdentityManagementViewModel = vm(device), signedInWith: SignInMethod? = null, words: Boolean = false, read: TaggedPage.() -> T,
+        device: Device, vm: IdentityManagementViewModel = vm(device), signedInWith: SignInMethod? = null, words: Boolean = false,
+        inHand: ai.ciris.mobile.shared.ui.shell.InHand = ai.ciris.mobile.shared.ui.shell.InHand.Connected, read: TaggedPage.() -> T,
     ): T {
         val approve = ApproveDeviceViewModel(NoWindow).also { made += it }
         val changes = SelfRosterViewModel(NoChanges).also { made += it }
         return TaggedPage.of(words = words, content = {
             IdentityManagementScreen(
                 viewModel = vm, approveDeviceViewModel = approve, selfRosterViewModel = changes,
-                onBack = {}, onLogout = {}, signInMethod = signedInWith,
+                onBack = {}, onLogout = {}, signInMethod = signedInWith, inHand = inHand,
             )
         }, read = read)
     }
@@ -120,6 +121,17 @@ class OwnKeysPagesDrawnTest {
         TaggedPage.of(words = words, content = { OwnedAgentsScreen(viewModel = vm, onClaim = {}, onVerify = {}) }, read = read)
 
     private val keys = "state_identity_management_keys"
+
+    /** Under the strip that names the other device it said "Signed in on this device". */
+    @Test
+    fun at_another_device_the_sign_in_is_said_of_that_one() {
+        val device = Device()
+        myKeys(device, signedInWith = SignInMethod.PASSWORD, words = true, inHand = ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere("Study") {}) {
+            val said = tags["identity_signed_in_as"].orEmpty()
+            assertTrue(said.startsWith("Signed in on Study as ") && "this device" !in said, said)
+        }
+        myKeys(device, signedInWith = SignInMethod.PASSWORD, words = true) { assertTrue(tags["identity_signed_in_as"].orEmpty().startsWith("Signed in on this device as ")) }
+    }
 
     // ── My keys: the list ───────────────────────────────────────────────────────────────────────────────────────
 

@@ -58,6 +58,10 @@ import kotlinx.serialization.json.Json
  */
 class NodeSwitcherViewModel(
     private val apiClient: CIRISApiClient,
+    /** The devices added by hand before the app connected to another device ([added]). */
+    addedBefore: List<NodeProfile> = emptyList(),
+    /** Connects the app to a device as Server Connection does (CSD-084 section 2.0). Null: the client is moved in place. */
+    private val connect: ((NodeProfile) -> Unit)? = null,
     /** The claim-time base-link approval; null = the real client's, built when a claim lands. */
     private val claimAnchorOverride: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null,
     /** Who this client's session is on the attached node (`GET /v1/auth/me`); null = not known. The client's by default. */
@@ -144,7 +148,7 @@ class NodeSwitcherViewModel(
      * app it is a crash of the switcher's reload). A reader now takes whichever
      * whole list is current.
      */
-    private val sessionProfiles = MutableStateFlow<List<NodeProfile>>(emptyList())
+    private val sessionProfiles = MutableStateFlow(addedBefore)
 
     /**
      * Whether the owned-nodes projection was READ (CSD-035 §2.2). A failed read
@@ -294,6 +298,9 @@ class NodeSwitcherViewModel(
     /** What another device is called: the name it has here, else its [address]. */
     fun nameAt(address: String): String = profileAt(address)?.takeIf { !it.isLocal }?.name ?: address
 
+    /** The devices added by hand in this run of the app. */
+    val added: List<NodeProfile> get() = sessionProfiles.value
+
     /** Insert or replace a session profile in both the in-memory list and the UI flow. */
     private fun upsertSessionProfile(profile: NodeProfile) {
         sessionProfiles.update { held ->
@@ -413,13 +420,12 @@ class NodeSwitcherViewModel(
                     return@launch
                 }
                 PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.id}' @ ${profile.baseUrl} (local=${profile.isLocal})")
-                // The session in hand stays with its node; the profile's own, if it has one, is set below (CSD-084).
-                apiClient.keepSessionWithCurrentNode()
+                if (connect != null) return@launch connect.invoke(profile)
                 apiClient.updateBaseUrl(profile.baseUrl)
                 // Apply (or skip) the node's session token on the shared client.
                 // In-memory only — #125 drops cross-launch token persistence.
                 if (profile.isAuthenticated) {
-                    apiClient.setAccessToken(profile.sessionToken!!)
+                    apiClient.setAccessToken(profile.sessionToken!!, from = profile.baseUrl)
                 }
                 val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
                 _switchedMode.value = null

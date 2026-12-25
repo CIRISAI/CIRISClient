@@ -379,6 +379,9 @@ class InteractViewModel(
     private val _inputText = MutableStateFlow("")
     val inputText: StateFlow<String> = _inputText.asStateFlow()
 
+    /** Something is typed or picked for the AI assistant and not sent. */
+    val hasUnsent: Boolean get() = _inputText.value.isNotBlank() || _attachedFiles.value.isNotEmpty()
+
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
@@ -835,9 +838,10 @@ class InteractViewModel(
     private var sseReconnectDelay = SSE_RECONNECT_BASE_MS
 
     // SSE client for reasoning stream
+    private val sseAddress = apiClient.baseUrl
     private val sseClient = ReasoningStreamClient(
-        baseUrl = apiClient.baseUrl,
-        getToken = { apiClient.sessionToSend() },
+        baseUrl = sseAddress,
+        getToken = { apiClient.sessionToSend(sseAddress) },
         engine = apiClient.engine,
     )
 

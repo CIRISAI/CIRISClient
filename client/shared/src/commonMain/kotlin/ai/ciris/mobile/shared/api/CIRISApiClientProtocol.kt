@@ -18,7 +18,8 @@ interface CIRISApiClientProtocol {
     /**
      * Set the access token for authenticated requests
      */
-    fun setAccessToken(token: String)
+    /** Signed in with [token]. [from] is the address of the device that issued it, where the client didn't read it from the answer itself. */
+    fun setAccessToken(token: String, from: String? = null)
 
     /**
      * Wire the node-vs-agent gate ([ai.ciris.mobile.shared.models.ClientMode])

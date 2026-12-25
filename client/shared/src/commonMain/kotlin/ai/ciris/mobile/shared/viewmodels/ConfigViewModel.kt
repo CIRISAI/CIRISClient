@@ -31,12 +31,11 @@ import kotlinx.coroutines.launch
 class ConfigViewModel(
     private val apiClient: CIRISApiClient,
     /**
-     * This node › Config edits THE NODE's config, whatever the app is attached
-     * to. The agent's `GraphConfigService` is a separate store in the agent's
-     * own graph (CIRISAgent#840 is the fold), so `$baseUrl` would silently edit
-     * the wrong one on a with-AI install (CSD-023).
+     * This node › Config edits THE NODE's config, of the device the app is connected to (CSD-084 section 2.0). The agent's
+     * `GraphConfigService` is a separate store in the agent's own graph (CIRISAgent#840 is the fold); the client asks the
+     * node alone, so its address is never the assistant's (CSD-023).
      */
-    private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
+    private val nodeUrl: () -> String = { apiClient.baseUrl },
 ) : ViewModel() {
 
     companion object {

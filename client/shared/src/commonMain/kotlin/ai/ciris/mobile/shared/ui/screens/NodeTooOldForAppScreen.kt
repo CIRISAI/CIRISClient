@@ -47,7 +47,8 @@ import androidx.compose.ui.unit.dp
  * versions go to the log, not the sentence. It asks nothing and writes nothing.
  *
  * The CIRIS on this device is updated here, and the app cannot do without it: no way on. [elsewhere] is the name or the
- * address of another device the app was moved to, and that one can be left: the button opens Server Connection.
+ * address of another device the app was moved to, and that one can be left: [onHome] leads back to this device, where there is a CIRIS
+ * of the app's own, and the other button opens Server Connection.
  */
 @Composable
 fun NodeTooOldForAppScreen(
@@ -55,6 +56,7 @@ fun NodeTooOldForAppScreen(
     elsewhere: String? = null,
     /** Another reason than its age: the kept address is `http://` and not at home, so nothing was sent there. */
     unencrypted: String? = null,
+    onHome: (() -> Unit)? = null,
     onConnection: () -> Unit = {},
 ) {
     val text = if (unencrypted != null) localizedString("mobile.address_not_encrypted", mapOf("address" to unencrypted, "example" to HOME_ADDRESS_EXAMPLE))
@@ -74,6 +76,12 @@ fun NodeTooOldForAppScreen(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(24.dp)
                     .testable("txt_node_too_old_for_app", text),
             )
+            if (elsewhere != null && onHome != null) {
+                Button(
+                    onClick = onHome,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).testableWithHandler("btn_node_too_old_home") { onHome() },
+                ) { Text(localizedString("mobile.this_device_only_back"), textAlign = TextAlign.Center) }
+            }
             if (elsewhere != null || unencrypted != null) {
                 Button(
                     onClick = onConnection,
@@ -90,7 +98,7 @@ fun NodeTooOldForAppScreen(
  * Draws [NodeTooOldForAppScreen] while a device stands in the app's way, and answers whether it did: the app then draws
  * nothing else. It is the device [inUse], by its [gate], or the one Server Connection moved the app to ([askedElsewhere]).
  *
- * The page's button opens Server Connection in the page's place, and the app stays closed until the person leaves it.
+ * "Back to this device" goes there at once and keeps it for the next start. The other button opens Server Connection in the page's place, and the app stays closed until the person leaves it.
  * [onLeft] then says whether the device in use was the one left: the one the app was moved to has taken its place
  * ([NodeSwitcherViewModel.movedTo]). The device still set is asked again when [again] changes.
  */
@@ -106,8 +114,14 @@ fun turnedAway(
     onLeft: (inUse: Boolean) -> Unit,
 ): Boolean {
     val elsewhere = askedElsewhere(client, inUse.address, again)
-    val old = tooOldFor(inUse, gate, elsewhere)
+    val old = tooOldFor(inUse, gate, elsewhere, own = !connection.awayFromOwn(inUse.address))
     var connecting by remember { mutableStateOf(false) }
+    // The way back could not be kept on this device: Server Connection has the words for it.
+    var goingHome by remember { mutableStateOf(false) }
+    val way by connection.state.collectAsState()
+    LaunchedEffect(goingHome, way.press, way.trouble) {
+        if (goingHome && way.press == null) { goingHome = false; if (way.trouble != null) connecting = true }
+    }
     LaunchedEffect(old, deviceVersion) {
         if (old != null) {
             PlatformLogger.w(
@@ -136,6 +150,7 @@ fun turnedAway(
             NodeTooOldForAppScreen(
                 elsewhere = old?.takeIf { it.canBeLeft }?.let { left -> remember(known, left.device.address) { nodes.nameAt(left.device.address) } },
                 unencrypted = refused.takeIf { old == null },
+                onHome = connection.ownAddress?.let { { connection.disconnect(); goingHome = true } },
                 onConnection = { connecting = true },
             )
         }
