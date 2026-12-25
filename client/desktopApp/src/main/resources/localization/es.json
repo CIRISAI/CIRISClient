@@ -4813,6 +4813,8 @@
     "moderation_appeal_reversed": "La marca fue revocada en apelación.",
     "local_community_body": "La comunidad local es para las personas cerca de ti. Está vinculada a dónde te encuentras, así que solo funciona si compartes tu ubicación aproximada y la estás compartiendo en este momento.",
     "server_local_desc": "Administra CIRIS que se ejecuta en este dispositivo.",
+    "server_closes_android": "CIRIS se detiene solo unos minutos después de que salgas de la aplicación. Mientras funciona, tu teléfono muestra una notificación.",
+    "server_closes_iphone": "Para cerrar CIRIS, desliza la aplicación fuera de la pantalla.",
     "server_remote_desc": "Conéctate a un nodo que se ejecuta en otro lugar.",
     "server_url_label": "Dirección del nodo",
     "server_current": "Actual",

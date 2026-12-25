@@ -3371,6 +3371,8 @@
     "moderation_appeal_reversed": "Die Markierung wurde im Einspruch aufgehoben.",
     "local_community_body": "Lokale Gemeinschaft ist für Menschen in Ihrer Nähe gedacht. Sie ist an Ihren Standort gebunden und funktioniert daher nur, wenn Sie Ihren ungefähren Standort teilen und ihn genau jetzt freigeben.",
     "server_local_desc": "Verwalten Sie CIRIS, das auf diesem Gerät läuft.",
+    "server_closes_android": "CIRIS hält einige Minuten, nachdem Sie die App verlassen haben, von selbst an. Solange es läuft, zeigt Ihr Telefon eine Benachrichtigung.",
+    "server_closes_iphone": "Um CIRIS zu schließen, wischen Sie die App weg.",
     "server_remote_desc": "Verbinden Sie sich mit einem Knoten, der an einem anderen Ort läuft.",
     "server_url_label": "Knotenadresse",
     "server_current": "Aktuell",

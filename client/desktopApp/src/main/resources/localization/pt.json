@@ -4770,6 +4770,8 @@
     "moderation_appeal_reversed": "A sinalização foi revertida no recurso.",
     "local_community_body": "A Comunidade Local é para as pessoas perto de você. Ela está vinculada a onde você está, portanto só funciona se você compartilhar sua localização aproximada e estiver compartilhando-a agora.",
     "server_local_desc": "Gerencie o CIRIS em execução neste dispositivo.",
+    "server_closes_android": "O CIRIS para sozinho alguns minutos depois que você sai do aplicativo. Enquanto ele funciona, seu telefone mostra uma notificação.",
+    "server_closes_iphone": "Para fechar o CIRIS, deslize o aplicativo para fora da tela.",
     "server_remote_desc": "Conecte-se a um nó executando em outro lugar.",
     "server_url_label": "Endereço do nó",
     "server_current": "Atual",

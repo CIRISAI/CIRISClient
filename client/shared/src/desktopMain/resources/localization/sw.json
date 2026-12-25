@@ -5327,6 +5327,8 @@
     "moderation_appeal_reversed": "Alama ilibatilishwa katika rufaa.",
     "local_community_body": "Jamii ya Karibu ni kwa ajili ya watu walio karibu nawe. Imeunganishwa na mahali ulipo, kwa hivyo hufanya kazi tu ukishiriki eneo lako la takriban na unaloshiriki kwa sasa.",
     "server_local_desc": "Dhibiti CIRIS inayoendeshwa kwenye kifaa hiki.",
+    "server_closes_android": "CIRIS husimama yenyewe dakika chache baada ya wewe kutoka kwenye programu. Inapofanya kazi, simu yako huonyesha arifa.",
+    "server_closes_iphone": "Ili kufunga CIRIS, telezesha programu nje ya skrini.",
     "server_remote_desc": "Unganisha na nodi inayoendesha mahali pengine.",
     "server_url_label": "Anwani ya nodi",
     "server_current": "Ya sasa",

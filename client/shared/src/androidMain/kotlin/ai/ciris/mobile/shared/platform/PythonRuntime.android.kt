@@ -403,7 +403,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         serverStarted = false
     }
 
-    override val shutdownEndsNode: Boolean get() = false
+    override val closesBy: String get() = "mobile.server_closes_android"
 
     actual override fun isInitialized(): Boolean {
         return pythonInitialized

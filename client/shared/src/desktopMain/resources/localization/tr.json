@@ -5133,6 +5133,8 @@
     "moderation_appeal_reversed": "İşaret, itirazda geri alındı.",
     "local_community_body": "Yerel Topluluk, yakınınızdaki kişiler içindir. Bulunduğunuz yere bağlıdır, bu nedenle yalnızca yaklaşık konumunuzu paylaşıyorsanız ve şu anda paylaşıyorsanız çalışır.",
     "server_local_desc": "Bu cihazda çalışan CIRIS'i yönetin.",
+    "server_closes_android": "CIRIS, siz uygulamadan çıktıktan birkaç dakika sonra kendiliğinden durur. Çalıştığı sürece telefonunuz bir bildirim gösterir.",
+    "server_closes_iphone": "CIRIS'i kapatmak için uygulamayı kaydırarak kapatın.",
     "server_remote_desc": "Başka bir yerde çalışan bir düğüme bağlanın.",
     "server_url_label": "Düğüm adresi",
     "server_current": "Mevcut",

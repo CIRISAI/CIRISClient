@@ -1705,6 +1705,8 @@
     "anchor_reason_profile_contested": "Ìfọwọ́sí méjì ń sọ pé àwọn ni ó yẹ ipò kan náà nínú ẹ̀wọ̀n ìdánimọ̀ olùrànlọ́wọ́ AI náà, nítorí náà bẹ́ẹ̀ ò ní kà títí èyí fi yanjú.",
     "setup_step_anchor_still_pending": "Ìdánimọ̀ olùrànlọ́wọ́ AI yìí kò dì mọ́ àdàkọ rẹ̀ tí a fọwọ́sí. Ìfọwọ́sí náà kò mú, ALÁṢẸ ỌLỌ́GBỌ́N kan sì ṣì lè ṣàyẹ̀wò rẹ̀.",
     "server_local_desc": "Ṣàkóso CIRIS tí ń ṣiṣẹ́ lórí ẹ̀rọ yìí.",
+    "server_closes_android": "CIRIS máa ń dúró fúnra rẹ̀ ní ìṣẹ́jú díẹ̀ lẹ́yìn tí o bá kúrò nínú ohun èlò náà. Nígbà tí ó bá ń ṣiṣẹ́, fóònù rẹ máa ń fi ìfitónilétí hàn.",
+    "server_closes_iphone": "Láti ti CIRIS, fa ohun èlò náà kúrò lójú ìbòjú.",
     "server_remote_desc": "Sopọ̀ mọ́ nódù tí ń ṣiṣẹ́ ní ibòmíràn.",
     "server_url_label": "Àdírẹ́sì nódù",
     "server_current": "Lọ́wọ́lọ́wọ́",

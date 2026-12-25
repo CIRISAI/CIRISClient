@@ -5188,6 +5188,8 @@
     "moderation_appeal_reversed": "Tanda tersebut dibatalkan dalam banding.",
     "local_community_body": "Komunitas lokal ditujukan untuk orang-orang di sekitar Anda. Komunitas ini terikat pada lokasi Anda, sehingga hanya berfungsi jika Anda membagikan lokasi perkiraan Anda dan sedang membagikannya saat ini.",
     "server_local_desc": "Kelola CIRIS yang berjalan di perangkat ini.",
+    "server_closes_android": "CIRIS berhenti sendiri beberapa menit setelah Anda meninggalkan aplikasi. Selama berjalan, ponsel Anda menampilkan notifikasi.",
+    "server_closes_iphone": "Untuk menutup CIRIS, geser aplikasinya hingga hilang dari layar.",
     "server_remote_desc": "Hubungkan ke node yang berjalan di tempat lain.",
     "server_url_label": "Alamat node",
     "server_current": "Saat Ini",
