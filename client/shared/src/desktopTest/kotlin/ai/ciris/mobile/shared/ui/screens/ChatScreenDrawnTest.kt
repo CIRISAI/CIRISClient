@@ -132,7 +132,7 @@ class ChatScreenDrawnTest {
         override suspend fun served() = false
         override suspend fun info(room: String, id: String) = throw IllegalStateException("not served")
         override suspend fun copy(room: String, id: String, size: String) = throw IllegalStateException("not served")
-    }, decode = { null })
+    }, decode = { throw IllegalStateException("nothing to decode") })
 
     /**
      * The room is known a moment after the page is there, and its pictures with it. What the page reads after them must
