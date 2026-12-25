@@ -54,7 +54,7 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
    says so and offers no confirm and no cancel.
 3. After the answer the sheet **stays open** and asks the assistant again through
    the health read the app already makes (`GET /v1/system/health`, §3 row 2):
-   * accepted, and then two reads in a row find nobody: **stopped** ("Your
+   * accepted, and then nobody is found by any read over 3 s: **stopped** ("Your
      assistant has stopped.");
    * accepted, and the last health read is answered by it: **asked**, not stopped
      ("Your assistant was asked to stop and is still answering. Press again if it
@@ -75,6 +75,7 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
    | answer | where it is made | read as |
    |---|---|---|
    | connection refused | an embedded node ends with its assistant (§3.1 row 2, measured on desktop) | nobody |
+   | connection taken and dropped without an answer | an assistant that is ending (measured below) | nothing |
    | 200, `agent: {folded: true, reachable: false}` | `src/health.rs` `folded_health`: the assistant refused the connection, or answered with an error, or took over 3 s, or was unreadable | not told apart: the assistant is asked through the node (`GET /v1/agent/conditions`, which the node passes on), and that answer decides |
    | 502 with `proxy.agent_not_answering` | `src/proxy.rs` `agent_not_answering`: the node's own word, when the connection to the assistant failed | nobody |
    | 502 with `proxy.agent_answer_not_passed` | `src/proxy.rs`: the assistant did answer | nothing |
@@ -85,6 +86,14 @@ placed: the top bar of the app shell (every circle, every tab), opening StopShee
    | 200 with a cognitive state, or `reachable: true` | the assistant answered the node | it runs |
    | 200 with `SHUTDOWN` | the assistant answered: it is ending, and has not ended. This stop is forced, so there is nothing to negotiate: `execute_shutdown` arms the emergency stop with a grace of 5 s (`routes/system/helpers.py`) | ending (until 0.8 this was read as stopped) |
    | 200 that says nothing of an assistant | `folded: false` | nothing |
+
+   **Why 3 s** (`STOP_REFUSALS_APART_MS`). Measured on a computer, assistant 3.1.2 with
+   server 0.7.8, a stop without force, idle, asked every 50 ms: at 0.1 s both say
+   `SHUTDOWN` (`status` stays `healthy` until about 5 s, so it is never judged by); at
+   5.2 s the node's port refuses while the assistant still answers; at 5.5 s the
+   assistant takes the connection and drops it; at 6.5 s the process ends. So a refused
+   port comes 1.3 s before the end, and the refusals that say "stopped" lie at least 3 s
+   apart, with nothing else between them. The forced stop is not measured this way yet.
 
    **Two limits.** A refused connection proves that the device's own port is closed. On
    a computer the assistant runs in that same process; if the device ran as a separate
@@ -139,10 +148,10 @@ assistant install and a plain "nothing is running" sheet otherwise. Its write
 puts no row on the node, so `row: null`. The confirm is the card's (Eric,
 2026-12-05). The `shut_down` and `still_running` instances are the re-read of
 §2.1 step 3 (`InteractViewModel.rereadAfterStop`): the health read is asked once
-a second for up to 10 s, and what each answer proves is §2.1's table. Two in a row
-that find nobody is stopped. Still running is said only where the last read was
+a second for up to 10 s, and what each answer proves is §2.1's table. Nobody found
+by any read over 3 s is stopped. Still running is said only where the last read was
 answered by it. A read can take the whole time by itself, so after one that found
-nobody one more is asked, and that one decides. Until 0.8 (0.7.2 and before) the
+nobody it is asked on until that is settled. Until 0.8 (0.7.2 and before) the
 sheet could say "still answering" of an assistant that had stopped, and "stopped"
 after two failed reads of any kind. `sent` is drawn only
 while that runs.
@@ -354,7 +363,7 @@ measured (§3.1), phones not yet.**
 
 `commonTest`: the confirm sends nothing until pressed; a refused shutdown (403) and
 a thrown call draw `not_confirmed`, never `sent` or `stopped`; after an accepted
-press the health re-read draws `stopped` on nobody there twice,
+press the health re-read draws `stopped` on nobody there over 3 s,
 `still_running` on an answer of its own, `still_ending` on `SHUTDOWN`, `unclear` on the rest; the sheet never says stopped from the press
 alone. `StopOfferedTest`: an observer's session has no control where an assistant
 runs, every other has, and so has one whose role isn't known. Live: CIRISAgent's gate (§4) on all five platforms, claiming only the
@@ -414,7 +423,7 @@ platforms it has run. **CSD/5:** the gated blocks of §2.3 (flow `stop`,
   assistant does not answer (`src/health.rs`). CIRISServer confirmed both on #1041, also read
   and not run: on an embedded install (desktop, phone) the node stops with the assistant, so
   the re-read is refused; with a separate node process the node keeps answering and says the
-  assistant does not. The re-read counts either, twice in a row, as stopped, the second only
+  assistant does not. The re-read counts either, over 3 s, as stopped, the second only
   after the node has said the same of a route it passes on
   (`InteractViewModel.rereadAfterStop`). Read is not run: until a live 0.7.4 install stops and
   re-reads through the node, the stop on an install with an AI assistant is not claimed.

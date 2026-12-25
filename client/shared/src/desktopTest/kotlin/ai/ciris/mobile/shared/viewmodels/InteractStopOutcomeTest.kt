@@ -17,6 +17,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The Stop-everything sheet's answer: [InteractViewModel.stopOutcome] is true
@@ -72,7 +73,7 @@ class InteractStopOutcomeTest {
     private suspend fun InteractViewModel.outcome(): StopOutcome =
         withContext(Dispatchers.Default) { withTimeout(15_000) { stopOutcome.first { it != null && it != StopOutcome.SENDING && it != StopOutcome.SENT }!! } }
 
-    private fun InteractViewModel.fast() = also { stopRereadMs = 1_500; stopRereadEveryMs = 100 }
+    private fun InteractViewModel.fast() = also { stopRereadMs = 1_500; stopRereadEveryMs = 100; stopApartMs = 300 }
 
     // csd-case: CSD-145 health=failed
     @Test
@@ -95,7 +96,7 @@ class InteractStopOutcomeTest {
         val node = Node(fails = 0, failStatus = 500, delayMs = 400, healthBody = unreachable, conditions = notAnswering)
         try {
             val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
-            vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+            vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10; vm.stopApartMs = 50
             vm.shutdown(emergency = true)
             assertEquals(StopOutcome.STOPPED, vm.outcome())
         } finally { node.goes() }
@@ -108,7 +109,7 @@ class InteractStopOutcomeTest {
             val node = Node(fails = 0, failStatus = 500, healthStatus = status)
             try {
                 val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
-                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10; vm.stopApartMs = 50
                 vm.shutdown(emergency = true)
                 assertEquals(StopOutcome.UNCLEAR, vm.outcome(), "health answers $status")
                 // Asked again, only the health is asked.
@@ -138,10 +139,46 @@ class InteractStopOutcomeTest {
             val node = Node(fails = 0, failStatus = 500, healthBody = unreachable, conditions = answer)
             try {
                 val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
-                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10; vm.stopApartMs = 50
                 vm.shutdown(emergency = true)
                 assertEquals(says, vm.outcome(), "$answer")
             } finally { node.goes() }
+        }
+    }
+
+    /** Asks as the app does, on a clock of its own, from [first] on; gives what it said and when. */
+    private fun onAClock(first: Long, reads: (at: Long) -> StopEvidence): Pair<StopOutcome, Long> {
+        var said: Pair<StopOutcome, Long>? = null
+        kotlinx.coroutines.test.runTest {
+            kotlinx.coroutines.delay(first)
+            val what = whatBecameOfTheStop(within = 10_000, every = 1_000, apart = STOP_REFUSALS_APART_MS, now = { testScheduler.currentTime }) { reads(testScheduler.currentTime) }
+            said = what to testScheduler.currentTime
+        }
+        return said!!
+    }
+
+    /**
+     * As it was measured on a computer (CSD-145 section 2.1): it says SHUTDOWN from 0.1 s, the device's port refuses from
+     * 5.2 s, and the process ends at 6.5 s. Whenever the app begins to ask, "stopped" is not said before that.
+     */
+    @Test
+    fun stoppedIsNotSaidBeforeTheProcessHasEnded() {
+        for (first in 0L..6_400L step 50) {
+            val embedded = onAClock(first) { at -> if (at < 100) StopEvidence.ANSWERS else if (at < 5_200) StopEvidence.ENDING else StopEvidence.NOBODY }
+            assertEquals(StopOutcome.STOPPED, embedded.first, "from $first")
+            assertTrue(embedded.second >= 6_500, "asked from $first, said at ${embedded.second}")
+            // A device that outlives it: the assistant takes the connection and drops it from 5.5 s, and is gone at 6.5 s.
+            val outlived = onAClock(first) { at -> if (at < 5_500) StopEvidence.ENDING else if (at < 6_500) StopEvidence.NOTHING else StopEvidence.NOBODY }
+            assertEquals(StopOutcome.STOPPED, outlived.first, "from $first")
+            assertTrue(outlived.second >= 6_500 + STOP_REFUSALS_APART_MS, "asked from $first, said at ${outlived.second}")
+        }
+    }
+
+    @Test
+    fun anAnswerOrOneThatTellsNothingBetweenTwoRefusalsBeginsAnew() {
+        for (between in listOf(StopEvidence.NOTHING, StopEvidence.ANSWERS, StopEvidence.ENDING)) {
+            val (what, at) = onAClock(0) { t -> if (t in 2_000..2_999) between else StopEvidence.NOBODY }
+            assertEquals(StopOutcome.STOPPED to 6_000L, what to at, "$between at 2 s")
         }
     }
 
@@ -153,6 +190,10 @@ class InteractStopOutcomeTest {
             RuntimeException("Error Domain=NSURLErrorDomain Code=-1004 \"Could not connect to the server.\"") to StopEvidence.NOBODY,
             // It hangs: something holds the port, or the way there is slow.
             java.net.SocketTimeoutException("timeout") to StopEvidence.NOTHING,
+            // Taken and dropped without an answer: somebody took it.
+            java.io.EOFException("unexpected end of stream on http://127.0.0.1:4243/...") to StopEvidence.NOTHING,
+            java.net.SocketException("Connection reset") to StopEvidence.NOTHING,
+            java.io.IOException("Failed to parse HTTP response: the server prematurely closed the connection") to StopEvidence.NOTHING,
             java.net.UnknownHostException("cabin.example") to StopEvidence.NOTHING,
             java.net.NoRouteToHostException("No route to host") to StopEvidence.NOTHING,
             RuntimeException("Error Domain=NSURLErrorDomain Code=-1009 \"offline\"") to StopEvidence.NOTHING,
