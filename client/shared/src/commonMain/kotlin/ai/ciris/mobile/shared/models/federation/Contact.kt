@@ -470,6 +470,17 @@ fun ringCallerName(person: String?, room: String, contacts: List<Contact>): Stri
     } ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }?.knownName()
 
 /**
+ * What a call's room is called NOW: the other person's name where it is a contact's chat ([contactKeyId], or the contact
+ * whose chat [room] is), from what names their tile in the call; else [label], which the room was opened with. On a device
+ * that was just added the name comes after the chat, and it can come during the call.
+ */
+fun callTitle(label: String, contactKeyId: String?, room: String, contacts: List<Contact>): String {
+    val other = contacts.firstOrNull { contactKeyId != null && it.keyId == contactKeyId }
+        ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }
+    return other?.knownName() ?: (contactKeyId ?: other?.keyId)?.let { ai.ciris.mobile.shared.ceg.PersonNames.known(it) } ?: label
+}
+
+/**
  * What the row says about the conversation it opens (CIRISClient#372): open, none yet, or nothing at all
  * where the node did not say. Never "No messages yet" for a chat this device was not told about.
  */

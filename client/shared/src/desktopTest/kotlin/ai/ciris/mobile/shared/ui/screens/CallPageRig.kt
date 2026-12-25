@@ -336,6 +336,8 @@ internal class CallPageRig(
     private val window: CallWindow = CallWindow.DESK,
     private val height: Int = window.height,
     private val title: String = "Sam Rivera",
+    /** The contact whose chat the room is. */
+    private val with: String? = null,
     private val roomPeople: Int? = null,
     private val alertOffered: Boolean = true,
     private val answer: CallKind? = null,
@@ -377,7 +379,7 @@ internal class CallPageRig(
     val call: CallViewModel get() = vm!!
 
     private val width = window.width
-    private val route = Screen.UserChat(contactKeyId = null, communityId = "r", contactLabel = title, memberCount = roomPeople)
+    private val route = Screen.UserChat(contactKeyId = with, communityId = "r", contactLabel = title, memberCount = roomPeople)
     /** Which page the app shows: the call's, or [away]. */
     var onCall by mutableStateOf(true)
     /** The other page: the call's room, or any other. */
@@ -385,6 +387,9 @@ internal class CallPageRig(
     /** The room's messages as the chat read them: each one's id, and whether it is this person's own. */
     var messages by mutableStateOf<List<Pair<String, Boolean>>?>(emptyList())
     var names by mutableStateOf(CALL_NAMES.mapKeys { "${it.key}-fed" })
+    /** This device's contacts, as far as it has read them: what names the room. */
+    var contacts by mutableStateOf(emptyList<ai.ciris.mobile.shared.models.federation.Contact>())
+    private fun titleNow() = ai.ciris.mobile.shared.models.federation.callTitle(route.contactLabel, route.contactKeyId, route.communityId, contacts)
     /** How high a phone's keyboard stands over the page. */
     var keyboard by mutableStateOf(0)
     /** How often the page asked for the contacts again. */
@@ -433,7 +438,7 @@ internal class CallPageRig(
         LaunchedEffect(held, state, onCall) { calls.endedAway(onCall) }
         val left by calls.lastLeft.collectAsState()
         left?.let { CallLeftUnconfirmed(it, onClose = calls::leftSeen) }
-        held?.let { if (!onCall && state != null && ActiveCalls.goesOn(state)) CallBar(it.label, it.call, onReturn = { onCall = true }, onLeave = { calls.leave() }) }
+        held?.let { if (!onCall && state != null && ActiveCalls.goesOn(state)) CallBar(titleNow(), it.call, onReturn = { onCall = true }, onLeave = { calls.leave() }) }
     }
 
     @Composable
@@ -443,7 +448,7 @@ internal class CallPageRig(
             DisposableEffect(vm) { onDispose { calls.screenLeft(vm) } }
         }
         CallScreen(
-            roomLabel = title, answer = answer, roomPeople = roomPeople, alertOffered = alertOffered,
+            roomLabel = titleNow(), answer = answer, roomPeople = roomPeople, alertOffered = alertOffered,
             onBack = { onCall = false }, onLeave = { calls.leave(); onCall = false }, call = vm,
             nameOf = { names[it] }, onUnnamed = { unnamed++ }, messages = messages, chat = chat,
             media = access, endsAway = endsAway, picker = { picker },

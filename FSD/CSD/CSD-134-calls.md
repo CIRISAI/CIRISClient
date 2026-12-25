@@ -1253,6 +1253,9 @@ fills it with `ChatScreen` (CSD-091) for the call's room.
   two things taken out: it has no Call button (`btn_chat_call`), and no jump to
   Moderation. Both were left out because leaving the call screen ended the call; with the
   call bar it no longer does, and putting them back is a later change.
+* **The title is who it is with, now** (`callTitle`): in a contact's chat the contact's name as this device knows it at
+  that moment, from what names their tile, on the call's page, on the bar and in the question before a second call; else
+  what the room was opened as. A name that comes during the call takes the place of "Someone you haven't named yet".
 * **The call bar** (`card_call_bar`, `ui/screens/CallBar.kt`) is drawn by the app around every
   screen but the call's own while the call is joining or joined: above the navigation where that
   is at the bottom, across the top where it is the rail, and across the top in a chat

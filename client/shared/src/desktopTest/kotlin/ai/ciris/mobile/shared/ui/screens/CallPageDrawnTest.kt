@@ -268,6 +268,29 @@ class CallPageDrawnTest {
         }
     }
 
+    /** On a device that was just added the chat is there before the other person's name, and the name can come during the call. */
+    @Test fun aNameThatComesDuringTheCallIsItsTitleOnThePageAndOnTheBar() {
+        val nobody = ai.ciris.mobile.shared.ceg.unnamedPersonTitle()
+        fun sam(name: String?) = listOf(ai.ciris.mobile.shared.models.federation.Contact(keyId = "sam-fed", servedName = name, chatCommunityId = "r"))
+        // Opened from their chat, and by answering a ring that no contact was known for.
+        for (with in listOf("sam-fed", null)) on(CallPageRig(title = nobody, with = with)) {
+            names = emptyMap(); contacts = sam(null); frames()
+            press("btn_call_voice"); say(PretendNode.READY, PretendNode.joined("sam"))
+            assertTrue(nobody in said(), page())
+            names = mapOf("sam-fed" to "Cleo Adebayo"); contacts = sam("Cleo Adebayo"); frames()
+            assertTrue("Cleo Adebayo" in said() && nobody !in page(), page())
+            press("btn_call_back_in_call")
+            assertTrue("Cleo Adebayo" in words("btn_call_bar_return") && nobody !in page(), words("btn_call_bar_return"))
+        }
+        // A room of several keeps its name, and somebody who never gets one stays unnamed.
+        fun title(label: String, with: String?, room: String) = ai.ciris.mobile.shared.models.federation.callTitle(label, with, room, sam("Cleo Adebayo") )
+        assertEquals("Choir", title("Choir", null, "another"))
+        assertEquals(nobody, title(nobody, "bo-fed", "another"))
+        // The app's own page and bar are put together as they are here.
+        val app = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt").readText()
+        for (live in listOf("val title = titleNow(call.room, contacts)", "roomLabel = title,", "roomLabel = titleNow(room, contacts),")) assertTrue(live in app, live)
+    }
+
     // ── leaving ──────────────────────────────────────────────────────────
 
     // csd-case: CSD-134 leave=done
