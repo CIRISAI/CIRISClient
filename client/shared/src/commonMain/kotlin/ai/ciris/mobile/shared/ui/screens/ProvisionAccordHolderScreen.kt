@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.ui.primitives.saysTicked
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
 /**
@@ -269,13 +271,14 @@ fun ProvisionAccordHolderScreen(
             Spacer(Modifier.height(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().testableClickable("chk_provision_holder_fips", enabled = !busy) {
+                modifier = Modifier.fillMaxWidth().saysTicked(fipsAck).testableClickable("chk_provision_holder_fips", enabled = !busy) {
                     viewModel.setFipsAcknowledged(!fipsAck)
                 },
             ) {
                 Checkbox(
                     checked = fipsAck,
-                    onCheckedChange = { viewModel.setFipsAcknowledged(it) },
+                    onCheckedChange = null, // The row is the button.
+                    modifier = Modifier.minimumInteractiveComponentSize(),
                     enabled = !busy,
                 )
                 Spacer(Modifier.width(4.dp))

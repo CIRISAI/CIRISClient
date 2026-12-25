@@ -25,7 +25,6 @@ import ai.ciris.mobile.shared.viewmodels.federation.SAID_OF_THE_PEER
 import ai.ciris.mobile.shared.viewmodels.federation.peersMatching
 import ai.ciris.mobile.shared.viewmodels.stateWord
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -245,7 +244,6 @@ private fun PeerRow(peer: LocalPeerState, onClick: () -> Unit) {
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
             .testableClickable("peer_pick_row_${peer.keyId}") { onClick() },
     ) {
         Row(

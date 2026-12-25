@@ -31,7 +31,6 @@ import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -49,8 +48,8 @@ import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,8 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -239,7 +238,6 @@ fun SettingsScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSetUpAgent() }
                         .testableClickable("btn_set_up_agent") { onSetUpAgent() },
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -320,7 +318,6 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToVizSettings() }
                     .testableClickable("btn_viz_settings") { onNavigateToVizSettings() },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -434,7 +431,6 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToDataManagement() }
                     .testableClickable("btn_data_management") { onNavigateToDataManagement() },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -474,7 +470,6 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigateToConsent() }
                     .testableClickable("btn_consent") { onNavigateToConsent() },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -595,7 +590,6 @@ private fun AiConfigSection(viewModel: SettingsViewModel, onNavigateToLLMSetting
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onNavigateToLLMSettings() }
                 .testableClickable("btn_llm_settings") { onNavigateToLLMSettings() },
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -771,20 +765,20 @@ private fun InfoRow(label: String, value: String, tag: String? = null) {
             style = MaterialTheme.typography.bodyMedium
         )
     }
-@OptIn(ExperimentalLayoutApi::class)
 }
 
 /**
  * Theme settings section - all appearance options in one card.
  * Changes apply immediately to the app.
  */
-    val notKept by viewModel.lookNotKept.collectAsState()
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
     val liveBackgroundEnabled by viewModel.liveBackgroundEnabled.collectAsState()
     val colorTheme by viewModel.colorTheme.collectAsState()
     val brightnessPreference by viewModel.brightnessPreference.collectAsState()
     val forceClassicViz by viewModel.forceClassicViz.collectAsState()
+    val notKept by viewModel.lookNotKept.collectAsState()
 
     Text(
         text = localizedString("mobile.settings_theme"),
@@ -818,13 +812,13 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            LookNotKept(LookChoice.LIVE_BACKGROUND, notKept, "txt_agent_settings_live_background_unsaved")
                 Switch(
                     checked = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleLiveBackground(it) },
                     modifier = Modifier.testableWithHandler("switch_live_background") { viewModel.toggleLiveBackground(!liveBackgroundEnabled) }
                 )
             }
+            LookNotKept(LookChoice.LIVE_BACKGROUND, notKept, "txt_agent_settings_live_background_unsaved")
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -848,13 +842,13 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                     )
                 }
                 Switch(
-            LookNotKept(LookChoice.CLASSIC_VIZ, notKept, "txt_agent_settings_classic_viz_unsaved")
                     checked = forceClassicViz,
                     enabled = liveBackgroundEnabled,
                     onCheckedChange = { viewModel.toggleForceClassicViz(it) },
                     modifier = Modifier.testableWithHandler("switch_force_classic_viz", enabled = liveBackgroundEnabled) { viewModel.toggleForceClassicViz(!forceClassicViz) }
                 )
             }
+            LookNotKept(LookChoice.CLASSIC_VIZ, notKept, "txt_agent_settings_classic_viz_unsaved")
 
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider()
@@ -892,13 +886,13 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                         )
                     }
                     // Fill remaining space if row is incomplete
-            LookNotKept(LookChoice.THEME, notKept, "txt_agent_settings_theme_unsaved")
                     repeat(3 - row.size) {
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
+            LookNotKept(LookChoice.THEME, notKept, "txt_agent_settings_theme_unsaved")
 
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider()
@@ -928,18 +922,18 @@ private fun DisplaySettingsSection(viewModel: SettingsViewModel) {
                         // the chip's onClick — caught during step-3 dark-mode
                         // verification when the click succeeded but the theme
                         // didn't flip.
-            LookNotKept(LookChoice.BRIGHTNESS, notKept, "txt_agent_settings_brightness_unsaved")
                         modifier = Modifier.testableClickable(
                             tag = "chip_brightness_${pref.name.lowercase()}",
                         ) { viewModel.setBrightnessPreference(pref) }
                     )
-/** Under a choice about the look that this device did not keep: it is drawn now, and gone at the next start of the app. */
                 }
             }
+            LookNotKept(LookChoice.BRIGHTNESS, notKept, "txt_agent_settings_brightness_unsaved")
         }
     }
 }
 
+/** Under a choice about the look that this device did not keep: it is drawn now, and gone at the next start of the app. */
 @Composable
 private fun LookNotKept(choice: LookChoice, notKept: Set<LookChoice>, tag: String) {
     if (choice !in notKept) return

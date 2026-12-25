@@ -3233,7 +3233,7 @@ private fun BubbleNet(
     Surface(
         onClick = onToggle,
         color = theme.timelineBackground,
-        modifier = modifier.fillMaxWidth().testableClickable("btn_toggle_timeline") { onToggle() }
+        modifier = modifier.fillMaxWidth().testableWithHandler("btn_toggle_timeline") { onToggle() }
     ) {
         Column {
             // Collapsed view - horizontal row of recent emojis
