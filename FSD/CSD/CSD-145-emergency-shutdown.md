@@ -106,7 +106,9 @@ puts no row on the node, so `row: null`. The confirm is the card's (Eric,
 2026-12-05). The `shut_down` and `still_running` instances are the re-read of
 §2.1 step 3 (`InteractViewModel.rereadAfterStop`): the health read is asked once
 a second for up to 10 s; two unanswered reads in a row, or `SHUTDOWN`, is
-stopped; still answering at the end is still running. `sent` is drawn only
+stopped; still answering at the end is still running. A read that found nobody
+is never said to be still running: one that hangs takes 10 s by itself, so one
+more is asked then, and that one decides. `sent` is drawn only
 while that runs.
 
 ```yaml csd:inputs

@@ -1416,7 +1416,8 @@ class InteractViewModel(
      * desktop or phone, where the node stops with the assistant and its port refuses), or answered by a
      * node that still runs and says its folded assistant does not (`data.agent` folded and not reachable,
      * CIRISServer 0.7.4 `src/health.rs`; a separate node process outlives its assistant). Still answering
-     * at the deadline is still running.
+     * at the deadline is still running. A read that found nobody is never that: where the deadline comes after one such
+     * read, which can take ten seconds by itself, one more is asked, and that one decides.
      */
     private suspend fun rereadAfterStop(): StopOutcome {
         var unanswered = 0
@@ -1435,7 +1436,7 @@ class InteractViewModel(
             } catch (e: Exception) {
                 if (++unanswered >= 2) return StopOutcome.STOPPED
             }
-            if (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) return StopOutcome.STILL_RUNNING
+            if (unanswered == 0 && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) return StopOutcome.STILL_RUNNING
             kotlinx.coroutines.delay(stopRereadEveryMs)
         }
     }
