@@ -90,8 +90,6 @@ class PeopleSupportTest {
         assertEquals(Fact.ByRule("consent:replication:v1", CONTACT_GRANT_CC), r.dimensionValue)
         assertEquals(Fact.NotSent, r.rule)
         assertNull(r.forAgent, "no grant, no for-agent row")
-        assertEquals(null, r.holders)
-        assertNull(r.notes, "GET /v1/contacts sends no notes")
         assertEquals(1, r.wireFacts, "only the subject came off the wire")
         assertEquals("btn_receipt_act_chat_peer-1", r.acts.single().tag)
         assertEquals("note", r.scopeNote)
@@ -129,6 +127,15 @@ class PeopleSupportTest {
         assertTrue(attester is Fact.Wire, "the attester is sent, not fixed by rule")
         assertEquals("owner-fed-id", attester.value)
         assertEquals(PERSON, attester.gloss, "labelled as the person who consented")
+    }
+
+    /** A consent is signed by whoever gave it: one that names nobody is the case where an absence says something. */
+    @Test
+    fun aConsentThatNamesNoSignerIsMissingOneAndNotJustSilent() {
+        val c = Contact(keyId = "peer-1", grant = ContactGrant(dimension = "consent:replication:v1", subjectKeyIds = listOf("peer-1")))
+        val r = contactReceipt(c, attesterGloss = PERSON, openChatLabel = "Open chat", scopeNote = "note", onOpenChat = {})
+        assertEquals(Fact.Missing, r.attester)
+        assertEquals(Fact.NotSent, r.scope)
     }
 
     @Test

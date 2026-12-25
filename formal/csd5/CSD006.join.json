@@ -7,7 +7,7 @@
  "card": "CSD-006",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 5,
+ "distinct_states": 6,
  "context": [],
  "locals": {},
  "reads": {
@@ -17,9 +17,15 @@
     "grant": {
      "type": "bool",
      "facet": "data"
+    },
+    "what": {
+     "type": "bool",
+     "facet": "data"
     }
    },
-   "where": [],
+   "where": [
+    "not row.grant or row.what"
+   ],
    "via": {
     "verb": "GET",
     "path": "/v1/contacts"
@@ -31,13 +37,25 @@
  "writes": {},
  "drawn": [
   {
-   "id": "receipt_subject",
+   "id": "receipt_title",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "row"
    },
    "per": "contact",
    "present": "row = ok",
+   "tags": {
+    "root": "txt_contacts_receipt_title.<contact>"
+   }
+  },
+  {
+   "id": "receipt_subject",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "row"
+   },
+   "per": "contact",
+   "present": "row = ok and row.grant",
    "tags": {
     "root": "txt_contacts_receipt_subject.<contact>"
    }
@@ -49,7 +67,7 @@
     "read": "row"
    },
    "per": "contact",
-   "present": "row = ok",
+   "present": "row = ok and row.grant",
    "tags": {
     "root": "txt_contacts_receipt_attester.<contact>"
    }
@@ -61,7 +79,7 @@
     "read": "row"
    },
    "per": "contact",
-   "present": "row = ok",
+   "present": "row = ok and row.grant",
    "tags": {
     "root": "txt_contacts_receipt_scope.<contact>"
    }
@@ -73,21 +91,9 @@
     "read": "row"
    },
    "per": "contact",
-   "present": "row = ok",
+   "present": "row = ok and row.what",
    "tags": {
     "root": "txt_contacts_receipt_dimension.<contact>"
-   }
-  },
-  {
-   "id": "receipt_rule",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "row"
-   },
-   "per": "contact",
-   "present": "row = ok",
-   "tags": {
-    "root": "txt_contacts_receipt_rule.<contact>"
    }
   },
   {
@@ -103,7 +109,7 @@
    }
   },
   {
-   "id": "receipt_holders",
+   "id": "receipt_support",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "row"
@@ -111,11 +117,11 @@
    "per": "contact",
    "present": "row = ok",
    "tags": {
-    "root": "txt_contacts_receipt_holders.<contact>"
+    "root": "txt_contacts_receipt_support.<contact>"
    }
   },
   {
-   "id": "receipt_notes",
+   "id": "receipt_not_provided",
    "primitive": "FieldRow",
    "bound_to": {
     "read": "row"
@@ -123,7 +129,7 @@
    "per": "contact",
    "present": "row = ok",
    "tags": {
-    "root": "txt_contacts_receipt_notes.<contact>"
+    "root": "txt_contacts_receipt_not_provided.<contact>"
    }
   }
  ]

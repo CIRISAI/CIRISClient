@@ -22,7 +22,7 @@ description: >-
 # code); the camera half of the scan; the desktop "paste instead" sentence
 # (`btn_scan_contact_code_status`, built as `${tag}_status`, invisible to
 # testing/test_flows.py's literal grep).
-client: ">=0.5.225"
+client: ">0.7.2"
 # The populated list needs a contact: the two-node fixture adds the peer's
 # person by their contact code (testing/gate/two_node.py, `seed_edition2`), and
 # ${PEER_KEY_ID} is the key the row is held under — the person's (`kind: user`).
@@ -105,9 +105,9 @@ steps:
     title: The receipt opens with all five facts, and names no consent
     description: >-
       Five tags, not one sheet check (CSD-006 §5). CSD-005 §3.1, "the receipt
-      on a row": 0.6 has no grant, so "What it is", who sent it, who can see it and
-      the rule each read "This was not provided." (en `ceg.envelope.not_sent`). The app says
-      nothing of its own under "What it is": this node ends a removed contact on all of the
+      on a row": 0.6 has no grant, so what it is, who sent it, who can see it and
+      the rule are named under "For support" as not provided (en `mobile.receipt_not_provided`). The app says
+      nothing of its own in the place of "What it is": this node ends a removed contact on all of the
       person's devices (`contacts:remove-ends-contact`, 0.7.7 on), and the same sheet says so
       under Remove. An older node's receipt has the app's line there, "A contact kept on this
       device only. Nothing was signed." (CSD-006 §6, open question 3). A receipt that still
@@ -118,13 +118,10 @@ steps:
       - wait: sheet_receipt
         wait_ms: 2500
     expect:
-      visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
-      matches:
-        receipt_dimension: '^This was not provided\.$'
+      visible: [sheet_receipt, txt_receipt_title, txt_receipt_support, btn_receipt_close]
+      absent: [receipt_attester, receipt_scope, receipt_dimension]
       text:
-        receipt_attester: "was not provided"
-        receipt_scope: "was not provided"
-        receipt_rule: "was not provided"
+        txt_receipt_not_provided: "attesting_key_id, cohort_scope, dimension, consent:scope"
 
   - step_id: the_receipt_closes
     title: Closing the receipt returns to the list

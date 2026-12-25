@@ -40,7 +40,7 @@ class FileReceiptTest {
         assertEquals(Fact.Wire("voice-key-1"), fileReceipt(row().toEntry("self"), emptyList()).attester)
         // `author` absent: "This was not provided.", not an empty value under the label.
         val unsigned = V62FileRow(attestationId = "a2", communityId = "room-self")
-        assertEquals(Fact.NotSent, fileReceipt(unsigned.toEntry("self"), emptyList()).attester)
+        assertEquals(Fact.Missing, fileReceipt(unsigned.toEntry("self"), emptyList()).attester, "a file somebody added has somebody who added it")
     }
 
     @Test

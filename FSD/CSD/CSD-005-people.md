@@ -116,8 +116,8 @@ they have in a chat (`InitialsCircle`); one without a name here is the outline o
 a person, and a device the sign of devices. Until 0.7 the tile held the state of
 the key, and since a 0.6 row carries none it was a question mark beside everybody.
 What stands about the key is in the details, in words (`txt_contacts_key_state`:
-"This person's key", then the stance the device sent, or "This was not
-provided."). A group has the sign of several people, in its row and on "New
+"This person's key", then the stance the device sent; one it did not send is named with
+what else was not provided). A group has the sign of several people, in its row and on "New
 group"; "Add contact" has a person with a plus and "Share my code" a code.
 
 **Contacts is People's first page** (CSD-149 §2.7, §2.11): `nav_map` derives
@@ -134,25 +134,25 @@ fields:
     use: display-only
     type: string
     example: "consent:replication:v1"
-    renders: "What it is — on 0.6 the row carries no grant, so this reads 'This was not provided.' and names no consent (§3.1). Under it stands the app's own 'A contact kept on this device only. Nothing was signed.' (en mobile.receipt_contact_local), but not where a removal ends the contact on all of this person's devices (contacts:remove-ends-contact), which the same sheet says under Remove (CSD-006 §6, open question 3)"
+    renders: "What it is — on 0.6 the row carries no grant, so it is named under For support as not provided and names no consent (§3.1). In its place stands the app's own 'A contact kept on this device only. Nothing was signed.' (en mobile.receipt_contact_local), but not where a removal ends the contact on all of this person's devices (contacts:remove-ends-contact), which the same sheet says under Remove (CSD-006 §6, open question 3)"
     tag: receipt_dimension
   - ceg: x_private:subject_key_ids
     use: display-only
     type: "list[string]"
     example: ["wa-peer-4a19c2"]
-    renders: "Who it is about — wa-peer-4…19c2"
+    renders: "the heading of Details is their name; the key is under For support"
     tag: receipt_subject
   - ceg: x_private:attesting_key_id
     use: display-only
     type: string
     example: "wa-self-88b1"
-    renders: "Who sent it — the granting key off the wire (GET /v1/contacts carries grant_receipt since 0.5.217), glossed 'The person who consented' because since 0.5.211 that is the owner's fed-ID, not this node. On a node that sends no grant: 'This was not provided.' — never 'this node' by rule"
+    renders: "Who sent it — the granting key off the wire (GET /v1/contacts carries grant_receipt since 0.5.217), glossed 'The person who consented' because since 0.5.211 that is the owner's fed-ID, not this node. On a node that sends no grant it has no row and is named under For support as not provided — never 'this node' by rule"
     tag: receipt_attester
   - ceg: x_private:cohort_scope
     use: display-only
     type: string
     example: "federation"
-    renders: "Who can see it — the grant's cohort_scope off the wire, folded to a circle. It is the consent AUDIENCE the person chose (peer.rs::add_contact, default federation), NOT a constant CC 3.3.7 fixes, so a grant-less row says 'This was not provided.' rather than 'Everyone' by rule. What you send each other is not public either way."
+    renders: "Who can see it — the grant's cohort_scope off the wire, folded to a circle. It is the consent AUDIENCE the person chose (peer.rs::add_contact, default federation), NOT a constant CC 3.3.7 fixes, so a grant-less row has none, and names it as not provided, rather than 'Everyone' by rule. What you send each other is not public either way."
     tag: receipt_scope
   - ceg: x_private:trust_state
     use: display-only
@@ -239,7 +239,7 @@ and the rule are `NotSent`. The scope is not `ByRule`: the grant's
 `cohort_scope` is the consent audience the person chose
 (`peer.rs::add_contact`: `audience … unwrap_or(FEDERATION)`), so a grant-less
 row cannot know it (`aContactReceiptWithoutAGrantSaysWhatItKnowsAndWhatItDoesNot`).
-A member the grant carries but leaves empty is likewise `NotSent`.
+A member the grant carries but leaves empty is likewise `NotSent`, but for its signer: a consent that names none is `Missing`.
 
 **Add contact is reachable whatever the list holds.** The header carries a
 LABELLED action, `btn_contacts_add_open` ("Add contact", with a person and a
@@ -764,8 +764,8 @@ instances:
   # Decline takes one step, so the row says before it that they are told.
   - {id: chat_decline_told, primitive: FieldRow, of: invites, per: contact, present: invited, was: "txt_contacts_chat_decline_told.$keyId"}
   - {id: receipt, primitive: ReceiptSheet, per: contact, present: "has_rows and receipt_open"}
-  # The stance on their key in words, or that the device sent none: the row itself shows who it is.
-  - {id: key_state, primitive: FieldRow, of: contacts, present: "has_rows and receipt_open"}
+  # The stance on their key in words, where the device sent one: the row itself shows who it is.
+  - {id: key_state, primitive: FieldRow, of: contacts, present: "has_rows and receipt_open and contacts.trust_sent"}
   # Remove takes one step, so the receipt says before it what it does on this node.
   - {id: remove_means, primitive: FieldRow, of: contacts, present: "has_rows and receipt_open"}
 
@@ -991,7 +991,7 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | when they were last heard from | `GET /v1/contacts` → `last_heard_at` (RFC 3339, null when nothing is held) and `stale` (14 days) on each row | CIRISServer | **read** (0.5.245, `contacts_chat.rs::last_heard_from`; client 0.5.239 `Contact.staleSince`, flag `contacts_stale_<key>`): the newest row held here that the person or one of their devices signed. A label only: a stale contact is never removed for the person |
 | a fed-ID this node has never met, that the canonical can name | same route; **202** `{reason_id: contacts.awaiting_key_body, key_id, fed_id, source: "federation", converges_on_its_own: true}`, the same pending row a code gets | CIRISServer | **read** (0.5.245): the client's pending path already took any 202 with a `reason_id`, so the fed-ID add lands as the same pending row, whose words name the person and never a code. This was the 404 below. The 404 stays for a person the canonical cannot name. It needs the canonical on 0.5.245; on an older one the add is refused as before. The row must not say "their code": this add had none |
 | the grant's envelope on the list route | `GET /v1/contacts` → `grant` (built by `peer.rs::grant_receipt`) | CIRISServer | **live since 0.5.217**; `src/contacts_chat.rs:1704-1712` |
-| reading that envelope into the sheet | — | **CIRISClient** | **live** — `Contact.kt` decodes `grant` and `PeopleSupport.contactReceipt` renders all five facts from it (§2); a grant-less row says "This was not provided." for the attester, the scope and the rule, never a guess |
+| reading that envelope into the sheet | — | **CIRISClient** | **live** — `Contact.kt` decodes `grant` and `PeopleSupport.contactReceipt` renders all five facts from it (§2); a grant-less row names the attester, the scope and the rule as not provided, never a guess |
 | an invitation to talk (0.5.218) | `GET /v1/self/invites` at the node URL — the pair-room rows (`is_pair_room`, `group_id` with the `chat:pair:v1:` prefix) | CIRISServer (`src/membership_invites.rs::inbox`) | **0.5.218, called** — read after every contact list (`ContactsViewModel.refreshPairInvites`), keyed by contact. A node without the route (bare 404) means "no invitations" and the list still shows; any other failure is logged and the rows stay as they are. Read through CSD-106's ONE inbox model and client method (`InviteInbox` / `InboxInvite`, `listMyInvites`), narrowed by `InviteInbox.pairRooms` (`PairRoomInvitationTest`) |
 | accept it | `POST /v1/self/invites/{proposal_id}/accept` (CSD-091 §2.3.1); until client 0.7.2 `POST /v1/chat {key_id}` | CIRISServer (`src/contacts_chat.rs::start_chat`, step 1) | **0.5.218, called** — the person's own `POST /v1/chat` for that contact IS their consent to that pair room (`pair_intents.rs`); it accepts only an invitation whose proposer resolves to that contact. Reached only through the accept ConfirmSheet |
 | decline it | `POST /v1/self/invites/{proposal_id}/decline` at the node URL | CIRISServer (`src/membership_invites.rs::answer`) | **0.5.218, called** — signed with the person's own pen; final for that invitation; the server forgets the person's standing request for that room. **Two doors on purpose, one client method (`declineInvite`):** pair-room invitations (one contact asking to talk) are declined here on that contact's row, beside Accept; group invitations (households, communities) are declined on the hubs' inbox (CSD-106). Recorded as a deliberate duplicate in `packaging/csd_routes_baseline.json`. Refusals by id (`membership.invite_expired`, `membership.already_answered`, …) |
@@ -1024,7 +1024,7 @@ requests 503 (observed 2026-12-02). Anything the client does not do is a code ga
 | the invitations to talk, `GET /v1/self/invites` | served (`membership_invites.rs`, merged into the chat router). Answers `{invitee_key_id, invites: [{proposal_id (the room id), group_kind: "community", group_id (the room id), group_name, is_pair_room, chat_with, superseded, private, role: null, proposer_key_id, proposed_at, expires_at}], contact_requests: [the people waiting for an answer, since 0.6.5; empty before]}`. A pair room is `is_pair_room: true`, matched to the contact whose `key_id` equals `chat_with` (a 0.6 row has no `chat_community_id`); a `superseded` one is not shown. Reading it needs the person's signing pen: 403 `membership.author_signer_unavailable` / `membership.delegate_may_not_answer`, 503 with the rooms' reason |
 | accept an invitation to talk | `POST /v1/self/invites/{proposal_id}/accept` (CSD-091 §2.3.1) |
 | decline it, `POST /v1/self/invites/{proposal_id}/decline` | 200 `{state: "declined", proposal_id, reply_id, group_kind, group_id, awaiting: null}`; signs a `membership:decline` row, `refs.answers` the proposal, by the person (`rooms.rs`). Refusals: 404 `membership.invite_not_found`, 403 `membership.delegate_may_not_answer`, 403 `membership.author_signer_unavailable`, 502 `chat.write_failed`, 503 `chat.store_unavailable`, and the four `auth.owner_gate.*`. English is in the bundle except, to check, `chat.write_failed` and `chat.store_unavailable` |
-| the receipt on a row (`grant`) | 0.6 has no grant. On any edition other than 1 the receipt does not name a consent: "What it is", "Who sent it", "Who can see it" and the rule read "This was not provided." Under "What it is" stands the app's own "A contact kept on this device only. Nothing was signed.", but not on a node with `contacts:remove-ends-contact` (0.7.7 on): whether that sentence is true is CSD-006 §6, open question 3 |
+| the receipt on a row (`grant`) | 0.6 has no grant. On any edition other than 1 the receipt does not name a consent: what it is, who sent it, who can see it and the rule are named under "For support" as not provided. In the place of "What it is" stands the app's own "A contact kept on this device only. Nothing was signed.", but not on a node with `contacts:remove-ends-contact` (0.7.7 on): whether that sentence is true is CSD-006 §6, open question 3 |
 
 ## 4. Flow (how)
 
@@ -1041,8 +1041,9 @@ Open a receipt without a long-press: click `btn_receipt_<keyId>`.
 
 ```yaml
 expect:
-  visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
-  text: {receipt_dimension: "was not provided", receipt_attester: "was not provided", receipt_scope: "was not provided", receipt_rule: "was not provided"}
+  visible: [sheet_receipt, txt_receipt_title, txt_receipt_support, btn_receipt_close]
+  absent: [receipt_attester, receipt_scope]
+  text: {txt_receipt_not_provided: "attesting_key_id, cohort_scope, dimension, consent:scope"}
 ```
 
 0.6 sends no `grant` on a contact row (§3.1), so the sheet says what was not

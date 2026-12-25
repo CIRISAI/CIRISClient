@@ -257,14 +257,15 @@ like empty, unreviewed is never green), `ConfirmSheet` (exactly three facts),
 inventing something the wire cannot carry.
 
 **The receipt is the test.** If a row came off the wire as a signed claim its
-`ItemRow` carries a `Receipt` and therefore a hamburger (`btn_receipt_<id>`)
-that opens the same five facts as a long-press: who it is about ·
-who sent it · who can see it · what it is · the rule it follows
-(`subject_key_ids` · `attesting_key_id` · `cohort_scope` · `dimension` ·
-`consent:scope`). A fact is `Wire` (the node sent it), `ByRule` (the
-constitution fixes it, section named) or `NotSent` ("This node did not send
-this." in the error tone) — never a guess, never blank, never reduced. A row
-with no hamburger is furniture. CSD-006 is the template; CSD-005 (People) is
+`ItemRow` carries a `Receipt` and therefore a sign (`btn_receipt_<id>`)
+that opens the same "Details" as a long-press: what it is about, what can be
+done, and the five facts in words: who it is about · who sent it · who can see
+it · what it is · the rule it follows (`subject_key_ids` · `attesting_key_id` ·
+`cohort_scope` · `dimension` · `consent:scope`). A fact is `Wire` (the node sent
+it), `ByRule` (the constitution fixes it, section named), `NotSent` (named once
+under "For support", where every value stands as it came) or `Missing` (it has to
+be there, and that is said in the error tone) — never a guess, never kept quiet.
+A row with no sign is furniture. CSD-006 is the template; CSD-005 (People) is
 its first binding.
 
 **The namespace is the design system.** `ceg/Dimensions.kt` is generated from

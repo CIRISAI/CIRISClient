@@ -812,14 +812,15 @@
    "outcome": "ok",
    "confirm_before": false,
    "view_tags": [
+    "btn_contacts_receipt_copy",
     "txt_contacts_receipt_attester.<contact>",
     "txt_contacts_receipt_dimension.<contact>",
     "txt_contacts_receipt_for_agent.<contact>",
-    "txt_contacts_receipt_holders.<contact>",
-    "txt_contacts_receipt_notes.<contact>",
-    "txt_contacts_receipt_rule.<contact>",
+    "txt_contacts_receipt_not_provided.<contact>",
     "txt_contacts_receipt_scope.<contact>",
-    "txt_contacts_receipt_subject.<contact>"
+    "txt_contacts_receipt_subject.<contact>",
+    "txt_contacts_receipt_support.<contact>",
+    "txt_contacts_receipt_title.<contact>"
    ]
   },
   {
