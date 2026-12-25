@@ -4353,7 +4353,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(logsState.error) {
                     logsState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: ${error.length} characters")
+                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: ${error::class.simpleName}")
                     }
                 }
 
