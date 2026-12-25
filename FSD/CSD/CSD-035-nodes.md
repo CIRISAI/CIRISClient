@@ -257,6 +257,10 @@ instances:
   - {id: notice, primitive: CardShell, present: notice}
   # Add by node code.
   - {id: code, primitive: Field, var: code, present: "view = list and code_open", on_change: [{drop: [pin]}], was: input_add_node_code}
+  # "This code leads to {address}", with the name that device has here, read from the code alone (`leadsTo`) and drawn above
+  # Connect & pin as soon as the code names an address, until its device is pinned. For one the app doesn't connect to
+  # (CSD-084, `mayConnect`) it is that rule's sentence, and the button is not there.
+  - {id: code_leads, primitive: FieldRow, present: "view = list and code_open and code != blank"}
   - {id: code_url, primitive: Field, untracked: true, present: "view = list and code_open and pin = ok and pin.answer = no_address", was: input_add_node_code_url}
   - id: pin
     primitive: StateBlock

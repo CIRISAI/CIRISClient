@@ -5556,6 +5556,8 @@
     "node_too_old_for_app": "แอปนี้ต้องการ CIRIS เวอร์ชันใหม่กว่าบนอุปกรณ์นี้ อัปเดต CIRIS ที่นี่ แล้วเปิดแอปอีกครั้ง",
     "device_too_old_for_app": "CIRIS บน {name} เก่าเกินไปสำหรับแอปนี้ อัปเดต CIRIS ที่นั่น แล้วลองอีกครั้ง",
     "address_not_encrypted": "{address} จะส่งทุกอย่างผ่านอินเทอร์เน็ตโดยไม่เข้ารหัส แอปจึงไม่เชื่อมต่อ ใช้ที่อยู่ที่ขึ้นต้นด้วย https:// สำหรับอุปกรณ์ที่บ้าน ให้ใช้หมายเลขของอุปกรณ์ เช่น {example}",
+    "code_leads_to": "รหัสนี้นำไปยัง {address}",
+    "code_leads_to_named": "รหัสนี้นำไปยัง {name} ที่ {address}",
     "device_too_old_connect": "เชื่อมต่อกับอุปกรณ์อื่น",
     "startup_runtime_ready": "CIRIS พร้อมใช้งานแล้ว",
     "startup_ios_unpacking": "กำลังแตกไฟล์ CIRIS",
