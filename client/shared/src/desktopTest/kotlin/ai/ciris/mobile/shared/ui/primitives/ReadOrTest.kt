@@ -36,6 +36,6 @@ class ReadOrTest {
             late = MutableStateFlow(mapOf("b" to 2)); s.frames(4)
             late = null; s.frames(4)
         }
-        assertEquals(listOf(emptyMap(), mapOf("a" to 1), mapOf("b" to 2), emptyMap<String, Int>()).map { listOf(it, "a word", 7) }, read.distinct())
+        assertEquals(listOf(emptyMap(), mapOf("a" to 1), mapOf("b" to 2), emptyMap<String, Int>()).map { listOf(it, "a word", 7) }, read.filterIndexed { i, r -> i == 0 || r != read[i - 1] })
     }
 }

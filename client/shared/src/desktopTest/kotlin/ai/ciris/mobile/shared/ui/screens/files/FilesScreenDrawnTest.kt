@@ -284,6 +284,8 @@ class FilesScreenDrawnTest {
                 press("btn_receipt_f1")
                 assertEquals("Only on your devices", drawn[FilesTags.DETAILS_STATUS])
                 assertEquals("plan.txt", drawn[ReceiptTags.TITLE])
+                assertFalse("receipt_scope" in drawn, "the status says it")
+                assertTrue("cohort_scope: self" in drawn[ReceiptTags.SUPPORT].orEmpty(), "$drawn")
                 assertEquals("You", drawn["receipt_attester"])
                 assertTrue("sha256: 2cf2" in drawn[ReceiptTags.SUPPORT].orEmpty(), "$drawn")
                 press("btn_file_act_withdraw_f1")
@@ -327,7 +329,9 @@ class FilesScreenDrawnTest {
             assertEquals("Shared with Hill walkers", drawn[FilesTags.DETAILS_STATUS])
             assertFalse("btn_file_act_withdraw_map" in drawn, "only whoever added a file can withdraw it")
             press("btn_receipt_list"); assertTrue("btn_file_act_withdraw_list" in drawn)
+            assertFalse("receipt_scope" in drawn)
             press("btn_receipt_x"); assertEquals("Shared", drawn[FilesTags.DETAILS_STATUS], "with whom isn't known by name")
+            assertEquals("Communities", drawn["receipt_scope"], "then the circle is what can be said")
         }
     }
     private fun said(e: DriveEntry, g: CommunityRoom): String {
@@ -383,6 +387,9 @@ class FilesScreenDrawnTest {
         page(drive) { _, press, look ->
             press("btn_receipt_f1"); press("btn_file_act_withdraw_f1")
             assertFalse(press(FilesTags.WITHDRAW_CONFIRM), "off while the sheet doesn't say what happens to the contents")
+            // It says so after a moment of the clock on the wall, which a fast machine's ten frames don't last.
+            val end = System.nanoTime() + 10_000_000_000L
+            while ("${FilesTags.WITHDRAW_CONFIRM}__reason" !in drawn && System.nanoTime() < end) { Thread.sleep(20); look() }
             assertEquals("Loading", drawn["${FilesTags.WITHDRAW_CONFIRM}__reason"], "and it says why: ${drawn.keys}")
             assertTrue(drive.withdrawn.isEmpty())
             drive.effectGate!!.complete(Unit); look()

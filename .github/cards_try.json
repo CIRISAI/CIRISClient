@@ -1,32 +1,4 @@
 {
  "state": "agent-a3d10fb9d028a6d18",
- "tests": [
-  "*ReadOrTest",
-  "*OneLineChatBarTest",
-  "*BlockAndFlagDrawnTest",
-  "*ChatRosterTest",
-  "*AddThisDevice*",
-  "*DestinationsShellTest",
-  "*TopBarDrawnTest",
-  "*ChatComposerOnPhoneTest",
-  "*ChatScreenDrawnTest",
-  "*ChatsScreenDrawnTest",
-  "*PeopleScreenDrawnTest",
-  "*ManageConsent*",
-  "*BottomBarNarrowTest",
-  "*GroupPageDrawnTest",
-  "*NoticeStopTest",
-  "*StopOfferedTest",
-  "*CallPage*",
-  "*InvitationsInboxDrawnTest",
-  "*MobileAutomationSurfaceTest",
-  "*OnePressTest",
-  "*ChatPreviewTest",
-  "*HelpDrawnTest",
-  "*PeopleGroups*",
-  "*SetupPages*",
-  "*Files*",
-  "*Startup*",
-  "*SecureStep*"
- ]
+ "tests": []
 }

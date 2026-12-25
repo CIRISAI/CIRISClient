@@ -828,6 +828,19 @@ class NodeSwitcherViewModel(
         return raw?.trim()?.trimEnd('/')
     }
 
+    /** Where [code] leads, read from the code alone: nothing is asked. Null for one that doesn't decode or names no address. */
+    fun leadsTo(code: String): CodeLeads? {
+        val decoded = runCatching { NodeCodeCodec.decode(code.trim()) }.getOrNull() ?: return null
+        val address = baseUrlFor(decoded, null) ?: return null
+        val name = _profiles.value.firstOrNull { (it.pinnedKeyId == decoded.keyId || it.id == decoded.keyId) && it.name.isNotBlank() && it.name != it.baseUrl }?.let(::shownName)
+            ?: ai.ciris.mobile.shared.ceg.DeviceNames.of(decoded.keyId)
+        return CodeLeads(hostOf(address), name, refused = !mayConnect(address))
+    }
+
+    /** The scheme, host and port the app goes to: what stands before an `@` is no part of that. */
+    private fun hostOf(address: String): String =
+        address.substringBefore("://") + "://" + address.substringAfter("://").takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
+
     /**
      * Connect to a node from a pasted/scanned NodeCode and identity-pin it.
      *
@@ -1229,6 +1242,12 @@ enum class PinProblem(val messageKey: String) {
     /** `http://` to an address that isn't at home: nothing was sent there. */
     UNENCRYPTED("mobile.address_not_encrypted"),
 }
+
+/**
+ * Where a code leads, before anything is asked: [address], the [name] that device has here, if any, and whether the app
+ * connects to such an address at all ([mayConnect]).
+ */
+data class CodeLeads(val address: String, val name: String?, val refused: Boolean)
 
 /** Phase of the NodeCode bootstrap, for driving the connect/pin/claim UI. */
 enum class BootstrapPhase { IDLE, DECODING, NEED_URL, PINNING, PINNED }
