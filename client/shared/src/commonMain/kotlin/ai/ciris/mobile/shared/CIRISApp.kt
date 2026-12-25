@@ -6218,6 +6218,7 @@ private fun CIRISAppSession(
                     outcome = stopOutcome,
                     onConfirm = { interactViewModel.shutdown(emergency = true) },
                     onDismiss = { showStop = false; interactViewModel.clearStopOutcome() },
+                    onCheckAgain = interactViewModel::checkStopAgain,
                 )
             }
         } // close MaterialTheme

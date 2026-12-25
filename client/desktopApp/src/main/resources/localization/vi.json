@@ -5984,7 +5984,8 @@
       "nothing_body": "Không có trợ lý AI nào đang chạy hoặc hành động trên thiết bị này, nên không có gì để dừng. Nút này vẫn ở đây, ở cùng một vị trí, vì nó luôn như vậy.",
       "fact_keeps_desktop": "Tệp của bạn, các vòng kết nối của bạn và mọi bản ghi vẫn được giữ lại. Thiết bị này sẽ ngoại tuyến cùng với trợ lý AI của bạn cho đến khi bạn mở lại ứng dụng.",
       "stopped": "Trợ lý AI của bạn đã dừng lại. Hãy mở lại ứng dụng để khởi động nó.",
-      "still_running": "Trợ lý AI của bạn đã được yêu cầu dừng lại nhưng vẫn đang trả lời. Hãy nhấn lại nếu nó vẫn tiếp tục chạy."
+      "still_running": "Trợ lý AI của bạn đã được yêu cầu dừng lại nhưng vẫn đang trả lời. Hãy nhấn lại nếu nó vẫn tiếp tục chạy.",
+      "unclear": "Yêu cầu dừng đã được chấp nhận, nhưng thiết bị này không thể biết trợ lý AI của bạn đã dừng hay chưa."
     },
     "back": "Quay lại",
     "destination": {

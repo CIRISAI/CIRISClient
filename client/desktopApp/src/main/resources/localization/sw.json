@@ -5984,7 +5984,8 @@
       "nothing_body": "Hakuna msaidizi wa AI anayeendeshwa au kutenda kwenye kifaa hiki, kwa hivyo hakuna cha kusimamisha. Kitufe hiki kipo hapa hata hivyo, mahali pale pale, kwa sababu hukaa hapo kila wakati.",
       "fact_keeps_desktop": "Faili zako, duara zako na kila rekodi hubaki. Kifaa hiki huenda nje ya mtandao pamoja na msaidizi wako wa AI hadi utakapofungua programu tena.",
       "stopped": "Msaidizi wako wa AI amesimama. Fungua programu tena ili kumwanzisha.",
-      "still_running": "Msaidizi wako wa AI aliombwa asimame na bado anajibu. Bonyeza tena ikiwa bado anaendelea kufanya kazi."
+      "still_running": "Msaidizi wako wa AI aliombwa asimame na bado anajibu. Bonyeza tena ikiwa bado anaendelea kufanya kazi.",
+      "unclear": "Ombi la kusimamisha limekubaliwa, lakini kifaa hiki hakiwezi kujua kama msaidizi wako wa AI amezimika."
     },
     "back": "Rudi",
     "destination": {

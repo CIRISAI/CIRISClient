@@ -29,7 +29,7 @@ class InteractStopOutcomeTest {
      * Answers the shutdown route with [status] for the first [fails] calls, 200 after. [health], when set, is the
      * cognitive state `/v1/system/health` answers with; null leaves health unserved (404), as a stopped process is.
      */
-    private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null, private val healthBody: String? = null) {
+    private class Node(private val fails: Int, private val failStatus: Int, private val delayMs: Long = 0, private val health: String? = null, private val healthBody: String? = null, @Volatile var healthStatus: Int = 404) {
         val calls = AtomicInteger()
         val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
@@ -39,6 +39,7 @@ class InteractStopOutcomeTest {
                 val (status, out) = when {
                     path == "/v1/system/health" && healthBody != null -> 200 to healthBody
                     path == "/v1/system/health" && health != null -> 200 to """{"data":{"status":"healthy","cognitive_state":"$health"}}"""
+                    path == "/v1/system/health" -> healthStatus to """{"detail":"no"}"""
                     path != "/v1/system/shutdown" -> 404 to """{"detail":"no"}"""
                     calls.incrementAndGet() > fails -> 200 to """{"data":{"status":"ok"}}"""
                     else -> failStatus to """{"detail":"no"}"""
@@ -89,6 +90,57 @@ class InteractStopOutcomeTest {
                 assertEquals(StopOutcome.STOPPED, vm.outcome(), "health: $gone")
             } finally { node.server.stop(0) }
         }
+    }
+
+    /** What failed on this side, or was refused to this person, is no sign of a stop, and not that it runs either. */
+    @Test
+    fun whatTellsNothingIsNeverAStopNorThatItRuns() = runBlocking {
+        for (status in listOf(401, 403, 423, 429)) {
+            val node = Node(fails = 0, failStatus = 500, healthStatus = status)
+            try {
+                val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
+                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+                vm.shutdown(emergency = true)
+                assertEquals(StopOutcome.UNCLEAR, vm.outcome(), "health answers $status")
+                // Asked again, only the health is asked.
+                node.healthStatus = 404
+                vm.checkStopAgain()
+                assertEquals(StopOutcome.STOPPED, vm.outcome(), "$status, and then nobody")
+                assertEquals(1, node.calls.get(), "the stop itself is sent once")
+            } finally { node.server.stop(0); ai.ciris.mobile.shared.api.AgentRateGovernor.resetForTests() }
+        }
+    }
+
+    @Test
+    fun whatOneReadSays() {
+        val here = "http://127.0.0.1:4243"; val far = "https://cabin.example:4243"
+        fun answered(status: Int) = ai.ciris.mobile.shared.api.AnsweredError.of("m", status, "", carriedSession = true)
+        val offline = java.net.UnknownHostException("cabin.example")
+        val refused = java.net.ConnectException("Connection refused")
+        val hangs = java.net.SocketTimeoutException("timeout")
+        for ((e, address, says) in listOf(
+            Triple(refused, here, StopEvidence.NOBODY), Triple(hangs, here, StopEvidence.NOBODY),
+            Triple(answered(404), here, StopEvidence.NOBODY), Triple(answered(502), here, StopEvidence.NOBODY),
+            Triple(answered(401), here, StopEvidence.NOTHING), Triple(answered(429), here, StopEvidence.NOTHING),
+            Triple(kotlinx.serialization.SerializationException("not json"), here, StopEvidence.NOTHING),
+            // Another device: no network here says nothing of it.
+            Triple(offline, far, StopEvidence.NOTHING), Triple(hangs, far, StopEvidence.NOTHING), Triple(java.net.NoRouteToHostException("No route to host"), far, StopEvidence.NOTHING),
+            Triple(refused, far, StopEvidence.NOBODY), Triple(RuntimeException("wrapped", refused), far, StopEvidence.NOBODY), Triple(answered(502), far, StopEvidence.NOBODY),
+        )) assertEquals(says, evidenceOf(e, address), "$e at $address")
+    }
+
+    /** A second press, or one of the sheet opened anew, asks the assistant to stop once more and nothing else changes. */
+    @Test
+    fun aPressWhileItIsBeingCheckedDoesNoHarm() = runBlocking {
+        val node = Node(fails = 0, failStatus = 500, health = "SHUTDOWN", delayMs = 150)
+        try {
+            val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).fast().also { made += it }
+            vm.shutdown(emergency = true)
+            vm.shutdown(emergency = true)
+            assertEquals(StopOutcome.STOPPED, vm.outcome())
+            vm.checkStopAgain()
+            assertEquals(StopOutcome.STOPPED, vm.stopOutcome.value, "what is known isn't asked again")
+        } finally { node.server.stop(0) }
     }
 
     // csd-case: CSD-145 health=ok
