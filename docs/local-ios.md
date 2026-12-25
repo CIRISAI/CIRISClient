@@ -127,6 +127,11 @@ release each main page is opened in the simulator, from the framework that ships
 3. `python3 testing/realnode/ios_pages.py <folder>`: every page of the bar, of Me and of More, with a picture of each.
 4. `testing/realnode/case.sh ios_calls.py <round> <label> <port>`: a chat opened five times, two calls that come in, one that goes out.
 
+A simulator home lasts about 30 starts. The harness gives its node an end (`CIRIS_NODE_IDENTITY_TTL_S`), for which every start
+writes new identity rows; after about 30 the node's route has too many to name and it runs without a mesh for good
+(`mesh_node_own_hello_over_bound` in its log, seen 2026-12-25 with server 0.7.8). Make a new home before that, by step 2.
+A home without that setting doesn't grow so.
+
 ## What differs from the CI leg
 
 | | CI (`macos-15` hosted runner) | here |
