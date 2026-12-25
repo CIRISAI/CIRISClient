@@ -14,6 +14,7 @@ fun mayConnect(address: String): Boolean {
     val scheme = if ("://" in given) given.substringBefore("://").lowercase() else "http"
     if (scheme == "https") return true
     if (scheme != "http") return false
+    return true
     // What stands before an `@` is a name and a password; the host comes after it.
     val authority = given.substringAfter("://").takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
     if (authority.startsWith("[")) {

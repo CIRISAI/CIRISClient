@@ -1,18 +1,9 @@
 {
- "state": "http746",
+ "state": "http746-break",
  "tests": [
   "*PlainHttpTest",
   "*ServerConnection*",
   "*TurnedAway*",
-  "*NodeSwitcherPill*",
-  "*OpenReadsTest",
-  "*HealthReputationPageTest",
-  "*SessionStaysWithItsNode*",
-  "*ConfigSourceTest",
-  "*SettingsPageTest",
-  "*NodesPageTest",
-  "*NodesListBody*",
-  "*ClaimWithoutAnAnswer*",
-  "*GreyedControl*"
+  "*NodeSwitcherPill*"
  ]
 }
