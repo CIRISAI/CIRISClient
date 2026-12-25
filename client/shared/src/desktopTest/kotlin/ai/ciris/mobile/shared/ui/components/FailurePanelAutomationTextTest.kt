@@ -1,7 +1,8 @@
 package ai.ciris.mobile.shared.ui.components
 
 import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

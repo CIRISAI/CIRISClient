@@ -155,8 +155,7 @@
      "id": "send",
      "primitive": "Action",
      "tags": {
-      "root": "btn_interact_send",
-      "reason": "btn_interact_send__reason"
+      "root": "btn_interact_send"
      },
      "shows": [
       "attached"

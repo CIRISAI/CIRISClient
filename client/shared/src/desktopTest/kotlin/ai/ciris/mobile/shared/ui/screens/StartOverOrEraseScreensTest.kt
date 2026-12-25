@@ -262,14 +262,13 @@ class StartOverOrEraseScreensTest {
 
     // ── Settings: neither of the two ─────────────────────────────────────────
 
-    /** This device's own page, where setup opens at the next start. */
     private fun <T> settings(hasAgent: Boolean, check: (FirstRunKit.Scene) -> T): T {
-        val api = noNode("tok").also { it.updateBaseUrl("http://127.0.0.1:1") }
+        val api = noNode("tok")
         val storage = SecureStorage()
         val vm = SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it }
         return FirstRunKit.Scene(411, 3000, 1f) {
             FirstRunKit.Themed {
-                SettingsScreen(vm, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = {}, hasAgent = hasAgent, setupOpensAtStart = true)
+                SettingsScreen(vm, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = {}, hasAgent = hasAgent)
             }
         }.use { s -> s.frames(30); check(s) }
     }

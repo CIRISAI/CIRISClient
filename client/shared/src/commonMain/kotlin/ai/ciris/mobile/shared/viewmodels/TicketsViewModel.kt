@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SOPMetadataData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.TicketStatsData
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -201,7 +202,7 @@ class TicketsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWarn("selectTicket", "Re-read of ${ticket.ticketId} failed: ${e.message}")
+                logWarn("selectTicket", "Re-read of ${ticket.ticketId} failed: ${errorForLog(e)}")
             }
         }
     }

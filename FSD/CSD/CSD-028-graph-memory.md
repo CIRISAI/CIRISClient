@@ -352,14 +352,11 @@ pressing it does what a tap on the point does.
 force simulation; the five-platform value here is the gestures, not the
 picture.
 
-**Tested by itself.** `FlatPictureTest` taps, drags and pinches the four flat
-layouts with frames between a finger's press and its release.
-`ForceSimulationTest` settles the force-directed layout step by step, by no
-clock, and finds every memory inside the picture.
-
-**Not tested here.** The rendering itself — edge routing, the cylinder
-projection. A flow can assert that the canvas composed and that the stats are
-right; it cannot assert that the graph is legible.
+**Not tested here.** The rendering itself — node positions, edge routing,
+the cylinder projection. A flow can assert that the canvas composed and that
+the stats are right; it cannot assert that the graph is legible. Also not
+tested: the force simulation's settling, which is time-dependent and would
+make the gate flaky for no assertion gained.
 
 **Observed or read.** Every `where:` and every answer in §2.1 is read from
 source (CIRISServer v0.7.5, the client at this commit); none is observed on a

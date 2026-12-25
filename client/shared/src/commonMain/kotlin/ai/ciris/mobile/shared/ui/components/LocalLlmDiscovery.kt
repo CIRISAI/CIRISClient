@@ -2,8 +2,10 @@ package ai.ciris.mobile.shared.ui.components
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.LocalInferenceCapability
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.answerForLog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
@@ -90,7 +92,7 @@ class LocalLlmDiscoveryState(private val scope: CoroutineScope) {
                 LlmRead.Ok(ask())
             } catch (e: Exception) {
                 if (e is CancellationException && !currentCoroutineContext().isActive) throw e
-                PlatformLogger.w(TAG, "The search was not answered: ${e::class.simpleName}: ${e.message}")
+                PlatformLogger.w(TAG, "The search was not answered: ${errorForLog(e)}")
                 LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
             }
         }
@@ -214,7 +216,7 @@ fun LocalLlmServerDiscovery(
                     } else {
                         state.serverStartProgress = null
                         state.errorMessage = result.message
-                        PlatformLogger.e(TAG, "Failed to start server: ${result.message}")
+                        PlatformLogger.e(TAG, "Failed to start server: ${answerForLog(result.message)}")
                     }
                 }
             } catch (e: Exception) {
@@ -222,7 +224,7 @@ fun LocalLlmServerDiscovery(
                     state.isStartingServer = false
                     state.serverStartProgress = null
                     state.errorMessage = "Failed to start server: ${e.message}"
-                    PlatformLogger.e(TAG, "Server start failed: ${e.message}")
+                    PlatformLogger.e(TAG, "Server start failed: ${errorForLog(e)}")
                 }
             }
         }
@@ -687,7 +689,6 @@ private fun ServerModelPicker(
                     val isSelected = picked == model
                     val key = modelTagKey(model)
                     Surface(
-                        selected = isSelected,
                         onClick = { onPick(model) },
                         shape = RoundedCornerShape(8.dp),
                         color = if (isSelected) primaryColor.copy(alpha = 0.15f) else Color.Transparent,
@@ -703,8 +704,7 @@ private fun ServerModelPicker(
                         ) {
                             RadioButton(
                                 selected = isSelected,
-                                onClick = null, // The row is the button.
-                                modifier = Modifier.minimumInteractiveComponentSize(),
+                                onClick = { onPick(model) },
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = primaryColor
                                 )

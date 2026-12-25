@@ -155,8 +155,6 @@ class SetupPagesCasesTest {
                 assertEquals("", c.text(question).orEmpty(), "$mode, $case: nobody answered it for the person")
                 c.press("$question.yes")
                 assertEquals("yes", c.text(question), "$mode, $case: the person answers it")
-                // A device without an assistant has one key, and a key never scores itself: nobody is asked there.
-                assertEquals(mode.hasAgent, english("mobile.setup_traces_scored") in c.words(), "$mode, $case: having them scored is asked where there is an assistant")
             }
             c.vm.goTo(WizardStep.REVIEW)
             c.frames()

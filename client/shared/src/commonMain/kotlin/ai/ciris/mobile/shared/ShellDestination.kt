@@ -1,8 +1,6 @@
 package ai.ciris.mobile.shared
 
-import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import ai.ciris.mobile.shared.ui.nav.servesCommons
 
 /**
  * THE FIVE DESTINATIONS OF THE SHELL (CSD-149 §2.2), in the frame's order.
@@ -128,12 +126,9 @@ internal enum class ShellEntry(
     /** The entry's id in [Screen.MePage] and [Screen.MorePage]: its tag without `nav_me_` / `nav_more_`. */
     val id: String get() = tag.substringAfter("nav_${destination.id}_")
 
-    /**
-     * Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3), and Commons only
-     * on a device of an [edition] that serves its routes (CSD-070 §3).
-     */
-    fun cards(hasAgent: Boolean, edition: NodeEdition = NodeEdition.UNKNOWN): List<NavSurface> =
-        surfaces.filter { (hasAgent || !isAgentOnly(it)) && (it != NavSurface.Commons || servesCommons(edition)) }
+    /** Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3). */
+    fun cards(hasAgent: Boolean): List<NavSurface> =
+        surfaces.filter { hasAgent || !isAgentOnly(it) }
 
     /** Is [surface] drawn here only where an AI assistant is attached? */
     fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)

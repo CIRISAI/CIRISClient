@@ -51,8 +51,7 @@ title is `mobile.screen_trust_security`, "Trust & Security"
 (`TrustPage.kt`). One more way in: the trust shield in the AI assistant's
 conversation (`btn_trust_shield`, `InteractScreen.kt:1399`, wired to
 `Screen.Trust` at `CIRISApp.kt:3282-3285`), drawn only where that conversation
-is. It draws a level from the AI assistant's own answer alone, as this page
-does; beside one before 3.1 it reads "…". The screen is drawn only inside the destinations shell (`CIRISApp.kt:2601-2605`,
+is. The screen is drawn only inside the destinations shell (`CIRISApp.kt:2601-2605`,
 `:6389-6418`).
 
 ```yaml csd:shows
@@ -122,7 +121,7 @@ each software check two whose text is the state and the reason
 populated: {tag: "card_trust_check.device", renders: "this device's software check; with an AI assistant also its check, its level with a verdict line and what was and was not checked, the five tiers and the Verify Log, and the substrate components where the AI assistant listed them; then the versions the answer names and 'Learn more about CIRISVerify'"}
 empty:     {tag: text_trust_not_attempted, renders: "with an AI assistant, and an answer that says attestation was not attempted or has not finished once: the verdict line reads 'Pending - Attestation not yet started' (mobile.trust_status_pending) in grey, above the same five tiers. Not an empty page"}
 loading:   {tag: trust_loading, renders: "the progress affordance and mobile.trust_running, 'Running attestation checks...', in place of everything else"}
-error:     {tag: btn_trust_retry, renders: "the ErrorCard — surfaceError tone, mobile.state_read_failed (\"Couldn't read this\") with its second line (mobile.state_read_failed_body), and this retry button. It says nothing about the attestation, which nobody read"}
+error:     {tag: btn_trust_retry, renders: "the ErrorCard — surfaceError tone, mobile.trust_failed ('Attestation Failed'), the failure's English text, and this retry button. It says the attestation failed when the read did (gap read-failure-called-attestation-failed)"}
 ```
 
 The page's own tag, `state_trust_ladder`, carries which of `loading`, `error` and
@@ -195,9 +194,8 @@ yet.", which the page draws as its error card and reads again.
 
 **The page reads `mode`** (`isNode`). Node-only it draws this device's check, the
 CIRISVerify badge when it is sent, and the learn-more link: no level and no tiers,
-which such an install could never raise. The badge "AI assistant v…" is `agent_version`
-of the AI assistant's own answer, and is not drawn from this device's own answer, where
-that member is the node's release (`src/health.rs:671`). The badge "CIRISVerify
+which such an install could never raise. The badge "AI assistant v…" is drawn only
+with an AI assistant (gap `assistant-badge-is-node-version`). The badge "CIRISVerify
 v…" is `verify_version`, and there is none when the answer has no such member:
 `version` is the node's own release. Both are untagged and not modelled.
 
@@ -248,9 +246,6 @@ reads:
   #     no field of either name, so its answer passes both through (`merge`). `agent_manifest`, the same members for the
   #     AI assistant: pending (CIRISAgent), its name proposed. None of the three was seen on a node.
   #   ok: a 200 whose data says loaded: true. What the page branches on, and from whose answer:
-  #   assistants: it is the AI assistant's own answer, from /v1/agent/verify-status. false: this device answered for
-  #     itself, node-only or beside an AI assistant before 3.1; no level is made from that (VerifyStatusResponse's
-  #     deviceAnswer, said by the read and not by the answer).
   #   manifest: this device's own check, by `manifest.state`. absent: the answer has no such member (every node to
   #     0.7.6). unknown: a state this app does not list, or a member it cannot read (SoftwareManifest.parse).
   #   files_named: `manifest.files_failed` names files. Sent with a mismatch, to the owner's session or on the device
@@ -281,7 +276,6 @@ reads:
   verify:
     of: []
     carries:
-      assistants: {type: bool, facet: data}
       manifest: {type: enum, values: [absent, verified, files_match_with_caches, mismatch, not_registered, waiting, not_checkable, unknown], keyed_on: state}
       files_named: {type: bool, facet: data}
       attempted: {type: bool, facet: data}
@@ -318,9 +312,8 @@ reads:
       answer: {type: enum, values: [listed, refused, declined, limited, not_here], keyed_on: kind, served_by: agent}
 defs:
   answered: "verify = ok"
-  # The answered page's second half: only with an AI assistant is there a level (CIRISClient#638), and only from its own
-  # answer.
-  levelled: "verify = ok and mode = agent and verify.assistants"
+  # The answered page's second half: only with an AI assistant is there a level (CIRISClient#638).
+  levelled: "verify = ok and mode = agent"
   fabric_listed: "verify = ok and fabric = ok and fabric.answer = listed"
 ```
 
@@ -388,27 +381,20 @@ acts:
   - {id: poll, present: "(verify = ok and (verify.manifest = waiting or (mode = agent and verify.pending))) or (mode = agent and verify = failed)", effect: [{ask: verify}]}
   # The top bar's refresh: one GET with ?refresh=true, and what comes back is drawn. Disabled while a refresh or retry
   # is out.
-  - {id: refresh, enabled: "verify != pending", reason: mobile.state_loading, effect: [{ask: verify}], slots: [reason], was: {root: btn_trust_refresh, reason: btn_trust_refresh__reason}}
+  - {id: refresh, enabled: "verify != pending", reason: mobile.state_loading, effect: [{ask: verify}], was: btn_trust_refresh}
   # The error card's retry.
   - {id: retry, present: "verify = failed", effect: [{ask: verify}], was: btn_trust_retry}
   # A tier's header opens it, or closes it (ExpandableTierCard).
   - {id: open_tier, per: tier, present: levelled, effect: [{toggle: tier_open}], was: "item_tier_$level"}
-  # "Copy Diagnostics" in the fifth tier's opened content: copies diagnostic_info, or "Not reported"
-  # (mobile.trust_not_reported) when there is none. Drawn only in tier 5; the model checks
+  # "Copy Diagnostics" in the fifth tier's opened content: copies diagnostic_info, or the English words "No
+  # diagnostics" when there is none. Drawn only in tier 5; the model checks
   # one tier.
   - {id: copy_tier_log, present: "levelled and tier_open", effect: [], was: btn_l5_copy_diagnostics}
   # The Verify Log's header opens it.
   - {id: open_log, present: levelled, effect: [{toggle: log_open}], was: item_diagnostics_log}
   # The Verify Log's Copy: enabled only when the answer carries diagnostic_info, which only the AI assistant's answer
-  # can; off, it says why beside it. The clipboard is not the screen: no effect.
-  - {id: copy_log, present: levelled, enabled: "verify.diagnostics", reason: mobile.trust_not_reported, slots: [reason], effect: [], was: {root: btn_copy_diagnostics, reason: btn_copy_diagnostics__reason}}
-  # "What is this?" in an opened tier (ExplanationDropdown): opens what the level checks, why, and how. The text carries
-  # no tag, so the model does not follow it (no effect).
-  - {id: explain, per: tier, present: "levelled and tier_open", effect: [], was: "btn_trust_explain.$level"}
-  # The fourth tier's file sections (CollapsibleFileSection), one for each kind the answer names files of: match_all,
-  # match_disk, match_memory, unchecked, differ, unreadable, not_here, unexpected, missing. Each opens its paths, which
-  # carry no tag. The model checks one tier and does not say which kinds an answer has.
-  - {id: file_section, per: section, present: "levelled and tier_open", effect: [], was: [btn_trust_file_section.match_all, btn_trust_file_section.match_disk, btn_trust_file_section.match_memory, btn_trust_file_section.unchecked, btn_trust_file_section.differ, btn_trust_file_section.unreadable, btn_trust_file_section.not_here, btn_trust_file_section.unexpected, btn_trust_file_section.missing]}
+  # can. It says nothing about why it is off (gap copy-reason). The clipboard is not the screen: no effect.
+  - {id: copy_log, present: levelled, enabled: "verify.diagnostics", reason: mobile.trust_not_reported, effect: [], was: btn_copy_diagnostics}
   # The fourth tier's unified view (L4ContentUnified): a toggle over the files whose disk hash and AI
   # assistant's hash differ, and one over the files whose hash differs from the registry's, each drawn when its map is
   # not empty. Each opens a list of paths that carries no tag, which the model does not follow (no effect). Only the AI
@@ -428,9 +414,9 @@ question is out the page is the loading card and nothing of an earlier answer is
 drawn; Refresh is disabled and says why. When no answer can be read, the page is
 the error card with Retry. When
 an answer is read, the page draws this device's check and the learn-more link; with
-an AI assistant also its check, and from its own answer the summary, the five tiers and
-the Verify Log with its Copy (enabled only when the answer carries a log), and, if it
-listed them, the substrate components. An opened tier also draws the hosts' notes and the
+an AI assistant also its check, the summary, the five tiers, the Verify Log with its
+Copy (enabled only when the answer carries a log) and, if it listed them, the
+substrate components. An opened tier also draws the hosts' notes and the
 file-mismatch toggles the answer calls for. An opened tier and an opened log close
 when the page next draws the loading or error card, as the Kotlin forgets them
 there. The timed read is modelled as the same ask, which drops the answer first; the
@@ -453,7 +439,10 @@ acts:
 *Why it is a draft.* The back arrow is in the Kotlin and is drawn in no state a
 person can reach: this page is drawn only inside the shell, whose top bar draws
 no navigation icon. As a gated act it would be one never present (L9). *What
-moves it.* Nothing; deleting it from `TrustPage.kt` deletes its entry.
+moves it.* Nothing; deleting it from `TrustPage.kt` deletes its entry. The file
+sections of L4 (`CollapsibleFileSection`) and the explanation toggles of every tier
+(`ExplanationDropdown`) build their tags from a transformed title that the gate does
+not read; both are part of `tier_detail`.
 
 ### 2.2 A software check (one component, drawn for each part)
 
@@ -510,8 +499,8 @@ last one, and no sentence promises more.
 |---|---|---|---|
 | node-only, to 0.7.6 | "Not reported" | not drawn | none |
 | node-only, 0.7.7 and later | its state | not drawn | none |
-| AI assistant before 3.1 (its 404, then the node's answer), to 0.7.6 | "Not reported" | "Not reported" | none: this device's answer makes no level, no tiers and no Verify Log |
-| AI assistant before 3.1, 0.7.7 and later | its state | "Not reported" | none |
+| AI assistant before 3.1 (its 404, then the node's answer), to 0.7.6 | "Not reported" | "Not reported" | 1: the self-check passed, L2 to L4 not reported. "Nothing was found wrong." (gap `level-beside-an-older-assistant`) |
+| AI assistant before 3.1, 0.7.7 and later | its state | "Not reported" | 0, read from this device's answer, whose `binary_ok` is false because it ran no self-check (gap `level-beside-an-older-assistant`) |
 | 3.1.0 on a desktop, version registered, no identity key | as the node above | files match | 4, "AI assistant validated - Awaiting identity confirmation"; L1 not checked |
 | 3.1.0 on a desktop, version not registered | as the node above | no published record found | 3, "Nothing was found wrong."; L1 and L4 not checked |
 | 3.1.0 on a desktop, files differ | as the node above | files differ, and which | 3, "Issues Detected" |
@@ -560,7 +549,7 @@ assistant's code, and one never checked holds the level at 3, whatever level 5 s
 | | any | its own check needs attention (a withdrawn or refused record) | incomplete | holds |
 | 5: `registry_key_status` | any | active | passed | passes |
 | | any | inactive, revoked, expired, invalid | failed | stops |
-| | any | `not_found` | "None", neutral | holds at 4 |
+| | any | `not_found` | as sent, neutral | holds at 4 |
 | | any | `not_checked`, any other word / absent | pending / not reported | level 5 is not passed |
 | 5: `audit_ok` | any | true / false / absent | passed / failed / not reported | passes / stops / level 5 is not passed |
 
@@ -595,6 +584,12 @@ entry in the same commit.
   issue: 'CIRISClient#722'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/EpistemicNav.kt
   open_while: 'labelKey = "nav\.surface\.trust"'
+- id: read-failure-called-attestation-failed
+  card: 'a read that could not be read is the error state: "Couldn''t read this" and its second line (mobile.state_read_failed, mobile.state_read_failed_body). It says nothing about the attestation, which nobody read'
+  code: 'getVerifyStatus catches every failure (no answer, a timeout, any status but 200, a body with no data) and returns loaded = false with the message, and the page draws that, and a 200 that says loaded: false, as ErrorCard: "Attestation Failed" (mobile.trust_failed) over the English exception text. Since #618, with the mode probed as with an AI assistant, that includes the node''s 502 when its AI assistant does not answer and the AI assistant''s 401 (its owner''s stop; the read sends no session) or 429, none of them about the attestation'
+  issue: 'CIRISClient#695'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_while: 'text = localizedString\("mobile\.trust_failed"\)'
 - id: poll-keeps-answer
   card: 'the timed read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the page is the loading card on every timed read'
   code: 'while a check is waiting the page asks again and keeps the last answer drawn while that read is out; the answer replaces it, so a timed read that fails draws the error card and one that succeeds the page again, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
@@ -602,12 +597,36 @@ entry in the same commit.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TrustPagePoll.kt
   open_while: 'pace\.pause\(paceMs'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: copy-reason
+  card: 'the Verify Log''s Copy, disabled while the answer has no log, says why beside it (mobile.trust_not_reported)'
+  code: 'Copy is a greyed TextButton with no words; "Not reported" is drawn only inside the opened log'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_while: 'enabled = !diagnostics\.isNullOrEmpty\(\)'
+- id: assistant-badge-is-node-version
+  card: 'what is drawn as the AI assistant''s version is the AI assistant''s own report (CC 3.4.5: a running configuration is a self-report)'
+  code: 'with an AI assistant attached the page draws "AI assistant v{version}" (mobile.trust_agent_ver) from agent_version. Where the node''s answer is read with an AI assistant (one before 3.1, after its 404; or before the mode is probed, after a refusal) that is the node''s own version (CIRISServer v0.7.5 src/health.rs:671, env!("CARGO_PKG_VERSION")). From the AI assistant''s 3.1 answer it is the AI assistant''s (agent_version is not node-owned, CIRISAgent 3.1 routes/verify_status.py:30-35)'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_while: 'mobile\.trust_agent_ver'
+  blocked_on: 'CIRISServer: agent_version on GET /v1/system/verify-status carries the node''s version; an AI assistant from 3.1 answers /v1/agent/verify-status, so this is left for one before 3.1'
+- id: words-built-in-code
+  card: 'every word the page draws, speaks or copies is in the person''s language, from the bundle'
+  code: 'the tier titles ("Binary Loaded", "Environment", "Registry Network", "Registry & Audit"), the checks lines, every explanation, the detail rows'' labels and values ("Registry Key", "Audit Trail", "Verified", "Pending"), "Verify Log", "Level Debug"''s rows, the icons'' spoken labels ("Back", "Refresh") and the words "No diagnostics" that the fifth tier''s Copy puts on the clipboard are English literals'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_while: '"Binary Loaded"|text = "Verify Log"|"No diagnostics"'
+- id: level-beside-an-older-assistant
+  card: 'a level is drawn from the AI assistant''s own answer; this device''s answer alone makes none (section 2.2)'
+  code: 'beside an AI assistant before 3.1, whose /v1/agent/verify-status is a 404, the ladder is computed from this device''s own answer: level 1 to 0.7.6, and on 0.7.7 and later level 0 of 5, beside "Nothing was found wrong."'
+  issue: 'CIRISClient#722'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt
+  open_while: 'val ladder = TrustLadder\.of\(status, deviceAttestationResult, deviceAttestationLoading\)\s*TrustSummaryCard\(status, ladder\)'
 ```
 
-**What stays as it is sent.** Every word of the page is from the bundle but three kinds
-of names, drawn as they are: the parts' own (CIRISVerify, TPM 2.0, Secure Enclave, Play
-Integrity, App Attest and Google's verdicts, DNS, HTTPS), file paths, and in "Level Debug"
-and the Verify Log the answer's members by their wire names with the values as sent.
+Strings that exist and fit the entries above: `mobile.state_read_failed` and
+`mobile.state_read_failed_body` for `error`, `mobile.state_loading` for `loading`
+and Refresh's reason.
 
 ## 3. Contracts (who)
 
@@ -775,12 +794,16 @@ different things on one destination, and neither is the one about people (gap
   draws nothing either.
 * **The AI assistant's attestation is not read before 3.1.** CIRISAgent v3.0.13
   answers `/v1/agent/verify-status` with a 404, so the page reads the node's answer,
-  the device check never starts and no level is drawn (§2.2).
-* **Four different answers are one error card.** With an AI assistant a 502 from the
-  node when its AI assistant does not answer, the AI assistant's 401 while its owner's
-  stop stands (the read sends no session), its 429, and its 200 that says
-  `loaded: false` ("The device check has not finished yet.") are each "Couldn't read
-  this": `getVerifyStatus` catches everything and returns `loaded=false`, so the page
-  does not know which it was.
+  the device check never starts and levels 2 to 5 stay not reported (§2.1).
+* **A read failure is called an attestation failure.** `getVerifyStatus`
+  catches everything and returns `loaded=false` with the message; the page does
+  draw its error card for it (an earlier version of this card said the error
+  state never fires), but as "Attestation Failed" (gap
+  `read-failure-called-attestation-failed`). With an AI assistant there are
+  more ways in since #618: a 502 from the node when its AI assistant does not
+  answer, the AI assistant's 401 while its owner's stop stands (the read sends
+  no session) or its 429, and its 200 that says
+  `loaded: false` ("The device check has not finished yet.") are each drawn
+  so, where the node's own answer was read before.
 * Node side: hardware type is hard-coded `SOFTWARE_ONLY` (v0.7.5
   `compose.rs:1171-1174`), so `max_level` never exceeds 2.

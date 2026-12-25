@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.folderForLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -97,7 +99,7 @@ class SuppliedMedia(
         val description = checkFile(kind, path)
         named.update { it + (kind to path) }
         _refusals.update { it - kind }
-        PlatformLogger.i(TAG, "[supplied] ${kind.wire} = $path ($description)")
+        PlatformLogger.i(TAG, "[supplied] ${kind.wire} = ${folderForLog(path)} ($description)")
         return description
     }
 
@@ -142,7 +144,7 @@ class SuppliedMedia(
         var path: String? = null
         return try {
             path = pathFor(kind) ?: return Supply.None
-            block(path).also { PlatformLogger.i(TAG, "[supplied] ${kind.wire} from $path: ${it.description}") }
+            block(path).also { PlatformLogger.i(TAG, "[supplied] ${kind.wire} from ${folderForLog(path)}: ${it.description}") }
         } catch (e: SuppliedMediaException) {
             refused(kind, e)
             Supply.Refused(path, e.reason, e.message ?: e.reason.token)
@@ -150,7 +152,7 @@ class SuppliedMedia(
     }
 
     private fun refused(kind: SuppliedKind, e: SuppliedMediaException) {
-        PlatformLogger.w(TAG, "[supplied] ${kind.wire} refused: ${e.message}")
+        PlatformLogger.w(TAG, "[supplied] ${kind.wire} refused: ${errorForLog(e)}")
         _refusals.update { it + (kind to (e.message ?: e.reason.token)) }
     }
 

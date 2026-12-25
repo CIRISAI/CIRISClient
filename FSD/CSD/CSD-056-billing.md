@@ -87,7 +87,7 @@ Google ID token it spends at the hosted proxy has lapsed (`routes/billing.py`,
 `_AUTH_FAILURE_CATEGORIES`). That token lasts an hour, and on desktop setup
 writes it only once (CIRISClient#172). It is not the session, so it never
 signs the person out of an agent that is answering them (CIRISClient#171):
-`TokenManager.billingCredentialStale` is its own flag, `BillingState.credentialStale` its own state, and the
+`TokenManager.billingCredentialStale` is its own flag, `BillingViewModel.billingCredentialStale` its own state, and the
 banner above (`BillingCredentialBanner`) is non-blocking and renews the token
 in place: the native picker on Android/iOS; on desktop the browser hand-off
 (`BrowserSignIn.kt`), whose `id_token` is written through `EnvFileUpdater` to
@@ -228,17 +228,10 @@ purchase needs (`mobile.billing_purchase_sign_in_first`).
 
 ```yaml csd:inputs
 local:
-  # What the store or the redeem answered last (BillingViewModel.handlePurchaseResult): about the purchase just made, or
-  # about an earlier payment that was redeemed again. Every answer sets it, so a later one takes the place of the one
-  # before; a store sheet that was closed leaves it, and the next Buy resets it. With two payments that wait for their
-  # credits it is the last answer's line: the warning about one can go while that one is still not credited. It outlives
-  # the visit, because a payment that was taken and not credited stays so. Only `credited` goes with the visit, once the
-  # balance can't be the old one any more (reads.credits). `declined` and not `refused`: the store's no and the redeem's
-  # `error` are sentences, not ids (routes/billing.py:1072-1077).
-  # Each value is more than one thing, and the line says which, by the sentence it carries.
-  #   credited: the payment was taken and the credits were added, with their number (the redeem's credits_added,
-  #     mobile.billing_purchase_credited_count), or without one where the redeem names none
-  #     (mobile.billing_purchase_credited). The redeem's new_balance is not drawn: the balance is the read's.
+  # What the last purchase came to, when it was not a clean redeem. Reset by the next Buy, and by nothing else: it
+  # outlives the visit, because a payment that was taken and not credited stays so. `declined` and not `refused`: the
+  # store's no and the redeem's `error` are sentences, not ids (routes/billing.py:1072-1077).
+  # Both values are more than one thing for money, and the line says which, by the sentence it carries.
   #   declined: the STORE's no, nothing was charged (mobile.billing_purchase_not_taken; _sign_in_first where the store
   #     was not even opened), or the REDEEM's no after the store took the payment, the credits were not added
   #     (mobile.billing_purchase_not_credited; that includes the billing service being unreachable, which the AI
@@ -246,7 +239,7 @@ local:
   #   unknown: the payment was taken and the redeem got no answer (mobile.billing_purchase_credit_unknown), or the
   #     store did not say whether it took one (mobile.billing_purchase_store_silent). A purchase the store holds as
   #     pending is neither, and isn't modelled apart: its line is mobile.billing_purchase_pending.
-  purchase_result: {type: enum, values: [none, credited, declined, unknown]}
+  purchase_result: {type: enum, values: [none, declined, unknown]}
   # What the last renewal of the billing credential came to, when it did not renew it. Reset by the next press.
   # `refused` is the device's refusal of the hand-off, by its reason_id (BillingCredentialRefreshOutcome.Refused): the
   # bundle's sentence for that id, or mobile.billing_refresh_not_done.
@@ -255,12 +248,7 @@ reads:
   # GET /v1/api/billing/credits, the AI assistant's (CIRISAgent v3.0.13 routes/billing.py:643-724; the router's prefix
   # is /api/billing, :30, mounted under /v1, app.py:361-364, :392; AuthObserverDep, the lowest role). The app sends it to
   # the device, which passes every route it does not serve to its AI assistant (CIRISServer v0.7.5
-  # src/compose.rs:1612-1625). Asked on every device, when the screen opens and on Refresh (BillingViewModel.loadBalance),
-  # and twice after a purchase that was credited or may have been: at once, and 20 s later (KEPT_BALANCE_MS). The AI
-  # assistant answers from a copy of the billing service's answer for 15 s, a redeem leaves that copy as it is, and a read
-  # that was out during the redeem may take 5 s (CIRISAgent v3.1.1 resource_monitor/ciris_billing_provider.py:54,
-  # :396-400, :660-664; routes/billing.py:548). So the first of the two, and a Refresh or a new visit before the second,
-  # can still give the balance from before the redeem.
+  # src/compose.rs:1612-1625). Asked on every device, when the screen opens and on Refresh (BillingViewModel.loadBalance).
   #   balance: 200 CreditStatusResponse (billing.py:125-134): credits_remaining, free_uses_remaining,
   #     daily_free_uses_remaining, plan_name. From the hosted billing provider (plan "CIRIS Mobile", :627-640), the
   #     one-free-use provider (plan "free", :387-411) or the billing backend in server mode (plan as it sends it,
@@ -328,8 +316,7 @@ writes:
   # handles, with success false and an `error` sentence when no provider is configured (:1005-1016), the backend
   # refused or could not be reached (:1072-1074: _billing_post turns both into an HTTPException, :262-278) or the
   # request itself failed (:1075-1077). iOS redeems at billing.ciris.ai instead (above).
-  #   applied: the store took the money and the redeem answered success (credits_added, new_balance). The line says so,
-  #     and the balance is asked again.
+  #   applied: the store took the money and the redeem answered success (credits_added, new_balance).
   #   refused: the store declined (nothing charged), or, after the store took the money, the redeem answered success
   #     false or a 401 (charged, not credited). See purchase_result.
   #   unknown: the store took the money and the redeem got no answer (a timeout, a 5xx, the device's 502), or the store
@@ -354,7 +341,7 @@ writes:
   # (BillingCredentialRefresh.kt, adoptBillingIdToken). The native picker on Android and iOS; on desktop the browser
   # hand-off, whose id_token comes from GET /v1/auth/oauth/handoff on the device (CSD-081's row). Signs no row; a
   # renewal replaces a token and can be made again, so it takes one step. Runs past its press: the banner says it is
-  # waiting until it ends (BillingState.renewing). No Stop.
+  # waiting until it ends (billingRefreshInProgress). No Stop.
   #   applied: Refreshed. refused: the device refused the hand-off, by its reason_id (desktop only: the native picker
   #   reaches no route); a hand-off that carries no id_token (ciris-server < 0.5.177) is drawn by the client's own name
   #   for it, mobile.billing_refresh_node_too_old, which is no id of the device's. unknown: timed out or the sign-in
@@ -425,8 +412,8 @@ instances:
       populated: has_packages
   # One package, shown and not pressed: its name, its description and its price, in the store's words.
   - {id: package, primitive: ItemRow, of: store, per: package, present: "shop and has_packages", was: "row_billing_package.${product.id}"}
-  # What the last answer about a purchase was: credited, refused by the store or the redeem, or not known.
-  - {id: purchase_outcome, primitive: FieldRow, present: "purchase_result in [credited, declined, unknown]"}
+  # The last purchase that was not a clean redeem: refused by the store or the redeem, or not known.
+  - {id: purchase_outcome, primitive: FieldRow, present: "purchase_result in [declined, unknown]"}
   # The platform store's purchase sheet (Google Play, the App Store): the package, its price, the account, and the
   # store's own Buy and cancel. Drawn by the store over the app, not by this client: its tags are the model's and are
   # in no tree a flow reads, on any platform (§2.1, "The store's sheet is modelled, and no flow reaches it").
@@ -435,7 +422,7 @@ instances:
     while: "shop and has_packages"
     confirm:
       - issue: purchase
-        on_ok:      [{set: {purchase_result: credited}}, {ask: credits}]
+        on_ok:      [{ask: credits}]
         on_refused: [{set: {purchase_result: declined}}]
         on_fail:    [{set: {purchase_result: unknown}}, {ask: credits}]
     cancel: []
@@ -449,12 +436,9 @@ acts:
   - {id: entry, present: "credits = idle", effect: [{ask: credits}, {ask: tokens}, {ask: store}]}
   # Not a press: the token layer changes a flag and the view model takes it (the two collectors).
   - {id: tokens_change, present: "tokens in [ok, failed]", effect: [{ask: tokens}]}
-  # Not a press: 20 s after a purchase that was credited or may have been, the balance is asked once more, when no copy
-  # of it from before the redeem is kept any more (reads.credits). Neither a Refresh nor a new visit ends the wait.
-  - {id: balance_again, present: "purchase_result in [credited, unknown] and credits in [ok, failed]", effect: [{ask: credits}]}
   # Refresh in the page's bar: asks the balance and the store again. It stands and waits while either is out, and it is
   # not drawn on a device with no AI assistant.
-  - {id: refresh, present: "not no_billing", enabled: "credits in [ok, failed] and not (shop and store = pending)", reason: mobile.state_loading, slots: [reason], effect: [{ask: credits}, {ask: store}]}
+  - {id: refresh, present: "not no_billing", enabled: "credits in [ok, failed] and not (shop and store = pending)", reason: mobile.state_loading, effect: [{ask: credits}, {ask: store}]}
   # The session banner's door: the shell's sign-in (Login on a desktop; on a phone, the sign-in sheet over the app,
   # CIRISApp.kt sessionEndedOnPhone).
   - {id: sign_in_again, present: session_dead, effect: [{leave: true}]}
@@ -511,10 +495,7 @@ that says whose no it was: the store's, when nothing was charged, or the
 redeem's, when the payment was taken and the credits were not added. A purchase
 whose redeem got no answer says the outcome is not known and asks the balance
 again, since the credits may already be there. Both of these, and the line for a
-payment the store has not taken yet, say not to buy again. A purchase that was
-credited says so too, with the number of credits, because the balance can still
-be the old one for some seconds: the page asks it again by itself, and nobody is
-left to buy a second time in doubt. Nothing on this screen
+payment the store has not taken yet, say not to buy again. Nothing on this screen
 undoes a purchase, and the card draws no copy that says one can be.
 
 **The back arrow is a draft.** The fence below is not checked by the gate, which

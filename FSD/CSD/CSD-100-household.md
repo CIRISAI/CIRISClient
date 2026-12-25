@@ -44,7 +44,7 @@ rules that decide trust here". A second "Household" card beside it would be the
 same idea under another name. So `LayerHubScreen` takes a `familyContent` slot,
 and for the Family scope the household panel (`HouseholdPanel`,
 `ui/screens/HouseholdsScreen.kt`) comes first, under the invitee's inbox
-(CSD-106) and above the delegations card. The frame tag `card_layer_hub_page` and
+(CSD-106) and above the delegations card. The frame tag `layer_hub_family` and
 `nav_epistemic_layer_family` are the hub's (CSD-050).
 
 **Where it is reached.** The grid's Family › Rules that opened it was deleted
@@ -1093,7 +1093,7 @@ node where the owner is in no household:
 ```yaml
 expect:
   state: empty
-  visible: [card_layer_hub_page, households_empty, card_household_create, input_household_name, btn_household_create_submit]
+  visible: [layer_hub_family, households_empty, card_household_create, input_household_name, btn_household_create_submit]
 ```
 
 Form one (`input_household_name` → "Flow household", `btn_household_create_submit`):

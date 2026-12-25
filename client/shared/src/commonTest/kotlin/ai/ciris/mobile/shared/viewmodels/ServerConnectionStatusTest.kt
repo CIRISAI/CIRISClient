@@ -38,6 +38,8 @@ class ServerConnectionStatusTest {
             "https://node.example:4243/" to "https://node.example:4243",
             "[::1]:4243" to "http://[::1]:4243",
             "node.example:9000/ciris" to "http://node.example:9000/ciris",
+            "https://node.example:4243/?ticket=abc123" to "https://node.example:4243",
+            "node.example:9000/ciris#setup=abc123" to "http://node.example:9000/ciris",
         )
         for ((typed, address) in asked) assertEquals(address, addressOf(typed), typed)
     }

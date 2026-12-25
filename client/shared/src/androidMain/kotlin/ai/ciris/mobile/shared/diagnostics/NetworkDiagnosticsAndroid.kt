@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.diagnostics
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import android.util.Log
 import kotlinx.coroutines.*
 import java.net.HttpURLConnection
@@ -58,7 +59,7 @@ object NetworkDiagnosticsAndroid {
         log("========== Results Summary ==========")
         results.forEach { r ->
             val status = if (r.success) "OK" else "FAIL"
-            log("[$status] ${r.name}: ${r.durationMs}ms - ${r.error ?: r.response?.take(80) ?: "no response"}")
+            log("[$status] ${r.name}: ${r.durationMs}ms - ${r.error ?: r.response ?: "no response"}")
         }
         log("=====================================")
 
@@ -81,8 +82,8 @@ object NetworkDiagnosticsAndroid {
             if (responseCode == 200) {
                 val body = connection.inputStream.bufferedReader().readText()
                 connection.disconnect()
-                log("  OK ($duration ms): ${body.take(100)}...")
-                DiagResult(name, true, duration, body.take(200))
+                log("  OK ($duration ms): ${body.length} characters")
+                DiagResult(name, true, duration, "${body.length} characters")
             } else {
                 connection.disconnect()
                 log("  FAIL ($duration ms): HTTP $responseCode")
@@ -90,8 +91,8 @@ object NetworkDiagnosticsAndroid {
             }
         } catch (e: Exception) {
             val duration = System.currentTimeMillis() - start
-            log("  ERROR ($duration ms): ${e::class.simpleName}: ${e.message}")
-            DiagResult(name, false, duration, error = "${e::class.simpleName}: ${e.message}")
+            log("  ERROR ($duration ms): ${errorForLog(e)}")
+            DiagResult(name, false, duration, error = errorForLog(e))
         }
     }
 
@@ -109,14 +110,9 @@ object NetworkDiagnosticsAndroid {
 
             // 401/404 still means reachable
             if (responseCode in 200..499) {
-                val body = try {
-                    connection.inputStream.bufferedReader().readText()
-                } catch (e: Exception) {
-                    "(no body)"
-                }
                 connection.disconnect()
-                log("  OK ($duration ms): HTTP $responseCode - ${body.take(80)}...")
-                DiagResult(name, true, duration, "HTTP $responseCode: ${body.take(100)}")
+                log("  OK ($duration ms): HTTP $responseCode")
+                DiagResult(name, true, duration, "HTTP $responseCode")
             } else {
                 connection.disconnect()
                 log("  FAIL ($duration ms): HTTP $responseCode")
@@ -124,8 +120,8 @@ object NetworkDiagnosticsAndroid {
             }
         } catch (e: Exception) {
             val duration = System.currentTimeMillis() - start
-            log("  ERROR ($duration ms): ${e::class.simpleName}: ${e.message}")
-            DiagResult(name, false, duration, error = "${e::class.simpleName}: ${e.message}")
+            log("  ERROR ($duration ms): ${errorForLog(e)}")
+            DiagResult(name, false, duration, error = errorForLog(e))
         }
     }
 

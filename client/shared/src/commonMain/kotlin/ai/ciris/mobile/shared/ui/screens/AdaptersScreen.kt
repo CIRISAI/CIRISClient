@@ -6,7 +6,6 @@ import ai.ciris.mobile.shared.models.AdapterDetailsData
 import ai.ciris.mobile.shared.models.collectedSummary
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.utils.DisplayNames
@@ -19,6 +18,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -68,8 +68,6 @@ fun AdaptersScreen(
     expandedAdapterIds: Set<String>,
     adapterDetails: Map<String, AdapterDetailRead>,
     onReloadAdapter: (String) -> Unit,
-    /** The sheet in front of a removal opens: what the last reload or removal came to is no longer said. */
-    onAskRemove: () -> Unit,
     onRemoveAdapter: (String) -> Unit,
     onToggleExpanded: (String) -> Unit,
     onEditConfig: (String) -> Unit,
@@ -114,7 +112,7 @@ fun AdaptersScreen(
             if (listFailure !is ReadFailure.NotOnThisNode) FloatingActionButton(
                 onClick = { showAddMenu = true },
                 containerColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testableWithHandler("btn_add_menu") { showAddMenu = true }
+                modifier = Modifier.testableClickable("btn_add_menu") { showAddMenu = true }
             ) {
                 Icon(
                     imageVector = CIRISIcons.add,
@@ -166,7 +164,7 @@ fun AdaptersScreen(
                                     details = adapterDetails[adapter.id],
                                     onToggleExpand = { onToggleExpanded(adapter.id) },
                                     onReload = { onReloadAdapter(adapter.id) },
-                                    onRemove = { onAskRemove(); showRemoveDialog = adapter },
+                                    onRemove = { showRemoveDialog = adapter },
                                     onEditConfig = { onEditConfig(adapter.type.lowercase()) },
                                     onReauth = { onReauthAdapter(adapter.type.lowercase(), adapter.authStepId) }
                                 )
@@ -338,7 +336,7 @@ fun AdaptersScreen(
             dismissButton = {
                 TextButton(
                     onClick = { showAddMenu = false },
-                    modifier = Modifier.testableWithHandler("btn_add_menu_cancel") { showAddMenu = false }
+                    modifier = Modifier.testableClickable("btn_add_menu_cancel") { showAddMenu = false }
                 ) {
                     Text(localizedString("mobile.common_cancel"))
                 }
@@ -380,7 +378,7 @@ private fun AdaptersCount(listed: Int?) {
     }
 }
 
-/** What the last reload or removal came to: it stays until the next reload, the question before a removal, or a refresh. */
+/** What the last reload or removal came to: it stays until the next one or a refresh. */
 @Composable
 private fun AdapterActLine(note: AdapterActNote) {
     val named = mapOf("name" to note.adapter)
@@ -457,6 +455,7 @@ private fun AdapterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 72.dp)  // Minimum touch target height
+                    .clickable { onToggleExpand() }
                     .testableClickable("btn_adapters_expand.$key") { onToggleExpand() }
                     .padding(20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -555,7 +554,7 @@ private fun AdapterCard(
                     }
                     Button(
                         onClick = onReauth,
-                        modifier = Modifier.testableWithHandler("btn_adapters_reauth.$key") { onReauth() },
+                        modifier = Modifier.testableClickable("btn_adapters_reauth.$key") { onReauth() },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
                         )
@@ -600,7 +599,7 @@ private fun AdapterCard(
                         )
                         TextButton(
                             onClick = onEditConfig,
-                            modifier = Modifier.testableWithHandler("btn_adapters_edit_config.$key") { onEditConfig() },
+                            modifier = Modifier.testableClickable("btn_adapters_edit_config.$key") { onEditConfig() },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Icon(
@@ -627,7 +626,7 @@ private fun AdapterCard(
             ) {
                 OutlinedButton(
                     onClick = onReload,
-                    modifier = Modifier.weight(1f).testableWithHandler("btn_adapters_reload.$key") { onReload() }
+                    modifier = Modifier.weight(1f).testableClickable("btn_adapters_reload.$key") { onReload() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.refresh,
@@ -642,7 +641,7 @@ private fun AdapterCard(
                 if (adapter.hasAuthStep && !adapter.needsReauth) {
                     OutlinedButton(
                         onClick = onReauth,
-                        modifier = Modifier.weight(1f).testableWithHandler("btn_adapters_reauth.$key") { onReauth() }
+                        modifier = Modifier.weight(1f).testableClickable("btn_adapters_reauth.$key") { onReauth() }
                     ) {
                         Icon(
                             imageVector = CIRISIcons.refresh,
@@ -656,7 +655,7 @@ private fun AdapterCard(
 
                 OutlinedButton(
                     onClick = onRemove,
-                    modifier = Modifier.weight(1f).testableWithHandler("btn_adapters_remove.$key") { onRemove() },
+                    modifier = Modifier.weight(1f).testableClickable("btn_adapters_remove.$key") { onRemove() },
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )

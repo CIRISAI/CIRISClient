@@ -63,7 +63,7 @@ private fun chooseFileOnEdt(mimeTypes: List<String>): File? {
         } catch (t: Throwable) {
             PlatformLogger.w(
                 "FilePicker",
-                "file picker failed (${t::class.simpleName}: ${t.message}) — treating as cancelled",
+                "file picker failed (${errorForLog(t)}) — treating as cancelled",
             )
         }
     }
@@ -71,7 +71,7 @@ private fun chooseFileOnEdt(mimeTypes: List<String>): File? {
         if (SwingUtilities.isEventDispatchThread()) body.run() else SwingUtilities.invokeAndWait(body)
         picked[0]
     } catch (t: Throwable) {
-        PlatformLogger.w("FilePicker", "file picker dispatch failed: ${t.message}")
+        PlatformLogger.w("FilePicker", "file picker dispatch failed: ${errorForLog(t)}")
         null
     }
 }
@@ -114,7 +114,7 @@ private fun readDesktopFile(file: File): Any? {
             sizeBytes = sizeBytes
         )
     } catch (e: Exception) {
-        println("[FilePicker] Failed to read file: ${e.message}")
+        println("[FilePicker] Failed to read file: ${errorForLog(e)}")
         null
     }
 }
@@ -150,6 +150,6 @@ private fun streamFromFile(file: File): PickedFileStream? = try {
         open = { file.inputStream().toByteReadChannel() },
     )
 } catch (e: Exception) {
-    PlatformLogger.w("FilePicker", "Could not open the file: ${e.message}")
+    PlatformLogger.w("FilePicker", "Could not open the file: ${errorForLog(e)}")
     null
 }

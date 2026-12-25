@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 121468 distinct states with this model; TLC
+   The Python explorer reaches 55868 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,7 +15,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_agent_mode(s) == [s EXCEPT !.r_agent_mode = "pending", !.c_agent_mode_kind = "-", !.c_agent_mode_disk = "-"]
-Ask_aggregate(s) == [s EXCEPT !.r_aggregate = "pending", !.c_aggregate_kind = "-"]
+Ask_aggregate(s) == [s EXCEPT !.r_aggregate = "pending"]
 Ask_delegations(s) == [s EXCEPT !.r_delegations = "pending", !.c_delegations_authority = "-"]
 Ask_fold(s) == [s EXCEPT !.r_fold = "pending", !.c_fold_kind = "-", !.c_fold_standing = "-", !.c_fold_any = "-", !.q_fold_subject = IF s.l_subject = "blank" THEN "blank" ELSE "same"]
 Ask_identity(s) == [s EXCEPT !.r_identity = "pending", !.c_identity_kind = "-"]
@@ -56,7 +56,6 @@ Init == st =
          c_agent_mode_kind |-> "-",
          c_agent_mode_disk |-> "-",
          r_aggregate |-> "idle",
-         c_aggregate_kind |-> "-",
          r_delegations |-> "idle",
          c_delegations_authority |-> "-",
          r_fold |-> "idle",
@@ -80,12 +79,12 @@ Answer_agent_mode ==
     /\ \/ st' = Norm([st EXCEPT !.r_agent_mode = "failed"])
        \/ \E a \in Answers_agent_mode : st' = Norm([st EXCEPT !.r_agent_mode = "ok", !.c_agent_mode_kind = a.kind, !.c_agent_mode_disk = a.disk])
 
-Answers_aggregate == {a \in [kind : {"held", "initializing", "refused", "declined", "limited", "not_here"}] : TRUE}
+Answers_aggregate == {0}
 
 Answer_aggregate ==
     /\ st.r_aggregate = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_aggregate = "failed"])
-       \/ \E a \in Answers_aggregate : st' = Norm([st EXCEPT !.r_aggregate = "ok", !.c_aggregate_kind = a.kind])
+       \/ \E a \in Answers_aggregate : st' = Norm([st EXCEPT !.r_aggregate = "ok"])
 
 Answers_delegations == {a \in [authority : {"one", "several", "none_held", "unreadable", "not_supplied"}] : TRUE}
 
@@ -150,12 +149,6 @@ Press_open_hub ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
-Press_copy_federation_id ==
-    /\ st.sheet = "none"
-    /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_fold_read ==
     /\ st.sheet = "none"
     /\ (st.l_deciding = "none")
@@ -199,7 +192,6 @@ Next ==
     \/ Press_read
     \/ Press_read_aggregate
     \/ Press_open_hub
-    \/ Press_copy_federation_id
     \/ Press_fold_read
     \/ Press_honour
     \/ Press_decline
@@ -242,39 +234,6 @@ Inv_L3_identity_honest_zero ==
     /\ (((st.r_identity = "ok") /\ (st.c_identity_kind = "not_mounted")) => st.r_identity = "ok")
     /\ (((st.r_identity = "ok") /\ (st.c_identity_kind = "unnamed")) => st.r_identity = "ok")
     /\ (((st.r_identity = "ok") /\ (st.c_identity_kind = "named")) => st.r_identity = "ok")
-Inv_L2_federation_id_exactly_one_state ==
-    TRUE =>
-    /\ ((st.r_aggregate = "idle") \/ (st.r_aggregate = "pending") \/ (st.r_aggregate = "failed") \/ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})) \/ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")) \/ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")) \/ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-    /\ ~((st.r_aggregate = "idle") /\ (st.r_aggregate = "pending"))
-    /\ ~((st.r_aggregate = "idle") /\ (st.r_aggregate = "failed"))
-    /\ ~((st.r_aggregate = "idle") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})))
-    /\ ~((st.r_aggregate = "idle") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")))
-    /\ ~((st.r_aggregate = "idle") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")))
-    /\ ~((st.r_aggregate = "idle") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-    /\ ~((st.r_aggregate = "pending") /\ (st.r_aggregate = "failed"))
-    /\ ~((st.r_aggregate = "pending") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})))
-    /\ ~((st.r_aggregate = "pending") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")))
-    /\ ~((st.r_aggregate = "pending") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")))
-    /\ ~((st.r_aggregate = "pending") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-    /\ ~((st.r_aggregate = "failed") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})))
-    /\ ~((st.r_aggregate = "failed") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")))
-    /\ ~((st.r_aggregate = "failed") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")))
-    /\ ~((st.r_aggregate = "failed") /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-    /\ ~(((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})) /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")))
-    /\ ~(((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})) /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")))
-    /\ ~(((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})) /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-    /\ ~(((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")) /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")))
-    /\ ~(((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")) /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-    /\ ~(((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")) /\ ((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")))
-Inv_L3_federation_id_honest_zero ==
-    TRUE =>
-    /\ ((st.r_aggregate = "idle") => st.r_aggregate = "idle")
-    /\ ((st.r_aggregate = "pending") => st.r_aggregate = "pending")
-    /\ ((st.r_aggregate = "failed") => st.r_aggregate = "failed")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"refused", "declined", "limited"})) => st.r_aggregate = "ok")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "initializing")) => st.r_aggregate = "ok")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "not_here")) => st.r_aggregate = "ok")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")) => st.r_aggregate = "ok")
 Inv_L2_mode_exactly_one_state ==
     TRUE =>
     /\ ((st.r_agent_mode = "idle") \/ (st.r_agent_mode = "pending") \/ (st.r_agent_mode = "failed") \/ ((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "not_mounted")) \/ ((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")))
@@ -341,10 +300,7 @@ Inv_L3_fold_honest_zero ==
     /\ ((((st.r_fold = "ok") /\ (st.c_fold_kind = "read")) /\ (st.c_fold_standing = "none_held")) => st.r_fold = "ok")
     /\ ((((st.r_fold = "ok") /\ (st.c_fold_kind = "read")) /\ (st.c_fold_standing # "none_held")) => st.r_fold = "ok")
 Inv_L3_drawn_only_when_answered ==
-    (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"held", "initializing"})) => st.r_aggregate = "ok")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind \in {"held", "initializing"})) => st.r_aggregate = "ok")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")) => st.r_aggregate = "ok")
-    /\ (((st.r_aggregate = "ok") /\ (st.c_aggregate_kind = "held")) => st.r_aggregate = "ok")
+    ((st.r_aggregate = "ok") => st.r_aggregate = "ok")
     /\ (((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")) => st.r_agent_mode = "ok")
     /\ (((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")) => st.r_agent_mode = "ok")
     /\ (((st.r_agent_mode = "ok") /\ (st.c_agent_mode_kind = "read")) => st.r_agent_mode = "ok")

@@ -12,6 +12,7 @@ import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -154,7 +155,7 @@ class NetworkPeerDetailViewModel(
                 // Another read has begun: what is drawn is that one's.
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "getFederationPeer failed: ${e.message}", e)
+                PlatformLogger.e(tag, "getFederationPeer failed: ${errorForLog(e)}")
                 _detailFailure.value = peerDetailFailureOf(e)
             }
             _loading.value = false
@@ -176,7 +177,7 @@ class NetworkPeerDetailViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.e(tag, "getFederationPeerSAS failed: ${e.message}", e)
+            PlatformLogger.e(tag, "getFederationPeerSAS failed: ${errorForLog(e)}")
             sasReadFailureOf(e)
         }
     }
@@ -237,7 +238,7 @@ class NetworkPeerDetailViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "setFederationPeerTrust failed: ${e.message}", e)
+                PlatformLogger.e(tag, "setFederationPeerTrust failed: ${errorForLog(e)}")
                 notTaken(peerWriteNoteOf(e, oneRow = false), asked)
             } finally {
                 _writeInFlight.value = false
@@ -274,7 +275,7 @@ class NetworkPeerDetailViewModel(
                         is PeerWrite.Trust -> took(peers.setFederationPeerTrust(keyId, write.trust).peer)
                     }
                 }
-                PlatformLogger.i(tag, "SAS outcome ${outcome.name} → $result")
+                PlatformLogger.i(tag, "SAS outcome ${outcome.name} → ${(result as? SasOutcomeResult.Refused)?.reason ?: "recorded"}")
                 if (asked == visit) {
                     _lastOutcome.value = result
                     _recordedMismatch.value = mismatchWarningAfter(_recordedMismatch.value, result)
@@ -311,7 +312,7 @@ class NetworkPeerDetailViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(tag, "setFederationPeerAppearance failed: ${e.message}", e)
+                PlatformLogger.e(tag, "setFederationPeerAppearance failed: ${errorForLog(e)}")
                 notTaken(peerWriteNoteOf(e, oneRow = true), asked)
             } finally {
                 _appearanceSaving.value = false

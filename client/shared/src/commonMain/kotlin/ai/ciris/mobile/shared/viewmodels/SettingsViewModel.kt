@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.AgentModeChangeResult
 import ai.ciris.mobile.shared.models.AgentModeStatus
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.api.LlmConfigData
 import ai.ciris.mobile.shared.platform.AppRestarter
@@ -123,16 +124,6 @@ class SettingsViewModel(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
-
-    // Writes the four choices about the look, one at a time, and knows which of them this device did not keep (CSD-022).
-    private val lookKeeper = LookKeeper(viewModelScope) { choice, value ->
-        runCatching { secureStorage.save(choice.storedAs, value).getOrThrow() }
-            .onFailure { logWarn("lookKeeper", "Not kept on this device: $choice (${it::class.simpleName})") }
-            .isSuccess
-    }
-
-    /** The choices about the look that are gone at the next start of the app; Settings says so under each. */
-    val lookNotKept: StateFlow<Set<LookChoice>> = lookKeeper.notKept
 
     // Live background setting (persisted)
     private val _liveBackgroundEnabled = MutableStateFlow(true)  // Default enabled
@@ -310,17 +301,15 @@ class SettingsViewModel(
                     val newValue = value?.toBooleanStrictOrNull() ?: true
                     logInfo("loadDisplaySettings", ">>> Raw value='$value', parsed=$newValue")
                     _liveBackgroundEnabled.value = newValue
-                    lookKeeper.found(LookChoice.LIVE_BACKGROUND, newValue.toString())
                     logInfo("loadDisplaySettings", ">>> Live background state set to: ${_liveBackgroundEnabled.value}")
                 }.onFailure { error ->
-                    logWarn("loadDisplaySettings", ">>> Storage get failed: ${error.message}, defaulting to true")
+                    logWarn("loadDisplaySettings", ">>> Storage get failed: ${errorForLog(error)}, defaulting to true")
                     _liveBackgroundEnabled.value = true
                 }
 
                 // Load color theme
                 secureStorage.get("color_theme").onSuccess { value ->
                     _colorTheme.value = ColorTheme.fromString(value)
-                    lookKeeper.found(LookChoice.THEME, _colorTheme.value.name)
                     logInfo("loadDisplaySettings", ">>> Color theme loaded: ${_colorTheme.value}")
                 }.onFailure {
                     _colorTheme.value = ColorTheme.DEFAULT
@@ -333,7 +322,6 @@ class SettingsViewModel(
                 // Load brightness preference
                 secureStorage.get("brightness_preference").onSuccess { value ->
                     _brightnessPreference.value = BrightnessPreference.fromString(value)
-                    lookKeeper.found(LookChoice.BRIGHTNESS, _brightnessPreference.value.name)
                     logInfo("loadDisplaySettings", ">>> Brightness preference loaded: ${_brightnessPreference.value}")
                 }.onFailure {
                     _brightnessPreference.value = BrightnessPreference.SYSTEM
@@ -343,7 +331,6 @@ class SettingsViewModel(
                 // (let the capability probe decide).
                 secureStorage.get("force_classic_viz").onSuccess { value ->
                     _forceClassicViz.value = value?.toBooleanStrictOrNull() == true
-                    lookKeeper.found(LookChoice.CLASSIC_VIZ, _forceClassicViz.value.toString())
                     logInfo("loadDisplaySettings", ">>> Force classic viz: ${_forceClassicViz.value}")
                 }.onFailure {
                     _forceClassicViz.value = false
@@ -357,11 +344,11 @@ class SettingsViewModel(
                     _cellVizConfig.value = loaded
                     logInfo("loadDisplaySettings", ">>> Cell viz config loaded (rotationDegPerSec=${loaded.rotationDegPerSec}, maxMemoryMotes=${loaded.maxMemoryMotes})")
                 } catch (e: Exception) {
-                    logWarn("loadDisplaySettings", ">>> Cell viz config load failed: ${e.message}, using DEFAULT")
+                    logWarn("loadDisplaySettings", ">>> Cell viz config load failed: ${errorForLog(e)}, using DEFAULT")
                     _cellVizConfig.value = CellVizConfig.DEFAULT
                 }
             } catch (e: Exception) {
-                logWarn("loadDisplaySettings", ">>> Exception loading display settings: ${e.message}, defaulting to true")
+                logWarn("loadDisplaySettings", ">>> Exception loading display settings: ${errorForLog(e)}, defaulting to true")
                 _liveBackgroundEnabled.value = true
             }
         }
@@ -401,7 +388,7 @@ class SettingsViewModel(
                 if (!currentCoroutineContext().isActive) throw e
                 ReadFailure.Failed(null)
             } catch (e: Exception) {
-                logWarn(method, "The configuration was not answered: ${e::class.simpleName}: ${e.message}")
+                logWarn(method, "The configuration was not answered: ${errorForLog(e)}")
                 ReadFailure.of(e)
             }
             _isLoading.value = false
@@ -452,7 +439,7 @@ class SettingsViewModel(
                 }
             }
         } catch (e: Exception) {
-            logWarn(method, "Failed to load API key: ${e.message}")
+            logWarn(method, "Failed to load API key: ${errorForLog(e)}")
         }
     }
 
@@ -615,7 +602,7 @@ class SettingsViewModel(
      */
     fun selectServer(server: DiscoveredLlmServer) {
         val method = "selectServer"
-        logInfo(method, "Selected server: ${server.label} (${server.url})")
+        logInfo(method, "Selected a found server: type=${server.serverType}, models=${server.models.size}")
 
         _selectedServer.value = server
 
@@ -625,13 +612,13 @@ class SettingsViewModel(
             else -> "${server.url}/v1"      // Most servers use /v1
         }
         _llmBaseUrl.value = baseUrl
-        logInfo(method, "Set base URL to: $baseUrl")
+        logInfo(method, "Set the base URL to the found server")
 
         // If server reported models, use them directly
         if (server.models.isNotEmpty()) {
             _availableModels.value = server.models
             _llmModel.value = server.models.first()
-            logInfo(method, "Using ${server.models.size} models from discovery: ${server.models}")
+            logInfo(method, "Using ${server.models.size} models from discovery")
         } else {
             // Otherwise fetch from the server's API
             viewModelScope.launch {
@@ -703,7 +690,7 @@ class SettingsViewModel(
                 logWarn(method, "API returned no models, keeping static list")
             }
         } catch (e: Exception) {
-            logError(method, "Failed to fetch models: ${e.message}")
+            logError(method, "Failed to fetch models: ${errorForLog(e)}")
             // Keep static fallback
         }
     }
@@ -801,7 +788,7 @@ class SettingsViewModel(
 
                 // Fail the save if backend update fails - the agent reads from .env, not local storage
                 result.onFailure { e ->
-                    logError(method, "API update failed: ${e.message}")
+                    logError(method, "API update failed: ${errorForLog(e)}")
                     throw Exception("Failed to update agent configuration: ${e.message}")
                 }
 
@@ -820,7 +807,7 @@ class SettingsViewModel(
                 logInfo(method, "Settings saved successfully")
 
             } catch (e: Exception) {
-                logError(method, "Failed to save settings: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to save settings: ${errorForLog(e)}")
                 _errorMessage.value = "Failed to save settings: ${e.message}"
             } finally {
                 _isSaving.value = false
@@ -854,7 +841,7 @@ class SettingsViewModel(
                     apiClient.logout()
                     logInfo(method, "API logout successful")
                 } catch (e: Exception) {
-                    logWarn(method, "API logout failed (may already be logged out): ${e.message}")
+                    logWarn(method, "API logout failed (may already be logged out): ${errorForLog(e)}")
                 }
 
                 // Clear in-memory token to stop background polling with revoked token
@@ -865,7 +852,7 @@ class SettingsViewModel(
                 onComplete()
 
             } catch (e: Exception) {
-                logError(method, "Logout failed: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Logout failed: ${errorForLog(e)}")
                 _errorMessage.value = "Logout failed: ${e.message}"
             }
         }
@@ -911,7 +898,7 @@ class SettingsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to re-run setup: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to re-run setup: ${errorForLog(e)}")
                 _resetFailed.value = true
                 _isResetting.value = false
                 return@launch
@@ -965,7 +952,7 @@ class SettingsViewModel(
                 AppRestarter.restartApp()
 
             } catch (e: Exception) {
-                logError(method, "Failed to factory reset: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to factory reset: ${errorForLog(e)}")
                 _errorMessage.value = "Failed to factory reset: ${e.message}"
                 _isResetting.value = false
             }
@@ -1054,7 +1041,15 @@ class SettingsViewModel(
         logInfo(method, "Setting live background to: $enabled")
 
         _liveBackgroundEnabled.value = enabled
-        lookKeeper.keep(LookChoice.LIVE_BACKGROUND, enabled.toString())
+
+        viewModelScope.launch {
+            try {
+                secureStorage.save("live_background_enabled", enabled.toString()).getOrThrow()
+                logDebug(method, "Live background setting persisted")
+            } catch (e: Exception) {
+                logWarn(method, "Failed to persist live background setting: ${errorForLog(e)}")
+            }
+        }
     }
 
     /**
@@ -1070,7 +1065,15 @@ class SettingsViewModel(
         logInfo(method, "Setting force-classic-viz to: $enabled")
 
         _forceClassicViz.value = enabled
-        lookKeeper.keep(LookChoice.CLASSIC_VIZ, enabled.toString())
+
+        viewModelScope.launch {
+            try {
+                secureStorage.save("force_classic_viz", enabled.toString()).getOrThrow()
+                logDebug(method, "Force-classic-viz setting persisted")
+            } catch (e: Exception) {
+                logWarn(method, "Failed to persist force-classic-viz setting: ${errorForLog(e)}")
+            }
+        }
     }
 
     /**
@@ -1106,7 +1109,15 @@ class SettingsViewModel(
         logInfo(method, "Setting color theme to: $theme")
 
         _colorTheme.value = theme
-        lookKeeper.keep(LookChoice.THEME, theme.name)
+
+        viewModelScope.launch {
+            try {
+                secureStorage.save("color_theme", theme.name).getOrThrow()
+                logDebug(method, "Color theme setting persisted")
+            } catch (e: Exception) {
+                logWarn(method, "Failed to persist color theme setting: ${errorForLog(e)}")
+            }
+        }
     }
 
     /**
@@ -1118,7 +1129,15 @@ class SettingsViewModel(
         logInfo(method, "Setting brightness preference to: $brightness")
 
         _brightnessPreference.value = brightness
-        lookKeeper.keep(LookChoice.BRIGHTNESS, brightness.name)
+
+        viewModelScope.launch {
+            try {
+                secureStorage.save("brightness_preference", brightness.name).getOrThrow()
+                logDebug(method, "Brightness preference setting persisted")
+            } catch (e: Exception) {
+                logWarn(method, "Failed to persist brightness preference: ${errorForLog(e)}")
+            }
+        }
     }
 
     // ========== Location Settings ==========

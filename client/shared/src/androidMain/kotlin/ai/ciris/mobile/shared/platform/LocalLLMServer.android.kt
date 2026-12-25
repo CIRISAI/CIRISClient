@@ -112,7 +112,7 @@ class AndroidLocalLLMServer : LocalLLMServer {
                         addNnapi()
                         Log.i(TAG, "NNAPI acceleration enabled")
                     } catch (e: Exception) {
-                        Log.w(TAG, "NNAPI not available, using CPU: ${e.message}")
+                        Log.w(TAG, "NNAPI not available, using CPU: ${errorForLog(e)}")
                     }
                 }
 
@@ -139,7 +139,7 @@ class AndroidLocalLLMServer : LocalLLMServer {
                 Log.i(TAG, "Local LLM server started on port $port with model: $currentModelName")
                 true
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to start local LLM server", e)
+                Log.e(TAG, "Failed to start local LLM server: ${errorForLog(e)}")
                 _state.value = LocalLLMServerState(
                     status = LocalLLMServerStatus.ERROR,
                     errorMessage = "Failed to start: ${e.message}"
@@ -159,7 +159,7 @@ class AndroidLocalLLMServer : LocalLLMServer {
             }
             install(StatusPages) {
                 exception<Throwable> { call, cause ->
-                    Log.e(TAG, "HTTP server error", cause)
+                    Log.e(TAG, "HTTP server error: ${errorForLog(cause)}")
                     call.respond(
                         HttpStatusCode.InternalServerError,
                         ErrorResponse(error = ErrorDetail(message = cause.message ?: "Unknown error"))
@@ -230,7 +230,7 @@ class AndroidLocalLLMServer : LocalLLMServer {
                     )
                 )
             } catch (e: Exception) {
-                Log.e(TAG, "Inference error", e)
+                Log.e(TAG, "Inference error: ${errorForLog(e)}")
                 throw e
             }
         }
@@ -280,7 +280,7 @@ class AndroidLocalLLMServer : LocalLLMServer {
 
                 Log.i(TAG, "Local LLM server stopped")
             } catch (e: Exception) {
-                Log.e(TAG, "Error stopping server", e)
+                Log.e(TAG, "Error stopping server: ${errorForLog(e)}")
             }
         }
     }

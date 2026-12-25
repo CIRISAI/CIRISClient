@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.graph.*
 import ai.ciris.mobile.shared.ui.screens.memoryFailure
@@ -151,7 +152,7 @@ class GraphMemoryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.d(TAG, "Failed to load graph data: ${e.message}")
+                PlatformLogger.d(TAG, "Failed to load graph data: ${errorForLog(e)}")
                 _displayState.value = _displayState.value.copy(isLoading = false, failure = memoryFailure(e))
             }
         }
@@ -247,8 +248,12 @@ class GraphMemoryViewModel(
      */
     fun dragNode(nodeId: String, dx: Float, dy: Float) {
         val nodes = _displayState.value.nodes.map { node ->
-            // A new object: the same one moved in place compares as equal, and no step would reach the screen
-            if (node.id == nodeId) node.copy(x = node.x + dx, y = node.y + dy) else node
+            if (node.id == nodeId) {
+                node.apply {
+                    x += dx
+                    y += dy
+                }
+            } else node
         }
         _displayState.value = _displayState.value.copy(nodes = nodes)
     }

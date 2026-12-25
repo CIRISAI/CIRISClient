@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.api
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.ActionType
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 
 import io.ktor.client.*
@@ -107,13 +108,13 @@ class ReasoningStreamClient(
                             val events = parseEvents(jsonStr)
                             events.forEach { emit(it) }
                         } catch (e: Exception) {
-                            PlatformLogger.d("SSE"," Parse error: ${e.message}")
+                            PlatformLogger.d("SSE"," Parse error: ${errorForLog(e)}")
                         }
                     }
                 }
             }
         } catch (e: Exception) {
-            PlatformLogger.d("SSE"," Connection error: ${e.message}")
+            PlatformLogger.d("SSE"," Connection error: ${errorForLog(e)}")
             emit(ReasoningEvent.Disconnected)
         } finally {
             client.close()
@@ -212,7 +213,7 @@ class ReasoningStreamClient(
                 result.add(ReasoningEvent.Emoji(symbol, eventType, isComplete, payload))
             }
         } catch (e: Exception) {
-            PlatformLogger.d("SSE"," JSON parse error: ${e.message}")
+            PlatformLogger.d("SSE"," JSON parse error: ${errorForLog(e)}")
         }
 
         return result
