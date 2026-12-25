@@ -387,6 +387,9 @@ class FilesScreenDrawnTest {
         page(drive) { _, press, look ->
             press("btn_receipt_f1"); press("btn_file_act_withdraw_f1")
             assertFalse(press(FilesTags.WITHDRAW_CONFIRM), "off while the sheet doesn't say what happens to the contents")
+            // It says so after a moment of the clock on the wall, which a fast machine's ten frames don't last.
+            val end = System.nanoTime() + 10_000_000_000L
+            while ("${FilesTags.WITHDRAW_CONFIRM}__reason" !in drawn && System.nanoTime() < end) { Thread.sleep(20); look() }
             assertEquals("Loading", drawn["${FilesTags.WITHDRAW_CONFIRM}__reason"], "and it says why: ${drawn.keys}")
             assertTrue(drive.withdrawn.isEmpty())
             drive.effectGate!!.complete(Unit); look()
