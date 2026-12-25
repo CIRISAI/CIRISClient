@@ -5,7 +5,6 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.SelfDevicesApi
 import ai.ciris.mobile.shared.api.SelfRosterApi
-import ai.ciris.mobile.shared.models.SignInMethod
 import ai.ciris.mobile.shared.models.federation.AddDeviceList
 import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.CloseAddDeviceResponse
@@ -80,10 +79,7 @@ class OwnKeysPagesDrawnTest {
             return RevokeOccurrenceResponse(identityKeyId = identityKeyId, occurrenceKeyId = occurrenceKeyId, revoked = true)
         }
         override suspend fun releaseNode(nodeKeyId: String, forceSelf: Boolean): ReleaseNodeResponse = error("not asked")
-        override suspend fun associate(sourceDir: String, device: String?): AssociateResponse {
-            acts += "associate $sourceDir"; act()
-            return AssociateResponse()
-        }
+        override suspend fun associate(sourceDir: String, device: String?): AssociateResponse = error("not asked")
     }
 
     private object NoWindow : AddDeviceOwnerApi {
@@ -103,15 +99,13 @@ class OwnKeysPagesDrawnTest {
     private fun vm(device: Device) =
         IdentityManagementViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), "http://127.0.0.1:9", device).also { made += it }
 
-    private fun <T> myKeys(
-        device: Device, vm: IdentityManagementViewModel = vm(device), signedInWith: SignInMethod? = null, words: Boolean = false, read: TaggedPage.() -> T,
-    ): T {
+    private fun <T> myKeys(device: Device, vm: IdentityManagementViewModel = vm(device), read: TaggedPage.() -> T): T {
         val approve = ApproveDeviceViewModel(NoWindow).also { made += it }
         val changes = SelfRosterViewModel(NoChanges).also { made += it }
-        return TaggedPage.of(words = words, content = {
+        return TaggedPage.of(content = {
             IdentityManagementScreen(
                 viewModel = vm, approveDeviceViewModel = approve, selfRosterViewModel = changes,
-                onBack = {}, onLogout = {}, signInMethod = signedInWith,
+                onBack = {}, onLogout = {}, signInMethod = null,
             )
         }, read = read)
     }
@@ -186,33 +180,8 @@ class OwnKeysPagesDrawnTest {
                 assertEquals(says, tags["identity_error"])
                 assertEquals(null, tags["identity_self_key_id"], "$says: this device's own key is not a person's")
                 assertFalse("${keys}__empty" in this, "$says: nobody's keys were asked for")
-                assertEquals("mobile.settings_authentication_unknown", tags["identity_signed_in_as"], "$says: no ID is named, and nobody is sent to sign in")
             }
         }
-    }
-
-    /** The owner isn't known and the person is signed in all the same: the line above Sign out says that, and how where that is known. */
-    @Test
-    fun without_an_owner_this_device_says_only_how_the_person_signed_in() {
-        val reads = listOf<Device.() -> Unit>({ owner = null }, { ownedError = IOException("gone") }, { ownedError = NodeRefusal("auth.loopback_only", "english", 403) })
-        val ways = mapOf(
-            null to "You are signed in on this device.",
-            SignInMethod.PASSWORD to "You signed in with a password on this device.",
-            SignInMethod.GOOGLE to "Signed in with Google",
-            SignInMethod.APPLE to "Signed in with Apple",
-        )
-        for (read in reads) for ((way, says) in ways) {
-            myKeys(Device().apply(read), signedInWith = way, words = true) { assertEquals(says, tags["identity_signed_in_as"]) }
-        }
-        myKeys(Device(), signedInWith = SignInMethod.PASSWORD, words = true) {
-            assertEquals("Signed in on this device as mira with a password", tags["identity_signed_in_as"])
-        }
-    }
-
-    /** The device names no owner for an owner without a federation ID too, and when it couldn't read who owns it: only what is known is said. */
-    @Test
-    fun a_device_that_names_no_owner_is_not_said_to_have_none() = myKeys(Device().apply { owner = null }, words = true) {
-        assertEquals("No federation ID is known to own this device, so there are no keys to show.", tags["identity_error"])
     }
 
     @Test
@@ -246,27 +215,6 @@ class OwnKeysPagesDrawnTest {
             assertEquals(listOf("revoke phone"), device.acts)
             assertEquals(reads + 1, device.rosterReads, "the list is read again")
         }
-    }
-
-    /** What an act of the last visit came to isn't this visit's; the answer to one that is still out is. */
-    @Test
-    fun a_refused_associate_goes_with_the_visit_that_asked_for_it() {
-        val device = Device().apply { act = { throw NodeRefusal("self.portable_occurrence_awaits_persist", "english", 501) } }
-        val vm = vm(device)
-        fun TaggedPage.associate() { type("input_identity_associate_dir", "/media/stick"); press("btn_identity_associate_dir") }
-        myKeys(device, vm) { associate(); assertTrue("txt_identity_associate_refusal" in this, "drawn: ${tags.keys.sorted()}") }
-        myKeys(device, vm) { assertFalse("txt_identity_associate_refusal" in this, "the page opens with nothing said") }
-
-        val out = CompletableDeferred<Unit>()
-        device.act = { out.await(); throw NodeRefusal("self.portable_occurrence_awaits_persist", "english", 501) }
-        myKeys(device, vm) { associate() }
-        myKeys(device, vm) {
-            assertFalse("txt_identity_associate_refusal" in this)
-            out.complete(Unit)
-            settle()
-            assertTrue("txt_identity_associate_refusal" in this)
-        }
-        assertEquals(2, device.acts.size, "nothing is sent again: ${device.acts}")
     }
 
     // csd-case: CSD-037 label_result=unknown

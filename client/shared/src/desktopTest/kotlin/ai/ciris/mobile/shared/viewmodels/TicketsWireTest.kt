@@ -282,8 +282,8 @@ class TicketsWireTest {
             assistant.forget()
             vm.showCreateTicketDialog("DSAR_ACCESS")
             vm.createTicket("DSAR_ACCESS", "ann@example.com")
-            awaitThat("the outcome of $answer") { state().createResultOnPage != null && assistant.asked("GET", "/v1/tickets/").size == 2 && allRead() }
-            assertEquals(NotDone.NotKnown, state().createResultOnPage, "nobody said no")
+            awaitThat("the outcome of $answer") { state().createResult != null && assistant.asked("GET", "/v1/tickets/").size == 2 && allRead() }
+            assertEquals(NotDone.NotKnown, state().createResult, "nobody said no")
             assertNull(state().createFor, "the list below is where to look")
             assertEquals(1, assistant.asked("POST", "/v1/tickets/").size, "nothing is sent again by itself")
         }
@@ -303,37 +303,8 @@ class TicketsWireTest {
         assistant.holds = { false }
         awaitThat("its outcome") { !state().isCreatingTicket }
         open()
-        assertEquals(NotDone.NotKnown, state().createResultOnPage)
-        vm.showCreateTicketDialog("DSAR_ACCESS")
-        vm.hideCreateTicketDialog()
-        assertEquals(NotDone.NotKnown, state().createResultOnPage, "a new form that was closed again takes nothing away")
+        assertEquals(NotDone.NotKnown, state().createResult)
         vm.refresh()
-        assertNull(state().createResultOnPage, "the list that is read now says")
-    }
-
-    /** A new, empty form said that the AI assistant had not accepted "this request". */
-    @Test
-    fun a_form_opened_while_an_earlier_request_is_out_is_not_told_what_that_one_came_to() = runBlocking {
-        for ((answer, result) in listOf<Pair<Pair<Int, String>?, NotDone>>(STOPPED to NotDone.Declined("notice.stop.text"), null to NotDone.NotKnown)) {
-            assistant.says = { if (it.method == "POST") answer else served(it) }
-            open()
-            assistant.forget()
-            assistant.holds = { it.method == "POST" }
-            vm.showCreateTicketDialog("DSAR_ACCESS")
-            vm.createTicket("DSAR_ACCESS", "ann@example.com")
-            awaitThat("the request") { assistant.asked("POST", "/v1/tickets/").isNotEmpty() }
-            vm.stopPolling()
-            open()
-            vm.showCreateTicketDialog("DEMO_REQUEST")
-            vm.createTicket("DEMO_REQUEST", "ann@example.com")
-            assistant.holds = { false }
-            awaitThat("the outcome of $answer") { !state().isCreatingTicket }
-            assertEquals("DEMO_REQUEST", state().createFor?.sop, "the new form is not closed by the old one's outcome")
-            assertNull(state().createResult, "and does not say it: nothing was sent from it")
-            assertEquals(result, state().createResultOnPage)
-            assertEquals(1, assistant.asked("POST", "/v1/tickets/").size, "no second one goes beside one that is out")
-            vm.stopPolling()
-            assertNull(state().createResultOnPage, "it has been said")
-        }
+        assertNull(state().createResult, "the list that is read now says")
     }
 }

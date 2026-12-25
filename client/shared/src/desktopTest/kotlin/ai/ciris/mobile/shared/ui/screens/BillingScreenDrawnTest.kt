@@ -134,8 +134,6 @@ class BillingScreenDrawnTest {
     @Test
     fun aPurchaseSaysWhetherThePersonWasCharged() {
         val lines = mapOf(
-            PurchaseResultType.Success(100, 150) to "Credits added: 100. It can take a moment until your balance shows them.",
-            PurchaseResultType.Success(0, 150) to "The credits were added. It can take a moment until your balance shows them.",
             PurchaseResultType.NotCredited() to "You were charged, but the credits were not added. Don't buy again: this app will ask for the credits again.",
             PurchaseResultType.CreditUnknown to "You were charged, but it isn't known whether the credits were added. They may already be in your balance. Don't buy again.",
             PurchaseResultType.StoreSilent to "The store didn't say whether it took a payment. Check your purchases in the store before you buy again.",

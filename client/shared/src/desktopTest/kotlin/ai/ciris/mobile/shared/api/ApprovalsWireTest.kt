@@ -128,8 +128,7 @@ class ApprovalsWireTest {
     fun theOwnerIsNotToldThatTheyAreNotTheOwner() {
         for ((id, said, why) in listOf(
             Triple("deferral.no_identity", "the owner has no federation ID yet", "deferral.no_identity"),
-            Triple("deferral.refused", "the store refused the row: unknown key", "deferral.refused"),
-            Triple("deferral.digest_on_rejection", "a rejection approves no text", null),
+            Triple("deferral.refused", "the store refused the row: unknown key", null),
             Triple("deferral.resolver_has_no_key", "signed in, but this node holds no key for you", RefusedText.NOT_THE_OWNER),
             Triple("deferral.delegated", "a delegated session cannot answer a deferral", RefusedText.NOT_THE_OWNER),
         )) {
@@ -150,12 +149,12 @@ class ApprovalsWireTest {
     fun aDecisionThatWasNotAnsweredIsNotANo() {
         for ((s, said) in listOf(500, 502, 503).map { it to """{"detail":"boom"}""" } + LOST_ITS_ASSISTANT.map { 502 to it }) {
             answers(s, said)
-            assertEquals(List(2) { IdentityResolveOutcome.Unknown() }, resolves(), "$s $said")
+            assertEquals(List(2) { IdentityResolveOutcome.Unknown }, resolves(), "$s $said")
             assertEquals(TicketUpdateOutcome.UNKNOWN, start(), "$s $said")
             assertEquals(BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER), grant(), "$s $said")
         }
         hangUp = true
-        assertEquals(List(2) { IdentityResolveOutcome.Unknown() }, resolves(), "no answer at all")
+        assertEquals(List(2) { IdentityResolveOutcome.Unknown }, resolves(), "no answer at all")
         assertEquals(TicketUpdateOutcome.UNKNOWN, start())
         assertEquals(BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER), grant())
 
@@ -163,11 +162,7 @@ class ApprovalsWireTest {
         assertEquals(BudgetGrantOutcome(false, BudgetGrantError.NO_ANSWER), grant(), "a yes this app cannot read")
 
         answers(503, rowRefused("SERVICE_UNAVAILABLE", "deferral.store", "store: database is locked", "outage"))
-        for (o in resolves()) assertEquals("deferral.store", assertIs<IdentityResolveOutcome.Refused>(o, "the assistant itself says that nothing was recorded").textKey)
-
-        // It says the same of a signing it only stopped waiting for: that one goes on, and may still be recorded.
-        answers(503, rowRefused("SERVICE_UNAVAILABLE", "deferral.timeout", "ciris_server.emit_deferral_response did not answer in 15s", "outage"))
-        assertEquals(List(2) { IdentityResolveOutcome.Unknown("deferral.timeout") }, resolves())
+        for (o in resolves()) assertEquals("deferral.store", assertIs<IdentityResolveOutcome.Refused>(o, "the assistant itself says that nothing was recorded").refusal.reasonId)
     }
 
     // csd-case: CSD-041 start=refused

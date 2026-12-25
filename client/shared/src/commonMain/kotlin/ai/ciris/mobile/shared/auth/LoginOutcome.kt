@@ -117,13 +117,11 @@ fun loginOutcomeOf(failed: NativeSignInResult.Error): LoginOutcome {
     return LoginOutcome.NoAnswer(Words(if (code in GOOGLE_NOT_USABLE) "mobile.login_error_google_config" else DID_NOT_WORK))
 }
 
-/** A sign-in or an erase that is out, and what is said meanwhile. */
+/** A sign-in that is out, and what is said meanwhile. */
 data class LoginProgress(
     /** With the name and password of the form; else with the provider. */
     val withPassword: Boolean,
     val words: Words,
-    /** Not a sign-in: Erase everything runs ([LoginSignIn.erase]). */
-    val erasing: Boolean = false,
 )
 
 /** The node answered who owns it: [hint], or that it names nobody (null). */

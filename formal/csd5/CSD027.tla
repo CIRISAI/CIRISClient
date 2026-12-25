@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 112554 distinct states with this model; TLC
+   The Python explorer reaches 95238 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,13 +15,13 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_detail(s) == [s EXCEPT !.r_detail = "pending", !.c_detail_answer = "-", !.c_detail_generated = "-"]
-Ask_results(s) == [s EXCEPT !.r_results = "pending", !.c_results_answer = "-", !.c_results_rows = "-", !.c_results_cut = "-", !.c_results_generated = "-", !.q_results_query = IF s.l_query = "blank" THEN "blank" ELSE "same", !.q_results_scope = s.l_scope, !.q_results_type_filter = s.l_type_filter]
+Ask_results(s) == [s EXCEPT !.r_results = "pending", !.c_results_answer = "-", !.c_results_rows = "-", !.c_results_generated = "-", !.q_results_query = IF s.l_query = "blank" THEN "blank" ELSE "same", !.q_results_scope = s.l_scope, !.q_results_type_filter = s.l_type_filter]
 Ask_stats(s) == [s EXCEPT !.r_stats = "pending", !.c_stats_answer = "-", !.c_stats_types = "-"]
 Ask_timeline(s) == [s EXCEPT !.r_timeline = "pending", !.c_timeline_answer = "-", !.c_timeline_rows = "-", !.c_timeline_cut = "-", !.c_timeline_generated = "-", !.q_timeline_scope = s.l_scope, !.q_timeline_type_filter = s.l_type_filter, !.q_timeline_range = s.l_range]
 Toggle_filters_open(s) == [s EXCEPT !.l_filters_open = IF @ = "true" THEN "false" ELSE "true"]
 Drop_detail(s) == [s EXCEPT !.r_detail = "idle", !.c_detail_answer = "-", !.c_detail_generated = "-"]
 Drop_query(s) == [s EXCEPT !.l_query = "blank", !.q_results_query = IF @ \in {"same", "diff"} THEN "diff" ELSE @]
-Drop_results(s) == [s EXCEPT !.r_results = "idle", !.c_results_answer = "-", !.c_results_rows = "-", !.c_results_cut = "-", !.c_results_generated = "-", !.q_results_query = "-", !.q_results_scope = "-", !.q_results_type_filter = "-"]
+Drop_results(s) == [s EXCEPT !.r_results = "idle", !.c_results_answer = "-", !.c_results_rows = "-", !.c_results_generated = "-", !.q_results_query = "-", !.q_results_scope = "-", !.q_results_type_filter = "-"]
 Match_stats(s) == TRUE
 Match_timeline(s) == (s.q_timeline_scope = s.l_scope) /\ (s.q_timeline_type_filter = s.l_type_filter) /\ (s.q_timeline_range = s.l_range)
 Match_results(s) == ((s.q_results_query = "blank" /\ s.l_query = "blank") \/ s.q_results_query = "same") /\ (s.q_results_scope = s.l_scope) /\ (s.q_results_type_filter = s.l_type_filter)
@@ -48,7 +48,6 @@ Init == st =
          r_results |-> "idle",
          c_results_answer |-> "-",
          c_results_rows |-> "-",
-         c_results_cut |-> "-",
          c_results_generated |-> "-",
          r_detail |-> "idle",
          c_detail_answer |-> "-",
@@ -75,12 +74,12 @@ Answer_timeline ==
     /\ \/ st' = Norm([st EXCEPT !.r_timeline = "failed"])
        \/ \E a \in Answers_timeline : st' = Norm([st EXCEPT !.r_timeline = "ok", !.c_timeline_answer = a.answer, !.c_timeline_rows = a.rows, !.c_timeline_cut = a.cut, !.c_timeline_generated = a.generated])
 
-Answers_results == {a \in [answer : {"listed", "refused", "declined", "not_kept", "unreadable"}, rows : {"false", "true"}, cut : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.generated = "true"))) /\ ((a.rows = "true") \/ (~(a.cut = "true")))}
+Answers_results == {a \in [answer : {"listed", "refused", "declined", "not_kept", "unreadable"}, rows : {"false", "true"}, generated : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.generated = "true")))}
 
 Answer_results ==
     /\ st.r_results = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_results = "failed"])
-       \/ \E a \in Answers_results : st' = Norm([st EXCEPT !.r_results = "ok", !.c_results_answer = a.answer, !.c_results_rows = a.rows, !.c_results_cut = a.cut, !.c_results_generated = a.generated])
+       \/ \E a \in Answers_results : st' = Norm([st EXCEPT !.r_results = "ok", !.c_results_answer = a.answer, !.c_results_rows = a.rows, !.c_results_generated = a.generated])
 
 Answers_detail == {a \in [answer : {"found", "missing", "declined", "not_kept", "unreadable"}, generated : {"false", "true"}] : ((a.answer = "found") \/ (~(a.generated = "true")))}
 
@@ -302,7 +301,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) => st.r_timeline = "ok")
     /\ (((((((st.r_detail = "idle") /\ (st.r_results = "idle")) /\ (st.r_timeline = "ok")) /\ (st.c_timeline_answer = "listed")) /\ (st.c_timeline_rows = "true")) /\ (st.c_timeline_generated = "true")) => st.r_timeline = "ok")
-    /\ (((((((st.r_detail = "idle") /\ (st.r_results # "idle")) /\ (st.r_results = "ok")) /\ (st.c_results_answer = "listed")) /\ (st.c_results_rows = "true")) /\ (st.c_results_cut = "true")) => st.r_results = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results # "idle")) /\ (st.r_results = "ok")) /\ (st.c_results_answer = "listed")) /\ (st.c_results_rows = "true")) => st.r_results = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results # "idle")) /\ (st.r_results = "ok")) /\ (st.c_results_answer = "listed")) /\ (st.c_results_rows = "true")) => st.r_results = "ok")
     /\ ((((((st.r_detail = "idle") /\ (st.r_results # "idle")) /\ (st.r_results = "ok")) /\ (st.c_results_answer = "listed")) /\ (st.c_results_rows = "true")) => st.r_results = "ok")

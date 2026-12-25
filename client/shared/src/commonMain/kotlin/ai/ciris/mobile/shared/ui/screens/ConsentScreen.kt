@@ -158,16 +158,13 @@ fun ConsentScreen(
             // The current stream, only where there is a record; without one the true empty says so.
             if (consentData.hasConsent) {
                 item {
-                    val stream = streamName(consentData, consentData.currentStream)
-                    val expires = consentData.expiresAt?.let { localizedString("mobile.consent_expires", mapOf("date" to messageTime(it))) }
-                    // No day it is so since: the one the AI assistant sends is the first consent's and stays through a change
-                    // of stream. The history below dates each change.
                     CurrentConsentBanner(
                         currentStream = consentData.currentStream,
-                        streamName = stream,
-                        expires = expires,
+                        streamName = streamName(consentData, consentData.currentStream),
+                        grantedAt = consentData.grantedAt,
+                        expiresAt = consentData.expiresAt,
                         partnershipPending = consentData.partnershipPending,
-                        modifier = Modifier.testable("card_consent_status", listOfNotNull(stream, expires).joinToString("\n")),
+                        modifier = Modifier.testable("card_consent_status"),
                     )
                 }
             } else {
@@ -385,7 +382,8 @@ private fun recordState(data: ConsentScreenData, isLoading: Boolean): String = w
 private fun CurrentConsentBanner(
     currentStream: String?,
     streamName: String,
-    expires: String?,
+    grantedAt: String?,
+    expiresAt: String?,
     partnershipPending: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -427,9 +425,12 @@ private fun CurrentConsentBanner(
                     color = streamColor
                 )
 
-                if (expires != null) {
+                listOfNotNull(
+                    grantedAt?.let { localizedString("mobile.consent_since", mapOf("date" to messageTime(it))) },
+                    expiresAt?.let { localizedString("mobile.consent_expires", mapOf("date" to messageTime(it))) },
+                ).forEach { line ->
                     Text(
-                        text = expires,
+                        text = line,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -497,7 +498,7 @@ private fun PartnershipPendingBanner(modifier: Modifier = Modifier) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = localizedString("mobile.consent_pending_desc"),
+                text = localizedString("consent_pending_desc"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SemanticColors.Default.onSuccess
             )
@@ -825,6 +826,7 @@ data class ConsentScreenData(
     val readFailure: ReadFailure? = null,
     val hasConsent: Boolean = false,
     val currentStream: String? = null,
+    val grantedAt: String? = null,
     val expiresAt: String? = null,
     val partnership: PartnershipAnswer = PartnershipAnswer.NONE,
     val availableStreams: List<ConsentStreamInfo> = emptyList(),

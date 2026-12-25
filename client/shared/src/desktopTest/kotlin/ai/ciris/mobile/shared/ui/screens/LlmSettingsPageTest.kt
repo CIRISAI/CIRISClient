@@ -126,30 +126,6 @@ class LlmSettingsPageTest {
         }.use { Page(it, storage).check() }
     }
 
-    // ── What the bus says of itself ──────────────────────────────────────────
-
-    /** What stands under [label] in the overview. */
-    private fun Page.under(label: String): String = scene.words().let { it[it.indexOf(FirstRunKit.english.getString(label)) + 1] }
-
-    /** "0 of 0 healthy", an uptime of 0 seconds and "Healthy" were drawn of an answer that said none of it. */
-    @Test
-    fun aNumberTheAnswerLeftOutIsNotDrawnAsZero() {
-        val figures = listOf("mobile.llm_settings_providers", "mobile.llm_average_time", "mobile.llm_error_rate", "mobile.system_uptime")
-        page {
-            untilText("state_llm_settings_status", "populated")
-            assertEquals(listOf("120 ms", "10.0%"), figures.subList(1, 3).map { under(it) })
-            assertTrue(figures.none { under(it) == NOT_READ }, "every number came: ${scene.words()}")
-            assertTrue("1 paused" in scene.words(), "one breaker is open, whatever the answer says of the others: ${scene.words()}")
-        }
-        agent.answer(bus, data("""{"distribution_strategy":"round_robin","providers_total":2,"circuit_breakers_open":0}"""))
-        FirstRunKit.registered.clear()
-        page {
-            untilText("state_llm_settings_status", "populated")
-            assertEquals(List(4) { NOT_READ }, figures.map { under(it) }, "${scene.words()}")
-            assertFalse(FirstRunKit.english.getString("mobile.llm_circuit_closed") in scene.words(), "whether one is being tried again was not said")
-        }
-    }
-
     // ── Removing, and hosted AI off (#690) ───────────────────────────────────
 
     // csd-case: CSD-021 remove_provider=done

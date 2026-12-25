@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 23952 distinct states with this model; TLC
+   The Python explorer reaches 22768 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -30,10 +30,8 @@ Set_result_refused(s) == [s EXCEPT !.l_result = "refused"]
 Set_result_reset_failed(s) == [s EXCEPT !.l_result = "reset_failed"]
 Start_login(s) == [s EXCEPT !.w_login = "pending"]
 Start_provider(s) == [s EXCEPT !.w_provider = "pending"]
-Start_reset(s) == [s EXCEPT !.w_reset = "pending"]
 Drop_login(s) == [s EXCEPT !.w_login = "idle"]
 Drop_provider(s) == [s EXCEPT !.w_provider = "idle"]
-Drop_reset(s) == [s EXCEPT !.w_reset = "idle"]
 Match_providers(s) == TRUE
 Match_hint(s) == TRUE
 Match_signin(s) == TRUE
@@ -57,7 +55,6 @@ Init == st \in {
          c_federation_held |-> "-",
          w_login |-> "idle",
          w_provider |-> "idle",
-         w_reset |-> "idle",
          sheet |-> "none"]) :
         after_setup0 \in {"false", "true"}}
 
@@ -97,13 +94,9 @@ Outcome_provider ==
     /\ st.w_provider = "pending"
     /\ st' \in {Norm(t) : t \in ({Drop_provider(Ask_hint(Set_result_failed([st EXCEPT !.w_provider = "failed"])))} \cup {Drop_provider([st EXCEPT !.w_provider = "done"])} \cup {Drop_provider(Set_result_not_linked([st EXCEPT !.w_provider = "done"]))} \cup {Drop_provider(Set_result_provider_refused([st EXCEPT !.w_provider = "done"]))})}
 
-Outcome_reset ==
-    /\ st.w_reset = "pending"
-    /\ st' \in {Norm(t) : t \in ({Drop_reset(Set_result_reset_failed([st EXCEPT !.w_reset = "failed"]))} \cup {Drop_reset([st EXCEPT !.w_reset = "done"])})}
-
 Confirm_reset ==
     /\ st.sheet = "reset"
-    /\ st' \in {Norm(t) : t \in {Start_reset(Set_result_none(Close(st)))}}
+    /\ st' \in {Norm(t) : t \in ({Set_result_reset_failed(Set_result_none(Close(st)))} \cup {Set_result_none(Close(st))})}
 
 Cancel_reset ==
     /\ st.sheet = "reset"
@@ -111,7 +104,7 @@ Cancel_reset ==
 
 Edit_username ==
     /\ st.sheet = "none"
-    /\ ((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_username /\ (c = "blank"))
@@ -119,7 +112,7 @@ Edit_username ==
 
 Edit_password ==
     /\ st.sheet = "none"
-    /\ ((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ TRUE
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_password /\ (c = "blank"))
@@ -139,61 +132,61 @@ Press_language ==
 
 Press_server ==
     /\ st.sheet = "none"
-    /\ (st.w_reset # "pending")
+    /\ TRUE
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_create_id ==
     /\ st.sheet = "none"
-    /\ (((~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))) /\ (st.r_federation = "ok")) /\ (~(st.c_federation_held = "true")))
+    /\ (((~((st.w_login = "pending") \/ (st.w_provider = "pending"))) /\ (st.r_federation = "ok")) /\ (~(st.c_federation_held = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_with_provider ==
     /\ st.sheet = "none"
-    /\ ((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ ((st.r_providers # "ok") \/ (st.c_providers_offered = "true"))
     /\ st' \in {Norm(t) : t \in {Start_provider(Set_result_none(st))}}
 
 Press_local ==
     /\ st.sheet = "none"
-    /\ ((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_form_true(st)}}
 
 Press_other_account ==
     /\ st.sheet = "none"
-    /\ (((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))) /\ (st.l_result = "provider_refused"))
+    /\ (((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending")))) /\ (st.l_result = "provider_refused"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Start_provider(Set_result_none(st))}}
 
 Press_card_reset ==
     /\ st.sheet = "none"
-    /\ (((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))) /\ (st.l_result = "provider_refused"))
+    /\ (((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending")))) /\ (st.l_result = "provider_refused"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_reset(st)}}
 
 Press_back ==
     /\ st.sheet = "none"
-    /\ ((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_form_false(st)}}
 
 Press_submit ==
     /\ st.sheet = "none"
-    /\ ((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ ((st.l_username # "blank") /\ (st.l_password # "blank"))
     /\ st' \in {Norm(t) : t \in {Start_login(Set_result_none(st))}}
 
 Press_privacy ==
     /\ st.sheet = "none"
-    /\ ((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
 Press_reset_device ==
     /\ st.sheet = "none"
-    /\ ((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))))
+    /\ ((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending"))))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Open_reset(st)}}
 
@@ -204,7 +197,6 @@ Next ==
     \/ Answer_federation
     \/ Outcome_login
     \/ Outcome_provider
-    \/ Outcome_reset
     \/ Confirm_reset
     \/ Cancel_reset
     \/ Edit_username
@@ -229,13 +221,12 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_signin # "idle" => Match_signin(st))
     /\ (st.r_federation # "idle" => Match_federation(st))
 Inv_L12_login_from_submit_shown_is_sent ==
-    (st.sheet = "none" /\ ((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))) /\ ((st.l_username # "blank") /\ (st.l_password # "blank"))) =>
-    /\ (((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))))
-    /\ (((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))))
+    (st.sheet = "none" /\ ((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending")))) /\ ((st.l_username # "blank") /\ (st.l_password # "blank"))) =>
+    /\ (((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending")))))
+    /\ (((st.l_form = "true") /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending")))))
 Inv_L3_drawn_only_when_answered ==
-    ((((~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))) /\ (st.r_hint = "ok")) /\ ((st.l_form = "true") \/ (st.l_result # "provider_refused"))) => st.r_hint = "ok")
-    /\ (((((~(st.l_form = "true")) /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))) /\ (st.r_signin = "ok")) /\ (st.l_result = "none")) => st.r_signin = "ok")
+    ((((~((st.w_login = "pending") \/ (st.w_provider = "pending"))) /\ (st.r_hint = "ok")) /\ ((st.l_form = "true") \/ (st.l_result # "provider_refused"))) => st.r_hint = "ok")
+    /\ (((((~(st.l_form = "true")) /\ (~((st.w_login = "pending") \/ (st.w_provider = "pending")))) /\ (st.r_signin = "ok")) /\ (st.l_result = "none")) => st.r_signin = "ok")
     /\ ((st.w_login = "pending") => st.w_login = "pending")
     /\ ((st.w_provider = "pending") => st.w_provider = "pending")
-    /\ ((st.w_reset = "pending") => st.w_reset = "pending")
 ================================================================

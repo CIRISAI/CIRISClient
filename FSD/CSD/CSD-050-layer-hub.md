@@ -1,6 +1,6 @@
 # CSD-050 — The layer hub (one card, four scopes)
 
-**CSD**: CSD-050 · **Standard**: CSD/3 (`CSD.md`) · **Origin**: the Locked Spec, Rules tab
+**CSD**: CSD-050 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, Rules tab
 **Flow**: none, and none can run: no press of the shell reaches any of the four hubs (§1, "Reached by nobody today"); CSD-100's and CSD-102's flows that drove them are drafts (`testing/flows/drafts/`), and Just me's rows are `proposed:` and may not enter a flow
 **Covers**: `layer-agent`, `layer-family`, `layer-local-community`, `layer-global-communities`.
 **Does NOT cover**: `layer-global-commons` — see CSD-051 and §2.0.
@@ -54,10 +54,10 @@ reaches any of them:
 So everything below describes a composable that compiles and that no person can
 open. The gap `group-hubs-no-row` (§6) says it of the Family hub and the
 Communities and affiliations hub in the form the gate checks; for the other two
-it is what was decided. Whether this card stays at CSD/3, becomes a whole-card
-draft, or is retired is the client lead's to decide; it is not brought to
-CSD/5, because a CSD/5 view of a screen nobody reaches would model nothing a
-person sees.
+it is what was decided. The page is in every build all the same, so §2.1 writes
+it in CSD/5 like any other: what it would draw is held to this card, and the
+blocks claim no way in. Whether it is taken out of the app, with the household
+pages it holds, is open (CIRISClient#733), and the owner decides.
 
 **What `LayerHubScreen` draws for each scope, were it reached** (`LayerHubScreen.kt`,
 `CIRISApp.kt`'s five `Screen.Layer*` arms):
@@ -67,14 +67,15 @@ person sees.
 | Family | `LayerFamily` | the household — `GET /v1/families` and its acts, at the node URL — then the delegations card | CSD-100 (`familyContent`); its roster is CSD-101 |
 | Local community | `LayerLocalCommunity` | **not available yet** (CSD-102 §1). The hub draws what the tier is (place-bound: the people near you, for a person who opted in to share their rough location and is sharing it now), that it is coming soon, and that chats and rooms are in Communities; then the Environment card (only where an AI assistant is attached). CSD-102 §1 also asks for the person's held intent here; the code holds none (CSD-102 gap `local-community-availability-not-read`). **No founding, no rooms, no chats and no local roster; People holds only the person's own Contacts, as in every circle.** Whether this node carries geographic communities is the `communities.geographic` member of `GET /v1/federation/identity` capabilities, **0.6: pending (CIRISServer)**; nothing location is served on 0.6 (CIRISServer e06b8e71) and the client invents no route | CSD-102 |
 | Communities and affiliations | `LayerGlobalCommunities`, `LayerAffiliations` | the community section at `tier: community`, and on its sibling card at `tier: affiliations` — `GET /v1/communities`, `GET /v1/communities/{id}` and its acts, at the node URL | CSD-102 (`communities`) |
-| Just me | `LayerAgent` | **nothing.** Three sections — Identities, Trust, Policies — each a localized sentence describing rows no route serves | this CSD, and it is the gap |
+| Just me | `LayerAgent` | **nothing.** Three sections, Identities, Trust and Trust policies, each saying "This isn't available on this device yet.": no route serves their rows | this CSD |
 
-**Where a circle has a group of its own, the description-only sections are not
+**Where a circle has a group of its own, those three sections are not
 drawn.** The household takes their place on Family, the community section on
 Communities and affiliations, and the explainer alone on Local community
 (`LayerHubScreen.kt`, `return@Column` after the section). Under a real roster they would read as a
 second list with nobody in it, which is the error-looks-like-empty failure in a
-new costume. They remain only on Just me, where there is nothing else to draw.
+new costume. They remain only on Just me, where there is nothing else to draw,
+and there they say the honest sentence: nothing was asked.
 
 **`EDGE_PEERRESOLVER` is not a cohort view.** It is the node's internal
 Reticulum transport-address resolver (`src/compose.rs`), not a client-facing
@@ -85,7 +86,7 @@ listing. The hub's doc comment says what each circle reads.
 ### 2.0 Four surfaces, one screen — and why `scopes:` must be refused for the fifth
 
 ```yaml csd:surface
-surface: layer-agent
+surface: null
 flow_only: true
 screen: LayerAgent
 entry: "no press of the shell reaches any of the four: CSD-149 §2.8 gives the self and Local community hubs no row, no row of People opens the Family or Communities hub, and the grid that reached them was deleted (CIRISClient#547)"
@@ -111,9 +112,10 @@ composable, not about Just me's UI — the `familyContent`, `communities` and
 `invitations` slots are null on `LayerAgent`.
 
 **`scopes:` is the right operator and this file is its first user.** The four
-differ in the `${scope.id}` suffix on the frame tag and in which slot is
-filled. `check_csd_v3.py` reads only `surface:` and `screen:` from this block
-and ignores the extra key, so the file validates while the operator is
+differ in the circle the header names and in which slot is filled. No one of
+the four surfaces stands for the page, so `surface:` is null and the tags take
+the flow's id, `layer_hub` (§2.1). `check_csd_v3.py` knows the key `scopes:` and
+checks nothing of what it lists, so the file validates while the operator is
 unimplemented — the "specification of work, not work done" posture `CSD.md` §5
 takes for the v3 predicates.
 
@@ -132,12 +134,12 @@ fields:
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
     example: "self"
     renders: "the circle you are standing in, as its own name — Just me / Family / Local community / Communities and affiliations — in the header"
-    tag: "proposed:layer_hub_scope"
+    tag: txt_layer_hub_scope
   - ceg: x_private:cohort_identities
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "Just me: who is here — one row per identity visible at this scope. Today: a sentence describing those rows, and no rows. (Family and the two community circles show their real rosters through CSD-100/101 and CSD-102/103.)"
+    renders: "Just me: who is here — one row per identity visible at this scope. Today: that this isn't available on this device yet, and no rows. (Family and the two community circles show their real rosters through CSD-100/101 and CSD-102/103.)"
     tag: "proposed:layer_row_identity"
     blocked_by: CIRISServer#662
   - ceg: "trust:{job}:{version}"
@@ -164,8 +166,8 @@ fields:
   2.5). The client says `planet` where CC says `biosphere`
   (`CohortScope.kt`), and CC 3.1.9.7 forbids reconciling the two vocabularies.
 * **`trust_policy` has no registry row** (CIRISConstitution#109), so the
-  Policies section can never be more than a sentence, whatever the node learns
-  to serve.
+  section Trust policies can never be more than a sentence, whatever the node
+  learns to serve.
 * `trust:{job}:{version}` is **reserved** (CC 3.1.1), so `display-only` is
   checkable here: the hub shows conferrals and accepts, and mints neither.
 
@@ -180,18 +182,122 @@ error:     {tag: "proposed:layer_error", renders: "Just me: nothing is asked, so
 Communities and affiliations have four distinct states each, with real tags,
 owned by CSD-100 and CSD-102 — error never draws as empty there. Local community
 has one, "not available yet": it asks nothing until a node serves the opt-in
-(CSD-102 §1). Just me also has exactly one state: it asks nothing, so a node that refuses,
-a node too old to answer and a circle with nobody in it all render the same
-three paragraphs. That is why the tags above stay `proposed:`.
+(CSD-102 §1). Just me also has exactly one state: it asks nothing, so on a node that would refuse,
+on one too old to answer and in a circle with nobody in it the same three
+sections say that this isn't available yet. That is why the tags above stay `proposed:`.
 
-**The frame tags are in the code, on a screen nobody reaches**:
-`layer_hub_${scope}` on every circle, and `layer_section_identities_agent`,
-`layer_section_trust_agent`, `layer_section_policies_agent` on Just me only;
-`local_community_explainer`, `local_community_not_available`,
-`card_local_community_environment` and `btn_open_environment` on Local
-community; `card_family_delegations` and `btn_open_delegations` on Family. They
-are composed only if a hub is shown, and §1 says why none is. They are frames,
-not values, so no `shows:` row binds them.
+### 2.1 The page as a function of its inputs (CSD/5)
+
+What is modelled is the page the build holds, `LayerHubScreen.kt`, whichever of
+the five arms draws it. No press leads to it (§1), so nobody has seen a state
+below on a device; the blocks say what each hub draws, and the gate holds the
+Kotlin to them. Everything here was **read from source**, and drawn by
+`LayerHubDrawnTest` (§5).
+
+**It asks nothing.** The page has no read and no write of its own. What is asked
+on it is asked by the parts of other cards that it holds: on Family the
+household, with the invitations above it (`HouseholdPanel`; CSD-100, CSD-106),
+and on Communities and affiliations the community section, with the invitations
+too (`CommunityGovernanceSection`; CSD-102, CSD-106). Each has its own blocks
+there, and none of its tags is declared here. So this page has no StateBlock, and
+no case: a case is something read or written (`CSD5.md` §5.1).
+
+**Two things decide what it draws.**
+
+* *Which hub it is*, `hub` below: the `scope` its arm passes, the same for as
+  long as the page is drawn, so the page is explored for each (`takes:`). It is a
+  local value and not the registry's `circle`, which has no word for Local
+  community (`CohortScope.LOCAL_COMMUNITY`, `cegScope = null`). Communities and
+  affiliations is one hub here: both of its arms pass `GLOBAL_COMMUNITIES` and
+  draw the same page, and the tier they differ in is the community section's.
+* *Whether an AI assistant is attached*, `mode` (`hasAgent = clientMode?.isAgent
+  ?: false`; one not yet probed counts as none). It decides one thing: the
+  Environment card on Local community.
+
+```yaml csd:inputs
+context: [mode]
+# Set by the arm of CIRISApp.kt that draws the page and not changed while it is drawn: so the page is explored for each.
+takes: [hub]
+local:
+  # The `scope` of the arm. LayerAgent: just_me. LayerFamily: family. LayerLocalCommunity: local_community.
+  # LayerGlobalCommunities and LayerAffiliations: communities.
+  hub: {type: enum, values: [just_me, family, local_community, communities]}
+# Where this page has nothing of its own to press.
+terminal: "hub in [just_me, communities] or (hub = local_community and mode = node)"
+terminal_why: "section 1: Just me asks nothing and Local community is not available yet, so each only says so (with an AI assistant Local community also has the Environment card); on Communities and affiliations every press is the community section's (CSD-102, CSD-106)"
+```
+
+```yaml csd:view
+flow: layer_hub
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/commons/LayerHubScreen.kt
+instances:
+  # The page: everything below is in it and, between them, the parts of the other cards.
+  - {id: page, primitive: CardShell}
+  # The circle's own name (`circleName`, the one the scope pill has), in the header. Under it, on Local community and on
+  # Communities and affiliations, one line on what the circle is.
+  - {id: scope, primitive: FieldRow}
+  # Just me: what is to be listed here (section 2), each with "This isn't available on this device yet."
+  - {id: identities, primitive: CardShell, present: "hub = just_me"}
+  - {id: trust, primitive: CardShell, present: "hub = just_me"}
+  - {id: policies, primitive: CardShell, present: "hub = just_me"}
+  # Local community: what it is (mobile.local_community_body), then in one line that it is coming soon and that chats and
+  # rooms are in Communities.
+  - {id: local_community, primitive: CardShell, present: "hub = local_community"}
+  - {id: not_available, primitive: FieldRow, present: "hub = local_community"}
+  # The way to CSD-002's page: its title, and the five kinds its items are sorted into (want, need, have, can borrow, can
+  # barter).
+  - {id: environment, primitive: CardShell, present: "hub = local_community and mode = agent", was: card_local_community_environment}
+  # The way to CSD-055's page: its title, and whom it is about (mobile.delegations_subtitle). It is under the household.
+  - {id: delegations, primitive: CardShell, present: "hub = family"}
+```
+
+```yaml csd:acts
+acts:
+  # Opens Screen.EnvironmentInfo.
+  - {id: open_environment, present: "hub = local_community and mode = agent", effect: [{leave: true}], was: btn_open_environment}
+  # Opens Screen.Delegations.
+  - {id: open_delegations, present: "hub = family", effect: [{leave: true}]}
+```
+
+**Reading the blocks.** Every hub names its circle. Just me then has three
+sections with nothing in them, and each says that it isn't available on this
+device yet. Family has the household and, under it, a card that opens
+Delegations. Local community says what it is and that it is coming soon; with an
+AI assistant a card under it opens the Environment page. Communities and
+affiliations has the community section and nothing of this page's own. The page
+changes nothing: each of its two presses opens another page. The shell's top bar
+over it (CSD-149 §2.1, 1) says the circle's name too; over Communities and
+affiliations it names the tier, Communities or Affiliations.
+
+**What the model leaves out** (`CSD5.md` §6, and these):
+
+* *What the other cards draw on it*, as said above: a hub of the model is this
+  page's frame, and a person would see the household or the communities in it.
+* *The rows Just me is to have.* No route serves them (§3), so they are not in
+  the blocks; the three sections are.
+* *The line under the circle's name.* It is a fixed sentence. Just me and Family
+  have none: the subtitles written for them (`commons.layer.agent.subtitle`,
+  `commons.layer.family.subtitle`) tell of an AI assistant and its copies, which
+  is not what the two circles are, so they are no longer drawn. Nor are the
+  descriptions the three sections had (`commons.layer.*.identities_description`,
+  `.trust_description` and `.policies_description`).
+
+The tags, as CSD/5 derives them (`check_csd5.py --tags CSD-050` prints the same):
+
+| derived (this model) | the Kotlin today |
+|---|---|
+| `card_layer_hub_page`, `txt_layer_hub_scope` | the same, on every hub |
+| `card_layer_hub_identities`, `card_layer_hub_trust`, `card_layer_hub_policies` | the same, on Just me |
+| `card_layer_hub_local_community`, `txt_layer_hub_not_available` | the same, on Local community |
+| `card_layer_hub_environment` | `card_local_community_environment` |
+| `btn_layer_hub_open_environment` | `btn_open_environment` |
+| `card_layer_hub_delegations`, `btn_layer_hub_open_delegations` | the same, on Family; before this card was on CSD/5, `card_family_delegations` and `btn_open_delegations` |
+
+The two of the Environment card keep their old names, which CSD-002 §4 has as what
+CIRISAgent's flow `environment_card.yaml` waits for and presses. The two of the
+Delegations card do not, and CIRISAgent's `delegation_card.yaml` still waits for
+the old ones: CSD-055 §6 lists them with what else that flow has to change.
 
 ## 3. Contracts (who)
 
@@ -209,11 +315,11 @@ not values, so no `shows:` row binds them.
 
 **None, and none can run today.** The owners' flows that landed on these hubs
 (`testing/flows/drafts/csd-100-household.yaml`, which asserts
-`layer_hub_family`, and `testing/flows/drafts/csd-102-communities.yaml`) are
+`card_layer_hub_page`, and `testing/flows/drafts/csd-102-communities.yaml`) are
 drafts and do not run, and no hop of the shell reaches a hub for a flow to land
 on (§1). Just me's rows are `proposed:` and `CSD.md` §2.1.1 forbids a proposed
-tag in a flow; the three frame tags would assert only that three sentences
-composed.
+tag in a flow; the tags of its three sections would assert only that three
+sentences composed.
 
 The flow this CSD needs CIRISServer#662 for:
 
@@ -221,39 +327,39 @@ The flow this CSD needs CIRISServer#662 for:
 expect:
   state: populated
   count: {of: "layer_row_identity_*", min: 1}
-  visible: [layer_section_identities_agent, layer_section_trust_agent, layer_section_policies_agent]
+  visible: [card_layer_hub_identities, card_layer_hub_trust, card_layer_hub_policies]
 ```
 
 ## 5. QA plan
 
 **Platforms.** All five.
 
+**Tested.** `LayerHubDrawnTest` draws every hub of §2.1 with and without an AI
+assistant: the circle's name, exactly the tags the blocks say, every sentence on
+Just me, Family and Local community, that under the group section of Communities
+and affiliations nothing of this page's own is drawn, and that each of the two
+presses opens its page once. It draws those first three under the shell's top bar
+too, and both say one name. No marker names a case, because the card has none.
+
 **Not tested here.**
-* Anything Just me's three sections claim to show. There is no data.
-* The per-scope feature cards: the Environment card
-  (`card_local_community_environment`) needs `hasAgent`; the delegations card
-  (`card_family_delegations`) belongs to CSD-055.
+* Anything Just me's three sections are to show. There is no data.
+* The pages the two cards open: CSD-002 and CSD-055.
 * The household and community sections — CSD-100/101 and CSD-102/103 test them. Local community draws no section of its own.
-* That Just me's copy means what the Locked Spec means. It still describes an
-  agent-and-its-occurrences reading of the circles
-  (`commons.layer.agent.subtitle`: "The AI assistant itself — implicit self at
-  every scale."); the Family copy is not drawn, because the household takes its
-  place.
 
 ## 6. Status
 
 * **Not reached**: no press of the shell opens any of the four hubs (§1). For
   Just me and Local community that is decided (CSD-149 §2.8); for the other
   two the gap below holds it against the tree.
-* **Read from source, not run**: the description-only sections are not
+* **Drawn by a test, not run on a device**: Just me's three sections are not
   composed under the community section or the household (`return@Column` after
   each in `LayerHubScreen.kt`). No flow has observed it since the grid was
   deleted, and none can (§4). Moderation receives the room's id from the
   community card (CSD-102 §3.2).
 * **Open**: Just me asks nothing — CIRISServer#662 (no cohort-scoped roster)
-  and CIRISConstitution#109 (no `trust_policy` family). Whether the card stays
-  at CSD/3, becomes a whole-card draft or is retired: **decides: the client
-  lead**.
+  and CIRISConstitution#109 (no `trust_policy` family). Whether the page is
+  taken out of the app, with the household pages it holds (CIRISClient#733):
+  **decides: the owner**.
 * **Stage**: `building` (three rows `blocked_by`, `proposed:` tags, and no way
   in).
 

@@ -468,17 +468,17 @@ private fun StatusOverviewCard(
     }
 }
 
-/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading; nor is a number left out. */
+/** What the bus answered about itself. An average, or a rate, of no requests at all is no reading. */
 @Composable
 private fun BusFigures(bus: LlmBusStatus) {
-    val noneAsked = bus.totalRequests == 0
+    val asked = bus.totalRequests > 0
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StatusItem(
             label = localizedString("mobile.llm_settings_providers"),
-            value = if (bus.providersAvailable == null || bus.providersTotal == null) NOT_READ else healthyOf(bus.providersAvailable, bus.providersTotal),
+            value = healthyOf(bus.providersAvailable, bus.providersTotal),
             modifier = Modifier.weight(1f)
         )
         StatusItem(
@@ -493,12 +493,12 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.llm_average_time"),
-            value = if (noneAsked || bus.averageLatencyMs == null) NOT_READ else "${bus.averageLatencyMs.toInt()} ms",
+            value = if (asked) "${bus.averageLatencyMs.toInt()} ms" else NOT_READ,
             modifier = Modifier.weight(1f)
         )
         StatusItem(
             label = localizedString("mobile.llm_error_rate"),
-            value = if (noneAsked || bus.errorRate == null) NOT_READ else "${((bus.errorRate * 1000).toInt() / 10.0)}%",
+            value = if (asked) "${((bus.errorRate * 1000).toInt() / 10.0)}%" else NOT_READ,
             modifier = Modifier.weight(1f)
         )
     }
@@ -509,20 +509,20 @@ private fun BusFigures(bus: LlmBusStatus) {
     ) {
         StatusItem(
             label = localizedString("mobile.system_uptime"),
-            value = if (bus.uptimeSeconds == null) NOT_READ else shortTime(bus.uptimeSeconds.toLong()),
+            value = shortTime(bus.uptimeSeconds.toLong()),
             modifier = Modifier.weight(1f)
         )
         Box(modifier = Modifier.weight(1f)) {
-            val allHealthy = bus.allCircuitBreakersHealthy
-            if (allHealthy != null && (bus.providersTotal ?: 0) > 0) BreakersChip(bus, allHealthy)
+            if (bus.providersTotal > 0) BreakersChip(bus)
         }
     }
 }
 
 /** Whether the bus holds any provider back: how many are paused, or that one is being tried again. */
 @Composable
-private fun BreakersChip(bus: LlmBusStatus, allHealthy: Boolean) {
+private fun BreakersChip(bus: LlmBusStatus) {
     val semantic = SemanticColors.Default
+    val allHealthy = bus.allCircuitBreakersHealthy
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = if (allHealthy) semantic.surfaceSuccess else semantic.surfaceWarning
@@ -541,7 +541,7 @@ private fun BreakersChip(bus: LlmBusStatus, allHealthy: Boolean) {
             Text(
                 text = when {
                     allHealthy -> localizedString("mobile.llm_circuit_closed")
-                    (bus.circuitBreakersOpen ?: 0) > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
+                    bus.circuitBreakersOpen > 0 -> localizedString("mobile.llm_paused_count", "count", bus.circuitBreakersOpen.toString())
                     else -> localizedString("mobile.llm_circuit_half_open")
                 },
                 fontSize = 11.sp,
