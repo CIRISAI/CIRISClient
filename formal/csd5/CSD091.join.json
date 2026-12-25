@@ -659,6 +659,46 @@
    }
   },
   {
+   "id": "details_time",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_chat_details_time"
+   }
+  },
+  {
+   "id": "details_encrypted",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_chat_details_encrypted"
+   }
+  },
+  {
+   "id": "details_type",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_chat_details_type"
+   }
+  },
+  {
+   "id": "details_status",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_chat_details_status"
+   }
+  },
+  {
    "id": "length_counter",
    "primitive": "FieldRow",
    "bound_to": null,

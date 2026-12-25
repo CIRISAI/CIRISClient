@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,19 +67,30 @@ fun ChatDetails(message: CegChatMessage, names: RoomNames, onClose: () -> Unit) 
             ) {
                 val signer = names.resolve(message.speakerKeyId, message.authorPerson, message.mine, message.authorName)
                 val who = if (message.mine) localizedString("mobile.chat_you") else signer.name ?: localizedString("mobile.chat_sender_unnamed", "key", signer.shortKey)
-                Fact(localizedString("mobile.data_receipt_signed_by"), who, "txt_provenance_message_${message.attestationId}")
-                Fact(localizedString("duty.section_status"), localizedString("mobile.accord_trust_1of1"))
-                val at = runCatching { Instant.parse(message.assertedAt.trim()) }.getOrNull()
-                Fact(localizedString("mobile.chat_written"), at?.let { "${formatDate(it)} ${momentTime(it)}" } ?: message.assertedAt)
-                Fact(localizedString("mobile.memory_label_type"), listOf(message.attestationType, message.contentType).filter { it.isNotBlank() && it != "text/plain" }.joinToString(" · "))
-                Fact(localizedString("ceg.envelope.cohort_scope.label"), message.cohortScope)
-                Fact(localizedString("mobile.files_details_status"), message.status)
-                // What this device's own store said of a message that did not open.
-                unopenedText(message)?.detail?.let { Text(it, fontSize = 12.sp, color = t.dim) }
-                // The ids themselves, for anyone verifying (CIRISClient#373).
+                val at = runCatching { Instant.parse(message.assertedAt.trim()) }.getOrNull()?.let { "${formatDate(it)} ${momentTime(it)}" } ?: message.assertedAt
+                val locked = unopenedText(message)
+                val lockedSays = locked?.sentence { k, p -> localizedString(k, p) }
+                val broken = locked?.key == SEAL_BROKEN
+                // An edited message comes with the time of its last edit, and none of when it was first sent.
+                Fact(localizedString(if (message.wasEdited) "mobile.chat_edited" else "mobile.chat_sent"), at, "txt_chat_details_time")
+                // What is wrong with it, where the device said so. That it is right is not said: the device doesn't say it.
+                Fact(localizedString("mobile.data_receipt_signed_by"), who, "txt_provenance_message_${message.attestationId}", wrong = lockedSays.takeIf { broken })
+                if (names.isPrivate == true) Fact(localizedString("mobile.chat_encrypted_for"), localizedString("mobile.chat_encrypted_members"), "txt_chat_details_encrypted")
+                message.file?.mime?.takeIf { it.isNotBlank() }?.let { Fact(localizedString("mobile.memory_label_type"), it, "txt_chat_details_type") }
+                val status = when (message.status) {
+                    CegChatMessage.STATUS_WITHDRAWN -> localizedString("mobile.accord_badge_withdrawn")
+                    CegChatMessage.STATUS_SUPERSEDED -> localizedString("mobile.accord_badge_superseded")
+                    CegChatMessage.STATUS_RECANTED -> localizedString("mobile.accord_badge_recanted")
+                    else -> lockedSays.takeIf { !broken }
+                }
+                status?.let { Fact(localizedString("mobile.files_details_status"), it, "txt_chat_details_status") }
+
+                HorizontalDivider(Modifier.padding(top = 6.dp), color = t.hairline)
+                Text(localizedString("mobile.chat_for_support"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = t.dim)
+                // The ids themselves, for anyone verifying (CIRISClient#373), and what this device's own store said of one that did not open.
                 Id(localizedString("mobile.memory_label_id"), message.attestationId, "id")
-                message.author?.takeIf { it.isNotBlank() }?.let { Id(localizedString("mobile.data_receipt_signed_by"), it, "author") }
-                message.attestingKeyId.takeIf { it.isNotBlank() && it != message.author }?.let { Id(localizedString("mobile.source_device"), it, "device") }
+                Id(localizedString("mobile.data_receipt_key_label"), message.speakerKeyId, "author")
+                message.attestingKeyId.takeIf { it.isNotBlank() && it != message.speakerKeyId }?.let { Id(localizedString("mobile.source_device"), it, "device") }
                 message.statusAttestationId?.let { Text(localizedString("mobile.chat_details_composer", "id", it), fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = t.dim) }
                 if (message.subjectKeyIds.isNotEmpty()) {
                     Text(
@@ -86,23 +98,26 @@ fun ChatDetails(message: CegChatMessage, names: RoomNames, onClose: () -> Unit) 
                         fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = t.dim,
                     )
                 }
+                locked?.detail?.let { Text(it, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = t.dim) }
             }
         }
     }
 }
 
 @Composable
-private fun Fact(label: String, value: String, tag: String? = null) {
+private fun Fact(label: String, value: String, tag: String, wrong: String? = null) {
     if (value.isBlank()) return
     val t = CirisTheme.tokens
-    Column(if (tag == null) Modifier else Modifier.testable(tag, "$label $value")) {
+    Column(Modifier.testable(tag, listOfNotNull("$label $value", wrong).joinToString(" "))) {
         Text(label, fontSize = 12.sp, color = t.dim)
         Text(value, fontSize = 15.sp, color = t.ink)
+        wrong?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.danger) }
     }
 }
 
 @Composable
 private fun Id(label: String, value: String, tag: String) {
+    if (value.isBlank()) return
     val t = CirisTheme.tokens
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

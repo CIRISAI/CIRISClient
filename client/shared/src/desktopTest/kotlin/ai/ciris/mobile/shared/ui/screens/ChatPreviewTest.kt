@@ -103,7 +103,7 @@ class ChatPreviewTest {
         DayLine(said("mobile.chat_yesterday"), "a")
         Row(MessageLook("1", false, "The tomatoes are ready. Who has time on Saturday?", who = "Ada Berg", circle = "ada", circleName = "Ada Berg", last = false))
         Row(MessageLook("2", false, "I bring crates.", circle = "ada", circleName = "Ada Berg", first = false, time = "18:02"))
-        Row(MessageLook("3", true, "I can come at ten.", time = "18:40", also = said("mobile.chat_edited")))
+        Row(MessageLook("3", true, "I can come at ten.", also = said("mobile.chat_edited") + " 18:41"))
         NoteLine(said("mobile.call_notice", "who" to "Sam Ito"), "n")
         DayLine(said("mobile.chat_today"), "b")
         Row(MessageLook("4", false, "It looks dry until noon. Water before nine and the soil keeps it.", who = "Ada's AI assistant", ai = true, time = "08:15"))
@@ -144,7 +144,7 @@ class ChatPreviewTest {
         DayLine(said("mobile.chat_today"), "a")
         Row(MessageLook("1", false, "الطماطم جاهزة. من لديه وقت يوم السبت؟", who = "ليلى حداد", circle = "ada", circleName = "ليلى حداد", last = false))
         Row(MessageLook("2", false, "سأحضر الصناديق.", circle = "ada", circleName = "ليلى حداد", first = false, time = "09:02"))
-        Row(MessageLook("3", true, "يمكنني المجيء في العاشرة.", time = "09:05", also = said("mobile.chat_edited")))
+        Row(MessageLook("3", true, "يمكنني المجيء في العاشرة.", also = said("mobile.chat_edited") + " 09:06"))
         Row(MessageLook("4", false, "سيبقى الجو جافًا حتى الظهر.", who = "مساعد الذكاء الاصطناعي", ai = true, time = "09:10"))
         Row(MessageLook("5", false, "هذه خطة الأحواض.", who = "سامي", moderates = said("mobile.chat_moderator_badge"), circle = "sam", circleName = "سامي", answers = "من لديه وقت يوم السبت؟", time = "09:21",
             file = FileLook("beds-2027.pdf", "340 KB", GlyphName.FILE, said("mobile.files_open"))))

@@ -676,6 +676,10 @@ instances:
   # What proves a message, from its menu, and a picture's safe copy, whole. The model holds neither as open.
   - {id: details, primitive: CardShell, was: sheet_chat_details}
   - {id: picture, primitive: CardShell, was: sheet_chat_picture}
+  - {id: details_time, primitive: FieldRow}
+  - {id: details_encrypted, primitive: FieldRow}
+  - {id: details_type, primitive: FieldRow}
+  - {id: details_status, primitive: FieldRow}
   - {id: length_counter, primitive: FieldRow, present: "draft != blank and not joining", was: chat_length_counter}
   - {id: body, primitive: Field, var: draft, present: "not joining"}
   - {id: room_files, primitive: CardShell, present: "files_open and room = ok", was: chat_room_files_panel}
@@ -1169,8 +1173,8 @@ did not open is one calm sentence in place of the words.
 
 | Was | Now |
 |---|---|
-| The badge "MESSAGE" | gone; Details says what kind of entry it is |
-| "1-of-1" with its mark | Details |
+| The badge "MESSAGE" | gone |
+| "1-of-1" with its mark | gone: a message has one signature, and that says nothing |
 | "attested by …" and its device, `txt_provenance_message_<id>` | Details, "Signed by" and "Device" |
 | The time in that line | under the last message of a run, `txt_chat_time.<id>`; the full time in Details |
 | The name in the header of every row | over the first of a run, in a room of more than two |
@@ -1185,9 +1189,20 @@ did not open is one calm sentence in place of the words.
 | The not-sent rows over the field, `txt_chat_unsent.<id>` | the last messages of the conversation, where they were written; the same tags |
 | "Write something to send." under the field | the field says it itself: "Write a message" (below) |
 
-**Details** (`sheet_chat_details`) is a sheet: signed by, the device that carried it, how many signatures it needs and has,
-the full time, the kind, who can see it, and its ids in the mono face, each to be copied. It says "The signature
-matches" only where the node said so.
+**Details** (`sheet_chat_details`) is a sheet. Every line of it is in words, or not there:
+
+* **Sent**, with date and time. An edited message says **Edited** and that time instead: a 0.6 node serves the time of the
+  last edit and not when it was first sent (`src/rooms.rs`, `asserted_at_ms` of the current row). So it has no time of
+  sending under it in the chat either, and opens no day there.
+* **Signed by**, the name, and beneath it what is wrong with the signature, where the device said so. That it is right is
+  not said: the transcript doesn't say it.
+* **Encrypted for** "The members of this chat", where the room's own row says that it is private. Never "who can see it":
+  nothing promises who reads. Where nothing says it, there is no such line.
+* **Type** for a file only, and **Status** only where it isn't the usual one: withdrawn, replaced, recanted, held or not opened.
+* Then, apart from these, **For support**: ID, Key and Device, each to be copied, and what this device's store said of a
+  message that did not open.
+
+**A short chat** stands over the field, where the next message goes, and not at the top of the page.
 
 **The field.** An empty field has its own hint, "Write a message", and that is the reason Send is off (L5: a disabled act
 names its reason where a person sees it, `txt_chat_send_reason`). Any other reason stands under the field as before: the

@@ -330,7 +330,7 @@ class ChatScreenDrawnTest {
     /** Reply goes with the message it answers, and only that one; Copy, Select text and Details are on every message. */
     @Test
     fun aReplySaysWhatItAnswersAndTheMenuHoldsNoActThatIsNotOnes() {
-        val node = Node().apply { messages = listOf(said("m1", "Shall we plant peas?")) }
+        val node = Node().apply { messages = listOf(said("m1", "Shall we plant peas?").copy(assertedAt = "2026-03-14T14:05:09Z")) }
         chat(node) { vm, look ->
             press("card_menu_m1"); look()
             assertTrue(listOf("mi_chat_reply_m1", "mi_op_copy_m1", "mi_chat_select_m1", "mi_op_view_m1").all { it in seen }, "${seen.keys.sorted()}")
@@ -349,7 +349,7 @@ class ChatScreenDrawnTest {
             press("btn_chat_details_close"); look()
         }
         chat(node, picture = "real-menu") { _, look -> press("card_menu_m1"); look(); look() }
-        chat(node, picture = "real-details") { _, look -> press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() } }
+        chat(node, row = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2, isPrivate = true) }, picture = "real-details") { _, look -> press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() } }
     }
 
     /** The bar has Call and the dots; the rest is in there, in one order, and Leave is the last. */
@@ -363,6 +363,47 @@ class ChatScreenDrawnTest {
             assertEquals(inside, seen.filterKeys { it in inside }.entries.sortedBy { it.value.y }.map { it.key })
             val above = seen.getValue("btn_chat_refresh")
             assertTrue(seen.getValue("btn_chat_leave").y - (above.y + above.h) >= 16, "Leave stands apart: nobody leaves by a slip of the finger")
+        }
+    }
+
+    /** A chat of a few messages stands over the field, with the keyboard up too. */
+    @Test
+    fun aShortChatStandsOverTheField() {
+        chat(Node()) { _, _ ->
+            val m = seen.getValue("chat_msg_m1"); val field = seen.getValue("input_chat_body")
+            assertTrue(field.y - (m.y + m.h) in 0..60, "the message ends at ${m.y + m.h}, the field begins at ${field.y}")
+        }
+    }
+
+    /** Every line of Details is in words, or not there; the ids are for support. */
+    @Test
+    fun detailsSayInWordsWhatIsKnownAndNothingElse() {
+        val private = { CommunityRoom(communityId = PAIR, isPairRoom = true, chatWith = BO, memberCount = 2, isPrivate = true) }
+        val plain = said("m1", "Shall we plant peas?").copy(assertedAt = "2026-03-14T14:05:09Z")
+        val lines = listOf("txt_chat_details_time", "txt_chat_details_encrypted", "txt_chat_details_type", "txt_chat_details_status")
+        for ((message, first, shown) in listOf(
+            Triple(plain, "Sent 2026-03-14", listOf("txt_chat_details_time", "txt_chat_details_encrypted")),
+            Triple(plain.copy(edits = "m0"), "Edited 2026-03-14", listOf("txt_chat_details_time", "txt_chat_details_encrypted")),
+            Triple(plain.copy(body = "", status = "withdrawn"), "Sent 2026-03-14", listOf("txt_chat_details_time", "txt_chat_details_encrypted", "txt_chat_details_status")),
+            Triple(plain.copy(body = "", file = ChatInlineFile("a.pdf", "application/pdf", 10)), "Sent 2026-03-14", lines - "txt_chat_details_status"),
+        )) chat(Node().apply { messages = listOf(message) }, row = private) { _, look ->
+            press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() }
+            assertEquals(shown, lines.filter { it in seen }, "$message")
+            if (message.status == "withdrawn") assertEquals("Its author withdrew this message.", seen["chat_msg_unopened_m1"]?.text)
+            assertTrue(seen["txt_chat_details_time"]?.text.orEmpty().startsWith(first), "${seen["txt_chat_details_time"]?.text}")
+            assertEquals("Encrypted for The members of this chat", seen["txt_chat_details_encrypted"]?.text)
+            assertEquals("Signed by Bo", seen["txt_provenance_message_m1"]?.text)
+        }
+        // Where the room doesn't say that it is private, nothing is said of whom it is encrypted for.
+        chat(Node().apply { messages = listOf(plain) }) { _, look ->
+            press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() }
+            assertFalse("txt_chat_details_encrypted" in seen)
+        }
+        // What is wrong with its seal stands under who signed it.
+        chat(Node().apply { messages = listOf(plain.copy(body = "", unopenedReason = "seal_mismatch")) }) { _, look ->
+            press("card_menu_m1"); look(); press("mi_op_view_m1"); repeat(6) { look() }
+            assertEquals("Signed by Bo This message's seal doesn't match, so it was not opened.", seen["txt_provenance_message_m1"]?.text)
+            assertFalse("txt_chat_details_status" in seen)
         }
     }
 

@@ -687,6 +687,8 @@ fun ChatScreen(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().testable("chat_transcript"),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                // A chat that doesn't fill the page stands over the field, where the next message goes.
+                                verticalArrangement = Arrangement.Bottom,
                             ) {
                                 itemsIndexed(rows, key = { _, row -> row.key }) { n, row ->
                                     val place = places[n]
@@ -1332,6 +1334,13 @@ private fun MessageRow(
     val locked = unopenedText(message)
     val lockedSays = locked?.sentence { k, p -> localizedString(k, p) }
     val broken = locked?.key == SEAL_BROKEN
+    // Taken back, and no words came with it: a 0.6 node sends none and no reason either.
+    val takenBack = if (message.body.isNotEmpty() || message.file != null) null else when (message.status) {
+        CegChatMessage.STATUS_WITHDRAWN -> localizedString("mobile.chat_unopened_withdrawn")
+        CegChatMessage.STATUS_RECANTED -> localizedString("mobile.accord_badge_recanted")
+        CegChatMessage.STATUS_SUPERSEDED -> localizedString("mobile.accord_badge_superseded")
+        else -> null
+    }
     val words = message.body.takeIf { locked == null && it.isNotEmpty() }
     val choice = canReveal(message.unopenedReason, message.moderation)
     val isAnswer = message.isLive && !message.replyTo.isNullOrBlank()
@@ -1352,16 +1361,17 @@ private fun MessageRow(
         ai = byAi,
         first = place.first,
         last = place.last,
-        time = message.assertedAt.takeIf { it.isNotBlank() }?.let { clockOf(it) },
+        time = message.assertedAt.takeIf { it.isNotBlank() && !message.wasEdited }?.let { clockOf(it) },
         also = if (words == null && file == null) null else when (message.status) {
             CegChatMessage.STATUS_WITHDRAWN -> localizedString("mobile.accord_badge_withdrawn")
             CegChatMessage.STATUS_SUPERSEDED -> localizedString("mobile.accord_badge_superseded")
             CegChatMessage.STATUS_RECANTED -> localizedString("mobile.accord_badge_recanted")
-            else -> if (message.edits != null) localizedString("mobile.chat_edited") else null
+            // The time an edited message comes with is the edit's.
+            else -> if (message.wasEdited) localizedString("mobile.chat_edited") + " " + ai.ciris.mobile.shared.ceg.messageTime(message.assertedAt) else null
         },
         answers = if (isAnswer) answers ?: answerSays else null,
         answersSays = answerSays,
-        instead = lockedSays.takeIf { !broken },
+        instead = if (broken) null else lockedSays ?: takenBack,
         alarm = lockedSays.takeIf { broken },
         file = when {
             picture != null || locked != null -> null
@@ -1422,7 +1432,7 @@ private fun MessageRow(
 }
 
 /** The only reason a message didn't open that is loud: what arrived is not what was sealed. */
-private const val SEAL_BROKEN = "mobile.chat_unopened_seal_mismatch"
+internal const val SEAL_BROKEN = "mobile.chat_unopened_seal_mismatch"
 
 /** What only its author may do with a message, in the order of the menu. */
 private val OWN_ACTS = listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant)
@@ -1450,7 +1460,8 @@ private fun chatItemOf(row: RoomRow, alone: Boolean): ChatItem {
         Presentation.OwnAgentMessage, Presentation.OtherAgentMessage -> "ai:" + m.nameKeyId
         else -> m.nameKeyId
     }
-    return ChatItem.Said(row.key, at(m.assertedAt), who.takeIf { it.isNotBlank() && it != "ai:" })
+    // An edited one has only the time of its edit: it stands in its old place, and that time would open a day there.
+    return ChatItem.Said(row.key, at(m.assertedAt).takeIf { !m.wasEdited }, who.takeIf { it.isNotBlank() && it != "ai:" })
 }
 
 @Composable
