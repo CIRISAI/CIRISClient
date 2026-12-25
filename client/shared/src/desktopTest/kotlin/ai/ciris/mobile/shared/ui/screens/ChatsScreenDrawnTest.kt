@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.FoundChat
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.chat.ChatCommunity
+import ai.ciris.mobile.shared.models.chat.leftChat
 import ai.ciris.mobile.shared.models.drive.Note
 import ai.ciris.mobile.shared.models.drive.NoteListing
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
@@ -25,6 +26,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** What Chats draws and what a press on it does (CSD-110), on the real page and model with reads that answer as told. */
@@ -85,6 +87,30 @@ class ChatsScreenDrawnTest {
     }
 
     private fun press(tag: String) = assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys.sorted()}")
+
+    /** After leaving, once: what was left, and how to come back where somebody there can invite. */
+    @Test
+    fun aChatThatWasLeftIsSaidOnceWithTheWayBackThereIs() {
+        fun row(count: Int, pair: Boolean = false) = ai.ciris.mobile.shared.models.chat.RoomRosterRead.Known(CommunityRoom(communityId = "r", isPairRoom = pair, memberCount = count), emptyMap())
+        val none = ai.ciris.mobile.shared.models.chat.RoomRosterRead.Failed
+        for ((left, says) in listOf(
+            leftChat("Allotment", isRoom = true, row(3), null) to "You left Allotment. Someone there can invite you again.",
+            leftChat("Allotment", isRoom = true, none, 3) to "You left Allotment. Someone there can invite you again.",
+            leftChat("Allotment", isRoom = true, row(1), 3) to "You left Allotment.",
+            leftChat("Allotment", isRoom = true, none, null) to "You left Allotment.",
+            leftChat("Ann Lee", isRoom = false, none, null) to "You left the chat with Ann Lee.",
+            leftChat("Ann Lee", isRoom = true, row(2, pair = true), 2) to "You left the chat with Ann Lee.",
+        )) page(Node(rooms = { listOf(allotment) })) { vm, look ->
+            assertFalse("txt_community_chats_left" in drawn)
+            vm.tellLeft(left); look()
+            assertEquals(says, drawn["txt_community_chats_left"]?.text)
+            press("btn_community_chats_left_dismiss"); look()
+            assertFalse("txt_community_chats_left" in drawn)
+            vm.tellLeft(left); look()
+        }
+        val vm = made.filterIsInstance<ChatsViewModel>().last()
+        assertEquals(null, vm.left.value, "whoever goes on has seen it")
+    }
 
     @Test
     fun everyReadThatAnsweredIsOnThePage() {

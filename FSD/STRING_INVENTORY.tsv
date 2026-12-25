@@ -2199,6 +2199,9 @@ mobile.chat_flag_author	client	client	dynamic	-	179	same	-
 mobile.chat_for_support	client	client	literal	-	-	-	-
 mobile.chat_input_hint	client	client	literal	-	-	-	-
 mobile.chat_leave_unknown	client	client	literal	-	-	-	-
+mobile.chat_left	client	client	literal	-	-	-	-
+mobile.chat_left_invite	client	client	literal	-	-	-	-
+mobile.chat_left_pair	client	client	literal	-	-	-	-
 mobile.chat_length_counter	client	client	literal	-	-	-	-
 mobile.chat_moderate_author	client	client	literal	-	180	same	-
 mobile.chat_moderation_not_on_this_node	client	client	literal	-	168	differs:13	-
