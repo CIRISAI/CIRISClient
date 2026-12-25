@@ -143,6 +143,7 @@ class InvitationsInboxDrawnTest {
     /** A 0.5 node shows a new invitation by the same person again; from 0.6 on a no holds for those as well. */
     @Test
     fun whatDecliningMeansIsWhatThisNodeMakesOfIt() = onChats(invited(GroupNode.invitation("f607", "Choir", private = null))) {
+        state(InviteTags.INBOX_STATE, "populated")
         assertEquals(english("mobile.invites_decline_means") + " " + english("mobile.invite_decline_told"), text(InviteTags.DECLINE_MEANS))
     }
 
