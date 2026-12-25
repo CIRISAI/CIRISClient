@@ -1730,7 +1730,10 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.FAMILY)
     }
     val communityFilesViewModel: ai.ciris.mobile.shared.viewmodels.FilesViewModel = viewModel(key = "files-community") {
-        ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY)
+        ai.ciris.mobile.shared.viewmodels.FilesViewModel(
+            drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY,
+            groupsOf = { apiClient.listCommunities(contactsNodeUrl.value).communities },
+        )
     }
     val notesViewModel: ai.ciris.mobile.shared.viewmodels.NotesViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.NotesViewModel(drive)

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "02b3c920f5a0684e39ad018d045d8ecf07fba260",
+  "commit": "8b08c4e345606db6345e41f0fb446aa544ed16ee",
   "date": "2026-12-25",
   "client_version": "0.7.2"
  },
@@ -498,7 +498,7 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 1370111,
+    "states": 2688519,
     "parts": 0
    },
    "cases": {

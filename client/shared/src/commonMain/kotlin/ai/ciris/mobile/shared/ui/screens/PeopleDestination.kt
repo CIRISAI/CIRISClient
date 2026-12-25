@@ -281,7 +281,7 @@ internal fun PeopleDestinationBody(
         if (populated) itemsIndexed(contacts, key = { _, c -> "contact:" + c.keyId }) { index, contact ->
             ContactRow(
                 keyShown = index in keyed,
-                chatOpenKey = "mobile.people_chat_open",
+                chatOpenKey = null,
                 contact = contact,
                 chatIneligible = contact.keyId in chatIneligible,
                 receipt = host.receiptOf(contact),
@@ -352,7 +352,8 @@ internal fun PeopleGroupsSection(
                 CirisTextButton(
                     localizedString("mobile.people_group_new"),
                     tag = PeopleTags.GROUP_NEW,
-                    glyph = GlyphName.NEW_GROUP,
+                    // Several people: the person with a plus is Add contact's.
+                    glyph = GlyphName.PEOPLE,
                     onClick = { founding.clearOutcome(); foundOpen = true },
                 )
             }
@@ -377,7 +378,7 @@ internal fun PeopleGroupsSection(
                 )
             }
             GroupsSectionState.EMPTY -> StateBlock(
-                ListState.Empty(localizedString("mobile.people_groups_empty"), glyph = GlyphName.PERSON),
+                ListState.Empty(localizedString("mobile.people_groups_empty"), glyph = GlyphName.PEOPLE),
                 tag = PeopleTags.GROUPS_EMPTY, inline = true,
             )
             GroupsSectionState.POPULATED -> {
@@ -450,24 +451,23 @@ private fun GroupRow(room: CommunityRoom, onOpen: () -> Unit) {
     // The circle the read serves for this group (CSD-149 §2.3): never a grouping of the client's own.
     val scope = (room.cohortScope ?: room.tier).let { cohortScopeOf(it) }
     ItemRow(
-        glyph = GlyphName.PERSON,
-        title = groupName(room).ifBlank { localizedString("mobile.chat_title_fallback") },
+        glyph = GlyphName.PEOPLE,
+        title = groupName(room).ifBlank { localizedString("mobile.group_name_unknown") },
         // How many people the node counts in it; nothing where it sent no count. Never the group's id.
         secondary = groupPeopleLine(room.peopleCount)?.let { (key, n) ->
             if (n == null) localizedString(key) else localizedString(key, "count", n)
         },
         tag = PeopleTags.group(id),
+        // Under the name: beside it, a long circle's name left "Open" no room on a phone.
+        controls = if (scope == null) null else ({ ScopePill(scope, tag = PeopleTags.groupScope(id)) }),
         trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (scope != null) ScopePill(scope, tag = PeopleTags.groupScope(id))
-                Chip(ChipSpec(
-                    label = localizedString("mobile.files_open"),
-                    tag = PeopleTags.groupOpen(id),
-                    kind = ChipKind.CHOICE,
-                    tone = Tone.BRAND,
-                    onClick = onOpen,
-                ))
-            }
+            Chip(ChipSpec(
+                label = localizedString("mobile.files_open"),
+                tag = PeopleTags.groupOpen(id),
+                kind = ChipKind.CHOICE,
+                tone = Tone.BRAND,
+                onClick = onOpen,
+            ))
         },
         onClick = onOpen,
     )
