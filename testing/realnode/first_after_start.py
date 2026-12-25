@@ -1,6 +1,6 @@
 """first_after_start.py <leg> <ver> <base port> [seconds after B's start, by commas] [times each] [off=<seconds B is off, 8>] [hard: B is killed, not stopped] [rest=<seconds between two rounds, 12>]: nodes alone.
 Both have added the other by the code, so A keeps a line of its own to B's address ("code-hint" in its log). That line is the point: `0 20 off=0 rest=4` is a home network where
-the reader restarts and is written to at once. A and B have a chat; B's node is stopped and started, and A
+the reader restarts and is written to at once. With `oneway` only A has added B: B then doesn't dial A's address itself when it starts. A and B have a chat; B's node is stopped and started, and A
 writes so many seconds after B answers again (1, 3, 6 and 10, each three times). Said: the seconds from the sending until the message is at B. The counter-direction
 once at the end of each round (B writes), so that a link that is there only one way is seen too."""
 from legs import *
@@ -18,7 +18,7 @@ def sends(x, y, words, limit=90):
 
 try:
     for x in (s, a, b): x.node_up(); x.claim_cli()
-    for x, y in ((a, b), (b, a)): until("added", lambda: x.api("POST", "/v1/contacts", {"key_id": code_of(y)["code"]}, timeout=60)[0] in OK, 60, 2)
+    for x, y in ((a, b),) if "oneway" in sys.argv else ((a, b), (b, a)): until("added", lambda: x.api("POST", "/v1/contacts", {"key_id": code_of(y)["code"]}, timeout=60)[0] in OK, 60, 2)
     until("A asks for a chat", lambda: a.api("POST", "/v1/chat", {"key_id": b.c["person"]}, timeout=90)[0] in OK, 120, 3)
     room = until("the chat", lambda: ([b.api("POST", f"/v1/self/invites/{i['proposal_id']}/accept", {}, timeout=60) for i in (b.api("GET", "/v1/self/invites")[1] or {}).get("invites", [])], next((c for m, c in members(a) if m == 2 and (m, c) in members(b)), None))[1], 180, 2)
     until("a first message goes", lambda: sends(a, b, f"hello {uuid.uuid4().hex[:4]}", 30)[0], 120, 2); time.sleep(20)
