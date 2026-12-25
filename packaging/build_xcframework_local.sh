@@ -78,10 +78,10 @@ echo "==> $TASK"
 # THE SAME SHAPE AS publish.yml's iOS leg (AGENTS.md "CI"), NOT THE SAME NUMBER: KGP 2.0.21 runs the release link
 # inside the Gradle JVM unless told otherwise, and with gradle.properties' -Xmx8g it ran out ("GC overhead limit
 # exceeded" in linkReleaseFrameworkIosArm64, 0.6.7 on a 16 GB M4). So the link gets its own JVM and Gradle keeps 2 GB.
-# That JVM is 11 GB HERE, where the CI leg gives it 8 GB: on 2026-12-21 two of three local release links on the
-# 17 GB Mac mini died at -Xmx8g (OutOfMemoryError: Java heap space), and an 11 GB heap passed on the same machine.
-# The CI leg's 8 GB is a budget for the 14 GB macos-15-intel runner (see publish.yml) and stays as it is; do not
-# copy this number there. Override with LOCAL_LINK_HEAP=<n>g on a smaller desktop.
+# That JVM is 11 GB HERE: on 2026-12-21 two of three local release links on the 17 GB Mac mini died at -Xmx8g
+# (OutOfMemoryError: Java heap space), and an 11 GB heap passed on the same machine. CI's links have their own number,
+# for a 14 GB runner and with a heap that shrinks again (publish.yml, `ios-link`); do not copy this one there.
+# Override with LOCAL_LINK_HEAP=<n>g on a smaller desktop.
 LINK_HEAP="${LOCAL_LINK_HEAP:-11g}"
 ( cd client && ./gradlew --no-daemon "$TASK" --console=plain \
     -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx${LINK_HEAP}" )
@@ -99,6 +99,8 @@ for slice in ios-arm64 ios-arm64-simulator; do
     exit 1
   }
 done
+# And this version in each, which is what publish.yml asks of it before it is attached.
+python3 packaging/check_xcframework.py "$xcf"
 
 mkdir -p dist-xcframework
 out="$REPO_ROOT/dist-xcframework/$asset"
@@ -125,4 +127,4 @@ gh release upload "$PREBUILT_TAG" "$out" --clobber
 
 echo
 echo "uploaded $asset to $PREBUILT_TAG"
-echo "publish.yml's ios-xcframework leg will now restore it instead of building."
+echo "publish.yml will now restore it instead of linking."

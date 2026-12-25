@@ -124,29 +124,35 @@ class ForceSimulation(
                 }
 
                 val dist = sqrt(distSq)
-                val force = repulsionStrength / distSq
+                // Closer than 10 px the push grows no more: it would throw both out of the picture
+                val force = repulsionStrength / max(distSq, 100f)
 
                 val fx = (dx / dist) * force
                 val fy = (dy / dist) * force
 
-                nodeA.vx -= fx
-                nodeA.vy -= fy
+                // The strength is negative: each goes away from the other
+                nodeA.vx += fx
+                nodeA.vy += fy
 
                 if (!nodeB.fixed) {
-                    nodeB.vx += fx
-                    nodeB.vy += fy
+                    nodeB.vx -= fx
+                    nodeB.vy -= fy
                 }
             }
         }
     }
 
     /**
-     * Apply spring forces along edges.
+     * Apply spring forces along edges. Each end goes by the mean of its springs: the sum of many threw a node past its
+     * neighbours, farther with every step, until no position was a number.
      */
     private fun applyLinkForces(
         edges: List<GraphEdgeDisplay>,
         nodeMap: Map<String, GraphNodeDisplay>
     ) {
+        val springs = edges.filter { it.source in nodeMap && it.target in nodeMap }
+            .flatMap { listOf(it.source, it.target) }.groupingBy { it }.eachCount()
+
         edges.forEach { edge ->
             val source = nodeMap[edge.source] ?: return@forEach
             val target = nodeMap[edge.target] ?: return@forEach
@@ -169,12 +175,12 @@ class ForceSimulation(
             val fy = (dy / dist) * force
 
             if (!source.fixed) {
-                source.vx += fx
-                source.vy += fy
+                source.vx += fx / springs.getValue(edge.source)
+                source.vy += fy / springs.getValue(edge.source)
             }
             if (!target.fixed) {
-                target.vx -= fx
-                target.vy -= fy
+                target.vx -= fx / springs.getValue(edge.target)
+                target.vy -= fy / springs.getValue(edge.target)
             }
         }
     }

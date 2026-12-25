@@ -1,10 +1,10 @@
 package ai.ciris.mobile.shared
 
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.UxVariants
 import ai.ciris.mobile.shared.ui.nav.NavSurface
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -105,24 +105,42 @@ class DestinationsShellTest {
         }
     }
 
+    /** The list of one entry's cards, drawn: tag -> text. */
+    private fun drawn(entry: ShellEntry, edition: NodeEdition = NodeEdition.EDITION_2, hasAgent: Boolean = true): Map<String, String?> {
+        val got = mutableMapOf<String, String?>()
+        TestAutomation.configure(
+            onRegister = { tag, _, _, _, _, text -> got[tag] = text },
+            onUnregister = { got.remove(it) }, onSetScreen = {}, onClear = { got.clear() }, isEnabled = { true },
+        )
+        try {
+            ImageComposeScene(width = 1200, height = 1600) {
+                ai.ciris.mobile.shared.ui.shell.DestinationPage(entry.destination, entry, hasAgent = hasAgent, onOpen = {}, edition = edition)
+            }.use { it.render().close(); it.render().close(); return got.toMap() }
+        } finally {
+            TestAutomation.configure(onRegister = { _, _, _, _, _, _ -> }, onUnregister = {}, onSetScreen = {}, onClear = {}, isEnabled = { false })
+        }
+    }
+
+    /** Servers from 0.6 on serve no commons (CSD-070 §3), so More › decisions has no row for a page that could only say so. */
+    @Test
+    fun commonsIsARowOnlyOnADeviceThatServesIt() {
+        for (hasAgent in listOf(true, false)) {
+            assertTrue("nav_epistemic_commons" in drawn(ShellEntry.MORE_DECISIONS, NodeEdition.EDITION_1, hasAgent))
+            for (edition in listOf(NodeEdition.EDITION_2, NodeEdition.UNKNOWN)) {
+                val rows = drawn(ShellEntry.MORE_DECISIONS, edition, hasAgent).keys
+                assertFalse("nav_epistemic_commons" in rows, "$edition: $rows")
+                assertTrue("nav_epistemic_health_reputation" in rows && "nav_epistemic_environment_graph" in rows, "$edition: $rows")
+            }
+        }
+        // Untold, the list takes the device for one that serves none, so the app has to say which it is.
+        val app = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt").readText()
+        assertTrue("edition = nodeCapabilities.edition," in app.substringAfter("destination = ShellDestination.MORE,").substringBefore("deviceSetting ="), "the list isn't told")
+    }
+
     @Test
     fun thisDevicesPageSaysWhichVersionTheAppIs() {
         // My things carried the version; the destinations shell has no My things (CIRISClient#547), so More › this
         // device says it, and no other entry's list does.
-        fun drawn(entry: ShellEntry): Map<String, String?> {
-            val got = mutableMapOf<String, String?>()
-            TestAutomation.configure(
-                onRegister = { tag, _, _, _, _, text -> got[tag] = text },
-                onUnregister = { got.remove(it) }, onSetScreen = {}, onClear = { got.clear() }, isEnabled = { true },
-            )
-            try {
-                ImageComposeScene(width = 1200, height = 1600) {
-                    ai.ciris.mobile.shared.ui.shell.DestinationPage(entry.destination, entry, hasAgent = true, onOpen = {})
-                }.use { it.render().close(); it.render().close(); return got.toMap() }
-            } finally {
-                TestAutomation.configure(onRegister = { _, _, _, _, _, _ -> }, onUnregister = {}, onSetScreen = {}, onClear = {}, isEnabled = { false })
-            }
-        }
         val dev = drawn(ShellEntry.MORE_DEVICE)
         assertEquals("v" + ai.ciris.mobile.shared.models.CLIENT_VERSION, dev["txt_app_version"], "drawn: ${dev.keys}")
         assertFalse("txt_app_version" in drawn(ShellEntry.MORE_AGENT))

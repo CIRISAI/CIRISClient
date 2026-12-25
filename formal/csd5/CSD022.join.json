@@ -7,11 +7,11 @@
  "card": "CSD-022",
  "surface": "agent_settings",
  "registry_draft": 7,
- "sum_of_part_states": 34213,
+ "sum_of_part_states": 2377,
  "distinct_states": null,
  "parts": {
   "assistant": 401,
-  "device": 33708,
+  "device": 1872,
   "ground": 104
  },
  "crossings": [
@@ -103,34 +103,6 @@
   }
  },
  "reads": {
-  "kept": {
-   "of": [
-    "live_background",
-    "classic_viz",
-    "theme",
-    "brightness"
-   ],
-   "carries": {
-    "live_background": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "classic_viz": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "theme": {
-     "type": "bool",
-     "facet": "data"
-    },
-    "brightness": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [],
-   "via": "local"
-  },
   "setup": {
    "of": [],
    "carries": {
@@ -630,54 +602,6 @@
    "present": null,
    "tags": {
     "root": "opt_agent_settings_brightness.dark"
-   }
-  },
-  {
-   "id": "live_background_unsaved",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "kept"
-   },
-   "per": null,
-   "present": "kept = ok and not kept.live_background",
-   "tags": {
-    "root": "txt_agent_settings_live_background_unsaved"
-   }
-  },
-  {
-   "id": "classic_viz_unsaved",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "kept"
-   },
-   "per": null,
-   "present": "kept = ok and not kept.classic_viz",
-   "tags": {
-    "root": "txt_agent_settings_classic_viz_unsaved"
-   }
-  },
-  {
-   "id": "theme_unsaved",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "kept"
-   },
-   "per": null,
-   "present": "kept = ok and not kept.theme",
-   "tags": {
-    "root": "txt_agent_settings_theme_unsaved"
-   }
-  },
-  {
-   "id": "brightness_unsaved",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "kept"
-   },
-   "per": null,
-   "present": "kept = ok and not kept.brightness",
-   "tags": {
-    "root": "txt_agent_settings_brightness_unsaved"
    }
   },
   {

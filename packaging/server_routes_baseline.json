@@ -109,20 +109,6 @@
       ],
       "note": "Not in the exact v0.7.5 routes.tsv, so not served (this replaces the earlier binary-scan guess). CIRISAgent 3.0.13-stable has no router under this prefix, so a with-AI node does not serve it either. 0.6: pending (CIRISServer)."
     },
-    "GET /v1/mesh-config": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.getMeshConfig"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
-    },
-    "GET /v1/mesh-config/history": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.getMeshConfigHistory"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
-    },
     "GET /v1/registry/lookup": {
       "category": "ungated",
       "methods": [
@@ -409,20 +395,6 @@
         "CIRISApiClient.fetchFederationContent"
       ],
       "note": "Not mounted on 0.6 (compose.rs:1587-1592 'rev 20: not mounted'; federation_surface.rs drops fetch_content from the advertised capabilities). CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. The Content tile still offers it: follow-up. CSD-047/051: 0.6: pending (CIRISServer)."
-    },
-    "POST /v1/mesh-config/durable": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.postMeshConfigDurable"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
-    },
-    "POST /v1/mesh-config/relief": {
-      "category": "ungated",
-      "methods": [
-        "CIRISApiClient.postMeshConfigRelief"
-      ],
-      "note": "Not mounted on 0.6: v0.7.5 keeps only the comment (compose.rs:1440-1449), no router. CIRISAgent 3.0.13-stable serves no such route either, so a with-AI node (node:forwards-agent-routes) forwards it and still 404s. 0.6: pending (CIRISServer). CSD-023."
     },
     "POST /v1/mesh/relay": {
       "category": "unclassified",

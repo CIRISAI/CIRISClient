@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 130 distinct states with this model; TLC
+   The Python explorer reaches 85 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -95,7 +95,7 @@ Press_resume ==
     /\ st.sheet = "none"
     /\ ((st.r_runtime = "ok") /\ (st.c_runtime_answer = "paused"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_act_note_unconfirmed(Set_act_note_none(st)))} \cup {Ask_runtime(Set_stepped_false(Set_act_note_none(st)))} \cup {Ask_runtime(Set_act_note_resume_declined(Set_act_note_none(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_runtime(Set_next_step_unknown(Set_stepped_false(Set_act_note_unconfirmed(Set_act_note_none(st)))))} \cup {Ask_runtime(Set_next_step_unknown(Set_stepped_false(Set_act_note_none(st))))} \cup {Ask_runtime(Set_act_note_resume_declined(Set_act_note_none(st)))})}
 
 Press_step ==
     /\ st.sheet = "none"

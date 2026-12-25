@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.AnsweredError
-import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.configDisplay
 import ai.ciris.mobile.shared.api.configEditText
 import ai.ciris.mobile.shared.api.configMasked
@@ -9,7 +8,6 @@ import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.viewmodels.ConfigViewModel
-import ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel
 import ai.ciris.mobile.shared.viewmodels.StubbedDevice
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.collectAsState
@@ -22,6 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -209,17 +208,15 @@ class ConfigScreenDrawnTest {
         assertFalse("txt_config_write_not_known" in this)
     }
 
-    /** The page on its real view models and a real socket, with the mesh plane at its head. */
+    /** The page on its real view model and a real socket. */
     @Test
     fun a_change_and_a_delete_on_a_real_socket() {
         val device = StubbedDevice()
-        CIRISApiClient.setLocalNodeUrl(device.url)
         var region: String? = "US"
         var refuse = false
         fun row() = """{"key":"net.radio.region","value":"$region","version":1,"updated_by":"owner-1","scope":"local"}"""
         device.says = { sent ->
             when {
-                sent.path == "/v1/mesh-config" -> 500 to "upstream broke"
                 sent.method == "GET" -> 200 to if (region == null) "{}" else """{"net.radio.region":${row()}}"""
                 refuse -> 409 to """{"error":"x","reason_id":"config.key_undecided"}"""
                 sent.method == "PUT" -> { region = "EU"; 200 to row() }
@@ -227,19 +224,15 @@ class ConfigScreenDrawnTest {
             }
         }
         val vm = ConfigViewModel(device.client, nodeUrl = { device.url }).also { made += it }
-        val mesh = MeshConfigViewModel(device.client).also { made += it }
         try {
             PageOnScreen {
                 val drawn by vm.configData.collectAsState()
                 val open by vm.expandedSections.collectAsState()
-                ConfigScreen(drawn, "", null, open, {}, {}, vm::toggleSection, vm::clearWriteNote, vm::updateConfig, vm::deleteConfig, vm::refresh, meshConfigViewModel = mesh)
+                ConfigScreen(drawn, "", null, open, {}, {}, vm::toggleSection, vm::clearWriteNote, vm::updateConfig, vm::deleteConfig, vm::refresh)
             }.use {
                 it.run {
                     vm.startPolling()
-                    await("the list and the mesh plane's failed read") { "item_config_section_net" in this && "state_config_mesh__error" in this }
-                    assertEquals("error", this["state_config_mesh"])
-                    assertTrue("Couldn't read this" in this["state_config_mesh__error"].orEmpty())
-                    assertFalse(tags.any { tag -> "upstream" in (this[tag] ?: "") || "RuntimeException" in (this[tag] ?: "") }, "no exception's English")
+                    await("the list") { "item_config_section_net" in this }
                     press("item_config_section_net")
                     press("btn_config_edit_net.radio.region")
                     type("input_config_edit_value", "EU")
@@ -256,10 +249,21 @@ class ConfigScreenDrawnTest {
                     press("btn_config_delete_confirm")
                     await("no setting any more") { "config_empty" in this }
                     assertEquals(listOf("PUT", "DELETE", "DELETE"), device.writes().map { call -> call.substringBefore(' ') })
+                    assertEquals(setOf("/v1/config", "/v1/config/net.radio.region"), device.sent { true }.map { call -> call.path }.toSet(), "the page asks for these settings alone")
                 }
             }
         } finally {
             device.close()
         }
+    }
+
+    /** CIRISApp can't be drawn here, so what it hands the page is read in its source: this device's settings, and no second list over them. */
+    @Test
+    fun the_app_gives_the_page_this_devices_settings_alone() {
+        val app = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
+            .map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
+        val page = app.substringAfter("            Screen.Config -> {\n").substringBefore("\n            }\n")
+        assertTrue("ConfigScreen(" in page, page)
+        assertEquals(setOf("configViewModel"), Regex("""\b\w+ViewModel\b""").findAll(page).map { it.value }.toSet())
     }
 }

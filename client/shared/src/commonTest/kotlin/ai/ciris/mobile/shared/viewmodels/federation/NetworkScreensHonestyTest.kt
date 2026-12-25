@@ -5,7 +5,9 @@ import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.models.federation.FederationMetricsResponse
-import ai.ciris.mobile.shared.models.federation.peerCountReading
+import ai.ciris.mobile.shared.models.federation.ownKey
+import ai.ciris.mobile.shared.models.federation.peersCanonicalReading
+import ai.ciris.mobile.shared.models.federation.peersTotalReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
 import ai.ciris.mobile.shared.viewmodels.Reading
@@ -97,16 +99,29 @@ class NetworkScreensHonestyTest {
 
     @Test
     fun peerCountsThatWereNotMeasuredAreNotRenderedAsZero() {
-        val unreadable = json.decodeFromString(
+        val silent = json.decodeFromString(
             FederationIdentity.serializer(),
-            """{"signer_key_id":"k","crate_version":"1","peer_count_total":0,"peer_count_canonical":0,"peer_counts_standing":"store_unavailable"}""",
+            """{"signer_key_id":"k","crate_version":"1","peer_count_total":0,"peer_count_canonical":0,"peer_counts_standing":"mesh_not_running"}""",
         )
-        assertNull(unreadable.peerCountReading(unreadable.peerCountTotal))
-        val measured = unreadable.copy(peerCountsStanding = "measured")
-        assertEquals("0", measured.peerCountReading(measured.peerCountTotal))
+        assertNull(silent.peersTotalReading())
+        assertNull(silent.peersCanonicalReading())
+        // The canonical records can't be read: how many peers there are was still counted.
+        val unreadable = silent.copy(peerCountTotal = 7, peerCountsStanding = "store_unavailable")
+        assertEquals("7", unreadable.peersTotalReading())
+        assertNull(unreadable.peersCanonicalReading())
+        val measured = silent.copy(peerCountsStanding = "measured")
+        assertEquals("0", measured.peersTotalReading())
+        assertEquals("0", measured.peersCanonicalReading())
         // An older node sends no standing: its number is all it has.
-        val older = unreadable.copy(peerCountsStanding = null)
-        assertEquals("0", older.peerCountReading(older.peerCountTotal))
+        assertEquals("0", silent.copy(peerCountsStanding = null).peersTotalReading())
+    }
+
+    @Test
+    fun anAnswerWithoutAKeyOrWithoutCountsIsAnAnswer() {
+        val stranger = json.decodeFromString(FederationIdentity.serializer(), """{"signer_key_id":null,"crate_version":"1","capabilities":[]}""")
+        assertNull(stranger.ownKey)
+        assertNull(stranger.peersTotalReading(), "counts that were not sent are no zero")
+        assertNull(stranger.peersCanonicalReading())
     }
 
     // ── The primary read: which failure, not just that it failed ──────────

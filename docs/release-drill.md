@@ -15,9 +15,9 @@ the GitHub release. No judgements: the numbers are what happened.
 | 2 | Release branch: `VERSION`, the wasm pin, the compat row | a fresh worktree of `origin/main` | `compat/validate.py` and `check_vendoring.py` pass |
 | 3 | The release branch's own build is the gate | its merge-back pull request | every job is green on the head |
 | 4 | The card export runs on the release tree | `check_csd5.py --export` | it writes its file with 0 failing cards |
-| 5 | The iOS framework is built and uploaded | `packaging/build_xcframework_local.sh`, under the build lock | `shared-<key>.xcframework.zip` is on the `xcframework-prebuilt` release |
+| 5 | Optional: the iOS framework is built and uploaded before the tag, so that the publish run only has to restore it | `packaging/build_xcframework_local.sh`, under the build lock | `shared-<key>.xcframework.zip` is on the `xcframework-prebuilt` release |
 | 6 | The tag is pushed | `git tag -a vX.Y.Z`, `git push origin vX.Y.Z` | `publish.yml` starts |
-| 7 | The publish run: iOS restore, seven wheels, the AAR | `publish.yml` | every build job is green |
+| 7 | The publish run: the iOS framework (restored from step 5, or linked in two jobs and put together), seven wheels, the AAR | `publish.yml` | every build job is green |
 | 8 | The release assets are attached | `release-assets` job | the release lists five assets |
 | 9 | The wheels are uploaded | `publish to pypi` job | PyPI lists the files |
 | 10 | The consumers are told | the agent and server sessions | the tag, what it carries, what was tested |
@@ -85,6 +85,28 @@ Wait is from the job being created to a runner starting it. Run is from start to
 | attach Android + iOS to the release | Linux | 0:03 | 12:21 | 21:46 | 14:57 | 1:18 | 17:30 | 0:03 | 14:34 | 0:33 | 18:42 |
 | publish to pypi | Linux | 1:33 | 1:45 | 22:15 | 0:47 | 5:09 | 1:00 | 0:19 | 1:14 | 0:49 | 1:48 |
 
+## 0.7.2, 2026-12-24
+
+| Step | Time |
+|---|---|
+| Release branch merged (#677) | 16:17:51 |
+| Tag pushed, by the owner | 16:32:20 |
+| First job started | 16:32:25 |
+| `wheel (macos-arm64)` cancelled without having run | 16:47:54 |
+| Last of the other wheels finished | 17:07:32 |
+| Three wheels on PyPI, by the job that uploads what has finished | 17:08:44 to 17:08:57 |
+| `ios-xcframework` failed: the Mac ran out of memory while linking | 17:11:32 |
+| Release assets on the release: four, without the framework | 17:30:59 |
+| `wheel (macos-arm64)`, second attempt | 17:43:54 to 17:51:37 |
+| The other two wheels on PyPI | 17:55:53, 17:55:55 |
+| `publish to pypi` ended red, all five wheels being up | 17:56:00 |
+
+The framework had not been built before the tag (step 5), so the publish run linked it for both targets in one process.
+Since then `publish.yml` links each target in a job of its own (`ios-link`), puts the two together on Linux
+(`ios-xcframework`) and checks both slices and the version in them (`packaging/check_xcframework.py`). `publish to pypi`
+asked the index within five seconds of the last upload, before it listed the new files; the check now waits for the files of
+its own upload (`check_universal_wheel.py --uploaded`).
+
 ## Sources
 
 - 0.6.9: tag `v0.6.9` at `5c369f55`; publish run 49088110165; prebuilt `shared-03ee485da599675f.xcframework.zip`.
@@ -95,3 +117,5 @@ Wait is from the job being created to a runner starting it. Run is from start to
   `shared-8ab9e6b69f61d1cc.xcframework.zip`.
 - 0.6.13: tag `v0.6.13` at `af160f4a`; gate run 49474781160; publish run 49481028685; prebuilt
   `shared-ba67a2021d7827b9.xcframework.zip`.
+- 0.7.2: tag `v0.7.2` at `d05b4ab0`; publish run 51625545815 (two attempts); framework key `925e5f9b6b7c956b`; the
+  harness's run on Linux, Windows and Android 51631876205.

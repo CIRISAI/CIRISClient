@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 378736 distinct states with this model; TLC
+   The Python explorer reaches 375376 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -244,13 +244,13 @@ Press_cancel ==
 Press_save ==
     /\ st.sheet = "none"
     /\ (st.l_form = "add")
-    /\ ((((st.l_name # "blank") /\ (st.l_endpoint # "blank")) /\ (st.l_interval # "blank")) /\ (st.l_signals # "none"))
+    /\ (((((st.l_name # "blank") /\ (st.l_endpoint # "blank")) /\ (st.l_interval # "blank")) /\ (st.l_signals # "none")) /\ ((st.l_auth_type # "header") \/ (st.l_header # "blank")))
     /\ st' \in {Norm(t) : t \in {Open_confirm_create(Set_result_none(st))}}
 
 Press_save_changes ==
     /\ st.sheet = "none"
     /\ (st.l_form = "edit")
-    /\ ((((st.l_name # "blank") /\ (st.l_endpoint # "blank")) /\ (st.l_interval # "blank")) /\ (st.l_signals # "none"))
+    /\ (((((st.l_name # "blank") /\ (st.l_endpoint # "blank")) /\ (st.l_interval # "blank")) /\ (st.l_signals # "none")) /\ ((st.l_auth_type # "header") \/ (st.l_header # "blank")))
     /\ st' \in {Norm(t) : t \in {Open_confirm_update(Set_result_none(st))}}
 
 Press_enable ==

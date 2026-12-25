@@ -26,7 +26,6 @@ import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.OffReason
-import ai.ciris.mobile.shared.ui.primitives.saysChosen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -739,11 +738,9 @@ private fun OwnerDelegationPicker(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
-                        .saysChosen(i == picked)
                         .testableClickable("opt_${tagPrefix}_owner_delegation_$i") { onPick(i) },
                 ) {
-                    // The row is the button.
-                    RadioButton(selected = i == picked, onClick = null, modifier = Modifier.minimumInteractiveComponentSize())
+                    RadioButton(selected = i == picked, onClick = { onPick(i) })
                     Column {
                         Text(d.delegationId, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                         d.assertedAt?.let {
