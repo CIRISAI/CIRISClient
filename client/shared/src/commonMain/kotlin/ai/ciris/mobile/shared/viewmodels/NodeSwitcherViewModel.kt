@@ -10,8 +10,10 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
+import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
 import ai.ciris.mobile.shared.platform.NodeRoutes
 import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.platform.mayConnect
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
@@ -71,11 +73,11 @@ class NodeSwitcherViewModel(
         private const val TAG = "NodeSwitcherVM"
 
         /**
-         * The valid cohort scopes for a node-ownership claim (CIRISServer v0.4.3):
-         * who the owner is adding the node to. CIRISServer validates the
-         * `cohort_scope` body field against exactly these values (else `400`).
+         * Whom a claim is for: the person. A device lists more scopes (`data.cohort_scopes`) than it signs an owner's
+         * statement at (CIRISServer 0.7.8, `src/auth/ownership.rs`, `binding_scope_of`), and a wider one shows others who
+         * owns the device: that is announcing it, which has its own page and its own question (CSD-085).
          */
-        val COHORT_SCOPES = listOf("self", "family", "community")
+        private const val CLAIM_SCOPE = "self"
 
         /** Filename of the node list written to / read from a chosen USB folder. */
         const val NODE_LIST_FILENAME = "ciris-nodes.json"
@@ -391,6 +393,12 @@ class NodeSwitcherViewModel(
         // URL / NodeCode this session DO carry a baseUrl and remain switchable.
         if (profile.baseUrl.isBlank()) {
             _error.value = said("mobile.manage_nodes_switch_no_address", "name" to shownName(profile))
+            return
+        }
+        // Before the first request: `http://` goes to this device and to addresses at home only (CSD-084).
+        val address = NodeRoutes.baseFor(profile.baseUrl)
+        if (!mayConnect(address)) {
+            _error.value = said("mobile.address_not_encrypted", "address" to address, "example" to HOME_ADDRESS_EXAMPLE)
             return
         }
         _isSwitching.value = true
@@ -789,7 +797,7 @@ class NodeSwitcherViewModel(
         decoded = decoded,
         pinProblem = problem,
         pinAddress = address,
-        error = said(problem.messageKey, "address" to address.orEmpty()),
+        error = said(problem.messageKey, "address" to address.orEmpty(), "example" to HOME_ADDRESS_EXAMPLE),
         phase = if (problem == PinProblem.NO_ADDRESS) BootstrapPhase.NEED_URL else BootstrapPhase.IDLE,
     )
 
@@ -847,6 +855,11 @@ class NodeSwitcherViewModel(
             val baseUrl = baseUrlFor(decoded, overrideUrl)
             if (baseUrl == null) {
                 if (run == pinRun) _bootstrap.value = notPinned(PinProblem.NO_ADDRESS, decoded)
+                return@launch
+            }
+
+            if (!mayConnect(baseUrl)) {
+                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.UNENCRYPTED, decoded, baseUrl)
                 return@launch
             }
 
@@ -912,13 +925,12 @@ class NodeSwitcherViewModel(
     fun claimAdmin(
         profile: NodeProfile,
         claimPin: String,
-        cohortScope: String = "self",
     ) {
         if (_bootstrap.value.claimInProgress) return
         // A minor band on record: the claim never starts (CIRISClient#357). Not an error, and nothing to retry.
         if (_claimAge.value == ClaimAgeGate.ADULT_REQUIRED) return
         if (!profile.isPinned) {
-            _bootstrap.value = _bootstrap.value.copy(claimError = "This node was not identity-pinned — cannot safely claim it.")
+            _bootstrap.value = _bootstrap.value.copy(claimError = said(PinProblem.UNDECODABLE.messageKey))
             return
         }
         if (claimPin.isBlank()) {
@@ -929,21 +941,13 @@ class NodeSwitcherViewModel(
             )
             return
         }
-        // The cohort scope (self|family|community) is required by the local node;
-        // a missing/invalid value → 400. Validate before the round-trip.
-        if (cohortScope !in COHORT_SCOPES) {
-            _bootstrap.value = _bootstrap.value.copy(
-                claimError = "Choose who this node belongs to (self, family, or community) before claiming it.",
-            )
-            return
-        }
         // The target node's full NodeCode (captured during connect). The local
         // node re-decodes it and signs the owner-binding delegation against it. We
         // need the original CIRIS-V1- string, not just the pinned halves.
         val targetNodeCode = _bootstrap.value.nodeCode
         if (targetNodeCode.isNullOrBlank()) {
             _bootstrap.value = _bootstrap.value.copy(
-                claimError = "Missing the node's code — re-scan or paste the CIRIS-V1- code before claiming.",
+                claimError = said(PinProblem.UNDECODABLE.messageKey),
             )
             return
         }
@@ -959,7 +963,7 @@ class NodeSwitcherViewModel(
             claimAnchorTemplate = null,
             claimAnchorDigest = null,
         )
-        viewModelScope.launch { sendClaim(profile, targetNodeCode, claimPin, cohortScope) }
+        viewModelScope.launch { sendClaim(profile, targetNodeCode, claimPin, CLAIM_SCOPE) }
     }
 
     /**
@@ -1161,11 +1165,6 @@ class NodeSwitcherViewModel(
             }.getOrDefault(false)
             PlatformLogger.i(TAG, "[claimAdmin] local signer ready=$ready")
             _localSignerReady.value = ready
-            if (ready) {
-                val declared = apiClient.getNodeCohortScopes(ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL)
-                PlatformLogger.i(TAG, "[claimAdmin] cohort scopes declared=${declared ?: "none (older node)"}")
-                _cohortScopes.value = cohortChoices(declared)
-            }
         }
     }
 
@@ -1183,10 +1182,6 @@ class NodeSwitcherViewModel(
      * It is about this device and not about one claim, so starting over keeps it.
      */
     val localSignerReady: StateFlow<Boolean?> = _localSignerReady.asStateFlow()
-
-    private val _cohortScopes = MutableStateFlow(cohortChoices(null))
-    /** The scopes the claim may name, narrowest first; `self` is always first. */
-    val cohortScopes: StateFlow<List<String>> = _cohortScopes.asStateFlow()
 
     // LAST in the class, on purpose. `reload()` writes `_ownerHasFedId`, which is
     // declared far below where this block used to sit, and initializers run in
@@ -1222,20 +1217,6 @@ val MINOR_BANDS: Set<String> = setOf("minor", "under_13", "13_15", "16_17")
 /** Only a minor band on record refuses; `adult`, `unknown` and anything unrecognised do not. */
 fun claimAgeGate(band: String): ClaimAgeGate = if (band in MINOR_BANDS) ClaimAgeGate.ADULT_REQUIRED else ClaimAgeGate.OPEN
 
-/** The three scopes every node's claim routes accept (before CIRISServer#666). */
-val LEGACY_COHORT_SCOPES = listOf("self", "family", "community")
-
-/**
- * The cohort choices to offer for a claim: the node's own list
- * (`data.cohort_scopes`, widening order) when it declares one that includes
- * `self`, otherwise the three every node accepts. `self` always leads, because
- * a claim is normally `self` and announcing re-signs it at `federation` (CC 3.2).
- */
-fun cohortChoices(declared: List<String>?): List<String> {
-    val scopes = declared?.distinct()?.takeIf { "self" in it } ?: return LEGACY_COHORT_SCOPES
-    return listOf("self") + scopes.filter { it != "self" }
-}
-
 /**
  * Why a code's node was not added (CSD-035). The first three are a no: this device can't read the code, the code says no
  * address, the device at the address is another one. The last is no answer to go by, which is not a no.
@@ -1245,6 +1226,8 @@ enum class PinProblem(val messageKey: String) {
     NO_ADDRESS("mobile.manage_nodes_pin_no_address"),
     MISMATCH("mobile.manage_nodes_pin_mismatch"),
     NO_ANSWER("mobile.manage_nodes_pin_no_answer"),
+    /** `http://` to an address that isn't at home: nothing was sent there. */
+    UNENCRYPTED("mobile.address_not_encrypted"),
 }
 
 /** Phase of the NodeCode bootstrap, for driving the connect/pin/claim UI. */

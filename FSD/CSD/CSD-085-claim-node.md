@@ -44,7 +44,7 @@ surface: null
 screen: ClaimNode
 flow_only: true
 entry: "Interact's node-switcher affordance (CIRISApp.kt:2969-2971, plumbed InteractScreen.kt:146/459/900/1000); ManageNodes → claim ownership (CIRISApp.kt:4042); and a self-loop, `onClaimedAnother` (CIRISApp.kt:4028), to claim node B after node A. BOTH real entries are in-shell — this screen is never reached from a pre-login flow"
-exit: "Screen.Interact, from the legacy back map (CIRISApp.kt:4921), which wins before the placement rule"
+exit: "the page that opened it (`claimReturnScreen`, CIRISApp.kt): My devices, AI assistants you own, Manage nodes, or the AI assistant's chat"
 ```
 
 No nav hop — `ClaimNode` is in `FLOW_ONLY` (`screen_atlas.py:42`); CSD-080 §2
@@ -69,8 +69,8 @@ disagree with the branch; nothing looks wrong from either end.
 
 So the fall-through is masked six ways over six screens: four by `showSidebar`
 being false, `Help` because `NavSurface.Help` is the right answer there, and
-`ClaimNode` by the legacy back map at `:4921`, which returns before
-`activeSurface` is consulted. **`ClaimNode` is the only screen where the wrong
+`ClaimNode` by the legacy back map, which returned before
+`activeSurface` was consulted. **`ClaimNode` is the only screen where the wrong
 value reaches the shell** — it renders with **Help highlighted**
 (`activeSurface`, `CIRISApp.kt:1788`) and, because `Help` is an instrument
 surface, `tabOf(Help)` is `placementOf(Help)?.tab` = **null**, so the tab row is
@@ -106,9 +106,9 @@ have different parents: this screen is entered both from ManageNodes
 (`CIRISApp.kt:2969-2971`), and from either one the lit row is Nodes rather than
 the card the person came from. Nodes is still right —
 it is the screen's *subject*, and a leaf is lit by what it is about, not by the
-route taken to it. The thing that should eventually go is
-`Screen.ClaimNode -> Screen.Interact` in the legacy back map (`:4921`), which
-sends a claim back to the agent home; not the highlight.
+route taken to it. Back is about the route: it returns to the page that opened
+the claim. Until 0.8 it led to the AI assistant's chat from everywhere, also on a
+device without one. Continue after a claim that landed still opens that chat.
 
 `Screen.VerifyAgent` has the same shape: it is entered from ManageNodes and from
 AI assistants you own (CSD-087 §2), goes back to whichever it was, and is
@@ -146,12 +146,6 @@ fields:
     example: "Eric"
     renders: "the display name bound to the founder's federation identity"
     tag: input_claim_node_displayname
-  - ceg: x_private:cohort_scope
-    use: emit
-    type: "enum[self,family,community,affiliations,species,biosphere,federation]"
-    example: "self"
-    renders: "'Add this node to:' with Yourself selected and shown alone; More options reveals the rest of the scopes the node accepts (its data.cohort_scopes, widening order; the three self/family/community on an older node). Required, or the claim 400s; the value rides inside the signed body"
-    tag: radio_cohort_self
   - ceg: x_private:local_signer_ready
     use: display-only
     type: bool
@@ -172,21 +166,16 @@ fields:
     tag: txt_claim_node_claim_error
 ```
 
-**The cohort picker offers what the node accepts, `self` first.** A claim is
-normally `self`: the node is yours, and announcing it later re-signs it at
-`federation` (CC 3.2). A group scope is for an unannounced node joining that
-group; the owner then signs a second binding at the group's scope
-(CIRISPersist#1140). So Yourself is selected and shown alone, and *More options*
-(`btn_cohort_advanced`) reveals the rest. The list is this node's own
-`data.cohort_scopes` from `GET /v1/setup/status` (CIRISServer#666, 0.5.242:
-self, family, community, affiliations, species, biosphere, federation, in
-widening order). A node that does not declare it accepts the three
-`self | family | community`, and those are offered. A scope this client has no
-label for is shown as the node names it. The list holds the group scopes too,
-and 0.7.8 signs no owner binding at them (`group-scopes-offered-and-never-signed`).
+**A claim is for the person, and there is nothing to choose.** It is sent at `self`: the device is theirs. Until 0.8 a
+picker offered every scope the device lists (`data.cohort_scopes`, CIRISServer#666), and none but `self` could land from
+here. `family`, `community` and `affiliations` need a group's id, and the device signs no owner's statement at them
+(CIRISServer 0.7.8, `src/auth/ownership.rs`, `binding_scope_of`): such a claim always ended in "The owner binding couldn't
+be signed". `species`, `biosphere` and `federation` show others who owns the device. That is announcing it, which the device does for
+itself after its own question (CSD-092) and which re-signs the statement at `federation` (CC 3.2). *The server's part:* it should
+list only the scopes it signs.
 
 ```yaml csd:states
-populated: {tag: input_claim_node_code, renders: "the three fields, the cohort picker and Claim; the progress row sits below and fills in as the phases advance"}
+populated: {tag: input_claim_node_code, renders: "the three fields and Claim; the progress row sits below and fills in as the phases advance"}
 empty:     {tag: card_claim_no_signer, renders: "this device's own node is not running: the form renders but Claim is disabled, and the card says why. A claim form with no signer behind it is an empty form in the only sense that matters here"}
 loading:   {tag: "proposed:txt_claim_phase", renders: "'Connecting…' then 'Claiming…' on the button, a spinner in it, and every field disabled"}
 error:     {tag: txt_claim_node_claim_error, renders: "the node's own refusal — 'pin_invalid', 'already owned' — never folded into one sentence; after no answer, or a target that wasn't reached, what this device's own list holds"}
@@ -199,9 +188,7 @@ device's own node is up (the signer), sends the claim to that node
 (`POST /v1/setup/claim-remote`), and, when the claim landed on the node this
 client is attached to, reads whose session it is (`GET /v1/auth/me`) and then
 approves the signed template's base link once (`ClaimAnchor`, CSD-083 for the
-model the setup wizard shares). A claim at a wider scope than `self` widens
-and is not modelled here: this block holds the claim at `self`, which is what
-Yourself selects and what the code sends unless the person opens More options.
+model the setup wizard shares).
 The claim is a press of the person's, and a press sends at most one. When it
 gets no answer (or a 5xx that names no reason) it isn't known whether it landed:
 this device's own node is asked once for the list of what its owner owns, and
@@ -217,8 +204,8 @@ a row on record places in a minor band counts for nothing, and an owner with no
 band on record counts; Eric's ruling of 2026-12-11, CIRISClient#357). On entry,
 before anything is typed, the screen reads the signed-in person's own band from
 their own node (`age_seen`, `GET /v1/self/age`). Where the node reads a minor
-band, `ownership_result` is `adult_required`: the three fields, the cohort
-picker and Claim are absent, and a card says CIRIS does not support accounts for
+band, `ownership_result` is `adult_required`: the three fields
+and Claim are absent, and a card says CIRIS does not support accounts for
 people under 18 yet, that the person responsible for a node or an agent has to
 be an adult, that this account is recorded as under 18, and that the claim was
 not started and nothing was signed. It is a refusal, never a failure or a retry:
@@ -358,26 +345,11 @@ acts:
         on_fail:    [{set: {anchor_result: not_known}}, {ask: deferrals_seen}]
 ```
 
-```yaml csd:code_gaps
-- id: wider-scopes-offered-and-not-sent
-  card: 'the picker offers the scopes a claim may name: this node''s own `data.cohort_scopes`'
-  code: 'claimAdmin checks the choice against three of its own, so the four widest (affiliations, species, biosphere, federation), offered under More options at a node that declares them, end in an English sentence that names the three, and nothing is sent. At those scopes others can see who owns the device, so sending them needs the question first'
-  issue: 'CIRISClient#715'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
-  open_while: 'cohortScope !in COHORT_SCOPES'
-- id: group-scopes-offered-and-never-signed
-  card: 'the picker offers the scopes a claim may name; a group scope is for an unannounced node joining that group'
-  code: 'the node lists family, community and affiliations among its scopes and signs an owner binding only at self, federation, species and biosphere (CIRISServer 0.7.8, src/auth/ownership.rs:648-665). So of the three scopes that are sent only self can land: a claim for the family or a community ends in "The owner binding couldn''t be signed, so the other device wasn''t claimed.", with no word that the choice was the reason, and every further try ends the same way. Sending affiliations too would add a third such choice'
-  issue: 'CIRISClient#715'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/NodeSwitcherViewModel.kt
-  open_while: 'scopes\.filter \{ it != "self" \}'
-```
 
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the cohort scopes the claim may name | `GET {local}/v1/setup/status` → `data.cohort_scopes` (widening order) | CIRISServer 0.5.242 (CIRISServer#666, PR #835) | **unreleased.** Read once the local signer is up (`getNodeCohortScopes`, `NodeSwitcherViewModel.checkLocalSigner`); absent on an older node, which accepts `self`, `family`, `community` |
 | the signed-in person's own age band | `GET {local}/v1/self/age` → `band` (owner session) | CIRISServer 0.6.0+ | live — read on entry and before the claim is sent (`getAgeSelf`, `NodeSwitcherViewModel.ensureClaimAge`). A minor band (`minor`, `under_13`, `13_15`, `16_17`) refuses; `adult` and `unknown` do not. A self-declared adult reads `adult` since 0.6.10 and `unknown` before (CIRISClient#379); both claim |
 | is the local signer up | `GET /v1/identity` via `isLocalNodeUp` | CIRISServer `src/compose.rs:3132` (static JSON, a liveness probe) | live — `NodeSwitcherViewModel.checkLocalSigner`, asked each time the screen opens; Claim is off until it answers |
 | the code to claim | `GET /v1/federation/node-code` | CIRISServer `src/federation_nodecode.rs` — `{code, qr_payload, key_id, alias_hint}` | live — `getNodeCode` (`NodeSwitcherViewModel.kt:675`), this device's own code for the other side to scan |
@@ -409,7 +381,7 @@ Open the screen with this device's node running.
 ```yaml
 expect:
   state: populated
-  visible: [input_claim_node_code, input_claim_node_pin, input_claim_node_displayname, radio_cohort_self, btn_claim_node_submit]
+  visible: [input_claim_node_code, input_claim_node_pin, input_claim_node_displayname, btn_claim_node_submit]
   absent: [card_claim_no_signer]
 ```
 
@@ -445,7 +417,7 @@ Submit while the answer gets lost: this device's own list is read once and
 (CIRISClient#680, `ClaimWithoutAnAnswerTest`). A try after that which finds an owner also says that it isn't known
 whether the device is yours. Opening the screen again starts afresh.
 
-Enter a NodeCode and its live PIN, choose a cohort, submit.
+Enter a NodeCode and its live PIN, submit.
 
 ```yaml
 expect:

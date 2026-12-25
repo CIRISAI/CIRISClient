@@ -56,7 +56,8 @@ data class UserDetail (
 
     @SerialName(value = "user_id") @Required val userId: kotlin.String,
 
-    @SerialName(value = "username") @Required val username: kotlin.String,
+    /* By hand: an account can have no name, and from CIRISAgent 3.1.3 on a row may leave it out. */
+    @SerialName(value = "username") val username: kotlin.String? = null,
 
     /* password, oauth, api_key */
     @SerialName(value = "auth_type") @Required val authType: kotlin.String,

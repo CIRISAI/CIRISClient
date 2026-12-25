@@ -541,8 +541,8 @@ private fun NodeCodeCard(read: PageRead<NodeCodeShareResponse>) {
             // This device's code, for adding a device and for claiming. Never a person's
             // contact code: that is People's "Share my code" (CSD-092).
             val sent = read.answer
-            val code = sent?.shareCode?.takeIf { it.isNotBlank() }
-            sent?.shareQrPayload?.let { payload ->
+            val code = sent?.claimCode
+            sent?.claimQrPayload?.let { payload ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     QrCode(
                         value = payload,
