@@ -752,7 +752,7 @@ private fun SmartEnrichmentCard(key: String, value: String) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         getEnrichmentIcon(key),
                         contentDescription = null,
@@ -949,7 +949,7 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         getDomainIcon(group),
                         contentDescription = group,
@@ -960,7 +960,8 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                     Text(
                         text = inWords(group),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(

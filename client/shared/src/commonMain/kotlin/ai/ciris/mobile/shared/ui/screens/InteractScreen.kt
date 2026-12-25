@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ceg.messageTime
+import ai.ciris.mobile.shared.ceg.momentTime
 import ai.ciris.mobile.shared.models.AccordHaltSeen
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
@@ -100,8 +101,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.zIndex
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.models.NodeProfile
@@ -1143,7 +1142,7 @@ private fun NodeSwitcherBadge(
                 onClick = { expanded = true },
                 shape = RoundedCornerShape(4.dp),
                 color = theme.textAccent.copy(alpha = 0.12f),
-                modifier = Modifier.testableClickable("btn_node_switcher") { expanded = true },
+                modifier = Modifier.testableWithHandler("btn_node_switcher") { expanded = true },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1469,7 +1468,7 @@ private fun CreditsIndicator(
     Surface(
         onClick = onClick,
         color = Color.Transparent,
-        modifier = modifier.testableClickable("btn_credits") { onClick() }
+        modifier = modifier.testableWithHandler("btn_credits") { onClick() }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1540,7 +1539,7 @@ private fun TrustShield(
         onClick = onClick,
         shape = RoundedCornerShape(4.dp),
         color = shieldColor.copy(alpha = 0.15f),
-        modifier = modifier.testableClickable("btn_trust_shield") { onClick() }
+        modifier = modifier.testableWithHandler("btn_trust_shield") { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -2098,7 +2097,7 @@ private fun UserChatBubble(
                     )
                 }
                 Text(
-                    text = formatTimestamp(message.timestamp),
+                    text = messageTime(message.timestamp.toString()),
                     fontSize = 10.sp,
                     color = stampColor
                 )
@@ -2194,7 +2193,7 @@ private fun AgentChatBubble(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = formatTimestamp(message.timestamp),
+                    text = messageTime(message.timestamp.toString()),
                     fontSize = 10.sp,
                     color = Color(0xFF9CA3AF)
                 )
@@ -2422,7 +2421,7 @@ private fun ActionBubble(
 
                         // Timestamp
                         Text(
-                            text = formatTimestamp(message.timestamp),
+                            text = messageTime(message.timestamp.toString()),
                             fontSize = 9.sp,
                             color = Color(0xFF9CA3AF),
                             modifier = Modifier.align(Alignment.End)
@@ -2611,18 +2610,6 @@ private fun ActionExpandedDetails(
  * Chat input bar with send button
  * From fragment_interact.xml:243-291
  */
-/**
- * Format timestamp to "h:mm a" format in local timezone
- */
-private fun formatTimestamp(timestamp: Instant): String {
-    val localDateTime = timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
-    val hours = localDateTime.hour
-    val minutes = localDateTime.minute
-    val amPm = if (hours < 12) "AM" else "PM"
-    val displayHours = if (hours == 0) 12 else if (hours > 12) hours - 12 else hours
-    return "$displayHours:${minutes.toString().padStart(2, '0')} $amPm"
-}
-
 /**
  * Chat input bar with agent state icon, attachment button, and file preview strip
  */
@@ -3043,7 +3030,7 @@ private fun AgentStateIcon(
             state == AgentProcessingState.PROCESSING -> Color(0xFFDBEAFE)
             else -> Color(0xFFD1FAE5)
         },
-        modifier = modifier.size(40.dp).testableClickable("btn_agent_state") { onClick() }
+        modifier = modifier.size(40.dp).testableWithHandler("btn_agent_state") { onClick() }
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -3254,7 +3241,7 @@ private fun BubbleNet(
     Surface(
         onClick = onToggle,
         color = theme.timelineBackground,
-        modifier = modifier.fillMaxWidth().testableClickable("btn_toggle_timeline") { onToggle() }
+        modifier = modifier.fillMaxWidth().testableWithHandler("btn_toggle_timeline") { onToggle() }
     ) {
         Column {
             // Collapsed view - horizontal row of recent emojis
@@ -3357,10 +3344,11 @@ private fun TimelineRow(
     ) {
         // Timestamp - use theme color for readability
         Text(
-            text = formatTimelineTimestamp(event.timestamp),
+            text = momentTime(Instant.fromEpochMilliseconds(event.timestamp)),
             fontSize = 10.sp,
             color = theme.timelineText,
-            modifier = Modifier.width(60.dp)
+            // As wide as the time where larger text needs it: a number does not break in two.
+            modifier = Modifier.widthIn(min = 60.dp)
         )
 
         // Emoji
@@ -3395,19 +3383,6 @@ private fun stepName(event: TimelineEvent): String = when (event.eventType) {
     "llm_call" -> localizedString("mobile.interact_step_llm_call")
     "action_result" -> getActionTitle(ActionType.fromSymbol(event.emoji)?.let { ActionDetails(it) })
     else -> event.eventType.split("_").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
-}
-
-/**
- * Format timestamp for timeline (h:mm:ss)
- */
-private fun formatTimelineTimestamp(epochMillis: Long): String {
-    val instant = Instant.fromEpochMilliseconds(epochMillis)
-    val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-    val hours = localDateTime.hour
-    val minutes = localDateTime.minute
-    val seconds = localDateTime.second
-    val displayHours = if (hours == 0) 12 else if (hours > 12) hours - 12 else hours
-    return "$displayHours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
 }
 
 /**

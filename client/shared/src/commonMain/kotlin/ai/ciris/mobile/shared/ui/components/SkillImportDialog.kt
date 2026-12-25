@@ -13,6 +13,7 @@ import ai.ciris.mobile.shared.ui.screens.SecuritySummaryCard
 import ai.ciris.mobile.shared.ui.screens.SkillSaidLine
 import ai.ciris.mobile.shared.ui.screens.SkillScanFailed
 import ai.ciris.mobile.shared.ui.screens.skillDeclinedText
+import ai.ciris.mobile.shared.ui.shell.GrowingTopBar
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
@@ -128,7 +129,7 @@ fun SkillImportDialog(
         ) {
             Scaffold(
                 topBar = {
-                    TopAppBar(
+                    GrowingTopBar(
                         title = {
                             Text(
                                 when {
