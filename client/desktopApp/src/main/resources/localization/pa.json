@@ -5597,6 +5597,8 @@
     "node_too_old_for_app": "ਇਸ ਐਪ ਨੂੰ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਨਵੇਂ CIRIS ਦੀ ਲੋੜ ਹੈ। ਇੱਥੇ CIRIS ਨੂੰ ਅੱਪਡੇਟ ਕਰੋ, ਫਿਰ ਐਪ ਨੂੰ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
     "device_too_old_for_app": "{name} 'ਤੇ CIRIS ਇਸ ਐਪ ਲਈ ਬਹੁਤ ਪੁਰਾਣਾ ਹੈ। ਉੱਥੇ CIRIS ਨੂੰ ਅੱਪਡੇਟ ਕਰੋ, ਫਿਰ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "address_not_encrypted": "{address} ਇੰਟਰਨੈੱਟ 'ਤੇ ਸਭ ਕੁਝ ਬਿਨਾਂ ਇਨਕ੍ਰਿਪਸ਼ਨ ਦੇ ਭੇਜੇਗਾ, ਇਸ ਲਈ ਐਪ ਇਸ ਨਾਲ ਕਨੈਕਟ ਨਹੀਂ ਹੁੰਦੀ। ਅਜਿਹਾ ਪਤਾ ਵਰਤੋ ਜੋ https:// ਨਾਲ ਸ਼ੁਰੂ ਹੁੰਦਾ ਹੈ। ਘਰ ਦੇ ਕਿਸੇ ਡਿਵਾਈਸ ਲਈ ਉਸਦਾ ਨੰਬਰ ਵਰਤੋ, ਜਿਵੇਂ {example}।",
+    "code_leads_to": "ਇਹ ਕੋਡ {address} ਤੱਕ ਲੈ ਜਾਂਦਾ ਹੈ",
+    "code_leads_to_named": "ਇਹ ਕੋਡ {name} ਤੱਕ ਲੈ ਜਾਂਦਾ ਹੈ, ਪਤਾ {address}",
     "device_too_old_connect": "ਕਿਸੇ ਹੋਰ ਡਿਵਾਈਸ ਨਾਲ ਜੁੜੋ",
     "startup_runtime_ready": "CIRIS ਤਿਆਰ ਹੈ",
     "startup_ios_unpacking": "CIRIS ਅਨਪੈਕ ਹੋ ਰਿਹਾ ਹੈ",

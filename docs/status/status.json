@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "ce3f80cd88603da613d24d4371a25d1b2d33ca6c",
+  "commit": "9cc22410bdb7623c3359865dfb471e340a843933",
   "date": "2026-12-25",
   "client_version": "0.7.2"
  },
@@ -110,9 +110,9 @@
   },
   "model_checked": 87,
   "model_draft": 20,
-  "cases": 1939,
+  "cases": 1936,
   "cases_tested": 1382,
-  "gaps": 234,
+  "gaps": 235,
   "cards_with_gaps": 84,
   "flows_running": 10,
   "flows_agent": 3,
@@ -1582,10 +1582,16 @@
     "parts": 4
    },
    "cases": {
-    "total": 65,
+    "total": 62,
     "tested": 27
    },
    "gaps": [
+    {
+     "id": "no-reaches-nobody",
+     "card": "a no reaches whoever asked: the person is told that it was one, and the AI assistant reads why (CC 1.9: it awaits guidance and integrates what it receives)",
+     "code": "the AI assistant keeps a no and its words with the decision, makes no task of it and tells nobody (CIRISAgent v3.1.2 wa.py, resolve_deferral), so the dialogs take no words for a no and say beforehand that it is not passed on",
+     "issue": "CIRISAgent#1206"
+    },
     {
      "id": "poll-keeps-answer",
      "card": "the 10 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the list goes, and an open dialog's content with it, on every timed read",

@@ -5563,6 +5563,8 @@
     "node_too_old_for_app": "Wannan manhajar tana buƙatar sabon CIRIS a kan wannan na'ura. Sabunta CIRIS a nan, sannan ku sake buɗe manhajar.",
     "device_too_old_for_app": "CIRIS da ke kan {name} ya tsufa da yawa ga wannan manhaja. Ku sabunta CIRIS a can, sannan ku sake gwadawa.",
     "address_not_encrypted": "{address} zai aika komai ta intanet ba tare da ɓoyewa ba, don haka manhajar ba ta haɗawa da shi. Yi amfani da adireshin da ya fara da https://. Don na'urar da ke gida, yi amfani da lambarta, kamar {example}.",
+    "code_leads_to": "Wannan lamba tana kaiwa zuwa {address}",
+    "code_leads_to_named": "Wannan lamba tana kaiwa zuwa {name} a {address}",
     "device_too_old_connect": "Haɗa da wata na'ura",
     "startup_runtime_ready": "CIRIS ta shirya",
     "startup_ios_unpacking": "Ana buɗe CIRIS",
