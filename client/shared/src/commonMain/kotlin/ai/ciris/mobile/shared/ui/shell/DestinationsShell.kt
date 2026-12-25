@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.ui.shell
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.ShellDestination
 import ai.ciris.mobile.shared.ShellEntry
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ASSISTANT_TAG
 import ai.ciris.mobile.shared.destinationOf
 import ai.ciris.mobile.shared.firstPage
@@ -22,7 +23,6 @@ import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.nav.NavTags
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
-import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.LocalLayoutBand
@@ -60,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -190,24 +189,20 @@ private fun TopBar(open: ShellDestination?, opened: String?, onStop: (() -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // However many lines the name has, the stop stands where it stands beside one.
-        val line = with(LocalDensity.current) { type.title.lineHeight.roundToPx() }
-        val besideTheStop = Modifier.weight(1f).alignBy { line / 2 }
         if (opened != null) {
             // The opened thing's name keeps the tag it had in the header: it is drawn once, here.
-            ShellCardTitle(opened, besideTheStop)
+            ShellCardTitle(opened, Modifier.weight(1f))
         } else {
             Text(
                 open?.let { localizedString(destinationLabelKey(it)) } ?: "CIRIS",
                 style = type.title, color = t.ink,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = besideTheStop.wholeWords(),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
         // The stop (CSD-145): always on screen, above the scroll, in the same place in every destination.
         if (onStop != null) Row(
             modifier = Modifier
-                .alignBy { it.measuredHeight / 2 }
                 .clip(CirisShape.chip)
                 .background(t.danger.copy(alpha = 0.10f).compositeOver(t.ground))
                 .border(CirisShape.hairlineWidth, t.danger.copy(alpha = 0.45f).compositeOver(t.ground), CirisShape.chip)
@@ -512,12 +507,14 @@ internal fun DestinationPage(
     entry: ShellEntry?,
     hasAgent: Boolean,
     onOpen: (Screen) -> Unit,
+    /** Which edition the device is; a card whose routes it doesn't serve is no row here ([ShellEntry.cards]). */
+    edition: NodeEdition = NodeEdition.UNKNOWN,
     /** This device's own setting, under its rows on More › this device: the router switch (CSD-150). */
     deviceSetting: @Composable () -> Unit = {},
 ) {
     if (entry != null) {
         SurfaceList(
-            entry.cards(hasAgent), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
+            entry.cards(hasAgent, edition), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
             footer = if (entry == ShellEntry.MORE_DEVICE) ({ deviceSetting(); AppVersionLine() }) else null,
         )
         return

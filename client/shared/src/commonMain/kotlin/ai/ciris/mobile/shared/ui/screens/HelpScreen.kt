@@ -243,7 +243,7 @@ private fun HelpSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testableWithHandler("item_help_${section.id}") { onToggle() }
+                .testableClickable("item_help_${section.id}") { onToggle() }
         ) {
             // Header
             Row(

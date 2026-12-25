@@ -54,8 +54,7 @@ key.
 
 1. Login `btn_federation_create` on a configured node (`CIRISApp.kt:6004-6029`;
    on a fresh node the same button opens the wizard). Login holds no owner
-   session, so every write below is refused from there (CSD-081
-   `create-id-returns-past-login`).
+   session, so every write below is refused from there.
 2. The post-login catch-up effect — **automatic, no control**
    (`CIRISApp.kt:1458-1473`).
 3. ManageNodes `btn_add_federation_id` (`ManageNodesScreen.kt:535` →
@@ -64,9 +63,9 @@ key.
 No nav hop — `AddFederationId` is flow-only (`screen_atlas.flow_only()`, held by
 `testing/test_nav_map.py`). Unlike
 every other card here it returns to wherever it was called from
-(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Manage Nodes for entry 3,
-`homeTarget()` (Chats, `CIRISApp.kt:487`) for entries 1 and 2. That is the shape
-a catch-up should have: it interrupts, it does not relocate.
+(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Login for entry 1,
+`homeTarget()` (Chats, `CIRISApp.kt:487`) for entry 2, Manage Nodes for entry 3.
+That is the shape a catch-up should have: it interrupts, it does not relocate.
 
 **Entry 2 has no control, and it is the one most easily lost.** Exactly when it
 fires, read from `CIRISApp.kt:1458-1473` (read from source): the effect runs
@@ -106,7 +105,7 @@ fields:
     use: display-only
     type: string
     example: "self"
-    renders: "'Fed ID added. This device stays private (self-scoped).' — or, announced, 'federation visibility takes effect on next launch.' The client reports the binding the node re-rooted; it does not assert it (CC 3.4.5). Not drawn on this screen: it leaves on a clean completion, and the line is the view model's notice, which only Manage Nodes draws (CSD-035, section 2.1 here)"
+    renders: "'Fed ID added. This device stays private (self-scoped).' — or, announced, 'Your federation ID is added. The whole federation can now see that this device is yours.' and CSD-092's words on the contact code: the binding goes out at once, and only the contact code waits, for the next start where the node's answer promises it. The client reports the binding the node re-rooted; it does not assert it (CC 3.4.5). Not drawn on this screen: it leaves on a clean completion, and the line is the view model's notice, which only Manage Nodes draws (CSD-035, section 2.1 here)"
     tag: "proposed:txt_fedid_result"
   - ceg: x_private:announce_ownership
     use: emit
@@ -136,7 +135,7 @@ fields:
     use: display-only
     type: string
     example: "Your federation ID is added. This device didn't accept the announcement, so nothing was made known. To check, or to try again: People › Share my code."
-    renders: "a SOFT notice, distinct from the error above: a failed announce must not undo a successful fed-ID upgrade. An announce that got no answer is txt_fedid_notice_unknown"
+    renders: "a SOFT notice, distinct from the error above: a failed announce must not undo a successful fed-ID upgrade. An announce that got no answer is txt_fedid_notice_unknown. One that was never sent, because no answer came to the ID that the list names since, is said here too"
     tag: txt_fedid_notice
 ```
 
@@ -179,6 +178,7 @@ local:
   stage: {type: enum, values: [none, minted, rooted]}
   # What the make-or-re-root part came to when it did not land (FedIdAdd.NotAdded). `refused`: the node answered no.
   # `unknown`: no answer, or a 5xx that names no reason, and the ID may or may not have been made or the node re-rooted.
+  # An announce that was asked for was then never sent (`announceNotSent`).
   add_result: {type: enum, values: [none, refused, unknown], keyed_on: reason_id}
   # What the announce came to when it did not land, after the ID was added (FedIdAdd.NotAnnounced; the soft notice,
   # section 2). Both results are this visit's: entering puts the last one away (enterAddFedId), and nothing of them is on
@@ -292,11 +292,13 @@ instances:
   # The chain is out: the spinner (:274-280), drawn in Add, which is greyed.
   - {id: progress, primitive: FieldRow, present: "form and running"}
   # The make-or-re-root part did not land: the node's refusal by its id (gap outcome-drawn-as-text: by its status where
-  # it names none), or that no answer came and the list was read again.
+  # it names none), or that no answer came, what the list read again since holds (no ID, or it couldn't be read), and
+  # that an announce asked for wasn't sent.
   - {id: error, primitive: FieldRow, present: "form and add_result = refused"}
   - {id: unknown, primitive: FieldRow, present: "form and add_result = unknown"}
-  # The ID was added and the announce did not land: said above "this device has its ID", which the list now says.
-  - {id: notice, primitive: FieldRow, present: "announce_result = refused"}
+  # The ID was added and the announce did not land: said above "this device has its ID", which the list now says. So is
+  # an announce that was asked for and never sent, when no answer came to the ID and the list names one now.
+  - {id: notice, primitive: FieldRow, present: "announce_result = refused or (add_result = unknown and announce and not form)"}
   - {id: notice_unknown, primitive: FieldRow, present: "announce_result = unknown"}
   # Add this federation ID? Three facts: who (the name), what changes (the ID, this device recorded as the person's, and
   # who can see it), who signs (this device, on the owner session), and the note when it announces: no way back on its
@@ -361,7 +363,10 @@ for Add; the Kotlin greys all three (`enabled = !inProgress`), which the
 model writes as not offered, since an instance has no `enabled`.
 
 A refusal or no answer on the make or the re-root stops the chain and re-arms the
-form, with the refusal or a "not known" line; no answer re-reads the list. Note
+form, with the refusal or a "not known" line; no answer re-reads the list, and
+the line says what it held: no ID yet, or that this device couldn't say. An
+announce that was asked for was then never sent, which is said too: in that line,
+or, when the list names an ID and the form goes, in the notice above it. Note
 what that re-arm means: the next confirm makes the ID again from the start, as
 the Kotlin does (open question 3). A clean end leaves, to where the screen was
 called from. An announce that did not land leaves the ID added: the list is read
@@ -479,9 +484,9 @@ expect:
 ```
 
 `btn_add_fedid_back` is drawn on every window: the shell has no back of its own
-for this screen, which is under no destination. Opened from Login there is no owner session, so the
-confirm below can only be refused (CSD-081 `create-id-returns-past-login`); a
-flow drives the press from Login and the upgrade from the catch-up.
+for this screen, which is under no destination. Opened from Login there is no
+owner session, so the confirm below can only be refused; a flow drives the press
+from Login and the upgrade from the catch-up.
 
 Type a generic label (`ciris-client-user`): the line under the name says it is
 too generic and Add is greyed (a greyed press is a no-op, §5). This is not the
@@ -535,8 +540,8 @@ driver, beside the field and off while the field is greyed, so it is drivable.
 that is owned the legacy way — a state `testing/gate/node_fixture.py` does not
 produce, because `session_fixture` always mints a fed-ID during the wizard. The
 same gap is why the auto-entry in §4 is not driven: there is no fixture
-that can produce `ownerHasFedId == false`. The announce (takes effect next
-boot); the three-step progress (unreported).
+that can produce `ownerHasFedId == false`. The node's own announcement, which
+waits for its next start; the three-step progress (unreported).
 
 **Observed and read from source.** Nothing in §2.1 was observed on a node. Every
 `where:`, every refusal and every row in its comments is **read from source** at

@@ -86,9 +86,7 @@
   "provision": 2,
   "radio": 1,
   "remint": 27,
-  "remote": 6,
   "runtime": 1,
-  "sas": 6,
   "scheduler": 4,
   "scrub": 1,
   "section": 3,
@@ -283,10 +281,6 @@
   "CSD-103": [],
   "CSD-104": [
    "read peer",
-   "read sas",
-   "write record_match",
-   "write record_mismatch",
-   "write record_withdraw",
    "write save_appearance",
    "write set_trust"
   ],

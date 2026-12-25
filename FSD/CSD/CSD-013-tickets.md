@@ -66,13 +66,13 @@ fields:
     use: display-only
     type: "enum[pending,assigned,in_progress,blocked,deferred,completed,cancelled,failed]"
     example: "pending"
-    renders: "a status chip (StatusBadge), its words in the page's own text colour on a tint of the status's: each of the agent's eight statuses in the person's language. One the app does not know is drawn as it was sent"
+    renders: "a coloured status chip (StatusBadge): each of the agent's eight statuses in the person's language. One the app does not know is drawn as it was sent"
     tag: "chip_tickets_ticket_status.*"
   - ceg: x_private:ticket_deadline
     use: display-only
     type: timestamp
     example: "2026-10-25T00:00:00Z"
-    renders: "Deadline, in the open row: the date the duty is owed by, with its time, by this device's clock. Not drawn when the agent sends none"
+    renders: "Deadline, in the open row: the date the duty is owed by. Not drawn when the agent sends none"
     tag: "txt_tickets_ticket_deadline.*"
   - ceg: x_private:ticket_priority
     use: display-only
@@ -369,9 +369,7 @@ completed where it was, and Automated where the agent filed it itself. The user
 identifier and the notes, each where the agent sent one, are lines of the open
 row the model does not follow. Opening a row asks for that ticket again and
 draws the fresh copy; the model keeps no status for that read (CSD5.md §7.3),
-because nothing on the screen tells its outcomes apart. The AI assistant's times
-are UTC; the page draws each by this device's clock, the time alone where it is
-of today.
+because nothing on the screen tells its outcomes apart.
 
 *The counts.* The four tiles count the tickets of one read of at most 1000
 (`getTicketStats`), by status. They are drawn once that read answered; before,
@@ -519,9 +517,7 @@ route, which says only that each needs a session.
 
 **Tests.** `TicketsWireTest` answers the three reads and the create over a socket
 as the sources say the agent does, and `TicketsScreenDrawnTest` draws and presses
-the page for each. `StatusOnAPhoneTest` measures how far each status and number
-stands out from its ground, in both brightnesses and every palette, and draws the
-tiles and a process's card at the width of a phone in every language.
+the page for each.
 
 **Not tested here.** Whether a DSAR was actually answered — nothing on the wire
 reports it (see the `consent:deletion_complete` row). The budget-envelope keys

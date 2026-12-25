@@ -1,19 +1,20 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.ContextEnrichmentResponse
+import ai.ciris.mobile.shared.api.ENVIRONMENT_CATEGORIES
 import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
 import ai.ciris.mobile.shared.viewmodels.EnvironmentWrite
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -125,6 +126,36 @@ class EnvironmentInfoDrawnTest {
             assertEquals("Item Name: Unknown", text("row_environment_graph_item.item_3"), "never the id")
         }
 
+    /** The rows and the counts were short of what did not fit into the answer, and "This device lists no items." stood for none that fitted. */
+    @Test
+    fun aListThatMayNotBeAllSaysSoInPlaceOfNone() = page(EnvironmentInfoScreenState(items = listOf(drill), itemsCut = true)) {
+        val said = "This list may not be complete. This device may hold more items."
+        assertEquals(said, text("txt_environment_graph_cut"))
+        show(state.copy(selectedCategory = "need"))
+        assertEquals(said, text("txt_environment_graph_cut"), "a category without a row")
+        show(state.copy(items = emptyList(), selectedCategory = null))
+        assertEquals("empty", text("state_environment_graph_list"))
+        assertEquals(said, text("txt_environment_graph_cut"))
+        assertEquals(said, text("state_environment_graph_list__empty"), "and not that there are none")
+        show(state.copy(itemsCut = false))
+        assertEquals("This device lists no items.", text("state_environment_graph_list__empty"))
+        assertFalse("txt_environment_graph_cut" in drawn)
+    }
+
+    /** "Good" and "fair" were one word in Japanese, "want" and "need" one in Thai: two choices nobody could tell apart. */
+    @Test
+    fun everyChoiceOfTheFormHasAWordOfItsOwnInEveryLanguage() {
+        val bundles = File("src/desktopMain/resources/localization").listFiles { file -> file.extension == "json" && file.name != "manifest.json" }.orEmpty()
+        assertEquals(29, bundles.size)
+        for (bundle in bundles) {
+            val words = Json.parseToJsonElement(bundle.readText()).jsonObject.getValue("mobile").jsonObject
+            for (choices in listOf(ENVIRONMENT_CATEGORIES.map { "env_cat_$it" }, listOf("new", "good", "fair", "poor", "broken").map { "env_cond_$it" })) {
+                val drawn = choices.map { words.getValue(it).jsonPrimitive.content }
+                assertEquals(drawn.distinct(), drawn, bundle.name)
+            }
+        }
+    }
+
     // ── What the adapters report ──
 
     @Test
@@ -158,34 +189,6 @@ class EnvironmentInfoDrawnTest {
         assertEquals("light", text("txt_environment_graph_source_report.$key"))
     }
 
-    /** The signs of these rows were not drawn before, and a long name took the row: the arrow at its end had no width. */
-    @Test
-    fun aLongNameLeavesTheSignsOfItsRowTheirRoomOnAPhone() {
-        val source = "house:everything_that_is_switched_on_in_the_garden_house"
-        val group = "water_heater_and_everything_that_belongs_to_it"
-        val report = """{"entities":[{"entity_id":"$group.hall","friendly_name":"Hall","state":"on","domain":"$group"}]}"""
-        val state = EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(mapOf(source to report), counts(1)))
-        for (size in listOf(1f, 1.6f, 2f)) WordScene(360, 2400) {
-            FirstRunKit.Themed {
-                CompositionLocalProvider(LocalDensity provides Density(1f, size)) {
-                    EnvironmentInfoScreen(
-                        state = state, onRefresh = {}, onNavigateBack = {}, onCategorySelected = {}, onAddItem = {},
-                        onCreateItem = { _, _, _, _, _ -> }, onDeleteItem = {}, onDismissAddDialog = {}, onRemoveAsked = {},
-                    )
-                }
-            }
-        }.use { page ->
-            page.frames()
-            for ((row, sign) in listOf("enrichment_$source" to 24, "group_$group" to 18)) {
-                val (x, _, w) = drawn.getValue(row)
-                val said = page.laid(row)
-                assertTrue(said.all { it.place.left >= x + sign - 4 && it.place.right <= x + w - sign }, "$row, text at $size: $said in $x to ${x + w}")
-                assertTrue(said.all { it.broken().isEmpty() && !it.cut }, "$row, text at $size: $said")
-            }
-            assertEquals(1, page.laid("group_$group").last().text.lineCount, "how many there are, in one piece")
-        }
-    }
-
     // ── Refresh, add and remove ──
 
     @Test
@@ -203,7 +206,7 @@ class EnvironmentInfoDrawnTest {
     @Test
     fun aRemoveGoesOnlyFromItsSheetWhichNamesTheItemAndSaysThereIsNoWayBack() =
         page(EnvironmentInfoScreenState(agentAttached = true, items = listOf(drill, nails), removeOutcome = EnvironmentWrite.Unknown)) {
-            assertEquals("No answer: it isn't known whether this was done. The list was read again.", text("txt_environment_graph_remove_unknown"))
+            assertEquals("No answer: it isn't known whether this was done.", text("txt_environment_graph_remove_unknown"))
             press("btn_delete_item_item_2")
             assertEquals(1, asked, "the earlier line goes when the next remove starts")
             assertEquals(emptyList<String>(), removed)
@@ -258,7 +261,8 @@ class EnvironmentInfoDrawnTest {
             show(state.copy(isCreating = false, addOutcome = EnvironmentWrite.Declined(null)))
             assertEquals("The change was refused.", text("txt_environment_graph_add_declined"))
             show(state.copy(addOutcome = EnvironmentWrite.Unknown))
-            assertTrue("txt_environment_graph_add_unknown" in drawn && "txt_environment_graph_add_declined" !in drawn)
+            assertEquals("No answer: it isn't known whether this was done.", text("txt_environment_graph_add_unknown"), "the list is behind the form, and not read yet")
+            assertFalse("txt_environment_graph_add_declined" in drawn)
         }
 
     // ── A source's report in words ──

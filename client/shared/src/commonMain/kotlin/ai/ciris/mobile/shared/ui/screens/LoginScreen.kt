@@ -845,7 +845,7 @@ private fun ConnectionStatusBadge(
         // Same defect as btn_privacy_policy above: `Surface(onClick = …)` gives a
         // human something to press and `testable` gives a harness only a
         // rectangle. The handler has to be registered for /click to reach it.
-        modifier = modifier.testableWithHandler("btn_server_status") { onClick() },
+        modifier = modifier.testableClickable("btn_server_status") { onClick() },
         shape = RoundedCornerShape(16.dp),
         color = LoginColors.White.copy(alpha = 0.15f)
     ) {

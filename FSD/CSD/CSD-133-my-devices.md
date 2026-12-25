@@ -79,12 +79,6 @@ loading:   {tag: screen_my_devices, renders: "the intro and the two actions; the
 error:     {tag: state_my_devices_list__error, renders: "a read of the owned nodes that got no answer, said as such and never as the empty sentence; a refusal is `state_my_devices_list__refused` (the node's reason sentence). A 404 with no reason id is the same failed read: the node serves this route, so it is never drawn as a fact about the node. The failed read offers Retry (`btn_my_devices_list_retry`). A release refusal is drawn by `identity_release_outcome`"}
 ```
 
-**Another node you own, from here: not on 0.6.** The View act (Eric, 2026-11-05) opened
-`RemoteNode`, a snapshot of another owned node read through this one over
-`POST /v1/mesh/relay`. The relay is not served on 0.6 (a bare 404, observed on candidate
-`25e82372`; absent from the wheel's route list), so the card has no View and the code does not
-offer it. Row: `0.6: pending (CIRISServer)`; §6.3 asks.
-
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
 The blocks below are the list of devices as a function of two reads: the owned nodes and the
@@ -312,7 +306,6 @@ needs no session and is loopback only; the writes need the owner's session. Sour
 | release | `POST /v1/self/nodes/{node_key_id}/release` `{force_self?: bool}` (an empty body is no force) | 200 `{node_key_id, released, held, released_self, nodes, withdrawn, occurrences_revoked, occurrences_already_revoked, occurrences_held, bindings_pending_quorum, failed, replication_kicked, nodes_owned_by, history}`; `held` true is a proposal waiting for the roster, never done | `{error, reason_id, detail}`: 401 and 403 `self.owner_session_required`, 403 `self.delegate_may_not_author`, 403 `self.author_signer_unavailable`, 400 `self.bad_request`, 403 `self.not_your_node` (also for a node it never heard of), 409 `self.release_self_requires_force`, 503 `self.store_unavailable`, 500 `self.release_incomplete` and 500 `self.evict_incomplete` (both carry the report) |
 | the roster | `GET /v1/self/occurrences?identity_key_id=…&include_revoked=true` | 200 `{identity_key_id, audience, occurrences: [{occurrence_key_id, device_class, has_encryption_pubkeys, hardware_attestation?, asserted_at, revoked, agreed, label?}]}`; the owner's session adds labels, anyone else sees only announced devices | `{error}` 500 on a store failure |
 | shared reads of the view model (CSD-037), not drawn here | `GET /v1/federation/self-key-record` (a node that holds no record of its own answers 404 `federation.self_key_record_not_held`), `GET /v1/system/health` | read on entry by `IdentityManagementViewModel.load()` | |
-| another owned node's metrics and logs | `POST /v1/mesh/relay` | **0.6: pending (CIRISServer).** Not served: a bare 404 | |
 
 **Under the destinations shell this page draws two more cards, and their routes are theirs.** CSD-094's card and
 CSD-095's held changes are drawn here (§2), so this screen calls the routes below. Each is specified in its own card,
@@ -358,7 +351,7 @@ under the window line, and on My keys the rows stay under the code. `Destination
 names the page once. The flow drives the page on a node.
 `check_csd5.py` walks the gated part (the list, its rows, Add and Claim) and finds no law
 broken; Release is under the fence (§2.3). **Read from source, not observed on a node:** every
-row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 404 of the relay.
+row of §3 and §2.2.
 
 ## 6. Delta — card vs API vs CC
 
@@ -370,7 +363,8 @@ row of §3 and §2.2. Observed on candidate `25e82372` (2026-12-04): the bare 40
    eviction row is confirmed, has no way back and follows the roster's two-path policy (CC 3.3.6,
    3.3.6.4), so the server is right to hold it for the roster's quorum. For the withdraw of the owner
    binding alone it is open whether it is one step or confirmed: Eric rules.
-3. **View** is absent on 0.6; whether the relay or another read of a second owned node returns
-   for 0.6.0 (Eric, CIRISServer). `GET /v1/self/sessions` says which of the person's devices answers
-   each exchange (`this_device`, `handler_label`) and could mark "This device" in the roster; not drawn.
+3. **Looking at another device of one's own from here** needs a read that CIRISServer 0.7.8 doesn't
+   serve. Whether one comes: Eric, CIRISServer. `GET /v1/self/sessions` says which of the person's
+   devices answers each exchange (`this_device`, `handler_label`) and could mark "This device" in the
+   roster; not drawn.
 4. **Rename** is on AI assistants you own only; offering it here waits on a release that names plain devices.

@@ -108,11 +108,11 @@ class TelemetryPageTest {
         }
     }
 
-    /** Tall enough that the whole list is composed. */
-    private fun page(fake: FakeTelemetry, steps: Hand.() -> Unit) {
+    /** Tall enough that the whole list is composed. [english]: in the app's words, not in their keys. */
+    private fun page(fake: FakeTelemetry, width: Int = 500, font: Float = 1f, english: Boolean = false, steps: Hand.() -> Unit) {
         val vm = TelemetryViewModel(CIRISApiClient(baseUrl = "http://127.0.0.1:9"), reads = fake).also { made += it }
         FirstRunKit.registered.clear()
-        FirstRunKit.Scene(500, 2400, 1f) { Page(vm) }.use { scene ->
+        FirstRunKit.Scene(width, (2400 * font).toInt(), 1f, font) { if (english) FirstRunKit.Themed { Page(vm) } else Page(vm) }.use { scene ->
             scene.frames(12)
             Hand(scene::framesUntil) { scene.frames(12) }.steps()
         }
@@ -213,6 +213,18 @@ class TelemetryPageTest {
         assertEquals(listOf("delete d1"), fake.sent)
     }
 
+    /** The AI assistant takes one address twice, metrics here and traces there: what is taken away is this one of them, and the other goes on. */
+    @Test
+    fun deleting_a_destination_promises_nothing_about_its_address() {
+        val other = traces.copy(id = "d2", name = "Office traces", signals = listOf(SignalType.TRACES), enabled = true)
+        page(answering(traces.copy(enabled = true), other), english = true) {
+            press("btn_telemetry_delete.d1")
+            val said = facts("telemetry_confirm_delete")
+            assertEquals("Nothing more is sent to this destination. Other destinations stay as they are.", said[0])
+            assertFalse(said.any { "otlp.example.net" in it.orEmpty() }, "$said")
+        }
+    }
+
     // ── what nobody said is not drawn as said ──────────────────────────────
 
     // csd-case: CSD-030 destinations=ok
@@ -310,6 +322,38 @@ class TelemetryPageTest {
         }
     }
 
+    /**
+     * The AI assistant takes a custom header without a name. On an edit it then goes on under the old one, on a new
+     * destination it can't be tested at all, and neither is said: so Save waits for the name.
+     */
+    @Test
+    fun a_custom_header_is_saved_only_with_its_name() {
+        val fake = answering(traces.copy(authType = AuthType.HEADER, authHeader = "X-Old-Name"))
+        page(fake) {
+            press("btn_telemetry_edit.d1")
+            assertFalse("btn_telemetry_save_changes__reason" in on, "it has its name: ${on.keys}")
+            type("input_telemetry_header", "")
+            assertEquals("mobile.common_required: mobile.telemetry_header_name", text("btn_telemetry_save_changes__reason"))
+            assertFalse(TestAutomation.triggerClick("btn_telemetry_save_changes"), "off")
+            press("btn_telemetry_cancel")
+
+            press("btn_telemetry_add")
+            type("input_telemetry_name", "Home")
+            type("input_telemetry_endpoint", "https://otlp.example.net/v1")
+            press("opt_telemetry_auth_type")
+            press("opt_telemetry_auth_type.header")
+            type("input_telemetry_secret", "not-a-real-token")
+            assertEquals("mobile.common_required: mobile.telemetry_header_name", text("btn_telemetry_save__reason"))
+            assertFalse(TestAutomation.triggerClick("btn_telemetry_save"), "off")
+            type("input_telemetry_header", "X-Home-Key")
+            press("btn_telemetry_save")
+            assertTrue("X-Home-Key" in facts("telemetry_confirm_create")[2].orEmpty(), "${facts("telemetry_confirm_create")}")
+            press("btn_telemetry_confirm_create_confirm")
+        }
+        assertEquals(listOf("create"), fake.sent)
+        assertEquals("X-Home-Key", fake.created?.authHeader)
+    }
+
     @Test
     fun a_refusal_is_said_in_the_form_and_no_answer_on_the_page() {
         val fake = answering(traces).apply { answerWrite = { throw answeredNo(422, """{"detail":[{"msg":"no"}]}""") } }
@@ -345,6 +389,50 @@ class TelemetryPageTest {
             assertEquals("Server returned 503", text("txt_telemetry_test_result.d1"))
             press("btn_telemetry_clear_test.d1")
             assertFalse("txt_telemetry_test_result.d1" in on)
+        }
+    }
+
+    /** One test goes out at a time, and it may take twenty seconds: no other row's looks as if it could be sent. */
+    @Test
+    fun while_a_test_is_out_every_rows_test_is_off_and_says_why() {
+        val out = CompletableDeferred<TestResult>()
+        val fake = answering(traces, traces.copy(id = "d2", name = "Home")).apply { answerTest = { out.await() } }
+        page(fake) {
+            press("btn_telemetry_test.d1")
+            for (row in listOf("d1", "d2")) {
+                assertFalse(TestAutomation.triggerClick("btn_telemetry_test.$row"), "$row: off")
+                assertEquals("mobile.state_loading", text("btn_telemetry_test__reason.$row"), row)
+            }
+            out.complete(TestResult(success = true, message = "Connection successful"))
+            frames()
+            assertEquals("Connection successful", text("txt_telemetry_test_result.d1"))
+            press("btn_telemetry_test.d2")
+        }
+        assertEquals(listOf("test d1", "test d2"), fake.sent)
+    }
+
+    // ── the row, on a phone ────────────────────────────────────────────────
+
+    /** All that leaves the device is on the row: a third signal takes neither its own words nor the format off a phone. */
+    @Test
+    fun a_row_on_a_phone_has_room_for_every_signal_and_the_format() {
+        val all = traces.copy(id = "d2", name = "Home", signals = SignalType.entries)
+        for (font in listOf(1f, 1.5f)) page(answering(traces.copy(signals = listOf(SignalType.METRICS)), all), width = 360, font = font, english = true) {
+            val (alone, beside) = listOf("d1", "d2").map { on.getValue("chip_telemetry_destination_format.$it") }
+            assertTrue(alone.w > 0 && alone.h > 0, "$alone")
+            assertEquals(alone.w to alone.h, beside.w to beside.h, "the format after three signals, text at $font")
+        }
+    }
+
+    /** With large text too the row says what leaves: a chip is as tall as its words, on two lines where one is too short for them. */
+    @Test
+    fun a_signals_chip_is_as_tall_as_its_words() {
+        val row = traces.copy(signals = listOf(SignalType.TRACES), format = ExportFormat.PROMETHEUS)
+        for ((font, lines) in listOf(2f to 1, 3f to 2)) page(answering(row), width = 360, font = font, english = true) {
+            // The format is under the chip, 4 dp lower, and is itself one line of the same text and 8 dp.
+            val format = on.getValue("chip_telemetry_destination_format.d1")
+            val chip = format.y - on.getValue("chip_telemetry_destination_signals.d1").y - 4
+            assertTrue(chip >= lines * (format.h - 8), "$chip dp for $lines line(s) of ${format.h - 8}, text at $font")
         }
     }
 }

@@ -1,13 +1,12 @@
 # One node another node knows, opened from the peer list. The route takes the peer's own id, which every node a home knows has.
 given:
   "/v1/federation/peers/{key_id}": peer
-  "/v1/federation/peers/{key_id}/sas": peer
   "/v1/federation/peers/{key_id}/appearance": peer
   "/v1/federation/peers/{key_id}/trust": peer
   option: device                             # the four trust settings: every peer page has them
 tags:
-  banner: [banner_federation_error]          # ErrorBanner, drawn from ui/screens/federation/NetworkIdentityScreen.kt:631 (CSD-032's file)
-  banner_dismiss: [btn_dismiss_error]        # the same, :657
+  banner: [banner_federation_error]          # ErrorBanner, drawn from ui/screens/federation/ErrorBanner.kt
+  banner_dismiss: [btn_dismiss_error]        # the same
 merge:
   inputs:
     local:
@@ -22,18 +21,6 @@ merge:
           # auth/operator_gate.rs:35 and federation_peers.rs:201: this device itself is never refused, an app that reads another node is.
           # No reason id, so no reason is looked for
           not_the_owner: {status: 403, body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}, carries: {kind: refused, trust: trusted}}
-      sas:
-        answers:
-          not_mounted: {real: peer, carries: {kind: not_mounted, verified: false}}       # 0.6 took the route away (federation_peers.rs:785): 404, no body
-          # an older server, 0.5.255 federation_peers.rs:864-962
-          ready:
-            status: 200
-            body: {data: {key_id: "node-9f3c2a71", words: [abandon, ribbon, gravity, orbit, velvet], digits: "482915", verified: null, verified_at: null}}
-            carries: {kind: ready, verified: false}
-          not_in_directory:
-            status: 404
-            body: {error: PEER_SAS_UNAVAILABLE, key_id: "node-9f3c2a71", detail: 'peer key_id not found in federation directory: "node-9f3c2a71"'}
-            carries: {kind: not_in_directory, verified: false}
     writes:
       set_trust:
         then_press: [btn_confirm_block]          # the option pressed is the first one by name, "Blocked", and the app asks before that one: the card's §2 says it stays

@@ -3,8 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.platform.TestAutomation
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -27,6 +26,8 @@ class TrustPageTest {
     private val seen = CopyOnWriteArrayList<String>()
     @Volatile private var node = ""
     @Volatile private var assistant: String? = null
+    /** What the AI assistant's route answers in place of a success. */
+    @Volatile private var failing: Pair<Int, String>? = null
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange ->
@@ -37,9 +38,10 @@ class TrustPageTest {
                 else -> null
             }
             if ("verify-status" in uri.rawPath) seen += uri.rawPath + (uri.rawQuery?.let { "?$it" } ?: "")
-            val bytes = (body?.let { """{"data":$it}""" } ?: """{"detail":"Not Found"}""").toByteArray()
+            val no = failing.takeIf { uri.rawPath == "/v1/agent/verify-status" }
+            val bytes = (no?.second ?: body?.let { """{"data":$it}""" } ?: """{"detail":"Not Found"}""").toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
-            exchange.sendResponseHeaders(if (body == null) 404 else 200, bytes.size.toLong())
+            exchange.sendResponseHeaders(no?.first ?: if (body == null) 404 else 200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
         start()
@@ -156,15 +158,16 @@ class TrustPageTest {
     // ── with an AI assistant ──
 
     @Test
-    fun anAssistantBefore31LeavesTheDevicesAnswer() {
-        node = server076()
+    fun anAssistantBefore31HasNoLevelBecauseTheDevicesAnswerMakesNone() {
         assistant = null
-        page(ClientMode.AGENT) {
-            assertEquals("not_reported", tag("txt_trust_check_state.device"))
-            assertEquals("not_reported", tag("txt_trust_check_state.assistant"))
-            assertEquals("1", tag("txt_trust_level"))
-            assertEquals("nothing_wrong", tag("txt_trust_verdict"))
-            assertEquals("not_reported", tag("chip_trust_tier_verdict.3"))
+        for (answer in listOf(server076(), server076(manifest("not_checkable", "cannot_compare_yet")).replace("\"binary_ok\":true", "\"binary_ok\":false"))) {
+            node = answer
+            page(ClientMode.AGENT) {
+                assertEquals("not_reported", tag("txt_trust_check_state.assistant"))
+                for (t in listOf("card_trust_summary", "txt_trust_level", "txt_trust_verdict", "trust_tiers", "item_tier_1", "card_trust_log")) {
+                    assertFalse(t in registered, "$t is drawn from this device's own answer")
+                }
+            }
         }
     }
 
@@ -270,12 +273,65 @@ class TrustPageTest {
         val old = ai.ciris.mobile.shared.viewmodels.VerifyStatusResponse(loaded = true, version = "0.7.6", agentVersion = "3.1.0")
         assertEquals(listOf("mobile.trust_agent_ver" to "3.1.0"), trustVersionBadges(old, isNode = false))
         assertEquals(emptyList(), trustVersionBadges(old, isNode = true))
+        assertEquals(emptyList(), trustVersionBadges(old.copy(deviceAnswer = true), isNode = false), "this device's release is no AI assistant's version")
         assertEquals(listOf("mobile.trust_verify_ver" to "25.3.0"), trustVersionBadges(old.copy(verifyVersion = "25.3.0"), isNode = true))
     }
 
+    /** Nobody read the attestation, so nothing is said about it, and nothing of the exception (CIRISClient#695). */
     @Test
-    fun aReadThatFailedIsTheErrorCard() {
-        node = """{"loaded":false,"error":"x"}"""
-        page(ClientMode.NODE) { assertTrue("btn_trust_retry" in registered) }
+    fun aReadThatFailedSaysThatItCouldNotBeRead() {
+        node = """{"loaded":false,"error":"Verify status failed: HTTP 502 Bad Gateway"}"""
+        page(ClientMode.NODE) {
+            assertEquals("error", tag("state_trust_ladder"))
+            assertEquals("mobile.state_read_failed\nmobile.state_read_failed_body", tag("state_trust_ladder__error"))
+            assertTrue("btn_trust_retry" in registered)
+        }
+        // The AI assistant's no: it is no answer about the attestation either.
+        failing = 401 to """{"detail":"Not signed in"}"""
+        page(ClientMode.AGENT) {
+            assertEquals("mobile.state_read_failed\nmobile.state_read_failed_body", tag("state_trust_ladder__error"))
+        }
+    }
+
+    /** Every word of the page comes from the bundle: none is written where it draws, speaks or copies one. */
+    @Test
+    fun noWordOfThePageIsWrittenInTheCode() {
+        val page = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt").readText().replace(Regex("//[^\n]*"), "")
+        val written = Regex("""(?:\bText\(\s*|\b(?:text|title|label|value|contentDescription) = |\bTier\(\d, |\bDetailRow\(\s*|\?: )"([A-Za-z]{2}[^"]*)"""")
+        assertEquals(emptyList(), written.findAll(page).map { it.groupValues[1] }.toList())
+    }
+
+    /** Copy is off while the answer has no log, and says why beside it. */
+    @Test
+    fun aCopyWithNothingToCopySaysWhy() {
+        assistant = assistant310()
+        page(ClientMode.AGENT) {
+            assertEquals("mobile.trust_not_reported", tag("btn_copy_diagnostics__reason"))
+            assertFalse(TestAutomation.triggerClick("btn_copy_diagnostics"))
+        }
+        assistant = assistant310(extra = ""","diagnostic_info":"null"""")
+        page(ClientMode.AGENT) { assertEquals("mobile.trust_not_reported", tag("btn_copy_diagnostics__reason"), "the word null is no log") }
+        assistant = assistant310(extra = ""","diagnostic_info":"=== log ==="""")
+        page(ClientMode.AGENT) { until ->
+            assertFalse("btn_copy_diagnostics__reason" in registered)
+            assertTrue(until { TestAutomation.triggerClick("btn_copy_diagnostics") })
+        }
+    }
+
+    /** Opened, every level says what it checks, under a tag that is the same in every language. */
+    @Test
+    fun everyLevelOpensAndExplainsItself() {
+        assistant = assistant310(module = true, extra = ""","module_integrity_summary":{"total_manifest":900,"verified":899,"failed":1,"cross_validated":2},
+            "mobile_excluded_count":3,"mobile_excluded_list":["a"],"registry_mismatch_files":{"x.py":"h"},"disk_agent_mismatch":{"y.py":"h"}""")
+        page(ClientMode.AGENT) { until ->
+            for (level in 1..5) {
+                assertTrue(until { TestAutomation.triggerClick("item_tier_$level") })
+                assertTrue(until { "btn_trust_explain.$level" in registered }, "level $level: ${registered.keys}")
+                if (level == 4) {
+                    assertEquals("mobile.trust_files_match_all", tag("btn_trust_file_section.match_all"))
+                    assertEquals("mobile.trust_files_not_here", tag("btn_trust_file_section.not_here"))
+                }
+            }
+        }
     }
 }

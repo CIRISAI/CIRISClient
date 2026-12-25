@@ -24,8 +24,7 @@ steps:
     description: >-
       Entry precondition, stated not assumed: Everyone > Safety > Accord, then
       btn_accord_open_trust_root. Desktop, on the node's own machine (loopback).
-      humanity-accord is always the first root the node lists
-      (trust_root_api.rs:156-157).
+      humanity-accord is the root a node holds from its start.
     requires:
       screen: TrustRoot
     expect:
@@ -55,16 +54,26 @@ steps:
       visible: [trust_root_import_not_json]
       absent: [sheet_trust_root_import]
 
+  - step_id: a_file_without_statements_is_refused_here
+    title: A JSON object that lists no signed statements never reaches the node either
+    do:
+      - input: {input_trust_root_seed: '{"version": 3, "family_key_id": "mesh-test"}'}
+      - click: btn_trust_root_import_review
+    expect:
+      visible: [trust_root_import_not_json]
+      absent: [sheet_trust_root_import]
+
   - step_id: adopt_confirms_three_facts
-    title: Adopting names the node, the root it will trust, and who signs — then is cancelled
+    title: Adopting names the node, the root the seed is of, and who signed it — then is cancelled
     description: >-
-      A seed-shaped object whose charter names mesh-test. The confirm must name
+      The shortest voice of a genesis of the root mesh-test, without a signature
+      (SeedStatementsTest). The confirm must name
       that root (fact 2) and state the limit that no fingerprint preview exists
       yet (CIRISServer#404). Cancelled: nothing is sent.
     do:
       - input:
           input_trust_root_seed: >-
-            {"family_key_id":"mesh-test","attestations":[{"attestation":{"attestation_type":"delegates_to","attestation_id":"genesis-charter","attested_key_id":"mesh-test"}}]}
+            {"statements":["d28457a110746365672d67656e657369732d62756e646c652f32a05819a16d66616d696c795f6b65795f6964696d6573682d7465737440"]}
       - click: btn_trust_root_import_review
     expect:
       visible:
@@ -81,7 +90,7 @@ steps:
     do:
       - click: btn_trust_root_import_cancel
     expect:
-      absent: [sheet_trust_root_import, trust_root_import_sending, txt_trust_root_import_installed]
+      absent: [sheet_trust_root_import, trust_root_import_sending, txt_trust_root_import_placed, txt_trust_root_import_waiting]
 
   - step_id: untrust_confirms_what_stops
     title: Un-trusting the only root says trace:* stops — then is cancelled

@@ -7,7 +7,7 @@
  "card": "CSD-104",
  "surface": "peer_detail",
  "registry_draft": 7,
- "distinct_states": 5185,
+ "distinct_states": 145,
  "context": [],
  "locals": {
   "appearance_open": {
@@ -25,19 +25,6 @@
   "bg": {
    "type": "text",
    "lives_while": "appearance_open"
-  },
-  "outcome_error": {
-   "type": "enum",
-   "values": [
-    "none",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "mismatch": {
-   "type": "bool",
-   "lives_while": null
   },
   "banner": {
    "type": "bool",
@@ -73,115 +60,13 @@
     "verb": "GET",
     "path": "/v1/federation/peers/{}"
    }
-  },
-  "sas": {
-   "of": [],
-   "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "ready",
-      "not_in_directory",
-      "not_mounted"
-     ]
-    },
-    "verified": {
-     "type": "bool"
-    }
-   },
-   "where": [
-    "sas.kind = ready or not sas.verified"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/federation/peers/{}/sas"
-   }
   }
  },
  "previews": {},
  "defs": {
-  "body": "peer = ok and peer.kind = found",
-  "ready": "peer = ok and peer.kind = found and sas = ok and sas.kind = ready"
+  "body": "peer = ok and peer.kind = found"
  },
  "writes": {
-  "record_match": {
-   "family": "config:{scope}",
-   "verb": "attest",
-   "scope": "self",
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "sas_match",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_peer_detail_sas_match"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "ready",
-     "enabled": null,
-     "per": null
-    }
-   ],
-   "observed_by": "sas.verified"
-  },
-  "record_mismatch": {
-   "family": "config:{scope}",
-   "verb": "attest",
-   "scope": "self",
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "sas_mismatch",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_peer_detail_sas_mismatch"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "ready",
-     "enabled": null,
-     "per": null
-    }
-   ],
-   "observed_by": "sas.verified"
-  },
-  "record_withdraw": {
-   "family": "config:{scope}",
-   "verb": "attest",
-   "scope": "self",
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "sas_withdraw",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_peer_detail_sas_withdraw"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "ready and sas.verified",
-     "enabled": null,
-     "per": null
-    }
-   ],
-   "observed_by": "sas.verified"
-  },
   "set_trust": {
    "family": "config:{scope}",
    "verb": "attest",
@@ -304,120 +189,6 @@
    "present": "body",
    "tags": {
     "root": "txt_peer_detail_key_id"
-   }
-  },
-  {
-   "id": "sas_verify",
-   "primitive": "CardShell",
-   "bound_to": null,
-   "per": null,
-   "present": "body",
-   "tags": {
-    "root": "card_peer_detail_sas_verify"
-   }
-  },
-  {
-   "id": "sas",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "sas"
-   },
-   "per": null,
-   "present": "body",
-   "tags": {
-    "root": "state_peer_detail_sas",
-    "loading": "state_peer_detail_sas__loading",
-    "error": "state_peer_detail_sas__error",
-    "not_on_this_node": "state_peer_detail_sas__not_on_this_node",
-    "empty": "state_peer_detail_sas__empty",
-    "populated": "state_peer_detail_sas__populated"
-   },
-   "states": {
-    "loading": "sas = pending",
-    "error": "sas = failed",
-    "not_on_this_node": "sas = ok and sas.kind = not_mounted",
-    "empty": "sas = ok and sas.kind = not_in_directory",
-    "populated": "sas = ok and sas.kind = ready"
-   }
-  },
-  {
-   "id": "words",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "sas"
-   },
-   "per": null,
-   "present": "ready",
-   "tags": {
-    "root": "txt_peer_detail_words"
-   }
-  },
-  {
-   "id": "digits",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "sas"
-   },
-   "per": null,
-   "present": "ready",
-   "tags": {
-    "root": "txt_peer_detail_digits"
-   }
-  },
-  {
-   "id": "checked",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "sas"
-   },
-   "per": null,
-   "present": "ready",
-   "tags": {
-    "root": "txt_peer_detail_checked"
-   }
-  },
-  {
-   "id": "scope",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "sas"
-   },
-   "per": null,
-   "present": "ready",
-   "tags": {
-    "root": "txt_peer_detail_scope"
-   }
-  },
-  {
-   "id": "mismatch_result",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "body and mismatch",
-   "tags": {
-    "root": "txt_peer_detail_mismatch_result"
-   }
-  },
-  {
-   "id": "mismatch_untrusted",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "peer"
-   },
-   "per": null,
-   "present": "body and mismatch and peer.trust in [untrusted, blocked]",
-   "tags": {
-    "root": "txt_peer_detail_mismatch_untrusted"
-   }
-  },
-  {
-   "id": "write_error",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "body and outcome_error != none",
-   "tags": {
-    "root": "txt_peer_detail_write_error"
    }
   },
   {

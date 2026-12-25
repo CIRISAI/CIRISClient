@@ -511,6 +511,25 @@ class ServerConnectionScreenDrawnTest {
         }
     }
 
+    /** Ended after all, by whoever started it: it isn't said to run on beside "Couldn't connect". */
+    @Test
+    fun aNodeSaidToRunOnIsSaidToBeSilentOnceItIs() {
+        for (whose in listOf(BackendOwnership.ATTACHED, BackendOwnership.LAUNCHED)) {
+            val here = node()
+            page(model(client(here.url), Runtime(here.url, backendOwnership = whose))) {
+                isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
+                press("btn_stop_server")
+                until("$whose: it is said to run") { text("txt_server_error").orEmpty().startsWith("CIRIS is still running on this device") }
+                rounds(here)
+                assertTrue(drawn("txt_server_error"), "$whose: while it answers the line stays")
+
+                here.close()
+                isIn("error", ConnectionStatus.ERROR)
+                assertEquals("CIRIS doesn't answer at ${here.url}. The app keeps trying.", text("txt_server_error"), "$whose")
+            }
+        }
+    }
+
     /** One that has died there is not said to run: it is started again, or said not to have come up. */
     @Test
     fun aDeadNodeOnAPhoneIsNotSaidToRun() {
@@ -547,6 +566,10 @@ class ServerConnectionScreenDrawnTest {
             assertTrue(drawn("btn_restart_server"), "Restart is the act offered")
             later()
             assertTrue(drawn("txt_server_error"), "its line stays over the rounds that find nothing")
+
+            node(here.port)
+            isIn("populated", ConnectionStatus.CONNECTED_LOCAL)
+            assertFalse(drawn("txt_server_error"), "the app's own watcher has started it: it isn't said not to run")
         }
     }
 

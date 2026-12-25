@@ -93,7 +93,6 @@ class ScreenResumeTest {
     fun a_leaf_returns_as_the_card_it_is_a_leaf_of() {
         // Entered with state the old screen held: the nearest place the shell can open.
         assertEquals(Screen.ManageNodes, resumeTarget(Screen.ClaimNode, backendAlreadyServing = true))
-        assertEquals(Screen.MyDevices, resumeTarget(Screen.RemoteNode("key-b", "Shed"), backendAlreadyServing = true))
         assertEquals(Screen.LayerGlobalCommons, resumeTarget(Screen.NetworkPeerDetail("key-c"), backendAlreadyServing = true))
     }
 
