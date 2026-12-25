@@ -48,7 +48,7 @@
   "CSD-051": 9,
   "CSD-052": 9,
   "CSD-053": 16,
-  "CSD-054": 38,
+  "CSD-054": 22,
   "CSD-055": 21,
   "CSD-056": 25,
   "CSD-065": 31,
@@ -87,7 +87,7 @@
   "CSD-147": 226,
   "CSD-149": 2,
   "CSD-150": 20,
-  "CSD-152": 12,
+  "CSD-152": 15,
   "CSD-153": 8
  },
  "cases": [
@@ -8142,42 +8142,6 @@
    "view_tags": []
   },
   {
-   "id": "CSD-054 queue=ok",
-   "card": "CSD-054",
-   "member": "queue",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue=failed",
-   "card": "CSD-054",
-   "member": "queue",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history=ok",
-   "card": "CSD-054",
-   "member": "history",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history=failed",
-   "card": "CSD-054",
-   "member": "history",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
    "id": "CSD-054 record.answer=answered",
    "card": "CSD-054",
    "member": "record.answer",
@@ -8262,114 +8226,6 @@
    "id": "CSD-054 options.answer=not_here",
    "card": "CSD-054",
    "member": "options.answer",
-   "kind": "read",
-   "outcome": "not_here",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue.answer=answered",
-   "card": "CSD-054",
-   "member": "queue.answer",
-   "kind": "read",
-   "outcome": "answered",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue.answer=admin_only",
-   "card": "CSD-054",
-   "member": "queue.answer",
-   "kind": "read",
-   "outcome": "admin_only",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue.answer=refused",
-   "card": "CSD-054",
-   "member": "queue.answer",
-   "kind": "read",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue.answer=declined",
-   "card": "CSD-054",
-   "member": "queue.answer",
-   "kind": "read",
-   "outcome": "declined",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue.answer=limited",
-   "card": "CSD-054",
-   "member": "queue.answer",
-   "kind": "read",
-   "outcome": "limited",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 queue.answer=not_here",
-   "card": "CSD-054",
-   "member": "queue.answer",
-   "kind": "read",
-   "outcome": "not_here",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history.answer=answered",
-   "card": "CSD-054",
-   "member": "history.answer",
-   "kind": "read",
-   "outcome": "answered",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history.answer=admin_only",
-   "card": "CSD-054",
-   "member": "history.answer",
-   "kind": "read",
-   "outcome": "admin_only",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history.answer=refused",
-   "card": "CSD-054",
-   "member": "history.answer",
-   "kind": "read",
-   "outcome": "refused",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history.answer=declined",
-   "card": "CSD-054",
-   "member": "history.answer",
-   "kind": "read",
-   "outcome": "declined",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history.answer=limited",
-   "card": "CSD-054",
-   "member": "history.answer",
-   "kind": "read",
-   "outcome": "limited",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-054 history.answer=not_here",
-   "card": "CSD-054",
-   "member": "history.answer",
    "kind": "read",
    "outcome": "not_here",
    "confirm_before": false,
@@ -11402,7 +11258,6 @@
     "btn_chat_files",
     "btn_chat_flagged",
     "btn_chat_leave",
-    "btn_chat_more",
     "btn_chat_pick_file",
     "btn_chat_request_retry",
     "card_chat_room_files",
@@ -19557,7 +19412,16 @@
    "kind": "read",
    "outcome": "ok",
    "confirm_before": false,
-   "view_tags": []
+   "view_tags": [
+    "btn_block_person_refresh",
+    "card_block_person_card",
+    "state_block_person_list",
+    "state_block_person_list__empty",
+    "state_block_person_list__error",
+    "state_block_person_list__loading",
+    "state_block_person_list__populated",
+    "state_block_person_list__refused"
+   ]
   },
   {
    "id": "CSD-152 peers=failed",
@@ -19567,6 +19431,42 @@
    "outcome": "failed",
    "confirm_before": false,
    "view_tags": []
+  },
+  {
+   "id": "CSD-152 peers.kind=listed",
+   "card": "CSD-152",
+   "member": "peers.kind",
+   "kind": "read",
+   "outcome": "listed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-152 peers.kind=refused",
+   "card": "CSD-152",
+   "member": "peers.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-152 peers.kind=not_mounted",
+   "card": "CSD-152",
+   "member": "peers.kind",
+   "kind": "read",
+   "outcome": "not_mounted",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_block_person_refresh",
+    "card_block_person_card",
+    "state_block_person_list",
+    "state_block_person_list__empty",
+    "state_block_person_list__error",
+    "state_block_person_list__loading",
+    "state_block_person_list__populated",
+    "state_block_person_list__refused"
+   ]
   },
   {
    "id": "CSD-152 block=done",

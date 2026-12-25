@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **86 cards, 240 gaps** today.
+ahead of, or behind, its code: **84 cards, 234 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**87 of 107 cards are modelled**, with **1952 cases, 1379 covered**.
+**87 of 107 cards are modelled**, with **1939 cases, 1382 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -49,7 +49,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | yes | 5 | 2 | 2 | **1** | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 1,370,111 | 20 | 20 | **4** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 1,636 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
-| [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 7,294 (2 parts) | 15 | 6 | **1** | none yet |
+| [CSD-010](CSD-010-interact.md) | Interact (the agent conversation, in Just me › Chats) | `building` | yes | 7,294 (2 parts) | 15 | 6 | — | none yet |
 | [CSD-011](CSD-011-sessions.md) | Cognitive Sessions (the AI assistant's own state, under More › This AI assistant) | `building` | yes | 25 | 16 | 7 | **2** | none yet |
 | [CSD-012](CSD-012-scheduler.md) | Scheduler (what the AI assistant will do later, under This AI assistant) | `building` | yes | 97,608 (2 parts) | 29 | 29 | **1** | none yet |
 | [CSD-013](CSD-013-tickets.md) | Tickets (the duties other people's requests put on this node) | `building` | yes | 48,250 | 22 | 22 | — | none yet |
@@ -68,7 +68,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-029](CSD-029-logs.md) | Logs (one stream of what happened on this device) | `building` | yes | 48,640 | 13 | 13 | **3** | none yet |
 | [CSD-030](CSD-030-telemetry.md) | Telemetry (what the agent costs, and where that goes) | `envisioned` | yes | 375,376 | 34 | 25 | **3** | none yet |
 | [CSD-031](CSD-031-transport.md) | Transport (how this node is reachable, and over what radio) | `building` | yes | 15,614 | 9 | 9 | **1** | none yet |
-| [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | yes | 1,948 | 17 | 17 | **2** | `testing/flows/drafts/csd-032-network-identity.yaml` |
+| [CSD-032](CSD-032-network-identity.md) | This node's federation identity (the Identity tile) | `building` | yes | 1,948 | 17 | 17 | **1** | `testing/flows/drafts/csd-032-network-identity.yaml` |
 | [CSD-033](CSD-033-network-peers.md) | The peers this node holds (the Peers tile) | `building` | yes | 942 | 5 | 5 | — | `testing/flows/drafts/csd-033-network-peers.yaml` |
 | [CSD-035](CSD-035-nodes.md) | Nodes (More › this device › Nodes) | `building` | yes | 3,750 | 15 | 13 | — | none yet |
 | [CSD-036](CSD-036-network-ops.md) | Network (More › this device › Network) | `building` | yes | 121,468 | 26 | 6 | **5** | `testing/flows/drafts/csd-036-network-ops.yaml` |
@@ -88,7 +88,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 9 | — | none yet |
 | [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 64,546 | 9 | 2 | **3** | none yet |
 | [CSD-053](CSD-053-manage-consent.md) | Manage Consent (a grant, and the way back) | `building` | yes | 1,462 | 16 | 16 | — | `testing/flows/drafts/csd-053-manage-consent.yaml` |
-| [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 388,741 | 38 | 7 | **1** | `testing/flows/drafts/csd-054-partnership-queue.yaml` |
+| [CSD-054](CSD-054-consent.md) | Consent (the subject's half, offered on a host that does not serve it) | `building` | yes | 3,151 | 22 | 7 | **1** | `testing/flows/drafts/csd-054-partnership.yaml` |
 | [CSD-055](CSD-055-delegations.md) | Delegations (offer, approve, refuse, revoke) | `building` | yes | 628,997 | 21 | 0 | **15** | none yet |
 | [CSD-056](CSD-056-billing.md) | Billing (a card CC keeps off the wire, under Me) | `building` | yes | 12,361 | 25 | 22 | — | none yet |
 | [CSD-065](CSD-065-moderation.md) | Moderation (the duty, the existence invariant, and the brake) | `building` | yes | 7,500 (2 parts) | 31 | 4 | **5** | none yet |
@@ -96,15 +96,15 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-067](CSD-067-accord.md) | Accord (Trust Root) — the kill switch, its roster, and the five kinds | `building` | yes | 1,663,250 | 34 | 10 | **20** | none yet |
 | [CSD-070](CSD-070-commons.md) | Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes) | `building` | yes | 134,928 | 13 | 0 | — | none yet |
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 10,354 | 14 | 14 | **1** | none yet |
-| [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 1,262 | 20 | 20 | **3** | none yet |
+| [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 1,262 | 20 | 20 | **2** | none yet |
 | [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 23,952 | 27 | 24 | **2** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,575,464 | 27 | 26 | **7** | `testing/flows/drafts/` |
-| [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 734 | 22 | 18 | **3** | none yet |
-| [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 4,048 | 27 | 16 | **2** | `testing/flows/drafts/csd-085-claim-node.yaml` |
+| [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 1,046 | 22 | 18 | **2** | none yet |
+| [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 4,048 | 27 | 16 | — | `testing/flows/drafts/csd-085-claim-node.yaml` |
 | [CSD-086](CSD-086-add-federation-id.md) | Add Federation ID (the catch-up, not the wizard again) | `building` | yes | 797 | 17 | 14 | **1** | none yet |
 | [CSD-087](CSD-087-verify-agent.md) | Verify an agent build (the surface shipped ahead of its API) | `building` | yes | 12 | 6 | 5 | **2** | `testing/flows/drafts/csd-087-verify-agent.yaml` |
 | [CSD-088](CSD-088-first-run.md) | First run (the wizard's order, and what every choice gives and costs) | `sketched` | yes | 1 | 0 | 0 | — | none yet |
-| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 15,362 | 26 | 26 | **5** | `testing/flows/drafts/csd-091-user-chat.yaml` |
+| [CSD-091](CSD-091-user-chat.md) | User chat (one room, two people, every message an attestation) | `building` | yes | 30,724 | 26 | 26 | **5** | `testing/flows/drafts/csd-091-user-chat.yaml` |
 | [CSD-092](CSD-092-share-contact-code.md) | Share my contact code (a card on People) | `testable` | yes | 160,216 | 34 | 23 | — | `testing/flows/csd-092-share-contact-code.yaml` |
 | [CSD-093](CSD-093-show-approval-code.md) | Add this device to an existing CIRIS ID (the new device, first run) | `building` | yes | 21,188 | 25 | 24 | — | `testing/flows/drafts/csd-093-add-this-device.yaml` |
 | [CSD-094](CSD-094-approve-new-device.md) | Approve a new device (the device you already have) | `building` | yes | 263 | 39 | 39 | **1** | `testing/flows/drafts/csd-094-approve-new-device.yaml` |
@@ -147,7 +147,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-149](CSD-149-shell.md) | The shell (five places named for the task; the circle is a label and a filter) | `building` | yes | 34 | 2 | 0 | **3** | none yet |
 | [CSD-150](CSD-150-direct-connect.md) | Direct connections (setup's last question, and the switch on This device) | `building` | yes | 489 | 20 | 20 | **1** | none yet |
 | [CSD-151](CSD-151-modules.md) | Modules (what this device runs beyond being a device, and the switch for each) | `sketched` | draft | — | — | — | **1** | none yet |
-| [CSD-152](CSD-152-block-a-person.md) | Block a person (one panel, from wherever you meet them) | `building` | yes | 25 | 12 | 12 | — | none yet |
+| [CSD-152](CSD-152-block-a-person.md) | Block a person (one panel, from wherever you meet them) | `building` | yes | 55 | 15 | 15 | — | none yet |
 | [CSD-153](CSD-153-flagged-in-a-chat.md) | Flagged in a chat (a moderator's flag, and the list of what is flagged) | `building` | yes | 22 | 8 | 8 | — | none yet |
 
 ## Reserved

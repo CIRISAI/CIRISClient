@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7489 keys in 29 languages.**
+**7422 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6065 |
+| client | 6005 |
 | server | 520 |
 | agent | 28 |
-| unclaimed | 876 |
+| unclaimed | 869 |
 
 ## Held in the app
 
@@ -25,19 +25,19 @@ bound: the node serves that screen once it answers.
 
 | Set | Keys |
 |---|---|
-| connect | 31 |
+| connect | 32 |
 | startup | 19 |
 
 ## Duplicates
 
-408 English strings sit under 1111 keys.
+406 English strings sit under 1105 keys.
 
-- **Same in every language:** 91 groups, 194 keys.
+- **Same in every language:** 90 groups, 192 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 292 groups, 863 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 291 groups, 859 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 25 groups, 54 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 139 keys, 46 of them duplicates.
+- **Confirmation facts:** 137 keys, 44 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -49,6 +49,7 @@ Sentences that differ, most languages first:
 | This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| Ignored. They aren't told. | 2 | 18 |
 | Your sign-in has ended. Sign in again. | 2 | 16 |
 | That request didn't come through whole. | 2 | 16 |
 | Households aren't available on this device yet. | 2 | 15 |
@@ -58,7 +59,6 @@ Sentences that differ, most languages first:
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
 | someone in this room | 2 | 13 |
-| Who can read it | 2 | 12 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
 | This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |
@@ -72,7 +72,7 @@ Sentences that differ, most languages first:
 
 ## Dead root keys
 
-42 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
+39 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
 back to them, so they are unreachable and still translated. Marked `dead_root`.
 
 ## Unclaimed, by section
@@ -86,7 +86,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `admin` | 55 |
 | `setup` | 53 |
 | `adapters` | 43 |
-| `network` | 41 |
+| `network` | 38 |
 | `drive` | 36 |
 | `mesh_config` | 34 |
 | `commons` | 30 |
@@ -114,6 +114,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `operator_ui` | 3 |
 | `system` | 3 |
 | `decisions` | 2 |
+| `audit_try_filters` | 1 |
 | `auth` | 1 |
 | `call_room_has_no_key` | 1 |
 | `erasure_not_in_62` | 1 |
@@ -125,8 +126,6 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `onion_tier_unavailable_floor` | 1 |
 | `onion_tier_unavailable_liveness` | 1 |
 | `owner_requests` | 1 |
-| `partnership_queue` | 1 |
-| `settings` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
 | `setup_seat_must_relay` | 1 |

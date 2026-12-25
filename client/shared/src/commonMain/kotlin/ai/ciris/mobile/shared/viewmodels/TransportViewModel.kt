@@ -163,7 +163,7 @@ class TransportViewModel(
                 for ((key, value) in radioConfigValues(s)) {
                     apiClient.updateConfig(key, value, reason, host = nodeUrl())
                 }
-                PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${s.serialPort})")
+                PlatformLogger.i(TAG, "radio config applied (enabled=${s.radioEnabled}, port=${if (s.serialPort.isBlank()) "none" else "given"})")
                 RadioApply.Saved
             } catch (e: CancellationException) {
                 throw e

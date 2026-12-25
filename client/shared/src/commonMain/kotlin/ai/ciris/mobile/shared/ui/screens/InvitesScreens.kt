@@ -155,6 +155,7 @@ fun InvitationsInbox(
                     val declining = if (mine.any { it.asksAgain }) localizedString("mobile.invites_decline_asks_again")
                     else if (mine.any { it.privateRoom != null }) localizedString("mobile.invites_decline_final")
                     else localizedString("mobile.invites_decline_means") + " " + localizedString("mobile.invite_decline_told")
+                    ai.ciris.mobile.shared.ui.components.OwnNameLine()
                     Text(localizedString("mobile.invites_confirm_means_decline"), style = type.label, color = t.mute)
                     Text(declining, style = type.body, color = t.dim, modifier = Modifier.testable(InviteTags.DECLINE_MEANS, declining))
                     Column(

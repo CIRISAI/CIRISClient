@@ -117,7 +117,7 @@ class GroupPageDrawnTest {
             assertEquals(listOf(ID), opened)
             assertTrue(pressable(CommunityTags.LEAVE))
             assertFalse(drawn(CommunityTags.DETAIL_CLOSE), "the page is this group's and has nothing to close back to")
-            until("the held changes are asked for") { node.asked(GroupNode.HELD) == 1 }
+            untilAsked(node, GroupNode.HELD, 1)
             assertEquals(0, node.asked(GroupNode.ROOMS), "the page of one group needs no list of all of them: ${node.log.map { it.call }}")
             assertEquals(1, node.asked(GroupNode.GROUP))
         }
@@ -142,6 +142,23 @@ class GroupPageDrawnTest {
         state(GROUP_STATE, "populated")
         assertTrue(drawn(member("room-me")) && !drawn(member("room-bo")), "the group as it is now: ${tags()}")
         assertEquals(2, node.asked(GroupNode.CONTACTS), "the names are read again with it")
+    }
+
+    /** The group is here before the device has said what it can do: what stands under the group is read once, and by the right doors. */
+    @Test
+    fun whatStandsUnderTheGroupWaitsForTheEditionAndIsReadOnce() {
+        val said = CountDownLatch(1)
+        val node = GroupNode()
+        node["GET /v1/federation/conformance"] = Says(body = """{"edition":2}""", until = said)
+        node.use {
+            PageOnNode(height = 6000) { CommunityRosterScreen(node.viewModel(), ID) }.use { page ->
+                page.state(GROUP_STATE, "populated")
+                page.stays("nothing is asked by a guess") { node.asked(GroupNode.INVITES) == 0 && node.asked(GroupNode.HELD) == 0 }
+                said.countDown()
+                page.until("they are read") { node.asked(GroupNode.HELD) == 1 && node.asked(GroupNode.INVITES) == 1 }
+                page.stays("once") { node.asked(GroupNode.HELD) == 1 && node.asked(GroupNode.INVITES) == 1 }
+            }
+        }
     }
 
     /** A quick node answers Refresh before the page has drawn that it is asking: what stands under the group is read again all the same. */
@@ -355,7 +372,7 @@ class GroupPageDrawnTest {
         node[GroupNode.remove("room-bo")] = Says(body = GroupNode.removed("room-bo"), until = answer)
         press(remove("room-bo"))
         confirm("community_remove")
-        until("it is sent") { node.asked(GroupNode.remove("room-bo")) == 1 }
+        untilAsked(node, GroupNode.remove("room-bo"), 1)
         until("the sheet is gone") { !drawn("sheet_community_remove") }
         assertFalse(pressable(remove("room-someone-7f3a")) || pressable(remove("room-bo")) || pressable(CommunityTags.LEAVE), "the first one is still out")
         answer.countDown()
@@ -372,7 +389,7 @@ class GroupPageDrawnTest {
             confirm("community_remove")
             says(CommunityTags.WRITE_UNKNOWN, "mobile.community_write_unknown")
             assertFalse(drawn(CommunityTags.REFUSAL) || drawn(CommunityTags.APPLIED), "no answer is neither a no nor a yes")
-            until("the group is read again") { node.asked(GroupNode.GROUP) == 2 }
+            untilAsked(node, GroupNode.GROUP, 2)
             assertEquals("populated", text(GROUP_STATE), "what is drawn stays while it is")
         }
     }
@@ -418,7 +435,7 @@ class GroupPageDrawnTest {
         assertTrue(drawn("input_community_add_member"), "the control stays open under its sheet")
         assertEquals(emptyList(), node.writes)
         confirm("community_invite")
-        until("it is sent") { node.asked(GroupNode.INVITE) == 1 }
+        untilAsked(node, GroupNode.INVITE, 1)
         assertTrue(node.sent(GroupNode.INVITE).single().contains(""""key_id":"cy""""), "${node.sent(GroupNode.INVITE)}")
         stays("the control closed before the node had answered", ms = 150) { drawn("input_community_add_member") && !drawn("sheet_community_invite") }
         answer.countDown()
@@ -474,7 +491,7 @@ class GroupPageDrawnTest {
         node[GroupNode.INVITE] = Says(202, GroupNode.invited("cy"), until = answer)
         ask("cy")
         confirm("community_invite")
-        until("it is sent") { node.asked(GroupNode.INVITE) == 1 }
+        untilAsked(node, GroupNode.INVITE, 1)
         press("btn_community_add_member_cancel")
         press(ADD_OPEN)
         press("row_community_add_contact_di")
@@ -652,7 +669,7 @@ class GroupPageDrawnTest {
         val node = GroupNode()
         node[GroupNode.HELD] = Says(404)
         onPage(node) {
-            until("it was asked") { node.asked(GroupNode.HELD) == 1 }
+            untilAsked(node, GroupNode.HELD, 1)
             state(InviteTags.ROSTER_STATE, "empty")
             stays("a node without the list is no failed read") { !drawn(InviteTags.SEAT_READ_FAILED) && !drawn(InviteTags.seatReload(ID)) }
         }

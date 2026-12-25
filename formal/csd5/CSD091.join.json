@@ -659,6 +659,42 @@
    }
   },
   {
+   "id": "message_menu",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_message_menu.<message>"
+   }
+  },
+  {
+   "id": "message_menu_why",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_message_menu_why.<message>"
+   }
+  },
+  {
+   "id": "details_signed_by",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_details_signed_by.<message>"
+   }
+  },
+  {
    "id": "details_time",
    "primitive": "FieldRow",
    "bound_to": null,
