@@ -74,6 +74,23 @@ class InteractStopOutcomeTest {
         } finally { node.server.stop(0) }
     }
 
+    /**
+     * A read that finds nobody can take longer than there is time for (10 s for one that hangs). It said "still running"
+     * then, of an assistant that had stopped: the one thing the last read had not found.
+     */
+    @Test
+    fun aReadThatFoundNobodyIsNeverSaidToBeStillRunningHoweverLongItTook() = runBlocking {
+        for (gone in listOf(null, """{"data":{"status":"healthy","agent":{"folded":true,"reachable":false}}}""")) {
+            val node = Node(fails = 0, failStatus = 500, delayMs = 400, healthBody = gone)
+            try {
+                val vm = InteractViewModel(CIRISApiClient(node.url, "tok")).also { made += it }
+                vm.stopRereadMs = 100; vm.stopRereadEveryMs = 10
+                vm.shutdown(emergency = true)
+                assertEquals(StopOutcome.STOPPED, vm.outcome(), "health: $gone")
+            } finally { node.server.stop(0) }
+        }
+    }
+
     // csd-case: CSD-145 health=ok
     @Test
     fun anAcceptedStopWhoseHealthSaysShutdownIsStopped() = runBlocking {
