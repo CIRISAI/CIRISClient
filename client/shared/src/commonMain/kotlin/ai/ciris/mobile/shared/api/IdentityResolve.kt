@@ -60,8 +60,7 @@ fun agentRefusal(statusCode: Int, raw: String): NodeRefusal {
     // FastAPI's `{"detail": {"error": {...}}}` form of the same envelope.
     val nestedError = (root?.get("detail") as? JsonObject)?.get("error") as? JsonObject
     val nestedId = (nestedError?.get("details") as? JsonObject).s("reason_id")
-    // Without an id (a role that does not reach, an already resolved deferral) its sentence is all that says why.
-    if (nestedError != null && (nestedId != null || nestedError.s("message") != null)) {
+    if (nestedError != null && nestedId != null) {
         return NodeRefusal(nestedId, nestedError.s("message"), statusCode, raw)
     }
     return NodeRefusal.fromBody(statusCode, raw)

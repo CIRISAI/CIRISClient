@@ -122,5 +122,4 @@ clip of that run's first run (`app.mp4`); the stills, the cut list and the recor
   line "Sent." nothing on the page shows that one is waiting.
 - A person's time. The run presses as soon as a control is drawn and holds one second after each press.
 - The run does not ask the app for two things the card's model draws: the picker and the key field while the sheet
-  is open. The app of that day closed them when "Invite" was pressed (CSD-103 gap `add-control-closes-at-the-sheet`,
-  closed on 2026-12-24: they stay open under the sheet now).
+  is open. The app closes them when "Invite" is pressed (code gap `add-control-closes-at-the-sheet`, CSD-103).

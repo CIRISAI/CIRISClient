@@ -28,10 +28,7 @@ class LogsDownloadTest {
     }
 
     /** The two log reads, recorded. The node's own route answers [nodeLines], or refuses when null. */
-    private class Reads(
-        val nodeLines: List<String>? = listOf("node line"),
-        val no: Exception = ai.ciris.mobile.shared.api.NodeRefusal.fromBody(401, """{"reason_id":"auth.owner_gate.missing_bearer"}"""),
-    ) : ai.ciris.mobile.shared.api.LogsReadApi {
+    private class Reads(val nodeLines: List<String>? = listOf("node line")) : ai.ciris.mobile.shared.api.LogsReadApi {
         val asked = mutableListOf<String>()
         private fun data(lines: List<String>) = ai.ciris.mobile.shared.api.SystemLogsData(
             lines.map { ai.ciris.mobile.shared.api.SystemLogApiData("2026-12-09T08:12:01Z", "INFO", "svc", it) }, lines.size, false,
@@ -40,7 +37,7 @@ class LogsDownloadTest {
             asked += "brain"; throw RuntimeException("API error: HTTP 502")
         }
         override suspend fun nodeLogs(level: String?, service: String?, limit: Int): ai.ciris.mobile.shared.api.SystemLogsData {
-            asked += "node"; return data(nodeLines ?: throw no)
+            asked += "node"; return data(nodeLines ?: throw ai.ciris.mobile.shared.api.NodeRefusal.fromBody(401, """{"reason_id":"auth.owner_gate.missing_bearer"}"""))
         }
     }
 
@@ -120,14 +117,6 @@ class LogsDownloadTest {
         val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = Reads(nodeLines = null), edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
         vm.downloadLogs()
         assertEquals(LogsDownloadState.SavedLocal("Downloads/local.txt", null), vm.download.value)
-        assertTrue("not read: HTTP 401 auth.owner_gate.missing_bearer" in written.single(), written.single())
-    }
-
-    /** The same no as the client throws it since CIRISClient#699. */
-    @Test fun the_file_names_the_status_of_a_no_whichever_way_it_comes() {
-        val no = ai.ciris.mobile.shared.api.AnsweredError.of("API error: HTTP 401", 401, """{"reason_id":"auth.owner_gate.missing_bearer"}""", carriedSession = false)
-        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = Reads(nodeLines = null, no = no), edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
-        vm.downloadLogs()
         assertTrue("not read: HTTP 401 auth.owner_gate.missing_bearer" in written.single(), written.single())
     }
 

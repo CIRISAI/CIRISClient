@@ -312,16 +312,6 @@
    }
   },
   {
-   "id": "roster_signing",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": "change",
-   "present": "answerable and signing",
-   "tags": {
-    "root": "txt_identity_management_roster_signing.<change>"
-   }
-  },
-  {
    "id": "roster_history",
    "primitive": "FieldRow",
    "bound_to": {

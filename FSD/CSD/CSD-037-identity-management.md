@@ -154,9 +154,9 @@ adds a device to this person's identity (CC 3.3.6).
 
 ```yaml csd:states
 populated: {tag: identity_device_list}
-empty:     {tag: state_identity_management_keys__empty, renders: "an answered roster with no rows: mobile.identity_roster_none, 'This device lists no keys.', in the rows' place"}
-loading:   {tag: state_identity_management_keys__loading, renders: "a 14dp progress affordance and mobile.common_loading under the roster heading, in place of any rows read before; under __idle while the owner is still being read"}
-error:     {tag: state_identity_management_keys__error, renders: "mobile.identity_roster_unreadable in the roster's place, under the error banner identity_error, which is section 2.1's load_error"}
+empty:     {tag: "proposed:state_identity_management_keys__empty", renders: "an answered roster with no rows. The code draws mobile.identity_roster_unreadable for it (IdentityManagementScreen.kt:294, as __error; gap roster-empty-drawn-unreadable)"}
+loading:   {tag: state_identity_management_keys__loading, renders: "a 14dp progress affordance and mobile.common_loading under the roster heading (:288), and only while no rows are held (gap roster-reread-keeps-rows)"}
+error:     {tag: state_identity_management_keys__error, renders: "mobile.identity_roster_unreadable in the roster's place (:294), under the error banner identity_error (:275), which is section 2.1's load_error"}
 ```
 
 `identity_notice` (:260) is the success counterpart and must never carry a
@@ -184,41 +184,38 @@ Source: CIRISServer v0.7.5 (`d8beb4f`), `src/`, read 2026-12-21, not run.
 
 **Where the screen begins.** `IdentityManagementViewModel.load()` reads, in order: the owned
 nodes (`GET /v1/setup/owned-nodes`), whose `owner` is the person's key; then that key's
-roster. The key is let go of when the reads start again (`keyed`), so what is drawn is always
-the roster of the owner this device names now. The model starts these reads with `entry` and
-`list`, acts with no button, as CSD-036's `read_aggregate` and CSD-080's `probe` do.
-The view model is made once, when the app first composes (`CIRISApp.kt`), and reads then too,
-for the names the chat draws (`DeviceNames`). That first read can come before the person signs
-in, and a roster read with no session is the public one: only the devices the person announced,
-with no names. So the screen reads again each time it opens (`enter()`), and puts away what the
-last visit left on it: an open name editor, what an act came to, a message. An act that is still
-out keeps its answer. My devices and AI assistants you own draw the same view model and read
-on their own way in.
+roster. The key is kept once
+found (`_identityKeyId`), so Refresh reads the owner and the roster again without resolving
+the key twice (`keyed`). The model starts these reads with `entry` and `list`, acts with no
+button, as CSD-036's `read_aggregate` and CSD-080's `probe` do.
+The code does not read when this screen opens: the view model is made once, when the app first
+composes (`CIRISApp.kt`,
+`viewModel { IdentityManagementViewModel(...) }`, which reads in its `init`), and My keys
+draws the answer read then, or the one My devices or Agents you own last read on its way in
+(both call `load()` when composed), until Refresh (gap `no-read-on-entry`). That first read
+can come before the person signs in, and a roster read with no session is the public one: only
+the devices the person announced, with no names.
 
 **No owner, no roster.** With no bound owner, or when the owned nodes are refused or cannot be
 read, the model draws the error line and asks no roster (`no_key`); the roster's block stays
 `idle` under it until Refresh. The route is loopback only, so its refusal (403
 `auth.loopback_only`, `src/auth/loopback.rs:44-56`) comes only from an app whose node address
 is not this device's own (`CIRISApiClient.LOCAL_NODE_URL`, which the operator can set). The
-node's own key (`GET /v1/federation/self-key-record`, `src/federation_admin.rs:151-190`) is not
-a person's and is never drawn as one, nor is its roster asked for. The error line says which it
-is, in the reader's language: no federation ID is known to own this device
-(`mobile.identity_no_owner`), its list of your devices was refused or didn't come
-(`mobile.owned_nodes_read_refused` and `mobile.owned_nodes_read_failed`, CSD-133's sentences), or
-the roster didn't (`mobile.state_read_failed`).
-
-**No owner named is not no owner.** The device answers `owner: null` when nobody has claimed it,
-and also when its owner's account has no federation ID yet (the person CSD-086 is made for), when
-the binding no longer stands, and when it couldn't read who owns it (CIRISServer 0.7.8,
-`is_steward_bound`, `src/auth/ownership.rs:1457-1477`). So the line says only what is known. While
-no owner is known, for whichever reason, the card above Sign out names no ID and says how the
-person signed in, or only that they are signed in where the login didn't record how.
+code falls back to `GET /v1/federation/self-key-record`, which names the node's OWN key
+(`src/federation_admin.rs:151-190`), not a person's, and lists that key's roster under "Your
+fed-ID" and "Signed in on this device as" (gap `node-key-fallback`); only when that fails too
+does it draw the error line, with "Your devices can't be shown right now" in the roster's
+place. The error line draws the view model's English, and after a failed roster read the
+exception's message; neither is in the 29 bundles.
 
 **The roster's states.** A roster not yet read, being read, unanswered or answered is drawn
-as that. An answered roster with no rows is `empty`, the node's statement. A
+as that. An answered roster with no rows is `empty`, the node's statement. The code draws
+"Your devices can't be shown right now" for it (gap `roster-empty-drawn-unreadable`). A
 re-read draws loading in place of the rows, and a failed one the error, never the rows read
-before. Refresh lets go of a roster read that is still out (`drop`), so an older answer is never
-drawn. An answer with no reason id (a 500 `{error}`, or axum's
+before; the code keeps the old rows through both (gap `roster-reread-keeps-rows`). Refresh
+lets go of a roster read that is still out (`drop`), so an older answer is never drawn; the
+code starts a second read beside the first and draws whichever answers last (gap
+`roster-older-answer-drawn`). An answer with no reason id (a 500 `{error}`, or axum's
 plain-text 400 when `identity_key_id` is missing) is `failed`. The carried facts are one
 row's: a `per:` instance is checked for one element (`FSD/CSD5.md` §6, item 3).
 
@@ -228,10 +225,11 @@ who sees only the devices the owner announced, never their names (`:274-279`), a
 list when there are none or the node cannot tell which (`:235-251`). The model draws a public
 answer as that, with a line saying so over the rows (`public_note`), and offers no Name on it,
 because the label route takes only the owner's own session; nor does it call a row of it
-unnamed, since a public answer carries no names at all: its rows say "Name not shown"
-(`mobile.identity_name_not_shown`), and the line says who may see this and what to do to see
-the rest (`mobile.identity_roster_public_note`; its words, §7, question 5). An answer that names
-no audience is drawn as the owner's. Each row also carries `agreed`: whether the
+unnamed, since a public answer carries no names at all. The code does not decode `audience`,
+so it draws a public answer as the person's whole roster, every row "A device you haven't
+named yet", with Name and Revoke on it (gap `roster-audience-unread`); the bundle has no
+sentence for the line yet (§7, question 5). The code decodes `audience` and does not yet
+draw it. Each row also carries `agreed`: whether the
 device itself counts the binding (`OccurrenceView`, `:120-127`; a binding the device never
 agreed to "resolves nothing"). A listed row with `agreed: false` is not yet the person
 (CC 3.3.6), and the row says so: "Hasn't agreed yet" (`mobile.identity_not_agreed_badge`,
@@ -249,9 +247,11 @@ named too (`:1151-1154`). A refusal is drawn by its id (`identity_label_refusal`
 `self.label_empty` or `self.bad_request`, 404 `self.not_your_device`, 401 or 403
 `self.owner_session_required`, 403 `self.delegate_may_not_author` or
 `self.author_signer_unavailable`, 503 `self.store_unavailable` (`:96-166`). A save that got no
-answer says the name may or may not be kept, and the roster is read again (`label_unknown`,
-`mobile.identity_label_not_known`), with the editor still open and the typed name in it. A Save
-with no name typed says why (`self.label_empty`). While any write of this page is out the code also greys every Name and the field, saying
+answer says the name may or may not be kept, and the roster is read again (`label_unknown`);
+the code draws it as a refusal with the exception's text and reads nothing (gap
+`label-no-answer`), and the bundle has no sentence for it yet. A Save with no name typed says
+why (`self.label_empty`); the code greys it with no reason (gap `label-save-reason-undrawn`).
+While any write of this page is out the code also greys every Name and the field, saying
 nothing; the model leaves that out, as it leaves out time (`FSD/CSD5.md` §6, item 1).
 
 **The repair card, retired.** The client drew a repair card when the node's health named a
@@ -271,7 +271,7 @@ from.
 
 ```yaml csd:inputs
 local:
-  # The roster's key: the owner the last owned-nodes answer named (`_identityKeyId`). Refresh lets go of it.
+  # The roster's key, kept once it is found (`_identityKeyId`): Refresh then reads the roster at once.
   keyed:        {type: bool}
   # The name editor, open under one device's row (`labelling`), and the name typed in it. The editor opens blank
   # for a device with no name yet; for one that has a name it opens holding it, and that Save is section 2.3's.
@@ -280,8 +280,7 @@ local:
   label_result: {type: enum, values: [none, refused, unknown], keyed_on: reason_id}
 reads:
   # GET /v1/setup/owned-nodes on the device itself, no session (src/auth/bootstrap.rs `owned_nodes` :1753,
-  # route :1867). {owner, nodes}: `owner` is the bound owner's key id, null when the node names none (:1691-1695): an
-  # unclaimed node, an owner with no federation ID, a binding that no longer stands, or an owner it couldn't read.
+  # route :1867). {owner, nodes}: `owner` is the bound owner's key id, null on an unclaimed node (:1691-1695).
   # Loopback only: a caller off the device is refused 403 auth.loopback_only (src/auth/loopback.rs:44-56), an answer
   # with no owner. No answer, or one with no reason id, is `failed`.
   owned:
@@ -333,7 +332,6 @@ instances:
   - {id: self_card, primitive: CardShell, was: identity_self_card}
   - {id: self_key, primitive: FieldRow, was: identity_self_key_id}
   # This device: 'Signed in on this device as ...', and how, when the login recorded it (models/SignInMethod.kt).
-  # With no known owner only that and how, with no ID.
   - {id: this_device, primitive: CardShell, was: identity_this_device}
   - {id: signed_in_as, primitive: FieldRow, was: identity_signed_in_as}
   # The error banner. The drafted writes of section 2.4 draw their refusals and failures in it too.
@@ -348,8 +346,8 @@ instances:
       empty:     "roster = ok and not roster.rows"
       populated: listed
     was: {populated: identity_device_list}
-  # A public answer, said as such over its rows: what anyone may see of this person's devices
-  # (mobile.identity_roster_public_note; section 7, question 5).
+  # A public answer, said as such over its rows: what anyone may see of this person's devices (gap
+  # roster-audience-unread). The bundle has no sentence for it yet (section 7, question 5).
   - {id: public_note, primitive: FieldRow, of: roster, present: "roster = ok and roster.public"}
   # One card per key: its name or 'A device you haven't named yet' (mobile.device_unnamed_title), the short key in
   # mono under it, then 'Revoked', the class, the encryption chip and when it was added.
@@ -373,8 +371,8 @@ acts:
   - {id: entry, present: "owned = idle and not keyed and roster = idle", effect: [{ask: owned}]}
   - {id: list, present: "roster = idle and (keyed or owner_known)", effect: [{set: {keyed: true}}, {ask: roster}]}
   - {id: back, effect: [{leave: true}], was: btn_identity_back}
-  # refresh(): the whole chain again, the owner first. The key and the rows of the last read are let go of.
-  - {id: refresh, effect: [{ask: owned}, {drop: [roster]}, {set: {keyed: false}}], was: btn_identity_refresh}
+  # refresh(): the owned nodes again, then the roster for the kept key (the whole chain when none is kept).
+  - {id: refresh, effect: [{ask: owned}, {drop: [roster]}], was: btn_identity_refresh}
   # Hands to the shell's sign-out (section 2.5).
   - {id: sign_out, effect: [{leave: true}], was: btn_logout}
   # Not on a public answer: the label route takes only the owner's own session (src/self_devices.rs:1135).
@@ -382,7 +380,6 @@ acts:
   # A first name only; a rename is section 2.3's. The node trims the name and holds the rule (1 to 64 characters).
   - id: label_save
     present: "editing and not roster.labelled"
-    slots: [reason]
     enabled: "label_draft != blank"
     reason: self.label_empty
     effect:
@@ -390,7 +387,7 @@ acts:
         on_ok: [{set: {labelling: false, label_result: none}}, {ask: owned}, {ask: roster}]
         on_refused: [{set: {label_result: refused}}]
         on_fail: [{set: {label_result: unknown}}, {ask: roster}]
-    was: {root: btn_identity_label_save, reason: btn_identity_label_save__reason}
+    was: btn_identity_label_save
   - {id: label_cancel, present: editing, effect: [{set: {labelling: false, label_result: none}}], was: btn_identity_label_cancel}
 ```
 
@@ -420,12 +417,12 @@ write fails with `federation_self_roster_not_landed`, and persist 62.0.4 and 62.
 no such error (CSD-095 §3.1). The code keeps the held outcome (`RevokeState.Held`,
 `mobile.identity_revoke_held`) for a node that holds one.
 
-**A revoke that got no answer is not a refusal.** The node signs before it answers, so a
-lost answer can follow an eviction that happened. It is its own outcome, as Release's is
-(`RevokeState.NoAnswer`; `ReleaseState.NoAnswer`, CSD-133 §2.3): "No answer came back, so it
-isn't known whether that device was revoked. Your list is read again."
-(`mobile.identity_revoke_no_answer`). Nothing is sent a second time. The block below gives the
-lost answer its own value (`unknown`), whose `on_fail` reads the roster again.
+**A revoke that got no answer is drawn as a refusal.** The node signs before it answers, so a
+lost answer can follow an eviction that happened. Release has its own outcome for that
+(`ReleaseState.NoAnswer`, CSD-133 §2.3); Revoke draws `RevokeState.Refused` with the
+exception's text and reads nothing again (gap `revoke-no-answer-as-refusal`), and the bundle
+has no sentence for it. The block below gives the lost answer its own value (`unknown`), whose
+`on_fail` reads the roster again.
 
 The refusals are one outcome in the model (`FSD/CSD5.md` §6 item 2). The built screen draws
 four: a refusal by id (`identity_revoke_message`), the offer to revoke the device being used
@@ -467,7 +464,7 @@ acts:
 view:
   - {id: revoke_working, primitive: FieldRow, present: "revoke = pending", was: identity_revoke_working}
   - {id: revoke_outcome, primitive: FieldRow, present: "revoke != pending and (revoke = done or revoke_result != none)", was: identity_revoke_outcome}
-  - {id: revoke_message, primitive: FieldRow, present: "revoke_result != none", was: identity_revoke_message}
+  - {id: revoke_message, primitive: FieldRow, present: "revoke_result = refused", was: identity_revoke_message}
   - {id: revoke_incomplete, primitive: FieldRow, present: "revoke_result = refused", was: identity_revoke_incomplete}
   - id: revoke_sheet
     primitive: ConfirmSheet
@@ -496,7 +493,7 @@ view:
 ```
 
 Promoted into a scratch copy of the card with the blocks of §2.1, the fenced block walks
-19,531 states (8,611 stored) and breaks one law, L6, twice: the write's `confirm: true`
+40,676 states (25,136 stored) and breaks one law, L6, twice: the write's `confirm: true`
 against the cell's false, and Try again sending the write outside a ConfirmSheet's confirm.
 No other law is broken.
 
@@ -530,7 +527,7 @@ acts:
     was: btn_identity_label_save
 ```
 
-Promoted the same way it walks 678 states and breaks L6 once: Save sends a confirmed write
+Promoted the same way it walks 3,226 states and breaks L6 once: Save sends a confirmed write
 outside a ConfirmSheet's confirm. A rename keeps the row at the person's own scope, so it does
 not widen: once `by_scope_change` is a decidable arm the cell reads one step, this Save joins
 §2.1's, and the gap closes by deleting it.
@@ -552,9 +549,9 @@ confirm). **And on 0.6 none of them lands:**
   (`src/auth/occurrence.rs:69-77`). The app sends its session and never signs, so every add
   answers 401 `{"error": "missing x-ciris-signing-key-id"}` with no reason id
   (CIRISServer#1065); a signed one would answer 501 `auth.signed_request_awaits_persist`
-  (`src/auth/verify.rs:52-74`). No sign-in fixes that, so the card says a key can't be added this
-  way and names the one that works, "Approve a new device" above it
-  (`mobile.identity_add_key_not_this_way`). On 0.6 a new device joins by CSD-093 and CSD-094.
+  (`src/auth/verify.rs:52-74`). The view model matches "401" in the message and draws "Sign in
+  as yourself first, then add the device.", which no sign-in fixes (gap
+  `add-key-wrong-remedy`). On 0.6 a new device joins by CSD-093 and CSD-094.
 * **Mint this device's fed-ID.** Loopback, and the owner's session once the device is owned
   (`src/identity.rs:1415-1604`). The app sends no label, so the alias is the node's own,
   `<keystore_alias>-user` (`:1461`). Where this home holds that alias the node refuses 409 `self_identity.alias_held` and writes
@@ -660,7 +657,7 @@ view:
   - {id: associate_refusal, primitive: FieldRow, present: associate_refused, was: txt_identity_associate_refusal}
 ```
 
-Promoted the same way, the fenced block walks 352,256 states (116,256 stored), over the
+Promoted the same way, the fenced block walks 1,536,064 states (677,248 stored), over the
 300,000 one part may have (a promotion splits it into parts), and breaks L6 five times, once for each press that sends a confirmed
 write outside a ConfirmSheet's confirm (Add, Mint, Create, Associate, and the software-custody
 retry). No other law is broken. Its disabled presses name the card's own description as their
@@ -701,20 +698,80 @@ view:
     was: {root: sheet_sign_out, fact_1: sign_out_fact_1, fact_2: sign_out_fact_2, fact_3: sign_out_fact_3, confirm: btn_sign_out_confirm, cancel: btn_sign_out_cancel}
 ```
 
-Promoted the same way, it walks 1,260 states and breaks one law, L6
-(`rowless_undoable_confirmed`). Its `on_fail` reads nothing again: after a sign-out there
-is no session to read with. The sheet's tags are drawn in `ui/shell/SignOutConfirm.kt`, which a
+Promoted the same way, it walks 6,452 states and breaks two laws: L6
+(`rowless_undoable_confirmed`) and L3 (its `on_fail` reads nothing again; after a sign-out there
+is no session to read with). The sheet's tags are drawn in `ui/shell/SignOutConfirm.kt`, which a
 promotion adds to `kotlin:`.
 
 ### 2.6 Where the code differs from the card
 
 ```yaml csd:code_gaps
+- id: no-read-on-entry
+  card: 'the screen reads who owns this device, then the roster and the node''s warnings, when it opens (`entry`, section 2.1)'
+  code: 'IdentityManagementViewModel is made once, when CIRISApp first composes, and reads in its init; My keys never reads on entry, so it draws the answer read at app start (which can come before sign-in, when the node answers the public roster) or the one My devices or Agents you own last read, until Refresh'
+  issue: 'CIRISClient#681'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
+  open_until: 'LaunchedEffect\(Unit\) \{ viewModel\.(load|refresh)\(\) \}'
+- id: node-key-fallback
+  card: 'with no bound owner, or when the owned nodes are refused or cannot be read, the screen says so and reads no roster (`no_key`, section 2.1)'
+  code: 'load() falls back to GET /v1/federation/self-key-record, which names the node''s own key, and lists that key''s roster under Your fed-ID and Signed in on this device as'
+  issue: 'CIRISClient#681'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: 'runCatching \{ devices\.selfKeyId\(\) \}'
+- id: roster-reread-keeps-rows
+  card: 'a re-read of the roster draws loading in place of the rows, and a failed one the error, never the rows read before (L3, L11)'
+  code: 'Refresh and a saved name keep the old rows while the roster is read again (the loading line shows only when no rows are held), and a failed read keeps them under the error banner'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
+  open_while: 'if \(loading && occurrences\.isEmpty\(\)\)'
+- id: roster-older-answer-drawn
+  card: 'Refresh lets go of a roster read that is still out (`drop`), so an answer to an older read is never drawn (section 2.1; FSD/CSD5.md section 6, item 1)'
+  code: 'refresh() and a saved name start a roster read whether or not one is out, and load() (which My devices and Agents you own call) skips only while _loading is set, which a saved name''s read never sets; refreshRoster keeps no sequence (refreshOwnedNodes does), so whichever answer arrives last is drawn, older or not'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: '\.onSuccess \{\n\s*_occurrences\.value = it\.occurrences'
+- id: roster-empty-drawn-unreadable
+  card: 'an answered roster with no rows is `empty`, the node''s statement (L3)'
+  code: 'every answer with no rows sets rosterUnreadable and is drawn as Your devices can''t be shown right now'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: '_rosterUnreadable\.value = it\.occurrences\.isEmpty\(\)'
+- id: roster-audience-unread
+  card: 'the roster''s `audience` tells the owner''s view (every device, with its name) from anyone else''s (only the announced devices, no names): a public answer is drawn with a line that says so and offers no Name (`public_note`, `label_open`, section 2.1)'
+  code: 'SelfOccurrencesResponse decodes audience (CIRISClient#605) but the view model reads none, so a public answer is drawn as the person''s whole roster, every row A device you haven''t named yet, with Name and Revoke on its rows'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_until: '\.audience\b'
+- id: label-no-answer
+  card: 'a name save that got no answer says the name may or may not be kept, and the roster is read again (`label_unknown`, section 2.1)'
+  code: 'saveLabel draws a save with no answer as a refusal with the exception''s text (identity_label_refusal) and reads nothing; the bundle has no sentence for it'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: '_labelRefusal\.value = NodeRefusal\(null, e\.message, 0\)'
+- id: label-save-reason-undrawn
+  card: 'a Save with no name typed says why (`self.label_empty`, L5)'
+  code: 'Save is greyed with no reason; the field''s hint gives the limit, not why Save is greyed'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
+  open_until: 'self\.label_empty'
 - id: rename-unconfirmed
   card: 'renaming a device that has a name is a device:label supersede, confirmed in the model until by_scope_change is a decidable arm (section 2.3)'
   code: 'Save sends a rename in one step, as it sends a first name'
   issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/IdentityManagementScreen.kt
   open_while: 'onSave = \{ viewModel\.saveLabel\(labelDraft\) \}'
+- id: revoke-no-answer-as-refusal
+  card: 'a revoke that got no answer is its own outcome: it may or may not have happened, and the roster is read again (section 2.2)'
+  code: 'revokeDevice draws it as RevokeState.Refused with the exception''s text and reads nothing again; the bundle has no sentence for it'
+  issue: 'CIRISClient#680'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: 'RevokeState\.Refused\(occurrenceKeyId, NodeRefusal\(null, e\.message, 0\)\)'
+- id: add-key-wrong-remedy
+  card: 'the 401 of POST /v1/self/occurrence says the request was not signed by the person''s key (missing x-ciris-signing-key-id), which no sign-in fixes (section 2.4)'
+  code: 'addDevice matches 401 in the message and draws Sign in as yourself first, then add the device.'
+  issue: 'CIRISClient#715'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/IdentityManagementViewModel.kt
+  open_while: 'msg\.contains\("401"\) -> "Sign in as yourself first'
 ```
 
 ## 3. Contracts (who)
@@ -725,13 +782,13 @@ the session when there is one; the writes need the owner's session.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the self fed-ID | `GET /v1/setup/owned-nodes` → `owner` | CIRISServer | live: `src/auth/bootstrap.rs:1753` (route `:1867`, loopback, no session; off the device 403 `auth.loopback_only`; `owner` is null when the node names none, which is more than an unclaimed node, §2.1). `GET /v1/federation/self-key-record` answers the node's OWN key (`src/federation_admin.rs:151-190`), not a person's; this screen does not read it (§2.1) |
-| the roster | `GET /v1/self/occurrences?identity_key_id=…` | CIRISServer | live: `src/auth/occurrence.rs:209-325`. Who asks decides what they see: the owner's own session sees every row and its label (`audience: "owner"`); anyone else sees only the devices the person announced, and an empty list when there are none, the same answer as an unknown identity (`audience: "public"`). A store failure is 500 `{error}` with no reason id. A public answer is said to be that (`public_note`, §2.1). Which devices are announced is read with `GET /v1/self/contact-code`, not from a flag on the rows |
+| the self fed-ID | `GET /v1/setup/owned-nodes` → `owner`, falling back to `GET /v1/federation/self-key-record` | CIRISServer | live: `src/auth/bootstrap.rs:1753` (route `:1867`, loopback, no session; off the device 403 `auth.loopback_only`; `owner` is null on an unclaimed node). The fallback answers the node's OWN key (`src/federation_admin.rs:151-190`, 404 `federation.self_key_record_not_held`, 503 `federation.self_key_record_unreadable`), not a person's; the card does not draw it as the person's (§2.1, gap `node-key-fallback`) |
+| the roster | `GET /v1/self/occurrences?identity_key_id=…` | CIRISServer | live: `src/auth/occurrence.rs:209-325`. Who asks decides what they see: the owner's own session sees every row and its label (`audience: "owner"`); anyone else sees only the devices the person announced, and an empty list when there are none, the same answer as an unknown identity (`audience: "public"`). A store failure is 500 `{error}` with no reason id. `SelfOccurrencesResponse` has no `audience` (gap `roster-audience-unread`). Which devices are announced is read with `GET /v1/self/contact-code`, not from a flag on the rows |
 | reachable / private on a row | same route, owner session | CIRISServer | **unconfirmed** field name (CIRISClient#78); not drawn |
 | make a device reachable | this device: `POST /v1/federation/announce` (owner-gated, loopback; the RNS announce follows on the next boot). Another device: `POST /v1/self/nodes/{node_key_id}/announce` on the approving side (`src/self_devices.rs:1006`) | CIRISServer | served; not called from this screen (CSD-094 §3) |
 | approve a new device | `POST /v1/setup/claim-remote` | CIRISServer | specified in CSD-094 |
-| add a device | `POST /v1/self/occurrence` | CIRISServer | called, and **never lands on 0.6**: the route demands the person's signed request (`x-ciris-signing-key-id` and its signatures) before anything else (`src/auth/occurrence.rs:69-77`). The client sends its session and does not sign, so every call answers 401 `{"error": "missing x-ciris-signing-key-id"}`, with no reason id (CIRISServer#1065); a signed one answers 501 `auth.signed_request_awaits_persist` (`src/auth/verify.rs:52-74`). The card says a key can't be added this way, and names "Approve a new device". There is no owner-session variant; on 0.6 a device joins by CSD-093 and CSD-094 (§2.4) |
-| evict a device | `POST /v1/self/occurrence/revoke {identity_key_id, occurrence_key_id, reason?, force_self?}` | CIRISServer (`src/self_devices.rs:893`, route `:1557`) | **called**: the owner's session, the owner's pen signing a `withdraws` of the device's `identity:occurrence:v1` row (`withdraw_occurrence`, `:290-330`). The confirm is the shared ConfirmSheet (`sheet_identity_revoke`): Key · What changes ('It can no longer act as you or receive anything new. What was already shared with it stays readable to it.') · Signed by. A refusal is a `NodeRefusal` drawn by id; an incomplete eviction is §2's `x_private:eviction_report`; no answer is said as that, and the roster is read again (`RevokeState.NoAnswer`). The model is §2.2 |
+| add a device | `POST /v1/self/occurrence` | CIRISServer | called, and **never lands on 0.6**: the route demands the person's signed request (`x-ciris-signing-key-id` and its signatures) before anything else (`src/auth/occurrence.rs:69-77`). The client sends its session and does not sign, so every call answers 401 `{"error": "missing x-ciris-signing-key-id"}`, with no reason id (CIRISServer#1065); a signed one answers 501 `auth.signed_request_awaits_persist` (`src/auth/verify.rs:52-74`). The view model draws "Sign in as yourself first", the wrong remedy (gap `add-key-wrong-remedy`). There is no owner-session variant; on 0.6 a device joins by CSD-093 and CSD-094 (§2.4) |
+| evict a device | `POST /v1/self/occurrence/revoke {identity_key_id, occurrence_key_id, reason?, force_self?}` | CIRISServer (`src/self_devices.rs:893`, route `:1557`) | **called**: the owner's session, the owner's pen signing a `withdraws` of the device's `identity:occurrence:v1` row (`withdraw_occurrence`, `:290-330`). The confirm is the shared ConfirmSheet (`sheet_identity_revoke`): Key · What changes ('It can no longer act as you or receive anything new. What was already shared with it stays readable to it.') · Signed by. A refusal is a `NodeRefusal` drawn by id; an incomplete eviction is §2's `x_private:eviction_report`; no answer is drawn as a refusal (gap `revoke-no-answer-as-refusal`). The model is §2.2 |
 | revoke the device you are using (`force_self`) | same route, `force_self: true` | CIRISServer | **called, behind a second confirm.** `force_self` is required when the occurrence is one of the keys of the node serving the request: the eviction then also withdraws that node's owner-binding and ends the owner's authority there; without it the node refuses `self.release_self_requires_force` (409). The client never decides which device is "this one": the node does, by refusing. So the first attempt goes without force, the refusal is explained (`identity_revoke_outcome`: 'That is this device') with 'Revoke it anyway…' (`btn_identity_revoke_force`), then a SECOND ConfirmSheet (`sheet_identity_revoke_force`) whose third fact says 'This device loses access. You are signed out here, and it no longer knows you as its owner.', and only then `force_self: true`. Pinned: `IdentityManagementDevicesTest.revokingThisDeviceSendsForceSelfOnlyAfterTheSecondConfirm`, `…cancellingTheSecondRevokeConfirmForcesNothing`, `Server218ChatEvictWireTest.forceSelfIsOnTheWireOnlyWhenAsked` |
 | evict a device on a 0.5.217 node | `POST /v1/self/occurrence/revoke` | CIRISServer | 0.5.217 only: the route demanded the person's request signature, so the app's bearer got 401. From 0.5.218 it is on the self-device router and authorised by the owner's session (CIRISServer#700); a request with no session answers 401 `self.owner_session_required`, and a delegated session is refused `self.delegate_may_not_author`. Revoke and Release are ONE act (`evict_device`, `src/self_devices.rs:395-538`): withdraw the owner-binding and the occurrence row, kick replication, read both back, and answer with each part done or failed plus `history`; any failed part is `self.evict_incomplete` (500, `x_private:eviction_report`, §2) |
 | release a device, held for the roster's quorum | `POST /v1/self/nodes/{node_key_id}/release` and `POST /v1/self/occurrence/revoke` → with two or more roster keys, `{held: true, bindings_pending_quorum: [node]}` | CIRISServer | **never held on 0.6**: the held arm fires only when the write fails with `federation_self_roster_not_landed`, which persist 62.0.4 and 62.0.5 do not construct (CSD-095 §3.1), so a revoke lands or fails. A node that holds one is drawn as held, never as done (`RevokeState.Held`, CSD-095) |
@@ -744,13 +801,13 @@ the session when there is one; the writes need the owner's session.
 | `label` on a row | same route; owner-session only | CIRISServer | live; **wired** (`SelfOccurrence.label`; `self_devices::labels_for`) |
 | name a device | `POST /v1/self/occurrence/label` | CIRISServer | live (`src/self_devices.rs:1130-1218`, route `:1550`); **wired**: a first name is §2.1's `label` (a `scores`), a rename §2.3's `relabel` (a `supersedes`). Refusals: 400 `self.label_empty` (1 to 64 characters after trimming) or `self.bad_request`, 404 `self.not_your_device`, 401 or 403 `self.owner_session_required`, 403 `self.delegate_may_not_author` or `self.author_signer_unavailable`, 503 `self.store_unavailable` (`src/self_devices.rs:96-166`) |
 | `hardware_attestation` rendering | already on the wire | CIRISClient | **decoded and not drawn** |
-| sign out of this device | `btn_logout` in the **This device** block: "Signed in on this device as {identity}", plus "via Google/Apple" or "with a password on this node" only when the client recorded the method at sign-in (`models/SignInMethod.kt`); with no known owner the same without the ID | CIRISClient | **live**: there is no account in CIRIS, only identities, so sign-out lives with the identity it ends. In the destinations shell it opens the shell's confirm (§2.5); Settings keeps a second `btn_logout`, which CIRISAgent#1181's gate drives |
+| sign out of this device | `btn_logout` in the **This device** block: "Signed in on this device as {identity}", plus "via Google/Apple" or "with a password on this node" only when the client recorded the method at sign-in (`models/SignInMethod.kt`) | CIRISClient | **live**: there is no account in CIRIS, only identities, so sign-out lives with the identity it ends. In the destinations shell it opens the shell's confirm (§2.5); Settings keeps a second `btn_logout`, which CIRISAgent#1181's gate drives |
 | the node's half of signing out | `POST /v1/auth/logout` | CIRISServer (`src/auth/session.rs:1095-1122`, route `:1325`) | called by `SettingsViewModel.logout` after the stored session is cleared (CSD-022 §3): 204, or 401 `auth.session.missing_bearer` / `auth.session.invalid_token`; a failure is logged and the app lands on Login all the same |
 | sign out from My things (the old grid, deleted in CIRISClient#547) | `btn_my_things_sign_out` in the My things sheet → ConfirmSheet `sheet_sign_out` (`btn_sign_out_confirm` / `_cancel`) with three facts: what is signed out (this device's sign-in; it is revoked, and the app forgets it) · what stays on this device (language and display settings, the devices added; identity, contacts, chats and files are kept) · how to sign back in (Login, the same way; Erase everything is on that screen, CSD-039 section 1.1) | CIRISClient | **gone with the grid** (CIRISClient#547). It ran `auth/SignOut.kt`'s `SignOut`, the ONE sign-out: it stops the chat's polling, runs `SettingsViewModel.logout` (secure storage cleared by `clearSession`, then the node's logout route), drops the in-memory token, which is what resets consent, contacts and chat state in `CIRISApp`, and lands on Login. The same confirm is what both `btn_logout`s (Me › ID, Me › preferences) open first. Pinned: `SignOutOnEveryInstallTest` |
 
 ## 4. Flow (how)
 
-Sign in on an enrolled device; open Me › ID. The screen reads when it opens (§2.1).
+Sign in on an enrolled device; open Me › ID. The screen draws what its view model read last (§2.1), so press Refresh first.
 
 ```yaml
 expect:
@@ -891,14 +948,15 @@ cards, which cannot land on 0.6 (§2.4); hardware attestation, which no CI devic
    and has a way back, which only CSD-145's stop may have. Eric for the screen,
    CIRISConstitution for the rule; and whether its gated home is CSD-149 (§2.5).
 4. **What does the mint do on an owned home? Closed** by 0.7.7 (CIRISServer#1066): it refuses,
-   `self_identity.owner_held`, and writes nothing (§2.4).
-5. **The words for an empty roster, and for a public one.** Both are drawn, in plain words that
-   are Eric's to change. Empty: "This device lists no keys." (`mobile.identity_roster_none`); the
-   older "No keys enrolled yet. Add one below." (`mobile.identity_roster_empty`) points at the
-   add-a-key card, which cannot land on 0.6, and is drawn nowhere. The owner's own roster holds
-   the device asking, so an empty answer may only ever be a public one. Public: "This is what
-   anyone can see: only reachable devices, without their names. Sign in as this device's owner to
-   see all of them." (`mobile.identity_roster_public_note`).
+   `self_identity.owner_held`, and writes nothing (§2.4). The bundle has no sentence for that
+   id yet.
+5. **The words for an empty roster, and for a public one.** "No keys enrolled yet. Add one
+   below." (`mobile.identity_roster_empty`) points at the add-a-key card, which cannot land on
+   0.6, and the view model reasons that the owner's own roster always holds the device asking,
+   so an empty answer may only ever be a public one. The line over a public answer
+   (`public_note`, §2.1) has no sentence in the bundle at all. Eric decides both once the code
+   draws `empty` as the node's statement and reads `audience` (gaps
+   `roster-empty-drawn-unreadable`, `roster-audience-unread`).
 6. **The roster's cohort scope. Closed** (CIRISServer#655, CC 5.4.6; §6).
 7. **How is a device drawn that the roster lists and that never agreed to the binding?**
    (`agreed: false`, §6.) The screen is decided (the client lead, CIRISClient#605): the row

@@ -47,20 +47,12 @@ owner: CIRISClient
   card: 'a refusal is drawn by its reason id (the 0.5.x node answers `{error, reason_id}`, src/accord_duty.rs:160-166); a call that got no answer (a timeout, no connection, a 5xx) is drawn apart from a refusal as not known, and the token is asked again'
   code: 'propose and cosign throw on any non-2xx with the status and up to 200 characters of the raw body; friendly() picks an English sentence by matching "401", "403", "404" or "timed out" in that text and otherwise draws "<prefix>: <message>", raw body included, in the one duty_error line; two of its sentences say "node" to the person, and the 403 one tells them to sign in as the owner, where the 0.5.x route''s 403 is its loopback guard (src/compose.rs:1959-1961); nothing is read again'
   issue: 'CIRISClient#732'
-  cases: 'cosign=failed cosign=refused propose=failed propose=refused'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'private fun friendly\(e: Exception, prefix: String\)'
-- id: outcome-out-of-view
-  card: 'what a proposal or a co-signature came to is said where the person who pressed looks'
-  code: 'duty_error is drawn at the top of the page, above the token''s banner, and Propose and Cosign stand at its end: in a window of 1200 by 800 a refused press changes nothing in view (seen in the app on 2026-12-24)'
-  issue: 'CIRISClient#732'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
-  open_while: 'testable\("duty_error", said\)[\s\S]{0,260}Token readiness FIRST'
 - id: roster-failure-as-none
   card: 'a holder roster not answered yet is said to be read, and one that could not be read is said as such, each apart from a roster the node answered empty'
   code: 'the screen provides no LocalAccordRosterRead, so HolderSignInputs reads ANSWERED and draws "No accord holders on this device yet." while the roster is still being read and for a failed read too; the view model logs the failure and leaves the list empty'
   issue: 'CIRISClient#732'
-  cases: 'holders=failed'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
   open_until: 'LocalAccordRosterRead'
 - id: menu-source-unsaid-while-asking
@@ -73,14 +65,12 @@ owner: CIRISClient
   card: 'the "what this unlocks" read-out says when it is this app''s compiled ladder (GET /v1/operations not answered, or failed)'
   code: 'the read-out is drawn from LadderRung.fallback() until the node answers and after a failed read, under duty.ladder_note, which says the rungs are this device''s own; the view model''s ladderSource is read by no screen'
   issue: 'CIRISClient#732'
-  cases: 'ladder=failed'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/DutyConferralScreen.kt
   open_until: 'ladderSource'
 - id: source-stale-on-return
   card: 'each visit asks who is conferring afresh and draws the loading line until it is answered'
   code: 'the view model lives as long as the app (CIRISApp.kt:1694); load() asks the family again without clearing the last answer, so on a later visit the family (or the last error) is drawn while the new read is out'
   issue: 'CIRISClient#732'
-  cases: 'source=loading'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/DutyConferralViewModel.kt
   open_while: 'if \(!served\(\)\) return@launch\s*runCatching \{ apiClient\.getAccordFamily\(\) \}'
 ```
@@ -273,8 +263,8 @@ fields:
     bind: {platform: yubikey}
     use: display-only
     type: string
-    example: "YubiKey found, ready to use"
-    renders: "the token-readiness banner, placed FIRST because the ceremony cannot start without it and learning that from a failed signature wastes two people's time. Tagged as a block since 2026-09-27; its words are the shared banner's (AccordCeremonyScreen.kt, CSD-068), from the locale bundle"
+    example: "YUBI DETECTED — FIPS COMPLIANT — 9C PROVISIONED — READY TO PROCEED"
+    renders: "the token-readiness banner, placed FIRST because the ceremony cannot start without it and learning that from a failed signature wastes two people's time. Tagged as a block since 2026-09-27; its copy is still the shared banner's hardcoded English (AccordCeremonyScreen.kt:553-620, CSD-068's file), so a non-English reader still cannot read it"
     tag: duty_yubikey_banner
   - ceg: x_private:scrub_count
     use: display-only

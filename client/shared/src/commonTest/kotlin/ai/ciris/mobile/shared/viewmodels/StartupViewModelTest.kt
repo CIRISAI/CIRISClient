@@ -516,17 +516,23 @@ class FakeCIRISApiClient : CIRISApiClientProtocol {
             ),
         )
 
-    override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
+    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> = emptyList()
 
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int?,
-        condition: String?,
+        quantity: Int,
+        condition: String,
         notes: String?,
-    ) = Unit
+    ): EnvironmentGraphNodeData = EnvironmentGraphNodeData(
+        id = "stub",
+        type = "environment",
+        attributes = emptyMap(),
+        createdAt = null,
+        communityShared = false,
+    )
 
-    override suspend fun deleteEnvironmentItem(nodeId: String) = Unit
+    override suspend fun deleteEnvironmentItem(nodeId: String): Boolean = true
 
     override suspend fun getCountries(): CountriesResponse =
         CountriesResponse(countries = emptyList(), count = 0)

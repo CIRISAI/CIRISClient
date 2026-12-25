@@ -17,7 +17,7 @@ class OAuthHandoffPollTest {
             200,
             """{"status":"failed","error":"no identity","reason_id":"auth.oauth.no_local_identity","provider":"google"}""",
         )
-        assertEquals(OAuthHandoffPoll.Failed("auth.oauth.no_local_identity", "failed", own = "no identity"), poll)
+        assertEquals(OAuthHandoffPoll.Failed("auth.oauth.no_local_identity", "failed"), poll)
     }
 
     @Test

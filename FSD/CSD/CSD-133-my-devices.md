@@ -51,9 +51,6 @@ keeps `add` as that press, which was true of the grid and of nothing in the
 shell (gap `add-is-the-grids-press`): the window, the requests and their writes are
 CSD-094's model, not this one's.
 **Claim a device** is CSD-085.
-**This device's row has Open**, which leaves for this device's page, the one
-More's "This device" opens (CSD-149 §2.2: one page, two doors). No other row has
-it: this app shows no page of another device's.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -89,8 +86,8 @@ offer it. Row: `0.6: pending (CIRISServer)`; §6.3 asks.
 
 The blocks below are the list of devices as a function of two reads: the owned nodes and the
 person's key roster. The gate (`packaging/check_csd5.py`) walks every state they allow and checks
-the thirteen laws in each (`FSD/CSD5.md`). What it walks is the list, its rows, Open on this
-device's row, Add a device and Claim a device. **Release is not walked**: it is a withdraw, one step in CC's table, where this
+the thirteen laws in each (`FSD/CSD5.md`). What it walks is the list, its rows, Add a device and
+Claim a device. **Release is not walked**: it is a withdraw, one step in CC's table, where this
 screen puts a confirm in front of it. The block that says what the screen does is under a draft
 fence with the reason beside it (§2.3).
 
@@ -160,8 +157,6 @@ acts:
   - {id: add, effect: [{leave: true}]}
   # Claim a device: opens CSD-085's screen.
   - {id: claim, effect: [{leave: true}]}
-  # On this device's row: opens the page More's "This device" row opens (CSD-149 §2.2).
-  - {id: open_this_device, per: device, present: "has_rows and owned.is_self", effect: [{leave: true}], was: "btn_my_devices_open_this_device.${node.keyId}"}
 ```
 
 ### 2.2 What the list holds after a device is added
@@ -283,7 +278,7 @@ view:
 ```
 
 Promoted into a scratch copy of the card with the other blocks, the fenced block
-walks 529 states and breaks one law, L6, and only for the confirm (the write's
+walks 11,265 states and breaks one law, L6, and only for the confirm (the write's
 `confirm: true` against the cell's false, or the two sheets against `confirm: false`);
 no other law is broken. Its disabled Release says why with `mobile.common_loading`,
 which the outcome block draws only while the release is pending.

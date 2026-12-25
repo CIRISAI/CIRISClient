@@ -8,8 +8,8 @@ description: >-
   peer. A failed read is the read-failure block, never "No transports".
 # Floor: screen_federation_interfaces, btn_federation_interfaces_refresh,
 # empty_interfaces, card_transport_${row.id}
-# (ui/screens/federation/NetworkInterfacesScreen.kt); federation_interfaces_error
-# (ReadFailureBlock).
+# (ui/screens/federation/NetworkInterfacesScreen.kt); federation_interfaces_error /
+# federation_interfaces_not_on_this_node (ReadFailureBlock).
 client: ">=0.5.225"
 steps:
   - step_id: on_interfaces

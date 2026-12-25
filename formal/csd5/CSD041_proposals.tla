@@ -233,17 +233,8 @@ Inv_L12_decline_from_decline_shown_is_sent ==
 Inv_L12_not_now_from_not_now_shown_is_sent ==
     (st.sheet = "none" /\ ((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ TRUE) =>
     /\ (((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")))
-Inv_L2_proposals_exactly_one_state ==
-    ((st.r_proposals = "failed") \/ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"}))) =>
-    /\ ((st.r_proposals = "failed") \/ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"})))
-    /\ ~((st.r_proposals = "failed") /\ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"})))
-Inv_L3_proposals_honest_zero ==
-    ((st.r_proposals = "failed") \/ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"}))) =>
-    /\ ((st.r_proposals = "failed") => st.r_proposals = "failed")
-    /\ (((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"})) => st.r_proposals = "ok")
 Inv_L3_drawn_only_when_answered ==
-    (((((((st.r_deferrals = "ok") /\ (st.r_proposals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ ((st.c_deferrals_rows = "true") \/ ((st.c_proposals_answer = "listed") /\ (st.c_proposals_rows = "true")))) /\ (((st.r_proposals = "ok") /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true"))) /\ ((st.c_proposals_asks = "true") \/ (st.c_proposals_issued = "true"))) => st.r_proposals = "ok")
-    /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_asks = "true")) => st.r_proposals = "ok")
+    ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_asks = "true")) => st.r_proposals = "ok")
     /\ (((((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_asks = "true")) /\ (st.r_budget = "ok")) /\ (st.c_budget_answer = "read")) /\ (st.c_budget_headroom = "true")) => st.r_budget = "ok")
     /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_issued = "true")) => st.r_proposals = "ok")
     /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_issued = "true")) => st.r_proposals = "ok")

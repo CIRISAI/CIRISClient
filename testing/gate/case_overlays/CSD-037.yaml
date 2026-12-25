@@ -1,5 +1,5 @@
 # CSD-037 (My keys): the members the prototype proposes; nothing the card says is changed.
-# The page asks for its owner and then for that owner's roster each time it opens. Refresh asks the same again: it is what a case presses.
+# The page asks nothing when it opens (gap no-read-on-entry); its Refresh asks the roster, after the owned nodes.
 # A home with one device answers the owner with no rows (seen on 0.7.8 in every run so far); no home has a second device on the roster
 # yet (given.yaml `second_device`), so the rows are written until one has.
 given:

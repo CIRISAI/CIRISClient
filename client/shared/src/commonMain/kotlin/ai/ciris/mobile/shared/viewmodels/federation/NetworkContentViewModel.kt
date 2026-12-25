@@ -1,14 +1,9 @@
 package ai.ciris.mobile.shared.viewmodels.federation
 
-import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.FederationContentResponse
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
-import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.viewmodels.BaseFederationViewModel
-import ai.ciris.mobile.shared.viewmodels.Reading
-import ai.ciris.mobile.shared.viewmodels.readingOf
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,9 +29,9 @@ enum class ContentStep { PICK_PEER, FETCH }
  * [loadPeers] is idempotent and re-runnable from the picker; [selectPeer]
  * + [backToPicker] move between steps.
  *
- * Each of its two reads has a state of its own (CSD-047): the peers' on the
- * first step, the fetch's on the second. Validation is client-side first
- * ([validateContentId]) so the user gets fast feedback on the SHA-256 hash form.
+ * Validation is client-side first ([validateContentId]) so the user gets
+ * fast feedback on the SHA-256 hash form. The backend re-validates and
+ * surfaces 4xx as exceptions; we surface those as [error] strings.
  */
 class NetworkContentViewModel(
     apiClient: CIRISApiClient,
@@ -49,10 +44,8 @@ class NetworkContentViewModel(
     private val _step = MutableStateFlow(ContentStep.PICK_PEER)
     val step: StateFlow<ContentStep> = _step.asStateFlow()
 
-    private val _peers = MutableStateFlow<Reading<List<LocalPeerState>>>(Reading.Idle)
-    val peers: StateFlow<Reading<List<LocalPeerState>>> = _peers.asStateFlow()
-
-    private var peerRead: Job? = null
+    private val _peers = MutableStateFlow<List<LocalPeerState>>(emptyList())
+    val peers: StateFlow<List<LocalPeerState>> = _peers.asStateFlow()
 
     private val _peerSearch = MutableStateFlow("")
     val peerSearch: StateFlow<String> = _peerSearch.asStateFlow()
@@ -68,20 +61,29 @@ class NetworkContentViewModel(
     private val _timeoutMs = MutableStateFlow(5_000)
     val timeoutMs: StateFlow<Int> = _timeoutMs.asStateFlow()
 
-    /** What came of the last fetch, which is about the content id and the peer it was asked for (CSD/5 L11). */
-    private val _content = MutableStateFlow<Reading<FederationContentResponse>>(Reading.Idle)
-    val content: StateFlow<Reading<FederationContentResponse>> = _content.asStateFlow()
+    /** The list of peers is being read. The shared [loading] is up while a fetch is out, too. */
+    private val _peersLoading = MutableStateFlow(false)
+    val peersLoading: StateFlow<Boolean> = _peersLoading.asStateFlow()
 
-    private var fetchJob: Job? = null
+    private val _fetching = MutableStateFlow(false)
+    val fetching: StateFlow<Boolean> = _fetching.asStateFlow()
+
+    private val _result = MutableStateFlow<FederationContentResponse?>(null)
+    val result: StateFlow<FederationContentResponse?> = _result.asStateFlow()
+
+    private val _contentIdError = MutableStateFlow<String?>(null)
+    val contentIdError: StateFlow<String?> = _contentIdError.asStateFlow()
 
     // ─── Public actions ──────────────────────────────────────────────────────
 
-    /** Asks for the peers anew: nothing of an earlier list stays drawn while it is out, or after it failed. */
     fun loadPeers() {
-        peerRead?.cancel()
-        _peers.value = Reading.Pending
-        peerRead = viewModelScope.launch {
-            _peers.value = readingOf { apiClient.listFederationPeers().peers }.servedEverywhere()
+        _peersLoading.value = true
+        viewModelScope.launch {
+            try {
+                runRead("listFederationPeers") { apiClient.listFederationPeers() }?.let { _peers.value = it.peers }
+            } finally {
+                _peersLoading.value = false
+            }
         }
     }
 
@@ -89,10 +91,23 @@ class NetworkContentViewModel(
         _peerSearch.value = q
     }
 
+    fun filteredPeers(): List<LocalPeerState> {
+        val q = _peerSearch.value.trim().lowercase()
+        val all = _peers.value
+        if (q.isEmpty()) return all
+        return all.filter { peer ->
+            peer.keyId.lowercase().contains(q) ||
+                (peer.aliasOverride?.lowercase()?.contains(q) == true)
+        }
+    }
+
     fun selectPeer(peer: LocalPeerState) {
-        letGoOfContent()
         _selectedPeer.value = peer
         _step.value = ContentStep.FETCH
+        // Reset fetch-side state when the peer changes so the previous
+        // result doesn't ghost into the new selection.
+        _result.value = null
+        _contentIdError.value = null
     }
 
     fun backToPicker() {
@@ -100,16 +115,14 @@ class NetworkContentViewModel(
     }
 
     fun setContentId(s: String) {
-        val typed = s.trim()
-        if (typed == _contentIdInput.value) return
-        letGoOfContent()
-        _contentIdInput.value = typed
-    }
-
-    /** The question changed: what the last fetch came to says nothing about the new one, and one still out is not drawn. */
-    private fun letGoOfContent() {
-        fetchJob?.cancel()
-        _content.value = Reading.Idle
+        _contentIdInput.value = s.trim()
+        _contentIdError.value = if (_contentIdInput.value.isEmpty()) {
+            null
+        } else if (!validateContentId(_contentIdInput.value)) {
+            "content.id.invalid"
+        } else {
+            null
+        }
     }
 
     fun setTimeout(ms: Int) {
@@ -121,16 +134,30 @@ class NetworkContentViewModel(
 
     fun fetch() {
         val peer = _selectedPeer.value ?: return
-        val cid = _contentIdInput.value
-        if (!validateContentId(cid)) return
+        val cid = _contentIdInput.value.trim()
+        if (!validateContentId(cid)) {
+            _contentIdError.value = "content.id.invalid"
+            return
+        }
+        _contentIdError.value = null
         // A tap while a fetch is in flight is the same tap twice: the button
         // disables itself, but its automation handler and any other caller do
         // not, so the guard lives here — one POST per fetch, atomically.
-        val before = _content.value
-        if (before == Reading.Pending || !_content.compareAndSet(expect = before, update = Reading.Pending)) return
-        fetchJob = viewModelScope.launch {
-            _content.value = fetchReading {
-                apiClient.fetchFederationContent(contentId = cid, peerKeyId = peer.keyId, timeoutMs = _timeoutMs.value)
+        if (!_fetching.compareAndSet(expect = false, update = true)) return
+        // `launchApi` returns before the fetch runs, so the flag was cleared
+        // immediately and the button never showed a fetch in flight. Clear it
+        // when the fetch actually ends.
+        viewModelScope.launch {
+            try {
+                runApi("fetchFederationContent") {
+                    apiClient.fetchFederationContent(
+                        contentId = cid,
+                        peerKeyId = peer.keyId,
+                        timeoutMs = _timeoutMs.value,
+                    )
+                }?.let { _result.value = it }
+            } finally {
+                _fetching.value = false
             }
         }
     }
@@ -144,36 +171,3 @@ class NetworkContentViewModel(
     /** Validate a SHA-256 content id (64-hex). */
     fun validateContentId(s: String): Boolean = HEX64_REGEX.matches(s)
 }
-
-/** The peers a search leaves: the ones whose key id or alias holds [search]. */
-internal fun peersMatching(peers: List<LocalPeerState>, search: String): List<LocalPeerState> {
-    val q = search.trim().lowercase()
-    if (q.isEmpty()) return peers
-    return peers.filter { peer ->
-        peer.keyId.lowercase().contains(q) ||
-            (peer.aliasOverride?.lowercase()?.contains(q) == true)
-    }
-}
-
-/**
- * One fetch, with what the device says of the peer it asked told apart from the device's own answers: a peer without the
- * bytes, and one that did not answer, are a no to this fetch, whatever status carries them (CSD-047 `content`).
- */
-internal suspend fun fetchReading(ask: suspend () -> FederationContentResponse): Reading<FederationContentResponse> {
-    var said: String? = null
-    val reading = readingOf {
-        try {
-            ask()
-        } catch (e: AnsweredError) {
-            said = SAID_OF_THE_PEER[e.refusal.detail]
-            throw e
-        }
-    }
-    return said?.let { Reading.NotAnswered(ReadFailure.Refused(it)) } ?: reading
-}
-
-/** The sentence for each `error` that says something of the peer. */
-internal val SAID_OF_THE_PEER = mapOf(
-    "CONTENT_MISS" to "network.content.error.not_found",
-    "FETCH_FAILED" to "network.content.error.not_answered",
-)

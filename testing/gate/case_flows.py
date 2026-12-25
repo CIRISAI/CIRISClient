@@ -34,32 +34,14 @@ says so in its result line):
 
     reads.<r>.answers.<name>   {status, body, keyed_on, carries: {<carried value>: v}}: said by the case proxy; or
                                {real: <thing>, carries: …}: the node's own answer, on a home that holds the thing
-                               (`given.yaml`); or {absent: <thing>, carries: …}: its own answer on a home without one; or
-                               {silent: <n>, carries: …}: no answer to the first n requests, then the node's own; or {never: "why"}
-    reads.<r>.asked            [open | start | <act id>]; an act named here may also DROP the read, which the page then asks again.
-                               `start`: the app asks it as it starts, so the run arms the answer, closes the app and starts it
-    reads.<r>.own              {<carried value>: v}: what the node's own answer carries on every home of a run, for `<r>=ok`
-    reads.<r>.quiet            true: an outcome the card says only by what is NOT drawn is run too, and judged with the rest of the page:
-                               what was drawn before is there still. Without it such a case is the card's debt (`view`)
-    reads.<r>.takes, writes.<w>.takes  seconds: how long the app itself goes on asking before it says that no answer came; and
-                               `answers.<name>.takes`, where it goes on asking over an answer
-    reads.<r>.here, writes.<w>.here  "how": the device's own doing (`via: local`), which a run can do for real: nothing is armed, and
-                               what the page draws after it is judged. Only `ok` and `done`: no run can make a device fail
+                               (`given.yaml`); or {absent: <thing>, carries: …}: its own answer on a home without one
+    reads.<r>.asked            [open | <act id>]; an act named here may also DROP the read, which the page then asks again
     reads.<r>.also             ["GET /route"]: other requests the card folds into this read, in its own words; one of them
                                is the read asked again too
     reads.<r>.answers.<name>.route  "GET /route": this answer is given to that one of the `also:` requests, not to the read's own
     reads.<r>.route, writes.<w>.route  "POST /v1/system/runtime/pause": the request as it is sent, where several members of the card
                                share one `via:` with a name in it (`/v1/system/runtime/{action}`)
-    reads.<r>.failed           all: the app falls back to the `also:` requests, so "no answer" is no answer to any of them; or {status, body}:
-                               an answer the app cannot use, given as often as it asks
-    reads.<r>.not_here         {why: [outcomes]}: outcomes of a read two cards share, which this page says in the other card's block
-    reads.<r>.with             {<other read>: <one of its `answers:`> | pending | failed}, on a page the app walks through by itself as it
-                               starts: what the node says to the other questions of that start. What is not named answers as `own:` says.
-                               An answer, a `pending:` and a `failed:` may name their own; "GET /route": {status, body} is a request that
-                               is no read of the card
-    reads.<r>.pending          {silent: true} or {status, body}: how the wait of such a page is made where the app asks again and again:
-                               no answer each time, or one that settles nothing. Else the node's own answer is held back
-    reads.<r>.unseen           "why": the page is never on the screen over an answer a case could give (it opens only over one the app had before)
+    reads.<r>.failed           all: the app falls back to the `also:` requests, so "no answer" is no answer to any of them
     reads.<r>.needs, writes.<w>.needs  <thing>: it is asked, or its control drawn, only on a home that holds the thing
     reads.<r>.only_with, writes.<w>.only_with  agent: only a device with the AI assistant serves this route, so all its cases
                                (no answer and a long wait too) are run there and nowhere else
@@ -73,42 +55,20 @@ says so in its result line):
                                drawn only in a state the home is not in (closing a window needs an open one)
     writes.<w>.then_press      [tags]: a step the app still asks for that the card does not have (a confirm), while the gap
                                that says so is open
-    writes.<w>.after           <other write>: the app sends this one by itself once the other was answered `done:`. The case presses what
-                               sends the first of such a chain, and the proxy answers the others `done:` beside it
-    writes.<w>.once            <other write>: its control can be pressed only once the other was answered `done:`. The case does that one
-                               first, by its own press, and the proxy answers it
     writes.<w>.sent_by         opener: the card asks first and the app does not: the press that opens the card's sheet sends it
     writes.<w>.never           "why": no run lets it through to the node, whatever is armed
-    reads.<r>.comes_by, writes.<w>.comes_by  "GET /route": the request the outcome comes back by on a computer, in the card's own words
-                               (a sign-in in the browser): the answer is given to it, and `via:` is another device's way
     local.<x>.example          a value the real node accepts (for a `done` case); {<kind>: value} where the answer's kind hangs on it
-    local.<x>.untyped          "why": the write goes without it, and no run types it
     local.<x>.filled_by        <thing>: on a home that holds it, the way in has filled this local already
     given.<name>               the thing (`given.yaml`) that makes this true of a home: a `per:` name of the card
                                ("there is a row"), or a route with an object's name in it ("there is such an object")
     tags.<id>                  [tags] the app draws for this instance today, where the card's `was:` cannot say it (a shared
-                               primitive builds the tag, so no Kotlin file the card names holds it); of a Choice also {<value>: [tags]},
-                               what is pressed for that value (a switch), or {<value>: {from: tag, press: [tags]}}, in the menu `from` opens
+                               primitive builds the tag, so no Kotlin file the card names holds it)
     opened_by                  {press: [tags], close: [tags]}: the card is a part of its page that another card's control
                                opens; `close` puts away what an earlier case left open
     about.<name>               what a name of the card's `context:` is in a run (`circle: community`)
-    words.<id>.<state>         [texts]: what the one old tag of this StateBlock reads in that state, where the card's `was:` is one tag
-                               whose text is the state (`txt_server_status`)
-    never."GET /route"         "why": a request that is no write of the card and that no run lets through either
-    leads_to.<act>             [Screens]: where the app goes when it leaves a page by this act of its own
-    by_itself                  [act ids]: what the app does by itself, where the card's words do not show it: no control is looked for
-    shares_tag.<id>            {<StateBlock>: [states]}: in these states the page draws this instance's tag for something else (the
-                               progress of a start, on the counts that stay after it), so that it is there says nothing then
-
-In an `example:` and in a `body:`, `<user>`, `<password>`, `<session>` and `<here>` are the run's own: the account it made on its home,
-a session of it, and the address its app is set to. They are typed or sent, and never written into the evidence.
 
 Two files beside the overlays belong to no card: `given.yaml`, the things a filled home holds, and `reach.yaml`, the
-pages that open from another page, one press deeper than the shell's own walk (nav_map), the pages before sign-in, whose
-cases come after all others and begin with a real sign-in and a sign-out through the app each, and the page a start passes
-through: its cases come last, and each closes the app, arms the answers and starts it. A page may need an answer the node of
-a run does not give (`answered:`): then the app is started with it, and the proxy gives it for as long as the cases of such
-pages run, to every request that the case itself does not answer.
+pages that open from another page, one press deeper than the shell's own walk (nav_map).
 
 The card parser is `packaging/check_csd5.py`'s (`Model`, `parse_guard`); nothing
 here reads a card another way.
@@ -119,7 +79,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
-import functools
 import json
 import re
 import time
@@ -139,26 +98,14 @@ OVERLAYS = _CFG.need("overlays")
 CASES_FILE = _CFG.need("cases")
 #: Members this prototype proposes. Stripped before the card's Model is built, so the gate's own
 #: reading of the card is unchanged by them.
-PROPOSED_READ = ("answers", "asked", "also", "comes_by", "failed", "here", "needs", "not_here", "only_with", "own", "pending", "quiet", "route", "takes",
-                 "unseen", "with")
-PROPOSED_WRITE = ("after", "comes_by", "done", "first", "here", "refused", "then_press", "sent_by", "needs", "never", "once", "only_with", "route", "takes")
-PROPOSED_LOCAL = ("example", "filled_by", "untyped")
+PROPOSED_READ = ("answers", "asked", "also", "failed", "needs", "only_with", "route")
+PROPOSED_WRITE = ("done", "first", "refused", "then_press", "sent_by", "needs", "never", "only_with", "route")
+PROPOSED_LOCAL = ("example", "filled_by")
 #: Typed into a text Field when the proxy answers the write itself (the node never reads it).
 PLACEHOLDER = "csd-case"
 #: Sent as the refusal's words, so "drawn with its reason" can be looked for on screen.
 REFUSAL_WORDS = "case-proxy refusal 7f3a"
 PENDING_HOLD = 5.0
-#: How long an answer is held back that must not come before a start is judged (it is let go when the case ends), and how long a
-#: start may take to show what its case is about.
-START_HOLD, START_MOST = 600.0, 45.0
-SLOW = 300.0      # a case that may take longer than this runs only by its name
-ANSWER_MOST = 60.0      # how long the node's own answer is waited for before the page is read
-#: What a `state_…` tag says. Such a text is no secret, though the tag may be called `state_duty_token`.
-STATE_WORDS = frozenset({"idle", "loading", "error", "failed", "refused", "empty", "populated"})
-#: Armed where a case is the device's own doing: no app asks it, and what is asked is recorded from then on.
-NOTHING = ("GET", "/nothing-is-armed")
-#: The run's own words an overlay may name in an `example:` or a `body:`.
-RUN_WORDS = re.compile(r"<(user|password|session|here)>")
 
 # reasons a case is underivable, by the member that is missing (the grouping key)
 R_CSD5 = "csd:inputs"            # the card is not a CSD/5 card
@@ -222,8 +169,6 @@ class Card:
     have: frozenset = frozenset()                    # the things the run's home holds
     build: str = ""                                  # node | agent: the device of the run, when it is known
     opened_by: dict = field(default_factory=dict)    # {"press": [tags], "close": [tags]}: another card's control opens this part
-    never: dict = field(default_factory=dict)        # {"GET /route": why}: no write of the card, and let through by no run either
-    leads_to: dict = field(default_factory=dict)     # {act: [Screens]}: where the app goes when it leaves this page by itself
     ways: dict = field(default_factory=dict)         # the ways found so far (`_way`), one search for many cases
 
     @property
@@ -299,46 +244,16 @@ def _no_bare_on(doc, name: str):
     return doc
 
 
-def _reach() -> dict:
-    """`reach.yaml`: {Screen: {from, press, back, signed_out, start, answered}}. Read once: every case asks it about many pages."""
-    p = OVERLAYS / "reach.yaml"
-    return _read_yaml(p, p.stat().st_mtime_ns) if p.exists() else {}
-
-
-@functools.lru_cache(maxsize=8)
-def _read_yaml(path: Path, _changed: int) -> dict:
-    import yaml
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-
-
-def signed_out() -> dict:
-    """The pages before sign-in: those whose walk signs out (`signed_out: true`), and those that open from one of them."""
-    more, out = _reach(), {}
-    for _ in more:
-        out.update({s: how for s, how in more.items() if how.get("signed_out") or how.get("from") in out})
-    return out
-
-
-def started() -> set[str]:
-    """The pages the app walks through by itself as it starts (`start: true`)."""
-    return {s for s, how in _reach().items() if how.get("start")}
-
-
-def answered(screen: str) -> dict:
-    """{"GET /route": answer}: what the node has to say for this page to be there, and for the pages it opens from."""
-    more = _reach()
-    how = more.get(screen) or {}
-    return {**(answered(how["from"]) if how.get("from") in more else {}), **(how.get("answered") or {})}
-
-
 def deeper(hops: dict) -> dict:
     """`hops` with the pages of `reach.yaml` added: each opens from a page that has a walk already, by the presses named there."""
-    more, out = _reach(), dict(hops)
+    import yaml
+    p, out = OVERLAYS / "reach.yaml", dict(hops)
+    more = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
     for _ in more:                                            # a page may open from another page of this file
         for screen, how in more.items():
             start = [] if "from" not in how else out.get(how["from"])
             if screen not in out and start is not None:
-                out[screen] = [*start, *(how.get("press") or [])]
+                out[screen] = [*start, *how["press"]]
     return out
 
 
@@ -351,13 +266,11 @@ def load_card(card_id: str, overlay: Path | None = None, reg: dict | None = None
         blocks = csd5.read_blocks(path)
     except csd5.CardError as e:
         return Card(card_id, path, text, None, {}, {}, why=str(e))
-    whole, given, tags, opened_by, never, words, leads_to, shares, itself = False, {}, {}, {}, {}, {}, {}, {}, []
+    whole, given, tags, opened_by = False, {}, {}, {}
     have = frozenset((about or {}).get("have") or ())
     if overlay is not None:
         ov = _no_bare_on(yaml.safe_load(overlay.read_text(encoding="utf-8")) or {}, overlay.name)
         given, tags, opened_by, about = dict(ov.get("given") or {}), dict(ov.get("tags") or {}), dict(ov.get("opened_by") or {}), {**(ov.get("about") or {}), **(about or {})}
-        never, words, leads_to, shares = (dict(ov.get(k) or {}) for k in ("never", "words", "leads_to", "shares_tag"))
-        itself = list(ov.get("by_itself") or [])
         unknown = sorted(set(given.values()) - set(things()))
         if unknown:
             raise SystemExit(f"{overlay.name}: given names {unknown}, which given.yaml does not describe")
@@ -388,53 +301,17 @@ def load_card(card_id: str, overlay: Path | None = None, reg: dict | None = None
         if not named:
             raise SystemExit(f"{overlay.name}: tags names `{name}`, which {card_id} does not draw")
         for inst in [i for i in named if i["primitive"] == "Action"] or named:
-            if isinstance(drawn, dict):
-                inst["_picked_by"] = {_val(k): list(v["press"] if isinstance(v, dict) else v) for k, v in drawn.items()}
-                inst["_menu"] = {_val(k): v["from"] for k, v in drawn.items() if isinstance(v, dict)}
-            else:
-                inst["_drawn_as"] = list(drawn)
-    for name, said in words.items():
-        sb = next((i for i in model.instances if i["id"] == name and i["primitive"] == "StateBlock"), None)
-        if sb is None or not isinstance(sb.get("was"), str) or set(said) - set(sb["_states"]):
-            raise SystemExit(f"{overlay.name}: words names `{name}`, which is no StateBlock of {card_id} with one old tag, or a state it does not have")
-        sb["_said_as"] = {st: [texts] if isinstance(texts, str) else list(texts) for st, texts in said.items()}
-    states = {i["id"]: set(i.get("_states") or ()) for i in model.instances if i["primitive"] == "StateBlock"}
-    for name, where in shares.items():
-        inst = next((i for i in model.instances if i["id"] == name), None)
-        if inst is None or any(set(sts) - states.get(sb, set()) for sb, sts in where.items()):
-            raise SystemExit(f"{overlay.name}: shares_tag names `{name}: {where}`, and {card_id} has no such instance or state")
-        inst["_shares"] = where
+            inst["_drawn_as"] = list(drawn)
     for group in ("reads", "writes"):
         for name, got in extras[group].items():
             if got.get("only_with", "agent") != "agent":
                 raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.only_with is `{got['only_with']}`; it can only be `agent`")
-            read = model.reads.get(name) if group == "reads" and model is not None else None
-            outcomes = {"ok", "failed", "loading"} | {str(v) for c in ((read or {}).get("carries") or {}).values() for v in c.get("values") or []} | {
-                st for i in (model.instances if read else []) if i["primitive"] == "StateBlock" and i.get("of") == name for st in i.get("_states", {})}
-            if odd := sorted({o for os in (got.get("not_here") or {}).values() for o in os} - outcomes):
-                raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.not_here names {odd}, which are no outcomes of it")
-            if got.get("failed", "all") != "all" and not isinstance(got["failed"], dict):
-                raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.failed is `{got['failed']}`; it can only be `all`, or an answer")
-            if (came := got.get("comes_by")) and came.split(" ", 1)[1] not in text:
-                raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.comes_by `{came}` is no request the card names")
+            if got.get("failed", "all") != "all":
+                raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.failed is `{got['failed']}`; it can only be `all`")
             unknown = [a for a in got.get("first") or [] if not any(i["id"] == a and i["primitive"] == "Action" for i in model.instances)]
             if unknown:
                 raise SystemExit(f"{overlay and overlay.name}: {group}.{name}.first names {unknown}, which are no acts of {card_id}")
-    card = Card(card_id, path, text, model, blocks, extras, overlay, whole, given=given, have=have, build=(about or {}).get("mode") or "", opened_by=opened_by, never=never, leads_to=leads_to)
-    ways_out = [i for i in model.instances if i["primitive"] == "Action" and i.get("effect") and all(isinstance(e, dict) and set(e) == {"leave"} for e in i["effect"])]
-    if set(leads_to) - {i["id"] for i in ways_out}:
-        raise SystemExit(f"{overlay and overlay.name}: leads_to names {sorted(leads_to)}, and only {[i['id'] for i in ways_out]} leave {card_id}")
-    if card.screen in started():                              # nobody presses the way through a page that the app walks through by itself
-        for act in [i for i in model.instances if i["primitive"] == "Action"]:
-            act["_leaves"] = act in ways_out
-            act["_itself"] = act["_leaves"] or _opens(model, act) or _by_itself(card, act)
-    sent_on = {w for w in extras["writes"] if _sent_before(card, w)}      # and nobody presses what the app sends or does after another answer
-    if set(itself) - {i["id"] for i in model.instances if i["primitive"] == "Action" and not i.get("was")}:
-        raise SystemExit(f"{overlay and overlay.name}: by_itself names {itself}, and not all of them are acts of {card_id} without a tag of their own")
-    for act in [i for i in model.instances if i["primitive"] == "Action"]:
-        if act["id"] in [*leads_to, *itself] or any(isinstance(e, dict) and e.get("issue") in sent_on for _, effs in model._effects(act) for e in effs or []):
-            act["_itself"] = True
-    return card
+    return Card(card_id, path, text, model, blocks, extras, overlay, whole, given=given, have=have, build=(about or {}).get("mode") or "", opened_by=opened_by)
 
 
 # ─── cases ───────────────────────────────────────────────────────────────────
@@ -489,7 +366,6 @@ class Check:
     value: str | None = None  # for a derived StateBlock root: the tag's text must be this state
     where: str = ""           # file:line in the card
     root: str | None = None   # the derived root tag whose text carries `value`
-    said: tuple[str, list[str]] | None = None   # the one old tag of the block, and what it reads in this state
 
     def tags(self) -> str:
         return " | ".join(p.replace("\\", "").replace(".+", "*") for p in self.patterns)
@@ -512,21 +388,14 @@ class Plan:
     picks: list[tuple[str, list[str], str]] = field(default_factory=list)   # (local, the option's tag patterns, the option)
     way: list[tuple] = field(default_factory=list)      # what is pressed, picked and typed first, so that the trigger's control is there
     words: dict = field(default_factory=dict)      # local -> the text typed into it on the way
-    beside: list[tuple] = field(default_factory=list)   # (verb, path): gets no answer either while the case is armed; (verb, path, answer): this one
+    beside: list[tuple[str, str]] = field(default_factory=list)   # requests that get no answer either while the case is armed
     given: set = field(default_factory=set)        # the things the home must hold for this run
     rest: dict = field(default_factory=dict)       # every local as it stands when the trigger comes
     reason: dict | None = None                     # {"id":..., "words":...} that must be on screen
     hold: bool = False                             # the pending case: checked while the answer is held back
     then: list[dict] = field(default_factory=list)  # the closed parts of the page the outcome is drawn in, opened once it was asked
-    stands: list[Check] = field(default_factory=list)   # the rest of the page, where an outcome is said only by what is not drawn
     notes: list[str] = field(default_factory=list)
     indistinct: list[str] = field(default_factory=list)
-    takes: dict = field(default_factory=dict)      # {"most": seconds, "while": [tag patterns]}: the app goes on asking while one of these is drawn
-    times: int | None = None                       # the answer is given to the first so many requests, then the node's own
-    left_by: list[str] = field(default_factory=list)    # the acts by which the app itself leaves the page over this outcome
-    sends: list[tuple] = field(default_factory=list)    # (write, verb, path): what the app sends by itself after this outcome
-    lead: object = None                            # the Plan of the write that is done first, by its own press (`once:`)
-    end: dict = field(default_factory=dict)        # every local as the outcome of a write leaves it
 
     def key(self) -> str:
         return json.dumps([self.screen, self.verb, self.path, self.answer, self.trigger, [c.what for c in self.expect],
@@ -562,8 +431,7 @@ def _state_check(card: Card, sb: dict, st: str) -> Check:
     olds = was.get(st) or []                                     # one old tag, or a list of them (CSD-011, CSD-020, CSD-031)
     # the state's own tag (`state_contacts_list__error`), beside the root whose value names it
     pats = [csd5.tag_pattern(t) for t in ([derived[st]] if derived.get(st) else []) + ([olds] if isinstance(olds, str) else olds)]
-    said = (csd5.tag_pattern(sb["was"]), sb["_said_as"][st]) if st in (sb.get("_said_as") or {}) else None
-    return Check(f"{sb['id']} in state `{st}`", pats, value=st, root=root, said=said,
+    return Check(f"{sb['id']} in state `{st}`", pats, value=st, root=root,
                  where=card.line(rf"^\s*{re.escape(st)}:\s.*{re.escape(sb.get('of') or '')}", rf"\bid:\s*{re.escape(sb['id'])}\b"))
 
 
@@ -604,7 +472,7 @@ def _old_option(choice: dict, option: str) -> list[str]:
 def _option(m, choice: dict, option: str) -> list[str]:
     """The tags this option of a Choice has: the card's own, and what the client drew before."""
     own = [csd5.tag_pattern(t) for _, t in m.tags(choice) if t.endswith(f".{option}")]
-    return own + _old_option(choice, option) + [csd5.tag_pattern(t) for t in (choice.get("_picked_by") or {}).get(option) or []] if own else []
+    return own + _old_option(choice, option) if own else []
 
 
 def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = None, new: frozenset | set = frozenset()):
@@ -654,8 +522,7 @@ def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = No
         if inst["primitive"] == "StateBlock":
             for st, g in inst.get("_states", {}).items():
                 if ev(g, env) is not False and ev(inst["_present"], env) is not False:
-                    also = [p for i in m.instances if st in (i.get("_shares") or {}).get(inst["id"], ()) for p in _patterns(m, i)]
-                    there.update({p: f"{inst['id']} in state `{st}`" for p in [*_state_check(card, inst, st).patterns, *also]})
+                    there.update({p: f"{inst['id']} in state `{st}`" for p in _state_check(card, inst, st).patterns})
         elif ev(inst["_present"], env) is not False and not _by_itself(card, inst):
             there.update({p: f"{inst['primitive']} {inst['id']}" for p in _patterns(m, inst)})
     for chk in forbid:
@@ -664,23 +531,6 @@ def _view_for(card: Card, env: dict, touched: set[str], before: dict | None = No
             indistinct.append(f"{chk.what} shares its tag ({Check('', both).tags()}) with {there[both[0]]}, which may be drawn: this run cannot tell them apart")
             chk.patterns = [p for p in chk.patterns if p not in both]
     return expect, one_of, forbid, indistinct
-
-
-def _view_of_a_quiet_page(card: Card, plan: Plan, env: dict, touched: set[str]) -> None:
-    """For a read whose outcome no instance is tied to while a write may be on its way: nobody pressed anything, so none is. Then
-    the line that says why a control is off counts too (`enabled:` with a `reason:`), and an outcome the card says only by what is
-    NOT drawn (a line that goes when its read got no answer) is judged with the rest of the page standing beside it."""
-    m = card.model
-    quiet = {**{n: m.init[n] for n in m.slots if m.kind[n] == "write"}, **env}
-    plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, quiet, touched)
-    for act in m.instances:
-        if act["primitive"] == "Action" and act.get("reason") and not act.get("per") and csd5.guard_names(act["_enabled"]) & touched and ev(act["_present"], quiet) is True:
-            why, on = Check(f"the line that says why {act['id']} is off", _patterns(m, act, "reason"), where=_inst_check(card, act).where), ev(act["_enabled"], quiet)
-            if on is not None and why.patterns:
-                (plan.forbid if on else plan.expect).append(why)
-    if not plan.expect and not plan.one_of and any(c.patterns for c in plan.forbid):
-        plan.stands = [_inst_check(card, i) for i in m.instances if i["primitive"] != "StateBlock" and not i.get("per") and not _by_itself(card, i)
-                       and not csd5.guard_names(i["_present"]) & touched and ev(i["_present"], quiet) is True and _patterns(m, i)]
 
 
 def _route(card: Card, group: str, name: str):
@@ -743,18 +593,13 @@ def _on_opening(m, act: dict, read: str) -> bool:
     return read in csd5.guard_names(act["_present"]) and ev(act["_present"], {**_base_env(m), read: "idle"}) is not False
 
 
-def _opens(m, act: dict) -> bool:
-    """Does the app take this act by itself as the screen opens? Then it asks all it asks that way, not only the read it waits for."""
-    return any(isinstance(e, dict) and e.get("ask") in m.reads and _on_opening(m, act, e["ask"]) for e in act.get("effect") or [])
-
-
 def _opened_env(m) -> dict:
     """The screen at rest as its own opening leaves it: what an act the app takes by itself sets is set before anybody presses
     anything (`{id: list, …, effect: [{set: {keyed: true}}, {ask: roster}]}`)."""
     env = _base_env(m)
     for act in m.instances:
         effects = [e for e in act.get("effect") or [] if isinstance(e, dict)] if act["primitive"] == "Action" else []
-        if effects and _opens(m, act):
+        if any(e.get("ask") in m.reads and _on_opening(m, act, e["ask"]) for e in effects):
             env.update({k: _val(v) for e in effects for k, v in (e.get("set") or {}).items()})
     return env
 
@@ -766,118 +611,6 @@ def _asked_before(m, way: list) -> set[str]:
     led = {id(s[1]) for s in way if s[0] == "press"}
     return {e["ask"] for a in acts for e in a.get("effect") or [] if isinstance(e, dict) and e.get("ask") in m.reads
             and (id(a) in led or ev(a["_present"], rest) is not False)}
-
-
-def _still_out(card: Card, name: str, most: int, env: dict) -> dict:
-    """How a run knows that the app is still asking: what the card draws while this read or write is out, and not once it failed."""
-    m, tags = card.model, []
-    out, over = {**env, name: "pending"}, {**env, name: "failed"}
-    for inst in m.instances:
-        if inst["primitive"] == "StateBlock":
-            tags += [p for st, g in inst.get("_states", {}).items() if ev(g, out) is True and ev(g, over) is False for p in _state_check(card, inst, st).patterns]
-        elif inst["primitive"] != "Action" and name in csd5.guard_names(inst["_present"]) and ev(inst["_present"], out) is True and ev(inst["_present"], over) is False:
-            tags += _patterns(m, inst)
-    return {"most": most, "while": tags}
-
-
-def _silence(card: Card, read: str, state: str, case: Case) -> dict:
-    """What the proxy says so that a read of a start waits (`pending`), or ends with no usable answer (`failed`)."""
-    said = (card.extras["reads"].get(read) or {}).get(state)
-    if isinstance(said, dict) and not said.get("silent"):
-        return _wire(said, case)[0]
-    return {"kind": "drop"} if said or state == "failed" else {"kind": "pass", "delay": START_HOLD}
-
-
-def _with(said) -> dict:
-    """The `with:` of an answer, of a `pending:` or of a `failed:` that has one."""
-    return dict(said.get("with") or {}) if isinstance(said, dict) else {}
-
-
-def _beside(card: Card, wants: dict, case: Case) -> tuple[list[tuple], dict]:
-    """(what the proxy says to the other questions of this start, what each of those reads is then), for a `with:`."""
-    out, said = [], {}
-    for read, name in wants.items():
-        if " " in read:
-            out.append((*read.split(" ", 1), _wire(name, case)[0]))
-            continue
-        more = card.extras["reads"].get(read) or {}
-        answer = (more.get("answers") or {}).get(name)
-        if read not in card.model.reads or answer is None and name not in ("pending", "failed"):
-            raise SystemExit(f"{card.overlay and card.overlay.name}: `with: {{{read}: {name}}}` names no answer of a read of {card.id}")
-        if answer is None:
-            armed, is_then = _silence(card, read, name, case), {read: name}
-        else:
-            armed, is_then = _wire(answer, case)[0], {read: "ok", **{f"{read}.{k}": _val(v) for k, v in (answer.get("carries") or {}).items()}}
-        more_out, more_said = _beside(card, _with(answer or more.get(name)), case)
-        out, said = out + more_out, {**more_said, **said}
-        out, said[read] = [*out, (*_route(card, "reads", read), armed)], is_then
-    return out, said
-
-
-def _walks_through(card: Card, said: dict) -> dict:
-    """Where the app's own acts have come to, one after the other from the start on: each read it asks is what `said` has for it,
-    or what the node of a run answers by itself (`own:`)."""
-    m, env = card.model, {**_base_env(card.model), **{r: "idle" for r in card.model.reads}}
-    acts = [a for a in m.instances if a["primitive"] == "Action" and _by_itself(card, a)]
-    while asked := {e["ask"] for a in acts if ev(a["_present"], env) is True for e in a.get("effect") or [] if isinstance(e, dict) and env.get(e.get("ask")) == "idle"}:
-        for r in asked:
-            own = (card.extras["reads"].get(r) or {}).get("own") or {}
-            env.update(said.get(r) or {r: "ok", **{f"{r}.{k}": _val(v) for k, v in own.items()}})
-    return env
-
-
-def _sent_before(card: Card, write: str) -> list[str]:
-    """The writes that come before this one where the app sends it by itself (`after:`), from the one a press sends on."""
-    out: list[str] = []
-    while first := (card.extras["writes"].get(out[0] if out else write) or {}).get("after"):
-        if first not in card.model.writes or first in (*out, write):
-            raise SystemExit(f"{card.overlay and card.overlay.name}: writes.{out[0] if out else write}.after names `{first}`, which is no other write of {card.id}")
-        out.insert(0, first)
-    return out
-
-
-def _issued_by(m, write: str) -> tuple[dict, dict, list]:
-    """(the act or sheet that sends this write, the `issue:`, what it does before)."""
-    return next((i, e, [x for x in effs[:n] if isinstance(x, dict)]) for i in m.instances for _, effs in m._effects(i)
-                for n, e in enumerate(effs or []) if isinstance(e, dict) and e.get("issue") == write)
-
-
-def _does(m, env: dict, effects: list) -> dict:
-    """`env` after these effects set what they set."""
-    env = {**env}
-    for e in [e for e in effects if isinstance(e, dict)]:
-        env.update({k: _val(v) for k, v in (e.get("set") or {}).items()})
-        if e.get("toggle"):
-            env[e["toggle"]] = "false" if env.get(e["toggle"]) == "true" else "true"
-    return _alive(m, env)
-
-
-def _offered(m, act: dict, env: dict) -> bool:
-    """Would the app do this act of its own now, with no write under way?"""
-    return ev(act["_present"], {**{w: "idle" for w in m.writes}, **env}) is True
-
-
-def _in_turn(card: Card, writes: list[str], env: dict) -> dict | None:
-    """The page as the last of `writes` is sent, each before it answered `done`; None where the app would not go on to it."""
-    m = card.model
-    for n, write in enumerate(writes):
-        act, issue, pre = _issued_by(m, write)
-        if n and not _offered(m, act, env):
-            return None
-        env = _does(m, env, pre + (list(issue.get("on_ok") or []) if write != writes[-1] else []))
-    return env
-
-
-def _goes_on(card: Card, write: str, env: dict) -> tuple[list[str], str]:
-    """(writes, act): what the app sends by itself after this one was answered `done`, and the act by which it leaves the page then."""
-    m, sent = card.model, []
-    while nxt := next((w for w, more in card.extras["writes"].items() if more.get("after") == (sent or [write])[-1] and _offered(m, _issued_by(m, w)[0], env)), None):
-        _, issue, pre = _issued_by(m, nxt)
-        env, sent = _does(m, env, pre + list(issue.get("on_ok") or [])), [*sent, nxt]
-        if any(isinstance(e, dict) and e.get("leave") for e in issue.get("on_ok") or []):
-            return sent, ""
-    leaves = [a for a in m.instances if a["primitive"] == "Action" and _by_itself(card, a) and any(isinstance(e, dict) and e.get("leave") for e in a.get("effect") or [])]
-    return sent, next((a["id"] for a in leaves if _offered(m, a, env)), "")
 
 
 def _pressed(m, act_id: str | None, rest: dict) -> dict:
@@ -1002,18 +735,14 @@ def _asks(act: dict, read: str, asked: list | None = None) -> bool:
 def _read_trigger(card: Card, read: str):
     """An act that asks the read from a control always on screen, else opening the screen."""
     m = card.model
-    if card.screen in started():
-        return {"start": True}
     asked = (card.extras["reads"].get(read) or {}).get("asked")
     acts = [i for i in m.instances if i["primitive"] == "Action" and (not i.get("per") or card.there(i["per"])) and _asks(i, read, asked)]
     if asked:
         acts = [a for a in acts if a["id"] in asked]
         if "open" in asked and not acts:
             return {"open": True}
-        if "start" in asked:
-            return {"start": True}
     # an act whose own `present:` is undecided at rest is not a trigger this module can count on
-    by_itself = [a for a in acts if _opens(m, a) or (_by_itself(card, a) and ev(a["_present"], _base_env(m)) is not False)]
+    by_itself = [a for a in acts if _on_opening(m, a, read) or (_by_itself(card, a) and ev(a["_present"], _base_env(m)) is not False)]
     # a row's own guard names facts of the row, which this module does not know: the driver says so when no row offers it
     rest = _opened_env(m)
     sure = [a for a in acts if a not in by_itself and (ev(a["_present"], rest) is True or (a.get("per") and ev(a["_present"], rest) is not False))]
@@ -1061,9 +790,7 @@ def _typed_text(card: Card, name: str, real: bool, kind: str = "") -> str | None
     ex = (card.extras["local"].get(name) or {}).get("example")
     if isinstance(ex, dict):
         ex = ex.get(kind) if real else ex.get(kind, next(iter(ex.values()), None))
-    if ex is None or (not real and RUN_WORDS.search(str(ex))):  # the run's own words are for its own node, and for nobody else
-        return None if real else PLACEHOLDER
-    return str(ex)
+    return str(ex) if ex is not None else None if real else PLACEHOLDER
 
 
 def _answer_for(card: Card, read: str, fits, rest: dict):
@@ -1126,21 +853,12 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         if read not in m.reads:
             return Underivable(case, R_MEMBER, f"`{case.member}` is not a read of the card")
     if read is not None:
-        came = (card.extras["reads"].get(read) or {}).get("comes_by")
-        via = tuple(came.split(" ", 1)) if came else _route(card, "reads", read)
-        here = (card.extras["reads"].get(read) or {}).get("here") if via is None and case.outcome == "ok" else None
-        if here:
-            via = NOTHING
+        via = _route(card, "reads", read)
         if via is None:
             v = m.reads[read].get("via")
             return Underivable(case, R_VIA, f"reads.{read}.via" + (" is `local`: no route to answer for" if v == "local" else " is missing"))
         if card.elsewhere("reads", read):
             return Underivable(case, R_BUILD, card.elsewhere("reads", read))
-        for why, outcomes in ((card.extras["reads"].get(read) or {}).get("not_here") or {}).items():
-            if case.outcome in outcomes:
-                return Underivable(case, R_BUILD, f"reads.{read}: {case.outcome} is not drawn by this card on `{screen}`: {why}")
-        if unseen := (card.extras["reads"].get(read) or {}).get("unseen"):
-            return Underivable(case, R_TRIGGER, f"read `{read}`: {unseen}")
         if card.needs("reads", read):
             return Underivable(case, R_GIVEN, card.needs("reads", read))
         if "{" in via[1] and not card.there(via[1]):
@@ -1165,22 +883,18 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         plan = Plan(case, screen or "", via[0], via[1], {}, trig, rest=rest, way=way)
         plan.given |= ({card.there(via[1]), card.there(trig.get("per")), more.get("needs")} | {card.there(s[1].get("per")) for s in way}) - {None}
         touched = {read} | {s for s in m.slots if s.startswith(read + ".")}
-        by_start, wants, takes = screen in started(), dict(more.get("with") or {}), more.get("takes") if case.outcome == "failed" else None
         if case.kind == "read" and "." not in case.member and case.outcome == "failed":
             env[read] = "failed"
-            plan.answer = _silence(card, read, "failed", case)
-            wants.update(_with(more.get("failed")))
-            if more.get("failed") == "all":
+            plan.answer = {"kind": "drop"}
+            if more.get("failed"):
                 plan.beside = [(v, p) for v, p in (a.split(" ", 1) for a in more.get("also") or [])]
         elif case.kind == "read" and "." not in case.member and case.outcome == "ok":
             env[read] = "ok"
-            env.update({f"{read}.{k}": _val(v) for k, v in (more.get("own") or {}).items()})
-            plan.answer = {"kind": "none"} if here else {"kind": "pass"}
+            plan.answer = {"kind": "pass"}
         elif case.kind == "state" and csd5.load_registry(_CFG.registry)["states"].get(case.outcome, {}).get("outcome") == "pending":
             env[read] = "pending"
-            plan.answer = _silence(card, read, "pending", case) if by_start else {"kind": "pass", "delay": PENDING_HOLD}
-            plan.hold = not by_start                          # a start is judged while it waits, and the answer let go when the case ends
-            wants.update(_with(more.get("pending")))
+            plan.answer = {"kind": "pass", "delay": PENDING_HOLD}
+            plan.hold = True
         else:
             if case.kind == "state":
                 got = _answer_for(card, read, lambda _, env: ev(sb["_states"][case.outcome], env) is True, pressed)
@@ -1192,10 +906,6 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
             if got is None:
                 return Underivable(case, R_ANSWER, f"reads.{read}.answers: the card does not say what the node sends for {want} (a status, a body, and the carried values it means)")
             name, a, env = got
-            wants.update(_with(a))
-            takes = a.get("takes")
-            if a.get("never"):
-                return Underivable(case, R_NEVER, f"reads.{read}.answers.{name}: {a['never']}")
             if a.get("fixture"):
                 return Underivable(case, R_GIVEN, f"reads.{read}.answers.{name} names fixture `{a['fixture']}`, which this prototype does not run")
             if "real" in a or "absent" in a:                  # the node's own answer, on a home that holds the thing, or holds none
@@ -1207,8 +917,6 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
                     return Underivable(case, R_GIVEN, f"reads.{read}.answers.{name}: this home holds a `{a['absent']}`")
                 plan.answer = {"kind": "pass"}
                 plan.given |= {a["real"]} if "real" in a else set()
-            elif a.get("silent"):
-                plan.answer, plan.times = {"kind": "drop"}, int(a["silent"])
             elif "refused" in name and not a.get("keyed_on"):
                 return Underivable(case, R_KEYED, f"reads.{read}.answers.{name}.keyed_on")
             else:
@@ -1226,34 +934,19 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
             if text is None:
                 return Underivable(case, R_EXAMPLE, f"local.{name}.example: `{read}` is asked over typed words, this case is the REAL node's answer, and the card gives no words the node knows")
             plan.words[name] = text
-        if by_start:
-            beside, said = _beside(card, wants, case)
-            plan.beside += beside
-            said[read] = {k: v for k, v in env.items() if k == read or k.startswith(read + ".")}
-            env, waiting = _walks_through(card, said), _walks_through(card, {**said, read: {read: "pending"}})
-            if env[read] == "idle":
-                return Underivable(case, R_TRIGGER, f"reads.{read}: on this start the app's own acts never come to ask it")
-            out = [a for a in m.instances if a.get("_leaves") and ev(a["_present"], env) is True]
-            if out and any(ev(a["_present"], waiting) is True for a in out):
-                return Underivable(case, R_VIEW, f"`{out[0]['id']}` leaves {screen} on this start whatever `{read}` comes to: nothing of it can be read there. Proposed: reads.{read}.with")
-            plan.left_by = [a["id"] for a in out]
-        plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched) if not plan.left_by else ([], [], [], [])
-        if not plan.expect and not plan.one_of and not by_start and (opened := _opens_to(card, env, touched)):
+        plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched)
+        if not plan.expect and not plan.one_of and (opened := _opens_to(card, env, touched)):
             presses, env = opened
             plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched)
             seen_as = [t for c in plan.expect + plan.one_of for t in [*c.patterns, *([c.root] if c.root else [])]]
             plan.then = [{"tags": _patterns(m, a), "shows": _patterns(m, presses[n + 1]) if n + 1 < len(presses) else seen_as, "card_act": a["id"]}
                          for n, a in enumerate(presses)]
-        if not plan.expect and not plan.one_of and more.get("quiet"):
-            _view_of_a_quiet_page(card, plan, env, touched)
-        if takes:
-            plan.takes = _still_out(card, read, int(takes), env)
         shown = [i for i in m.instances if i["primitive"] != "Action"]
         if plan.answer == {"kind": "pass"} and shown and all(i.get("per") for i in shown):
             if not card.there(shown[0]["per"]):
                 return Underivable(case, R_GIVEN, f"the whole card is drawn over a `{shown[0]['per']}`: {card.owes(shown[0]['per'])}")
             plan.given.add(card.there(shown[0]["per"]))
-        if not plan.expect and not plan.one_of and not plan.stands and not plan.left_by:
+        if not plan.expect and not plan.one_of:
             return Underivable(case, R_VIEW, f"csd:view: no instance's guard is decided by `{read}` = `{env.get(read)}` (the outcome is drawn nowhere the card says)")
         return plan
 
@@ -1297,18 +990,11 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         return Underivable(case, R_MEMBER, f"`{case.member}` = `{outcome}` is not done, refused or failed")
     w = m.writes[write]
     via = _route(card, "writes", write)
-    more = card.extras["writes"].get(write) or {}
-    here = more.get("here") if via is None and outcome == "done" else None
-    if here:
-        via = NOTHING
     if via is None:
-        if more.get("never"):
-            return Underivable(case, R_NEVER, f"`{write}` is never run: {more['never']}")
         return Underivable(case, R_VIA, f"writes.{write}.via" + (" is `local`" if w.get("via") == "local" else " is missing"))
-    if more.get("comes_by"):
-        via = tuple(more["comes_by"].split(" ", 1))
     if not cands:
         return Underivable(case, R_TRIGGER, f"csd:acts: nothing issues write `{write}`")
+    more = card.extras["writes"].get(write) or {}
     if card.elsewhere("writes", write):
         return Underivable(case, R_BUILD, card.elsewhere("writes", write))
     kinds = list(cands[0][2].get("_ok_kinds") or {})
@@ -1328,12 +1014,6 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
     real = outcome == "done" and not (says and "real" not in says)                 # the node itself answers, so it must like what is sent
     if "{" in via[1] and not card.there(via[1]):
         return Underivable(case, R_GIVEN, f"writes.{write}.via `{via[1]}` names an object: {card.owes(via[1])}")
-    earlier, own = _sent_before(card, write), cands[0]
-    if earlier:                                               # a person presses what sends the first; the app goes on from its answer
-        unsaid = next((n for n in [*earlier, *([write] if real else [])] if "real" in (d := (card.extras["writes"].get(n) or {}).get("done") or {"real": ""})), None)
-        if unsaid:
-            return Underivable(case, R_ANSWER, f"writes.{unsaid}.done: `{write}` comes after it or is it, and nothing says what the proxy answers")
-        cands = [i for i in issuers if i[2]["issue"] == earlier[0]]
     gone = _only_elsewhere(m, [i[0] for i in cands], {})
     if gone:
         return Underivable(case, R_BUILD, f"writes.{write}: {gone}")
@@ -1366,25 +1046,9 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
     rest = _opened_env(m)
     env = {**rest}
     plan = Plan(case, screen or "", via[0], via[1], {}, trigger, given=set(needs), rest=rest)
-    if once := more.get("once"):
-        got = derive(card, Case(case.id, case.card, once, "write", "done", case.source), hops) if once in m.writes and once != write else None
-        if got is None:
-            raise SystemExit(f"{card.overlay and card.overlay.name}: writes.{write}.once names `{once}`, which is no other write of {card.id}")
-        if isinstance(got, Underivable) or got.answer.get("kind") != "status":
-            return Underivable(case, *((got.reason, f"`{write}` comes after `{once}` = done, and that one is not derivable: {got.missing}") if isinstance(got, Underivable)
-                                       else (R_ANSWER, f"writes.{once}.done: `{write}` comes after it, and nothing says what the proxy answers")))
-        plan.lead, env = got, {**got.end}
-        plan.beside.append((got.verb, got.path, got.answer))
-    if earlier and _in_turn(card, [*earlier, write], env) is None:      # the app goes on to it only over an answer given on the page
-        pick = next(((i, v) for i in m.instances if i["primitive"] == "Choice" and not i.get("per") and ev(i["_present"], env) is not False
-                     for v in m.domain.get(i.get("var"), []) if _in_turn(card, [*earlier, write], {**env, i["var"]: v}) is not None), None)
-        if pick is None:
-            return Underivable(case, R_TRIGGER, f"write `{write}`: the app sends it by itself where `{own[0].get('present')}`, and no one choice of the page makes that true after `{earlier[-1]}`")
-        plan.picks.append((pick[0]["var"], _option(m, *pick), pick[1]))
-        env[pick[0]["var"]] = pick[1]
-    for name in m.writes[(earlier or [write])[0]].get("sends") or []:
+    for name in w.get("sends") or []:
         loc = m.locals.get(name)
-        if loc is None or name in m.filled or (card.extras["local"].get(name) or {}).get("untyped") or (plan.lead and env.get(name) == "filled"):
+        if loc is None or name in m.filled:
             continue   # a context value, a read's value, or what the way in has filled: nothing to type
         fld = next((i for i in m.instances if i["primitive"] in ("Field", "Choice") and i.get("var") == name and not i.get("per")), None)
         if loc["type"] != "text" or fld is None or fld["primitive"] != "Field":
@@ -1395,7 +1059,7 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
                 ex = ex.get(kind) if isinstance(ex, dict) else ex
                 pick = _val(ex) if ex is not None else next((v for v in options if v not in ("none", "blank", "unset")), None) if not real else None
                 if pick is not None and pick != env.get(name):
-                    plan.picks.append((name, _option(m, fld, pick), pick))
+                    plan.picks.append((name, [csd5.tag_pattern(t) for t in drawn if t.endswith(f".{pick}")] + _old_option(fld, pick), pick))
                     env[name] = pick
                 if pick is not None or env.get(name) not in ("none", "blank", "unset"):
                     continue                                  # picked, or it starts on a value that can be sent
@@ -1427,16 +1091,12 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
         return Underivable(case, R_TRIGGER, f"write `{write}`: `{guard_inst['id']}` is not on the page as it opens (`present: {guard_inst.get('present')}`), and the card shows no way to it")
     if way and way[0]:
         env = way[1]
-        if len(way[0]) > 1 or way[0][0][0] != "press" or not plan.trigger["openers"]:
+        if len(way[0]) > 1 or way[0][0][0] != "press":
             plan.way, plan.trigger["openers"] = way[0], []
             plan.given |= {card.there(s[1].get("per")) for s in way[0]} - {None}
             plan.words = {s[1]["var"]: _typed_text(card, s[1]["var"], False, kind) for s in way[0] if s[0] == "type"}
     if outcome == "failed":
         plan.answer = {"kind": "drop"}
-        if more.get("takes"):
-            plan.takes = _still_out(card, write, int(more["takes"]), env)
-    elif here:
-        plan.answer = {"kind": "none"}
     elif outcome == "done":
         plan.answer = {"kind": "pass"} if real else _wire(says, case)[0]
     else:
@@ -1456,9 +1116,6 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
             return Underivable(case, R_ANSWER, f"writes.{write}.refused.status: the card does not say which status the node refuses `{write}` with")
         plan.answer, plan.reason = _wire({**ref, "keyed_on": keyed}, case)
     before = dict(env)
-    if earlier:
-        env = _in_turn(card, [*earlier, write], env)
-        issue, pre = own[2], own[3]
     then = (issue.get("_ok_kinds") or {}).get(kind) if outcome == "done" and kinds else issue.get(branch)
     for e in pre + list(then or []):
         for k, v in (e.get("set") or {}).items():
@@ -1469,18 +1126,7 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
             plan.asks.append((e["ask"], *_route(card, "reads", e["ask"])))
         if e.get("leave"):
             plan.notes.append("the branch leaves the screen")
-    env = plan.end = _alive(m, env)                            # a text goes with the part of the page it lives in
-    if outcome == "done" and (earlier or any(x.get("after") == write for x in card.extras["writes"].values())):
-        later, by = _goes_on(card, write, env)
-        if mute := next((n for n in later if "status" not in (card.extras["writes"][n].get("done") or {})), None):
-            return Underivable(case, R_ANSWER, f"writes.{mute}.done: the app sends it by itself after `{write}` = done, and nothing says what the proxy answers")
-        plan.sends, plan.left_by = [(n, *_route(card, "writes", n)) for n in later], [by] * bool(by)
-        if later and not by:
-            plan.notes.append("the branch leaves the screen")
-    else:
-        later = []
-    for n in [*earlier, *later]:
-        plan.beside.append((*_route(card, "writes", n), _wire(card.extras["writes"][n]["done"], case)[0]))
+    env = _alive(m, env)                                       # a text goes with the part of the page it lives in
     touched = {k for k in env if env[k] != before.get(k)}
     again = {read for read, _, _ in plan.asks}
     for name, _, _ in plan.fills:
@@ -1489,15 +1135,7 @@ def derive(card: Card, case: Case, hops: dict | None = None) -> Plan | Underivab
     # the write's own values are in play too: what was typed is `filled` before and after unless the branch blanks it
     new = {e["ask"] for e in pre + list(then or []) if e.get("ask") in m.reads} - _asked_before(m, plan.way or [])
     plan.expect, plan.one_of, plan.forbid, plan.indistinct = _view_for(card, env, touched, rest, new) if touched else ([], [], [], [])
-    leaves = bool(plan.left_by) or any("leaves the screen" in n for n in plan.notes)
-    if leaves:
-        plan.keeps = {}                                       # the fields stay behind on the page that was left
-    drew = bool(plan.expect or plan.forbid)
-    if leaves and (earlier or later or not card.opened_by):   # and what the page drew is not there to be read (a part of a page closes, and the page stays)
-        plan.expect, plan.one_of, plan.forbid, plan.indistinct = [], [], [], []
-    # that a page is left is enough where it would have drawn the yes, where the next case starts from a sign-in of its own, or the page
-    # stands on answers of the run's; elsewhere a yes that shows nothing else would only use up what the cases after it need (the one chat of the home)
-    if not plan.expect and not plan.forbid and not plan.asks and not plan.keeps and not (leaves and (drew or screen in signed_out() or answered(screen))):
+    if not plan.expect and not plan.forbid and not plan.asks and not plan.keeps:
         return Underivable(case, R_VIEW, f"csd:acts: `{write}` {branch} changes nothing the card draws (effects: {then or []}): the outcome is drawn nowhere")
     if outcome == "refused" and not plan.expect:
         plan.notes.append("the card ties no instance to the refusal; only the reason's words are looked for")
@@ -1572,8 +1210,6 @@ def _drawn_fact(c: Check, expect: str, at_rest_false: bool = False, but: Iterabl
     f = {"kind": "drawn", "what": c.what, "tags": c.patterns, "expect": expect, "card_line": c.where, **({"but": list(but)} if but else {})}
     if c.value is not None:
         f["state"] = {"root": c.root, "value": c.value}
-    if c.said:
-        f["said"] = {"tag": c.said[0], "any_of": c.said[1]}
     if at_rest_false:
         f["ruled_out_at_rest"] = True
     return f
@@ -1586,7 +1222,7 @@ def _card_tags(card: Card) -> list[str]:
         if inst["primitive"] == "StateBlock":
             was = inst.get("was") if isinstance(inst.get("was"), dict) else {}
             olds = [o for v in was.values() for o in ([v] if isinstance(v, str) else v or [])]
-            pats |= {csd5.tag_pattern(o) for o in [*olds, *([inst["was"]] if inst.get("_said_as") else [])]} | {csd5.tag_pattern(t) for _, t in m.tags(inst)}
+            pats |= {csd5.tag_pattern(o) for o in olds} | {csd5.tag_pattern(t) for _, t in m.tags(inst)}
         elif inst.get("present") is not None and inst["primitive"] != "Action":
             pats |= set(_patterns(m, inst))
     return sorted(pats)
@@ -1595,32 +1231,12 @@ def _card_tags(card: Card) -> list[str]:
 def _elsewhere(screen: str, hops: dict) -> str | None:
     """A screen to leave to, so that the case's own screen is composed anew: under the same destination, else under any. Never
     one that needs a row (`row_contacts_group.<group>`: an empty home has none, and every case of the card would be blocked),
-    and never one of two that the same presses open (AffiliationsChats and CommunityChats): the walk lands on the other. Nor a page
-    before sign-in (the session would be gone), nor one that is there only over an answer of the run's."""
+    and never one of two that the same presses open (AffiliationsChats and CommunityChats): the walk lands on the other."""
     walks = Counter(tuple(c) for c in hops.values())
-    chain, out = list(hops[screen]), {s for s in hops if s in signed_out() or answered(s)}
-    plain = [s for s, c in sorted(hops.items()) if s != screen and s not in out and c and list(c) != chain and walks[tuple(c)] == 1
+    chain = list(hops[screen])
+    plain = [s for s, c in sorted(hops.items()) if s != screen and c and list(c) != chain and walks[tuple(c)] == 1
              and c[0].startswith("destination_") and not any("<" in hop for hop in c)]
     return next((s for s in plain if hops[s][0] == chain[0]), None) or next(iter(plain), None)
-
-
-def _before_sign_in(screen: str) -> dict:
-    """The setup of a case on a page before sign-in: the walk starts from a real session and signs out, so that nothing an earlier
-    case left (its sentence, its open form) is on the page. For a page to be composed anew: the one it opens from, or one it opens."""
-    out = signed_out()
-    how, inner = out[screen], next((s for s, h in sorted(out.items()) if h.get("from") == screen and h.get("back")), None)
-    if how.get("from") in out:
-        away, back = {"screen": how["from"], "reach": list(how["back"])}, list(how["press"])
-    else:
-        away, back = ({"screen": inner, "reach": list(out[inner]["press"])}, list(out[inner]["back"])) if inner else (None, None)
-    return {"node": "a real node with an owner; signed in for real and out again through the app, nothing armed", "signed_out": True, "leave_first": away, "come_back": back}
-
-
-def _step_back(screen: str) -> dict:
-    """How a page that opens from another one is composed anew with an answer armed: back to that one and in again by the last press, so
-    that the way there asks nothing of what the case arms."""
-    how = _reach().get(screen) or {}
-    return {"step_back": {"screen": how["from"], "reach": list(how["back"])}, "come_back": list(how["press"])} if how.get("from") and how.get("back") else {}
 
 
 def _walk_owes(card: Card, r, hops: dict):
@@ -1644,60 +1260,10 @@ def _whose(card: Card, tags: list[str], per: str | None, thing: str | None = Non
 
 
 def _never(card: Card) -> list[list[str]] | None:
-    """The requests of this card no run may let through to the node (`writes.<w>.never`, `never:`), on every line of the card."""
+    """The requests of this card no run may let through to the node (`writes.<w>.never`), on every line of the card."""
     if card.model is None:
         return None
-    return sorted([[*_route(card, "writes", name)] for name, w in card.model.writes.items() if (card.extras["writes"].get(name) or {}).get("never") and _via(w)]
-                  + [n.split(" ", 1) for n in card.never]) or None
-
-
-def _picking(m, name: str, tags: list[str], option: str, more: dict | None = None) -> list[dict]:
-    """The presses that give this local this value: its option, in a menu that is opened first where the overlay says so."""
-    menu = next((t for i in m.instances if i["primitive"] == "Choice" and i.get("var") == name for t in [(i.get("_menu") or {}).get(option)] if t), None)
-    opened = [{"id": f"menu-{name}", "act": {"do": "ensure", "present": tags, "by_clicking": [[csd5.tag_pattern(menu)]]}}] if menu else []
-    return [*opened, {"id": f"pick-{name}", "act": {"do": "click", "tags": tags, "card_act": f"{name} = {option}", **(more or {})}}]
-
-
-def _steps(card: Card, p: Plan) -> tuple[list[dict], dict]:
-    """(what is done first, the act) of a plan, by test tag."""
-    m, trig, probes = card.model, p.trigger, []
-    first = trig.get("click") or trig.get("press") if "issue" not in trig else trig.get("open") or trig["press"]
-    part = [{"do": "click", "tags": [csd5.tag_pattern(t)], "card_act": f"the part is opened: {t}", **_whose(card, [csd5.tag_pattern(t)], next(iter(re.findall(r"<(\w+)>", t)), None))}
-            for t in card.opened_by.get("press") or []]
-    of = (card.extras["writes"].get(trig.get("issue")) or {}).get("needs")
-    if part and "issue" not in trig and trig.get("open"):     # asked as the part opens: the press that opens it is the act
-        *part, trig = *part[:-1], {**part[-1], "opens": True}
-    probes += [{"id": f"part-{n + 1}", "act": a} for n, a in enumerate(part)]
-    for n, (do, inst, *option) in enumerate(p.way):
-        tags = _option(m, inst, option[0]) if option else _patterns(m, inst)
-        if do == "press":                                     # what the next step works on is there already: nothing to open
-            after = p.way[n + 1] if n + 1 < len(p.way) else None
-            shown = first if after is None else _option(m, after[1], after[2]) if after[2:] else _patterns(m, after[1])
-            probes.append({"id": f"open-{inst['id']}", "act": {"do": "ensure", "present": shown, "by_clicking": [tags], **_whose(card, tags, inst.get("per"), of)}})
-        elif do == "type":
-            probes.append({"id": f"fill-{inst['var']}", "act": {"do": "input", "tags": tags, "text": p.words[inst["var"]], "unless": first}})
-        else:
-            probes += _picking(m, inst["var"], tags, option[0], {"unless": first})
-    if "issue" in trig:
-        if trig.get("openers"):
-            whose = next((t for o in trig["openers"] for t in [_whose(card, o, trig["opener_per"].get(o[0]), of)] if t), {})
-            probes.append({"id": "reveal", "act": {"do": "ensure", "present": first, "by_clicking": trig["openers"], **whose}})
-        for name, pats, option in p.picks:
-            probes += _picking(m, name, pats, option)
-        for name, pats, text in p.fills:
-            probes.append({"id": f"fill-{name}", "act": {"do": "input", "tags": pats, "text": text}})
-        if trig.get("open"):
-            probes.append({"id": "open", "act": {"do": "click", "tags": trig["open"], **_whose(card, trig["open"], trig.get("per"), of)}})
-        act = {"do": "click", "tags": trig["press"], "card_act": trig["act"], **_whose(card, trig["press"], trig.get("per"), of)}
-    elif trig.get("opens"):
-        act = {k: v for k, v in trig.items() if k != "opens"}
-    elif trig.get("open"):
-        act = {"do": "reopen", "card_act": "open"}
-    elif trig.get("start"):
-        act = {"do": "restart", "card_act": "the app starts"}
-    else:
-        act = {"do": "click", "tags": trig["click"], "card_act": trig.get("act"), **_whose(card, trig["click"], trig.get("per"))}
-    return probes, act
+    return sorted([*_route(card, "writes", name)] for name, w in card.model.writes.items() if (card.extras["writes"].get(name) or {}).get("never") and _via(w)) or None
 
 
 def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None, build: str) -> dict:
@@ -1719,24 +1285,48 @@ def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None,
     if card.overlay is not None and (debt is not None or card.whole_blocks):
         doc["overlay"] = {"file": _rel(card.overlay), "sha256": _sha(card.overlay),
                           "supplies": f"[{debt.reason}] {debt.missing}" if debt else "the card's blocks"}
-    from testing.driver import _looks_secret  # noqa: PLC0415
     p: Plan = r
     m = card.model
-    chain, before = list(hops[p.screen]), _before_sign_in(p.screen) if p.screen in signed_out() else {}
-    if p.screen in started():
-        before = {"node": "a real node with an owner; the app is closed, and started once the answers are armed", "starts": True}
-    other = None if before else _elsewhere(p.screen, hops)
-    if said := answered(p.screen):
-        before = {"node": "a real node with its owner signed in; what stands under `answered` is said for it from the app's start on", **_step_back(p.screen), **before, "answered": said}
+    chain = list(hops[p.screen])
+    other = _elsewhere(p.screen, hops)
+    probes: list[dict] = []
     trig = p.trigger
-    probes, act = _steps(card, p)
-    if p.lead:                                                # done first, by its own press; the case's answer stands armed from there on
-        steps, press = _steps(card, p.lead)
-        probes = [{**x, "id": f"first-{x['id']}"} for x in [*steps, {"id": p.lead.case.member, "act": press}]] + probes
+    first = trig.get("click") or trig.get("press") if "issue" not in trig else trig.get("open") or trig["press"]
+    part = [{"do": "click", "tags": [csd5.tag_pattern(t)], "card_act": f"the part is opened: {t}", **_whose(card, [csd5.tag_pattern(t)], next(iter(re.findall(r"<(\w+)>", t)), None))}
+            for t in card.opened_by.get("press") or []]
+    of = (card.extras["writes"].get(trig.get("issue")) or {}).get("needs")
+    if part and "issue" not in trig and trig.get("open"):     # asked as the part opens: the press that opens it is the act
+        *part, trig = *part[:-1], {**part[-1], "opens": True}
+    probes += [{"id": f"part-{n + 1}", "act": a} for n, a in enumerate(part)]
+    for n, (do, inst, *option) in enumerate(p.way):
+        tags = _option(m, inst, option[0]) if option else _patterns(m, inst)
+        if do == "press":                                     # what the next step works on is there already: nothing to open
+            after = p.way[n + 1] if n + 1 < len(p.way) else None
+            shown = first if after is None else _option(m, after[1], after[2]) if after[2:] else _patterns(m, after[1])
+            probes.append({"id": f"open-{inst['id']}", "act": {"do": "ensure", "present": shown, "by_clicking": [tags], **_whose(card, tags, inst.get("per"), of)}})
+        elif do == "type":
+            probes.append({"id": f"fill-{inst['var']}", "act": {"do": "input", "tags": tags, "text": p.words[inst["var"]], "unless": first}})
+        else:
+            probes.append({"id": f"pick-{inst['var']}", "act": {"do": "click", "tags": tags, "card_act": f"{inst['var']} = {option[0]}", "unless": first}})
+    if "issue" in trig:
+        if trig.get("openers"):
+            whose = next((t for o in trig["openers"] for t in [_whose(card, o, trig["opener_per"].get(o[0]), of)] if t), {})
+            probes.append({"id": "reveal", "act": {"do": "ensure", "present": first, "by_clicking": trig["openers"], **whose}})
+        for name, pats, option in p.picks:
+            probes.append({"id": f"pick-{name}", "act": {"do": "click", "tags": pats, "card_act": f"{name} = {option}"}})
+        for name, pats, text in p.fills:
+            probes.append({"id": f"fill-{name}", "act": {"do": "input", "tags": pats, "text": text}})
+        if trig.get("open"):
+            probes.append({"id": "open", "act": {"do": "click", "tags": trig["open"], **_whose(card, trig["open"], trig.get("per"), of)}})
+        act = {"do": "click", "tags": trig["press"], "card_act": trig["act"], **_whose(card, trig["press"], trig.get("per"), of)}
+    elif trig.get("opens"):
+        act = {k: v for k, v in trig.items() if k != "opens"}
+    elif trig.get("open"):
+        act = {"do": "reopen", "card_act": "open"}
+    else:
+        act = {"do": "click", "tags": trig["click"], "card_act": trig.get("act"), **_whose(card, trig["click"], trig.get("per"))}
     if p.then:
         act["then"] = p.then
-    if p.takes:
-        act["takes"] = p.takes
     at_rest = p.rest or _base_env(m)
     by_what = {f"{i['primitive']} {i['id']}": i for i in m.instances}
 
@@ -1749,17 +1339,11 @@ def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None,
         facts.append({"kind": "one_of", "options": [_drawn_fact(c, "present", but=_narrower(card, c)) for c in p.one_of], "expect": "present",
                       "card_line": p.one_of[0].where})
     facts += [_drawn_fact(c, "absent", rest_false(c), _narrower(card, c)) for c in p.forbid if c.patterns or c.root]
-    if p.stands:
-        facts.append({"kind": "stands", "what": "the rest of the page", "options": [_drawn_fact(c, "present", but=_narrower(card, c)) for c in p.stands], "expect": "present"})
     facts += [{"kind": "request", "what": f"`{read}` is asked again", "verb": verb, "path": path, "expect": "present", "after": "armed",
                **({"also": also} if (also := (card.extras["reads"].get(read) or {}).get("also")) else {})}
               for read, verb, path in p.asks]
-    facts += [{"kind": "request", "what": f"`{write}` is sent", "verb": verb, "path": path, "expect": "present", "after": "armed"} for write, verb, path in p.sends]
     for name, pats, text in p.fills:
         if name not in p.keeps:
-            continue
-        if any(_looks_secret(t) for t in pats):
-            p.indistinct.append(f"what `{name}` holds: a run does not read a secret field")
             continue
         facts.append({"kind": "field", "local": name, "tags": pats, "typed": text, "expect": "kept" if p.keeps[name] else "blank",
                       "card_line": card.line(rf"^\s*{re.escape(name)}:")})
@@ -1767,26 +1351,20 @@ def freeze_case(card: Card, case: Case, r, hops: dict, debt: Underivable | None,
         facts.append({"kind": "text", "what": "the refusal's reason", "any_of": [w for w in (p.reason["id"], p.reason["words"], _sentence(p.reason["id"])) if w], "expect": "present",
                       "drawn_by": [t for c in p.expect for t in c.patterns]})
     leaves = any("leaves the screen" in n for n in p.notes)
-    if p.left_by:
-        facts.append({"kind": "left", "screen": p.screen, "by": p.left_by, "to": sorted({s for a in p.left_by for s in card.leads_to.get(a) or []}),
-                      "card_line": card.line(rf"\bid:\s*{re.escape(p.left_by[0])}\b")})
-    elif not leaves:
+    if not leaves:
         facts.append({"kind": "screen", "expect": p.screen})
-    elif not card.opened_by:                                  # (a part of a page is closed, and the page stays)
-        facts.append({"kind": "left", "screen": p.screen, "card_line": card.line(rf"\bissue:\s*{re.escape(str(trig.get('issue')))}\b")})
     if p.answer.get("kind") == "pass" and not p.hold and "issue" in trig:
         facts.append({"kind": "node_answered", "verb": p.verb, "path": p.path, "expect": "2xx"})
     probes.append({"id": "act", "act": act, "facts": facts})
     doc.update(
         derivable=True,
         setup={"node": "a real node with its owner signed in; nothing armed", "screen": p.screen, "reach": chain,
-               "leave_first": {"screen": other, "reach": list(hops[other])} if other else None, **before,
+               "leave_first": {"screen": other, "reach": list(hops[other])} if other else None,
                "to_rest": [[csd5.tag_pattern(t) for t in card.opened_by.get("close") or []]] * bool(card.opened_by.get("close")) + _to_rest(m), "locals": {k: v for k, v in sorted(at_rest.items())}, "given": sorted(p.given)},
-        armed={"verb": p.verb, "path": p.path, "answer": p.answer, "before": f"first-{p.lead.case.member}" if p.lead else "act", **({"times": p.times} if p.times else {}),
-               **({"beside": [list(b) for b in p.beside]} if p.beside else {})},
+        armed={"verb": p.verb, "path": p.path, "answer": p.answer, "before": "act", **({"beside": [list(b) for b in p.beside]} if p.beside else {})},
         observe="while_held" if p.hold else "settled",
-        # last: the node's own answer to a write on a thing of the home, which may use the thing up; what the device does to itself
-        order="read" if "issue" not in trig else "last" if p.answer.get("kind") == "none" or p.answer.get("kind") == "pass" and p.given else "write",
+        # last: the node's own answer to a write on a thing of the home, which may use the thing up
+        order="read" if "issue" not in trig else "last" if p.answer.get("kind") == "pass" and p.given else "write",
         check={"probes": probes},
         card_tags=_card_tags(card),
         unverified=list(p.indistinct), notes=list(p.notes), same_run_as=None,
@@ -1876,30 +1454,24 @@ def dry(card_ids: list[str], hops: dict | None, about: dict | None = None, overl
 
 # ─── 2. the driver: performs a case, records, never judges ───────────────────
 
-def hold_passes(proxy, never: list | None = None, beside: dict | None = None, standing: dict | None = None):
+def hold_passes(proxy, never: list | None = None, beside: dict | None = None):
     """The node's own answer, held back as long as its `delay` says. The engine's proxy delays what it answers itself and
     forwards a `pass` at once (ciris-harness 0.14.4, `_any`), so every `while_held` case read the screen after the answer.
     Goes when the engine does it.
     `never`: [verb, path] of what no run lets through, whatever is armed, a retry after the armed answer too.
-    `beside`: {case id: [[verb, path]]} of what gets no answer either while that case is armed, or, with an answer as third, that
-    one. `standing`: {"GET /route": {status, body}}, given in the place of the node's own answer, whatever is armed. The caller may
-    fill all three later."""
+    `beside`: {case id: [[verb, path]]} of what gets no answer either while that case is armed. The caller may fill both later."""
     from ciris_harness.case_proxy import Answer  # noqa: PLC0415
-    take, never, beside, standing = proxy.state.take, [] if never is None else never, {} if beside is None else beside, {} if standing is None else standing
+    take, never, beside = proxy.state.take, [] if never is None else never, {} if beside is None else beside
 
     def held(verb: str, path: str):
-        armed = proxy.state.armed
         ans = take(verb, path)                                # the hit is counted here: the driver reads the screen while this waits
-        if ans is None and armed is not None:
-            ans = next((Answer.of(own[0]) if own else Answer(kind="drop") for v, p, *own in beside.get(armed.id, ()) if v == verb and re.fullmatch(_rx(p), path)), None)
-        if (ans is None or ans.kind == "pass") and (said := next((a for r, a in list(standing.items()) if r.split(" ")[0] == verb and re.fullmatch(_rx(r.split(" ")[1]), path)), None)):
-            ans = Answer.of({"kind": "status", **said, "delay": ans.delay if ans else 0})
+        armed = proxy.state.armed
+        if ans is None and armed is not None and any(v == verb and re.fullmatch(_rx(p), path) for v, p in beside.get(armed.id, ())):
+            return Answer(kind="drop")
         if (ans is None or ans.kind == "pass") and any(v == verb and re.fullmatch(_rx(p), path) for v, p in never):
             return Answer(kind="drop")
         if ans is not None and ans.kind == "pass" and ans.delay:
-            end = time.monotonic() + ans.delay
-            while time.monotonic() < end and proxy.state.armed is armed:   # a case that is over holds nothing back
-                time.sleep(0.05)
+            time.sleep(ans.delay)
         return ans
     proxy.state.take = held
     return proxy
@@ -1913,82 +1485,18 @@ PAGE_STEP, PAGE_TOP, PAGE_MOST = 600, 20000, 16
 class Live:
     """A running app (its automation server) and the case proxy's control endpoint."""
 
-    def __init__(self, drv, control, timeout: float = 15.0, settle: float = 1.5, ids: dict | None = None,
-                 sign_in=None, close=None, start=None, words: dict | None = None, standing: dict | None = None):
-        """`ids`: {thing of the home: the ids its rows carry in their tags}. `sign_in()`: from a page before sign-in to the shell, for
-        real; None, or why not. `close()` ends the app and `start()` starts it. `words`: {user | password | session | here: () -> the run's own}.
-        `standing`: the proxy's (`hold_passes`), empty as long as no page needs one."""
+    def __init__(self, drv, control, timeout: float = 15.0, settle: float = 1.5, ids: dict | None = None):
+        """`ids`: {thing of the home: the ids its rows carry in their tags}."""
         from testing.gate.flow_helper import SyncFlowHelper  # noqa: PLC0415
         self.drv, self.control, self.timeout, self.settle, self.ids = drv, control, timeout, settle, ids or {}
-        self.sign_in, self.close, self.start, self.words, self.standing = sign_in, close, start, words or {}, {} if standing is None else standing
         self.helper = SyncFlowHelper(drv)
 
-    def own(self, what):
-        """`what` with the run's own words in the place of `<user>`, `<session>` and the like: to be typed or sent, never written down."""
-        if isinstance(what, dict):
-            return {k: self.own(v) for k, v in what.items()}
-        if isinstance(what, list):
-            return [self.own(v) for v in what]
-        return RUN_WORDS.sub(lambda w: str(self.words[w[1]]()), what) if isinstance(what, str) else what
-
-    def lacks(self, what) -> str | None:
-        """The words for it, when a case needs one of the run's own words and this run has none."""
-        missing = sorted({w for w in RUN_WORDS.findall(json.dumps(what)) if w not in self.words})
-        return f"this run has no words of its own for {missing}" if missing else None
-
-    def stand(self, answers: dict, start: bool = True) -> str | None:
-        """The answers a page needs, or none again. An app asks some of them only as it starts, so it is started with them."""
-        if answers == self.standing:
-            return None
-        if not (self.close and self.start):
-            return "this page needs answers from the app's start on, and this run cannot start the app again"
-        self.close()
-        self.standing.clear()
-        self.standing.update(answers)
-        if not start:
-            return None
-        self.start()
-        end = time.monotonic() + 90.0
-        while self.drv.screen() in started() | {"", "unknown", None} and time.monotonic() < end:
-            time.sleep(0.5)
-        time.sleep(self.settle)
-        return self.sign_in() if self.sign_in and "destination_me" not in self.tree() else None
-
-    def before_sign_in(self, screen: str, chain: list[str]) -> str | None:
-        """To a page before sign-in: signed in for real first, where the app stands signed out, and out again through the app."""
-        if "destination_me" not in self.tree() and (err := self.sign_in() if self.sign_in else "the app is signed out, and this run cannot sign in"):
-            return err
-        return self.go(screen, chain)
-
-    def arrive(self, screen: str, timeout: float = 90.0) -> None:
-        """Waits until the app that was just started stands on this page, or has had its time."""
-        end = time.monotonic() + timeout
-        while time.monotonic() < end:
-            try:
-                if self.drv.screen() == screen:
-                    return
-            except Exception:  # noqa: BLE001 — it is still starting
-                pass
-            time.sleep(0.5)
-
-    def comes_to(self, case: dict, most: float) -> None:
-        """Waits, on a page that a start walks through, until the page draws all the case looks for or the app has left it."""
-        facts, end = case["check"]["probes"][-1]["facts"], time.monotonic() + most
-        wants = [f for f in facts if f["kind"] == "drawn" and f["expect"] == "present"]
-        leaves = any(f["kind"] == "left" for f in facts)
-        while time.monotonic() < end and self.drv.screen() in (case["setup"]["screen"], "", "unknown", None):
-            tree = self.tree()
-            if not leaves and wants and all(_fact_drawn(f, tree) for f in wants):
-                return
-            time.sleep(0.5)
-
     def tree(self) -> dict[str, str]:
-        """What is drawn, tag by tag, with no secret in it. `state_duty_token` is none: its text is the word for the state of a USB token."""
         from testing.driver import _looks_secret  # noqa: PLC0415
         out = {}
         for e in self.drv.tree():
             text = e.input_value if e.input_value is not None else (e.text or "")
-            out[e.test_tag] = "" if _looks_secret(e.test_tag) and not (e.test_tag.startswith("state_") and text in STATE_WORDS) else text
+            out[e.test_tag] = "" if _looks_secret(e.test_tag) else text
         return out
 
     def go(self, screen: str, chain: list[str]) -> str | None:
@@ -2120,48 +1628,24 @@ def drive_case(case: dict, live: Live) -> dict:
 
     setup, armed = case["setup"], case["armed"]
     real = case["order"] != "read" and armed["answer"].get("kind") == "pass"
-    nothing = armed["answer"].get("kind") == "none"           # the device's own doing: what is asked is recorded, and nothing is answered for
-    away, starts = setup.get("leave_first"), setup.get("starts")
-    if (starts or any(p["act"]["do"] == "restart" for p in case["check"]["probes"])) and not (live.close and live.start):
-        return stop("this run cannot start the app again")
-    err = live.stand(setup.get("answered") or {}, start=not starts)
+    away = setup.get("leave_first")
     # a fresh composition of the screen: leave it and come back, with nothing armed
-    if err or starts:
-        pass
-    elif setup.get("signed_out"):
-        err = live.before_sign_in(setup["screen"], setup["reach"])
-    else:
-        err = (live.go(away["screen"], away["reach"]) if away else None) or live.go(setup["screen"], setup["reach"])
-    if err := err or live.lacks([armed["answer"], *(p["act"].get("text") for p in case["check"]["probes"])]):
+    err = (live.go(away["screen"], away["reach"]) if away else None) or live.go(setup["screen"], setup["reach"])
+    if err:
         return stop(err)
-    if starts:                                                # nothing is on a page before its app runs
-        obs["events"].append({"probe": "reach", "did": "the app is closed", "screen": "", "tree": {}})
-    else:
-        time.sleep(min(1.0, live.settle))
-        closed = live.to_rest(setup.get("to_rest") or [])
-        end = time.monotonic() + 10.0                         # a page still waiting for the node's own answer is not at rest yet
-        while _waits_shown(case, live.tree()) and time.monotonic() < end:
-            time.sleep(0.5)
-        whole = None
-        if any(f.get("ruled_out_at_rest") or f["kind"] == "stands" for p in case["check"]["probes"] for f in p.get("facts", [])):
-            whole, _ = live.page()                            # what is drawn at rest is compared with the reading after the act
-            live.scroll("up", PAGE_TOP)
-        note("reach", "walked " + " -> ".join(setup["reach"]) + (f"; closed {', '.join(closed)}" if closed else ""), whole)
+    time.sleep(min(1.0, live.settle))
+    closed = live.to_rest(setup.get("to_rest") or [])
+    whole = None
+    if any(f.get("ruled_out_at_rest") for p in case["check"]["probes"] for f in p.get("facts", [])):
+        whole, _ = live.page()                                # what is drawn at rest is compared with the reading after the act
+        live.scroll("up", PAGE_TOP)
+    note("reach", "walked " + " -> ".join(setup["reach"]) + (f"; closed {', '.join(closed)}" if closed else ""), whole)
     is_armed = False
-
-    def back() -> bool:
-        """The armed request has been answered (`seen` is written when an answer goes out, `hits` when a request comes in)."""
-        return any(s["verb"] == armed["verb"] and re.fullmatch(_rx(armed["path"]), s["path"]) for s in live.control.seen()["seen"])
     try:
         for probe in case["check"]["probes"]:
             act = probe["act"]
-            if act["do"] == "restart":                        # closed before anything is armed: what the old app still asks is not the case's
-                live.close()
-            # The control is found before anything is armed: what the app asks over the same route until there is something to press (is
-            # there a chat with this person?) has the node's own answer, and is not the case's.
-            pressed = live.look_for(act["tags"], 6.0, act.get("thing"), real) if act["do"] == "click" else None
             if armed["before"] == probe["id"]:
-                live.control.arm(case["case_id"], armed["verb"], armed["path"], {"kind": "pass"} if nothing else live.own(armed["answer"]), armed.get("times"))
+                live.control.arm(case["case_id"], armed["verb"], armed["path"], armed["answer"])
                 is_armed = True
             if act["do"] == "ensure":
                 if live.find(act["present"]):
@@ -2182,14 +1666,11 @@ def drive_case(case: dict, live: Live) -> dict:
                     continue
                 if not t:
                     return stop(f"probe `{probe['id']}`: no tag matching {act['tags']} is on the page to type into")
-                if not live.helper._reach(t, lambda t=t, words=live.own(act["text"]): live.drv.input(t, words)):
+                if not live.helper._reach(t, lambda t=t, words=act["text"]: live.drv.input(t, words)):
                     return stop(f"probe `{probe['id']}`: `{t}` could not be typed into: {live.helper.last_error[-160:]}")
-                end = time.monotonic() + 1.0                  # whether the page shows this field's text at all is read here
-                while not live.tree().get(t) and time.monotonic() < end:
-                    time.sleep(0.2)
                 note(probe["id"], f"typed into {t}")
             elif act["do"] == "click":
-                t = pressed
+                t = live.look_for(act["tags"], 6.0, act.get("thing"), real)
                 if not t and act.get("unless") and live.find(act["unless"]):
                     note(probe["id"], "no such choice, and what it leads to is there")
                     continue
@@ -2201,30 +1682,16 @@ def drive_case(case: dict, live: Live) -> dict:
                 if probe["id"] != "act":
                     note(probe["id"], f"clicked {t}")
             elif act["do"] == "reopen":
-                out_by = setup.get("step_back") or away
-                err = (live.go(out_by["screen"], out_by["reach"]) if out_by else "no other screen to leave to") or live.go(setup["screen"], setup.get("come_back") or setup["reach"])
+                err = (live.go(away["screen"], away["reach"]) if away else "no other screen to leave to") or live.go(setup["screen"], setup["reach"])
                 if err:
                     return stop(err)
-            elif act["do"] == "restart":
-                live.start()
-                if not starts:
-                    live.arrive(setup["screen"])
             if probe["id"] != "act":
                 continue
-            end = time.monotonic() + (0.0 if nothing else START_MOST if starts else live.timeout)
+            end = time.monotonic() + live.timeout
             while live.control.seen()["hits"] < 1 and time.monotonic() < end:
                 time.sleep(0.2)
             obs["armed_hits"] = live.control.seen()["hits"]
             held = time.monotonic()
-            if obs["armed_hits"] and armed["answer"] == {"kind": "pass"} and case["observe"] == "settled" and not starts:
-                while not back() and time.monotonic() < held + ANSWER_MOST:      # the node's own answer: on a busy computer a write takes it seconds
-                    time.sleep(0.2)
-            if starts:
-                live.comes_to(case, max(START_MOST, (act.get("takes") or {}).get("most", 0)))
-            elif takes := act.get("takes") if obs["armed_hits"] else None:
-                live.wait_tag(takes["while"], 5.0)            # the app says that it is still asking, then that nothing came
-                while live.find(takes["while"]) and time.monotonic() < held + takes["most"]:
-                    time.sleep(1.0)
             for part in act.get("then") or []:               # what came of it stands in a part of the page that is still closed
                 if live.wait_tag(part["shows"], 0.0 if case["observe"] == "while_held" else 1.0):
                     continue
@@ -2235,6 +1702,9 @@ def drive_case(case: dict, live: Live) -> dict:
             if case["observe"] == "while_held":
                 time.sleep(min(1.0, live.settle))            # the answer is still held back: this reading is the pending one
                 tree, obs["whole_page"] = live.page(until=held + PENDING_HOLD - 1.5)
+
+                def back() -> bool:
+                    return any(s["verb"] == armed["verb"] and re.fullmatch(_rx(armed["path"]), s["path"]) for s in live.control.seen()["seen"])
                 early = back()
                 end = time.monotonic() + PENDING_HOLD + 3.0  # the next case starts on a screen that waits for nothing
                 while obs["armed_hits"] and not back() and time.monotonic() < end:
@@ -2248,7 +1718,7 @@ def drive_case(case: dict, live: Live) -> dict:
                 end = time.monotonic() + (6.0 if waits else 0.0)
                 while waits and time.monotonic() < end and not all(_asked_after(live.control.seen()["seen"], armed, f) for f in waits):
                     time.sleep(0.3)
-                tree, obs["whole_page"] = live.page() if not starts else (live.tree(), True)   # (a start that went on stands on another page)
+                tree, obs["whole_page"] = live.page()
             note("act", f"{act['do']} {act.get('card_act') or ''}".strip(), tree)
         return obs
     finally:
@@ -2257,30 +1727,19 @@ def drive_case(case: dict, live: Live) -> dict:
         live.control.disarm()
 
 
-def _waits_shown(case: dict, tree: dict) -> str | None:
-    """The state a case with a held answer looks for, where the page draws it: before anything is held back it must not be there,
-    or the reading under the hold says nothing about the wait."""
-    facts = [f for p in case["check"]["probes"] for f in p.get("facts", []) if f["kind"] == "drawn" and f["expect"] == "present" and f.get("state")]
-    return next((t for f in facts if (t := _fact_drawn(f, tree))), None) if case["observe"] == "while_held" else None
-
-
 def _asked_after(seen: list[dict], armed: dict, fact: dict) -> bool:
     hit = next((n for n, s in enumerate(seen) if s["verb"] == armed["verb"] and s["did"] in ("drop", "own", "pass")
                 and re.fullmatch(_rx(armed["path"]), s["path"])), None)
     asked = [(fact["verb"], fact["path"]), *(tuple(a.split(" ", 1)) for a in fact.get("also") or [])]
-    if armed["answer"].get("kind") == "none":                 # recorded from just before the press on
-        hit = -1
     return hit is not None and any(s["verb"] == v and re.fullmatch(_rx(p), s["path"]) for s in seen[hit + 1:] for v, p in asked)
 
 
 def drive(cases: list[dict], digest: str, live: Live, out: Path, manifest: dict, only: list[str] | None = None, log=print) -> None:
     """Observations as jsonl: a manifest line that names the case file's sha256, then one line per case run.
-    Reads before writes: a write's result can outlive the screen (it is the view model's), a read's cannot. Then the writes
-    that may use up a thing of the home. After all of them the pages that need an answer of their own (there a yes comes last: what it
-    leaves behind goes only with the app), those before sign-in, in the same order, and the starts."""
+    Reads before writes: a write's result can outlive the screen (it is the view model's), a read's cannot. Last the writes
+    that may use up a thing of the home."""
     todo = [c for c in cases if c["derivable"] and not c["same_run_as"] and (not only or any(o in c["case_id"] for o in only))]
-    todo.sort(key=lambda c: (bool(c["setup"].get("starts")), bool(c["setup"].get("signed_out")), said := json.dumps(c["setup"].get("answered") or "", sort_keys=True),
-                             ("read", "write", "last").index(c["order"]), len(said) > 2 and c["outcome"].startswith("done")))
+    todo.sort(key=lambda c: ("read", "write", "last").index(c["order"]))
     with out.open("w", encoding="utf-8") as fh:
         fh.write(dumps({"event": "manifest", "format": FORMAT, "cases_sha256": digest, "cases": len(cases), "driven": [c["case_id"] for c in todo],
                         "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **manifest}) + "\n")
@@ -2304,16 +1763,14 @@ class Result:
 
 
 def _fact_drawn(f: dict, tree: dict) -> str | None:
-    st, said = f.get("state"), f.get("said")
+    st = f.get("state")
     if st and st["root"] in tree and tree[st["root"]] == st["value"]:
         return st["root"]
-    if said and (t := _match([said["tag"]], tree)) and tree[t] in said["any_of"]:
-        return t
     return _match(f["tags"], tree, f.get("but") or ())
 
 
 def _show(f: dict) -> str:
-    tags = " | ".join(p.replace("\\", "").replace(".+", "*") for p in [*f["tags"], *([f"{f['said']['tag']}={'/'.join(f['said']['any_of'])}"] if f.get("said") else [])])
+    tags = " | ".join(p.replace("\\", "").replace(".+", "*") for p in f["tags"])
     return tags or (f"{f['state']['root']}={f['state']['value']}" if f.get("state") else f["what"])
 
 
@@ -2333,13 +1790,10 @@ def score_case(case: dict, obs: dict | None) -> Result:
     if final is None or rest is None:
         return Result(cid, "blocked", [f"BLOCKED {cid}: the observation has no reading after the act"], ov)
     trig = case["check"]["probes"][-1]
-    if obs["armed_hits"] < 1 and armed["answer"].get("kind") != "none":
+    if obs["armed_hits"] < 1:
         return Result(cid, "blocked", [f"BLOCKED {cid}: the act ({trig['act'].get('card_act')}) did not make the app request {armed['verb']} {armed['path']}"], ov)
     tree, lines, verdict, notes = final["tree"], [], "pass", []
-    if before := _waits_shown(case, rest["tree"]):
-        return Result(cid, "blocked", [f"BLOCKED {cid}: {before}{'=' + repr(rest['tree'][before]) if rest['tree'][before] else ''} was drawn before any answer was held back: this run can't tell the wait from what was there"], ov)
-    words = [f["said"]["tag"] for f in trig["facts"] if f.get("said")]
-    drew = [f"{t}={tree[t]!r}" if (t.startswith("state_") or any(re.fullmatch(w, t) for w in words)) and tree[t] else t
+    drew = [f"{t}={tree[t]!r}" if (t.startswith("state_") and tree[t]) else t
             for t in sorted(tree) if any(re.fullmatch(p, t) for p in case["card_tags"])]
     facts = trig["facts"]
     want = [f for f in facts if f["kind"] == "drawn" and f["expect"] == "present"]
@@ -2356,15 +1810,11 @@ def score_case(case: dict, obs: dict | None) -> Result:
             head = ", ".join(w["what"] for w in want) or (f"one of {[o['state']['value'] for o in oneof[0]['options']]}" if oneof else "its outcome")
             where = (want[0] if want else oneof[0] if oneof else {"card_line": case["card"]["file"]})["card_line"]
             return Result(cid, "FAIL", [f"FAIL {cid}: card says {head} is drawn on {f['expect']} ({where}) and no effect of this outcome leaves the screen; the app left to {final['screen']!r}"], ov)
-        if k == "left" and final["screen"] == f["screen"]:
-            fail(f"card says this outcome leaves {f['screen']} ({f['card_line']}), the app is still on it" + (f" and draws {drew}" if f.get("by") and drew else ""))
-        elif k == "left" and f.get("to") and final["screen"] not in f["to"]:
-            fail(f"card says this outcome leaves {f['screen']} for {' or '.join(f['to'])} ({f['card_line']}), the app went to {final['screen']}")
         if k == "node_answered":
             st = [r["status"] for r in obs["requests"] if r["verb"] == f["verb"] and r["did"] == "pass" and re.fullmatch(_rx(f["path"]), r["path"])]
             if st and not 200 <= (st[0] or 0) < 300:
                 return Result(cid, "blocked", [f"BLOCKED {cid}: the real node answered {f['verb']} {f['path']} with {st[0]}, so this run is not the `done` outcome"], ov)
-    ok_bits, not_bits, unseen, stands = [], [], [], any(f["kind"] == "stands" for f in facts)
+    ok_bits, not_bits = [], []
     for f in facts:
         k = f["kind"]
         if k == "drawn" and f["expect"] == "present":
@@ -2387,30 +1837,16 @@ def score_case(case: dict, obs: dict | None) -> Result:
             elif t:
                 fail(f"card says {f['what']} is NOT drawn ({f['card_line']}), screen drew {t}")
             elif f["tags"]:
-                not_bits.append(_show(f) + (" (there before)" if stands and _fact_drawn(f, rest["tree"]) else ""))
-        elif k == "stands":
-            was = [o for o in f["options"] if _fact_drawn(o, rest["tree"])]
-            lost = [_show(o) for o in was if not _fact_drawn(o, tree)]
-            if not was:
-                return Result(cid, "blocked", [f"BLOCKED {cid}: the card says this outcome only by what is not drawn, and nothing else of the page was drawn either: an empty page proves nothing"], ov)
-            if lost:
-                fail(f"card says {f['what']} stays as it is, screen lost {lost}")
-            else:
-                ok_bits.append(f"{f['what']}: {len(was)} parts, as before")
-        elif k == "left":
-            ok_bits.append(f"{f['screen']} was left for {final['screen']}")
+                not_bits.append(_show(f))
         elif k == "request":
             if _asked_after([dict(r) for r in obs["requests"]], armed, f):
-                ok_bits.append(f"{'re-read' if f['verb'] == 'GET' else 'sent'}: {f['verb']} {f['path']}")
+                ok_bits.append(f"re-read: {f['verb']} {f['path']}")
             else:
                 fail(f"card says {f['what']} ({f['verb']} {f['path']}); the app did not request it after the write")
         elif k == "field":
             t = _match(f["tags"], tree)
             held = tree.get(t, "") if t else ""
-            typed = next((e["tree"] for e in obs["events"] if e["probe"] == f"fill-{f['local']}"), None)
-            if typed is not None and not held and not any(typed.get(x) for x in typed if _match(f["tags"], {x: ""})):
-                unseen.append(f"what `{f['local']}` holds: the app shows this field's text to no reader, not right after it was typed either")
-            elif f["expect"] == "kept" and held != f["typed"]:
+            if f["expect"] == "kept" and held != f["typed"]:
                 fail(f"card leaves `{f['local']}` as typed after this outcome (no effect blanks it; {f['card_line']}), the Field {t or f['tags']} holds {held!r}, typed {f['typed']!r}")
             elif f["expect"] == "blank" and held:
                 fail(f"card blanks `{f['local']}` on this outcome, the Field {t} still holds text")
@@ -2421,14 +1857,13 @@ def score_case(case: dict, obs: dict | None) -> Result:
             # a sentence with `{names}` in it is found by the words between them
             if not any(all(w in texts for w in re.split(r"\{\w+\}", a) if len(w.strip()) > 2) for a in f["any_of"]):
                 silent = [t for t in [_match(f["drawn_by"], tree)] if t and not tree.get(t)]
-                said = {t: tree[t] for t in [_match(f["drawn_by"], tree)] if t and tree.get(t)}
                 fail(f"the node refused with `{f['any_of'][0]}` ({f['any_of'][1]!r}); neither the id nor the words are in any element's text: a refusal drawn without its reason"
-                     + (f" (or {silent} draws it and exposes no text to automation: then nothing can check it)" if silent else "") + (f", the page says {said}" if said else ""))
+                     + (f" (or {silent} draws it and exposes no text to automation: then nothing can check it)" if silent else ""))
             else:
                 ok_bits.append("the reason's words")
     if verdict == "pass":
         bits = (["drawn: " + ", ".join(ok_bits)] if ok_bits else []) + (["not drawn: " + ", ".join(not_bits)] if not_bits else [])
-        bits += ["UNVERIFIED " + u for u in [*case.get("unverified", []), *unseen]]
+        bits += ["UNVERIFIED " + u for u in case.get("unverified", [])]
         lines.append(f"PASS {cid}: " + "; ".join(bits))
     if notes:
         lines.append(f"NOTE {cid}: on screen before the case was armed, left by an earlier case and not judged here: {sorted(set(notes))}")
@@ -2459,11 +1894,6 @@ def round_cases(kind: str, card_ids: list[str], hops_of, overlays: Path | None =
     build, have = round_setup(kind)
     cases = freeze(card_ids, hops_of(build), build, overlays, have=have)
     return cases, {c["case_id"] for c in cases if c["derivable"]} - taken
-
-
-def slow(case: dict) -> bool:
-    """A case that takes minutes by itself (a start that gives up after ten): a round runs it only when somebody names it."""
-    return case["derivable"] and (case["check"]["probes"][-1]["act"].get("takes") or {}).get("most", 0) > SLOW
 
 
 def gap_cases() -> dict[str, list[tuple[str, str]]]:

@@ -1,7 +1,6 @@
 package ai.ciris.mobile.shared.ui.components
 
 import androidx.compose.runtime.Composable
-import ai.ciris.mobile.shared.api.sentenceKeyFor
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.surfaces.SurfaceMessage
 
@@ -30,19 +29,6 @@ fun surfaceText(message: SurfaceMessage?): String {
     return if (resolved == message.id) message.text else resolved
 }
 
-/** The bundle's sentence for a reason id, in words a person knows ([sentenceKeyFor]); null where the bundle has none. */
-@Composable
-fun reasonSentence(reasonId: String?): String? =
-    reasonId?.let { sentenceKeyFor(it) }?.let { key -> localizedString(key).takeIf { it != key } }
-
-/**
- * What a refusal says: the bundle's sentence for its reason, else the node's own words. Where it gave neither, that it was
- * refused is what is known: never the reason's id, and never a status code.
- */
-@Composable
-fun refusalSentence(reasonId: String?, detail: String?): String =
-    reasonSentence(reasonId) ?: detail?.takeIf { it.isNotBlank() } ?: localizedString("mobile.setup_apply_refused")
-
 /**
  * The localized sentence for a refusal TOKEN, under a namespace whose ids are
  * derived from the substrate's own closed vocabulary
@@ -56,7 +42,7 @@ fun refusalSentence(reasonId: String?, detail: String?): String =
 @Composable
 fun refusalText(namespace: String, token: String?, fallback: SurfaceMessage?): String {
     if (token.isNullOrBlank()) return surfaceText(fallback)
-    val id = sentenceKeyFor("$namespace.refusal.$token")
+    val id = "$namespace.refusal.$token"
     val resolved = localizedString(id)
     if (resolved != id) return resolved
     val carried = surfaceText(fallback)

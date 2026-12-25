@@ -55,7 +55,7 @@ actual class AuthManager {
     ): Result<AuthResponse> = withContext(Dispatchers.Default) {
         try {
             _authState.value = AuthState.Loading
-            println("[$TAG] Signing in with a name and a password")
+            println("[$TAG] Authenticating user: $username")
 
             val url = NSURL.URLWithString("$serverUrl/v1/auth/login")!!
             val request = NSMutableURLRequest.requestWithURL(url)
