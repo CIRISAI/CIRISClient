@@ -7,7 +7,7 @@
  "card": "CSD-023",
  "surface": "config",
  "registry_draft": 7,
- "distinct_states": 2828,
+ "distinct_states": 208,
  "context": [],
  "locals": {
   "query": {
@@ -42,14 +42,6 @@
     "failed"
    ],
    "lives_while": null
-  },
-  "mesh_open": {
-   "type": "bool",
-   "lives_while": "list != pending"
-  },
-  "mesh_key_open": {
-   "type": "bool",
-   "lives_while": "mesh_answered and mesh.keys"
   },
   "value_shown": {
    "type": "bool",
@@ -92,30 +84,6 @@
     "verb": "GET",
     "path": "/v1/config"
    }
-  },
-  "mesh": {
-   "of": [],
-   "carries": {
-    "kind": {
-     "type": "enum",
-     "values": [
-      "answered",
-      "not_served"
-     ],
-     "served_by": "node@1"
-    },
-    "keys": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [
-    "mesh.kind = answered or not mesh.keys"
-   ],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/mesh-config"
-   }
   }
  },
  "previews": {},
@@ -123,9 +91,7 @@
   "listed": "list = ok and list.kind = listed",
   "listed_rows": "list = ok and list.kind = listed and list.rows",
   "setting_rows": "list = ok and list.kind = listed and list.rows and section_open",
-  "masked_row": "list = ok and list.kind = listed and list.rows and section_open and list.masked",
-  "mesh_answered": "mesh = ok and mesh.kind = answered",
-  "mesh_drawn": "list != pending and mesh_open"
+  "masked_row": "list = ok and list.kind = listed and list.rows and section_open and list.masked"
  },
  "writes": {
   "edit": {
@@ -403,64 +369,6 @@
    "present": "write_result = failed",
    "tags": {
     "root": "txt_config_write_not_known"
-   }
-  },
-  {
-   "id": "mesh",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "mesh"
-   },
-   "per": null,
-   "present": "mesh_drawn",
-   "tags": {
-    "root": "state_config_mesh",
-    "idle": "state_config_mesh__idle",
-    "loading": "state_config_mesh__loading",
-    "error": "state_config_mesh__error",
-    "not_on_this_node": "state_config_mesh__not_on_this_node",
-    "populated": "state_config_mesh__populated"
-   },
-   "states": {
-    "idle": "mesh = idle",
-    "loading": "mesh = pending",
-    "error": "mesh = failed",
-    "not_on_this_node": "mesh = ok and mesh.kind = not_served",
-    "populated": "mesh_answered"
-   }
-  },
-  {
-   "id": "mesh_key",
-   "primitive": "ItemRow",
-   "bound_to": {
-    "read": "mesh"
-   },
-   "per": "key",
-   "present": "mesh_drawn and mesh_answered and mesh.keys",
-   "tags": {
-    "root": "row_config_mesh_key.<key>"
-   }
-  },
-  {
-   "id": "mesh_key_provenance",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "mesh"
-   },
-   "per": "key",
-   "present": "mesh_drawn and mesh_answered and mesh.keys and mesh_key_open",
-   "tags": {
-    "root": "txt_config_mesh_key_provenance.<key>"
-   }
-  },
-  {
-   "id": "self_plane_below",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "list != pending",
-   "tags": {
-    "root": "txt_config_self_plane_below"
    }
   }
  ]
