@@ -283,6 +283,7 @@ fun SystemScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SystemOverviewCard(
     health: String?,
@@ -301,14 +302,17 @@ private fun SystemOverviewCard(
                 inline = true,
             )
         }
-        Row(
+        // What has no room beside the other stands under it.
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Health status
             if (healthState == "populated") Column(
+                modifier = Modifier.padding(horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val healthColor = getHealthColor(health)
@@ -346,7 +350,7 @@ private fun SystemOverviewCard(
 
             // Uptime
             Column(
-                modifier = Modifier.testable("stat_system_uptime", uptime),
+                modifier = Modifier.padding(horizontal = 4.dp).testable("stat_system_uptime", uptime),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -445,6 +449,7 @@ private fun ResourceBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnvironmentalImpactCard(
     carbonGrams: Double?,
@@ -461,10 +466,11 @@ private fun EnvironmentalImpactCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Impact metrics row
-            Row(
+            // Impact metrics row. A tile that finds no room beside the others goes under them; in a plain row the last one, the cost, was left without any.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // CO2
                 ImpactCard(
@@ -503,9 +509,10 @@ private fun EnvironmentalImpactCard(
                 fontWeight = FontWeight.Medium
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TokenMetric(label = localizedString("mobile.telemetry_tokens_24h"), value = countWord(tokens24h), tag = "stat_system_tokens_24h")
                 TokenMetric(label = localizedString("mobile.telemetry_tokens_hour"), value = countWord(tokensLastHour), tag = "stat_system_tokens_hour")
@@ -524,7 +531,7 @@ private fun ImpactCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.testable(tag, value),
+        modifier = modifier.padding(horizontal = 4.dp).testable(tag, value),
         color = color.copy(alpha = 0.1f),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -561,7 +568,7 @@ private fun TokenMetric(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.testable(tag, value),
+        modifier = modifier.padding(horizontal = 4.dp).testable(tag, value),
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(8.dp)
     ) {

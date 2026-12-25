@@ -289,6 +289,22 @@ class SystemPageTest {
         )
     }
 
+    /** Where the words of a row were long, or large, its last figure got what the others had left: no room at all for what the AI assistant cost. */
+    @Test
+    fun a_figure_has_the_same_room_on_a_narrow_phone_with_large_text_as_on_a_wide_screen() {
+        val figures = listOf("uptime", "carbon", "energy", "cost", "tokens_24h", "tokens_hour").map { "stat_system_$it" }
+        fun boxes(width: Int): List<FirstRunKit.Box> {
+            on.clear()
+            return FirstRunKit.Scene(width, 3000, 1f, fontScale = 1.3f, content = { FirstRunKit.Themed { Page(read) } }).use { scene ->
+                scene.frames(40)
+                figures.map(on::getValue)
+            }
+        }
+        val narrow = boxes(320)
+        assertEquals(boxes(900).map { it.w }, narrow.map { it.w })
+        assertTrue(narrow.all { it.x >= 0 && it.x + it.w <= 320 }, "$narrow")
+    }
+
     @Test
     fun a_small_figure_is_rounded_and_not_cut_off_or_written_with_an_exponent() {
         assertEquals(listOf("0.02", "0.0002", "0.001", "12.0", "-0.4"),
