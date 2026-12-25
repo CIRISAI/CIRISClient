@@ -51,11 +51,6 @@ edition_one:
   # Not tried: whether this app still sets up and signs in on it. The app calls a server "edition one" when GET /v1/federation/conformance
   # answers without an `edition` (NodeEdition.kt:39), and draws the parts only that line of servers has.
   made: "a home whose server is the last of the 0.5 line, ciris-server 0.5.255, set up and signed in like any other. No request makes one: it is another server"
-partnership_request:
-  only_with: agent
-  # Of another account: the setup leaves the owner partnered already, and the page itself asks after the signed-in person's own request, which
-  # ends it once the assistant has decided (logic/services/governance/consent/partnership.py:164-187).
-  made: "a request to partner that another account of this assistant sent. As the owner: POST /v1/users {username, password, api_role: OBSERVER}. Then POST /v1/auth/login {username, password}, and with that session POST /v1/consent/grant {user_id: <anything>, stream: partnered, categories: [interaction, preference, improvement], reason: <words>}"
 second_node:
   # Its ownership stands at `self`, so it is a node its owner has not made known, and it has no name (claim_remote.rs:470-660).
   made: "another node this person owns, not made known and without a name. Start a second node with a home of its own, unclaimed. At its own address: GET /v1/federation/node-code -> code, and GET /v1/setup/status -> data.claim_pin_file, the file that holds its PIN. As the owner, at the owner's node: POST /v1/setup/claim-remote {node_code: <that code>, claim_pin: <the PIN>, cohort_scope: self, target_url: <the second node's address>}"

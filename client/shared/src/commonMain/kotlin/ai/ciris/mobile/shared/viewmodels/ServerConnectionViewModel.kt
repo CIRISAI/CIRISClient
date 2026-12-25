@@ -142,15 +142,20 @@ data class ServerConnectionState(
     val outcome: ServerOutcome? = null,
     val trouble: ServerTrouble? = null,
     val runsNode: Boolean = false,
+    /** How CIRIS is closed on this device, as a bundle key, where the app can't stop it; null where Stop and Restart do it. */
+    val closesBy: String? = null,
 ) {
     val local: Boolean get() = isThisDevice(address)
 
     /** Restart and Stop act on the node this app runs here, so only while it is the one set. */
     val localNode: Boolean get() = remembered is Remembered.Read && runsNode && local
 
+    /** On a phone the app can't end that node, so it offers neither: a button that says afterwards that it couldn't is worse than none. */
+    val controls: Boolean get() = localNode && closesBy == null
+
     /** Stop is offered while that node is being read or has answered, and while a stop is under way. */
     val canBeStopped: Boolean
-        get() = localNode && (press == ServerPress.STOPPING || said == NodeSaid.Asked || said is NodeSaid.Answered)
+        get() = controls && (press == ServerPress.STOPPING || said == NodeSaid.Asked || said is NodeSaid.Answered)
 
     val status: ConnectionStatus
         get() = when (said) {
@@ -232,7 +237,7 @@ class ServerConnectionViewModel(
     private fun logError(method: String, message: String) = PlatformLogger.e(TAG, "[$method] $message")
 
     private val _state = MutableStateFlow(
-        ServerConnectionState(address = apiClient.baseUrl, runsNode = runtime?.runsNode == true),
+        ServerConnectionState(address = apiClient.baseUrl, runsNode = runtime?.runsNode == true, closesBy = runtime?.closesBy),
     )
     val state: StateFlow<ServerConnectionState> = _state.asStateFlow()
 
@@ -285,6 +290,7 @@ class ServerConnectionViewModel(
             ServerConnectionState(
                 address = apiClient.baseUrl,
                 runsNode = runsNode,
+                closesBy = closesBy,
                 stopped = BackendHold.stoppedByPerson && isThisDevice(apiClient.baseUrl),
             )
         }
@@ -488,20 +494,17 @@ class ServerConnectionViewModel(
 
     /**
      * Ends the node this app started. True when nothing answers at [base], its address, any more: what "stopped" says.
-     * One that another program started is left running, and a phone's own node can't be ended by this call; whether one
-     * is there at all is asked either way.
+     * One that another program started is left running; whether one is there at all is asked either way.
      */
     private suspend fun stopNode(runtime: PythonRuntimeProtocol, base: String): Boolean {
         val theirs = runtime.backendOwnership == BackendOwnership.ATTACHED
-        if (runtime.shutdownEndsNode) {
-            try {
-                // It waits for the process and its ports: not on the screen's thread.
-                withContext(Dispatchers.Default) { runtime.shutdown() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logError("stopNode", errorForLog(e))
-            }
+        try {
+            // It waits for the process and its ports: not on the screen's thread.
+            withContext(Dispatchers.Default) { runtime.shutdown() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logError("stopNode", errorForLog(e))
         }
         if (!apiClient.answersAt(base)) return true
         set { copy(trouble = if (theirs) ServerTrouble.LeftRunning else ServerTrouble.StillRunning) }

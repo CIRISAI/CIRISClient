@@ -108,6 +108,8 @@ object SetupTags {
     const val ADAPTERS = "chip_setup_agent_adapters"
     /** Which of the chosen ones ask questions of their own, after setup. */
     const val ADAPTERS_LATER = "txt_setup_agent_adapters_later"
+    /** Step 1, on a device whose former owner released it. */
+    const val RELEASED = "txt_setup_you_released"
     /** Review, for an owner who sets up the assistant alone: what stays as it is. */
     const val UNCHANGED = "txt_setup_review_unchanged"
 

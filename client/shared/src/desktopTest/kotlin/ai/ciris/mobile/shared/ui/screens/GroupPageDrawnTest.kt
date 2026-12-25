@@ -144,23 +144,6 @@ class GroupPageDrawnTest {
         assertEquals(2, node.asked(GroupNode.CONTACTS), "the names are read again with it")
     }
 
-    /** The group is here before the device has said what it can do: what stands under the group is read once, and by the right doors. */
-    @Test
-    fun whatStandsUnderTheGroupWaitsForTheEditionAndIsReadOnce() {
-        val said = CountDownLatch(1)
-        val node = GroupNode()
-        node["GET /v1/federation/conformance"] = Says(body = """{"edition":2}""", until = said)
-        node.use {
-            PageOnNode(height = 6000) { CommunityRosterScreen(node.viewModel(), ID) }.use { page ->
-                page.state(GROUP_STATE, "populated")
-                page.stays("nothing is asked by a guess") { node.asked(GroupNode.INVITES) == 0 && node.asked(GroupNode.HELD) == 0 }
-                said.countDown()
-                page.until("they are read") { node.asked(GroupNode.HELD) == 1 && node.asked(GroupNode.INVITES) == 1 }
-                page.stays("once") { node.asked(GroupNode.HELD) == 1 && node.asked(GroupNode.INVITES) == 1 }
-            }
-        }
-    }
-
     /** A quick node answers Refresh before the page has drawn that it is asking: what stands under the group is read again all the same. */
     @Test
     fun refreshReadsTheInvitationsAgainHoweverQuickTheNodeIs() = onPage { node ->

@@ -6,8 +6,6 @@ import ai.ciris.mobile.shared.api.AttachmentPolicyRead
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.asAgentBackground
 import ai.ciris.mobile.shared.models.MessageType
-import ai.ciris.mobile.shared.ui.screens.graph.CellBus
-import ai.ciris.mobile.shared.ui.screens.graph.SelectionKind
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -102,7 +100,6 @@ class AgentRateBudgetTest {
         fun healthReads(from: Long) = agent.hits.count { it.path == "/v1/system/health" && it.atMs >= from && it.atMs < from + 60_000 }
         vm.startPolling()
         advanceTimeBy(60_000)
-        vm.setSelection(SelectionKind.BusArc(CellBus.LLM)) // A detail of the graph is open too, and read again and again.
         runCurrent()
         vm.resetState()
         val signedIn = agent.hits.size

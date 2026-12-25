@@ -38,9 +38,16 @@ data class PartnershipStatusResponse (
     @SerialName(value = "partnership_status") @Required val partnershipStatus: kotlin.String,
 
     /* Status message */
-    @SerialName(value = "message") @Required val message: kotlin.String
+    @SerialName(value = "message") @Required val message: kotlin.String,
+
+    /* From CIRISAgent 3.1.3: how the last request ended, {"state": "accepted"|"declined", "at": …}, or null for none. By hand, not in the OpenAPI yet */
+    @SerialName(value = "last_request") val lastRequest: kotlinx.serialization.json.JsonElement? = NOT_SENT
 
 ) {
+    companion object {
+        /* The member was not in the answer, which null is not. */
+        val NOT_SENT: kotlinx.serialization.json.JsonElement = kotlinx.serialization.json.JsonObject(emptyMap())
+    }
 
 
 }

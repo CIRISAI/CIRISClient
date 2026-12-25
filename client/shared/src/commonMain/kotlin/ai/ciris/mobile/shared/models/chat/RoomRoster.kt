@@ -65,6 +65,9 @@ class RoomNames(
     private val pairName: String?,
     private val isPair: Boolean,
 ) {
+    /** The room's own word that it is private, so that what is written in it is encrypted for its members; null where nothing says. */
+    val isPrivate: Boolean? get() = (read as? RoomRosterRead.Known)?.room?.isPrivate
+
     /** A two-person chat (no roles to show in it). */
     val isPairRoom: Boolean get() = isPair
 

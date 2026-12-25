@@ -1,25 +1,6 @@
 {
- "state": "agent-a3d10fb9d028a6d18",
+ "state": "chat-break",
  "tests": [
-  "*BlockPersonViewModelTest",
-  "*BlockAndFlagDrawnTest",
-  "*Server079WireTest",
-  "*InviterProofDrawnTest",
-  "*InvitationsInboxDrawnTest",
-  "*JustAddedLineTest",
-  "*ChatsScreenDrawnTest",
-  "*SetupWizardTest",
-  "*HeldByModerationTest",
-  "*GroupPageDrawnTest",
-  "*LogSecretsScanTest",
-  "*OwnIdentity*",
-  "*ManageConsent*",
-  "*ChatScreenDrawnTest",
-  "*FlaggedItemsViewModelTest",
-  "*NetworkTrustGraphPageTest",
-  "*CallPageDrawnTest",
-  "*Notes*",
-  "*Contact*DrawnTest",
-  "*PeopleScreenDrawnTest"
+  "*ChatScreenDrawnTest"
  ]
 }

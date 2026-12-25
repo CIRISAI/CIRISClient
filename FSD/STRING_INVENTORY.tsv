@@ -2277,7 +2277,6 @@ mobile.chat_withdraw_effect_words_removed	client	client	literal	-	-	-	-
 mobile.chat_you	client	client	literal	-	-	-	-
 mobile.chat_your_agent	client	client	literal	-	190	differs:3	-
 mobile.chats_agent_read_failed	client	client	literal	-	-	-	-
-mobile.chats_calls_soon	client	client	literal	-	-	-	-
 mobile.chats_empty	client	client	literal	-	-	-	-
 mobile.chats_filter_empty	client	client	literal	-	-	-	-
 mobile.chats_getting	client	client	literal	-	-	-	-

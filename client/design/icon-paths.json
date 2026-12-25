@@ -2,8 +2,8 @@
  "_meta": {
   "source": "Claude Design project 3b5f0c4f-6415-486e-af54-5575613a5996 — CIRIS Locked Spec.dc.html ICONS table",
   "contract": "22x22 viewBox, stroke currentColor 1.75, square caps, miter joins; same contract as BRIEF-proof-class-icons.md",
-  "count": 84,
-  "added_here": "mic, camera, share-screen, people, chat, more, hang-up, answer, grid, focus, pin and the two -off: drawn in this repo for the call (CSD-134 2.8), to the same contract"
+  "count": 86,
+  "added_here": "mic, camera, share-screen, people, chat, more, hang-up, answer, grid, focus, pin and the two -off: drawn in this repo for the call (CSD-134 2.8), to the same contract; and assistant and paperclip for the chat (CSD-091 2.5)"
  },
  "glyphs": {
   "agent": [
@@ -49,6 +49,14 @@
    },
    {
     "d": "M12 5 L18 11 L12 17",
+    "fill": false,
+    "stroke": true,
+    "dash": null
+   }
+  ],
+  "assistant": [
+   {
+    "d": "M11 3 L13 9 L19 11 L13 13 L11 19 L9 13 L3 11 L9 9 Z",
     "fill": false,
     "stroke": true,
     "dash": null
@@ -1248,6 +1256,14 @@
     "d": "M 13.75 6.75 a 1.5 1.5 0 1 0 3 0 a 1.5 1.5 0 1 0 -3 0",
     "fill": true,
     "stroke": false,
+    "dash": null
+   }
+  ],
+  "paperclip": [
+   {
+    "d": "M15 6.5 L8 13.5 C6.75 14.75 8.5 16.5 9.75 15.25 L17 8 C19.5 5.5 16 2 13.5 4.5 L6 12 C2.25 15.75 7.5 21 11.25 17.25 L17.25 11.25",
+    "fill": false,
+    "stroke": true,
     "dash": null
    }
   ],
